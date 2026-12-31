@@ -591,15 +591,20 @@
         "tooLong_one": "Quita {{count}} carácter para guardar este dato.",
         "tooLong_other": "Quita {{count}} caracteres para guardar este dato.",
         "tooLong_many": "Quita {{count}} caracteres para guardar este dato.",
-        "conflict_zero": "Algunos de los datos que has cambiado son distintos ahora. No se ha guardado nada y tus líneas siguen aquí.",
-        "conflict_one": "Un dato que has cambiado dice otra cosa ahora, o {{name}} lo ha olvidado. No se ha guardado nada y tu línea sigue aquí.",
-        "conflict_other": "{{count}} datos que has cambiado dicen otra cosa ahora, o {{name}} los ha olvidado. No se ha guardado nada y tus líneas siguen aquí.",
-        "conflict_many": "{{count}} datos que has cambiado dicen otra cosa ahora, o {{name}} los ha olvidado. No se ha guardado nada y tus líneas siguen aquí.",
+        "conflict_zero": "Algunos de los datos que has cambiado son distintos ahora. Tus líneas siguen aquí.",
+        "conflict_one": "{{name}} ha reescrito u olvidado un dato que has cambiado. Tu línea sigue aquí, con lo que ha cambiado debajo.",
+        "conflict_other": "{{name}} ha reescrito u olvidado {{count}} datos que has cambiado. Tus líneas siguen aquí, con lo que ha cambiado debajo de cada una.",
+        "conflict_many": "{{name}} ha reescrito u olvidado {{count}} datos que has cambiado. Tus líneas siguen aquí, con lo que ha cambiado debajo de cada una.",
         "keepMine": "Guardar los míos",
         "takeNew": "Usar los nuevos",
         "tidy": "Ordenar la memoria ahora",
         "undoTidy": "Deshacer el último orden",
-        "clear": "Olvidarlo todo…"
+        "clear": "Borrar todo…",
+        "someTooLong": "Uno de los datos tiene más de {{max}} caracteres. Acórtalo para guardar.",
+        "notSaved": "Aún no se ha guardado nada",
+        "readsNow": "Ahora dice: «{{content}}»",
+        "gone": "Ya no está en la memoria",
+        "tidyOnceSaved": "Guarda los cambios para ordenar"
       }
     }
   },

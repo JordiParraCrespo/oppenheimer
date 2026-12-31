@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOT_MEMORY_FACT_MAX,
+  BOT_MEMORY_FACTS_MAX,
   BOT_PROVIDER_PREFERENCE,
   BOT_PROVIDERS,
   botModelContextWindow,
@@ -85,6 +86,14 @@ describe('a save of the memory’s document', () => {
     expect(takes({ changed: [{ ...line(one), seenAt }], removed: [{ id: one, seenAt }] })).toBe(
       false,
     );
+  });
+
+  it('names it once whichever case its id is written in, and holds at most what a bot keeps', () => {
+    const [upper, removed] = [one.toUpperCase(), [{ id: one, seenAt }]];
+    expect(takes({ added: [line(upper)], removed })).toBe(false);
+    const many = Array.from({ length: BOT_MEMORY_FACTS_MAX + 1 }, () => line(crypto.randomUUID()));
+    expect(takes({ added: many.slice(1) })).toBe(true);
+    expect(takes({ added: many })).toBe(false);
   });
 
   it('refuses a line with no words, one too long, and a change that does not say what it was over', () => {

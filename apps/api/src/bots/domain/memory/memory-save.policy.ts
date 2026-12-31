@@ -17,10 +17,10 @@ export function factsNamedBy(save: SaveBotMemoryDto): string[] {
 /**
  * What a save of the memory's document does to the facts as they are now
  * (`kept`, those of `factsNamedBy` the bot still keeps). It names the facts
- * that stand in its way instead (`conflicts`): one it changes that was changed
- * or forgotten since the person read it, or one it removes that says something
- * else now. A fact that already reads as asked is left alone and one already
- * gone needs no removing, so the same save sent again finds nothing to do.
+ * that stand in its way instead (`conflicts`): one it changes or removes that
+ * was changed since the person read it, or that the bot does not keep any more.
+ * One that is gone may stand there under a new id, as a tidy-up leaves it, so a
+ * removal says so too. A fact that already reads as asked is left alone.
  */
 export function memoryWritesOf(
   save: SaveBotMemoryDto,
@@ -35,20 +35,19 @@ export function memoryWritesOf(
     const fact = factOf.get(id);
     if (fact && saysAlready(fact, { content, tier })) continue;
     if (!fact || !isAsRead(fact, seenAt)) conflicts.push(id);
-    else writes.edited.push(rewritten(fact, { content, tier }, by.actor));
+    else writes.edited.push(edited(fact, { content, tier }, by.actor));
   }
   for (const { id, content, tier } of save.added) {
     const fact = factOf.get(id);
-    // Added by this same save before, whose answer the person never got.
     if (!fact) writes.added.push(BotMemoryFactEntity.createNew({ ...by, id, content, tier }));
-    else if (!saysAlready(fact, { content, tier })) {
-      writes.edited.push(rewritten(fact, { content, tier }, by.actor));
-    }
+    else if (saysAlready(fact, { content, tier })) continue;
+    // Added by this same save before, whose answer the person never got, and not changed since.
+    else if (isAsAdded(fact)) writes.edited.push(edited(fact, { content, tier }, by.actor));
+    else conflicts.push(id);
   }
   for (const { id, seenAt } of save.removed) {
     const fact = factOf.get(id);
-    if (!fact) continue;
-    if (isAsRead(fact, seenAt)) writes.removed.push(id);
+    if (fact && isAsRead(fact, seenAt)) writes.removed.push(id);
     else conflicts.push(id);
   }
   return conflicts.length > 0 ? { conflicts } : writes;
@@ -64,12 +63,11 @@ function isAsRead(fact: BotMemoryFactEntity, seenAt: string): boolean {
   return fact.updatedAt.getTime() === new Date(seenAt).getTime();
 }
 
-/** Only a fact given new words becomes the person's; one moved to the other part stays whose it was. */
-function rewritten(
-  fact: BotMemoryFactEntity,
-  { content, tier }: MemoryLine,
-  actor: BotActor,
-): BotMemoryFactEntity {
-  fact.edit(content === fact.content ? { tier } : { content, tier }, actor);
+function isAsAdded(fact: BotMemoryFactEntity): boolean {
+  return fact.updatedAt.getTime() === fact.createdAt.getTime();
+}
+
+function edited(fact: BotMemoryFactEntity, line: MemoryLine, actor: BotActor): BotMemoryFactEntity {
+  fact.edit(line, actor);
   return fact;
 }

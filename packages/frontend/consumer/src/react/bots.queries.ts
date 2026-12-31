@@ -760,15 +760,31 @@ export const useUpdateBotFact = mutation<BotMemoryFactEntity, UpdateBotFactVaria
   },
 });
 
+/** The list after a save: what it changed in its place, what it added first, as the API lists them. */
+function withSaved(
+  facts: readonly BotMemoryFactEntity[],
+  saved: readonly BotMemoryFactEntity[],
+  { removed }: SaveBotMemoryDto,
+): BotMemoryFactEntity[] {
+  const gone = new Set(removed.map(({ id }) => id));
+  const listed = new Set(facts.map(({ id }) => id));
+  const now = new Map(saved.map((fact) => [fact.id, fact]));
+  return [
+    ...saved.filter(({ id }) => !listed.has(id)),
+    ...facts.filter(({ id }) => !gone.has(id)).map((fact) => now.get(fact.id) ?? fact),
+  ];
+}
+
 export interface SaveBotMemoryVariables {
   id: string;
   save: SaveBotMemoryDto;
 }
 
 /**
- * The memory saved as one document. The answer is all the bot remembers, so
- * a read still under way is dropped; a fact shared with the person's other
- * bots, before the save or after it, is read again there.
+ * The memory saved as one document. The answer is the facts it changed and
+ * added, put in the list as they are now; a read that was under way is made
+ * again, since it may be older. A fact shared with the person's other bots,
+ * before the save or after it, is read again there.
  */
 const useSaveBotMemory = mutation<BotMemoryFactEntity[], SaveBotMemoryVariables>({
   networkMode: 'always',
@@ -776,9 +792,16 @@ const useSaveBotMemory = mutation<BotMemoryFactEntity[], SaveBotMemoryVariables>
   update: async (queryClient, saved, { id, save }) => {
     const list = { queryKey: botsKeys.memoryList(id), exact: true };
     const touched = [...save.changed, ...save.removed];
-    const shared = touched.some((line) => isSharedFact(queryClient, id, line.id));
+    const shared =
+      touched.some((line) => isSharedFact(queryClient, id, line.id)) ||
+      saved.some((fact) => fact.scope === 'person');
+    const reading = queryClient.isFetching(list) > 0;
     await queryClient.cancelQueries(list);
-    queryClient.setQueryData<BotMemoryFactEntity[]>(list.queryKey, saved);
+    queryClient.setQueryData<BotMemoryFactEntity[]>(
+      list.queryKey,
+      (facts) => facts && withSaved(facts, saved, save),
+    );
+    if (reading) void queryClient.invalidateQueries(list);
     if (shared) await refreshSharedMemory(queryClient);
   },
 });

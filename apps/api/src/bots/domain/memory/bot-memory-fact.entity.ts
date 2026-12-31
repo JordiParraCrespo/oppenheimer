@@ -93,15 +93,17 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
 
   /**
    * Changes its words, its tier or its scope. New words make whoever wrote
-   * them its source; moving it between tiers or scopes does not.
+   * them its source; moving it between tiers or scopes, or sending the words it
+   * has, does not.
    */
   edit(
     change: { content?: string; tier?: BotMemoryTier; scope?: BotMemoryScope },
     actor: BotActor,
   ): void {
     const before = { ...this.props };
-    if (change.content !== undefined) {
-      this.props.content = change.content.trim();
+    const content = change.content?.trim();
+    if (content !== undefined && content !== before.content) {
+      this.props.content = content;
       this.props.source = authorOf(actor).author;
       // Written even when it is who the copy read names: another edit may have changed it since.
       this.edited.add('source');

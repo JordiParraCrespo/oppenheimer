@@ -98,7 +98,10 @@ export function BotActivityPanel({
                   <QueryState.Pending>
                     <BotPanelFilesSkeleton />
                   </QueryState.Pending>
-                  <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
+                  <QueryState.Error
+                    className="order-last col-span-full"
+                    fallback={t('bots.chat.file.loadFailed')}
+                  />
                   <QueryState.Data>
                     <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
                   </QueryState.Data>

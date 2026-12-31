@@ -1022,7 +1022,7 @@ caller's workspace. `BOTS_039` is a name another of the bot's skills has: a
 skill's name is its slash command, so rename one of them. `BOTS_040` is a
 skill past the bot's fifty: delete one first.
 
-`BOTS_041` is an undo of a bot's dream (Settings → Memory) when its memory was
+`BOTS_041` is an undo of a bot's dream when its memory was
 never dreamed, or its latest dream was undone already: only the latest can be.
 
 `BOTS_042` is a delete of a bot that answers you on a Telegram bot. Choose
@@ -1075,8 +1075,9 @@ answer in time; its `reason` extension says which. Listing the home
 instead, and `BOTS_056` only when the host did not answer in time.
 
 `BOTS_057` is `PATCH /bots/:id/memory`, the memory saved as one document, over a
-fact that was changed or forgotten since its `seenAt`. Nothing of the save was
-written; the problem's `factIds` extension names the facts. Read the memory again,
+fact that was changed or forgotten since its `seenAt`, or that this bot does not
+keep: one another of your bots shares is changed on that bot. Nothing of the save
+was written; the problem's `factIds` extension names the facts. Read the memory again,
 and send the save with what they say now.
 
 ## Voice

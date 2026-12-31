@@ -10,7 +10,7 @@ export function BotPanelMemoryCount({ botId, onOpen }: { botId: string; onOpen: 
   const { data: facts, error } = useSuspenseBotMemory(botId);
   return (
     <>
-      <BotMemoryCard facts={facts} unsaved={useUnsavedMemory(botId)} onClick={onOpen} />
+      <BotMemoryCard facts={facts} unsaved={useUnsavedMemory(botId, facts)} onClick={onOpen} />
       <ErrorAlert
         className="order-last col-span-full"
         error={error}

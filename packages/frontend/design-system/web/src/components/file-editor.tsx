@@ -1,11 +1,12 @@
 import * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Skeleton } from './skeleton';
 
 /**
  * FileEditor — one file open beside what it is about (a bot's SOUL.md beside
- * its chat). A bar names it and holds what is done with it, a toolbar styles
- * the text, and the paper under them is the only part that scrolls. The paper
+ * its chat). A bar names it and holds what is done with it, a toolbar holds
+ * what is done to the text, and the paper under them is the only part that scrolls. The paper
  * keeps the same room at both edges for its scrollbar, so nothing moves as the file grows.
  *
  * - `FileEditorBar`: 56px. The state truncates; the file's name and the controls never do.
@@ -15,7 +16,7 @@ import { cn } from '../lib/utils';
  *   file is for, or which earlier revision this is and what to do with it.
  * - `FileEditorLines` and `FileEditorLine`: a file that is a list of separate
  *   things (a bot's memory), each a bulleted line written in place that grows
- *   with its text, its `note` under it.
+ *   with its text, its `note` under it; `FileEditorLineSkeleton` is one still loading.
  */
 function FileEditor({ className, ...props }: React.ComponentProps<'section'>) {
   return (
@@ -159,16 +160,29 @@ function FileEditorLine({
           aria-describedby={note ? noteId : undefined}
           className={cn(
             LINE_TEXT,
-            'block size-full resize-none overflow-hidden bg-transparent text-fg outline-none placeholder:text-fg-subtle read-only:text-fg-muted',
+            'block size-full resize-none overflow-hidden bg-transparent text-fg outline-none placeholder:text-fg-subtle read-only:rounded-xs read-only:text-fg-muted read-only:focus-visible:bg-hover-surface',
           )}
           {...props}
         />
       </span>
       {note ? (
-        <span id={noteId} className="block text-sm text-fg-muted">
+        <span
+          id={noteId}
+          className={cn('block text-sm', props['aria-invalid'] ? 'text-danger' : 'text-fg-muted')}
+        >
           {note}
         </span>
       ) : null}
+    </li>
+  );
+}
+
+/** A bar for a line's text and one for its note; `className` gives the text's width. */
+function FileEditorLineSkeleton({ className }: { className?: string }) {
+  return (
+    <li data-slot="file-editor-line-skeleton" className="my-2.25">
+      <Skeleton shape="sm" className={cn('my-1.5 h-3.5', className)} />
+      <Skeleton shape="sm" className="my-1 h-2.5 w-32" />
     </li>
   );
 }
@@ -177,6 +191,7 @@ export {
   FileEditor,
   FileEditorBar,
   FileEditorLine,
+  FileEditorLineSkeleton,
   FileEditorLines,
   FileEditorNote,
   FileEditorPaper,

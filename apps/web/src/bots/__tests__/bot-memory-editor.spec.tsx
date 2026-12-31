@@ -25,8 +25,8 @@ import { memoryDrafts } from '../screens/bot-chat/bot-chat-pane/lib/memory-draft
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, { count }: { count?: number } = {}) =>
-      count === undefined ? key : `${key} ${count}`,
+    t: (key: string, { count, content }: { count?: number; content?: string } = {}) =>
+      [key, count, content].filter((part) => part !== undefined).join(' '),
     i18n: { resolvedLanguage: 'en' },
   }),
 }));
@@ -47,11 +47,17 @@ let answers: Promise<void> | null;
 const saved = vi.fn<(save: SaveBotMemoryDto) => void>();
 const updated = vi.fn();
 const tidied = vi.fn();
+const undone = vi.fn();
+let undoFails: boolean;
+let dream: { latest: { undoneAt: Date | null } | null; pending: boolean } | null;
 const bot = botEntity({ id: 'bot-1', name: 'Juno', learnAutomatically: true });
 const bots = {
   findById: async () => bot,
   findMemory: async () => facts,
-  findDream: async () => ({ latest: null, pending: false }),
+  findDream: async () => {
+    if (!dream) throw down();
+    return dream;
+  },
   requestDream: async (id: string) => tidied(id),
   update: async (id: string, input: unknown) => {
     updated(id, input);
@@ -69,12 +75,23 @@ const bots = {
         return line ? fact(line.id, line.content, line.tier, LATER) : each;
       });
     facts = [...save.added.map((line) => fact(line.id, line.content, line.tier, LATER)), ...after];
-    return facts;
+    // Only what the save named, as the API does.
+    const named = new Set([...save.changed, ...save.added].map(({ id }) => id));
+    return facts.filter(({ id }) => named.has(id));
+  },
+  clearMemory: async () => {
+    facts = [];
+  },
+  undoDream: async (id: string) => {
+    undone(id);
+    if (undoFails) throw down();
   },
 };
 const app = kernelResolving((token) =>
   token === 'BotsRepository' ? bots : { capture: () => undefined },
 );
+
+const down = () => Object.assign(new Error('down'), { status: 500 });
 
 let queryClient: QueryClient;
 const open = async () => {
@@ -133,6 +150,8 @@ beforeEach(() => {
   ];
   refuse = null;
   answers = null;
+  undoFails = false;
+  dream = { latest: null, pending: false };
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -228,16 +247,103 @@ describe('BotMemoryEditor', () => {
     expect(texts().slice(0, 3)).toEqual(['Likes coffee', 'Reads at night', 'Ships on Fridays']);
   });
 
+  it('keeps the fact a pasted list is put above', async () => {
+    await open();
+    caret('Ships on Fridays', 0);
+    fireEvent.paste(line('Ships on Fridays'), {
+      clipboardData: { getData: () => 'One\nTwo\n' },
+    });
+    expect(texts().slice(0, 4)).toEqual(['Likes tea', 'One', 'Two', 'Ships on Fridays']);
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(idsOf(saved.mock.calls[0]?.[0])).toEqual({
+      changed: [],
+      added: ['One', 'Two'],
+      removed: [],
+    });
+  });
+
+  it('makes a fact of a line break a phone’s keyboard writes with no key for it', async () => {
+    await open();
+    caret('Likes tea', 9);
+    type('Likes tea', 'Likes\n tea');
+    expect(texts().slice(0, 2)).toEqual(['Likes', ' tea']);
+  });
+
+  it('leaves Backspace over a selection and Shift with an arrow to the field', async () => {
+    await open();
+    caret('Ships on Fridays', 0, 5);
+    fireEvent.keyDown(line('Ships on Fridays'), { key: 'Backspace' });
+    expect(texts()).toHaveLength(3);
+    caret('Ships on Fridays', 0);
+    fireEvent.keyDown(line('Ships on Fridays'), { key: 'ArrowUp', shiftKey: true });
+    expect(document.activeElement).toBe(line('Ships on Fridays'));
+  });
+
+  it('has one stop for Tab, the line the caret was in', async () => {
+    await open();
+    const stops = () => lines().map((each) => each.tabIndex);
+    expect(stops()).toEqual([0, -1, -1]);
+    caret('Ships on Fridays', 0);
+    expect(stops()).toEqual([-1, 0, -1]);
+  });
+
+  it('takes a step back with the focus out of the lines, but not from another field', async () => {
+    await open();
+    type('Likes tea', 'Likes green tea');
+    const elsewhere = document.body.appendChild(document.createElement('input'));
+    fireEvent.keyDown(elsewhere, { key: 'z', ctrlKey: true });
+    expect(texts()[0]).toBe('Likes green tea');
+    elsewhere.remove();
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    expect(texts()[0]).toBe('Likes tea');
+  });
+
+  it('puts the caret on the line above when undo takes its line away', async () => {
+    await open();
+    caret('Ships on Fridays', 16);
+    fireEvent.keyDown(line('Ships on Fridays'), { key: 'Enter' });
+    fireEvent.keyDown(line(''), { key: 'z', ctrlKey: true });
+    expect(texts()).toHaveLength(3);
+    expect(document.activeElement).toBe(line('Ships on Fridays'));
+  });
+
+  it('has nothing to take back after a save, nor to redo after typing', async () => {
+    await open();
+    type('Likes tea', 'Likes green tea');
+    fireEvent.keyDown(line('Likes green tea'), { key: 'z', ctrlKey: true });
+    type('Likes tea', 'Likes black tea');
+    fireEvent.keyDown(line('Likes black tea'), { key: 'y', ctrlKey: true });
+    expect(texts()[0]).toBe('Likes black tea');
+    press(SAVE);
+    await waitFor(() => expect(button(SAVE).disabled).toBe(true));
+    fireEvent.keyDown(line('Likes black tea'), { key: 'z', ctrlKey: true });
+    expect(texts()[0]).toBe('Likes black tea');
+  });
+
+  it('settles a save whose editor closed meanwhile', async () => {
+    let answer = () => {};
+    answers = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await open();
+    type('Likes tea', 'Likes green tea');
+    press(SAVE);
+    cleanup();
+    await act(async () => answer());
+    await waitFor(() => expect(memoryDrafts.read('bot-1')).toBe(''));
+  });
+
   it('takes back a word at a time, and a discard too', async () => {
     await open();
     type('Likes tea', 'Likes tea a');
     type('Likes tea a', 'Likes tea al');
     type('Likes tea al', 'Likes tea al dente');
-    fireEvent.keyDown(line('Likes tea al dente'), { key: 'z', metaKey: true });
+    fireEvent.keyDown(line('Likes tea al dente'), { key: 'z', ctrlKey: true });
     expect(texts()[0]).toBe('Likes tea al');
-    fireEvent.keyDown(line('Likes tea al'), { key: 'z', metaKey: true });
+    fireEvent.keyDown(line('Likes tea al'), { key: 'z', ctrlKey: true });
     expect(texts()[0]).toBe('Likes tea');
-    fireEvent.keyDown(line('Likes tea'), { key: 'z', metaKey: true, shiftKey: true });
+    fireEvent.keyDown(line('Likes tea'), { key: 'Z', ctrlKey: true, shiftKey: true });
     expect(texts()[0]).toBe('Likes tea al');
     press('bots.chat.file.more');
     fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.chat.file.discard' }));
@@ -271,8 +377,8 @@ describe('BotMemoryEditor', () => {
     });
     await open();
     type('Likes tea', 'Likes green tea');
-    fireEvent.keyDown(line('Likes green tea'), { key: 's', metaKey: true });
-    fireEvent.keyDown(line('Likes green tea'), { key: 's', metaKey: true });
+    fireEvent.keyDown(line('Likes green tea'), { key: 's', ctrlKey: true });
+    fireEvent.keyDown(line('Likes green tea'), { key: 's', ctrlKey: true });
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     type('Likes green tea', 'Likes green tea a lot');
     await act(async () => answer());
@@ -284,7 +390,7 @@ describe('BotMemoryEditor', () => {
   });
 
   it('says that a save failed, and keeps the lines', async () => {
-    refuse = () => Object.assign(new Error('down'), { status: 500 });
+    refuse = down;
     await open();
     type('Likes tea', 'Likes green tea');
     press(SAVE);
@@ -310,6 +416,7 @@ describe('BotMemoryEditor', () => {
     it('saves the person’s words over the bot’s when they stand by them', async () => {
       await refused();
       expect(texts()[0]).toBe('Likes green tea');
+      expect(screen.getByText('bots.chat.file.memory.readsNow Likes black tea')).toBeTruthy();
       press('bots.chat.file.memory.keepMine');
       await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
       expect(saved.mock.calls[1]?.[0].changed).toContainEqual({
@@ -321,10 +428,43 @@ describe('BotMemoryEditor', () => {
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     });
 
+    it('says which fact is gone, and adds the line again only when they stand by it', async () => {
+      await open();
+      type('Likes tea', 'Likes green tea');
+      facts = facts.slice(1);
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.gone');
+      expect(saved.mock.calls[0]?.[0].added).toEqual([]);
+      refuse = null;
+      press('bots.chat.file.memory.keepMine');
+      await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+      expect(idsOf(saved.mock.calls[1]?.[0])).toEqual({
+        changed: [],
+        added: ['Likes green tea'],
+        removed: [],
+      });
+    });
+
+    it('is settled at once when the line they deleted is gone already', async () => {
+      await open();
+      caret('Likes tea', 0, 9);
+      type('Likes tea', '');
+      facts = facts.slice(1);
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByRole('alert');
+      press('bots.chat.file.memory.keepMine');
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(saved).toHaveBeenCalledTimes(1);
+      expect(texts()).toEqual(['Ships on Fridays', 'Fixed the pager']);
+      expect(button(SAVE).disabled).toBe(true);
+    });
+
     it('takes the bot’s words, and keeps the other lines to save', async () => {
       await refused();
       press('bots.chat.file.memory.takeNew');
-      expect(screen.queryByRole('alert')).toBeNull();
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
       expect(texts().slice(0, 2)).toEqual(['Likes black tea', 'Ships on Mondays']);
       press(SAVE);
       await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
@@ -336,8 +476,9 @@ describe('BotMemoryEditor', () => {
     await open();
     type('Likes tea', 'x'.repeat(BOT_MEMORY_FACT_MAX + 2));
     expect(screen.getByText('bots.chat.file.memory.tooLong 2')).toBeTruthy();
+    expect(lines()[0]?.getAttribute('aria-invalid')).toBe('true');
     expect(button(SAVE).disabled).toBe(true);
-    fireEvent.keyDown(lines()[0] as HTMLElement, { key: 's', metaKey: true });
+    fireEvent.keyDown(lines()[0] as HTMLElement, { key: 's', ctrlKey: true });
     expect(saved).not.toHaveBeenCalled();
   });
 
@@ -351,6 +492,16 @@ describe('BotMemoryEditor', () => {
     caret('Likes tea', 0);
     fireEvent.keyDown(line('Likes tea'), { key: 'Backspace' });
     expect(texts().slice(0, 2)).toEqual(['Lives in Lugo', 'Likes tea']);
+    fireEvent.keyDown(line('Likes tea'), { key: 'ArrowUp' });
+    const theirs = line('Lives in Lugo');
+    expect(document.activeElement).toBe(theirs);
+    caret('Lives in Lugo', 0);
+    fireEvent.keyDown(theirs, { key: 'Enter' });
+    fireEvent.keyDown(theirs, { key: 'Backspace' });
+    fireEvent.paste(theirs, { clipboardData: { getData: () => 'One\nTwo' } });
+    expect(texts()).toHaveLength(4);
+    expect(button('bots.chat.file.memory.part.log').disabled).toBe(true);
+    expect(screen.queryByText(UNSAVED)).toBeNull();
   });
 
   it('moves the line the caret is in to the other part', async () => {
@@ -373,6 +524,50 @@ describe('BotMemoryEditor', () => {
     press(SAVE);
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(saved.mock.calls[0]?.[0].added[0]?.tier).toBe('log');
+  });
+
+  const item = async (name: string) => {
+    press('bots.chat.file.more');
+    return screen.findByRole('menuitem', { name });
+  };
+
+  it('keeps the lines that were added when the rest is forgotten', async () => {
+    await open();
+    type('Likes tea', 'Likes green tea');
+    press(/^bots\.chat\.file\.memory\.add$/);
+    type('', 'Mine');
+    fireEvent.click(await item('bots.chat.file.memory.clear'));
+    await screen.findByRole('alertdialog');
+    press('bots.settings.memory.clearAll');
+    await waitFor(() => expect(texts()).toEqual(['Mine']));
+  });
+
+  it('does not tidy over unsaved lines, and undoes a tidy only once', async () => {
+    dream = { latest: { undoneAt: null }, pending: false };
+    undoFails = true;
+    await open();
+    type('Likes tea', 'Likes green tea');
+    const locked = await item('bots.chat.file.memory.tidyOnceSaved');
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.chat.file.discard' }));
+    fireEvent.click(await item('bots.chat.file.memory.undoTidy'));
+    await waitFor(() => expect(undone).toHaveBeenCalledWith('bot-1'));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'bots.settings.memory.dream.undoFailed',
+    );
+  });
+
+  it('says that a tidy is under way, and when its state could not be read', async () => {
+    dream = { latest: { undoneAt: DAY }, pending: true };
+    await open();
+    expect(await screen.findByText('bots.settings.memory.dream.tidying')).toBeTruthy();
+    await item('bots.settings.memory.dream.tidying');
+    expect(screen.queryByRole('menuitem', { name: 'bots.chat.file.memory.undoTidy' })).toBeNull();
+    cleanup();
+    queryClient.clear();
+    dream = null;
+    await open();
+    expect(await screen.findByText('bots.settings.memory.dream.loadFailed')).toBeTruthy();
   });
 
   it('turns learning off, tidies, and asks before it forgets everything', async () => {

@@ -34,8 +34,8 @@ export function BotFactRow({
   const locale = useLocale();
   const edit = useFactEdit(botId, fact);
   const remove = useDeleteBotFact();
-  const date = formatMediumDate(fact.updatedAt, locale);
   const row = factRowModel(fact, keptBy === undefined ? { botId } : { account: true });
+  const date = formatMediumDate(row.date, locale);
   const kind = row.kind && t(`bots.settings.memory.${row.kind}`);
   const meta = t(`bots.settings.memory.${row.meta}`, { date, bot: keptBy });
 

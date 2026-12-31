@@ -8,10 +8,12 @@ import { useStoredText } from '@oppenheimer/frontend-web';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  isUnsaved,
   keptMemoryDraft,
   type MemoryDraft,
   type MemoryPage,
   type MemoryPlace,
+  type MemoryRows,
   memoryDrafts,
   memoryRows,
   memorySave,
@@ -22,14 +24,10 @@ import {
   savesNothing,
   withoutLines,
 } from '../../../lib/memory-draft';
+import { useMemorySteps } from './use-memory-steps';
 
-/** The drafts before and after the one on screen, and what the last step was, which more of the same joins. */
-interface Steps {
-  undo: string[];
-  redo: string[];
-  last: string | null;
-}
-const NO_STEPS: Steps = { undo: [], redo: [], last: null };
+const isTooLong = ({ profile, log }: MemoryRows) =>
+  [...profile, ...log].some((row) => row.touched && factOverBy(row.content) > 0);
 
 /**
  * A bot's memory as the person left it: its facts under the lines they
@@ -42,59 +40,28 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const draft = readMemoryDraft(useStoredText(memoryDrafts, botId));
   const { save, saving } = useBotMemorySave(botId);
   const reload = useReloadBotMemory();
-  // From the press, before `isPending` has been drawn: a second one sends nothing.
+  const steps = useMemorySteps(botId);
+  // From the press, before `saving` has been drawn: a second one sends nothing.
   const sending = useRef(false);
-  const steps = useRef(NO_STEPS);
   /** Where the lines saved from here stand, so that a save moves none. */
   const [settled, setSettled] = useState<readonly MemoryPlace[]>([]);
   const rows = memoryRows(facts, draft, [...settled, ...draft.placed]);
-  const over = [...rows.profile, ...rows.log].some(
-    (row) => row.touched && factOverBy(row.content) > 0,
-  );
-  const outdated = outdatedLines(draft, facts);
+  const refused = isMemoryConflict(save.error);
 
-  /** The document at this moment, which a handler drawn earlier has to read afresh. */
+  // A handler reads the document at its call: drawn earlier, it goes on being
+  // the same function while the person types.
   const page = (): MemoryPage => ({ facts, draft: readMemoryDraft(memoryDrafts.read(botId)) });
-
-  /** One step of undo, unless it goes on with the one before (`step`: the same word of the same line). */
-  const change = (next: MemoryDraft, step: string | null = null) => {
-    const { undo, last } = steps.current;
-    const goesOn = step !== null && step === last;
-    steps.current = {
-      undo: goesOn ? undo : [...undo, memoryDrafts.read(botId)],
-      redo: [],
-      last: step,
-    };
-    memoryDrafts.write(botId, keptMemoryDraft(next));
+  const rowsNow = (): MemoryRows => {
+    const now = page();
+    return memoryRows(facts, now.draft, [...settled, ...now.draft.placed]);
   };
 
-  const undoStep = () => {
-    const { undo, redo } = steps.current;
-    const back = undo.at(-1);
-    if (back === undefined) return;
-    steps.current = {
-      undo: undo.slice(0, -1),
-      redo: [...redo, memoryDrafts.read(botId)],
-      last: null,
-    };
-    memoryDrafts.write(botId, back);
-  };
-
-  const redoStep = () => {
-    const { undo, redo } = steps.current;
-    const again = redo.at(-1);
-    if (again === undefined) return;
-    steps.current = {
-      undo: [...undo, memoryDrafts.read(botId)],
-      redo: redo.slice(0, -1),
-      last: null,
-    };
-    memoryDrafts.write(botId, again);
-  };
-
-  const send = () => {
-    const sent = memorySave(page().draft, facts);
-    if (savesNothing(sent) || over || saving || sending.current) return;
+  /** `over` is what the facts say now, where they were just read again. */
+  const send = (over = facts, typing: string | null = null) => {
+    const { draft: now } = page();
+    const sent = memorySave(now, over);
+    const nothing = savesNothing(sent) || isTooLong(memoryRows(over, now));
+    if (nothing || saving || sending.current) return;
     sending.current = true;
     const settle = memoryDrafts.setter(botId);
     const ids = [...sent.changed, ...sent.added, ...sent.removed].map((line) => line.id);
@@ -102,13 +69,12 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     save.mutateAsync({ id: botId, save: sent }).then(
       (saved) => {
         sending.current = false;
-        // Older steps are over facts that are not there any more.
-        steps.current = NO_STEPS;
+        steps.forget();
         flushSync(() =>
           settle((kept) => {
             const typed = readMemoryDraft(kept);
             setSettled((places) => [...places, ...typed.placed]);
-            return keptMemoryDraft(rebasedDraft(typed, facts, saved, ids));
+            return keptMemoryDraft(rebasedDraft(typed, over, saved, ids, typing));
           }),
         );
       },
@@ -120,35 +86,53 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     );
   };
 
+  /** The refusal answered, over what the facts say by then; not while they cannot be read, which the list says. */
+  const settleRefusal = async (
+    answer: (draft: MemoryDraft, now: readonly BotMemoryFactEntity[]) => MemoryDraft,
+  ) => {
+    const now = await reload(botId).catch(() => null);
+    if (!now) return null;
+    steps.change(answer(page().draft, now));
+    save.reset();
+    return now;
+  };
+
   return {
     rows,
     page,
-    change,
-    undoStep,
-    redoStep,
-    dirty: !savesNothing(memorySave(draft, facts)),
-    over,
+    rowsNow,
+    change: steps.change,
+    undo: steps.undo,
+    redo: steps.redo,
+    dirty: isUnsaved(draft, facts),
+    tooLong: isTooLong(rows),
     saving,
-    save: send,
+    /** `typing` is the line the caret is in: a space at its end is on the way to a word. */
+    save: (typing: string | null) => send(facts, typing),
     /** Why the last save did not land, other than what the bot changed meanwhile. */
-    error: isMemoryConflict(save.error) ? null : save.error,
-    /** How many of the person's lines the bot changed or forgot since they were read; null while no save was refused for it. */
-    conflict: isMemoryConflict(save.error) ? outdated.length : null,
+    error: refused ? null : save.error,
+    refused,
+    /** After a refusal, the person's lines whose facts read differently now or are gone. */
+    outdated: refused ? outdatedLines(draft, facts) : [],
     dismissError: save.reset,
     /** An edit like any other, so undo brings it back. */
     discard: () => {
-      change(NO_DRAFT);
+      steps.change(NO_DRAFT);
       save.reset();
+    },
+    /** The bot forgot everything: of the draft, only the lines the person added are still about something. */
+    cleared: () => {
+      const { added, placed } = page().draft;
+      steps.change({ ...NO_DRAFT, added, placed });
     },
     /** After a refusal: the person's lines over what the bot wrote. */
-    keepMine: () => {
-      change(rebasedDraft(draft, facts, facts, outdated));
-      send();
+    keepMine: async () => {
+      const now = await settleRefusal((lines, read) =>
+        rebasedDraft(lines, read, read, outdatedLines(lines, read)),
+      );
+      if (now) send(now);
     },
     /** After a refusal: what the bot wrote, and the person's other lines still to save. */
-    takeNew: () => {
-      change(withoutLines(draft, outdated));
-      save.reset();
-    },
+    takeNew: () => settleRefusal((lines, read) => withoutLines(lines, outdatedLines(lines, read))),
   };
 }

@@ -16490,7 +16490,7 @@
         ]
       },
       "patch": {
-        "description": "Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed since is a conflict. Facts it does not name stay as they are. Answers what the bot remembers now, newest first.",
+        "description": "Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.",
         "operationId": "saveBotMemory",
         "parameters": [
           {
@@ -16557,7 +16557,7 @@
             }
           },
           "409": {
-            "description": "BOTS_057 — Some of the facts were changed or forgotten since they were read",
+            "description": "BOTS_057 — Some of the facts were changed or forgotten since they were read, or this bot does not keep them; `factIds` names them",
             "content": {
               "application/problem+json": {
                 "schema": {

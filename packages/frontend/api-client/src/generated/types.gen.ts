@@ -16084,7 +16084,7 @@ export type SaveBotMemoryErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * BOTS_057 — Some of the facts were changed or forgotten since they were read
+     * BOTS_057 — Some of the facts were changed or forgotten since they were read, or this bot does not keep them; `factIds` names them
      */
     409: ProblemDetailsDto;
     /**

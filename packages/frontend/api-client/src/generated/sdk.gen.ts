@@ -2454,7 +2454,7 @@ export const findBotMemory = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Save the lines of a bot’s memory that were edited
  *
- * Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed since is a conflict. Facts it does not name stay as they are. Answers what the bot remembers now, newest first.
+ * Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.
  */
 export const saveBotMemory = <ThrowOnError extends boolean = false>(options: Options<SaveBotMemoryData, ThrowOnError>): RequestResult<SaveBotMemoryResponses, SaveBotMemoryErrors, ThrowOnError> => (options.client ?? client).patch<SaveBotMemoryResponses, SaveBotMemoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

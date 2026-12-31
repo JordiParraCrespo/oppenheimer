@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BotFile } from '../../../../lib/document-files';
 import { BotFileBar } from '../bot-file-bar';
+import { BotMemoryEditorSkeleton } from './bot-memory-editor/bot-memory-editor-skeleton';
 import { BotMemoryToolbar } from './bot-memory-toolbar';
 import { MarkdownToolbar } from './markdown-toolbar';
 
@@ -42,9 +43,11 @@ export function BotFileEditorSkeleton({
         <FileEditorNote icon={<Info aria-hidden />} title={t('bots.chat.file.about.title')}>
           {t(`bots.chat.file.about.${file}`, { name: botName })}
         </FileEditorNote>
-        {LINES.map((line) => (
-          <Skeleton key={line} shape="sm" className={`mb-2.5 h-3.5 ${line}`} />
-        ))}
+        {file === 'memory' ? (
+          <BotMemoryEditorSkeleton />
+        ) : (
+          LINES.map((line) => <Skeleton key={line} shape="sm" className={`mb-2.5 h-3.5 ${line}`} />)
+        )}
       </FileEditorPaper>
     </div>
   );

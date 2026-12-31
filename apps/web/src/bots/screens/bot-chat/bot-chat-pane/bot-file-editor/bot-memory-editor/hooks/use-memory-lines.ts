@@ -15,25 +15,42 @@ import type { useMemoryDraft } from './use-memory-draft';
 
 type Field = HTMLTextAreaElement;
 
+const OTHERS_KEYS = 'input, textarea, select, [contenteditable="true"], [role="alertdialog"]';
+
+const wordsIn = (text: string) => text.trim().split(/\s+/).length;
+
 /**
  * The memory's lines typed as one document: Enter makes a fact, Backspace at
  * the start of one joins it to the line before, the arrows go from line to
- * line, pasted lines are a fact each, and undo takes back any of it.
+ * line, pasted lines are a fact each, and undo takes back any of it. A fact
+ * another bot keeps is gone through with the arrows, and nothing else.
  */
-export function useMemoryLines(memory: ReturnType<typeof useMemoryDraft>, botId: string) {
-  const { rows, page, change } = memory;
+export function useMemoryLines(
+  { rows, rowsNow, page, change, undo, redo }: ReturnType<typeof useMemoryDraft>,
+  botId: string,
+) {
   const fields = useRef(new Map<string, Field>());
   const [at, setAt] = useState<string | null>(null);
   const isOwn = (row: MemoryRow) => !row.fact?.isSharedWith(botId);
-  const own = [...rows.profile, ...rows.log].filter(isOwn);
-  const current = own.find((row) => row.id === at);
+  const current = [...rows.profile, ...rows.log].find((row) => row.id === at);
+  // Null for a fact another bot keeps, which is not moved from here.
+  const part = current && isOwn(current) ? current.tier : null;
+
+  /** The line of `id` as it is at this moment, with every line of the document and those of its part. */
+  const lineOf = (id: string) => {
+    const { profile, log } = rowsNow();
+    const all = [...profile, ...log];
+    const row = all.find((each) => each.id === id);
+    if (!row) return null;
+    const part = row.tier === 'profile' ? profile : log;
+    return { row, all, above: part[part.indexOf(row) - 1] };
+  };
 
   const focus = (id: string | undefined, caret: number) => {
     const field = id ? fields.current.get(id) : undefined;
     field?.focus();
     field?.setSelectionRange(caret, caret);
   };
-  const above = (row: MemoryRow) => rows[row.tier][rows[row.tier].indexOf(row) - 1];
 
   /** Drawn at once, so the caret can go to a line that was not there. */
   const redraw = (next: MemoryDraft, id: string | undefined, caret: number) => {
@@ -41,51 +58,74 @@ export function useMemoryLines(memory: ReturnType<typeof useMemoryDraft>, botId:
     focus(id, caret);
   };
 
+  /** New lines, the first under `under`; `next` is the document they are added to. */
+  const addAll = (
+    next: MemoryDraft,
+    lines: string[],
+    tier: BotMemoryTier,
+    under: string | null,
+  ) => {
+    const { facts } = page();
+    let draft = next;
+    let last = under;
+    for (const content of lines) {
+      const id = crypto.randomUUID();
+      draft = addedLine({ facts, draft }, id, { content, tier }, last);
+      last = id;
+    }
+    return { draft, last };
+  };
+
   /** `texts` in place of what is selected in the line: the first stays in it, each other is a line of its own. */
-  const breakLine = (row: MemoryRow, field: Field, texts: readonly string[]) => {
+  const breakLine = (id: string, field: Field, texts: readonly string[]) => {
+    const line = lineOf(id);
+    if (!line) return;
     const [first = '', ...rest] = texts;
     const before = field.value.slice(0, field.selectionStart);
     const after = field.value.slice(field.selectionEnd);
-    const last = rest.at(-1);
-    // Enter at the start of a line makes room above it; the line stays the fact it was.
-    if (rest.length === 1 && first + last === '' && before === '' && after !== '') {
-      const id = crypto.randomUUID();
-      const next = addedLine(page(), id, { content: '', tier: row.tier }, above(row)?.id ?? null);
-      return redraw(next, id, 0);
+    const { tier } = line.row;
+    // Whole lines put at the start of one go above it: it stays the fact it was.
+    if (before === '' && after !== '' && rest.at(-1) === '') {
+      const lines = texts.slice(0, -1);
+      const { draft, last } = addAll(page().draft, lines, tier, line.above?.id ?? null);
+      return redraw(draft, last ?? undefined, lines.at(-1)?.length ?? 0);
     }
-    let { draft } = page();
-    const { facts } = page();
-    let under = row.id;
-    draft = typedLine({ facts, draft }, row.id, before + first + (rest.length === 0 ? after : ''));
-    rest.forEach((text, index) => {
-      const id = crypto.randomUUID();
-      const content = index === rest.length - 1 ? text + after.trimStart() : text;
-      draft = addedLine({ facts, draft }, id, { content, tier: row.tier }, under);
-      under = id;
-    });
-    redraw(draft, under, last === undefined ? (before + first).length : last.length);
+    const end = rest.at(-1);
+    const lines = rest.map((text, index) =>
+      index === rest.length - 1 ? text + after.trimStart() : text,
+    );
+    const typed = typedLine(page(), id, before + first + (end === undefined ? after : ''));
+    const { draft, last } = addAll(typed, lines, tier, id);
+    redraw(draft, last ?? undefined, end === undefined ? (before + first).length : end.length);
   };
 
   /** The line is gone and what it said is at the end of the one before. */
-  const joinLine = (row: MemoryRow) => {
-    const to = above(row);
-    const next = removedLine(page(), row.id, to?.id ?? null);
+  const joinLine = (id: string) => {
+    const line = lineOf(id);
+    if (!line) return;
+    const { row, all, above } = line;
+    const next = removedLine(page(), id, above?.id ?? null);
     if (row.content === '') {
-      const near = own[own.indexOf(row) - 1];
-      const from = own[own.indexOf(row) + 1];
+      const near = all[all.indexOf(row) - 1];
+      const from = all[all.indexOf(row) + 1];
       return redraw(next, (near ?? from)?.id, near?.content.length ?? 0);
     }
-    if (!to || !isOwn(to)) return;
-    const { facts } = page();
-    const joined = typedLine({ facts, draft: next }, to.id, to.content + row.content);
-    redraw(joined, to.id, to.content.length);
+    if (!above || !isOwn(above)) return;
+    const joined = typedLine(
+      { facts: page().facts, draft: next },
+      above.id,
+      above.content + row.content,
+    );
+    redraw(joined, above.id, above.content.length);
   };
 
   /** Whether the arrow left the line. */
-  const leaveLine = (row: MemoryRow, field: Field, key: string): boolean => {
+  const leaveLine = (id: string, field: Field, key: string): boolean => {
+    const line = lineOf(id);
+    if (!line) return false;
     const { selectionStart: start, selectionEnd: end, value } = field;
-    const place = own.indexOf(row);
-    const [before, after] = [own[place - 1], own[place + 1]];
+    const place = line.all.indexOf(line.row);
+    const [before, after] = [line.all[place - 1], line.all[place + 1]];
     if (key === 'ArrowUp' && before && caretOnRow(field, 'first')) {
       focus(before.id, Math.min(start, before.content.length));
     } else if (key === 'ArrowDown' && after && caretOnRow(field, 'last')) {
@@ -96,67 +136,92 @@ export function useMemoryLines(memory: ReturnType<typeof useMemoryDraft>, botId:
     return true;
   };
 
-  /** Save, undo and redo, wherever in the document the focus is. */
-  const shortcut = (event: KeyboardEvent): boolean => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
-    const key = event.key.toLowerCase();
-    if (key === 's') memory.save();
-    else if (key === 'y' || (key === 'z' && event.shiftKey)) memory.redoStep();
-    else if (key === 'z') memory.undoStep();
-    else return false;
-    return true;
-  };
-
-  const press = (row: MemoryRow, event: KeyboardEvent<Field>): boolean => {
-    const field = event.currentTarget;
-    const bare = !(event.shiftKey || event.metaKey || event.ctrlKey || event.altKey);
-    if (event.key === 'Enter') {
-      if (field.value.trim() !== '') breakLine(row, field, ['', '']);
-      return true;
-    }
-    if (event.key === 'Backspace' && field.selectionEnd === 0) {
-      joinLine(row);
-      return true;
-    }
-    return bare && leaveLine(row, field, event.key);
+  /** Undo or redo. When it takes the line with the caret away, the nearest one above gets it. */
+  const step = (take: () => void) => {
+    const ids = lineOf(at ?? '')?.all.map((row) => row.id) ?? [];
+    const place = ids.indexOf(at ?? '');
+    flushSync(take);
+    if (document.activeElement !== document.body) return;
+    const above = ids.slice(0, Math.max(place, 0)).reverse();
+    const near = [...above, ...ids].find((id) => fields.current.has(id));
+    focus(near, fields.current.get(near ?? '')?.value.length ?? 0);
   };
 
   return {
-    /** The part of the document the caret is in, or was last. */
-    part: current?.tier ?? null,
-    field: (row: MemoryRow) => ({
-      ref: (field: Field | null) => {
-        if (field) fields.current.set(row.id, field);
-        return () => void fields.current.delete(row.id);
+    /** The line the caret is in, or was last. */
+    at: current?.id ?? null,
+    /** The part that line is in, when it can be moved to the other. */
+    part,
+    /** Whether a key pressed at `target` is this document's: not one typed into another field, or at a question over it. */
+    hears: (target: EventTarget | null) =>
+      !(target instanceof Element) ||
+      !target.closest(OTHERS_KEYS) ||
+      [...fields.current.values()].some((field) => field === target),
+    undo: () => step(undo),
+    redo: () => step(redo),
+    /** What a line answers with, the same functions from one keystroke to the next. */
+    on: {
+      mount: (id: string, field: Field) => {
+        fields.current.set(id, field);
+        return () => void fields.current.delete(id);
       },
-      onFocus: () => setAt(row.id),
-      // A line left empty was not wanted. Another window is no leaving.
-      onBlur: ({ relatedTarget }: FocusEvent<Field>) => {
-        if (row.fact || row.content.trim() !== '' || !relatedTarget) return;
-        change(removedLine(page(), row.id, above(row)?.id ?? null), `leave ${row.id}`);
+      focus: setAt,
+      blur: (id: string, { relatedTarget, currentTarget }: FocusEvent<Field>) => {
+        const line = lineOf(id);
+        // Another window is no leaving.
+        if (!line || !relatedTarget) return;
+        const { row, above } = line;
+        // A line left empty was not wanted, and a space at a fact's end is no change of it.
+        if (!row.fact && row.content.trim() === '') {
+          change(removedLine(page(), id, above?.id ?? null), `leave ${id}`);
+        } else if (row.fact && currentTarget.value.trim() === row.fact.content && isOwn(row)) {
+          if (row.content !== row.fact.content) {
+            change(typedLine(page(), id, row.fact.content), `leave ${id}`);
+          }
+        }
       },
-      onChange: ({ target }: { target: Field }) => {
-        const word = target.value.trim().split(/\s+/).length;
-        change(typedLine(page(), row.id, target.value), `${row.id} ${word}`);
+      change: (id: string, value: string) => {
+        const [first = '', ...rest] = value.split('\n');
+        // A phone's keyboard may write the line break itself, with no key for it.
+        if (rest.length > 0 && !lineOf(id)?.row.content.includes('\n')) {
+          const line = lineOf(id);
+          if (!line) return;
+          const { draft, last } = addAll(typedLine(page(), id, first), rest, line.row.tier, id);
+          return redraw(draft, last ?? undefined, 0);
+        }
+        change(typedLine(page(), id, value), `${id} ${wordsIn(value)}`);
       },
-      onKeyDown: (event: KeyboardEvent<Field>) => {
+      press: (id: string, event: KeyboardEvent<Field>) => {
         if (event.nativeEvent.isComposing) return;
-        if (shortcut(event) || press(row, event)) event.preventDefault();
+        const field = event.currentTarget;
+        const held = event.shiftKey || event.metaKey || event.ctrlKey || event.altKey;
+        const own = !field.readOnly;
+        if (own && event.key === 'Enter') {
+          if (field.value.trim() !== '') breakLine(id, field, ['', '']);
+        } else if (own && event.key === 'Backspace' && field.selectionEnd === 0) joinLine(id);
+        else if (held || !leaveLine(id, field, event.key)) return;
+        event.preventDefault();
       },
-      onPaste: (event: ClipboardEvent<Field>) => {
+      paste: (id: string, event: ClipboardEvent<Field>) => {
+        const field = event.currentTarget;
         const pasted = event.clipboardData.getData('text/plain');
         const texts = pastedFacts(pasted);
-        if (texts.length < 2) return;
+        const whole = /\n\s*$/.test(pasted) && field.value.slice(field.selectionEnd) !== '';
+        if (field.readOnly || texts.length + Number(whole) < 2) return;
         event.preventDefault();
-        breakLine(row, event.currentTarget, texts);
+        breakLine(id, field, whole ? [...texts, ''] : texts);
       },
-    }),
+    },
     /** A new fact under the line the caret is in, or at the top of `tier`. */
     add: (tier?: BotMemoryTier) => {
-      const id = crypto.randomUUID();
       const under = tier ? undefined : current;
-      const line = { content: '', tier: tier ?? under?.tier ?? 'profile' };
-      redraw(addedLine(page(), id, line, under?.id ?? null), id, 0);
+      const { draft, last } = addAll(
+        page().draft,
+        [''],
+        tier ?? under?.tier ?? 'profile',
+        under?.id ?? null,
+      );
+      redraw(draft, last ?? undefined, 0);
     },
     /** The line in the other part, at the end nearest to where it was. */
     move: (tier: BotMemoryTier) => {

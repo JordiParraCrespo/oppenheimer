@@ -73,7 +73,7 @@ describe('SaveBotMemoryCommandHandler', () => {
   });
 
   it('answers each refusal with its code, a conflict with the facts in the way', async () => {
-    const { saveTogether, findOneById, run } = setup();
+    const { saveTogether, run } = setup();
     saveTogether.mockResolvedValueOnce('full');
     await expect(run()).rejects.toMatchObject({ code: 'BOTS_009' });
     const factIds = [randomUUID()];
@@ -81,7 +81,12 @@ describe('SaveBotMemoryCommandHandler', () => {
     await expect(run()).rejects.toMatchObject({ code: 'BOTS_057', extensions: { factIds } });
     saveTogether.mockResolvedValueOnce('missing');
     await expect(run()).rejects.toMatchObject({ code: 'BOTS_001' });
+  });
+
+  it('writes nothing to a bot the caller cannot see', async () => {
+    const { saveTogether, findOneById, run } = setup();
     findOneById.mockResolvedValueOnce(None);
     await expect(run()).rejects.toMatchObject({ code: 'BOTS_001' });
+    expect(saveTogether).not.toHaveBeenCalled();
   });
 });

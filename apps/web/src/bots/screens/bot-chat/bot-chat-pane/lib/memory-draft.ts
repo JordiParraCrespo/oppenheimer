@@ -18,6 +18,8 @@ export interface MemoryRow extends MemoryLine {
   id: string;
   /** Null for a line that is not a fact yet, or whose fact the bot forgot meanwhile. */
   fact: BotMemoryFactEntity | null;
+  /** It was a fact when the person came to it, though the bot may have forgotten it since. */
+  stored: boolean;
   /** The person changed it, or added it, and it is not saved. */
   touched: boolean;
 }
@@ -26,8 +28,11 @@ export type MemoryRows = Record<BotMemoryTier, MemoryRow[]>;
 
 const lineSchema = z.object({ content: z.string(), tier: z.enum(BOT_MEMORY_TIERS) });
 const draftSchema = z.object({
-  /** Facts that read differently now, each with the `updatedAt` it was read at. */
-  changed: z.record(z.string(), lineSchema.extend({ seenAt: z.string() })),
+  /** Facts that read differently now, each with the `updatedAt` it was read at; no `content` where only its part changed. */
+  changed: z.record(
+    z.string(),
+    lineSchema.partial({ content: true }).extend({ seenAt: z.string() }),
+  ),
   added: z.record(z.string(), lineSchema),
   /** Facts taken out, by the `updatedAt` each was read at. */
   removed: z.record(z.string(), z.string()),
@@ -75,7 +80,11 @@ function lineIn(
   id: string,
 ): MemoryLine | null {
   if (id in draft.removed) return null;
-  return draft.changed[id] ?? draft.added[id] ?? factOf(facts, id);
+  const fact = factOf(facts, id);
+  const changed = draft.changed[id];
+  if (!changed) return draft.added[id] ?? fact;
+  const content = changed.content ?? fact?.content;
+  return content === undefined ? null : { content, tier: changed.tier };
 }
 
 /** `id` reads as `line` from now on, or is taken out. A fact back as it was is no change. */
@@ -88,21 +97,15 @@ function withLine(
   const fact = factOf(facts, id);
   // What the person first wrote over, which a later read of the fact does not move.
   const seenAt = draft.changed[id]?.seenAt ?? draft.removed[id] ?? fact?.updatedAt.toISOString();
-  const next = {
-    ...draft,
-    changed: without(draft.changed, id),
-    added: without(draft.added, id),
-    removed: without(draft.removed, id),
-  };
+  const next = droppedLine(draft, id);
   if (!line) {
     if (fact && seenAt) next.removed[id] = seenAt;
     return next;
   }
   const { content, tier } = line;
-  if (!fact || !seenAt) next.added[id] = { content, tier };
-  else if (fact.content !== content || fact.tier !== tier) {
-    next.changed[id] = { content, tier, seenAt };
-  }
+  if (!seenAt) next.added[id] = { content, tier };
+  else if (fact?.content !== content) next.changed[id] = { content, tier, seenAt };
+  else if (fact.tier !== tier) next.changed[id] = { tier, seenAt };
   return next;
 }
 
@@ -117,15 +120,16 @@ export function memoryRows(
   placed: readonly MemoryPlace[] = draft.placed,
 ): MemoryRows {
   const rows: MemoryRows = { profile: [], log: [] };
-  const listed = new Set(facts.map((fact) => fact.id));
+  const listed = new Map(facts.map((fact) => [fact.id, fact]));
   const unlisted = [...Object.keys(draft.changed), ...Object.keys(draft.added)];
-  for (const id of [...listed, ...unlisted.filter((each) => !listed.has(each))]) {
-    const line = lineIn(draft, facts, id);
+  for (const id of [...listed.keys(), ...unlisted.filter((each) => !listed.has(each))]) {
+    const fact = listed.get(id) ?? null;
+    const line = lineIn(draft, fact ? [fact] : [], id);
     if (!line) continue;
-    const fact = factOf(facts, id);
     const { content, tier } = line;
     const touched = !fact || fact.content !== content.trim() || fact.tier !== tier;
-    rows[tier].push({ id, content, tier, fact, touched });
+    const stored = fact !== null || id in draft.changed;
+    rows[tier].push({ id, content, tier, fact, stored, touched });
   }
   for (const { id, after } of placed) {
     for (const part of [rows.profile, rows.log]) {
@@ -141,27 +145,32 @@ export function memoryRows(
   return rows;
 }
 
-/** What a save sends: the lines that differ from the facts. One left empty forgets its fact. */
+/**
+ * What a save sends: the lines that differ from the facts, in the order they
+ * are read in. One left empty forgets its fact. One whose fact is gone is sent
+ * as it was, for the API to refuse and the person to answer.
+ */
 export function memorySave(
   draft: MemoryDraft,
   facts: readonly BotMemoryFactEntity[],
 ): SaveBotMemoryDto {
   const save: SaveBotMemoryDto = { changed: [], added: [], removed: [] };
-  for (const [id, line] of Object.entries({ ...draft.added, ...draft.changed })) {
-    const fact = factOf(facts, id);
-    const content = line.content.trim();
+  const { profile, log } = memoryRows(facts, draft);
+  for (const { id, tier, fact, touched, ...row } of [...profile, ...log]) {
+    if (!touched) continue;
+    const content = row.content.trim();
     const seenAt = draft.changed[id]?.seenAt ?? fact?.updatedAt.toISOString();
-    if (content === '') {
-      if (fact && seenAt) save.removed.push({ id, seenAt });
-    } else if (!fact || !seenAt) save.added.push({ id, content, tier: line.tier });
-    else if (fact.content !== content || fact.tier !== line.tier) {
-      save.changed.push({ id, content, tier: line.tier, seenAt });
-    }
+    if (seenAt && content === '') save.removed.push({ id, seenAt });
+    else if (seenAt) save.changed.push({ id, content, tier, seenAt });
+    else if (content !== '') save.added.push({ id, content, tier });
   }
-  for (const [id, seenAt] of Object.entries(draft.removed)) {
-    if (factOf(facts, id)) save.removed.push({ id, seenAt });
-  }
+  for (const [id, seenAt] of Object.entries(draft.removed)) save.removed.push({ id, seenAt });
   return save;
+}
+
+/** Whether a save would send anything, which is what "unsaved" means wherever it is said. */
+export function isUnsaved(draft: MemoryDraft, facts: readonly BotMemoryFactEntity[]): boolean {
+  return !savesNothing(memorySave(draft, facts));
 }
 
 export function savesNothing(save: SaveBotMemoryDto): boolean {
@@ -172,16 +181,19 @@ export function savesNothing(save: SaveBotMemoryDto): boolean {
  * The draft over the facts as they are now (`after`), for the lines of `ids`:
  * after a save, what the person typed while it was on its way; after a refused
  * one they stand by, the same lines over what the bot wrote. `before` is what
- * the draft was typed over.
+ * the draft was typed over. A space at a line's end is not saved, so it is no
+ * change either, but in the line being typed in (`typing`).
  */
 export function rebasedDraft(
   draft: MemoryDraft,
   before: readonly BotMemoryFactEntity[],
   after: readonly BotMemoryFactEntity[],
   ids: readonly string[],
+  typing: string | null = null,
 ): MemoryDraft {
   return ids.reduce((next, id) => {
-    const line = lineIn(draft, before, id);
+    const left = lineIn(draft, before, id);
+    const line = left && id !== typing ? { ...left, content: left.content.trim() } : left;
     const forgotten = !line?.content.trim() && !factOf(after, id);
     return forgotten ? droppedLine(next, id) : withLine(droppedLine(next, id), after, id, line);
   }, draft);
@@ -198,11 +210,8 @@ function droppedLine(draft: MemoryDraft, id: string): MemoryDraft {
 
 /** The person's lines over a fact that says something else now, or is gone. */
 export function outdatedLines(draft: MemoryDraft, facts: readonly BotMemoryFactEntity[]): string[] {
-  const seen = [
-    ...Object.entries(draft.changed).map(([id, { seenAt }]) => ({ id, seenAt })),
-    ...Object.entries(draft.removed).map(([id, seenAt]) => ({ id, seenAt })),
-  ];
-  return seen
+  const { changed, removed } = memorySave(draft, facts);
+  return [...changed, ...removed]
     .filter(({ id, seenAt }) => factOf(facts, id)?.updatedAt.toISOString() !== seenAt)
     .map(({ id }) => id);
 }

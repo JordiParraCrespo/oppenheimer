@@ -12,7 +12,7 @@ export function useMemoryCare(botId: string) {
   const { t } = useTranslation();
   // A refetch that fails is not drawn here: the chat beside the file reads the same bot and says so.
   const { data: bot } = useSuspenseBot(botId);
-  const { data: dream } = useBotMemoryDream(botId);
+  const { data: dream, error: unread, refetch } = useBotMemoryDream(botId);
   const update = useUpdateBot();
   const tidy = useRequestBotMemoryDream();
   const undo = useUndoBotMemoryDream();
@@ -25,12 +25,15 @@ export function useMemoryCare(botId: string) {
     { of: tidy, fallback: t('bots.settings.memory.dream.requestFailed') },
     { of: undo, fallback: t('bots.settings.memory.dream.undoFailed') },
   ].find(({ of }) => of.error);
+  const tidying = tidy.isPending || dream?.pending === true;
+  const doing = tidying ? 'tidying' : undo.isPending && 'undoing';
 
   return {
     learning,
     setLearning: (learnAutomatically: boolean) =>
       update.mutate({ id: botId, input: { learnAutomatically } }),
-    tidying: tidy.isPending || dream?.pending === true,
+    /** What is being done to the facts, in words; null while nothing is. */
+    doing: doing ? t(`bots.settings.memory.dream.${doing}`) : null,
     tidy: dream ? () => tidy.mutate(botId) : undefined,
     undoTidy: canUndo ? () => undo.mutate(botId) : undefined,
     failure: failed && {
@@ -38,5 +41,8 @@ export function useMemoryCare(botId: string) {
       fallback: failed.fallback,
       dismiss: () => failed.of.reset(),
     },
+    /** Why it is not known whether there is a tidy to undo. */
+    unread,
+    readAgain: () => void refetch(),
   };
 }

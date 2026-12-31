@@ -3,6 +3,7 @@ import type { BotMemoryTier } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
 import {
   addedLine,
+  isUnsaved,
   keptMemoryDraft,
   type MemoryDraft,
   memoryRows,
@@ -85,9 +86,53 @@ describe('the memory as a document', () => {
     ]);
     const forgotten = facts.filter(({ id }) => id !== 'a');
     expect(texts(typed, forgotten)[0]).toEqual(['Two', 'One more']);
-    expect(memorySave(typed, forgotten).added).toEqual([
-      { id: 'a', content: 'One more', tier: 'profile' },
-    ]);
+  });
+
+  // What breaks this: a line about something the bot forgot, or tidied into
+  // another fact, added again without a word.
+  it('asks before it adds a line whose fact is gone, and drops one that says nothing', () => {
+    const typed = typedLine(over(typedLine(over(NO_DRAFT), 'a', 'One more')), 'b', '');
+    const now = [fact('c', 'Three', 'log')];
+    expect(memorySave(typed, now)).toEqual({
+      changed: [{ id: 'a', content: 'One more', tier: 'profile', seenAt: DAY }],
+      added: [],
+      removed: [{ id: 'b', seenAt: DAY }],
+    });
+    expect(outdatedLines(typed, now)).toEqual(['a', 'b']);
+    expect(memorySave(rebasedDraft(typed, now, now, ['a', 'b']), now)).toEqual({
+      changed: [],
+      added: [{ id: 'a', content: 'One more', tier: 'profile' }],
+      removed: [],
+    });
+  });
+
+  it('keeps when a fact was read, however often it is typed over since', () => {
+    const typed = typedLine(over(NO_DRAFT), 'a', 'Mine');
+    const now = [fact('a', 'The bot’s', 'profile', LATER), ...facts.slice(1)];
+    const again = typedLine({ facts: now, draft: typed }, 'a', 'Mine again');
+    expect(memorySave(again, now).changed[0]?.seenAt).toBe(DAY);
+    const gone = removedLine({ facts: now, draft: again }, 'a', null);
+    expect(memorySave(gone, now).removed).toEqual([{ id: 'a', seenAt: DAY }]);
+    expect(outdatedLines(gone, now)).toEqual(['a']);
+  });
+
+  it('keeps the bot’s newer words in a line that was only moved', () => {
+    const moved = movedLine(over(NO_DRAFT), 'a', 'log', null);
+    const now = [fact('a', 'The bot’s', 'profile', LATER), ...facts.slice(1)];
+    expect(texts(moved, now)[1]).toEqual(['The bot’s', 'Three']);
+  });
+
+  it('adds new lines in the order they are read in', () => {
+    const first = addedLine(over(NO_DRAFT), 'n', { content: 'Second', tier: 'profile' }, null);
+    const both = addedLine(over(first), 'm', { content: 'First', tier: 'profile' }, null);
+    expect(memorySave(both, facts).added.map(({ id }) => id)).toEqual(['m', 'n']);
+  });
+
+  it('calls nothing unsaved that a save would not send', () => {
+    expect(isUnsaved(typedLine(over(NO_DRAFT), 'a', 'One '), facts)).toBe(false);
+    const blank = addedLine(over(NO_DRAFT), 'n', { content: ' ', tier: 'log' }, null);
+    expect(isUnsaved(blank, facts)).toBe(false);
+    expect(isUnsaved(typedLine(over(blank), 'n', 'New'), facts)).toBe(true);
   });
 
   it('knows the lines the bot wrote since, and rebases or gives up those alone', () => {
@@ -108,6 +153,9 @@ describe('the memory as a document', () => {
     const typed = typedLine(over(sent), 'n', 'New and more');
     const saved = [fact('n', 'New', 'profile', LATER), ...facts];
     expect(savesNothing(memorySave(rebasedDraft(sent, facts, saved, ['n']), saved))).toBe(true);
+    const spaced = typedLine(over(sent), 'n', 'New ');
+    expect(rebasedDraft(spaced, facts, saved, ['n']).changed).toEqual({});
+    expect(rebasedDraft(spaced, facts, saved, ['n'], 'n').changed.n?.content).toBe('New ');
     expect(memorySave(rebasedDraft(typed, facts, saved, ['n']), saved).changed).toEqual([
       { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER },
     ]);

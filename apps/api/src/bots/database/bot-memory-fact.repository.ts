@@ -8,6 +8,7 @@ import {
   keysetAfter,
   keysetPage,
 } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
@@ -39,6 +40,8 @@ const CALLERS_BOTS = `SELECT mine.id FROM bot mine
 
 /** A fact about the caller is theirs when one of their bots keeps it in the `person` scope. */
 const ABOUT_CALLER = `fact."scope" = 'person' AND fact."botId" IN (${CALLERS_BOTS})`;
+
+const ID_CONSTRAINT = 'PK_bot_memory_fact';
 
 /** Facts newest first, whichever bots keep them. */
 const FACT_ORDER: KeysetOrder = {
@@ -191,7 +194,8 @@ export class BotMemoryFactRepository
     max: number,
     decide: (kept: BotMemoryFactEntity[]) => MemoryWrites | { conflicts: string[] },
   ): Promise<'saved' | 'full' | 'missing' | { conflicts: string[] }> {
-    return this.dataSource.transaction(async (manager) => {
+    let added: string[] = [];
+    const save = this.dataSource.transaction(async (manager) => {
       if (!(await this.lockBot(manager, bot))) return 'missing' as const;
       // Locked too: an edit or a forget of one fact does not take the bot's lock.
       const kept = await manager
@@ -207,6 +211,7 @@ export class BotMemoryFactRepository
         .getMany();
       const writes = decide(kept.map((record) => this.mapper.toDomain(record)));
       if ('conflicts' in writes) return writes;
+      added = writes.added.map((fact) => fact.id);
       if (writes.added.length > 0) {
         const count = await this.countOwn(manager, bot);
         if (count - writes.removed.length + writes.added.length > max) return 'full' as const;
@@ -214,6 +219,13 @@ export class BotMemoryFactRepository
       await this.write(manager, bot, writes);
       return 'saved' as const;
     });
+    try {
+      return await save;
+    } catch (error) {
+      // An id a client made that another bot's fact has: which bot is not said.
+      if (uniqueViolationOf(error) === ID_CONSTRAINT) return { conflicts: added };
+      throw error;
+    }
   }
 
   /** A statement for each kind of write, however many facts it holds. */
@@ -222,12 +234,16 @@ export class BotMemoryFactRepository
     bot: { organizationId: string; id: string },
     { added, edited, removed }: MemoryWrites,
   ): Promise<void> {
-    const columnsOf = (facts: readonly BotMemoryFactEntity[]) => [
-      facts.map((fact) => fact.id),
-      facts.map((fact) => fact.content),
-      facts.map((fact) => fact.source),
-      facts.map((fact) => fact.tier),
-    ];
+    const columnsOf = (facts: readonly BotMemoryFactEntity[]) => {
+      const records = facts.map((fact) => this.mapper.toPersistence(fact));
+      return [
+        records.map((record) => record.id),
+        records.map((record) => record.content),
+        records.map((record) => record.source),
+        records.map((record) => record.tier),
+        records.map((record) => record.scope),
+      ];
+    };
     if (removed.length > 0) {
       await manager.query(
         `DELETE FROM bot_memory_fact
@@ -238,9 +254,10 @@ export class BotMemoryFactRepository
     if (edited.length > 0) {
       await manager.query(
         `UPDATE bot_memory_fact fact
-            SET content = line.content, source = line.source, tier = line.tier, "updatedAt" = now()
-           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[])
-             AS line(id, content, source, tier)
+            SET content = line.content, source = line.source, tier = line.tier,
+                scope = line.scope, "updatedAt" = now()
+           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[])
+             AS line(id, content, source, tier, scope)
           WHERE fact."organizationId" = $1 AND fact."botId" = $2 AND fact.id = line.id`,
         [bot.organizationId, bot.id, ...columnsOf(edited)],
       );
@@ -249,17 +266,17 @@ export class BotMemoryFactRepository
       // A microsecond apart, the first of them newest: read newest first, they
       // keep the order they were written in.
       await manager.query(
-        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, "createdAt", "updatedAt")
-         SELECT line.id, $1, $2, line.content, line.source, line.tier, made.at, made.at
-           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[]) WITH ORDINALITY
-                AS line(id, content, source, tier, place),
+        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at
+           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[]) WITH ORDINALITY
+                AS line(id, content, source, tier, scope, place),
                 LATERAL (SELECT now() - line.place * interval '1 microsecond' AS at) made`,
         [bot.organizationId, bot.id, ...columnsOf(added)],
       );
     }
   }
 
-  /** Whether the bot is there, its row locked: what an insert, a dream and its undo take in turn. */
+  /** Whether the bot is there, its row locked: what an insert, a save of the document, a clear, a dream and its undo take in turn. */
   private async lockBot(
     manager: EntityManager,
     bot: { organizationId: string; id: string },

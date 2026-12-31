@@ -23,6 +23,8 @@ export interface FactRowModel {
     | 'learnedBy'
     | 'editedByYouOn'
     | 'addedByYouOn';
+  /** The day its line names: when it was reworded by the person, else when it was first kept, which a tidy-up leaves. */
+  date: Date;
 }
 
 export type FactRowPlace = { botId: string } | { account: true };
@@ -42,8 +44,11 @@ export function factRowModel(fact: BotMemoryFactEntity, place: FactRowPlace): Fa
   const onAccount = 'account' in place;
   const shared = !onAccount && fact.isSharedWith(place.botId);
   const kind = factKind(fact, onAccount);
-  if (shared) return { shared, kind, meta: 'sharedBy' };
-  if (fact.source === 'bot') return { shared, kind, meta: onAccount ? 'learnedBy' : 'learned' };
-  if (fact.isEdited) return { shared, kind, meta: onAccount ? 'editedByYouOn' : 'editedByYou' };
-  return { shared, kind, meta: onAccount ? 'addedByYouOn' : 'addedByYou' };
+  const date = fact.source === 'user' && fact.isEdited ? fact.updatedAt : fact.createdAt;
+  if (shared) return { shared, kind, date, meta: 'sharedBy' };
+  if (fact.source === 'bot')
+    return { shared, kind, date, meta: onAccount ? 'learnedBy' : 'learned' };
+  if (fact.isEdited)
+    return { shared, kind, date, meta: onAccount ? 'editedByYouOn' : 'editedByYou' };
+  return { shared, kind, date, meta: onAccount ? 'addedByYouOn' : 'addedByYou' };
 }

@@ -1,10 +1,13 @@
-import { Button, FileEditorLine, FileEditorLines, useNow } from '@oppenheimer/design-system-web';
+import { Button, FileEditorLines, useNow } from '@oppenheimer/design-system-web';
 import { Plus } from '@oppenheimer/design-system-web/icons';
+import { factOverBy } from '@oppenheimer/frontend-consumer';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useLocale } from '@oppenheimer/frontend-web';
 import { BOT_MEMORY_TIERS } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import type { MemoryRows } from '../../lib/memory-draft';
+import { DOCUMENT_HEADING, DOCUMENT_TITLE } from '../lib/document-headings';
+import { BotMemoryLine } from './bot-memory-line';
 import type { useMemoryLines } from './hooks/use-memory-lines';
 import { lineNote } from './lib/line-note';
 
@@ -17,23 +20,27 @@ export function BotMemoryPaper({
   botId,
   botName,
   rows,
+  outdated,
   lines,
 }: {
   botId: string;
   botName: string;
   rows: MemoryRows;
+  /** The lines a save was refused for. */
+  outdated: readonly string[];
   lines: ReturnType<typeof useMemoryLines>;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
+  const tabStop = lines.at ?? [...rows.profile, ...rows.log][0]?.id;
 
   return (
     <div className="flex flex-col text-fg">
-      <h1 className="m-0 mb-3.5 text-h2 font-semibold">{t('bots.settings.memory.title')}</h1>
+      <h1 className={`m-0 mb-3.5 ${DOCUMENT_TITLE}`}>{t('bots.settings.memory.title')}</h1>
       {BOT_MEMORY_TIERS.map((tier) => (
         <section key={tier} aria-label={t(`bots.chat.file.memory.part.${tier}`)}>
-          <h2 className="mt-4 mb-2 text-[19px] leading-[1.3] font-semibold tracking-tight">
+          <h2 className={`mt-4 mb-2 ${DOCUMENT_HEADING}`}>
             {t(`bots.chat.file.memory.part.${tier}`)}
           </h2>
           {rows[tier].length === 0 ? (
@@ -44,14 +51,16 @@ export function BotMemoryPaper({
           ) : (
             <FileEditorLines>
               {rows[tier].map((row) => (
-                <FileEditorLine
+                <BotMemoryLine
                   key={row.id}
+                  id={row.id}
                   value={row.content}
                   readOnly={row.fact?.isSharedWith(botId)}
-                  placeholder={row.fact ? undefined : t('bots.chat.file.memory.placeholder')}
-                  aria-label={t('bots.settings.memory.fact')}
-                  note={lineNote(row, { botId, botName, now, locale, t })}
-                  {...lines.field(row)}
+                  placeholder={row.stored ? undefined : t('bots.chat.file.memory.placeholder')}
+                  aria-invalid={(row.touched && factOverBy(row.content) > 0) || undefined}
+                  note={lineNote(row, { botId, botName, now, locale, t, outdated })}
+                  tabStop={row.id === tabStop}
+                  on={lines.on}
                 />
               ))}
             </FileEditorLines>

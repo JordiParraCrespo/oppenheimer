@@ -12,7 +12,7 @@ export function BotMemoryToolbar({
   onAdd,
   onMove,
 }: {
-  /** The part of the line the caret is in; null with the caret in none. */
+  /** The part of the line the caret is in, or was last; null before it was in any. */
   part?: BotMemoryTier | null;
   /** Absent while there is nothing to write in yet. */
   onAdd?: () => void;

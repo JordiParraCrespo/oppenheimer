@@ -181,14 +181,20 @@ describe('the memory saved as one document', () => {
   const fact = (id: string, scope: 'bot' | 'person' = 'bot') =>
     new BotMemoryFactEntity(id, id, 'user', 'profile', scope, 'bot-1', at, at);
 
-  async function saved(removed: string) {
+  const saved = (removed: string) =>
+    savedAs([fact('left')], [fact('own'), fact('shared', 'person')], removed);
+
+  async function savedAs(
+    answer: BotMemoryFactEntity[],
+    cached: BotMemoryFactEntity[],
+    removed: string,
+  ) {
     const app = fakeKernel({
-      [TOKENS.BotsRepository]: { saveMemory: async () => [fact('left')] },
+      [TOKENS.BotsRepository]: { saveMemory: async () => answer },
     });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    const cached = [fact('own'), fact('shared', 'person')];
     queryClient.setQueryData(botsKeys.memoryList('bot-1'), cached);
     queryClient.setQueryData(botsKeys.memoryList('bot-2'), cached);
     const { result } = renderHook(() => useBotMemorySave('bot-1'), {
@@ -208,9 +214,16 @@ describe('the memory saved as one document', () => {
 
   it('is what the API answered, and read again on the other bots only for a shared fact', async () => {
     const own = await saved('own');
-    expect(own.kept?.map(({ id }) => id)).toEqual(['left']);
+    expect(own.kept?.map(({ id }) => id)).toEqual(['left', 'shared']);
     expect(own.siblingStale).toBe(false);
     expect((await saved('shared')).siblingStale).toBe(true);
+  });
+
+  // What breaks this: a changed fact listed twice or moved to the top, or one the bot learned meanwhile dropped.
+  it('puts a changed fact in its place and what was added first', async () => {
+    const reworded = new BotMemoryFactEntity('b', 'New', 'user', 'log', 'bot', 'bot-1', at, at);
+    const now = await savedAs([fact('n'), reworded], [fact('a'), fact('b'), fact('c')], 'c');
+    expect(now.kept?.map(({ content }) => content)).toEqual(['n', 'a', 'New']);
   });
 });
 

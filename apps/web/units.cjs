@@ -139,9 +139,6 @@ module.exports = {
   'bots/screens/bot-chat/bot-chat-pane/bot-file-editor': {
     reads: ['bot-document-editor', 'bot-file-revisions', 'bot-revision-paper'],
   },
-  'bots/screens/bot-chat/bot-chat-pane/bot-file-editor/bot-memory-editor': {
-    reads: ['bot-memory-editor'],
-  },
   'bots/screens/bot-gateways': {
     reads: ['bot-urgent-notices'],
   },

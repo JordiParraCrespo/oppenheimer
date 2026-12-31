@@ -19,6 +19,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
+import { factsNamedBy } from '../../domain/memory/memory-save.policy';
 import { BotMemoryFactResponseDto } from '../../dtos/bot-memory-fact.response.dto';
 import { BotMemoryFactResponseMapper } from '../../dtos/bot-memory-fact-response.mapper';
 import { FindBotMemoryQuery } from '../../queries/find-bot-memory/find-bot-memory.query';
@@ -45,13 +46,14 @@ export class SaveBotMemoryHttpController {
   @ApiOperation({
     summary: 'Save the lines of a bot’s memory that were edited',
     description:
-      'Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed since is a conflict. Facts it does not name stay as they are. Answers what the bot remembers now, newest first.',
+      'Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.',
   })
   @ApiResponse({ status: 200, type: [BotMemoryFactResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({
     status: 409,
-    description: 'Some of the facts were changed or forgotten since they were read',
+    description:
+      'Some of the facts were changed or forgotten since they were read, or this bot does not keep them; `factIds` names them',
     code: 'BOTS_057',
   })
   @ApiProblemResponse({
@@ -70,6 +72,7 @@ export class SaveBotMemoryHttpController {
     const facts = await this.queryBus.execute<FindBotMemoryQuery, BotMemoryFactEntity[]>(
       new FindBotMemoryQuery({ scope, botId }),
     );
-    return facts.map((fact) => this.mapper.toResponse(fact));
+    const named = new Set(factsNamedBy(body));
+    return facts.filter((fact) => named.has(fact.id)).map((fact) => this.mapper.toResponse(fact));
   }
 }

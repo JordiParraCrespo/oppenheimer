@@ -622,7 +622,7 @@ describe('bots (integration)', () => {
     ]);
     expect(after[4].updatedAt.getTime()).toBeGreaterThan(one.updatedAt.getTime());
     // The same save again, its answer lost.
-    expect(await run(edit, 5)).toBe('saved');
+    expect(await run({ ...edit, removed: [] }, 5)).toBe('saved');
     expect(await read()).toHaveLength(5);
     // `one` as it was first read: the whole save is refused, its new line with it.
     expect(
@@ -640,6 +640,80 @@ describe('bots (integration)', () => {
     ]);
   });
 
+  it('moves a fact to the other part as whose it was', async () => {
+    const bot = await create('Ana');
+    const fact = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bot.id,
+      content: 'Staging is devbox.',
+      actor: { kind: 'bot' },
+      scope: 'person',
+    });
+    await memory.insert(fact, 10);
+    await memory.saveTogether(bot, [fact.id], 10, ([kept]) => {
+      kept.edit({ content: kept.content, tier: 'log' }, userActor(userId));
+      return { added: [], edited: [kept], removed: [] };
+    });
+    expect((await memory.findOneById(scope(), bot.id, fact.id)).unwrap()).toMatchObject({
+      tier: 'log',
+      source: 'bot',
+      scope: 'person',
+    });
+  });
+
+  // What breaks this: the row locks gone, so an edit that lands between the read and the write is lost.
+  it('makes an edit of a fact it is saving wait, and never passes the cap beside an insert', async () => {
+    const bot = await create('Ana');
+    const fact = (content: string) =>
+      BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content,
+        actor: { kind: 'bot' },
+      });
+    const first = fact('one');
+    await memory.insert(first, 10);
+    const order: string[] = [];
+    let other: Promise<unknown> = Promise.resolve();
+    await memory.saveTogether(bot, [first.id], 10, ([kept]) => {
+      first.edit({ content: 'elsewhere' }, { kind: 'bot' });
+      other = memory.save(first).then(() => order.push('edit'));
+      kept.edit({ content: 'uno' }, userActor(userId));
+      return { added: [], edited: [kept], removed: [] };
+    });
+    order.push('save');
+    await other;
+    expect(order).toEqual(['save', 'edit']);
+
+    const outcomes = await Promise.all([
+      memory.insert(fact('two'), 2),
+      memory.saveTogether(bot, [], 2, () => ({ added: [fact('three')], edited: [], removed: [] })),
+    ]);
+    expect(outcomes.filter((outcome) => outcome === 'full')).toHaveLength(1);
+    expect(await memory.findAll(scope(), bot.id)).toHaveLength(2);
+  });
+
+  it('refuses a new line whose id another bot’s fact has, and says no more', async () => {
+    const [ana, bea] = [await create('Ana'), await create('Bea')];
+    const line = (botId: string, id?: string) =>
+      BotMemoryFactEntity.createNew({
+        id,
+        organizationId,
+        botId,
+        content: 'Taken.',
+        actor: { kind: 'bot' },
+      });
+    const theirs = line(bea.id);
+    await memory.insert(theirs, 10);
+    expect(
+      await memory.saveTogether(ana, [theirs.id], 10, () => ({
+        added: [line(ana.id, theirs.id)],
+        edited: [],
+        removed: [],
+      })),
+    ).toEqual({ conflicts: [theirs.id] });
+  });
+
   it('never writes a fact of another bot through a save of this one', async () => {
     const [ana, bea] = [await create('Ana'), await create('Bea')];
     const theirs = BotMemoryFactEntity.createNew({
@@ -649,13 +723,16 @@ describe('bots (integration)', () => {
       actor: { kind: 'bot' },
     });
     await memory.insert(theirs, 10);
+    theirs.edit({ content: 'Taken.' }, userActor(userId));
     const handed: string[] = [];
     await memory.saveTogether(ana, [theirs.id], 10, (kept) => {
       handed.push(...kept.map((fact) => fact.id));
       return { added: [], edited: [theirs], removed: [theirs.id] };
     });
     expect(handed).toEqual([]);
-    expect((await memory.findOneById(scope(), bea.id, theirs.id)).isSome()).toBe(true);
+    expect((await memory.findOneById(scope(), bea.id, theirs.id)).unwrap().content).toBe(
+      'Bea keeps this.',
+    );
   });
 
   it('keeps both of two edits of a fact made from the same copy: its words and its tier', async () => {

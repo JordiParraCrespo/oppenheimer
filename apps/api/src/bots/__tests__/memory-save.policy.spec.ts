@@ -103,8 +103,8 @@ describe('memoryWritesOf', () => {
     ).toEqual({ conflicts: [changed.id, gone, removed.id] });
   });
 
-  // What breaks this: a save whose answer was lost, sent again: refused as a
-  // conflict with itself, or its new facts added twice.
+  // What breaks this: a save whose answer was lost, sent again: its words
+  // refused as a conflict with themselves, or its new facts added twice.
   it('finds nothing to do when the same save comes again', () => {
     const first = kept('Releases go out on Fridays.', { tier: 'log', updatedAt: SINCE });
     const added = kept('Always squash merge.', { updatedAt: SINCE });
@@ -113,7 +113,6 @@ describe('memoryWritesOf', () => {
         save({
           changed: [{ id: first.id, content: first.content, tier: 'log', seenAt }],
           added: [{ id: added.id, content: added.content, tier: 'profile' }],
-          removed: [{ id: randomUUID(), seenAt }],
         }),
         [first, added],
         by,
@@ -121,8 +120,27 @@ describe('memoryWritesOf', () => {
     ).toEqual({ added: [], edited: [], removed: [] });
   });
 
+  // What breaks this: a deleted line that a tidy-up gave a new id, called saved while it is still there.
+  it('names a removed fact that is not there any more', () => {
+    const gone = randomUUID();
+    expect(memoryWritesOf(save({ removed: [{ id: gone, seenAt }] }), [], by)).toEqual({
+      conflicts: [gone],
+    });
+  });
+
+  it('never writes over an added line that was changed since it was saved', () => {
+    const added = kept('Corrected elsewhere.', { updatedAt: SINCE });
+    expect(
+      memoryWritesOf(
+        save({ added: [{ id: added.id, content: 'As first typed.', tier: 'profile' }] }),
+        [added],
+        by,
+      ),
+    ).toEqual({ conflicts: [added.id] });
+  });
+
   it('rewrites a line it added before, when the person typed on since', () => {
-    const added = kept('Always squash', { updatedAt: SINCE });
+    const added = kept('Always squash');
     expect(
       memoryWritesOf(
         save({ added: [{ id: added.id, content: 'Always squash merge.', tier: 'profile' }] }),
