@@ -1,4 +1,5 @@
 import {
+  ApprovalPanel,
   DecisionChoices,
   InboxDeck,
   InboxMessageActions,
@@ -45,6 +46,25 @@ describe('inboxDeckAnswer', () => {
     expect(inboxDeckAnswer(root, 2)?.textContent).toBe('2No');
     expect(inboxDeckAnswer(root, 3)?.textContent).toBe('3Open');
     expect(inboxDeckAnswer(root, 4)).toBeNull();
+  });
+
+  // What breaks this: a digit pressed over a chat opened on the card approves a call there,
+  // under a row that says Y.
+  it('leaves out the answers of a chat opened on the card', () => {
+    const root = deck(
+      <>
+        <InboxMessageActions>
+          <button type="button">Hide chat</button>
+        </InboxMessageActions>
+        <ApprovalPanel
+          title="Run it?"
+          choices={[{ label: 'Approve', shortcut: 'Y' }]}
+          onChoose={() => {}}
+        />
+      </>,
+    );
+    expect(inboxDeckAnswer(root, 1)?.textContent).toBe('Hide chat');
+    expect(inboxDeckAnswer(root, 2)).toBeNull();
   });
 
   it('presses nothing for a disabled answer', () => {

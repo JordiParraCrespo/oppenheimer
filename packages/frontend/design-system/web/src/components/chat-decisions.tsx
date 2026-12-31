@@ -293,11 +293,13 @@ function ChoiceRow({
  * The rows, out to their own padding, so the tiles stand under the request's
  * first letter. A box over or under them (`ApprovalCommand`,
  * `QuestionOwnAnswer`) goes out as far, so the card has one line for its words
- * and one for its boxes.
+ * and one for its boxes. A `slot` makes them answers of the Inbox's deck, which
+ * `DecisionChoices` alone are: a chat opened on a card there has panels whose
+ * rows wear other keys, and a digit must not press them.
  */
-function Choices({ children }: { children: React.ReactNode }) {
+function Choices({ slot, children }: { slot?: string; children: React.ReactNode }) {
   return (
-    <div data-slot="decision-choices" className="-mx-2.5 flex flex-col gap-0.5">
+    <div data-slot={slot} className="-mx-2.5 flex flex-col gap-0.5">
       {children}
     </div>
   );
@@ -324,7 +326,7 @@ function DecisionChoices({
   disabled?: boolean;
 }) {
   return (
-    <Choices>
+    <Choices slot="decision-choices">
       {choices.map(({ shortcut, render, ...choice }, i) => (
         <ChoiceRow
           // biome-ignore lint/suspicious/noArrayIndexKey: the choices are numbered by place.
