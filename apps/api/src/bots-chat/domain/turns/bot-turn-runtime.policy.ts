@@ -24,14 +24,6 @@ export function turnPlace(
 }
 
 /**
- * The bot's folder's name under the host's `bots/`: its
- * id, which never changes when the bot is renamed and never names another.
- */
-export function botHomeFolder(botId: string): string {
-  return botId.toLowerCase();
-}
-
-/**
  * The tools a turn on the bot's home host is not offered, because what they
  * write the home keeps as files the bot edits itself: its memory
  * (`MEMORY.md`), its documents (`SOUL.md`, `INSTRUCTIONS.md`) and its skills

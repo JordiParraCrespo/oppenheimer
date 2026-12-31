@@ -26,6 +26,7 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
 import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
@@ -33,7 +34,6 @@ import { describeTerminal, terminalRefusal, terminalTypeSummary } from './bot-te
 import {
   DEFAULT_TERMINAL_WAIT_SECONDS,
   type TerminalToolInput,
-  terminalCommandIdOf,
   toTerminalDriveRequest,
 } from './bot-terminal-request.factory';
 
@@ -246,7 +246,9 @@ export class BotTerminalToolsFactory implements BotToolArea {
         scope: context.owner,
         sessionId: input.session_id,
         request: toTerminalDriveRequest(input),
-        ...(context.approvalId ? { commandId: terminalCommandIdOf(context.approvalId) } : {}),
+        ...(context.approvalId
+          ? { commandId: approvedCommandIdOf('terminal.drive', context.approvalId) }
+          : {}),
       }),
     );
   }

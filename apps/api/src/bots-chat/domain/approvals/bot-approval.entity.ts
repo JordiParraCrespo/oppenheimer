@@ -15,6 +15,7 @@ import {
 } from '@oppenheimer/shared';
 import { BotApprovalChangedDomainEvent } from '../events/bot-approval-changed.domain-event';
 import { currentToolCall } from '../tools/bot-tool-names.policy';
+import { clipped } from '../tools/bot-tool-text.policy';
 import { BotToolPermissionEntity, type BotToolSubject } from './bot-tool-permission.entity';
 import { decisionsFor, permissionNameOf, reachesFor } from './bot-tool-permission.policy';
 
@@ -102,12 +103,12 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
       id: randomUUID(),
       props: {
         ...props,
-        summary: cut(props.summary.trim(), BOT_APPROVAL_SUMMARY_MAX),
+        summary: clipped(props.summary.trim(), BOT_APPROVAL_SUMMARY_MAX),
         subject: props.subject ?? null,
         sharesOutside: props.sharesOutside ?? false,
         perCallOnly: props.perCallOnly ?? false,
         reviewNote: props.reviewNote
-          ? cut(props.reviewNote.trim(), BOT_APPROVAL_REVIEW_NOTE_MAX)
+          ? clipped(props.reviewNote.trim(), BOT_APPROVAL_REVIEW_NOTE_MAX)
           : null,
         reach: null,
         status: 'pending',
@@ -258,7 +259,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   ): void {
     this.decide('denied', userId, now, scopes);
     const trimmed = note?.trim();
-    this.props.note = trimmed ? cut(trimmed, BOT_APPROVAL_NOTE_MAX) : null;
+    this.props.note = trimmed ? clipped(trimmed, BOT_APPROVAL_NOTE_MAX) : null;
   }
 
   /** The owner wrote to the bot instead of answering: the card is gone, nobody decided. */
@@ -277,7 +278,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
     if (!this.running) {
       throw new ArgumentInvalidException(`A ${this.props.status} approval has nothing running`);
     }
-    this.props.result = cut(result, BOT_APPROVAL_RESULT_MAX);
+    this.props.result = clipped(result, BOT_APPROVAL_RESULT_MAX);
     this.props.sessionId = failed ? null : sessionId;
     if (failed) this.props.status = 'failed';
     this.announce(failed ? 'its call failed' : 'its call ran');
@@ -338,10 +339,4 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
       throw new ArgumentInvalidException(`${props.status} is not an approval status`);
     }
   }
-}
-
-/** `text` cut to `max` characters, an ellipsis marking the cut, never half a pair. */
-function cut(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }

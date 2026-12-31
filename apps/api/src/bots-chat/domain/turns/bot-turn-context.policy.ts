@@ -1,5 +1,6 @@
 import type { BotChannelOrigin, BotMemoryScope } from '@oppenheimer/shared';
 import { isValidTimeZone } from '@oppenheimer/shared/automations';
+import { calendarDayIn } from '@oppenheimer/shared/time';
 import { type PlainPromptId, promptText } from '../tools/bot-prompt-text.policy';
 import type { BotContactChat } from './bot-turn.entity';
 
@@ -180,10 +181,9 @@ function describeLog(
   zone: string,
 ): string | null {
   if (!log.length) return null;
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone });
   const entries = log.map(
     (entry) =>
-      `- ${day.format(entry.createdAt)}${entry.scope === 'person' ? ' (general memory)' : ''}: ${asOneLogLine(entry.content)}`,
+      `- ${calendarDayIn(entry.createdAt, zone)}${entry.scope === 'person' ? ' (general memory)' : ''}: ${asOneLogLine(entry.content)}`,
   );
   return [
     promptText('core/turn-context.log'),

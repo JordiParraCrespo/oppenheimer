@@ -1,4 +1,7 @@
 import type { TaskStatus } from '../schemas/task.schema.js';
+import { calendarDayIn } from '../time/calendar-day.js';
+
+export { calendarDayIn };
 
 /**
  * Which tasks To do lists on a day, and why: the one rule the console draws
@@ -36,26 +39,6 @@ export interface TodoDay {
  * (`overdue`). A task that is more than one is the first of these.
  */
 export type TodoReason = 'day' | 'carried' | 'overdue';
-
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
-
-/** The calendar day an instant falls on in `timeZone`, `YYYY-MM-DD`. */
-export function calendarDayIn(instant: Date | string, timeZone: string): string {
-  let format = dayFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    dayFormats.set(timeZone, format);
-  }
-  const parts = format.formatToParts(new Date(instant));
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((entry) => entry.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
 
 /**
  * Every reason `task` is on To do's `on.day`, in the order a reason wins

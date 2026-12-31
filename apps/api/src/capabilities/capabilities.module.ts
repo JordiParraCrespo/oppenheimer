@@ -2,15 +2,11 @@ import { Global, Logger, Module, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import type { DeploymentCapabilities } from '@oppenheimer/shared';
-import { botsProviderKeyOf } from '../config/bots.config';
-import { calendarTokenKeyOf } from '../config/calendar.config';
-import { cloudAgentsSealKeyOf } from '../config/cloud-agents.config';
 import { emailDeliveryIsConfigured } from '../config/email.config';
 import { hostsAreConfigured, ipGeolocationIsConfigured } from '../config/hosts.config';
-import { mailTokenKeyOf } from '../config/mail.config';
 import { previewsAreConfigured } from '../config/relay.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { sessionNamerIsConfigured } from '../config/sessions.config';
-import { slackTokenKeyOf } from '../config/slack.config';
 import { speechKeyIsConfigured, speechSynthesisIsConfigured } from '../config/voice.config';
 
 /**
@@ -73,21 +69,21 @@ export function resolveCapabilities(configService: ConfigService): DeploymentCap
     google_calendar: Boolean(
       configService.get('oauth.google.clientId') &&
         configService.get('oauth.google.clientSecret') &&
-        calendarTokenKeyOf(configService.get<string>('calendar.tokenKey')),
+        sealingKeyBytes(configService.get<string>('calendar.tokenKey')),
     ),
     // The same Google client and a valid key for Gmail's refresh tokens.
     gmail: Boolean(
       configService.get('oauth.google.clientId') &&
         configService.get('oauth.google.clientSecret') &&
-        mailTokenKeyOf(configService.get<string>('mail.tokenKey')),
+        sealingKeyBytes(configService.get<string>('mail.tokenKey')),
     ),
     // A valid sealing key for a person's cloud agent vendor keys.
-    cloud_agents: Boolean(cloudAgentsSealKeyOf(configService.get<string>('cloudAgents.sealKey'))),
+    cloud_agents: Boolean(sealingKeyBytes(configService.get<string>('cloudAgents.sealKey'))),
     // A valid sealing key for bots' Slack app tokens: the same predicate the
     // connect route refuses on (`SLACK_003`).
-    slack: Boolean(slackTokenKeyOf(configService.get<string>('slack.tokenKey'))),
+    slack: Boolean(sealingKeyBytes(configService.get<string>('slack.tokenKey'))),
     // A valid sealing key for the workspaces' model provider keys.
-    bot_providers: Boolean(botsProviderKeyOf(configService.get<string>('bots.providerKey'))),
+    bot_providers: Boolean(sealingKeyBytes(configService.get<string>('bots.providerKey'))),
     // The deployment's own speech-to-text server. A workspace signed in to
     // ChatGPT dictates without it; this is every other workspace's way in.
     voice_transcription: speechKeyIsConfigured(configService),

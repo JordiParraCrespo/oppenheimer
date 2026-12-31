@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { secretBucket } from '@oppenheimer/backend-core';
 import type { GithubTokenKind } from '@oppenheimer/shared';
 import { GithubErrors } from '../domain/github.errors';
-import type { GithubRepository } from './github-app.port';
 import { GithubHttp } from './github-http.adapter';
-import type { GithubBucket } from './github-pulls.port';
+import { type RawRepository, toRepository } from './github-repository.util';
 import {
   type GithubTokenInspection,
   type GithubTokensPort,
@@ -14,16 +13,6 @@ import {
 interface RawUser {
   id: number;
   login: string;
-}
-
-interface RawRepository {
-  id: number;
-  name: string;
-  full_name: string;
-  default_branch: string;
-  private: boolean;
-  archived: boolean;
-  pushed_at: string | null;
 }
 
 /**
@@ -42,7 +31,7 @@ export class GithubTokensAdapter implements GithubTokensPort {
 
   async inspect(token: string): Promise<GithubTokenInspection> {
     const { body: user, headers } = await this.http.request<RawUser>(`${this.http.api}/user`, {
-      bucket: digestBucket(token),
+      bucket: secretBucket('token', token),
       token,
       unauthorized: GithubErrors.TOKEN_REFUSED,
     });
@@ -81,20 +70,4 @@ function expiryOf(header: string | null): Date | null {
       .replace(/ ([+-]\d{2})(\d{2})$/, '$1:$2'),
   );
   return Number.isNaN(at.getTime()) ? null : at;
-}
-
-function digestBucket(token: string): GithubBucket {
-  return `token:${createHash('sha256').update(token).digest('hex').slice(0, 16)}`;
-}
-
-function toRepository(repository: RawRepository): GithubRepository {
-  return {
-    githubRepoId: repository.id,
-    name: repository.name,
-    fullName: repository.full_name,
-    defaultBranch: repository.default_branch,
-    private: repository.private,
-    archived: repository.archived,
-    pushedAt: repository.pushed_at ?? null,
-  };
 }

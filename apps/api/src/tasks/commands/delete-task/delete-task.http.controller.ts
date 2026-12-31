@@ -12,7 +12,11 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import {
+  ApiAuthProblemResponses,
+  ApiProblemResponse,
+  ifMatchVersion,
+} from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -60,15 +64,9 @@ export class DeleteTaskHttpController {
       new DeleteTaskCommand({
         scope,
         actor: userActor(userId),
-        expectedVersion: versionOf(ifMatch),
+        expectedVersion: ifMatchVersion(ifMatch),
         taskId: id,
       }),
     );
   }
-}
-
-/** `If-Match: 3` or `If-Match: "3"`; anything else names no version. */
-function versionOf(header: string | undefined): number | null {
-  const version = Number(header?.trim().replace(/^"|"$/g, ''));
-  return Number.isInteger(version) && version >= 1 ? version : null;
 }

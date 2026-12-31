@@ -29,7 +29,6 @@
   "apps/api/src/bots/database/bot-group.orm-entity.ts": 1,
   "apps/api/src/bots/database/bot-skill.orm-entity.ts": 3,
   "apps/api/src/bots/database/bot.orm-entity.ts": 4,
-  "apps/api/src/bots/database/model-provider-credential.orm-entity.ts": 1,
   "apps/api/src/bots/database/person-memory.orm-entity.ts": 1,
   "apps/api/src/bots/database/utility-model-settings.orm-entity.ts": 1,
   "apps/api/src/calendar/database/calendar-event.orm-entity.ts": 1,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BOT_GOAL_PAUSE_REASONS, SCOPES, type Scope } from '@oppenheimer/shared';
+import { BOT_GOAL_PAUSE_REASONS, knownScopes } from '@oppenheimer/shared';
 import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import { BotGoalOrmEntity } from './bot-goal.orm-entity';
 
@@ -8,10 +8,6 @@ function pausedOf(record: BotGoalOrmEntity): BotGoalEntity['paused'] {
   const reason = BOT_GOAL_PAUSE_REASONS.find((known) => known === record.pauseReason);
   if (!record.pausedAt || !reason) return null;
   return { reason, note: record.pauseNote, at: record.pausedAt };
-}
-
-function scopesOf(stored: readonly string[]): Scope[] {
-  return stored.filter((scope): scope is Scope => (SCOPES as readonly string[]).includes(scope));
 }
 
 @Injectable()
@@ -56,7 +52,7 @@ export class BotGoalMapper {
         idleTurns: record.idleTurns,
         claim: record.claim,
         paused: pausedOf(record),
-        credentialScopes: record.credentialScopes ? scopesOf(record.credentialScopes) : null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         timeZone: record.timeZone,
         waiting:
           record.waitingFor && record.waitingUntil

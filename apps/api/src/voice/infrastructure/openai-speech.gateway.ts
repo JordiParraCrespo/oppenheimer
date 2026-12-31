@@ -1,17 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter } from '@oppenheimer/backend-core';
+import { secretBucket, UpstreamLimiter } from '@oppenheimer/backend-core';
 import { TRANSCRIPTION_MODELS, voiceModelFor } from '@oppenheimer/shared';
 import {
   VoiceRateLimitedError,
   VoiceSynthesisRateLimitedError,
 } from '../application/voice-errors.factory';
-import {
-  exchangeSpeech,
-  speechForm,
-  synthesizeOpenAiCompatible,
-  workspaceKeyBucket,
-} from './speech-request.util';
+import { exchangeSpeech, speechForm, synthesizeOpenAiCompatible } from './speech-request.util';
 import type { VoiceClip } from './speech-to-text.port';
 import type { OpenAiSpeechPort, SynthesisVoiceChoice } from './workspace-speech.port';
 
@@ -53,7 +48,7 @@ export class OpenAiSpeechGateway implements OpenAiSpeechPort {
     return exchangeSpeech(this.hearing, {
       url: `${BASE_URL}/audio/transcriptions`,
       headers: { accept: 'application/json', authorization: `Bearer ${apiKey}` },
-      bucket: workspaceKeyBucket(apiKey),
+      bucket: secretBucket('key', apiKey),
       form: speechForm(clip, { model, language: clip.language, prompt: clip.prompt }),
       who: "OpenAI's speech-to-text",
     });
@@ -70,7 +65,7 @@ export class OpenAiSpeechGateway implements OpenAiSpeechPort {
       model,
       voice,
       text,
-      bucket: workspaceKeyBucket(apiKey),
+      bucket: secretBucket('key', apiKey),
       who: "OpenAI's text-to-speech",
     });
   }

@@ -40,6 +40,7 @@ export function generatePairingTokenSecret(): GeneratedPairingTokenSecret {
 }
 
 /** SHA-256 digest of a presented secret, in hex — the lookup key on redemption. */
+// allow(repeated-function): the stored hashes are of pairing codes alone, and a stronger one here leaves the API tokens as they are.
 export function hashPairingTokenSecret(secret: string): string {
   return createHash('sha256').update(secret, 'utf8').digest('hex');
 }

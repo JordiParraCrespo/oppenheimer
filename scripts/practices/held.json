@@ -1187,7 +1187,7 @@
     },
     "Reuse": {
       "check": ["package.json#check:duplication"],
-      "in part": "a few lines copied in place, with no function of their own"
+      "in part": "a few lines copied in place, with no function of their own, a method or a function inside another, one of a single step under 40 characters, and a function that does the same in other words"
     }
   },
   ".agents/rules/scopes-and-credentials.md": {

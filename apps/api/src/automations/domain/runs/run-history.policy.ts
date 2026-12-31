@@ -1,5 +1,5 @@
-import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
-import { addCalendarDays } from '@oppenheimer/shared/time';
+import { zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
+import { addCalendarDays, calendarDayIn } from '@oppenheimer/shared/time';
 
 /**
  * The history chart's days (the frames' "Run history · Last 30 days"): one
@@ -13,10 +13,6 @@ export interface HistoryWindow {
   since: Date;
   /** Midnight after the last day, when that day is not today: what the query reads up to. */
   until?: Date;
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
 }
 
 function midnightOf(date: string, timezone: string): Date {
@@ -49,8 +45,7 @@ export function pickedHistoryWindow(from: string, to: string, timezone: string):
 }
 
 export function historyWindow(now: Date, days: number, timezone: string): HistoryWindow {
-  const today = wallTimeAt(now.getTime(), timezone);
-  const last = `${today.year}-${pad(today.month)}-${pad(today.day)}`;
+  const last = calendarDayIn(now, timezone);
   const list = Array.from({ length: days }, (_, index) => addCalendarDays(last, index + 1 - days));
   return { days: list, since: midnightOf(list[0], timezone) };
 }

@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { cloudAgentsSealKeyOf } from '../config/cloud-agents.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { CloudAgentResolver } from './application/cloud-agent.resolver';
 import { CloudAgentProviderRegistry } from './application/cloud-agent-provider.registry';
 import { CloudRunsResolver } from './application/cloud-runs.resolver';
@@ -91,7 +91,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(KEY_SEALER, {
       configKey: 'cloudAgents.sealKey',
       envName: 'CLOUD_AGENTS_KEY',
-      keyOf: cloudAgentsSealKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: CURSOR_CLOUD_AGENTS, useClass: CursorCloudAgentsGateway },
     { provide: CLOUD_RUNS, useClass: CloudRunsResolver },

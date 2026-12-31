@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { KEY_HINT_LENGTH } from '../domain/model-access/model-provider-credential.entity';
 
 /**
  * A workspace's key for a model provider (`1791001700000-AddBotProviders`).
@@ -40,7 +41,7 @@ export class ModelProviderCredentialOrmEntity {
   @Column({ type: 'bytea' })
   sealedKey!: Buffer;
 
-  @Column({ type: 'varchar', length: 4 })
+  @Column({ type: 'varchar', length: KEY_HINT_LENGTH })
   keyHint!: string;
 
   /** The provider new bots start on (`1791002800000-AddModelProviderDefault`); one per workspace at most. */

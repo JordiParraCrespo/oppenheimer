@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CursorCloudAgentsGateway, keyBucket } from '../cursor-cloud-agents.gateway';
+import { CursorCloudAgentsGateway } from '../cursor-cloud-agents.gateway';
 
 /**
  * Cursor's gateway against a `fetch` double: what a launch sends (Basic auth
@@ -269,6 +269,17 @@ describe('CursorCloudAgentsGateway', () => {
     ).resolves.toMatchObject({ status: 'running' });
   });
 
+  it('pauses a new key Cursor limited, and not another one', async () => {
+    const fetch = stubFetch(json(429, {}, { 'retry-after': '30' }));
+    const cursor = gateway();
+    for (const _again of [1, 2]) {
+      await expect(cursor.me('crsr_one')).rejects.toMatchObject({ code: 'CLOUD_AGENTS_007' });
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockResolvedValueOnce(json(200, { userEmail: 'ana@example.com' }));
+    await expect(cursor.me('crsr_two')).resolves.toMatchObject({ email: 'ana@example.com' });
+  });
+
   it('lists models without Cursor’s own default, which a launch names no model for', async () => {
     stubFetch(
       json(200, {
@@ -285,7 +296,7 @@ describe('CursorCloudAgentsGateway', () => {
     ]);
   });
 
-  it('says whose a key is, bucketing the question by a digest of the key, never the key', async () => {
+  it('says whose a key is', async () => {
     const fetch = stubFetch(
       json(200, { apiKeyName: 'Laptop', userId: 184, userEmail: 'ana@example.com' }),
     );
@@ -295,7 +306,5 @@ describe('CursorCloudAgentsGateway', () => {
       email: 'ana@example.com',
     });
     expect(fetch.mock.calls[0][0]).toBe('https://cursor.test/v1/me');
-    expect(keyBucket('crsr_new_key')).toMatch(/^key:[0-9a-f]{16}$/);
-    expect(keyBucket('crsr_new_key')).not.toContain('crsr');
   });
 });

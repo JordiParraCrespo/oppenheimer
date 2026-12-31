@@ -66,9 +66,9 @@ rules.
   instant Postgres can cast), and
   `keysetCursorOf(allowed, label, { key? })`: a list's `{ s, k, i }` cursor
   scoped by one of `allowed` (a sort, a status, `*` for every status), whose
-  `decode` checks the id is a uuid, the key passes `key` when given, and the
-  scope is the one asked for, and throws `ArgumentInvalidException` with the
-  `label` in its message; `listCursorOf(list, { key? })` is the same cursor
+  `decode` checks the id is a uuid, the key holds no NUL (Postgres refuses it)
+  and passes `key` when given, and the scope is the one asked for, and throws
+  `ArgumentInvalidException` with the `label` in its message; `listCursorOf(list, { key? })` is the same cursor
   for a list with no scope, bound to its name. Every keyset list builds its
   cursor on one of them.
 - **Utilities**: `RequestContextService`.
@@ -85,7 +85,7 @@ with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
-| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `describeError` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
 | `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `sqlList`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |

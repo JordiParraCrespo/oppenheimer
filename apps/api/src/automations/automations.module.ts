@@ -5,8 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { WEBHOOK_BODY_MAX_BYTES } from '@oppenheimer/shared/automations';
-import { botsProviderKeyOf } from '../config/bots.config';
 import { mountRawBodyParser } from '../config/raw-body-parser';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
@@ -246,7 +246,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(WEBHOOK_SECRET_SEALER, {
       configKey: 'bots.providerKey',
       envName: 'BOTS_PROVIDER_KEY',
-      keyOf: botsProviderKeyOf,
+      keyOf: sealingKeyBytes,
     }),
   ],
   // The run a session was started for, so the workspace feed can say that run

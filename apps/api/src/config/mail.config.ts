@@ -36,10 +36,3 @@ export const mailConfig = registerAs('mail', () =>
     { tokenKey: 'mail' },
   ),
 );
-
-/** A key `MAIL_TOKEN_KEY` can hold: 32 bytes, base64. */
-export function mailTokenKeyOf(value: string | undefined): Buffer | null {
-  if (!value) return null;
-  const key = Buffer.from(value, 'base64');
-  return key.length === 32 ? key : null;
-}

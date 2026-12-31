@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCalendarDays,
+  calendarDayIn,
   calendarDaysBetween,
   calendarDaysCovered,
   lastCalendarDaysOf,
@@ -8,6 +9,15 @@ import {
 } from '../calendar-day.js';
 
 describe('calendar days', () => {
+  // Regression: the day read in UTC, so somebody in Tokyo is shown yesterday's tasks until 9 in the morning.
+  it.each([
+    ['Asia/Tokyo', '2027-01-01'],
+    ['UTC', '2026-12-31'],
+    ['America/Santiago', '2026-12-31'],
+  ])('one instant is a day of its own in %s', (timeZone, expected) => {
+    expect(calendarDayIn(new Date('2026-12-31T16:30:00Z'), timeZone)).toBe(expected);
+  });
+
   it.each([
     ['2026-12-31', 1, '2027-01-01'],
     ['2028-02-28', 1, '2028-02-29'],

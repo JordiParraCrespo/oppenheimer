@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_CATALOG } from '@oppenheimer/shared';
+import { lastFourOf, MODEL_PROVIDER_CATALOG } from '@oppenheimer/shared';
 import {
   BotChatgptSignInOnlyError,
   BotProviderKeyNotFoundError,
@@ -10,7 +10,6 @@ import {
 import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import { keyHintOf } from '../../domain/model-access/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { ReplaceModelProviderKeyCommand } from './replace-model-provider-key.command';
 
@@ -48,7 +47,7 @@ export class ReplaceModelProviderKeyCommandHandler
       known,
       keyId,
       this.sealer.seal(apiKey),
-      keyHintOf(apiKey),
+      lastFourOf(apiKey),
     );
     if (!replaced) throw new BotProviderKeyNotFoundError();
     return keyId;

@@ -2,14 +2,15 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import {
+  accountOfIdToken,
   GoogleOAuthClient,
   googleBucketsOf,
   UpstreamLimiter,
   upstreamRateLimitOf,
 } from '@oppenheimer/backend-core';
+import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
 import {
-  accountOfIdToken,
   draftOf,
   inlineBytesOf,
   labelOf,
@@ -156,8 +157,8 @@ export class GmailGateway implements GmailProviderPort {
     if (request.pageToken) params.pageToken = request.pageToken;
     if (request.includeSpamTrash) params.includeSpamTrash = 'true';
     const page = await session.get('messages', params);
-    const ids = list(page.messages)
-      .map((entry) => record(entry).id)
+    const ids = listOf(page.messages)
+      .map((entry) => recordOf(entry).id)
       .filter((id): id is string => typeof id === 'string');
     const messages = await Promise.all(
       ids.map(async (id) =>
@@ -183,13 +184,13 @@ export class GmailGateway implements GmailProviderPort {
     });
     return {
       id: typeof thread.id === 'string' ? thread.id : threadId,
-      messages: list(thread.messages).map((message) => messageOf(message)),
+      messages: listOf(thread.messages).map((message) => messageOf(message)),
     };
   }
 
   async listLabels(grant: GmailCallGrant): Promise<GmailLabel[]> {
     const session = await this.session(grant);
-    const labels = list((await session.get('labels', {})).labels).map(labelOf);
+    const labels = listOf((await session.get('labels', {})).labels).map(labelOf);
     // `labels.list` names them; the counts are `labels.get`'s, one call each,
     // so only the person's own labels and the inbox are counted.
     return Promise.all(
@@ -209,8 +210,8 @@ export class GmailGateway implements GmailProviderPort {
     const params: Record<string, string> = { maxResults: String(page.maxResults) };
     if (page.pageToken) params.pageToken = page.pageToken;
     const listed = await session.get('drafts', params);
-    const ids = list(listed.drafts)
-      .map((entry) => record(entry).id)
+    const ids = listOf(listed.drafts)
+      .map((entry) => recordOf(entry).id)
       .filter((id): id is string => typeof id === 'string');
     const drafts = await Promise.all(
       ids.map(async (id) =>
@@ -245,7 +246,7 @@ export class GmailGateway implements GmailProviderPort {
     };
     const inline = inlineBytesOf(part);
     if (inline) return { ...named, bytes: inline };
-    const attachmentId = attachment.attachmentId ?? record(part.body).attachmentId;
+    const attachmentId = attachment.attachmentId ?? recordOf(part.body).attachmentId;
     if (typeof attachmentId !== 'string') throw new GmailNotFoundError('No attachment bytes');
     const body = await session.get(
       `messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
@@ -257,7 +258,7 @@ export class GmailGateway implements GmailProviderPort {
 
   async listSendAs(grant: GmailCallGrant): Promise<GmailSendAs[]> {
     const session = await this.session(grant);
-    const aliases = list((await session.get('settings/sendAs', {})).sendAs).map(sendAsOf);
+    const aliases = listOf((await session.get('settings/sendAs', {})).sendAs).map(sendAsOf);
     return aliases.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
   }
 
@@ -398,13 +399,13 @@ export class GmailGateway implements GmailProviderPort {
         if (error instanceof GmailNotFoundError) return null;
         throw error;
       }
-      for (const entry of list(page.history)) {
+      for (const entry of listOf(page.history)) {
         // At the cap, the next read starts at this entry: a message seen twice is one event.
         if (ids.length >= max) return { messageIds: ids, inboxIds: inbox, historyId };
-        const entryId = record(entry).id;
-        for (const added of list(record(entry).messagesAdded)) {
-          const message = record(record(added).message);
-          const labels = list(message.labelIds).filter((label) => typeof label === 'string');
+        const entryId = recordOf(entry).id;
+        for (const added of listOf(recordOf(entry).messagesAdded)) {
+          const message = recordOf(recordOf(added).message);
+          const labels = listOf(message.labelIds).filter((label) => typeof label === 'string');
           if (labels.some((label) => NOT_ARRIVALS.has(label))) continue;
           if (typeof message.id !== 'string' || ids.includes(message.id)) continue;
           ids.push(message.id);
@@ -462,8 +463,8 @@ export class GmailGateway implements GmailProviderPort {
       const params: Record<string, string> = { q: query, maxResults: '500' };
       if (pageToken) params.pageToken = pageToken;
       const answer = await session.get('messages', params);
-      for (const entry of list(answer.messages)) {
-        const id = record(entry).id;
+      for (const entry of listOf(answer.messages)) {
+        const id = recordOf(entry).id;
         if (typeof id === 'string' && wanted.delete(id)) found.push(id);
       }
       pageToken = typeof answer.nextPageToken === 'string' ? answer.nextPageToken : null;
@@ -507,7 +508,7 @@ export class GmailGateway implements GmailProviderPort {
       q: `(${query}) after:${second - 1} before:${second + 1}`,
       maxResults: '500',
     });
-    if (list(answer.messages).some((entry) => record(entry).id === id)) return true;
+    if (listOf(answer.messages).some((entry) => recordOf(entry).id === id)) return true;
     if (typeof answer.nextPageToken === 'string') {
       throw new GmailMatchIncompleteError(`message ${id} left past a narrowed page`);
     }
@@ -610,21 +611,11 @@ function rawBody(message: GmailRawMessage): Record<string, string> {
  */
 function answerOf(method: string, text: string): Record<string, unknown> {
   try {
-    return record(JSON.parse(text));
+    return recordOf(JSON.parse(text));
   } catch (cause) {
     if (method !== 'GET') return {};
     throw new GmailProviderError('Gmail answered with a body that is not JSON', { cause });
   }
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 /**

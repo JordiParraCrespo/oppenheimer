@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
 import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
+import { calendarDayIn } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type {
   TurnCredential,
@@ -55,16 +56,6 @@ const USED_UP = {
     what: 'lookups with hours',
   },
 } as const satisfies Record<PlacesSku, { words: string; what: string }>;
-
-/** `YYYY-MM-DD` of an instant in the person's zone. */
-function localDateOf(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
-}
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -150,7 +141,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
     const billing = placesBillingMonthOf(now);
     const free = PLACES_FREE_CALLS[sku];
     if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
-    const resetsOn = localDateOf(billing.resetsAt, timeZone);
+    const resetsOn = calendarDayIn(billing.resetsAt, timeZone);
     const { words, what } = USED_UP[sku];
     return notDone(
       promptText(words, { month: billing.month, free: String(free), resetsOn }),

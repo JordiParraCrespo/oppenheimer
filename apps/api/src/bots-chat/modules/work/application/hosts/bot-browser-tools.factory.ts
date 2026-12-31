@@ -15,6 +15,7 @@ import {
   COMPUTER_WAIT_MAX_SECONDS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
+import { botHomeName } from '../../../../../bots/domain/home/bot-home.policy';
 import type { HostBrowserOutcome } from '../../../../../sessions/modules/host-access/application/host-browser.port';
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import {
@@ -25,10 +26,10 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
 import {
   type BrowserCall,
   browserCallProblem,
-  browserCommandIdOf,
   browserRefusal,
   browserSummary,
   describeBrowser,
@@ -252,8 +253,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
       new UseHostBrowserCommand({
         scope: context.owner,
         hostId,
-        ...(context.approvalId ? { commandId: browserCommandIdOf(context.approvalId) } : {}),
-        request: toHostBrowserRequest(call, context.botId.toLowerCase(), picture),
+        ...(context.approvalId
+          ? { commandId: approvedCommandIdOf('browser.act', context.approvalId) }
+          : {}),
+        request: toHostBrowserRequest(call, botHomeName(context.botId), picture),
       }),
     );
   }

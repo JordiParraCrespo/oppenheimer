@@ -27,6 +27,10 @@ wired into the API.
 | `toPageMeta`, `PageMeta`                                  | A paginated response's `meta` from a repository's `Paginated` result    |
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
 | `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
+| `ifMatchVersion`                                          | The version an `If-Match` header names, or null                         |
+| `isUploadTooLarge`                                        | Whether a refused upload was over its limit, as multer or Nest says it  |
+| `accountOfIdToken`                                        | The account an ID token from Google's token endpoint names, or null     |
+| `secretBucket`                                            | A limiter's bucket for a key or a token: a digest, never the secret     |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
 | `createMetricsProvider`, `InjectMetric`, `ModuleMetrics`  | Declare a module's counters, gauges and histograms; inject them by name |
@@ -118,10 +122,10 @@ Who owns what under `src/upstream/`:
 
 | Where | Owns | Never |
 | --- | --- | --- |
-| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap, the budget and a wait that one caller can leave | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
+| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap, the budget, the bucket of a secret whose owner is not known, and a wait that one caller can leave | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
 | `src/upstream/google/google-oauth.client.ts` | A Google grant: its config keys, the consent URL, the tokens, and the call that carries them | Decides what a quota refusal means |
 | `src/upstream/google/google-quota.ts` | Google's buckets, its reasons for a quota refusal, and which bucket each one pauses | Sends a call |
-| `src/upstream/google/google-json.ts` | Reading a Google body whose shape is not certain | Knows what a field means |
+| `src/upstream/google/google-id-token.ts` | The account an ID token names, read without checking its signature | Reads a token that did not come straight from Google's own token endpoint |
 
 What Gmail and the calendar do not share stays in their gateways in `apps/api`:
 the unit price of a call, the limiter's numbers, the API's own endpoints and

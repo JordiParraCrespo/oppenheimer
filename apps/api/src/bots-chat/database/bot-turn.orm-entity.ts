@@ -117,7 +117,7 @@ export class BotTurnOrmEntity {
   @Column({ type: 'varchar', length: 64, nullable: true })
   timeZone!: string | null;
 
-  /** The sending credential's scopes; null for a browser session. Read whole, never filtered. */
+  /** The sending credential's scopes; null for a browser session. A retired one is dropped when it is read. */
   @Column({ type: 'jsonb', nullable: true })
   credentialScopes!: string[] | null;
 

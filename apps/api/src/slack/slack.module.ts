@@ -4,7 +4,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { slackTokenKeyOf } from '../config/slack.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
 import { SlackBotAppResolver } from './application/slack-bot-app.resolver';
 import { SlackChannelWatchResolver } from './application/slack-channel-watch.resolver';
@@ -104,7 +104,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(SLACK_SEALER, {
       configKey: 'slack.tokenKey',
       envName: 'SLACK_TOKEN_KEY',
-      keyOf: slackTokenKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: SLACK_WEB_API, useClass: SlackWebApiGateway },
     ...InboundEventsModule.contributeSources([SlackEventSource]),

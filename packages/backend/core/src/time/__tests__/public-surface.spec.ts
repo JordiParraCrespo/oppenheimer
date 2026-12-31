@@ -44,13 +44,17 @@ const BEFORE_TIME = [
 const AFTER_TIME = [
   'ClockModule',
   'GUARD_FORBIDDEN',
+  'accountOfIdToken',
   'appErrorOf',
   'escapeLike',
   'fetchUpstream',
+  'ifMatchVersion',
+  'isUploadTooLarge',
   'loggedError',
   'loggedStack',
   'namedCatalogErrors',
   'namedErrorClass',
+  'secretBucket',
   'untilAborted',
 ];
 

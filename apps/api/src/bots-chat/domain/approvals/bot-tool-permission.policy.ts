@@ -41,6 +41,7 @@ function isPlaced(tool: string): tool is PlacedTool {
 }
 
 /** The name a placed tool's permission is kept under for one place: `sessions_start:cloud`. */
+// allow(repeated-function): two words with a colon between them name another thing in each place, and one may change alone.
 export function placedPermissionName(tool: string, place: string): string {
   return `${tool}:${place}`;
 }

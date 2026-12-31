@@ -1,4 +1,5 @@
 import type { SessionTranscriptEntry } from '@oppenheimer/shared';
+import { capitalised } from '@oppenheimer/shared';
 import { sessionPromptText } from '../session-prompt-text.policy';
 
 /**
@@ -358,7 +359,7 @@ export function titleFromPrompt(prompt: string): string | null {
   // The first sentence is the task; what follows is usually how.
   const sentence = text.split(/(?<=[.!?])\s/)[0] ?? text;
   const title = fitWords(sentence.split(' ').slice(0, MAX_WORDS));
-  return title ? capitalise(title) : null;
+  return title ? capitalised(title) : null;
 }
 
 /**
@@ -398,8 +399,4 @@ function fitWords(words: readonly string[]): string {
   }
   if (!title) title = (words[0] ?? '').slice(0, SESSION_NAME_MAX_LENGTH);
   return title.replace(/[\s,;:.!?-]+$/, '');
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

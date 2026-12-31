@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { describeError } from '@oppenheimer/backend-core';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
@@ -10,7 +11,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
  */
 export class UnstorableStepsError extends Error {
   constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    super(describeError(cause), { cause });
     this.name = 'UnstorableStepsError';
   }
 }

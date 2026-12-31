@@ -31,10 +31,3 @@ export const slackConfig = registerAs('slack', () =>
     { tokenKey: 'slack' },
   ),
 );
-
-/** A key `SLACK_TOKEN_KEY` can hold: 32 bytes, base64; null otherwise. */
-export function slackTokenKeyOf(value: string | undefined): Buffer | null {
-  if (!value) return null;
-  const key = Buffer.from(value, 'base64');
-  return key.length === 32 ? key : null;
-}

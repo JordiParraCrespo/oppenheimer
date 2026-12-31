@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
@@ -7,8 +6,10 @@ import {
   Duration,
   fetchUpstream,
   type RefusalReader,
+  secretBucket,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
+import { recordOf, textOf } from '@oppenheimer/shared/json';
 import {
   CloudAgentAgentBusyError,
   CloudAgentKeyRefusedError,
@@ -28,7 +29,7 @@ import type {
   CursorLaunch,
   CursorModel,
 } from './cursor-cloud-agents.port';
-import { cursorRunState, errorOf, recordOf, stringOf } from './cursor-cloud-agents.util';
+import { cursorRunState, errorOf } from './cursor-cloud-agents.util';
 
 const TIMEOUT_MS = 30_000;
 /** The largest answer read: a person's repositories, thousands of URLs, are well under it. */
@@ -78,12 +79,12 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   }
 
   async me(apiKey: string): Promise<CursorKeyOwner> {
-    const body = await this.call({ apiKey, bucket: keyBucket(apiKey) }, 'GET', '/v1/me');
+    const body = await this.call({ apiKey, bucket: secretBucket('key', apiKey) }, 'GET', '/v1/me');
     const userId = body.userId;
     return {
-      keyName: stringOf(body.apiKeyName) ?? 'Cursor API key',
+      keyName: textOf(body.apiKeyName) ?? 'Cursor API key',
       userId: typeof userId === 'number' || typeof userId === 'string' ? String(userId) : null,
-      email: stringOf(body.userEmail),
+      email: textOf(body.userEmail),
     };
   }
 
@@ -131,7 +132,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   private async launched(access: CursorAccess, agentId: string): Promise<Record<string, unknown>> {
     const path = `/v1/agents/${encodeURIComponent(agentId)}`;
     const agent = await this.call(access, 'GET', path);
-    const runId = stringOf(agent.latestRunId);
+    const runId = textOf(agent.latestRunId);
     if (!runId) return { agent };
     return {
       agent,
@@ -157,7 +158,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       prompt: { text: prompt },
     });
     const run = recordOf(body.run);
-    const runId = stringOf(run.id);
+    const runId = textOf(run.id);
     if (!runId) {
       throw new CloudAgentProviderUnavailableError({
         detail: 'Cursor answered a follow-up with no run id',
@@ -175,10 +176,10 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
         const items = Array.isArray(body.items) ? body.items : [];
         return items.flatMap((item): CursorModel[] => {
           const row = recordOf(item);
-          const id = stringOf(row.id);
+          const id = textOf(row.id);
           // `default` is Cursor's own pick ("Auto"): a launch names no model for it.
           if (!id || id === 'default') return [];
-          return [{ id, label: stringOf(row.displayName) ?? id }];
+          return [{ id, label: textOf(row.displayName) ?? id }];
         });
       },
     );
@@ -196,10 +197,10 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
         const body = await this.call(access, 'GET', '/v1/repositories');
         const items = Array.isArray(body.items) ? body.items : [];
         const urls = items.flatMap((item) => {
-          const url = stringOf(recordOf(item).url);
+          const url = textOf(recordOf(item).url);
           return url ? [url] : [];
         });
-        return { urls, stoppedShort: stringOf(body.nextCursor) !== null };
+        return { urls, stoppedShort: textOf(body.nextCursor) !== null };
       },
     );
   }
@@ -276,8 +277,8 @@ function agentIdOf(launchId: string): string {
 function agentRunOf(body: Record<string, unknown>, unnamed: string): CursorAgentRun {
   const agent = recordOf(body.agent);
   const run = recordOf(body.run);
-  const agentId = stringOf(agent.id);
-  const runId = stringOf(run.id) ?? stringOf(agent.latestRunId);
+  const agentId = textOf(agent.id);
+  const runId = textOf(run.id) ?? textOf(agent.latestRunId);
   if (!agentId || !runId) {
     throw new CloudAgentProviderUnavailableError({
       detail: 'Cursor answered a launch with no agent or run id',
@@ -285,15 +286,10 @@ function agentRunOf(body: Record<string, unknown>, unnamed: string): CursorAgent
   }
   return {
     agentId,
-    name: stringOf(agent.name) ?? unnamed,
-    url: stringOf(agent.url),
+    name: textOf(agent.name) ?? unnamed,
+    url: textOf(agent.url),
     ...cursorRunState(run, runId),
   };
-}
-
-/** The bucket of a key whose owner is not known yet: a digest, never the key. */
-export function keyBucket(apiKey: string): string {
-  return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
 const readRateRefusal: RefusalReader = (errorBody) => ({

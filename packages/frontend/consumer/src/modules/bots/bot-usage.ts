@@ -40,11 +40,6 @@ export function botUsageTotals(usage: BotUsage): BotUsageTotals {
   };
 }
 
-/** The input sent fresh: what was neither read from the cache nor written to it. */
-export function uncachedInput(counts: BotTokenCounts): number {
-  return Math.max(0, counts.inputTokens - counts.cacheReadTokens - counts.cacheWriteTokens);
-}
-
 /** Each model's share of what the turns spent, 0–100, in the usage's order. */
 export function modelShares(usage: BotUsage): { model: string; percent: number }[] {
   const spent = (counts: BotTokenCounts) => counts.inputTokens + counts.outputTokens;

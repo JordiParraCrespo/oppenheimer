@@ -1,5 +1,5 @@
+import { listOf, recordOf } from '@oppenheimer/shared/json';
 import type {
-  GmailAccount,
   GmailAttachmentInfo,
   GmailDraft,
   GmailLabel,
@@ -18,25 +18,10 @@ import type {
 /** The longest body one message keeps; a thread of long mails still fits a tool's answer. */
 export const GMAIL_BODY_MAX = 8_000;
 
-export function accountOfIdToken(idToken: unknown): GmailAccount | null {
-  if (typeof idToken !== 'string') return null;
-  const [, payload] = idToken.split('.');
-  if (!payload) return null;
-  try {
-    const claims = record(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')));
-    const { sub, email } = claims;
-    return typeof sub === 'string' && sub && typeof email === 'string' && email
-      ? { subject: sub, email }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 /** A message read with `format=full` (or `fields` that keep the part tree), without its body. */
 export function messageSummaryOf(input: unknown): GmailMessageSummary {
-  const message = record(input);
-  const payload = record(message.payload);
+  const message = recordOf(input);
+  const payload = recordOf(message.payload);
   const headers = headersOf(payload);
   const internalDate = Number(text(message.internalDate));
   return {
@@ -48,7 +33,7 @@ export function messageSummaryOf(input: unknown): GmailMessageSummary {
     subject: headers.get('subject') ?? '',
     date: internalDate > 0 ? new Date(internalDate) : null,
     snippet: decodeEntities(text(message.snippet)),
-    labelIds: list(message.labelIds).map(text).filter(Boolean),
+    labelIds: listOf(message.labelIds).map(text).filter(Boolean),
     attachments: attachmentsOf(payload),
   };
 }
@@ -59,8 +44,8 @@ export function messageSummaryOf(input: unknown): GmailMessageSummary {
  * as a draft is read whole (`Infinity`), so nothing it carries is lost.
  */
 export function messageOf(input: unknown, bodyMax = GMAIL_BODY_MAX): GmailMessage {
-  const message = record(input);
-  const payload = record(message.payload);
+  const message = recordOf(input);
+  const payload = recordOf(message.payload);
   const headers = headersOf(payload);
   return {
     ...messageSummaryOf(message),
@@ -74,7 +59,7 @@ export function messageOf(input: unknown, bodyMax = GMAIL_BODY_MAX): GmailMessag
 }
 
 export function labelOf(input: unknown): GmailLabel {
-  const label = record(input);
+  const label = recordOf(input);
   return {
     id: text(label.id),
     name: text(label.name),
@@ -86,7 +71,7 @@ export function labelOf(input: unknown): GmailLabel {
 }
 
 export function sendAsOf(input: unknown): GmailSendAs {
-  const alias = record(input);
+  const alias = recordOf(input);
   return {
     email: text(alias.sendAsEmail),
     displayName: text(alias.displayName) || null,
@@ -97,20 +82,20 @@ export function sendAsOf(input: unknown): GmailSendAs {
 
 /** What Gmail answers a send or a draft write with: the message, its thread, and the draft. */
 export function sentRefOf(input: unknown): { messageId: string; threadId: string } {
-  const message = record(input);
+  const message = recordOf(input);
   return { messageId: text(message.id), threadId: text(message.threadId) };
 }
 
 export function draftOf(input: unknown): GmailDraft {
-  const draft = record(input);
+  const draft = recordOf(input);
   return { id: text(draft.id), message: messageSummaryOf(draft.message) };
 }
 
 /** The MIME part with this id, anywhere in the tree; none when the message has no such part. */
 export function partOf(payload: unknown, partId: string): Record<string, unknown> | null {
-  const part = record(payload);
+  const part = recordOf(payload);
   if (text(part.partId) === partId) return part;
-  for (const child of list(part.parts)) {
+  for (const child of listOf(part.parts)) {
     const found = partOf(child, partId);
     if (found) return found;
   }
@@ -119,7 +104,7 @@ export function partOf(payload: unknown, partId: string): Record<string, unknown
 
 /** A part's inline bytes (`body.data`, base64url), when Gmail sent them with the message. */
 export function inlineBytesOf(part: Record<string, unknown>): Buffer | null {
-  const data = record(part.body).data;
+  const data = recordOf(part.body).data;
   return typeof data === 'string' ? Buffer.from(data, 'base64url') : null;
 }
 
@@ -127,9 +112,9 @@ export function inlineBytesOf(part: Record<string, unknown>): Buffer | null {
 function attachmentsOf(payload: Record<string, unknown>): GmailAttachmentInfo[] {
   const found: GmailAttachmentInfo[] = [];
   const walk = (input: unknown): void => {
-    const part = record(input);
+    const part = recordOf(input);
     const filename = text(part.filename);
-    const body = record(part.body);
+    const body = recordOf(part.body);
     if (filename) {
       found.push({
         attachmentId: typeof body.attachmentId === 'string' ? body.attachmentId : null,
@@ -139,7 +124,7 @@ function attachmentsOf(payload: Record<string, unknown>): GmailAttachmentInfo[] 
         sizeBytes: count(body.size) ?? 0,
       });
     }
-    for (const child of list(part.parts)) walk(child);
+    for (const child of listOf(part.parts)) walk(child);
   };
   walk(payload);
   return found;
@@ -165,9 +150,9 @@ function bodyOf(payload: Record<string, unknown>, max: number): string {
 }
 
 function firstPart(input: unknown, mimeType: string): Record<string, unknown> | null {
-  const part = record(input);
+  const part = recordOf(input);
   if (text(part.mimeType).toLowerCase() === mimeType && !text(part.filename)) return part;
-  for (const child of list(part.parts)) {
+  for (const child of listOf(part.parts)) {
     const found = firstPart(child, mimeType);
     if (found) return found;
   }
@@ -191,8 +176,8 @@ function decode(bytes: Buffer, charset: string): string {
 /** Header names lower-cased; the first of a repeated header wins, as mail clients read it. */
 function headersOf(part: Record<string, unknown>): Map<string, string> {
   const headers = new Map<string, string>();
-  for (const entry of list(part.headers)) {
-    const header = record(entry);
+  for (const entry of listOf(part.headers)) {
+    const header = recordOf(entry);
     const name = text(header.name).toLowerCase();
     if (name && !headers.has(name)) headers.set(name, text(header.value));
   }
@@ -230,16 +215,6 @@ function decodeEntities(value: string): string {
       return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ' ';
     })
     .replace(/&amp;/g, '&');
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 function text(value: unknown): string {

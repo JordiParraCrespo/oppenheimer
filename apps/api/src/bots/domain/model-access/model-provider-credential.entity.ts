@@ -27,13 +27,8 @@ export interface ModelProviderCredentialProps {
   spentAt: Date | null;
 }
 
-/** How many of a key's last characters the console may show. */
+/** The longest hint of a key that is stored: `lastFourOf` answers no more. */
 export const KEY_HINT_LENGTH = 4;
-
-/** The visible end of `key`: its last four characters, or less of a shorter one. */
-export function keyHintOf(key: string): string {
-  return key.slice(-KEY_HINT_LENGTH);
-}
 
 /**
  * One of a workspace's keys for a model provider. A provider may hold several,
