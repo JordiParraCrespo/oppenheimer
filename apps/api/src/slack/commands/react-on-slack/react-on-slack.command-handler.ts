@@ -78,7 +78,7 @@ export class ReactOnSlackCommandHandler
   }
 
   private async refused(account: SlackAccountEntity, error: unknown): Promise<void> {
-    if (error instanceof AppError && slackTokenRefusal(error) === 'revoked') {
+    if (error instanceof AppError && slackTokenRefusal('react', error) === 'revoked') {
       account.revoke(error.detail ?? SlackErrors.TOKEN_REFUSED.message, this.clock.now().toDate());
       await this.accounts.saveStatus(account);
     }

@@ -1,3 +1,4 @@
+import { monotonicClock } from '../../__tests__/monotonic-clock.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
@@ -30,17 +31,6 @@ function frame(count: number, from = 0): WhatsappMessagesMessage {
     sentAt: '2026-10-30T10:00:00Z',
   }));
   return { type: 'whatsapp.messages', messages };
-}
-
-/** The monotonic clock, moved by hand: how long passed, whatever time the host says it is. */
-function monotonicClock() {
-  let at = 5_000;
-  vi.spyOn(performance, 'now').mockImplementation(() => at);
-  return {
-    advance: (ms: number) => {
-      at += ms;
-    },
-  };
 }
 
 function harness() {

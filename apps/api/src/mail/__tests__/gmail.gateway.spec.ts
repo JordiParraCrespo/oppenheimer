@@ -6,6 +6,7 @@ import {
   GmailMatchIncompleteError,
   GmailNotFoundError,
   GmailProviderError,
+  GmailSendUnconfirmedError,
 } from '../infrastructure/gmail-provider.port';
 
 /**
@@ -281,6 +282,35 @@ describe('GmailGateway', () => {
       gateway.sendMessage(ANA, { raw: Buffer.from('x'), threadId: null }),
     ).rejects.toMatchObject({ code: 'MAIL_008' });
     await expect(gateway.listLabels(BEN)).resolves.toEqual([]);
+  });
+
+  // What breaks it: a mail Gmail may have taken read as one that never went, and sent again.
+  it.each([
+    ['no answer came', () => Promise.reject(new TypeError('terminated')), true],
+    ['Gmail failed on it', () => Promise.resolve(json(500, {})), true],
+    ['Gmail refused it', () => Promise.resolve(json(400, {})), false],
+  ])('says whether a send may have gone when %s', async (_, answer, mayHaveGone) => {
+    const sends = [
+      (gateway: GmailGateway) =>
+        gateway.sendMessage(ANA, { raw: Buffer.from('x'), threadId: null }),
+      (gateway: GmailGateway) => gateway.sendDraft(ANA, 'd1'),
+    ];
+    for (const send of sends) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(TOKEN()).mockImplementationOnce(answer));
+      const failure = await send(new GmailGateway(config)).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(GmailProviderError);
+      expect(failure instanceof GmailSendUnconfirmedError).toBe(mayHaveGone);
+    }
+  });
+
+  // What breaks it: Google's sign-in being down read as a mail that may have gone.
+  it('says a send never went when no access token could be had for it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('terminated')));
+    const failure = await new GmailGateway(config)
+      .sendDraft(ANA, 'd1')
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(GmailProviderError);
+    expect(failure).not.toBeInstanceOf(GmailSendUnconfirmedError);
   });
 
   // What breaks this: a bot told nothing was archived when most of the batch

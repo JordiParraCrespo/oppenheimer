@@ -7,13 +7,14 @@ import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
 import { MailGmailNotConnectedError } from '../../application/mail-errors.factory';
 import {
+  mailUnconfirmedLog,
+  mailUnrecordedLog,
   scheduledMailFailedLog,
   scheduledMailOverCapLog,
-  scheduledMailUnrecordedLog,
-} from '../../application/scheduled-mail-log.factory';
+} from '../../application/mail-send-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
-import { dayBefore } from '../../domain/mail-send.policy';
+import { dayBefore, provesUnsent } from '../../domain/mail-send.policy';
 import type { GmailSentRef } from '../../infrastructure/gmail-provider.port';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
 import { SendDueMailCommand } from './send-due-mail.command';
@@ -24,13 +25,13 @@ const DUE_PER_BATCH = 50;
 const TICK_BUDGET_MS = 45_000;
 
 /**
- * Sends the scheduled mail that is due,
- * each as the plan it was approved with. Each is claimed with a conditional
- * write before Gmail is asked, so a cancel, another replica or the next tick
- * cannot send it twice; a claimed send that then fails is recorded as failed
- * and never retried on its own. What Gmail took is never called failed: when
- * its outcome cannot be saved the row stays `sending`, a send nobody
- * confirmed. The claim takes the account's daily cap under the same lock as an
+ * Sends the scheduled mail that is due, each as the plan it was approved with.
+ * Each is claimed with a conditional write before Gmail is asked, so a cancel,
+ * another replica or the next tick cannot send it twice, and none is retried
+ * on its own. One is recorded as failed only when nothing went out
+ * (`provesUnsent`). One Gmail never confirmed, and one whose outcome cannot be
+ * saved, stay `sending`: they may have gone, so nobody is told to send them
+ * again. The claim takes the account's daily cap under the same lock as an
  * immediate send; one past it is recorded as failed. One send failing does not
  * stop the others.
  */
@@ -72,11 +73,16 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       const sent = await this.deliver(send);
       send.sent(sent.messageId, sent.threadId, this.clock.now().toDate());
     } catch (error) {
+      const code = error instanceof AppError ? error.code : undefined;
+      if (!provesUnsent(code)) {
+        this.logger.warn(mailUnconfirmedLog({ sendId: send.id, failure: error }));
+        return 0;
+      }
       send.failed(this.clock.now().toDate());
       this.logger.warn(
         scheduledMailFailedLog({
           sendId: send.id,
-          code: error instanceof AppError ? error.code : undefined,
+          code,
           error: loggedError(error),
         }),
       );
@@ -91,11 +97,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       await this.sends.saveOutcome(send);
     } catch (error) {
       this.logger.error(
-        scheduledMailUnrecordedLog({
-          sendId: send.id,
-          outcome: send.status,
-          error: loggedError(error),
-        }),
+        mailUnrecordedLog({ sendId: send.id, outcome: send.status, failure: error }),
       );
     }
   }

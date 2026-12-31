@@ -29,6 +29,9 @@ const sealer: SlackSealerPort = {
   open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
 };
 
+/** A server whose key was taken away after the app was connected. */
+const keyless: SlackSealerPort = { ...sealer, isConfigured: () => false };
+
 function app(organizationId = ORG): SlackAccountEntity {
   return SlackAccountEntity.connect({
     organizationId,
@@ -116,27 +119,30 @@ describe('CheckSlackChannelsQueryHandler', () => {
     expect(account.isConnected).toBe(true);
   });
 
-  it('asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one', async () => {
-    const revokedApp = app();
-    revokedApp.revoke('token_revoked', NOW);
-    for (const [account, access] of [
-      [null, 'no_app'],
-      [app('org-2'), 'no_app'],
-      [revokedApp, 'revoked'],
-    ] as const) {
-      const { query, slack } = handlerWith(account, async () => channelInfo());
-      const check = await query(['C0ALERTS']);
-      expect(check.channels).toEqual([{ channel: 'C0ALERTS', name: null, access }]);
-      expect(slack.channel).not.toHaveBeenCalled();
-    }
-  });
+  it.each([
+    ['on a server with a key', sealer],
+    ['on one with none', keyless],
+  ])(
+    'asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one, %s',
+    async (_, opener) => {
+      const revokedApp = app();
+      revokedApp.revoke('token_revoked', NOW);
+      for (const [account, access] of [
+        [null, 'no_app'],
+        [app('org-2'), 'no_app'],
+        [revokedApp, 'revoked'],
+      ] as const) {
+        const { query, slack } = handlerWith(account, async () => channelInfo(), opener);
+        const check = await query(['C0ALERTS']);
+        expect(check.channels).toEqual([{ channel: 'C0ALERTS', name: null, access }]);
+        expect(slack.channel).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   // What breaks it: an internal error for a server whose key was taken away.
   it('says Slack is not configured on a server with no key to open the token, asking nothing', async () => {
-    const { query, slack } = handlerWith(app(), async () => channelInfo(), {
-      ...sealer,
-      isConfigured: () => false,
-    });
+    const { query, slack } = handlerWith(app(), async () => channelInfo(), keyless);
     await expect(query(['C0ALERTS'])).rejects.toMatchObject({
       code: SlackErrors.NOT_CONFIGURED.code,
     });

@@ -54,6 +54,16 @@ describe('what a failed Slack call says', () => {
   });
 });
 
+describe('a call Slack refuses for the app’s token', () => {
+  // What breaks it: the app told apart from one that lacks a scope by nothing, or a dead token read as Slack down.
+  it.each(['missing_scope', 'token_revoked'])('is SLACK_004 and carries %s', async (error) => {
+    answering({ ok: false, error });
+    await expect(
+      gateway().react(ACCESS, { channel: 'C1', ts: '1.1', name: 'eyes' }, true),
+    ).rejects.toMatchObject({ code: 'SLACK_004', extensions: { upstreamCode: error } });
+  });
+});
+
 describe('connecting an app Slack has not named yet', () => {
   // What breaks this: one bucket for tokens that end alike, so one person's limit stops another's connect.
   it('pauses a token Slack limited, and not another one', async () => {
