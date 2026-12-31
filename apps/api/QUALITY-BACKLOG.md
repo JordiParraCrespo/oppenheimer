@@ -55,6 +55,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-27 | `sessionGroup` says `working` for a session stopped while its agent worked, where `isSessionMoving` says that it is not moving: the last observation outlives the process. Fixing it changes what clients show, so the owner decides | `sessions/domain/session-group.policy.ts`, `sessions/domain/activity/session-unattended.policy.ts` | P2, read |
 | B-28 | A session that failed is called `live`: only a stop is looked at, so a guest's page says Running. Fixing it changes what clients show, so the owner decides | `sessions/application/session-lookup.resolver.ts`, `sessions/modules/sharing/dtos/session-share-response.mapper.ts` | P2, read |
 | B-29 | Three scopes let a credential do more than their descriptions say: `bots:write` (decide approvals, manage provider keys, change voice), `hosts:write` (update a runner, wipe a machine as it is unpaired) and `sessions:write` (send prompts, answer decisions, share, open previews). It changes the consent screen, so the owner decides | `packages/shared/src/scopes/bots.scopes.ts`, `hosts.scopes.ts`, `sessions.scopes.ts` | P2, read |
+| B-30 | `runState` draws a run status this build does not know as completed, so a client older than the API shows a check on a run that may have failed. Fixing it changes a screen, so the owner decides | `packages/frontend/consumer/src/modules/automations/automation-words.ts` | P3, read |
 
 ## Closed
 

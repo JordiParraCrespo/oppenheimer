@@ -85,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 140 | one file still calls `Date.now()`, down from 25: the script that names a migration, in `CLOCK_READS` of `scripts/checks/api/structure/clock-readers.mjs` |
+| Files using `Time` or `Duration` | 0 | 122 | 139 | counted on 31 December 2026; one file still calls `Date.now()`, down from 25: the script that names a migration, in `CLOCK_READS` of `scripts/checks/api/structure/clock-readers.mjs` |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |

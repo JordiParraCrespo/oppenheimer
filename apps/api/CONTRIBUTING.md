@@ -608,8 +608,9 @@ flowchart LR
 - A route that writes and then reads the row back documents the not-found of
   that read, because the row can be removed in between. Copy
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts).
-- A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of one it did
-  not issue. Copy
+- A list with a cursor documents its 400 with both codes: `VALIDATION_FAILED` for a
+  limit or a filter out of range, `GENERIC.ARGUMENT_INVALID` for a cursor it did not
+  issue. Copy
   [`find-user-roles-page.http.controller.ts`](./src/roles/queries/find-user-roles-page/find-user-roles-page.http.controller.ts).
 - A route with a `@Throttle` of its own documents 429 `RATE_001`. The global limit
   is not repeated on every route: [`errors.md`](../docs/docs/errors.md) says any
