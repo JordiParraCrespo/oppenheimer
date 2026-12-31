@@ -45,6 +45,11 @@ export class CreateBotGroupHttpController {
     description: 'A group with that name already exists',
     code: 'BOTS_004',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The group was removed before it could be read back',
+    code: 'BOTS_003',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateBotGroupRequest,

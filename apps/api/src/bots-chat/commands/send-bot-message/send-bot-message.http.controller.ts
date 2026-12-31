@@ -75,6 +75,11 @@ export class SendBotMessageHttpController {
     description: 'Model providers are not configured on this server',
     code: 'BOTS_011',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The turn was removed before it could be read back',
+    code: 'BOTS_014',
+  })
   async send(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentScope() credential: ScopeContext | null,
