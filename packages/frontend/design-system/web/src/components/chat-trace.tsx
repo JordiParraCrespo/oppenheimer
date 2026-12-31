@@ -64,7 +64,7 @@ const UNDER_WORDS = 'pl-5.5';
 /** Whether a step hangs on a group's rail, where the group's line already announces the work. */
 const OnRail = React.createContext(false);
 
-/** A note of more characters than fit in 96px keeps that much; a shorter one is as wide as it reads. */
+/** A note of more characters than fit in 96px keeps that much; a shorter one is always whole. */
 const NOTE_FLOOR_CHARS = 13;
 
 /** What a line says of its call, whether a step's or a group's. */
@@ -105,7 +105,7 @@ function TraceLine({ icon, live = false, failed, meta, note, children }: TraceFa
         </span>
         {failed ? <span className="shrink-0 font-mono text-xs text-danger">{failed}</span> : null}
         {note ? (
-          <span title={note} className={cn('max-w-80 shrink-9 truncate font-mono text-xs', note.length > NOTE_FLOOR_CHARS && 'min-w-24')}>
+          <span title={note} className={cn('max-w-80 truncate font-mono text-xs', note.length > NOTE_FLOOR_CHARS ? 'min-w-24 shrink-9' : 'shrink-0')}>
             {note}
           </span>
         ) : null}

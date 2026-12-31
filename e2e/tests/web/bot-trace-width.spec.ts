@@ -208,6 +208,21 @@ test('keeps Open session inside the chat beside a long task and a long reason', 
       allowedBy: 'By you',
     },
   ]);
+  await insertBotActivity(bot.id, [
+    {
+      callId: 'c',
+      name: 'run_command',
+      input: { argv: ['pnpm', 'test', 'a-very-long-filter-'.repeat(20)] },
+      output: 'ok',
+      isError: false,
+      rateLimit: null,
+      outcome: null,
+      sessionId: null,
+      subagents: null,
+      mailDraft: null,
+      allowedBy: 'By Ana',
+    },
+  ]);
 
   await signInAs(page, owner.user);
   await page.goto(`/bots/${bot.id}`);
@@ -230,4 +245,8 @@ test('keeps Open session inside the chat beside a long task and a long reason', 
   const short = await page.getByTitle('By you', { exact: true }).boundingBox();
   expect(short?.width ?? 0).toBeGreaterThan(20);
   expect(short?.width ?? 0).toBeLessThan(60);
+  // Beside a command longer than the line, the command gives way and the note stays whole.
+  const besideLong = page.getByTitle('By Ana', { exact: true });
+  await expect(besideLong).toBeInViewport({ ratio: 1 });
+  expect((await besideLong.boundingBox())?.width ?? 0).toBeGreaterThan(20);
 });
