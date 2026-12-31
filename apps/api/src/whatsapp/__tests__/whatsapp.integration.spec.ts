@@ -312,20 +312,27 @@ describe('whatsapp (integration)', () => {
 
     // What breaks this: grants counted before they are written, or by a write that
     // does not wait for the others, so a number allows more chats than it may.
-    it('never allows more chats than the limit, however many are allowed at once', async () => {
-      const limit = 3;
-      const bot = await insertBot();
-      const chats = Array.from({ length: 8 }, (_, n) => `${n}@s.whatsapp.net`);
-      const outcomes = await Promise.all(
-        chats.map((chatId, n) =>
-          n % 2 === 0
-            ? grants.insert(allowed(chatId), limit)
-            : grants.route(of, { delete: [], save: [], insert: [allowed(chatId, bot)] }, limit),
-        ),
-      );
-      expect(outcomes.filter((outcome) => outcome !== 'limit_reached')).toHaveLength(limit);
-      expect((await standing()).size).toBe(limit);
-    });
+    it.each([
+      ['one by one', () => true],
+      ['in Settings', () => false],
+      ['both ways', (n: number) => n % 2 === 0],
+    ])(
+      'never allows more chats than the limit when many are allowed at once, %s',
+      async (_how, oneByOne) => {
+        const limit = 3;
+        const bot = await insertBot();
+        const chats = Array.from({ length: 8 }, (_, n) => `${n}@s.whatsapp.net`);
+        const outcomes = await Promise.all(
+          chats.map((chatId, n) =>
+            oneByOne(n)
+              ? grants.insert(allowed(chatId), limit)
+              : grants.route(of, { delete: [], save: [], insert: [allowed(chatId, bot)] }, limit),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome !== 'limit_reached')).toHaveLength(limit);
+        expect((await standing()).size).toBe(limit);
+      },
+    );
 
     // What breaks this: a full number that can no longer swap one chat for another,
     // allow again a chat it has, or change who answers one; or a refused change

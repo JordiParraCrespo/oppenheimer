@@ -330,6 +330,13 @@ describe('calendar (integration)', () => {
     // Another person of the workspace holds none of these.
     const other = await insertUser();
     expect(await connections.insert(calendar('sub-a', 0, other), 1)).toBe('inserted');
+    // Nor does the person in another workspace.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [organizationId, `other-${organizationId.slice(0, 8)}`],
+    );
+    expect(await connections.insert(calendar('sub-a', 0), 1)).toBe('inserted');
   });
 
   it('keeps one row of an account connected twice at once, and answers both with it', async () => {
