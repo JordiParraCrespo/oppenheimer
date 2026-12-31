@@ -1,4 +1,5 @@
 import { minorUnits, roundHalfUp, sumExact, toFixedExact } from '@oppenheimer/shared/decimal';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { sharedReason } from './web-reason.policy';
 
@@ -710,7 +711,10 @@ function endOf(until: string, market: Market): Date | null {
   const midnight = Date.UTC(year, month - 1, date + 1);
   const check = new Date(Date.UTC(year, month - 1, date));
   if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== date) return null;
-  return new Date(midnight - market.aheadOfUtcHours * 3_600_000 - 1);
+  return Time.fromEpochMilliseconds(midnight)
+    .subtract(Duration.hours(market.aheadOfUtcHours))
+    .subtract(Duration.milliseconds(1))
+    .toDate();
 }
 
 function attributeName(name: string): string {

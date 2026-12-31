@@ -132,8 +132,8 @@ export const BOT_SUMMARY_RATE_LIMIT_WAIT_MS = 60_000;
  * or one already past.
  */
 export function summaryRetryAt(resetAt: Date | null, now: Date): Date {
-  const floor = now.getTime() + 1_000;
-  if (resetAt && resetAt.getTime() >= floor) return resetAt;
+  const soonest = Time.fromDate(now).add(Duration.seconds(1)).toDate();
+  if (resetAt && resetAt >= soonest) return resetAt;
   return Time.fromDate(now).add(Duration.milliseconds(BOT_SUMMARY_RATE_LIMIT_WAIT_MS)).toDate();
 }
 

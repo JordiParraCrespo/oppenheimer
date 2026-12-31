@@ -1,6 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import {
+  Duration,
+  loggedError,
+  UpstreamLimiter,
+  upstreamRateLimitOf,
+} from '@oppenheimer/backend-core';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { BotsChatWeatherRateLimitedError } from '../application/places-errors.factory';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
@@ -23,7 +28,7 @@ const LOOKUP_LANGUAGES = ['en', 'es'] as const;
 /** Candidates one lookup asks for: enough to see that a name is several places. */
 const LOOKUP_COUNT = 10;
 /** A place's candidates change rarely; MET Norway's forecast is valid about half an hour (its `Expires`). */
-const LOOKUP_TTL_SECONDS = 86_400;
+const LOOKUP_TTL_SECONDS = Duration.days(1).toSeconds();
 const FORECAST_TTL_SECONDS = 1_800;
 
 /**
