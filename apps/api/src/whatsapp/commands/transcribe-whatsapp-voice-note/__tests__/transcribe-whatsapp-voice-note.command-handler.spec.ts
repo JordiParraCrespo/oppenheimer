@@ -106,7 +106,7 @@ function setup(opts: {
       organizationId === ORG && id === account.id ? Some(account) : None,
   };
   const messages: Pick<WhatsappMessageRepositoryPort, 'findById' | 'saveTranscript'> = {
-    findById: vi.fn(async () => (opts.message === undefined ? voiceNote() : opts.message)),
+    findById: vi.fn(async () => (opts.message === null ? None : Some(opts.message ?? voiceNote()))),
     saveTranscript: vi.fn(async () => {}),
   };
   const device: Pick<WhatsappDevicePort, 'voiceNote'> = {
@@ -149,6 +149,7 @@ describe('TranscribeWhatsappVoiceNoteCommandHandler', () => {
 
     await expect(run()).resolves.toBe('[voice note, 0:12] Call the bank tomorrow');
 
+    expect(messages.findById).toHaveBeenCalledWith(expect.anything(), 'row-1');
     expect(device.voiceNote).toHaveBeenCalledWith(
       account.hostId,
       '34600999888@s.whatsapp.net',

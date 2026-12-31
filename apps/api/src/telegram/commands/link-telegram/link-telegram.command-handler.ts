@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { TelegramAccountStatus } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
@@ -44,6 +44,7 @@ export class LinkTelegramCommandHandler
     @Inject(TELEGRAM_ACCOUNT_REPOSITORY)
     private readonly accounts: TelegramAccountRepositoryPort,
     private readonly hostAccounts: TelegramHostAccountResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, hostId, token, label }: LinkTelegramCommand): Promise<AggregateID> {
@@ -82,7 +83,7 @@ export class LinkTelegramCommandHandler
     const account = found.unwrap();
     // A newer connect, or a disconnect, may have replaced the row meanwhile.
     if (account.id !== accountId || account.status !== 'connecting') return;
-    account.refuseToken(refusal, statusBefore);
+    account.refuseToken(refusal, statusBefore, this.clock.now().toDate());
     await this.accounts.save(account);
   }
 }

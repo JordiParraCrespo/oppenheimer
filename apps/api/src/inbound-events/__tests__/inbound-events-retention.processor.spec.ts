@@ -5,6 +5,7 @@
  * breaks it: a cutoff read per batch, or counted in calendar days. Which rows
  * a cutoff deletes is `inbound-events.integration.spec.ts`.
  */
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Job } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -15,11 +16,13 @@ import { RestageUnprocessedDeliveriesCommandHandler } from '../commands/restage-
 import { InboundEventsProcessor } from '../infrastructure/inbound-events.processor';
 import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
 
+const STARTED = Time.fromDate(new Date('2026-03-30T04:23:00.000Z'));
+const clock = new FakeClock(STARTED);
 const BATCH = configDefaults().retention.batchSize;
 
-/** A batch that takes an hour of wall clock, then deletes `rows`. */
+/** A batch that takes an hour of the clock, then deletes `rows`. */
 const slowly = (rows: number) => async () => {
-  vi.setSystemTime(Date.now() + 3_600_000);
+  clock.advance(Duration.hours(1));
   return rows;
 };
 
@@ -34,7 +37,7 @@ function processor() {
   const bus = commandBusFake((command: RestageUnprocessedDeliveriesCommand) =>
     sweep.execute(command),
   );
-  const subject = new InboundEventsProcessor(bus, store, queue, configStub());
+  const subject = new InboundEventsProcessor(bus, store, queue, configStub(), clock);
   return { store, run: (name: string) => subject.process(new Job(queue, name, {})) };
 }
 
@@ -42,11 +45,10 @@ describe('InboundEventsProcessor', () => {
   beforeEach(() => {
     // Madrid's clocks went forward on 29 March 2026, inside both windows.
     vi.stubEnv('TZ', 'Europe/Madrid');
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-30T04:23:00.000Z') });
+    clock.set(STARTED);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 

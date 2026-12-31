@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, loggedError } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
 import { SlackBotAppResolver } from '../../application/slack-bot-app.resolver';
 import { SLACK_WORKING_REACTION, SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
@@ -33,6 +33,7 @@ export class ReactOnSlackCommandHandler
     @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
     private readonly apps: SlackBotAppResolver,
     private readonly lines: SlackLineResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ReactOnSlackCommand): Promise<SlackReactOutcome> {
@@ -77,7 +78,7 @@ export class ReactOnSlackCommandHandler
 
   private async refused(account: SlackAccountEntity, error: unknown): Promise<void> {
     if (error instanceof AppError && error.code === SlackErrors.TOKEN_REFUSED.code) {
-      account.revoke(error.detail ?? SlackErrors.TOKEN_REFUSED.message);
+      account.revoke(error.detail ?? SlackErrors.TOKEN_REFUSED.message, this.clock.now().toDate());
       await this.accounts.saveStatus(account);
     }
     this.logger.warn({

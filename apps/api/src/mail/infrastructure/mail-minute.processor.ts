@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { OnApplicationBootstrap } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { PollWatchedMailCommand } from '../commands/poll-watched-mail/poll-watched-mail.command';
@@ -20,6 +21,7 @@ export class MailMinuteProcessor extends WorkerHost implements OnApplicationBoot
   constructor(
     private readonly commandBus: CommandBus,
     @InjectQueue(QUEUE_NAMES.MAIL_MINUTE) private readonly queue: Queue,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -29,7 +31,7 @@ export class MailMinuteProcessor extends WorkerHost implements OnApplicationBoot
   }
 
   async process(): Promise<{ sent: number; delivered: number }> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const sent = await this.commandBus.execute<SendDueMailCommand, number>(
       new SendDueMailCommand({ now }),
     );

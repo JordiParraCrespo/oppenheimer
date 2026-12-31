@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
 import {
   polishModelResolverFake,
@@ -19,6 +20,9 @@ import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settin
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { TranscribeVoiceCommand } from '../transcribe-voice.command';
 import { TranscribeVoiceCommandHandler } from '../transcribe-voice.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * One dictation end to end over doubles of its resolvers and the workspace's
@@ -75,6 +79,7 @@ function setup(
     voicePolishResolverFake(polish),
     polishModelResolverFake(polishModels),
     repository,
+    clock,
   );
   return { handler, transcription, polish, polishModels };
 }

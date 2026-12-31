@@ -6,8 +6,6 @@ const HANDS_ON = 'reads one instant and hands it to a rule that takes `now` as a
  * read there. A file is listed for reading an instant, never for arithmetic.
  */
 export const CLOCK_READS = {
-  'analytics/application/session-tab-sources.resolver.ts': HANDS_ON,
-  'analytics/queries/find-limit-analytics/find-limit-analytics.query-handler.ts': HANDS_ON,
   'auth/infrastructure/better-auth-session-cache.adapter.ts':
     'one instant shared by a comparison and a `Time` made from it',
   'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',

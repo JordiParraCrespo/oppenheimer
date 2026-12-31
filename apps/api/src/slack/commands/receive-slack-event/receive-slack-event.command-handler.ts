@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { SlackChannelWatchResolver } from '../../application/slack-channel-watch.resolver';
 import { SlackSignatureInvalidError } from '../../application/slack-errors.factory';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
@@ -52,6 +53,7 @@ export class ReceiveSlackEventCommandHandler
     @Inject(SLACK_SEALER) private readonly sealer: SlackSealerPort,
     private readonly lines: SlackLineResolver,
     private readonly watches: SlackChannelWatchResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ReceiveSlackEventCommand): Promise<ReceivedSlackEvent> {
@@ -61,15 +63,17 @@ export class ReceiveSlackEventCommandHandler
     if (found.isNone()) return {};
     const account = found.unwrap();
     const secret = this.sealer.open(account.sealedSigningSecret);
-    if (!isSlackSigned(secret, command, new Date())) {
+    const now = this.clock.now().toDate();
+    if (!isSlackSigned(secret, command, now)) {
       throw new SlackSignatureInvalidError({ extensions: { botId: command.botId } });
     }
     if (payload.type !== 'event_callback' || payload.team_id !== account.teamId) return {};
     const event = (payload.event ?? {}) as SlackEvent;
-    await this.watches.handOver(account, event, payload.event_id, command.metadata.correlationId);
+    const { correlationId } = command.metadata;
+    await this.watches.handOver(account, event, payload.event_id, correlationId, now);
     const names = await this.lines.namesOf(account, slackMentionsToName(account, event));
     const action = slackInboundAction(account, event, names);
-    await this.act(account, action, command.metadata.correlationId);
+    await this.act(account, action, correlationId, now);
     return {};
   }
 
@@ -77,17 +81,18 @@ export class ReceiveSlackEventCommandHandler
     account: SlackAccountEntity,
     action: SlackInboundAction,
     correlationId: string | undefined,
+    now: Date,
   ): Promise<void> {
     if (action.kind === 'link') {
       const usedCodeHash = hashSlackOwnerCode(action.code);
-      if (!account.claimOwner(action.code, action.user, new Date())) return;
+      if (!account.claimOwner(action.code, action.user, now)) return;
       if (!(await this.accounts.saveOwner(account, usedCodeHash))) return;
       this.lines.say(account, action.channel, null, SLACK_LINKED_LINE);
       return;
     }
     const position = action.kind === 'owner' ? slackTsPosition(action.ts) : null;
     if (action.kind !== 'owner' || !position || !account.isConnected) return;
-    if (isLateSlackMessage(action.ts, new Date())) {
+    if (isLateSlackMessage(action.ts, now)) {
       return this.lines.say(account, action.channel, action.threadTs, SLACK_LATE_LINE);
     }
     await this.accounts.publish([

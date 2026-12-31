@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
@@ -7,6 +8,9 @@ import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import type { MailSendEntity } from '../../../domain/mail-send.entity';
 import { ScheduleMailCommand } from '../schedule-mail.command';
 import { ScheduleMailCommandHandler } from '../schedule-mail.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Scheduling: a yes keeps
@@ -49,7 +53,7 @@ function setup(prior?: MailSendEntity) {
     claim: async () => true,
   });
   const gmail = gmailCallResolverFake({ activeConnection: vi.fn(async () => CONNECTION) });
-  const handler = new ScheduleMailCommandHandler(gmail, sends);
+  const handler = new ScheduleMailCommandHandler(gmail, sends, clock);
   const schedule = (sendAt: Date, plan: MailPlan = PLAN) =>
     handler.execute(
       new ScheduleMailCommand({
@@ -63,7 +67,7 @@ function setup(prior?: MailSendEntity) {
   return { schedule, sends };
 }
 
-const inAnHour = () => new Date(Date.now() + 60 * 60 * 1000);
+const inAnHour = () => clock.now().add(Duration.hours(1)).toDate();
 
 describe('ScheduleMailCommandHandler', () => {
   it('keeps the plan to send at its time', async () => {
@@ -89,7 +93,9 @@ describe('ScheduleMailCommandHandler', () => {
   it('refuses a time already past with MAIL_016 and an image from the chat with MAIL_018', async () => {
     const { schedule, sends } = setup();
 
-    await expect(schedule(new Date(Date.now() - 1000))).rejects.toMatchObject({ code: 'MAIL_016' });
+    await expect(
+      schedule(clock.now().subtract(Duration.seconds(1)).toDate()),
+    ).rejects.toMatchObject({ code: 'MAIL_016' });
     await expect(
       schedule(inAnHour(), {
         ...PLAN,

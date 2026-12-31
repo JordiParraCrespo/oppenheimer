@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import {
   gmailCallResolverFake,
@@ -16,6 +16,9 @@ import { MailErrors } from '../../../domain/mail.errors';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
 import { SendDueMailCommand } from '../send-due-mail.command';
 import { SendDueMailCommandHandler } from '../send-due-mail.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * The minute job's sends: each due send is
@@ -93,12 +96,19 @@ function setup(due: MailSendEntity[]) {
     call: async (connection, run) =>
       run(gmailProviderFake(), { connectionId: connection.id, refreshToken: '1//ana' }),
   });
-  const handler = new SendDueMailCommandHandler(gmail, mailComposeResolverFake({ deliver }), sends);
-  const tick = () => handler.execute(new SendDueMailCommand({ now: new Date() }));
+  const handler = new SendDueMailCommandHandler(
+    gmail,
+    mailComposeResolverFake({ deliver }),
+    sends,
+    clock,
+  );
+  const tick = () => handler.execute(new SendDueMailCommand({ now: NOW }));
   return { tick, sends, deliver };
 }
 
 describe('SendDueMailCommandHandler', () => {
+  beforeEach(() => clock.set(Time.fromDate(NOW)));
+
   it('sends each due mail as its stored plan, once it has claimed it', async () => {
     const send = scheduled('Invoice 42');
     const { tick, sends, deliver } = setup([send]);
@@ -110,6 +120,7 @@ describe('SendDueMailCommandHandler', () => {
     expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g-Invoice 42', plan: null }),
     );
+    expect(send.sentAt).toEqual(NOW);
   });
 
   it('skips a send another writer claimed or cancelled first', async () => {
@@ -154,6 +165,22 @@ describe('SendDueMailCommandHandler', () => {
 
     await expect(tick()).resolves.toBe(51);
     expect(sends.findDue).toHaveBeenCalledTimes(2);
+  });
+
+  // What breaks it: a slow Gmail holding one tick past the next one's start.
+  it.each([
+    ['takes another batch at 45 seconds', 45_000, 2],
+    ['leaves the rest to the next tick once those are spent', 45_001, 1],
+  ])('%s', async (_, spent, reads) => {
+    const batch = Array.from({ length: 50 }, (_, i) => scheduled(`Batch ${i}`));
+    const { tick, sends, deliver } = setup(batch);
+    deliver.mockImplementationOnce(async () => {
+      clock.advance(Duration.milliseconds(spent));
+      return { messageId: 'g-slow', threadId: 't1' };
+    });
+
+    await expect(tick()).resolves.toBe(50);
+    expect(sends.findDue).toHaveBeenCalledTimes(reads);
   });
 });
 

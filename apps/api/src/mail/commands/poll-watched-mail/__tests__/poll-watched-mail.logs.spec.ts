@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
@@ -41,6 +42,7 @@ afterEach(() => {
 });
 
 const NOW = new Date('2026-12-21T12:00:00Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 const SHIPMENTS = {
   keyAfter: 'shipment',
   states: ['delivered', 'out for delivery', 'shipped'],
@@ -118,7 +120,7 @@ function poller(
   rows: GmailConnectionRepositoryPort,
   watched: WatchedSubject[],
 ) {
-  const calls = new GmailCallResolver(provider, sealer(), rows);
+  const calls = new GmailCallResolver(provider, sealer(), rows, clock);
   const hub = guarded(commandBusFake());
   return new PollWatchedMailCommandHandler(
     guarded(watchedSubjectsFake({ findWatchedSubjects: async () => watched })),

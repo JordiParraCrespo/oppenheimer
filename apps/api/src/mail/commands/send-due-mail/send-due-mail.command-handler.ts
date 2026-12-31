@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { AppError, Clock, Duration, loggedError } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
@@ -38,10 +38,11 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     private readonly gmail: GmailCallResolver,
     private readonly compose: MailComposeResolver,
     @Inject(MAIL_SEND_REPOSITORY) private readonly sends: MailSendRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ now }: SendDueMailCommand): Promise<number> {
-    const started = Time.now();
+    const started = this.clock.now();
     let sent = 0;
     let due: MailSendEntity[];
     // Batch after batch while the tick has time: a busy minute still goes within it.
@@ -50,7 +51,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       for (const send of due) sent += await this.sendOne(send, now);
     } while (
       due.length === DUE_PER_BATCH &&
-      Time.now().since(started).compareTo(Duration.milliseconds(TICK_BUDGET_MS)) <= 0
+      this.clock.now().since(started).compareTo(Duration.milliseconds(TICK_BUDGET_MS)) <= 0
     );
     return sent;
   }
@@ -69,7 +70,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       await this.deliver(send);
       return 1;
     } catch (error) {
-      send.failed(new Date());
+      send.failed(this.clock.now().toDate());
       await this.sends.saveOutcome(send);
       this.logger.warn(
         scheduledMailFailedLog({
@@ -94,7 +95,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     const sent = await this.gmail.call(connection, (provider, grant) =>
       this.compose.deliver(provider, grant, plan, new Map()),
     );
-    send.sent(sent.messageId, sent.threadId, new Date());
+    send.sent(sent.messageId, sent.threadId, this.clock.now().toDate());
     await this.sends.saveOutcome(send);
   }
 }

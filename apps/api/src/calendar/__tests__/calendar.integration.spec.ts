@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -186,7 +187,13 @@ describe('calendar (integration)', () => {
   }
 
   const finishConnecting = (user = userId, code = 'c') =>
-    new ConnectGoogleCalendarCommandHandler(provider, sealer, connections, states).execute(
+    new ConnectGoogleCalendarCommandHandler(
+      provider,
+      sealer,
+      connections,
+      states,
+      systemClock,
+    ).execute(
       new ConnectGoogleCalendarCommand({ scope: scopeOf(user), input: { code, state: 's' } }),
     );
 
@@ -405,7 +412,7 @@ describe('calendar (integration)', () => {
       changes: Parameters<CalendarEventEntity['edit']>[0],
     ) => {
       const { allDay, startTime, endTime } = stored;
-      stored.edit(changes);
+      stored.edit(changes, new Date());
       await events.saveEdit(stored, changes, { allDay, startTime, endTime });
     };
     const read = async (id: string) => (await events.findOneById(scopeOf(userId), id)).unwrap();

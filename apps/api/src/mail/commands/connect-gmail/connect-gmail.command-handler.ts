@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { GMAIL_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { GmailConnectStateResolver } from '../../application/gmail-connect-state.resolver';
@@ -48,6 +48,7 @@ export class ConnectGmailCommandHandler
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
     private readonly states: GmailConnectStateResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, input }: ConnectGmailCommand): Promise<AggregateID> {
@@ -84,7 +85,7 @@ export class ConnectGmailCommandHandler
     const held = await this.connections.findAllOwn(scope);
     const same = held.find((row) => row.googleSubject === grant.googleSubject);
     if (same) {
-      same.reconnect(grant);
+      same.reconnect(grant, this.clock.now().toDate());
       await this.connections.saveGrant(same);
       return same.id;
     }

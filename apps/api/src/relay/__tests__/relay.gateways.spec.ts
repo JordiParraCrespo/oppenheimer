@@ -18,7 +18,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
@@ -210,7 +210,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     'relay.iceServers': ['stun:stun.example.com:3478'],
   });
 
-  const registry = new InProcessLinkRegistry(() => 0);
+  const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
   const reconciliation: SessionReconciliationPort = {
     reconcile: vi
       .fn()
@@ -697,7 +697,7 @@ describe('runner link', () => {
           recognises: () => true,
           verify: async () => ({ hostId: HOST, expiresAt: new Date(), unpaired: false }),
         }),
-        new InProcessLinkRegistry(() => 0),
+        new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0))),
         processor,
         new CredentialsProcessor(
           sessionLookupFake(),

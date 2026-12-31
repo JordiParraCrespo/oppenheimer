@@ -158,6 +158,7 @@ export function whatsappRouteChanges(
   chatIds: readonly string[],
   route: WhatsappChatRoute,
   botId: string | null,
+  now: Date,
 ): WhatsappRouteChanges | WhatsappRouteRefusal {
   const rowOf = new Map(rows.map((row) => [row.chatId, row]));
   const changes: WhatsappRouteChanges = { insert: [], save: [], delete: [] };
@@ -176,7 +177,7 @@ export function whatsappRouteChanges(
     const answeredBy = route === 'bot' ? botId : null;
     if (grant) {
       if (grant.botId === answeredBy) continue;
-      grant.answerAs(answeredBy);
+      grant.answerAs(answeredBy, now);
       changes.save.push(grant);
       continue;
     }

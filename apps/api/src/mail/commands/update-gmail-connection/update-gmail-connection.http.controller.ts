@@ -19,10 +19,12 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
 import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
-import { FindGmailConnectionQuery } from '../../queries/find-gmail-connection/find-gmail-connection.query';
+import {
+  FindGmailConnectionQuery,
+  type GmailConnectionView,
+} from '../../queries/find-gmail-connection/find-gmail-connection.query';
 import { UpdateGmailConnectionCommand } from './update-gmail-connection.command';
 import { UpdateGmailConnectionRequest } from './update-gmail-connection.request.dto';
 
@@ -63,9 +65,9 @@ export class UpdateGmailConnectionHttpController {
     const connectionId = await this.commandBus.execute<UpdateGmailConnectionCommand, AggregateID>(
       new UpdateGmailConnectionCommand({ scope, connectionId: id, input: body }),
     );
-    const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionEntity>(
+    const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionView>(
       new FindGmailConnectionQuery({ scope, id: connectionId }),
     );
-    return this.mapper.toResponse(connection, new Date());
+    return this.mapper.toResponse(connection);
   }
 }
