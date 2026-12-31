@@ -50,8 +50,8 @@ export interface BotToolStep {
   rateLimit: BotRateLimit | null;
   /**
    * What became of a call that did not do its work, or may not have
-   * (`bot-step-outcome.policy.ts`); null when it did, while it runs, and for an
-   * error that only its output says.
+   * (`bot-step-outcome.policy.ts`); null when it did, while it runs, for an
+   * error that only its output says, and when `rateLimit` says it.
    */
   outcome: BotStepOutcome | null;
 }

@@ -11,7 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { causeText, chatCauseFormat } from '../../lib/cause-text';
 
 /**
- * What a Needs input card says past its line: why a rule paused the call,
+ * What a Needs input card says past its line: why it waits when the call
+ * alone does not say,
  * that it sends something out of Oppenheimer, and the call exactly as it
  * will run, folded.
  */
@@ -25,7 +26,7 @@ export function ApprovalRequestDetails({ details }: { details: BotApprovalDetail
   );
   return (
     <>
-      {why ? <Callout className="-mx-2.5">{why}</Callout> : null}
+      {why ? <Callout className="-mx-2.5 break-words">{why}</Callout> : null}
       {details.sharesOutside ? (
         <p className="m-0 text-[13.5px] text-fg-muted leading-normal">
           {t('bots.chat.approval.sharesOutside')}

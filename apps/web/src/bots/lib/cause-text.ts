@@ -18,7 +18,8 @@ export const chatCauseFormat = (locale: string): CauseFormat => ({
 });
 
 /**
- * Why a call did not do its work, in the reader's language: its code's words,
+ * Why a call did not do its work or waits for its owner, or why a subagent
+ * stopped, in the reader's language: its code's words,
  * an error of the API's catalog as the console says that code anywhere else.
  * The stored words where it has no code (a provider's error, a tool's refusal,
  * a line from before the codes), or the catalog's has no words here.

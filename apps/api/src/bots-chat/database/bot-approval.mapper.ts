@@ -29,7 +29,7 @@ export class BotApprovalMapper
     record.subjectLabel = entity.subject?.label ?? null;
     record.sharesOutside = entity.sharesOutside;
     record.perCallOnly = entity.perCallOnly;
-    record.reviewNote = entity.reviewNote;
+    record.reviewNote = entity.reviewNote === null ? null : storableText(entity.reviewNote);
     record.reviewCause = entity.reviewCause && storableJson(entity.reviewCause);
     record.reach = entity.reach;
     record.decidedByUserId = entity.decidedByUserId;

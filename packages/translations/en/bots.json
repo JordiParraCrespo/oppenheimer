@@ -699,6 +699,7 @@
       "rulePaused": "Paused by your rule “{{rule}}”",
       "rulesUnchecked": "Your rules could not be checked just now, so this asks.",
       "autoLeft": "Auto left this to you: {{reason}}",
+      "autoLeftUnsaid": "Auto left this to you",
       "autoTooLong": "Auto cannot read all of this call at once, so it asks.",
       "autoUnchecked": "Auto could not review this just now, so it asks.",
       "stoppedWithTurn": "Stopped with the turn",

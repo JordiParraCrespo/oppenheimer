@@ -13,6 +13,7 @@ import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { checkBackOf } from '../infrastructure/bot-check-back-payload.util';
 import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
@@ -199,6 +200,20 @@ describe('a stored word this build does not know', () => {
     const dirty = causeRead(causeOf('rulePaused', { rule: 'Ask\u0000 first' }));
     expect(JSON.stringify(new BotApprovalMapper().toPersistence(dirty).reviewCause)).not.toContain(
       'u0000',
+    );
+    const noted = BotApprovalEntity.request({
+      ...{
+        organizationId: 'org-1',
+        botId: 'bot-1',
+        turnId: 'turn-1',
+        tool: 't',
+        input: {},
+        summary: 's',
+      },
+      because: causeOf('autoLeft', { reason: 'Ask\u0000 first' }),
+    });
+    expect(new BotApprovalMapper().toPersistence(noted).reviewNote).toBe(
+      'Auto left this to you: Ask first',
     );
     expect(causeRead({ ...known, code: 'from_later' as 'rulePaused' }).reviewCause).toBeNull();
     expect(causeRead(null).reviewCause).toBeNull();

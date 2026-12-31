@@ -43,7 +43,7 @@ export interface BotToolStep {
   /**
    * What became of a call that did not do its work, or may not have: `asked`, on a card and not run; `failed`, refused,
    * never reached its host, ran and failed, ended with an error that has a code, back without what it went for (a
-   * page, a forecast), or not known to have gone through, with why. `null` when it did its work.
+   * page, a forecast), or not known to have gone through, with why. `null` when it did its work, while it runs, when only `output` says why (`isError`), and when `rateLimit` does.
    */
   outcome: BotToolOutcome | null;
 }
@@ -51,7 +51,7 @@ export interface BotToolStep {
 export interface BotToolOutcome {
   kind: BotStepOutcomeKind;
   reason: string | null;
-  /** The reason as a code, said in the reader's language; none when only the words say it: a system's own, or a tool's refusal. */
+  /** The reason as a code, said in the reader's language; none when only the words say it (a system's own), on an older step, or for a code this client does not know. */
   cause?: BotStepCause;
 }
 
@@ -339,8 +339,8 @@ export class BotConversationEntity {
 
 /**
  * What a Needs input card shows past its line: the call as it will run, the
- * thing it acts on, whether it sends something out of Oppenheimer, why a rule
- * paused it, and the ways a yes may reach.
+ * thing it acts on, whether it sends something out of Oppenheimer, why it
+ * waits when the call does not say so, and the ways a yes may reach.
  */
 export interface BotApprovalDetails {
   input: Readonly<Record<string, unknown>>;

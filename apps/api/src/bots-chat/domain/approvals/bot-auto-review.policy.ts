@@ -1,4 +1,5 @@
 import type { BotPermission } from '@oppenheimer/shared';
+import { type BotStepCause, causeOf } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, neutraliseTags } from '../tools/bot-tool-text.policy';
 import type { BotReviewedCall } from './bot-rule-review.policy';
@@ -48,8 +49,8 @@ export interface BotAutoVerdict {
   outcome: 'allow' | 'ask';
   risk: AutoReviewRisk;
   authorization: AutoReviewAuthorization;
-  /** One sentence, for the call's line or its card. */
-  reason: string;
+  /** One sentence in the reviewer's words, for the call's line or its card; null when it gave none. */
+  reason: string | null;
 }
 
 /** What the reviewer trusts: the owner's own words, never the bot's or a tool's. */
@@ -181,7 +182,7 @@ export function autoVerdict(answer: string): BotAutoVerdict {
   const reason =
     typeof parsed.reason === 'string' && parsed.reason.trim()
       ? cut(parsed.reason.trim(), AUTO_REVIEW_REASON_CHARS)
-      : `${risk} risk`;
+      : null;
   const needed = AUTO_REVIEW_THRESHOLD[risk];
   const clears =
     needed !== null &&
@@ -195,9 +196,13 @@ function oneOf<T extends string>(values: readonly T[], value: unknown, field: st
 }
 
 /** A call the reviewer let run, as its step says it. */
-export function autoAllowedLine(reason: string): string {
-  return `Auto-approved: ${reason}`;
+export function autoAllowedLine({ reason, risk }: Pick<BotAutoVerdict, 'reason' | 'risk'>): string {
+  return `Auto-approved: ${reason ?? `${risk} risk`}`;
 }
+
+/** Why the reviewer left a call to the owner, as its card says it. */
+export const autoLeft = ({ reason }: Pick<BotAutoVerdict, 'reason'>): BotStepCause =>
+  reason ? causeOf('autoLeft', { reason }) : causeOf('autoLeftUnsaid');
 
 /** A call too long for the reviewer to read whole: it asks, never reviewed in part. */
 export class AutoReviewIncompleteError extends Error {

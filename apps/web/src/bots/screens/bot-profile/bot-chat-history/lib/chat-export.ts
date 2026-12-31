@@ -1,6 +1,7 @@
 import {
   type BotMessageEntity,
   type BotToolStep,
+  botSubagentFailure,
   firstLine,
   stepFailure,
   type ToolAction,
@@ -89,13 +90,16 @@ function markOf(
 /**
  * One call, as the chat's trace says it, marked when it failed or when a
  * system's rate limit stopped it (a wait, with its time); a `delegate` call
- * with a line under it per subagent and how it ended.
+ * with a line under it per subagent, how it ended and why when it failed.
  */
 function stepLine(step: BotToolStep, words: Omit<ChatExportWords, 'botName'>): string {
   const { t } = words;
-  const children = (step.subagents ?? []).map(
-    (run) => `\n  - ${run.task} (${t(`bots.chat.activity.subagent.${run.status}`)})`,
-  );
+  const children = (step.subagents ?? []).map((run) => {
+    const failure = botSubagentFailure(run);
+    const why = failure && causeText(failure, t, { time: words.formatTime, day: words.formatDay });
+    const ended = [t(`bots.chat.activity.subagent.${run.status}`), why].filter(Boolean).join(': ');
+    return `\n  - ${run.task} (${ended})`;
+  });
   const mark = markOf(step, words);
   const action = toolAction(step);
   const said = wasAsked(step) ? askedOf(step, action, t) : saidOf(action, t);

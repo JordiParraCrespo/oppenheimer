@@ -1,11 +1,22 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, type AppErrorOptions, Duration } from '@oppenheimer/backend-core';
+import {
+  ArgumentInvalidException,
+  ArgumentNotProvidedException,
+  ArgumentOutOfRangeException,
+  NotFoundException,
+  VersionConflictException,
+} from '@oppenheimer/backend-ddd';
 import { z } from 'zod';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { AutomationErrors } from '../../../automations/domain/automations.errors';
+import { BotErrors } from '../../../bots/domain/bots.errors';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
+import { SessionErrors } from '../../../sessions/domain/sessions.errors';
 import { TaskErrors } from '../../../tasks/domain/tasks.errors';
 import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
+import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedCause } from '../../__tests__/coded-reason.spec-support';
@@ -143,7 +154,39 @@ describe('defineBotTool, a call that throws', () => {
       null,
     ],
     ['with a system’s own words', unsent({ upstreamMessage: 'chat not found' }), null],
-    ['of a task that changed since', new AppError(TaskErrors.VERSION_CONFLICT), 'changedMeanwhile'],
+    [
+      'of a WhatsApp send that may have gone',
+      new AppError(WhatsappErrors.SEND_FAILED, { detail: 'It may still have gone.' }),
+      'sendUnconfirmed',
+    ],
+    ...[
+      TaskErrors.VERSION_CONFLICT,
+      TaskErrors.STALE_POSITION,
+      BotErrors.DOCUMENT_CONFLICT,
+      BotErrors.MEMORY_CONFLICT,
+      AutomationErrors.VERSION_CONFLICT,
+    ].map((definition): [string, Error, string] => [
+      `of something that changed since (${definition.code})`,
+      new AppError(definition),
+      'changedMeanwhile',
+    ]),
+    ['of a stale write', new VersionConflictException('stale'), 'changedMeanwhile'],
+    ['of nothing found', new NotFoundException('none'), 'notFound'],
+    ['of a wrong argument', new ArgumentInvalidException('no'), 'inputInvalid'],
+    ['of a missing argument', new ArgumentNotProvidedException('no'), 'inputInvalid'],
+    ['of an argument out of range', new ArgumentOutOfRangeException('no'), 'inputInvalid'],
+    [
+      'of a session whose host is offline, never as a file not sent',
+      new AppError(SessionErrors.HOST_OFFLINE, { detail: 'The prompt was not sent.' }),
+      'sessionHostOffline',
+    ],
+    [
+      'of a cloud follow-up nobody confirmed, though it carries a code',
+      new AppError(SessionErrors.CLOUD_FOLLOW_UP_UNCONFIRMED, {
+        extensions: { upstreamCode: 'CLOUD_AGENTS_006' },
+      }),
+      'catalogError',
+    ],
     ['that nobody foresaw', new Error('boom'), 'unexpected'],
     ['a tool refused with', new BotToolRefusal('Say where.'), null],
     [

@@ -199,7 +199,22 @@ describe('BotSubagentRunnerFactory', () => {
     const [run] = await factory
       .create(MODEL, 'Oppie', [], TURN)
       .run([{ task: 'alpha' }], new AbortController().signal);
-    expect(run).toMatchObject({ status: 'failed', result: '', cause: { code: 'notStarted' } });
+    expect(run).toMatchObject({
+      status: 'failed',
+      result: 'It could not start.',
+      cause: { code: 'notStarted' },
+    });
+  });
+
+  it('says a child that ran and failed with no words so, never that it could not start', async () => {
+    const { factory } = setup(async function* () {
+      yield { type: 'tool.started', callId: 'c1', name: 'list_hosts', input: {} };
+      yield { type: 'done', reason: 'failed' };
+    });
+    const [run] = await factory
+      .create(MODEL, 'Oppie', [tool], TURN)
+      .run([{ task: 'alpha' }], new AbortController().signal);
+    expect(run).toMatchObject({ toolCalls: ['list_hosts'], cause: { code: 'failedUnsaid' } });
   });
 
   it('stops every child, running or waiting, when the turn is stopped, and reports each cancelled', async () => {
@@ -226,7 +241,11 @@ describe('BotSubagentRunnerFactory', () => {
       'cancelled',
     ]);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
-    expect(runs[0]).toMatchObject({ result: '', cause: { code: 'stoppedWithTurn' } });
+    expect(runs[0]).toMatchObject({
+      result: 'Stopped with the turn.',
+      written: '',
+      cause: { code: 'stoppedWithTurn' },
+    });
   });
 
   describe('how long a child took', () => {

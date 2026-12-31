@@ -37,7 +37,7 @@ export interface BotApprovalProps {
   sharesOutside: boolean;
   /** The tool is decided call by call: the card offers this call only. */
   perCallOnly: boolean;
-  /** Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused. */
+  /** Why the card is up, when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. */
   reviewNote: string | null;
   /** The same as a code, for a client that says it in its own language; null on a card from before the codes. */
   reviewCause: BotStepCause | null;
@@ -67,7 +67,7 @@ export interface BotApprovalProps {
 export const BOT_APPROVAL_SUMMARY_MAX = 500;
 /** How much of the tool's answer an approval keeps. */
 export const BOT_APPROVAL_RESULT_MAX = 2_000;
-/** How long the line saying why a rule paused a call may be. */
+/** How long the line saying why a call waits may be. */
 export const BOT_APPROVAL_REVIEW_NOTE_MAX = 400;
 
 /**

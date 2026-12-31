@@ -176,7 +176,8 @@ describe('BotTrace', () => {
     const run = {
       task: 'Check #12',
       status: 'timed_out' as const,
-      result: 'Half way',
+      result: 'Stopped after 90 seconds, its limit.\n\nWhat it had written:\nHalf way',
+      written: 'Half way',
       cause: { code: 'timeLimit' as const, values: {} },
       toolCalls: [],
       inputTokens: 0,
@@ -189,6 +190,23 @@ describe('BotTrace', () => {
     expect(screen.queryByText('Half way')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Check #12/ }));
     expect(screen.getByText('Half way')).toBeTruthy();
+    expect(screen.queryByText(/its limit/)).toBeNull();
+  });
+
+  it('says why a child failed in the first line of its words when it has no code, never what it wrote', () => {
+    const run = {
+      task: 'Check #12',
+      status: 'failed' as const,
+      result: 'model overloaded\n\nWhat it had written:\nHalf way',
+      toolCalls: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 2_000,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /group\.agents/ }));
+    expect(screen.getByText('model overloaded')).toBeTruthy();
+    expect(screen.queryByText(/Half way/)).toBeNull();
   });
 
   // What breaks this: "0 failed" after a delegation that went well, "0 tokens"

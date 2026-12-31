@@ -122,21 +122,6 @@ export const LEDGER = [
     why: "a step's line in the chat, for the person",
   },
   {
-    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
-    starts: 'Your rules could not be checked',
-    why: "an approval card's note, for the person",
-  },
-  {
-    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
-    starts: 'Auto could not review',
-    why: "an approval card's note, for the person",
-  },
-  {
-    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
-    starts: 'Auto cannot read all',
-    why: "an approval card's note, for the person",
-  },
-  {
     file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',
     starts: 'that follow-up never reached the host',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",

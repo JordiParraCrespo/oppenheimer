@@ -6,7 +6,7 @@ import {
   type BotSubagentStatus,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
-import { causeOf, causeOfRecord, causeWords } from '../messages/bot-step-cause.policy';
+import { type BotStepCause, causeOf, causeOfRecord } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
 
@@ -64,36 +64,47 @@ export function subagentStatusOf(
 }
 
 /**
- * What a child leaves behind: why it did not finish, when that is ours to say,
- * as a cause; its engine's own words for it stay first in what it said.
+ * What a child leaves behind. `result` says why it did not finish, then what
+ * it had written: what the bot reads, and a client that does not know the
+ * code. When why is ours to say it is a code too, with what the child had
+ * written apart.
  */
 export function subagentEnd(
   status: BotSubagentStatus,
   said: string,
   failure: { error: string | null; started: boolean },
-): Pick<BotSubagentRun, 'result' | 'cause'> {
-  if (status === 'failed' && failure.error) {
-    return { result: cut(withWritten(failure.error, said), SUBAGENT_RESULT_MAX) };
+): Pick<BotSubagentRun, 'result' | 'cause' | 'written'> {
+  if (status === 'completed') return { result: cut(said, SUBAGENT_RESULT_MAX) };
+  const ours = status === 'failed' && failure.error ? null : ownEnd(status, failure.started);
+  const why = ours?.words ?? failure.error;
+  const result = said ? `${why}\n\nWhat it had written:\n${said}` : (why ?? '');
+  return {
+    result: cut(result, SUBAGENT_RESULT_MAX),
+    ...(ours && { cause: ours.cause, written: cut(said, SUBAGENT_RESULT_MAX) }),
+  };
+}
+
+/** An end of ours, as the person's code and in the bot's words. */
+function ownEnd(
+  status: Exclude<BotSubagentStatus, 'completed'>,
+  started: boolean,
+): { cause: BotStepCause; words: string } {
+  if (status === 'timed_out') {
+    const words = promptText('web/tools-subagents.stopped-at-limit', {
+      subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
+    });
+    return { cause: causeOf('timeLimit'), words };
   }
-  const result = cut(said, SUBAGENT_RESULT_MAX);
-  if (status === 'completed') return { result };
-  if (status === 'timed_out') return { result, cause: causeOf('timeLimit') };
-  if (status === 'cancelled') return { result, cause: causeOf('stoppedWithTurn') };
-  return { result, cause: causeOf(failure.started ? 'failedUnsaid' : 'notStarted') };
+  if (status === 'cancelled') {
+    return { cause: causeOf('stoppedWithTurn'), words: 'Stopped with the turn.' };
+  }
+  return started
+    ? {
+        cause: causeOf('failedUnsaid'),
+        words: promptText('web/tools-subagents.failed-without-saying'),
+      }
+    : { cause: causeOf('notStarted'), words: 'It could not start.' };
 }
-
-/** What the bot reads of a child: what it said, after why it did not finish. */
-function subagentWords({ result, cause }: BotSubagentRun): string {
-  if (!cause) return result;
-  if (cause.code !== 'timeLimit') return withWritten(`${causeWords(cause)}.`, result);
-  const limit = promptText('web/tools-subagents.stopped-at-limit', {
-    subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
-  });
-  return withWritten(limit, result);
-}
-
-const withWritten = (why: string, said: string): string =>
-  said ? `${why}\n\nWhat it had written:\n${said}` : why;
 
 /**
  * What of the tool's answer the report keeps for its words around the
@@ -117,7 +128,7 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
     return [
       `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
       `Tools called: ${tools}.`,
-      fenceUntrusted('subagent_result', cut(subagentWords(run), share) || '(it said nothing)'),
+      fenceUntrusted('subagent_result', cut(run.result, share) || '(it said nothing)'),
     ].join('\n');
   });
   return [
@@ -161,7 +172,7 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
         task: row.task,
         status,
         result: typeof row.result === 'string' ? row.result : '',
-        ...(cause ? { cause } : {}),
+        ...(cause && { cause, written: typeof row.written === 'string' ? row.written : '' }),
         toolCalls: Array.isArray(row.toolCalls)
           ? row.toolCalls.filter((name): name is string => typeof name === 'string')
           : [],

@@ -1520,13 +1520,12 @@ export type BotSubagentStatus = (typeof BOT_SUBAGENT_STATUSES)[number];
 export interface BotSubagentRun {
   task: string;
   status: BotSubagentStatus;
-  /**
-   * What it answered or had written, cut short; on a failure with no `cause`,
-   * why comes first. Empty when it said nothing.
-   */
+  /** Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing. */
   result: string;
-  /** Why it did not finish, as a code; absent when only its words say it. */
+  /** Why it did not finish, as a code; absent when only `result` says it. */
   cause?: BotStepCause;
+  /** With `cause`: what it had written, without why. */
+  written?: string;
   /** The tools it called, by name, in the order it called them. */
   toolCalls: string[];
   inputTokens: number;

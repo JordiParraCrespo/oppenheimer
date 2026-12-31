@@ -215,10 +215,7 @@ interface Tally {
   cacheWrite: number;
 }
 
-/**
- * A child's run: its answer, or, for one that did not complete, why, then
- * what it had written by then.
- */
+/** A child's run: what it answered or, for one that did not complete, why and what it had written (`subagentEnd`). */
 function ended(
   task: string,
   status: BotSubagentRun['status'],

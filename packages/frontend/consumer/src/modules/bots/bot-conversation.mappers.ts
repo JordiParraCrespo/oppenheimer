@@ -78,7 +78,7 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
   );
 }
 
-/** Why a call did not do its work, as a code; none for one this client does not know, whose words are drawn. */
+/** Why a call did not do its work or waits, or why a subagent stopped, as a code; none for one this client does not know, whose words are drawn. */
 function causeOf(cause: unknown): BotStepCause | undefined {
   return botStepCauseSchema.safeParse(cause).data;
 }

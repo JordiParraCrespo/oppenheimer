@@ -55,13 +55,17 @@ describe('bot subagent policy', () => {
   ] as const)(
     'keeps why a child ended %s (%s, started %s) as a code, and tells the bot in words',
     (status, error, started, code, words) => {
-      const end = subagentEnd(status, 'Half way', { error, started });
-      expect(end).toEqual({ result: 'Half way', cause: causeOf(code) });
-      const report = (result: string) => subagentReport([childOf({ status, ...end, result })]);
-      expect(report('Half way')).toContain(`${words}\n\nWhat it had written:\nHalf way`);
-      expect(report('')).toContain(words);
-      expect(report('')).not.toContain('What it had written');
-      expect(subagentReport([childOf({})])).toContain('(it said nothing)');
+      const failure = { error, started };
+      expect(subagentEnd(status, 'Half way', failure)).toEqual({
+        result: `${words}\n\nWhat it had written:\nHalf way`,
+        written: 'Half way',
+        cause: causeOf(code),
+      });
+      expect(subagentEnd(status, '', failure)).toEqual({
+        result: words,
+        written: '',
+        cause: causeOf(code),
+      });
     },
   );
 
@@ -140,7 +144,7 @@ describe('toSubagentRuns', () => {
         durationMs: 9.6,
       },
       { task: 'b', status: 'exploded' },
-      { task: 'c', status: 'timed_out', cause: causeOf('timeLimit') },
+      { task: 'c', status: 'timed_out', written: 'Half', cause: causeOf('timeLimit') },
       { task: 'd', status: 'failed', result: 'boom', cause: { code: 'from_later', values: {} } },
     ];
     const read = [
@@ -156,7 +160,7 @@ describe('toSubagentRuns', () => {
         cacheWriteTokens: 0,
         durationMs: 10,
       },
-      childOf({ task: 'c', status: 'timed_out', cause: causeOf('timeLimit') }),
+      childOf({ task: 'c', status: 'timed_out', written: 'Half', cause: causeOf('timeLimit') }),
       childOf({ task: 'd', status: 'failed', result: 'boom' }),
     ];
     expect(toSubagentRuns(JSON.stringify(stored))).toEqual(read);

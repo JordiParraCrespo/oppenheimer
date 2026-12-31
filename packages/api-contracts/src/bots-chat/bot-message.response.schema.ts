@@ -50,11 +50,14 @@ export const botSubagentRunResponseSchema = z
     status: z.enum(BOT_SUBAGENT_STATUSES),
     result: z.string().meta({
       description:
-        'What it answered or had written, cut short. On a failure with no `cause`, why it failed comes first. Empty when it said nothing.',
+        'Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing.',
     }),
     cause: botStepCauseResponseSchema.optional().meta({
       description:
-        'Why it did not finish, as a code; absent when it did, when only its words say it, and on older runs.',
+        'Why it did not finish, as a code; absent when it did, when only `result` says it, and on older runs.',
+    }),
+    written: z.string().optional().meta({
+      description: 'With `cause`: what it had written, without why. Empty when it wrote nothing.',
     }),
     toolCalls: z.array(z.string()).meta({ description: 'The tools it called, in order.' }),
     inputTokens: z.number(),
@@ -138,7 +141,7 @@ export const botToolStepResponseSchema = z
     }),
     outcome: botToolStepOutcomeResponseSchema.nullable().meta({
       description:
-        'What became of a call that did not do its work, or may not have; null when it did, and when only the output says why (`isError` with no code).',
+        'What became of a call that did not do its work, or may not have; null when it did, while it runs, when only the output says why (`isError` with no code), and when `rateLimit` says what stopped it.',
     }),
   })
   .meta({ id: 'BotToolStepResponseDto' });

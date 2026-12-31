@@ -191,7 +191,7 @@ describe('chatExportHeader and chatExportChunk', () => {
     );
   });
 
-  it('write a delegate call with a line under it per subagent and how it ended', () => {
+  it('write a delegate call with a line under it per subagent and how it ended, and why when it failed', () => {
     const run = (task: string, status: 'completed' | 'timed_out') => ({
       task,
       status,
@@ -211,7 +211,13 @@ describe('chatExportHeader and chatExportChunk', () => {
             output: '2 subagents ran',
             isError: false,
             sessionId: null,
-            subagents: [run('Check #12', 'completed'), run('Check #13', 'timed_out')],
+            subagents: [
+              run('Check #12', 'completed'),
+              {
+                ...run('Check #13', 'timed_out'),
+                cause: { code: 'timeLimit' as const, values: {} },
+              },
+            ],
             allowedBy: null,
             mailDraft: null,
             visual: null,
@@ -226,7 +232,7 @@ describe('chatExportHeader and chatExportChunk', () => {
       [
         '- common.chat.tools.group.agents(2)',
         '  - Check #12 (bots.chat.activity.subagent.completed)',
-        '  - Check #13 (bots.chat.activity.subagent.timed_out)',
+        '  - Check #13 (bots.chat.activity.subagent.timed_out: bots.chat.cause.timeLimit)',
       ].join('\n'),
     );
   });

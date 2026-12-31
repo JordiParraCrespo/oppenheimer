@@ -5736,7 +5736,7 @@ export type BotToolStepResponseDto = {
      */
     rateLimit: BotToolStepRateLimitResponseDto | null;
     /**
-     * What became of a call that did not do its work, or may not have; null when it did, and when only the output says why (`isError` with no code).
+     * What became of a call that did not do its work, or may not have; null when it did, while it runs, when only the output says why (`isError` with no code), and when `rateLimit` says what stopped it.
      */
     outcome: BotToolStepOutcomeResponseDto | null;
 };
@@ -5748,13 +5748,17 @@ export type BotSubagentRunResponseDto = {
     task: string;
     status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
     /**
-     * What it answered or had written, cut short. On a failure with no `cause`, why it failed comes first. Empty when it said nothing.
+     * Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing.
      */
     result: string;
     /**
-     * Why it did not finish, as a code; absent when it did, when only its words say it, and on older runs.
+     * Why it did not finish, as a code; absent when it did, when only `result` says it, and on older runs.
      */
     cause?: BotStepCauseResponseDto;
+    /**
+     * With `cause`: what it had written, without why. Empty when it wrote nothing.
+     */
+    written?: string;
     /**
      * The tools it called, in order.
      */
@@ -5779,7 +5783,7 @@ export type BotStepCauseResponseDto = {
     /**
      * Which cause.
      */
-    code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
+    code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoLeftUnsaid' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
     /**
      * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
      */
@@ -5793,7 +5797,7 @@ export type BotStepCauseResponseDto = {
         /**
          * Which cause.
          */
-        code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
+        code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoLeftUnsaid' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
         /**
          * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
          */
@@ -6644,7 +6648,7 @@ export type BotApprovalResponseDto = {
      */
     sharesOutside: boolean;
     /**
-     * Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused.
+     * Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.
      */
     reviewNote: string | null;
     /**
@@ -6732,7 +6736,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     sharesOutside: boolean;
     /**
-     * Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused.
+     * Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.
      */
     reviewNote: string | null;
     /**

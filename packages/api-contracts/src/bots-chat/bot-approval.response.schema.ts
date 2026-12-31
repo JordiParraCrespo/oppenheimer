@@ -37,7 +37,7 @@ export const botApprovalResponseSchema = z
     sharesOutside: z.boolean().meta({ description: 'The call sends data out of Oppenheimer.' }),
     reviewNote: z.string().nullable().meta({
       description:
-        'Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused.',
+        'Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.',
     }),
     reviewCause: botStepCauseResponseSchema.nullable().meta({
       description: 'The same as a code; null when `reviewNote` is, and on older cards.',

@@ -27,6 +27,10 @@ export function stepFailure(
   return step.outcome?.kind === 'failed' ? step.outcome : null;
 }
 
+/** Why a subagent did not do its task; null when it did. */
+export const botSubagentFailure = (run: BotSubagentRun): StepFailure | null =>
+  botSubagentFailed(run) ? { reason: firstLine(run.result), cause: run.cause } : null;
+
 /** Whether a subagent that has ended did not do its task: it failed, was cancelled or ran out of time. */
 export const botSubagentFailed = (run: Pick<BotSubagentRun, 'status'>): boolean =>
   run.status !== 'completed';

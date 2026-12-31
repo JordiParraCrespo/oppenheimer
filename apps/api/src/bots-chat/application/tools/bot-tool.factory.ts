@@ -14,6 +14,8 @@ import type {
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { AutomationErrors } from '../../../automations/domain/automations.errors';
+import { BotErrors } from '../../../bots/domain/bots.errors';
 import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
 import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import {
@@ -30,6 +32,7 @@ import {
 import {
   AutoReviewIncompleteError,
   autoAllowedLine,
+  autoLeft,
 } from '../../domain/approvals/bot-auto-review.policy';
 import { ruleAllowedLine, rulesToReview } from '../../domain/approvals/bot-rule-review.policy';
 import { type BotToolSubject, fitSubject } from '../../domain/approvals/bot-tool-permission.entity';
@@ -737,8 +740,8 @@ async function reviewOf<Input extends z.ZodType>(
     );
     verdict =
       said.outcome === 'allow'
-        ? { effect: 'allow', line: autoAllowedLine(said.reason) }
-        : { effect: 'ask', because: causeOf('autoLeft', { reason: said.reason }) };
+        ? { effect: 'allow', line: autoAllowedLine(said) }
+        : { effect: 'ask', because: autoLeft(said) };
   } catch (error) {
     // A call the tool would refuse raises no card, as in `summaryOf`.
     if (error instanceof BotToolRefusal) throw error;
@@ -969,13 +972,22 @@ function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   return cause ? toolError(content, cause) : { content, isError: true };
 }
 
-/** Errors whose own words in the console speak of a page the reader has open, or of a kind it has none for. */
+/**
+ * Errors whose own words in the console would mislead here (they speak of a
+ * page the reader has open, a file, a try again), or that it has none for. The
+ * modules this one does not import are named by their code; the spec holds each
+ * to its error.
+ */
 const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
   // The Plan's: a move the board outran, and an edit of an older version.
   TASKS_006: causeOf('changedMeanwhile'),
   TASKS_008: causeOf('changedMeanwhile'),
+  [BotErrors.DOCUMENT_CONFLICT.code]: causeOf('changedMeanwhile'),
+  [BotErrors.MEMORY_CONFLICT.code]: causeOf('changedMeanwhile'),
+  [AutomationErrors.VERSION_CONFLICT.code]: causeOf('changedMeanwhile'),
   'GENERIC.VERSION_CONFLICT': causeOf('changedMeanwhile'),
-  'GENERIC.CONFLICT': causeOf('changedMeanwhile'),
+  // A session's host went offline: the console says it of a file.
+  SESSIONS_016: causeOf('sessionHostOffline'),
   'GENERIC.NOT_FOUND': causeOf('notFound'),
   'GENERIC.ARGUMENT_INVALID': causeOf('inputInvalid'),
   'GENERIC.ARGUMENT_NOT_PROVIDED': causeOf('inputInvalid'),
@@ -985,6 +997,13 @@ const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
   [WhatsappErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
 };
 
+/** A cloud follow-up its vendor did not confirm: the code it carries as `upstreamCode` is ours too. */
+const CLOUD_FOLLOW_UP_UNCONFIRMED = 'SESSIONS_051';
+
+const saysAnothersWords = (error: AppError): boolean =>
+  error.code !== CLOUD_FOLLOW_UP_UNCONFIRMED &&
+  Boolean(error.upstreamMessage || error.extensions.upstreamCode);
+
 /**
  * An error as a code, or null when only its own words say it: a tool's
  * refusal, or what a host or a system answered.
@@ -992,9 +1011,7 @@ const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
 function causeOfError(error: unknown): BotStepCause | null {
   if (error instanceof BotToolRefusal) return null;
   if (error instanceof BotToolUnconfirmed) return causeOf('commentUnconfirmed');
-  if (error instanceof AppError && (error.upstreamMessage || error.extensions.upstreamCode)) {
-    return null;
-  }
+  if (error instanceof AppError && saysAnothersWords(error)) return null;
   if (error instanceof AppError || error instanceof ExceptionBase) {
     return CAUSE_BY_ERROR[error.code] ?? causeOf('catalogError', { error: error.code });
   }
