@@ -8,6 +8,7 @@ import { useStoredText } from '@oppenheimer/frontend-web';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  draftAfterSave,
   isUnsaved,
   keptMemoryDraft,
   type MemoryAnswer,
@@ -91,7 +92,6 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     if (nothing || saving || sending.current) return;
     sending.current = true;
     const settle = memoryDrafts.setter(botId);
-    const ids = [...sent.changed, ...sent.added, ...sent.removed].map((line) => line.id);
     // Settled though the editor closed meanwhile; a conflict is in `refusal`, any other failure in `error`.
     save.mutateAsync({ id: botId, save: sent }).then(
       (saved) => {
@@ -102,7 +102,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
           settle((left) => {
             const typed = readMemoryDraft(left);
             setSettled((places) => [...places, ...typed.placed]);
-            return keptMemoryDraft(rebasedDraft(typed, over, saved, ids, typing));
+            return keptMemoryDraft(draftAfterSave(typed, over, saved, sent, typing));
           }),
         );
       },

@@ -849,14 +849,14 @@ export const useSavePersonAbout = mutation<PersonAbout, string>({
   },
 });
 
-/** Forget everything: the bot keeps its soul and instructions. */
+/** Forget everything the bot keeps: not its soul and instructions, nor the facts another bot shares with it. */
 export const useClearBotMemory = mutation<void, string>({
   run: (app, id) => app.bots.clearMemory(id),
   update: (queryClient, _data, id) => {
     const shared = queryClient
       .getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id))
       ?.some((row) => row.scope === 'person' && row.botId === id);
-    queryClient.setQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id), []);
+    settleFacts(queryClient, id, (facts) => facts.filter((fact) => fact.botId !== id));
     return shared ? refreshSharedMemory(queryClient) : undefined;
   },
 });

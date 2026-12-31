@@ -222,6 +222,36 @@ export function rebasedDraft(
   }, draft);
 }
 
+/**
+ * What is left of the draft once `sent` is saved. `saved` is read after the
+ * write, so a fact in it may say something else already, or be gone. What the
+ * person sent and left alone is settled then; what they went on typing stays
+ * over the fact as they read it, for the next save to be refused over it.
+ */
+export function draftAfterSave(
+  draft: MemoryDraft,
+  before: readonly BotMemoryFactEntity[],
+  saved: readonly BotMemoryFactEntity[],
+  sent: SaveBotMemoryDto,
+  typing: string | null = null,
+): MemoryDraft {
+  const written = [...sent.changed, ...sent.added];
+  const overtaken = written.filter((line) => !readsAs(factOf(saved, line.id), line));
+  const asSent = overtaken.filter((line) => readsAs(lineIn(draft, before, line.id), line));
+  const skipped = new Set(overtaken.map(({ id }) => id));
+  const settled = [...written, ...sent.removed]
+    .map(({ id }) => id)
+    .filter((id) => !skipped.has(id));
+  const left = withoutLines(
+    draft,
+    asSent.map(({ id }) => id),
+  );
+  return rebasedDraft(left, before, saved, settled, typing);
+}
+
+const readsAs = (line: MemoryLine | null, sent: MemoryLine) =>
+  line?.content.trim() === sent.content && line.tier === sent.tier;
+
 function droppedLine(draft: MemoryDraft, id: string): MemoryDraft {
   return {
     ...draft,

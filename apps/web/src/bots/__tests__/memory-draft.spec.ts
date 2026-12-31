@@ -3,6 +3,7 @@ import type { BotMemoryTier } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
 import {
   addedLine,
+  draftAfterSave,
   isUnsaved,
   keptMemoryDraft,
   type MemoryDraft,
@@ -236,6 +237,44 @@ describe('the memory as a document', () => {
     expect(memorySave(rebasedDraft(typed, facts, saved, ['n']), saved).changed).toEqual([
       { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER },
     ]);
+  });
+
+  it('never saves over words written right after a save, which its answer has already', () => {
+    const typed = typedLine(over(NO_DRAFT), 'a', 'Mine');
+    const sent = memorySave(typed, facts);
+    const saved = [fact('a', 'Theirs', 'profile', LATER)];
+    const now = [...saved, ...facts.slice(1)];
+    expect(isUnsaved(draftAfterSave(typed, facts, saved, sent), now)).toBe(false);
+    expect(isUnsaved(draftAfterSave(typed, facts, [], sent), facts.slice(1))).toBe(false);
+    const moved = [fact('a', 'Mine', 'log', LATER)];
+    expect(isUnsaved(draftAfterSave(typed, facts, moved, sent), moved)).toBe(false);
+    const further = draftAfterSave(
+      typedLine(over(typed), 'a', 'Mine, and more'),
+      facts,
+      saved,
+      sent,
+    );
+    expect(memorySave(further, now).changed[0]).toMatchObject({
+      content: 'Mine, and more',
+      seenAt: DAY,
+    });
+    expect(outdatedLines(further, now)).toEqual(['a']);
+  });
+
+  it('goes on from what a save wrote, for the lines typed in meanwhile', () => {
+    const typed = removedLine(over(typedLine(over(NO_DRAFT), 'a', 'Mine')), 'b', null);
+    const sent = memorySave(typed, facts);
+    const saved = [fact('a', 'Mine', 'profile', LATER)];
+    const now = [...saved, ...facts.slice(2)];
+    expect(isUnsaved(draftAfterSave(typed, facts, saved, sent), now)).toBe(false);
+    const further = draftAfterSave(
+      typedLine(over(typed), 'a', 'Mine, and more'),
+      facts,
+      saved,
+      sent,
+    );
+    expect(outdatedLines(further, now)).toEqual([]);
+    expect(memorySave(further, now).changed[0]?.seenAt).toBe(LATER);
   });
 
   it('is kept as text, empty when nothing is, and is not trusted when read', () => {
