@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { DataSource, IsNull } from 'typeorm';
-import { Session } from '../../auth/database/session.orm-entity';
+import { In } from 'typeorm';
+import { SESSION_SELECTION } from '../../auth/auth.di-tokens';
+import type { SessionSelectionRepositoryPort } from '../../auth/database/session-selection.repository.port';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
 import { USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
+import { OrganizationDeletedDomainEvent } from '../domain/events/organization-deleted.domain-event';
 import type { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
 import { MemberOrmEntity } from './member.orm-entity';
 import { OrganizationOrmEntity } from './organization.orm-entity';
@@ -12,8 +14,9 @@ import { toPersonalWorkspaceRecords } from './personal-workspace.mapper';
 import type { PersonalWorkspaceRepositoryPort } from './personal-workspace.repository.port';
 
 /**
- * The grant goes through `UserRoleRepositoryPort` with this transaction's
- * manager, so the roles module stays the one writer of `user_role`.
+ * The role grant and the sessions' selection go through their owners' ports
+ * with this transaction's manager, so each module stays the one writer of its
+ * tables.
  *
  * `OutboxService.transaction`, not `writeWithEvents`: that helper stages the
  * events whatever the write returns, which would announce a workspace never
@@ -23,15 +26,29 @@ import type { PersonalWorkspaceRepositoryPort } from './personal-workspace.repos
 @Injectable()
 export class PersonalWorkspaceRepository implements PersonalWorkspaceRepositoryPort {
   constructor(
-    private readonly dataSource: DataSource,
     private readonly outbox: OutboxService,
     @Inject(USER_ROLE_REPOSITORY)
     private readonly userRoles: UserRoleRepositoryPort,
+    @Inject(SESSION_SELECTION)
+    private readonly sessions: SessionSelectionRepositoryPort,
   ) {}
 
   async erase(organizationIds: readonly string[]): Promise<void> {
     if (organizationIds.length === 0) return;
-    await this.dataSource.getRepository(OrganizationOrmEntity).delete([...organizationIds]);
+    await this.outbox.transaction(async (manager) => {
+      const { raw } = await manager
+        .createQueryBuilder()
+        .delete()
+        .from(OrganizationOrmEntity)
+        .where({ id: In([...organizationIds]) })
+        .returning('id')
+        .execute();
+      const erased: { id: string }[] = raw;
+      await this.outbox.stageEvents(
+        manager,
+        erased.map(({ id }) => new OrganizationDeletedDomainEvent({ aggregateId: id })),
+      );
+    });
   }
 
   async provision(workspace: PersonalWorkspaceEntity): Promise<boolean> {
@@ -70,11 +87,7 @@ export class PersonalWorkspaceRepository implements PersonalWorkspaceRepositoryP
       //
       // Only sessions that chose nothing are touched, and the team column is
       // left alone: a personal workspace has no team.
-      await manager.update(
-        Session,
-        { userId: workspace.ownerId, activeOrganizationId: IsNull() },
-        { activeOrganizationId: records.organization.id },
-      );
+      await this.sessions.selectWhereNone(workspace.ownerId, records.organization.id, manager);
       await this.outbox.stageEvents(manager, workspace.domainEvents);
       return true;
     });

@@ -16,6 +16,7 @@ import {
   OAUTH_GRANT_REPOSITORY,
   REQUEST_TENANT,
   SESSION_CACHE,
+  SESSION_SELECTION,
 } from './auth.di-tokens';
 import { CompletePasswordResetCommandHandler } from './commands/complete-password-reset/complete-password-reset.command-handler';
 import { CompleteSignUpCommandHandler } from './commands/complete-sign-up/complete-sign-up.command-handler';
@@ -32,6 +33,7 @@ import { OAuthApplicationOrmEntity } from './database/oauth-application.orm-enti
 import { OAuthConsentOrmEntity } from './database/oauth-consent.orm-entity';
 import { OAuthGrantRepository } from './database/oauth-grant.repository';
 import { Session } from './database/session.orm-entity';
+import { SessionSelectionRepository } from './database/session-selection.repository';
 import { Verification } from './database/verification.orm-entity';
 import { ApiAuthGuard } from './guards/api-auth.guard';
 import { OptionalApiAuthGuard } from './guards/optional-api-auth.guard';
@@ -111,6 +113,7 @@ import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/l
     { provide: DELEGATED_SESSION, useClass: DelegatedSessionAdapter },
     { provide: DEVICE_ACCOUNTS, useClass: DeviceAccountsGateway },
     { provide: SESSION_CACHE, useClass: BetterAuthSessionCacheAdapter },
+    { provide: SESSION_SELECTION, useClass: SessionSelectionRepository },
     { provide: REQUEST_TENANT, useClass: RequestTenantResolver },
     { provide: OAUTH_GRANT_REPOSITORY, useClass: OAuthGrantRepository },
     { provide: CREDENTIAL_CUTOFF_REPOSITORY, useClass: CredentialCutoffRepository },
@@ -128,6 +131,7 @@ import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/l
     DELEGATED_SESSION,
     REQUEST_TENANT,
     SESSION_CACHE,
+    SESSION_SELECTION,
     TypeOrmModule,
   ],
 })

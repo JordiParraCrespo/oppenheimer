@@ -1,8 +1,6 @@
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Session } from '../auth/database/session.orm-entity';
-import { AccessGrantOrmEntity } from '../authz/database/access-grant.orm-entity';
 import { UserRoleOrmEntity } from '../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../users/database/user.orm-entity';
 import { UsersModule } from '../users/user.module';
@@ -225,9 +223,8 @@ const adapters: Provider[] = [
   imports: [
     CqrsModule,
     // The account behind each member row, the roles they hold (so the members
-    // list can search on them), the organization and team rows a write is read
-    // back from, and the session and access-grant tables that membership
-    // removal cleans up.
+    // list can search on them), and the organization and team rows a write is
+    // read back from.
     TypeOrmModule.forFeature([
       UserOrmEntity,
       UserRoleOrmEntity,
@@ -236,8 +233,6 @@ const adapters: Provider[] = [
       OrganizationOrmEntity,
       TeamOrmEntity,
       TeamMemberOrmEntity,
-      Session,
-      AccessGrantOrmEntity,
     ]),
   ],
   controllers: [...httpControllers],

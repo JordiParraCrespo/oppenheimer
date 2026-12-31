@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
+import { SessionSelectionRepository } from '../../auth/database/session-selection.repository';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { RoleMapper } from '../../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
@@ -71,13 +72,13 @@ describe('the personal workspace (integration)', () => {
 
   const repositoryOn = (on: DataSource) =>
     new PersonalWorkspaceRepository(
-      on,
       new OutboxService(on),
       new UserRoleRepository(
         on.getRepository(UserRoleOrmEntity),
         on.getRepository(RoleOrmEntity),
         new RoleMapper(),
       ),
+      new SessionSelectionRepository(),
     );
 
   const lookup = () =>
@@ -182,9 +183,31 @@ describe('the personal workspace (integration)', () => {
     await new WorkspaceAccountErasure(lookup(), workspaces).eraseFor(ownerId);
 
     expect(await exists(own.id)).toBe(false);
+    // What the api-tokens module revokes the tokens pinned to it on.
+    expect(await writes.eventsOf(own.id)).toContain('OrganizationDeletedDomainEvent');
+    expect(await writes.eventsOf(visited.id)).not.toContain('OrganizationDeletedDomainEvent');
     expect(await grantsOf(ownerId)).toEqual([]);
     expect(await lookup().ownedBy(host)).toEqual([visited.id]);
     expect(await lookup().isMember(visited.id, ownerId)).toBe(true);
+  });
+
+  it('announces no organization that was not there to erase', async () => {
+    const gone = randomUUID();
+
+    await repositoryOn(writes.subject).erase([gone]);
+
+    expect(await writes.eventsOf(gone)).toEqual([]);
+  });
+
+  it('keeps a session on the organization it already has open', async () => {
+    const host = await seedUser();
+    const open = workspaceFor(host);
+    await repositoryOn(writes.subject).provision(open);
+    const session = await seedSession(ownerId, open.id);
+
+    await repositoryOn(writes.subject).provision(workspaceFor(ownerId));
+
+    expect(await selectedBy(session)).toBe(open.id);
   });
 
   // Regression: deleting one of two owners took the workspace, and the other

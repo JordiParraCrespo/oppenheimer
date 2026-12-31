@@ -3,7 +3,10 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { Session } from '../../auth/database/session.orm-entity';
+import { SessionSelectionRepository } from '../../auth/database/session-selection.repository';
 import { AccessGrantOrmEntity } from '../../authz/database/access-grant.orm-entity';
+import { AccessGrantRepository } from '../../authz/database/access-grant.repository';
+import { AccessGrantMapper } from '../../authz/database/authz.mapper';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { RoleMapper } from '../../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
@@ -51,6 +54,17 @@ describe('Organization access (integration)', () => {
   afterAll(async () => {
     await dataSource?.destroy();
   });
+
+  const accessWith = (roles: UserRoleRepositoryPort) =>
+    new OrganizationAccessRepository(
+      roles,
+      new AccessGrantRepository(
+        dataSource.getRepository(AccessGrantOrmEntity),
+        new AccessGrantMapper(),
+      ),
+      new SessionSelectionRepository(),
+      new OutboxService(dataSource),
+    );
 
   /**
    * A person who is a member of `left` and `kept`, with a role and a grant in
@@ -123,10 +137,7 @@ describe('Organization access (integration)', () => {
   it('takes the roles and grants, and moves the session to an organization still held, never the one left', async () => {
     const ids = await seedMembership();
 
-    await new OrganizationAccessRepository(userRoles, new OutboxService(dataSource)).revokeFor(
-      ids.user,
-      ids.left,
-    );
+    await accessWith(userRoles).revokeFor(ids.user, ids.left);
 
     expect(await whatRemains(ids)).toEqual({
       roles: 0,
@@ -135,6 +146,50 @@ describe('Organization access (integration)', () => {
       // What the api-tokens module revokes the person's pinned tokens on.
       ended: 1,
     });
+  });
+
+  // Breaks when the grants go by person or by organization alone, or when a
+  // session is moved off an organization the person still holds.
+  it('leaves their grants and sessions elsewhere, and everybody else’s here', async () => {
+    const [ids, colleague] = [await seedMembership(), await seedMembership()];
+    const grant = (organizationId: string, principalType: string, principalId: string) =>
+      dataSource.query(
+        `INSERT INTO "access_grant" ("organizationId", "principalType", "principalId",
+                                     "resourceType", "resourceId", "grantedBy")
+         VALUES ($1, $2, $3, 'Project', $4, $5)`,
+        [organizationId, principalType, principalId, randomUUID(), ids.user],
+      );
+    await grant(ids.kept, 'user', ids.user);
+    await grant(ids.left, 'user', colleague.user);
+    await grant(ids.left, 'team', ids.user);
+    const elsewhere = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "session" ("id", "userId", "token", "expiresAt", "activeOrganizationId")
+       VALUES ($1, $2, $3, now() + interval '1 day', $4)`,
+      [elsewhere, ids.user, `token-${elsewhere}`, ids.kept],
+    );
+    await dataSource.query(`UPDATE "session" SET "activeOrganizationId" = $1 WHERE "id" = $2`, [
+      ids.left,
+      colleague.session,
+    ]);
+
+    await accessWith(userRoles).revokeFor(ids.user, ids.left);
+
+    const grants = await dataSource.query(
+      `SELECT "organizationId", "principalType", "principalId" FROM "access_grant"
+        WHERE "organizationId" IN ($1, $2) ORDER BY "principalType", "organizationId" = $1`,
+      [ids.left, ids.kept],
+    );
+    expect(grants).toEqual([
+      { organizationId: ids.left, principalType: 'team', principalId: ids.user },
+      { organizationId: ids.kept, principalType: 'user', principalId: ids.user },
+      { organizationId: ids.left, principalType: 'user', principalId: colleague.user },
+    ]);
+    const open = await dataSource.query(
+      `SELECT "activeOrganizationId" FROM "session" WHERE "id" IN ($1, $2) ORDER BY "id" = $1`,
+      [elsewhere, colleague.session],
+    );
+    expect(open).toEqual([{ activeOrganizationId: ids.left }, { activeOrganizationId: ids.kept }]);
   });
 
   /**
@@ -157,12 +212,9 @@ describe('Organization access (integration)', () => {
       },
     });
 
-    await expect(
-      new OrganizationAccessRepository(
-        failingAfterTheRoles,
-        new OutboxService(dataSource),
-      ).revokeFor(ids.user, ids.left),
-    ).rejects.toThrow('the next write failed');
+    await expect(accessWith(failingAfterTheRoles).revokeFor(ids.user, ids.left)).rejects.toThrow(
+      'the next write failed',
+    );
 
     expect(await whatRemains(ids)).toEqual({
       roles: 1,

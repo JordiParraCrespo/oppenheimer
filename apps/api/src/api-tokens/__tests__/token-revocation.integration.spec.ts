@@ -158,6 +158,38 @@ describe('revoking an API token (integration)', () => {
     expect(stored).toEqual({ createdAt: MINTED, updatedAt: MINTED, issuedAt: MINTED });
   });
 
+  // Breaks when the pin is not in the query (every token goes), when it is
+  // compared whole (a token pinned to two stays), or when the owner narrows it.
+  it('ends every account’s tokens pinned to a deleted organization, and no other', async () => {
+    const [deleted, other] = [randomUUID(), randomUUID()];
+    const stranger = await seedUser();
+    const pinned = async (userId: string, organizationIds: string[] | null) => {
+      const id = randomUUID();
+      await writes.rival.query(
+        `INSERT INTO "api_token"
+           ("id", "userId", "name", "prefix", "tokenHash", "scopes", "organizationIds")
+         VALUES ($1, $2, 'ci', 'pfx', $3, '["tokens:read"]', $4::jsonb)`,
+        [id, userId, `hash-${id}`, organizationIds && JSON.stringify(organizationIds)],
+      );
+      return id;
+    };
+    const ended = [
+      await pinned(ownerId, [deleted]),
+      await pinned(ownerId, [other, deleted]),
+      await pinned(stranger, [deleted]),
+    ];
+    await pinned(ownerId, [other]);
+    await pinned(ownerId, null);
+    const tokens = repositoryOn(writes.subject);
+
+    const revoked = await tokens.revokeAllPinnedTo(deleted, REVOKED.toDate());
+
+    expect(revoked.sort()).toEqual([...ended].sort());
+    expect(await writes.eventsOf(ended[0])).toEqual(['ApiTokenRevokedDomainEvent']);
+    // Delivered a second time, it finds nothing left to end.
+    expect(await tokens.revokeAllPinnedTo(deleted, REVOKED.toDate())).toEqual([]);
+  });
+
   it('checks a mint against the organizations of its own account only', async () => {
     const stranger = await seedUser();
     const join = async (userId: string) => {

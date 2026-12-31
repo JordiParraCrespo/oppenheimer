@@ -80,4 +80,7 @@ export interface ApiTokenRepositoryPort
    * Resolves the ids it revoked; none on a second call.
    */
   revokePinnedTo(userId: string, organizationId: string, now: Date): Promise<string[]>;
+
+  /** The same for every account's tokens: the organization itself is gone. */
+  revokeAllPinnedTo(organizationId: string, now: Date): Promise<string[]>;
 }

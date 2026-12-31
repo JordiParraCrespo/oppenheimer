@@ -20,6 +20,9 @@ export const REQUEST_TENANT = Symbol('REQUEST_TENANT');
 
 export const SESSION_CACHE = Symbol('SESSION_CACHE');
 
+/** Which organization a person's sessions have open (`SessionSelectionRepositoryPort`). */
+export const SESSION_SELECTION = Symbol('SESSION_SELECTION');
+
 export const OAUTH_GRANT_REPOSITORY = Symbol('OAUTH_GRANT_REPOSITORY');
 
 export const CREDENTIAL_CUTOFF_REPOSITORY = Symbol('CREDENTIAL_CUTOFF_REPOSITORY');

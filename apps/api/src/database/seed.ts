@@ -2,6 +2,7 @@ import '@oppenheimer/env/load';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { ROLES, type Role } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { SessionSelectionRepository } from '../auth/database/session-selection.repository';
 import { auth, closeAuthConnections } from '../auth/infrastructure/better-auth.config';
 import { BetterAuthSessionCacheAdapter } from '../auth/infrastructure/better-auth-session-cache.adapter';
 import { cliDataSourceOptions } from '../config/cli-data-source';
@@ -108,7 +109,11 @@ async function seed() {
   const userRoleRepository = new UserRoleRepository(userRoleRepo, roleRepo, roleMapper);
   const assignDefaultRole = new AssignDefaultRoleCommandHandler(roleRepository, userRoleRepository);
   const provisionPersonalWorkspace = new ProvisionPersonalWorkspaceCommandHandler(
-    new PersonalWorkspaceRepository(dataSource, new OutboxService(dataSource), userRoleRepository),
+    new PersonalWorkspaceRepository(
+      new OutboxService(dataSource),
+      userRoleRepository,
+      new SessionSelectionRepository(),
+    ),
     roleRepository,
     new BetterAuthSessionCacheAdapter(),
   );

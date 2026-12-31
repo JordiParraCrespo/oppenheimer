@@ -86,9 +86,10 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
 
   /**
    * Whether the owner is still a member of every organization the token is
-   * pinned to. Removing a member revokes their pinned tokens through the
-   * outbox (`MembershipEndedDomainEventHandler`); this is the backstop for the
-   * moment before that is delivered, and for an organization deleted outright.
+   * pinned to. Removing a member, or deleting the organization, revokes the
+   * tokens pinned to it through the outbox (`MembershipEndedDomainEventHandler`,
+   * `OrganizationDeletedDomainEventHandler`); this is the backstop for the
+   * moment before that is delivered, and for a delete that was never announced.
    * A token that follows its owner's memberships costs nothing here; a pinned
    * one costs one read of `member` by its indexed `userId`.
    */
