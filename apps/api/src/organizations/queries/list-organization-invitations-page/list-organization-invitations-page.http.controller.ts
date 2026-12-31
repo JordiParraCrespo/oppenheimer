@@ -41,7 +41,7 @@ export class ListOrganizationInvitationsPageHttpController {
     status: 400,
     description:
       'The organization id is not a UUID, the limit is out of range, or this list issued no such cursor',
-    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+    code: ['AUTHZ_003', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 403,

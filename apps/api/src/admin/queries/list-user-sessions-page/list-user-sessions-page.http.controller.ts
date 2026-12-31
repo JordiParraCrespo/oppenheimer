@@ -49,7 +49,7 @@ export class ListUserSessionsPageHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'The user id is not a UUID, the limit is out of range, or this list issued no such cursor',
+      'The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code',
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(

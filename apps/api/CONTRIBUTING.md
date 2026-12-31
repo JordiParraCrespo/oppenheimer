@@ -650,7 +650,9 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 > which compares a route with what it and its handlers raise by name; what an entity, a
 > port or an injected class refuses is a reviewer's question.
 > **Status:** shipped in every module with a catalog; the metrics probe still raises a
-> bare `NotFoundException`. No route is known to leave a failure out, and a
+> bare `NotFoundException`. Of the failures the practice reads, no route leaves one
+> out. What a schema refuses it does not read: most routes that take a body or a query
+> do not name `VALIDATION_FAILED` ([B-33](./QUALITY-BACKLOG.md#found-since)). A
 > plain error that stays says why above it: `// allow(plain-error): <why>`. Nothing
 > checks for an undocumented `extensions` field ([gaps](./SCORECARD.md#gaps)).
 

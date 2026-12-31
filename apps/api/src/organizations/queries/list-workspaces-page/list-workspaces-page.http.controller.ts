@@ -45,8 +45,8 @@ export class ListWorkspacesPageHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'No active workspace, the limit is out of range, or this list issued no such cursor',
-    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+      'No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor',
+    code: ['TENANT_001', 'AUTHZ_003', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(
     @Req() request: TenantRequest,
