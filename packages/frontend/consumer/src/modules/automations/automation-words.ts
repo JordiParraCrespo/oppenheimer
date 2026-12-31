@@ -6,6 +6,7 @@ import {
   type AutomationPausedReason,
   type AutomationPlace,
   type AutomationRunStatus,
+  isUnfinishedRun,
 } from '@oppenheimer/shared/automations';
 import { CLOUD_AGENT_LABELS, type CloudAgentId } from '@oppenheimer/shared/schemas/cloud-agent';
 import type { AutomationEntity } from './automation.entity';
@@ -22,7 +23,7 @@ export type AutomationRunTone = 'running' | 'completed' | 'failed';
 
 /** The three glyphs a run row has: a live dot, a check, an alert. */
 export function runState(status: AutomationRunStatus): AutomationRunTone {
-  if (status === 'queued' || status === 'running') return 'running';
+  if (isUnfinishedRun(status)) return 'running';
   if (status === 'failed' || status === 'cancelled' || status === 'expired') return 'failed';
   return 'completed';
 }

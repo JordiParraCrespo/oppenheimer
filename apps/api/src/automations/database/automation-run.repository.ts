@@ -9,6 +9,7 @@ import {
   type AutomationSkipReason,
   isVendorPlace,
   LISTED_RUN_STATUSES,
+  UNFINISHED_RUN_STATUSES,
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
@@ -24,7 +25,7 @@ import type {
   RunPage,
   RunReadModel,
 } from '../domain/automation-read.types';
-import { FAILED_RUN_STATUS, UNFINISHED_RUN_STATUSES } from '../domain/automation-status.policy';
+import { FAILED_RUN_STATUS } from '../domain/automation-status.policy';
 import {
   type AutomationRunEntity,
   COUNTED_RUN_OUTCOMES,
