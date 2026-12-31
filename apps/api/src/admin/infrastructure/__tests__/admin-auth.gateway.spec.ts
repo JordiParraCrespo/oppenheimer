@@ -229,7 +229,10 @@ describe('AdminAuthGateway', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'session',
-        where: expect.arrayContaining([{ field: 'userId', value: 'u1' }]),
+        where: [
+          { field: 'userId', value: 'u1' },
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     expect(result).toHaveLength(1);
@@ -279,10 +282,11 @@ describe('AdminAuthGateway', () => {
     // Found by id *and* owner, so another user's session id finds nothing.
     expect(findOne).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.arrayContaining([
+        where: [
           { field: 'id', value: 's2' },
           { field: 'userId', value: 'u1' },
-        ]),
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     // The client passed a session id; the raw token never left the gateway.

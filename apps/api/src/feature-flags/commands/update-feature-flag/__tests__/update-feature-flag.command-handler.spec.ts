@@ -80,6 +80,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
     expect(saved.key).toBe('api_token_creation');
     expect(saved.rules).toHaveLength(1);
     expect(saved.updatedAt).toEqual(NOW);
+    expect(saved.updatedBy).toBe('admin-1');
     expect(saved.domainEvents).toHaveLength(1);
     // Read and written on the transaction that holds the lock.
     expect(segments.findAll).toHaveBeenCalledWith(manager);

@@ -1,7 +1,8 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { FEATURE_FLAG_KEYS, type FlagDefinition } from '@oppenheimer/shared/feature-flags';
-import { None } from 'oxide.ts';
+import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { FeatureFlagEntity } from '../domain/feature-flag.entity';
 import { FeatureFlagResponseMapper } from '../dtos/feature-flag-response.mapper';
 import { FindFeatureFlagQuery } from '../queries/find-feature-flag/find-feature-flag.query';
 import { FindFeatureFlagQueryHandler } from '../queries/find-feature-flag/find-feature-flag.query-handler';
@@ -55,6 +56,13 @@ describe('A flag past its expiry', () => {
     const all = await new FindFeatureFlagsQueryHandler(flags, clock).execute();
 
     expect(one).toEqual({ key: 'api_token_creation', entity: undefined, readAt: NOW });
+    const saved = FeatureFlagEntity.createFor('api_token_creation', true);
+    flags.findOneByKey.mockResolvedValue(Some(saved));
+    const configured = await new FindFeatureFlagQueryHandler(flags, clock).execute(
+      new FindFeatureFlagQuery('api_token_creation'),
+    );
+
+    expect(configured.entity).toBe(saved);
     expect(all).toEqual(FEATURE_FLAG_KEYS.map((key) => ({ key, entity: undefined, readAt: NOW })));
   });
 });

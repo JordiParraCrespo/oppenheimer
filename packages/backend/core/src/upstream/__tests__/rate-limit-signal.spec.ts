@@ -58,6 +58,22 @@ describe('readRateLimit', () => {
     });
   });
 
+  it('takes an X-RateLimit-Reset for epoch seconds only past 10⁹', () => {
+    const resetOf = (value: string) =>
+      readRateLimit(answer(429, { 'x-ratelimit-reset': value }), { now: NOW }).resetAt;
+
+    expect(resetOf('1000000000')).toEqual(later(1_000_000_000));
+    expect(resetOf('1000000001')).toEqual(new Date('2001-09-09T01:46:41.000Z'));
+  });
+
+  it('cuts a header’s fraction of a millisecond, and reads no moment a Date cannot hold', () => {
+    const resetOf = (value: string) =>
+      readRateLimit(answer(429, { 'retry-after': value }), { now: NOW }).resetAt;
+
+    expect(resetOf('0.0015')).toEqual(new Date(NOW + 1));
+    expect(resetOf('1e15')).toBeNull();
+  });
+
   it('reads RateLimit-Reset as seconds from now, the only unit the IETF draft defines', () => {
     // A provider that sent epoch seconds here would pause for ~56 years and be
     // capped by the pause; this pins the unit, so changing it fails a test.
