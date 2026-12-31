@@ -70,7 +70,7 @@ export function GoalEventLine({ event }: { event: BotGoalEvent }) {
         limit: event.limit,
         why: pauseWords(event, t),
       })}
-      tooltip={event.objective}
+      tooltip={event.activity === 'continued' ? event.objective : undefined}
       detail={reason}
     />
   );

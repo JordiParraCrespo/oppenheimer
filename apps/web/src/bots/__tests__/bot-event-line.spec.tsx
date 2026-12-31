@@ -432,17 +432,17 @@ describe('BotEventLine', () => {
   });
 
   // What breaks this: a loop's line that says it ran, and what it runs nowhere.
-  it('keeps what a loop runs in the tooltip of its line', () => {
-    render(
-      <BotEventLine
-        message={botMessage({
-          id: 'w',
-          role: 'event',
-          event: loopEvent({ activity: 'ran', prompt: 'Check the deploy' }),
-        })}
-      />,
-    );
-    expect(screen.getByTitle('Check the deploy')).toBeTruthy();
+  // Or a long goal that stopped, its own words three lines long and in the tooltip too, and
+  // that it stopped nowhere.
+  it.each<[string, BotMessageEvent, string | RegExp]>([
+    ['a loop that ran', loopEvent({ activity: 'ran', prompt: 'Check it' }), 'Check it'],
+    ['a loop that ended', loopEvent({ activity: 'expired' }), /event\.loop\.expired/],
+    ['a goal', goalEvent({ activity: 'continued', objective: 'Ship it' }), 'Ship it'],
+    ['a stopped goal', goalEvent({ activity: 'stopped' }), /event\.goal\.stopped/],
+    ['a job', { ...JOB, state: 'succeeded' }, 'pnpm build'],
+  ])('says in the tooltip of %s what its line cannot', (_what, woke, says) => {
+    render(<BotEventLine message={botMessage({ id: 'w', role: 'event', event: woke })} />);
+    expect(screen.getByTitle(says)).toBeTruthy();
   });
 
   it('links an ask on GitHub to where it was asked, and to nowhere when it is unknown', () => {

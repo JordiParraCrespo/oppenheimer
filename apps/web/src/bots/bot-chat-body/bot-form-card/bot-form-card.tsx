@@ -66,8 +66,14 @@ export function BotFormCard({ botId, name }: { botId: string; name: string }) {
         name={name}
         spec={form.spec}
         inFlight={inFlight}
-        onSubmit={(values) => submit.mutate({ id: botId, formId: form.id, values })}
-        onDismiss={() => dismiss.mutate({ id: botId, formId: form.id })}
+        onSubmit={(values) => {
+          dismiss.reset();
+          submit.mutate({ id: botId, formId: form.id, values });
+        }}
+        onDismiss={() => {
+          submit.reset();
+          dismiss.mutate({ id: botId, formId: form.id });
+        }}
       />
       <ErrorAlert
         error={failed}

@@ -99,16 +99,19 @@ describe('BotFormCard', () => {
     expect((await city()).value).toBe('Lugo');
   });
 
+  // A send refused before it is over: its failure must not stand for the decline's.
   it('declines the form that waits, and says so in its own words when refused', async () => {
+    api.submitForm.mockRejectedValue(REFUSED);
     api.dismissForm.mockRejectedValue(REFUSED);
     open();
-    await city();
+    fireEvent.change(await city(), { target: { value: 'Lugo' } });
+    press('bots.chat.form.submit');
+    await screen.findByText('bots.chat.form.failed');
     press('bots.chat.form.dismiss');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'bots.chat.form.dismissFailed',
-    );
+    await screen.findByText('bots.chat.form.dismissFailed');
+    expect(screen.queryByText('bots.chat.form.failed')).toBeNull();
     expect(api.dismissForm.mock.calls).toEqual([['bot-1', 'f-1']]);
-    expect(api.submitForm).not.toHaveBeenCalled();
+    expect(api.submitForm).toHaveBeenCalledOnce();
   });
 
   // What breaks this: a slow send that reads as nothing pressed, or a decline sent over it.

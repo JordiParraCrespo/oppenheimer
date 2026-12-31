@@ -29,15 +29,20 @@ test('answers half-given on a bot’s questions are there on coming back, and ar
      VALUES ($1,$2,$2,$3,'glm','glm-5.3','completed',now(),now()) RETURNING id`,
     [organizationId, bot.id, userId],
   );
-  const asks = (question: string, labels: string[]) => ({
+  const asks = (question: string, labels: string[], description: string | null = null) => ({
     header: null,
     question,
     multiSelect: false,
-    options: labels.map((label) => ({ label, description: null })),
+    options: labels.map((label) => ({ label, description })),
   });
   const questions = [
     asks('Which repository should I release?', ['acme/web', 'acme/api']),
-    asks('Which branch should it come from?', ['main (Recommended)', 'next']),
+    // Taller than a phone: the card has to scroll inside to stay clear of the bot's face.
+    asks(
+      'Which branch should it come from?',
+      ['main (Recommended)', 'next', 'release/10', 'release/11'],
+      'What is on it was tested on staging this week, its migrations included. '.repeat(2).trim(),
+    ),
   ];
   const [{ id: cardId }] = await query<{ id: string }>(
     `INSERT INTO bot_question ("organizationId","botId","turnId",questions,summary)
@@ -70,13 +75,20 @@ test('answers half-given on a bot’s questions are there on coming back, and ar
   const send = page.getByRole('button', { name: 'Send answers' });
   await page.setViewportSize({ width: 390, height: 480 });
   await expect(send).toBeInViewport({ ratio: 1 });
-  // On a phone the card stands whole under the bot's face, over the tab bar.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(send).toBeInViewport({ ratio: 1 });
-  const card = await page.locator('[data-slot="question-panel"]').boundingBox();
-  const head = await page.locator('[data-slot="chat-floating-head"]').boundingBox();
-  expect(card?.y).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0));
-  await page.setViewportSize({ width: 1280, height: 720 });
+  // The card stands whole under the bot's face, on a phone (over the tab bar) and beside the list.
+  const face = page.locator('[data-slot="chat-floating-head"]');
+  const card = page.locator('[data-slot="question-panel"]');
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await expect(face).toBeVisible();
+    const over = await face.boundingBox();
+    const under = await card.boundingBox();
+    expect(under?.y).toBeGreaterThanOrEqual((over?.y ?? 0) + (over?.height ?? 0));
+  }
   await send.click();
   await expect(own).toBeHidden();
   await expect(page.getByText('release/12')).toBeVisible();

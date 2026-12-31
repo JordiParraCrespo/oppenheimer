@@ -639,7 +639,7 @@ function FormPanelField({
 }) {
   return (
     <div data-slot="form-panel-field" data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', wide && '@md:col-span-2')}>
-      <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2 text-[13.5px] text-fg', FIELD_INSET)}>
+      <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2 text-[13.5px]', invalid ? 'text-danger' : 'text-fg', FIELD_INSET)}>
         <span className="min-w-0 break-words">{label}</span>
         {hint ? <span className="shrink-0 text-fg-subtle">{hint}</span> : null}
       </label>

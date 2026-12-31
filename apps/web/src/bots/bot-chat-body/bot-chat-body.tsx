@@ -93,11 +93,12 @@ export function BotChatBody({
         </BotChatScroller>
       </ToolCallsShownContext>
       {/* The scroller's gutter and measure, so the box's edges are the
-          conversation's, on the page and beside a session alike. On a phone the
-          bot's face over the chat and the tabs under it leave a card less room. */}
+          conversation's, on the page and beside a session alike. The bot's
+          face over the chat, and on a phone the tabs under it, leave a card
+          less room. */}
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
-          <div className="mx-auto flex w-full max-w-190 flex-col gap-2 max-md:[--decision-around:20rem]">
+          <div className="mx-auto flex w-full max-w-190 flex-col gap-2 [--decision-around:22rem]">
             <BotApprovalCard
               botId={bot.id}
               name={bot.name}

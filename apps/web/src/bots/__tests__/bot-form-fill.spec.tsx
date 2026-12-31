@@ -114,6 +114,34 @@ describe('BotFormFill', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a choice left blank that looks filled in, as its box has no mark of its own.
+  it('marks a required choice left blank', async () => {
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={botFormSpecSchema.parse({
+          title: 'Release',
+          fields: [
+            {
+              id: 'channel',
+              kind: 'select',
+              label: 'Channel',
+              options: ['beta', 'stable'],
+              required: true,
+            },
+          ],
+        })}
+        inFlight={null}
+        onSubmit={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const marked = () => document.querySelector('[data-slot="form-panel-field"][data-invalid]');
+    expect(marked()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.form.submit' }));
+    await waitFor(() => expect(marked()?.textContent).toContain('Channel'));
+  });
+
   it('sends a value per field: a number as a number, a blank as nothing', async () => {
     const onSubmit = vi.fn();
     render(

@@ -31,7 +31,7 @@ export function LoopEventLine({ event }: { event: BotLoopEvent }) {
     <TraceEvent
       icon={LOOP_ICONS[event.activity]}
       tone={event.activity === 'stopped' ? 'danger' : 'default'}
-      tooltip={event.prompt}
+      tooltip={event.activity === 'ran' ? event.prompt : undefined}
       title={t(LOOP_KEYS[event.activity], { prompt: event.prompt, run: event.run })}
     />
   );
