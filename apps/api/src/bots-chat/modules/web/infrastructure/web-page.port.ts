@@ -1,4 +1,5 @@
 import type { PageRead } from '../domain/web-page-text.policy';
+import type { WebMiss } from '../domain/web-reason.policy';
 
 /** A page `web_fetch` read, as text: how it was read, its title, text and headings, and where it came from. */
 export interface WebPage extends PageRead {
@@ -12,14 +13,11 @@ export interface WebPage extends PageRead {
   truncated: boolean;
 }
 
-/**
- * What one fetch came to: the page, or why there is none, in words for the
- * model: a sentence for what happened, then any advice (`whatHappened`).
- */
-export type WebPageResult =
-  | { kind: 'page'; page: WebPage }
-  | { kind: 'refused'; reason: string }
-  | { kind: 'failed'; reason: string };
+/** Nothing was had: turned away by a rule of ours, or tried and failed, and why. */
+export type WebPageMiss = { kind: 'refused' | 'failed' } & WebMiss;
+
+/** What one fetch came to: the page, or why there is none. */
+export type WebPageResult = { kind: 'page'; page: WebPage } | WebPageMiss;
 
 /** An image `show_image` fetched: its bytes as they came, and where it ended up. */
 export interface WebImage {
@@ -27,11 +25,8 @@ export interface WebImage {
   bytes: Buffer;
 }
 
-/** What one image fetch came to: the image, or why there is none, in the same words. */
-export type WebImageResult =
-  | { kind: 'image'; image: WebImage }
-  | { kind: 'refused'; reason: string }
-  | { kind: 'failed'; reason: string };
+/** What one image fetch came to: the image, or why there is none, said the same way. */
+export type WebImageResult = { kind: 'image'; image: WebImage } | WebPageMiss;
 
 /**
  * Reads a public web page, or an image, for a bot. The adapter, not

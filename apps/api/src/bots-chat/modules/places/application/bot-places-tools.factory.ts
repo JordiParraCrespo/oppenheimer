@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
 import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
+import type { BotStepCauseCode } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { calendarDayIn } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type {
@@ -15,6 +16,7 @@ import {
   defineBotTool,
   notDone,
 } from '../../../application/tools/bot-tool.factory';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted } from '../../../domain/tools/bot-tool-text.policy';
 import type { PlacesUsageRepositoryPort } from '../database/places-usage.repository.port';
@@ -49,13 +51,13 @@ const RADIUS_DEFAULT_METERS = 2_000;
 
 /** What each kind of call is refused with once the month's free calls of that kind are used up: the model's words, and what ran out. */
 const USED_UP = {
-  text_search_pro: { words: 'web/tools-places.free-searches-used-up', what: 'searches' },
-  place_details_pro: { words: 'web/tools-places.free-lookups-used-up', what: 'lookups' },
+  text_search_pro: { words: 'web/tools-places.free-searches-used-up', cause: 'freeSearchesUsed' },
+  place_details_pro: { words: 'web/tools-places.free-lookups-used-up', cause: 'freeLookupsUsed' },
   place_details_enterprise: {
     words: 'web/tools-places.free-hours-used-up',
-    what: 'lookups with hours',
+    cause: 'freeHoursUsed',
   },
-} as const satisfies Record<PlacesSku, { words: string; what: string }>;
+} as const satisfies Record<PlacesSku, { words: string; cause: BotStepCauseCode }>;
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -142,10 +144,10 @@ export class BotPlacesToolsFactory implements BotToolArea {
     const free = PLACES_FREE_CALLS[sku];
     if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
     const resetsOn = calendarDayIn(billing.resetsAt, timeZone);
-    const { words, what } = USED_UP[sku];
+    const { words, cause } = USED_UP[sku];
     return notDone(
       promptText(words, { month: billing.month, free: String(free), resetsOn }),
-      `The free ${what} for ${billing.month} are used up until ${resetsOn}`,
+      causeOf(cause, { day: billing.resetsAt.toISOString() }),
     );
   }
 
@@ -187,7 +189,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
               promptText('web/tools-places.searches-refused-turn-has', {
                 searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
               }),
-              `Over the ${PLACE_SEARCHES_PER_TURN} searches one turn may make`,
+              causeOf('placeSearchesSpent', { max: String(PLACE_SEARCHES_PER_TURN) }),
             );
           }
           const refused = await this.freeCallRefused(
@@ -249,7 +251,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
               promptText('web/tools-places.lookups-refused-turn-has', {
                 lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
               }),
-              `Over the ${PLACE_LOOKUPS_PER_TURN} places one turn may look up`,
+              causeOf('placeLookupsSpent', { max: String(PLACE_LOOKUPS_PER_TURN) }),
             );
           }
           const refused = await this.freeCallRefused(
@@ -276,7 +278,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
           if (!place)
             return notDone(
               promptText('web/tools-places.not-found', { placeId: input.placeId }),
-              'Google knows no such place',
+              causeOf('placeNotFound'),
             );
           // After Google's answer: when the hours were read is what the person is told.
           const now = this.clock.now().toDate();
@@ -296,7 +298,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
 }
 
 /** Why no place was asked for, when the workspace has no Google key. */
-const NO_KEY = 'No Google Places key is set';
+const NO_KEY = causeOf('placesNoKey');
 
 /** A Google failure in words; a rate limit is not one, and passes through as `BOTS_052`. */
 function failed(error: unknown): BotToolAnswer {

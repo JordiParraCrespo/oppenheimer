@@ -253,6 +253,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
   it('leaves a line it kept where the person has moved it since, when undone', async () => {
     const ada = await createBot();
     const [kept, other] = [await remember(ada, 'Kept'), await remember(ada, 'Other')];
+    // The database stamps the date, so the one to come back to is the stored one.
+    const stored = (await memory.findOneById(ownerScope(), ada.id, kept.id)).unwrap();
     const dream = dreamOf(ada, await ownFacts(ada));
     const day = new Date('2026-10-20T00:00:00Z');
     const facts = [
@@ -268,7 +270,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
       [other.id, 'log'],
       [kept.id, 'profile'],
     ]);
-    expect(back[1].createdAt).toEqual(kept.createdAt);
+    expect(back[1].createdAt).toEqual(stored.createdAt);
   });
 
   it('undoes a dream from before facts had a place, each where its date puts it', async () => {

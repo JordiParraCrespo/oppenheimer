@@ -6,11 +6,13 @@ import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { callSettlesAt } from '../../domain/approvals/bot-approval.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import {
   type BotToolCallContext,
   type BotToolResult,
+  toolError,
   withFixAsked,
 } from '../tools/bot-tool.factory';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
@@ -63,14 +65,11 @@ export class BotApprovedCallResolver {
       const settlesAt = callSettlesAt(approval.callStartedAt);
       return settlesAt > this.clock.now().toDate()
         ? { comeBackAt: settlesAt }
-        : { content: promptText('github/tools.comment-unconfirmed'), isError: true };
+        : toolError(promptText('github/tools.comment-unconfirmed'), causeOf('commentUnconfirmed'));
     }
     const owner = await this.owners.resolve(bot.organizationId, bot.createdByUserId);
     if (!owner) {
-      return {
-        content: promptText('core/tools-toolbox.resolve-content'),
-        isError: true,
-      };
+      return toolError(promptText('core/tools-toolbox.resolve-content'), causeOf('ownerGone'));
     }
     // The tool turns whatever it catches into an answer, so a claim that failed is kept here.
     const claim: { comeBackAt?: Date; failure?: { error: unknown } } = {};

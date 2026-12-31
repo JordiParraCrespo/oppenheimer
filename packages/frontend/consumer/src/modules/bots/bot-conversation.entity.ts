@@ -15,6 +15,7 @@ import type {
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared/schemas/bot';
+import type { BotStepCause } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotMailDraft, MailPlan } from '@oppenheimer/shared/schemas/mail';
 import type { Visual } from '@oppenheimer/shared/schemas/visual';
 
@@ -40,10 +41,9 @@ export interface BotToolStep {
   /** The system that was limiting our requests when the call ended, and until when; `null` when none. */
   rateLimit: BotToolRateLimit | null;
   /**
-   * What became of a call that answered without an error and still did not do
-   * its work, or may not have: `asked`, on a card and not run; `failed`, refused,
-   * never reached its host, ran and failed, back without what it went for (a
-   * page, a forecast), or not known to have gone through, with why. `null` when it did its work.
+   * What became of a call that did not do its work, or may not have: `asked`, on a card and not run; `failed`, refused,
+   * never reached its host, ran and failed, ended with an error that has a code, back without what it went for (a
+   * page, a forecast), or not known to have gone through, with why. `null` when it did its work, while it runs, when only `output` says why (`isError`), and when `rateLimit` does.
    */
   outcome: BotToolOutcome | null;
 }
@@ -51,6 +51,8 @@ export interface BotToolStep {
 export interface BotToolOutcome {
   kind: BotStepOutcomeKind;
   reason: string | null;
+  /** The reason as a code, said in the reader's language; none when only the words say it (a system's own), on an older step, or for a code this client does not know. */
+  cause?: BotStepCause;
 }
 
 /** A system limiting a call's requests, and when it may be called again. */
@@ -337,16 +339,18 @@ export class BotConversationEntity {
 
 /**
  * What a Needs input card shows past its line: the call as it will run, the
- * thing it acts on, whether it sends something out of Oppenheimer, why a rule
- * paused it, and the ways a yes may reach.
+ * thing it acts on, whether it sends something out of Oppenheimer, why it
+ * waits when the call does not say so, and the ways a yes may reach.
  */
 export interface BotApprovalDetails {
   input: Readonly<Record<string, unknown>>;
   /** The thing it acts on, named (`acme/docs`); "Always allow for …" offers it. */
   subjectLabel: string | null;
   sharesOutside: boolean;
-  /** Why a rule paused it, or that the rules could not be checked. */
+  /** Why it waits when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. */
   reviewNote: string | null;
+  /** The same as a code; absent on an older card, or a code this client does not know. */
+  reviewCause?: BotStepCause;
   /** How far a yes may reach: this call, the call's subject, the tool. */
   reaches: readonly BotApprovalReach[];
   /** How far the yes went, once decided. */

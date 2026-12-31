@@ -10,6 +10,7 @@ import {
   type BotPermissions,
   NO_PERMISSIONS,
 } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   STEP_OUTCOME_DATA_KEY,
   stepOutcomeOfData,
@@ -124,26 +125,29 @@ describe('a call refused over a host’s switch', () => {
     ],
     ['EXEC_002', 'run_command', { argv: ['/usr/bin/jq', '.'] }, { exec_allow: ['/usr/bin/jq'] }],
     ['EXEC_006', 'type_in_terminal', { session_id: SESSION, text: 'ls' }, { exec_mode: 'full' }],
-  ])('%s asks for the narrowest change that lets it through', async (code, tool, input, change) => {
-    const { call, request } = setup(code);
-    const result = await call(tool, input);
-    expect(request).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        tool: 'set_host_settings',
-        input: { ...change, host_id: HOST },
-        perCallOnly: true,
-        reviewNote: expect.stringMatching(/^pop-os refused: .+\.$/),
-      }),
-    );
-    expect(result.content).toContain(code);
-    expect(result.content).toContain('already being asked to fix this');
-    expect(raisedCard(result)).toBe(true);
-    // The person's chat marks the call failed, whichever host tool it was.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
-      kind: 'failed',
-      reason: expect.stringMatching(/^pop-os refused: (?!off$)./),
-    });
-  });
+  ] as const)(
+    '%s asks for the narrowest change that lets it through',
+    async (code, tool, input, change) => {
+      const { call, request } = setup(code);
+      const result = await call(tool, input);
+      expect(request).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          tool: 'set_host_settings',
+          input: { ...change, host_id: HOST },
+          perCallOnly: true,
+          because: causeOf('hostRefused', { host: 'pop-os', because: causeOf(code) }),
+        }),
+      );
+      expect(result.content).toContain(code);
+      expect(result.content).toContain('already being asked to fix this');
+      expect(raisedCard(result)).toBe(true);
+      // The person's chat marks the call failed, whichever host tool it was.
+      expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+        kind: 'failed',
+        reason: expect.stringMatching(/^pop-os refused: (?!off$)./),
+      });
+    },
+  );
 
   // What breaks this: a routine or the report of an approved call, neither
   // offered `set_host_settings`, ending on a refusal nobody can act on.

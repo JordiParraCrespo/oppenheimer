@@ -7,6 +7,7 @@ import {
   defineBotTool,
   notDone,
 } from '../../../application/tools/bot-tool.factory';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
 import {
@@ -110,7 +111,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
               promptText('weather/tools.refused-turn-has', {
                 callsPerTurn: String(WEATHER_CALLS_PER_TURN),
               }),
-              `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
+              causeOf('forecastsSpent', { max: String(WEATHER_CALLS_PER_TURN) }),
             );
           }
           const resolved = await this.resolve(input.location, signal);
@@ -129,7 +130,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
                 location: input.location,
                 candidates: resolved.candidates.map(placeLabel).join('; '),
               }),
-              'More than one place has that name',
+              causeOf('placeAmbiguous'),
             );
           }
           if (resolved.kind === 'unknown') {
@@ -140,7 +141,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
                     suggestions: resolved.suggestions.map(placeLabel).join('; '),
                   })
                 : promptText('weather/tools.place-unknown', { location: input.location });
-            return notDone(said, 'No such place');
+            return notDone(said, causeOf('placeUnknown'));
           }
           const { place } = resolved;
           const start = windowInstantOf(input.start, place.timeZone);
@@ -148,17 +149,17 @@ export class BotWeatherToolsFactory implements BotToolArea {
           if (!start)
             return notDone(
               promptText('weather/tools.refused-time', { value: input.start }),
-              `Not a time: ${input.start}`,
+              causeOf('notATime', { value: input.start }),
             );
           if (!end)
             return notDone(
               promptText('weather/tools.refused-time', { value: input.end }),
-              `Not a time: ${input.end}`,
+              causeOf('notATime', { value: input.end }),
             );
           if (end <= start)
             return notDone(
               promptText('weather/tools.refused-window-order'),
-              'The end is not after the start',
+              causeOf('windowOrder'),
             );
           if (
             Time.fromDate(end)
@@ -167,7 +168,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
           ) {
             return notDone(
               promptText('weather/tools.refused-window-wide', { windowMaxHours }),
-              `Longer than ${windowMaxHours} hours`,
+              causeOf('windowWide', { hours: windowMaxHours }),
             );
           }
           const now = this.clock.now().toDate();
@@ -176,7 +177,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
               promptText('weather/tools.refused-window-past', {
                 end: localTimeOf(end, place.timeZone),
               }),
-              'That time has passed',
+              causeOf('windowPast'),
             );
           }
           const window = { start, end };

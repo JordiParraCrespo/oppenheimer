@@ -172,6 +172,43 @@ describe('BotTrace', () => {
     },
   );
 
+  it('says why a child stopped by its code, and keeps what it had written to open', () => {
+    const run = {
+      task: 'Check #12',
+      status: 'timed_out' as const,
+      result: 'Stopped after 90 seconds, its limit.\n\nWhat it had written:\nHalf way',
+      written: 'Half way',
+      cause: { code: 'timeLimit' as const, values: {} },
+      toolCalls: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 90_000,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /group\.agents/ }));
+    expect(screen.getByText('bots.chat.cause.timeLimit')).toBeTruthy();
+    expect(screen.queryByText('Half way')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Check #12/ }));
+    expect(screen.getByText('Half way')).toBeTruthy();
+    expect(screen.queryByText(/its limit/)).toBeNull();
+  });
+
+  it('says why a child failed in the first line of its words when it has no code, never what it wrote', () => {
+    const run = {
+      task: 'Check #12',
+      status: 'failed' as const,
+      result: 'model overloaded\n\nWhat it had written:\nHalf way',
+      toolCalls: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 2_000,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /group\.agents/ }));
+    expect(screen.getByText('model overloaded')).toBeTruthy();
+    expect(screen.queryByText(/Half way/)).toBeNull();
+  });
+
   // What breaks this: "0 failed" after a delegation that went well, "0 tokens"
   // for a child whose spend nobody reported, a chevron that opens nothing.
   it('says nothing failed, spent or to open for a child that has none of it', () => {
@@ -270,7 +307,11 @@ describe('BotTrace', () => {
             name: 'mcp__oppenheimer__hosts_run',
             input: { host: 'build-02', cwd: '/srv/api', argv: ['pnpm', 'test', 'sign in'] },
             output: 'Ran on build-02. Exit code 1.\n2 of 40 failed',
-            outcome: { kind: 'failed', reason: 'Exit code 1' },
+            outcome: {
+              kind: 'failed',
+              reason: 'Exit code 1',
+              cause: { code: 'exitCode', values: { exit: '1' } },
+            },
           }),
         ]}
       />,
@@ -279,7 +320,8 @@ describe('BotTrace', () => {
     expect(within(line).getByText("pnpm test 'sign in'")).toBeTruthy();
     expect(line.textContent).not.toContain('/srv/api');
     expect(within(line).getByText('common.chat.tools.failed')).toBeTruthy();
-    expect(within(line).getByText('Exit code 1')).toBeTruthy();
+    // The code's words, in the reader's language, not the ones stored in English.
+    expect(within(line).getByText('bots.chat.cause.exitCode')).toBeTruthy();
     expect(line.textContent).toContain('common.chat.tools.done.command');
     expect(line.textContent).not.toContain('2 of 40 failed');
   });

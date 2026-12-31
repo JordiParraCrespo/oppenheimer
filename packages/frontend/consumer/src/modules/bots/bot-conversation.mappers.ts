@@ -31,6 +31,7 @@ import {
   type BotMessageEvent,
   PULL_REQUEST_WAKE_EVENTS,
 } from '@oppenheimer/shared/schemas/bot';
+import { type BotStepCause, botStepCauseSchema } from '@oppenheimer/shared/schemas/bot-step-cause';
 import {
   type BotMailDraft,
   botMailDraftSchema,
@@ -60,6 +61,8 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
     rateLimit: step.rateLimit
       ? { system: step.rateLimit.system, resetAt: new Date(step.rateLimit.resetAt) }
       : null,
+    subagents: step.subagents?.map((run) => ({ ...run, cause: causeOf(run.cause) })) ?? null,
+    outcome: step.outcome && { ...step.outcome, cause: causeOf(step.outcome.cause) },
   }));
   return new BotMessageEntity(
     dto.id,
@@ -73,6 +76,11 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
     dto.reaction ?? null,
     dto.botReaction ?? null,
   );
+}
+
+/** Why a call did not do its work or waits, or why a subagent stopped, as a code; none for one this client does not know, whose words are drawn. */
+function causeOf(cause: unknown): BotStepCause | undefined {
+  return botStepCauseSchema.safeParse(cause).data;
 }
 
 export function toAttachment(dto: BotAttachmentResponseDto): BotAttachment {
@@ -98,6 +106,8 @@ function toEvent(dto: NonNullable<BotMessageResponseDto['event']>): BotMessageEv
             summary: dto.summary,
             sessionId: dto.sessionId ?? null,
             ...(dto.approvalId && { approvalId: dto.approvalId }),
+            ...(dto.reason && { reason: dto.reason }),
+            cause: causeOf(dto.cause),
             ...(dto.stage && { stage: dto.stage }),
           }
         : null;
@@ -320,6 +330,7 @@ export function toApproval(dto: BotApprovalResponseDto): BotApprovalEntity {
       subjectLabel: dto.subjectLabel,
       sharesOutside: dto.sharesOutside,
       reviewNote: dto.reviewNote,
+      reviewCause: causeOf(dto.reviewCause),
       reaches: dto.reaches,
       reach: dto.reach,
       decisions: dto.availableDecisions.filter((decision) =>

@@ -1,4 +1,4 @@
-import { Field, FieldError, FieldLabel } from '@oppenheimer/design-system-web';
+import { FieldError, FormPanelField } from '@oppenheimer/design-system-web';
 import type { BotFormField } from '@oppenheimer/shared/schemas/bot';
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -29,13 +29,14 @@ export function BotFormFieldControl({
   const invalid = Boolean(fieldState.error);
 
   return (
-    <Field data-invalid={invalid} className={field.kind === 'textarea' ? '@md:col-span-2' : ''}>
-      <FieldLabel htmlFor={id} className="w-full justify-between">
-        <span>{field.label}</span>
-        {field.required ? null : (
-          <span className="font-normal text-xs text-fg-subtle">{t('bots.chat.form.optional')}</span>
-        )}
-      </FieldLabel>
+    <FormPanelField
+      htmlFor={id}
+      label={field.label}
+      hint={field.required ? null : t('bots.chat.form.optional')}
+      wide={field.kind === 'textarea'}
+      invalid={invalid}
+      error={<FieldError errors={[fieldState.error]} />}
+    >
       <BotFormFieldInput
         field={field}
         input={input}
@@ -44,7 +45,6 @@ export function BotFormFieldControl({
         disabled={disabled}
         autoFocus={autoFocus}
       />
-      <FieldError errors={[fieldState.error]} />
-    </Field>
+    </FormPanelField>
   );
 }

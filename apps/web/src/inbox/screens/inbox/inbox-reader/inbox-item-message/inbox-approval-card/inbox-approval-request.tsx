@@ -21,5 +21,5 @@ export function InboxApprovalRequest({
     );
   }
   const call = formatApprovalInput(approval.input);
-  return call ? <ApprovalCommand>{call}</ApprovalCommand> : null;
+  return call ? <ApprovalCommand className="-mx-2.5 px-2.5">{call}</ApprovalCommand> : null;
 }

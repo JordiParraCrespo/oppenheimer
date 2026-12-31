@@ -3,6 +3,7 @@ import type {
   HostSettingsChange,
   HostSettingsOutcome,
 } from '../../../../../hosts/application/settings/host-settings.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
@@ -58,7 +59,7 @@ export const hostSettingsFailure = (
   host: string,
 ): BotStepOutcome | null =>
   outcome.kind === 'failed' && outcome.detail && SAYS_WHAT_WAS_SAVED.test(outcome.detail)
-    ? failedBecause(`${host} failed: ${outcome.detail}`)
+    ? failedBecause(causeOf('hostFailed', { host, detail: outcome.detail }))
     : hostFailure(outcome, host);
 
 /** What a `set_host_settings` call came to, in words the model reads. */

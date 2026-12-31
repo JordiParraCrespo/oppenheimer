@@ -127,11 +127,11 @@ test('a permission dialog is answered from its Inbox card, and the session recei
   await expect(card.locator('[data-slot="approval-command"]')).toContainText(
     'pnpm generate:api-client',
   );
-  const choices = card.locator('[data-slot="inbox-message-choices"]').getByRole('button');
+  const choices = card.locator('[data-slot="decision-choices"]').getByRole('button');
   await expect(choices).toHaveText([
-    'Yes',
-    "Yes, and don't ask again for pnpm commands",
-    'No, and tell Claude what to do differently (esc)',
+    '1Yes',
+    "2Yes, and don't ask again for pnpm commands",
+    '3No, and tell Claude what to do differently (esc)',
   ]);
   await expect(card.getByRole('link', { name: 'Open session' })).toBeVisible();
   await photograph(page, 'inbox-permission');

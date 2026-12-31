@@ -10,13 +10,10 @@ describe('noForecastReason', () => {
   const at = new Date('2026-11-29T08:00:00Z');
 
   it.each([
-    [{ kind: 'stale', issuedAt: at } as const, 'The latest forecast is too old to use'],
-    [{ kind: 'outside', coverage: null } as const, 'The forecast held no hourly values'],
-    [
-      { kind: 'outside', coverage: { start: at, end: at } } as const,
-      'The forecast does not reach that time',
-    ],
-  ])('says why of %j', (answer, reason) => {
-    expect(noForecastReason(answer)).toBe(reason);
+    [{ kind: 'stale', issuedAt: at } as const, 'forecastStale'],
+    [{ kind: 'outside', coverage: null } as const, 'forecastEmpty'],
+    [{ kind: 'outside', coverage: { start: at, end: at } } as const, 'forecastOutside'],
+  ])('says why of %j', (answer, code) => {
+    expect(noForecastReason(answer)).toEqual({ code, values: {} });
   });
 });

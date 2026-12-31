@@ -6,6 +6,7 @@ import {
   type BotSubagentStatus,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
+import { type BotStepCause, causeOf, causeOfRecord } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
 import type { EngineEndReason } from './bot-turn.entity';
@@ -63,14 +64,47 @@ export function subagentStatusOf(
   return reason;
 }
 
-/** Why a child answered nothing, in words the bot can pass on. */
-export function subagentFailure(status: BotSubagentStatus, error: string | null): string {
-  if (status === 'timed_out')
-    return promptText('web/tools-subagents.stopped-at-limit', {
+/**
+ * What a child leaves behind. `result` says why it did not finish, then what
+ * it had written: what the bot reads, and a client that does not know the
+ * code. When why is ours to say it is a code too, with what the child had
+ * written apart.
+ */
+export function subagentEnd(
+  status: BotSubagentStatus,
+  said: string,
+  failure: { error: string | null; started: boolean },
+): Pick<BotSubagentRun, 'result' | 'cause' | 'written'> {
+  if (status === 'completed') return { result: cut(said, SUBAGENT_RESULT_MAX) };
+  const ours = status === 'failed' && failure.error ? null : ownEnd(status, failure.started);
+  const why = ours?.words ?? failure.error;
+  const result = said ? `${why}\n\nWhat it had written:\n${said}` : (why ?? '');
+  return {
+    result: cut(result, SUBAGENT_RESULT_MAX),
+    ...(ours && { cause: ours.cause, written: cut(said, SUBAGENT_RESULT_MAX) }),
+  };
+}
+
+/** An end of ours, as the person's code and in the bot's words. */
+function ownEnd(
+  status: Exclude<BotSubagentStatus, 'completed'>,
+  started: boolean,
+): { cause: BotStepCause; words: string } {
+  if (status === 'timed_out') {
+    const words = promptText('web/tools-subagents.stopped-at-limit', {
       subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
     });
-  if (status === 'cancelled') return 'Stopped with the turn.';
-  return error ?? promptText('web/tools-subagents.failed-without-saying');
+    return { cause: causeOf('timeLimit'), words };
+  }
+  if (status === 'cancelled') {
+    return { cause: causeOf('stoppedWithTurn'), words: 'Stopped with the turn.' };
+  }
+  return started
+    ? {
+        cause: causeOf('failedUnsaid'),
+        words: promptText('web/tools-subagents.failed-without-saying'),
+      }
+    : { cause: causeOf('notStarted'), words: 'It could not start.' };
 }
 
 /**
@@ -136,11 +170,13 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
     const row = item as Record<string, unknown>;
     const status = BOT_SUBAGENT_STATUSES.find((known) => known === row.status);
     if (!status || typeof row.task !== 'string') return [];
+    const cause = causeOfRecord(row.cause);
     return [
       {
         task: row.task,
         status,
         result: typeof row.result === 'string' ? row.result : '',
+        ...(cause && { cause, written: typeof row.written === 'string' ? row.written : '' }),
         toolCalls: Array.isArray(row.toolCalls)
           ? row.toolCalls.filter((name): name is string => typeof name === 'string')
           : [],

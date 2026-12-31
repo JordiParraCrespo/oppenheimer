@@ -6,13 +6,18 @@ import {
   fenceUntrusted,
   WORDS_ON_CARD_MAX,
 } from '../../../../domain/tools/bot-tool-text.policy';
-import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
+import {
+  type HostOutcome,
+  type HostRefusals,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /**
  * Each refusal the runner makes before it types anything: what it means, said
  * plainly, and what to tell the person when only they can change it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice?: string }> = {
   EXEC_006: {
     meaning: promptText('sessions/tools-terminal.refusals-exec-006-meaning'),
     advice: promptText('sessions/tools-terminal.refusals-exec-006-advice'),
@@ -80,7 +85,7 @@ export function describeTerminal(outcome: SessionTerminalOutcome, sessionId: str
     case 'timed_out':
       return promptText('sessions/tools-terminal.describe-terminal-host-did-answer');
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       const code = known ? `${outcome.code}: ${known.meaning}` : outcome.code;
       return [
         `Refused (${code}): ${outcome.detail ?? 'no reason given'}.`,

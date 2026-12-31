@@ -2,7 +2,12 @@ import type { ComputerAction } from '@oppenheimer/shared/protocol';
 import type { HostComputerOutcome } from '../../../../../sessions/modules/host-access/application/host-computer.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, WORDS_ON_CARD_MAX } from '../../../../domain/tools/bot-tool-text.policy';
-import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
+import {
+  type HostOutcome,
+  type HostRefusals,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_computer` call as its words are drawn from: the action and what it carries. */
 export interface ComputerCall {
@@ -24,7 +29,7 @@ export interface ComputerCall {
  * Each refusal the runner makes before it touches the screen: what it means,
  * said plainly, and what to tell the person when only they can change it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice?: string }> = {
   COMPUTER_001: {
     meaning: promptText('computer/tools.refusals-computer-001'),
     advice: promptText('computer/tools.refusals-computer-001-advice'),
@@ -166,7 +171,7 @@ export function describeComputer(
     case 'timed_out':
       return promptText('computer/tools.timed-out', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       const code = known ? `${outcome.code}: ${known.meaning}` : outcome.code;
       return [
         `${host} refused (${code}): ${outcome.detail ?? 'no reason given'}.`,

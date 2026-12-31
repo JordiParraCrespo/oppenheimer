@@ -14,12 +14,12 @@ const ROUTINE_REASONS = [
 ] as const;
 
 /** Why, in words: a code the API sent that this build does not know reads as "something went wrong". */
-function reasonText(reason: string | null, t: TFunction): string {
+export function routineReasonText(reason: string | null, t: TFunction): string {
   const known = ROUTINE_REASONS.find((candidate) => candidate === reason);
   return t(`bots.chat.routineReason.${known ?? 'unknown'}`);
 }
 
-/** A routine's activity in words, for its notice in the chat and for an export: "Created routine “Morning PR digest”". */
+/** A routine's activity in words, for an export; its line in the chat has the reason under it: "Created routine “Morning PR digest”". */
 export function routineEventText(event: RoutineEvent, t: TFunction): string {
   const { name } = event;
   switch (event.activity) {
@@ -31,13 +31,19 @@ export function routineEventText(event: RoutineEvent, t: TFunction): string {
       return t('bots.chat.event.routineChanged', { name });
     case 'paused':
       return routineNeedsOwner(event)
-        ? t('bots.chat.event.routinePausedBecause', { name, reason: reasonText(event.reason, t) })
+        ? t('bots.chat.event.routinePausedBecause', {
+            name,
+            reason: routineReasonText(event.reason, t),
+          })
         : t('bots.chat.event.routinePaused', { name });
     case 'resumed':
       return t('bots.chat.event.routineResumed', { name });
     case 'deleted':
       return t('bots.chat.event.routineDeleted', { name });
     case 'failed':
-      return t('bots.chat.event.routineFailed', { name, reason: reasonText(event.reason, t) });
+      return t('bots.chat.event.routineFailed', {
+        name,
+        reason: routineReasonText(event.reason, t),
+      });
   }
 }

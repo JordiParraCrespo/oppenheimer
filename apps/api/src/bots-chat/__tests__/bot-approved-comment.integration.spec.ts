@@ -312,6 +312,11 @@ describe('an approved GitHub comment (integration)', () => {
       expect(after.result).toContain('may already be on GitHub');
       // The bot is told once, whatever the queue repeats.
       expect(await reports(id)).toHaveLength(1);
+      const [report] = await dataSource.query(
+        `SELECT event->'cause'->>'code' AS code FROM bot_message WHERE event->>'approvalId' = $1`,
+        [id],
+      );
+      expect(report).toEqual({ code: 'commentUnconfirmed' });
     },
   );
 

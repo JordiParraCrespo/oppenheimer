@@ -1,4 +1,8 @@
-import type { BotEngineEvent, BotEngineFailure } from '@oppenheimer/backend-agents';
+import {
+  type BotEngineEvent,
+  type BotEngineFailure,
+  LOOP_GUARD_DATA_KEY,
+} from '@oppenheimer/backend-agents';
 import { AppError, Duration } from '@oppenheimer/backend-core';
 import {
   BOT_PROVIDER_CATALOG,
@@ -20,7 +24,9 @@ import {
   type BotToolStep,
 } from '../../domain/messages/bot-message.entity';
 import { SHOWN_IMAGES_DATA_KEY, toShownImages } from '../../domain/messages/bot-shown-image.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
+  erredBecause,
   STEP_OUTCOME_DATA_KEY,
   stepOutcomeOfData,
 } from '../../domain/messages/bot-step-outcome.policy';
@@ -278,7 +284,10 @@ export class TurnTranscript {
     // every reader draws `isError` as a failure and `rateLimit` as a wait.
     step.isError = isError && limit === null;
     step.rateLimit = limit;
-    step.outcome = isError ? null : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
+    step.outcome =
+      data?.[LOOP_GUARD_DATA_KEY] === 'refused'
+        ? erredBecause(output, causeOf('loopGuard'))
+        : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
     step.sessionId = isError ? null : (data?.sessionId ?? null);
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;
@@ -440,6 +449,7 @@ export function failUnstoredCall(line: BotMessageEntity, callId: string, cause: 
   step.mailDraft = null;
   step.visual = null;
   step.rateLimit = null;
+  step.outcome = erredBecause(step.output, causeOf('resultNotSaved'));
   return true;
 }
 

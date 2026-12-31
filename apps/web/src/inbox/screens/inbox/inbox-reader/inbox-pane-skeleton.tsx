@@ -23,8 +23,7 @@ export function InboxPaneSkeleton() {
       <InboxMessage
         aria-hidden
         icon={null}
-        sender={<Skeleton className="my-0.5 h-3.5 w-32" />}
-        meta={<Skeleton className="my-0.5 h-3 w-48" />}
+        sender={<Skeleton className="my-1 h-3 w-48" />}
         title={<Skeleton className="my-1 h-5 w-96 max-w-full" />}
       >
         <InboxMessageBody>

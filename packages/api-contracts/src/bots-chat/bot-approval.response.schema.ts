@@ -7,6 +7,7 @@ import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 import { pageSchema } from '../common/index.js';
 import { botListPageMetaSchema } from './bot-list-page-meta.response.schema.js';
+import { botStepCauseResponseSchema } from './bot-message.response.schema.js';
 
 /** A Needs input card: one call of an asking tool, waiting for the owner or decided. */
 export const botApprovalResponseSchema = z
@@ -34,10 +35,13 @@ export const botApprovalResponseSchema = z
         'The thing the call acts on, by name: what "Always allow for …" covers. Null for a call on nothing in particular.',
     }),
     sharesOutside: z.boolean().meta({ description: 'The call sends data out of Oppenheimer.' }),
-    reviewNote: z
-      .string()
-      .nullable()
-      .meta({ description: 'Why a rule paused the call, when one did.' }),
+    reviewNote: z.string().nullable().meta({
+      description:
+        'Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.',
+    }),
+    reviewCause: botStepCauseResponseSchema.nullable().meta({
+      description: 'The same as a code; null when `reviewNote` is, and on older cards.',
+    }),
     reaches: z
       .array(z.enum(BOT_APPROVAL_REACHES))
       .meta({ description: 'How far a yes may reach: this call, its subject, the tool.' }),

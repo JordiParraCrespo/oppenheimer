@@ -27952,7 +27952,7 @@
     },
     "/api/v1/bots/{id}/approvals/{approvalId}/decision": {
       "post": {
-        "description": "`decision` is one of the card's `availableDecisions`. `approve` queues exactly the call the bot asked for, run as the bot's owner and only within what both the asking turn's and your credential's scopes cover; its answer is kept (`failed` when it failed or was not covered). `approve_always` also sets the tool to Allow for the bot, `approve_for_subject` allows it on what the call acts on (the older `approve` with `reach` `tool` or `subject` says the same). `deny` runs nothing, and the bot gets a turn that tells it so, with the note, under the same scopes, and carries on. `stop` runs nothing and gives the bot no turn back: the running turn is asked to stop, and the chat keeps a line saying so. Every open chat hears the card closed (`approval_resolved` on the bot's stream).",
+        "description": "`decision` is one of the card's `availableDecisions`. `approve` queues exactly the call the bot asked for, run as the bot's owner and only within what both the asking turn's and your credential's scopes cover; its answer is kept (`failed` when it failed, was not covered, or nothing confirmed that it did its work). `approve_always` also sets the tool to Allow for the bot, `approve_for_subject` allows it on what the call acts on (the older `approve` with `reach` `tool` or `subject` says the same). `deny` runs nothing, and the bot gets a turn that tells it so, with the note, under the same scopes, and carries on. `stop` runs nothing and gives the bot no turn back: the running turn is asked to stop, and the chat keeps a line saying so. Every open chat hears the card closed (`approval_resolved` on the bot's stream).",
         "operationId": "decideBotApproval",
         "parameters": [
           {
@@ -51854,7 +51854,7 @@
               }
             ],
             "nullable": true,
-            "description": "What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say."
+            "description": "What became of a call that did not do its work, or may not have; null when it did, while it runs, when only the output says why (`isError` with no code), and when `rateLimit` says what stopped it."
           }
         },
         "required": [
@@ -51890,7 +51890,19 @@
           },
           "result": {
             "type": "string",
-            "description": "Its answer, cut short; on a failure, why. Empty when it said nothing."
+            "description": "Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing."
+          },
+          "cause": {
+            "description": "Why it did not finish, as a code; absent when it did, when only `result` says it, and on older runs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
+          },
+          "written": {
+            "description": "With `cause`: what it had written, without why. Empty when it wrote nothing.",
+            "type": "string"
           },
           "toolCalls": {
             "type": "array",
@@ -51928,6 +51940,287 @@
           "durationMs"
         ]
       },
+      "BotStepCauseResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "EXEC_001",
+              "EXEC_002",
+              "EXEC_003",
+              "EXEC_004",
+              "EXEC_005",
+              "EXEC_006",
+              "EXEC_007",
+              "SESS_001",
+              "SESS_003",
+              "INVALID_PATTERN",
+              "BROWSER_001",
+              "BROWSER_002",
+              "BROWSER_003",
+              "BROWSER_005",
+              "BROWSER_006",
+              "BROWSER_007",
+              "BROWSER_008",
+              "BROWSER_009",
+              "COMPUTER_001",
+              "COMPUTER_002",
+              "COMPUTER_003",
+              "COMPUTER_005",
+              "hostOffline",
+              "hostTooOld",
+              "hostSilent",
+              "hostRefused",
+              "hostUnsure",
+              "hostFailed",
+              "sessionStopped",
+              "sessionHostOffline",
+              "sessionHostTooOld",
+              "sessionHostSilent",
+              "sessionHostQuiet",
+              "sessionHostUnsure",
+              "sessionHostUnread",
+              "fileUnknown",
+              "fileNotImage",
+              "fileNotGiven",
+              "cloudVendor",
+              "agentKeepsNone",
+              "timeLimit",
+              "signal",
+              "exitCode",
+              "unconfirmed",
+              "cardWaiting",
+              "formInvalid",
+              "rateLimited",
+              "forecastsSpent",
+              "placeSearchesSpent",
+              "placeLookupsSpent",
+              "pagesSpent",
+              "imagesSpent",
+              "attachmentsSpent",
+              "placeAmbiguous",
+              "placeUnknown",
+              "notATime",
+              "windowOrder",
+              "windowWide",
+              "windowPast",
+              "forecastStale",
+              "forecastOutside",
+              "forecastEmpty",
+              "placesNoKey",
+              "freeSearchesUsed",
+              "freeLookupsUsed",
+              "freeHoursUsed",
+              "placeNotFound",
+              "urlInvalid",
+              "urlNotWeb",
+              "urlHasPassword",
+              "addressPrivate",
+              "nameUnresolved",
+              "webNoAnswer",
+              "connectionFailed",
+              "connectionFailedCode",
+              "tooManyRedirects",
+              "addressAnswered",
+              "pageAnswered",
+              "pageNotText",
+              "imageTooLarge",
+              "imageWrongType",
+              "noPageRead",
+              "noPageReadBecause",
+              "noImageShown",
+              "noImageShownBecause",
+              "pricesNotCovered",
+              "attachmentDamaged",
+              "attachmentType",
+              "attachmentScan",
+              "refusedUnnamed",
+              "attachmentNoType",
+              "pageNoType",
+              "catalogError",
+              "inputInvalid",
+              "unexpected",
+              "toolGone",
+              "toolOff",
+              "toolNoPlace",
+              "ownerGone",
+              "ownerLacksScope",
+              "credentialLacksScope",
+              "needsOwner",
+              "commentUnconfirmed",
+              "approvalRunning",
+              "loopGuard",
+              "resultNotSaved",
+              "sendUnconfirmed",
+              "changedMeanwhile",
+              "notFound",
+              "rulePaused",
+              "rulesUnchecked",
+              "autoLeft",
+              "autoLeftUnsaid",
+              "autoTooLong",
+              "autoUnchecked",
+              "stoppedWithTurn",
+              "notStarted",
+              "failedUnsaid"
+            ],
+            "description": "Which cause."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date)."
+          },
+          "because": {
+            "description": "The cause behind it, when it has one: what a host refused with.",
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "EXEC_001",
+                  "EXEC_002",
+                  "EXEC_003",
+                  "EXEC_004",
+                  "EXEC_005",
+                  "EXEC_006",
+                  "EXEC_007",
+                  "SESS_001",
+                  "SESS_003",
+                  "INVALID_PATTERN",
+                  "BROWSER_001",
+                  "BROWSER_002",
+                  "BROWSER_003",
+                  "BROWSER_005",
+                  "BROWSER_006",
+                  "BROWSER_007",
+                  "BROWSER_008",
+                  "BROWSER_009",
+                  "COMPUTER_001",
+                  "COMPUTER_002",
+                  "COMPUTER_003",
+                  "COMPUTER_005",
+                  "hostOffline",
+                  "hostTooOld",
+                  "hostSilent",
+                  "hostRefused",
+                  "hostUnsure",
+                  "hostFailed",
+                  "sessionStopped",
+                  "sessionHostOffline",
+                  "sessionHostTooOld",
+                  "sessionHostSilent",
+                  "sessionHostQuiet",
+                  "sessionHostUnsure",
+                  "sessionHostUnread",
+                  "fileUnknown",
+                  "fileNotImage",
+                  "fileNotGiven",
+                  "cloudVendor",
+                  "agentKeepsNone",
+                  "timeLimit",
+                  "signal",
+                  "exitCode",
+                  "unconfirmed",
+                  "cardWaiting",
+                  "formInvalid",
+                  "rateLimited",
+                  "forecastsSpent",
+                  "placeSearchesSpent",
+                  "placeLookupsSpent",
+                  "pagesSpent",
+                  "imagesSpent",
+                  "attachmentsSpent",
+                  "placeAmbiguous",
+                  "placeUnknown",
+                  "notATime",
+                  "windowOrder",
+                  "windowWide",
+                  "windowPast",
+                  "forecastStale",
+                  "forecastOutside",
+                  "forecastEmpty",
+                  "placesNoKey",
+                  "freeSearchesUsed",
+                  "freeLookupsUsed",
+                  "freeHoursUsed",
+                  "placeNotFound",
+                  "urlInvalid",
+                  "urlNotWeb",
+                  "urlHasPassword",
+                  "addressPrivate",
+                  "nameUnresolved",
+                  "webNoAnswer",
+                  "connectionFailed",
+                  "connectionFailedCode",
+                  "tooManyRedirects",
+                  "addressAnswered",
+                  "pageAnswered",
+                  "pageNotText",
+                  "imageTooLarge",
+                  "imageWrongType",
+                  "noPageRead",
+                  "noPageReadBecause",
+                  "noImageShown",
+                  "noImageShownBecause",
+                  "pricesNotCovered",
+                  "attachmentDamaged",
+                  "attachmentType",
+                  "attachmentScan",
+                  "refusedUnnamed",
+                  "attachmentNoType",
+                  "pageNoType",
+                  "catalogError",
+                  "inputInvalid",
+                  "unexpected",
+                  "toolGone",
+                  "toolOff",
+                  "toolNoPlace",
+                  "ownerGone",
+                  "ownerLacksScope",
+                  "credentialLacksScope",
+                  "needsOwner",
+                  "commentUnconfirmed",
+                  "approvalRunning",
+                  "loopGuard",
+                  "resultNotSaved",
+                  "sendUnconfirmed",
+                  "changedMeanwhile",
+                  "notFound",
+                  "rulePaused",
+                  "rulesUnchecked",
+                  "autoLeft",
+                  "autoLeftUnsaid",
+                  "autoTooLong",
+                  "autoUnchecked",
+                  "stoppedWithTurn",
+                  "notStarted",
+                  "failedUnsaid"
+                ],
+                "description": "Which cause."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date)."
+              }
+            },
+            "required": [
+              "code",
+              "values"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "values"
+        ]
+      },
       "BotToolStepRateLimitResponseDto": {
         "type": "object",
         "properties": {
@@ -51956,12 +52249,20 @@
               "asked",
               "failed"
             ],
-            "description": "`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm)."
+            "description": "`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm)."
           },
           "reason": {
             "description": "Why it failed, on one line (\"Exit code 1\"); null when it was asked for.",
             "type": "string",
             "nullable": true
+          },
+          "cause": {
+            "description": "The same as a code; absent when only the words say it (a system’s own), and on older steps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -51999,7 +52300,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The session the approved call started, wrote to or answered; null for any other call, and until it has run.",
+            "description": "The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed; null for any other call, and until it has run.",
             "nullable": true
           },
           "approvalId": {
@@ -52007,6 +52308,18 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "reason": {
+            "description": "Why an approved call did not do its work, on one line; absent when it did, and on older lines.",
+            "type": "string"
+          },
+          "cause": {
+            "description": "The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older lines.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
           },
           "stage": {
             "description": "Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.",
@@ -53742,9 +54055,18 @@
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
-            "description": "Why a rule paused the call, when one did.",
+            "description": "Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.",
             "type": "string",
             "nullable": true
+          },
+          "reviewCause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The same as a code; null when `reviewNote` is, and on older cards."
           },
           "reaches": {
             "type": "array",
@@ -53816,6 +54138,7 @@
           "subjectLabel",
           "sharesOutside",
           "reviewNote",
+          "reviewCause",
           "reaches",
           "availableDecisions",
           "reach",
@@ -53923,9 +54246,18 @@
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
-            "description": "Why a rule paused the call, when one did.",
+            "description": "Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.",
             "type": "string",
             "nullable": true
+          },
+          "reviewCause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The same as a code; null when `reviewNote` is, and on older cards."
           },
           "reaches": {
             "type": "array",
@@ -53997,7 +54329,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.",
+            "description": "The session the call started, wrote to or answered when it ran on a yes, or may have when it `failed` unconfirmed; null before, and when it reached none.",
             "nullable": true
           }
         },
@@ -54014,6 +54346,7 @@
           "subjectLabel",
           "sharesOutside",
           "reviewNote",
+          "reviewCause",
           "reaches",
           "availableDecisions",
           "reach",

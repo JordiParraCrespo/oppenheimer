@@ -17,6 +17,7 @@ import type { GithubEventType } from '../automations/catalog.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
 import { timeZoneSchema } from './automation.schema.js';
+import type { BotStepCause } from './bot-step-cause.schema.js';
 import { listPageSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { MODEL_ID_MAX } from './primitives.js';
 import { instantSchema, uuidSchema } from './scalars.js';
@@ -887,7 +888,7 @@ export interface BotApprovalEvent {
   tool: string;
   /** The card's line: what the call does, in words. */
   summary: string;
-  /** The session the approved call started, wrote to or answered, for the chat to link to; null when it reached none, and until it has run. */
+  /** The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed, for the chat to link to; null when it reached none, and until it has run. */
   sessionId: string | null;
   /**
    * The card it decided, so a chat that drew the decision early (from the
@@ -895,6 +896,10 @@ export interface BotApprovalEvent {
    * Absent on lines written before it was kept.
    */
   approvalId?: string;
+  /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
+  reason?: string;
+  /** The same as a code, to say in the reader's language; absent when only the words say it: a system's own, or a tool's refusal. */
+  cause?: BotStepCause;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call
@@ -1534,14 +1539,18 @@ export type BotSubagentStatus = (typeof BOT_SUBAGENT_STATUSES)[number];
 
 /**
  * One subagent a `delegate` call ran inside the turn: the task it was given,
- * how it ended, what it answered (or why it failed), the tools it called, in
+ * how it ended and why, what it answered, the tools it called, in
  * order, and what it cost.
  */
 export interface BotSubagentRun {
   task: string;
   status: BotSubagentStatus;
-  /** Its answer, cut short; on a failure, why. Empty when it said nothing. */
+  /** Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing. */
   result: string;
+  /** Why it did not finish, as a code; absent when only `result` says it. */
+  cause?: BotStepCause;
+  /** With `cause`: what it had written, without why. */
+  written?: string;
   /** The tools it called, by name, in the order it called them. */
   toolCalls: string[];
   inputTokens: number;
@@ -1766,8 +1775,8 @@ export type IssueRoutineWebhookDto = z.infer<typeof issueRoutineWebhookSchema>;
 
 /**
  * A Needs input card: one call of an asking tool, waiting for the owner.
- * `pending` until they decide; `approved` once the call ran on their yes,
- * `failed` when it ran and failed; `denied`; `expired` when they wrote to the
+ * `pending` until they decide; `approved` once the call did its work on their
+ * yes, `failed` when it did not or nothing confirmed that it did; `denied`; `expired` when they wrote to the
  * bot instead of answering.
  */
 export const BOT_APPROVAL_STATUSES = [

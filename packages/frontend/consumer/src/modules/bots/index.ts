@@ -94,7 +94,7 @@ export {
 } from './chat/chat-turns';
 export { looksAround, type TraceRun, traceRuns } from './chat/explored-steps';
 export { type SessionThread, sessionThreads } from './chat/session-threads';
-export { botSubagentFailed, stepFailure, wasAsked } from './chat/step-outcome';
+export { botSubagentFailed, botSubagentFailure, stepFailure, wasAsked } from './chat/step-outcome';
 export { outputWasCut } from './chat/step-output';
 export {
   runningStep,

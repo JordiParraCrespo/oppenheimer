@@ -8,6 +8,7 @@ import type {
   HostBrowserOutcome,
   HostBrowserPage,
 } from '../../../../../sessions/modules/host-access/application/host-browser.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
@@ -20,8 +21,10 @@ import {
 } from '../../../../domain/tools/bot-tool-text.policy';
 import {
   type HostOutcome,
+  type HostRefusals,
   hostFailure,
   refusalIn,
+  refusalSaid,
 } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_browser` call as its words are drawn from: the action and what it carries. */
@@ -165,7 +168,7 @@ export function browserSummary(call: BrowserCall, host: string): string {
  * Each refusal the runner makes: what it means, said plainly, and what to
  * tell the person when only they can change it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice?: string }> = {
   BROWSER_001: {
     meaning: promptText('browser/tools.refusals-browser-001'),
     advice: promptText('browser/tools.refusals-browser-001-advice'),
@@ -272,7 +275,7 @@ export function describeBrowser(
     case 'timed_out':
       return promptText('browser/tools.timed-out', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       const code = known ? `${outcome.code}: ${known.meaning}` : outcome.code;
       return [
         `${host} refused (${code}): ${outcome.detail ?? 'no reason given'}.`,
@@ -288,9 +291,7 @@ export function describeBrowser(
 /** Why a submit is not known to have gone through, for the person's chat; null only when the page confirmed it. */
 export function submitFailure(outcome: HostBrowserOutcome, host: string): BotStepOutcome | null {
   if (outcome.kind !== 'page') return hostFailure(outcome, host, browserRefusal(outcome));
-  return outcome.page.submitted === 'confirmed'
-    ? null
-    : failedBecause('Pressed, but the page did not confirm it; it may have gone through');
+  return outcome.page.submitted === 'confirmed' ? null : failedBecause(causeOf('unconfirmed'));
 }
 
 /**
@@ -323,7 +324,7 @@ export function describeSubmit(
     case 'timed_out':
       return promptText('browser/tools.submit-unknown', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       // A refusal the runner names was made before anything was pressed;
       // anything else came from a browser that may have pressed it.
       if (!known) return promptText('browser/tools.submit-unknown', { host });

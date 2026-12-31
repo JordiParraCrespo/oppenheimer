@@ -10,6 +10,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -198,7 +199,7 @@ describe('show_session_file', () => {
     // The bot reads its own words for it, never the person's line.
     expect(result.content).not.toContain(reason);
     expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason,
     });
@@ -219,7 +220,7 @@ describe('show_session_file', () => {
     }
     const result = await tool.bind(turn).run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain('the limit');
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+    expect(codedReason(result.data)).toBe(
       `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`,
     );
     expect(attachments.insert).not.toHaveBeenCalled();

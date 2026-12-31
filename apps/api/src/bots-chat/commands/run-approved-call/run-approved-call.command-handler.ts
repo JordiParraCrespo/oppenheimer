@@ -14,6 +14,7 @@ import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repo
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import {
   approvalFinishedTurn,
+  approvedCallFailure,
   claimSettlesAt,
   intersectScopes,
 } from '../../domain/approvals/bot-approval.policy';
@@ -70,7 +71,11 @@ export class RunApprovedCallCommandHandler
       : null;
     const answer = await this.calls.resolve(bot.unwrap(), approval, granted, timeZone);
     if ('comeBackAt' in answer) return answer;
-    approval.recordResult(answer.content, answer.isError, answer.sessionId ?? null);
+    approval.recordResult(
+      answer.content,
+      approvedCallFailure(answer) !== null,
+      answer.sessionId ?? null,
+    );
     const owner = bot.unwrap();
     // An approver whose account is gone gets no report: there is nobody to send it as.
     const continuation = approval.decidedByUserId
@@ -87,6 +92,7 @@ export class RunApprovedCallCommandHandler
           },
           approval,
           by,
+          answer,
         )
       : undefined;
     if (

@@ -22,7 +22,7 @@ export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, Bot
     record.conversationId = entity.conversationId;
     record.turnId = entity.turnId;
     record.role = entity.role;
-    // Postgres refuses a NUL or a lone surrogate in either column (#728).
+    // Postgres refuses a NUL or a lone surrogate in any of these columns (#728).
     record.content = storableText(entity.content);
     record.steps = storableJson(entity.steps).map((step) => ({
       callId: step.callId,
@@ -39,7 +39,7 @@ export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, Bot
       outcome: step.outcome,
     }));
     record.position = entity.position;
-    record.event = entity.event ? { ...entity.event } : null;
+    record.event = entity.event ? storableJson({ ...entity.event }) : null;
     record.attachments = entity.attachments.map((attachment) => ({ ...attachment }));
     record.pendingMedia = entity.pendingMedia
       ? {

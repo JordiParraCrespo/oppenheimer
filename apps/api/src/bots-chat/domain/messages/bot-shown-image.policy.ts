@@ -1,6 +1,7 @@
 import type { BotAttachment } from '@oppenheimer/shared';
 import { startOf } from '../tools/bot-tool-text.policy';
 import { toAttachment } from './bot-message-media.policy';
+import { causeOf } from './bot-step-cause.policy';
 
 /**
  * Images a bot shows the person (`show_image`): fetched
@@ -15,7 +16,7 @@ export const SHOWN_IMAGES_PER_TURN = 8;
 const SHOWN_IMAGE_NAME_MAX = 200;
 
 /** Why an image past them was not shown, for the person's chat. */
-export const IMAGES_SPENT = `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`;
+export const IMAGES_SPENT = causeOf('imagesSpent', { max: String(SHOWN_IMAGES_PER_TURN) });
 
 /** The key a `show_image` call's data carries the images it stored under, as JSON. */
 export const SHOWN_IMAGES_DATA_KEY = 'shownImages';
