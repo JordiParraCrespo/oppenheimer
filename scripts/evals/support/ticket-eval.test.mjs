@@ -25,7 +25,7 @@ await new Toy(import.meta.dirname).start();
 const CLAUDE = `
 case "$2" in *two*) echo hello please > two;; *) echo hello please > one;; esac
 pwd > "$SAID"; echo "$@" >> "$SAID"
-echo '{"total_cost_usd":0.5,"num_turns":1,"result":"done"}'`;
+echo '{"type":"result","total_cost_usd":0.5,"num_turns":1,"result":"done"}'`;
 
 const patchOf = (file, text) =>
   `diff --git a/${file} b/${file}\nnew file mode 100644\n--- /dev/null\n+++ b/${file}\n@@ -0,0 +1 @@\n+${text}\n`;
@@ -33,7 +33,7 @@ const changeOf = (file, from, to) =>
   `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n-${from}\n+${to}\n`;
 
 function toy(t, { pnpm = 'exit 0' } = {}) {
-  const { root, write, env } = evalRepository(t, {
+  const { root, write, commit, env } = evalRepository(t, {
     paths: [],
     commands: { pnpm: `echo "$@" >> "$ASKED"\n${pnpm}`, claude: CLAUDE },
   });
@@ -47,9 +47,7 @@ function toy(t, { pnpm = 'exit 0' } = {}) {
     write(`${EVAL}/controls/${id}.mute.patch`, changeOf(id, 'hello please', 'please'));
     write(`${EVAL}/controls/${id}.more.patch`, patchOf('more', 'x'));
   }
-  const as = ['-c', 'user.name=toy', '-c', 'user.email=toy@local', '-c', 'commit.gpgsign=false'];
-  execFileSync('git', ['add', '.'], { cwd: root });
-  execFileSync('git', [...as, 'commit', '--quiet', '--message', 'toy'], { cwd: root });
+  commit();
   const [asked, said] = ['asked', 'said'].map((name) => join(root, '.git', name));
   const run = (...args) => {
     rmSync(asked, { force: true });
@@ -124,7 +122,7 @@ test('a worktree that cannot be installed is tried once, and shows nothing', (t)
 
 test('--ref says where a run starts, and --keep leaves the worktree', (t) => {
   const { root, run } = toy(t);
-  assert.match(run('--reference', '--ref', 'nowhere').stdout, /nowhere/);
+  assert.match(run('--reference', '--ref', 'nowhere').stderr, /nowhere/);
   const { worktrees } = run('--reference', '--case', 'two', '--keep');
   assert.equal(worktrees.length, 1);
   const [kept] = worktrees[0].split(' ');

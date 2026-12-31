@@ -27,11 +27,11 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noteOf, visualChange } from '../../.agents/hooks/visual-change.mjs';
 import { chromiumPath } from '../lib/chromium.mjs';
+import { isListening } from '../lib/ports.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = resolve(ROOT, '.screenshots');
@@ -83,14 +83,7 @@ for (const route of routes.filter((entry) => entry.startsWith('spec:'))) {
 }
 
 const webUrl = new URL(process.env.WEB_URL ?? 'http://localhost:3000');
-const up = await new Promise((done) => {
-  const socket = connect({ port: Number(webUrl.port || 80), host: webUrl.hostname });
-  socket.once('connect', () => {
-    socket.destroy();
-    done(true);
-  });
-  socket.once('error', () => done(false));
-});
+const up = await isListening(Number(webUrl.port || 80), webUrl.hostname);
 if (!up) {
   console.error(
     `screens: no console on ${webUrl.origin}; run node scripts/stack/stack.mjs up --web`,
