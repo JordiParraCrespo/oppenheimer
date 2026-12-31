@@ -1247,6 +1247,72 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(stored[1].state).not.toBe('completed');
     });
 
+    // What breaks this: a column left out of the statement that writes the turns, out
+    // of its order, or out of the list a conflict updates.
+    it.each([
+      ['inserted', 'at once'],
+      ['updated', 'one by one'],
+    ])('keeps every column of a turn %s, when its events come %s', async (_how, when) => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const at = (minute: number) => new Date(Date.UTC(2026, 11, 30, 10, minute));
+      const entry = (minute: number, kind: string, payload: Record<string, unknown>) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'runner' as const,
+        kind,
+        payload,
+        occurredAt: at(minute),
+      });
+      const entries = [
+        entry(0, SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'Fix the login test' }),
+        entry(1, SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }),
+        entry(2, SESSION_EVENT_KINDS.FAILED, { code: 'X', detail: 'The pane was lost' }),
+        entry(3, TURN_EVENT_KINDS.ENDED, {
+          exitCode: 7,
+          agentSessionId: 'agent-1',
+          result: 'Half done',
+          costUsd: 0.25,
+          permissionDenials: 2,
+          outputRef: 'out/1',
+          model: 'claude-opus-5-6',
+          inputTokens: 11,
+          outputTokens: 12,
+          cacheReadTokens: 13,
+          cacheWriteTokens: 14,
+        }),
+      ];
+      const batches = when === 'at once' ? [entries] : entries.map((each) => [each]);
+      for (const batch of batches) await repository.appendEvents(work, batch);
+
+      const [{ id: _id, createdAt: _created, updatedAt: _updated, ...stored }, ...others] =
+        await dataSource.query(`SELECT * FROM "session_turn" WHERE "sessionId" = $1`, [work.id]);
+      expect(others).toEqual([]);
+      expect(stored).toEqual({
+        organizationId,
+        sessionId: work.id,
+        seq: 1,
+        origin: 'follow_up',
+        drive: 'headless',
+        state: 'failed',
+        prompt: 'Fix the login test',
+        observedWorking: true,
+        startedAt: at(1),
+        endedAt: at(2),
+        exitCode: 7,
+        agentSessionId: 'agent-1',
+        result: 'Half done',
+        failureDetail: 'The pane was lost',
+        costUsd: '0.250000',
+        permissionDenials: 2,
+        outputRef: 'out/1',
+        model: 'claude-opus-5-6',
+        inputTokens: '11',
+        outputTokens: '12',
+        cacheReadTokens: '13',
+        cacheWriteTokens: '14',
+      });
+    });
+
     // What breaks this: a cost that overflows `numeric(12,6)` reaching the
     // insert, which rolls back the append and leaves the turn live for good.
     it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {
