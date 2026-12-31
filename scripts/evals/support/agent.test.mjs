@@ -20,8 +20,11 @@ function ask(t, script, timeoutMinutes = 1) {
 }
 const ANSWER = `echo '{"type":"result","total_cost_usd":0.5,"num_turns":3,"result":"'"$SAID"'"}'`;
 
-test('its answer is the last line, whatever a hook printed before', (t) => {
-  const { costUsd, turns, result } = ask(t, `SAID=done; echo 'a hook: {}'; ${ANSWER}`);
+test('its answer is the event of its result, whatever a hook printed around it', (t) => {
+  const { costUsd, turns, result } = ask(
+    t,
+    `SAID=done; echo 'a hook: {}'; echo null; ${ANSWER}; echo '{"a":"hook"}'`,
+  );
   assert.deepEqual({ costUsd, turns, result }, { costUsd: 0.5, turns: 3, result: 'done' });
 });
 

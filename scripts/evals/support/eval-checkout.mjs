@@ -4,21 +4,24 @@ import { join } from 'node:path';
 import { Checkout } from '../../lib/checkout.mjs';
 import { log, run } from './run.mjs';
 
+/** An install or a build of everything, on a cold and slow machine. */
+const LONGEST_SET_UP_MS = 30 * 60_000;
+
 /**
  * A throwaway checkout of this repository for the agent under test. Which kind it is says `create`,
- * which leaves it at `ref` without the evals; `reset` puts it back between two runs.
+ * which leaves it at `commit` without the evals; `reset` puts it back between two runs.
  */
 export class EvalCheckout extends Checkout {
   /** The dependencies of `packages` are built, or without one every package. */
-  constructor({ ref, packages = [] }) {
+  constructor({ commit, packages = [] }) {
     const scratch = mkdtempSync(join(tmpdir(), 'eval-'));
     super(join(scratch, 'checkout'));
     /** Outside the checkout, for what the agent must not find. */
     this.scratch = scratch;
     this.packages = packages;
     try {
-      this.create(ref);
-      log(`checkout ${this.root} at ${ref}`);
+      this.create(commit);
+      log(`checkout ${this.root} at ${commit}`);
       this.must('pnpm', 'install', '--frozen-lockfile', '--prefer-offline');
       this.build();
     } catch (error) {
@@ -27,7 +30,7 @@ export class EvalCheckout extends Checkout {
     }
   }
 
-  create(_ref) {
+  create(_commit) {
     throw new Error(`${this.constructor.name} does not say how it is made.`);
   }
 
@@ -37,7 +40,7 @@ export class EvalCheckout extends Checkout {
 
   /** For what the eval itself needs, which is no failure of the agent. */
   must(command, ...args) {
-    const { ok, tail } = this.run(command, args);
+    const { ok, tail } = this.run(command, args, { timeoutMs: LONGEST_SET_UP_MS });
     if (!ok) throw new Error(`${command} ${args.join(' ')} failed:\n${tail}`);
   }
 

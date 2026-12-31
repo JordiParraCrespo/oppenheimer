@@ -1,4 +1,5 @@
 import { arg, evalCommand, flag } from '@oppenheimer/evals-sdk/node';
+import { Checkout, ROOT } from '../../lib/checkout.mjs';
 import { askAgent, CODING_TOOLS } from './agent.mjs';
 import { log } from './run.mjs';
 
@@ -26,8 +27,8 @@ export class AgentEval {
     throw new Error(`${this.constructor.name} says nothing of what it runs.`);
   }
 
-  /** The `EvalCheckout` at `ref` that the agent works in. */
-  checkOut(_ref) {
+  /** The `EvalCheckout` at `commit` that the agent works in. */
+  checkOut(_commit) {
     throw new Error(`${this.constructor.name} says nothing of where its agent works.`);
   }
 
@@ -62,8 +63,13 @@ export class AgentEval {
     else checkout.remove();
   }
 
-  /** `evalCommand` for one version of the eval, `mode`, one case after the other in the one checkout. */
+  /**
+   * `evalCommand` for one version of the eval, `mode`, at `ref`, one case after the other in the one
+   * checkout. The report names the commit: a branch moves.
+   */
   async command({ mode, ref, ...command }) {
+    this.commit = new Checkout(ROOT).git('rev-parse', '--verify', `${ref}^{commit}`).trim();
+    const at = this.commit === ref ? ref : `${ref} (${this.commit})`;
     await evalCommand({
       dir: this.dir,
       flags: { ...FLAGS, ...this.flags },
@@ -73,20 +79,20 @@ export class AgentEval {
       summary: (runs) => this.summary(runs),
       show: (turn) => this.show(turn),
       ...command,
-      about: { mode, ref, ...command.about },
+      about: { mode, ref: at, ...command.about },
     });
   }
 
-  /** The checkout as nobody wrote in it. Where it cannot be made it is not tried again: each case fails with the reason. */
-  async cleanCheckout(ref) {
-    this.#made ??= this.#make(ref);
+  /** The checkout as nobody wrote in it. Where it cannot be made it is not tried again: each run is unsure, with the reason. */
+  async cleanCheckout() {
+    this.#made ??= this.#make();
     await this.#made;
     this.checkout.reset();
     return this.checkout;
   }
 
-  async #make(ref) {
-    this.checkout = await this.checkOut(ref);
+  async #make() {
+    this.checkout = await this.checkOut(this.commit);
   }
 
   ask(prompt) {

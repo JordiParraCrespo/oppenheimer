@@ -18,6 +18,8 @@ const PATCH = '.patch';
  *                                            each fails a check, and each check fails under one;
  *                                            `--case` takes a ticket, or a control by its file's name
  *   run.mjs --patch <file> --case <ticket>   a saved diff
+ *
+ * The options are in `agent-eval.mjs`.
  */
 export class TicketEval extends AgentEval {
   /** The packages whose dependencies have to be built. */
@@ -37,8 +39,8 @@ export class TicketEval extends AgentEval {
     throw new Error(`${this.constructor.name} says nothing of what it checks.`);
   }
 
-  checkOut(ref) {
-    return new Worktree({ ref, packages: this.packages });
+  checkOut(commit) {
+    return new Worktree({ commit, packages: this.packages });
   }
 
   #mode() {
@@ -91,7 +93,7 @@ export class TicketEval extends AgentEval {
       isCalled: ({ id, ticket }, called) => called === id || called === ticket,
       turn: async (ticket) => {
         log(`▶ ${ticket.id} (${model ?? name})`);
-        const worktree = await this.cleanCheckout(ref);
+        const worktree = await this.cleanCheckout();
         for (const patch of ticket.patches ?? []) worktree.apply(patch);
         const agent = model && this.ask(`${ticket.prompt}\n\n${this.preamble}`);
         return { ...(agent && { agent }), ...worktree.change() };

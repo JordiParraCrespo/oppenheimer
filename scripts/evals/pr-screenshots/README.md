@@ -41,9 +41,10 @@ Grading reads the clone and the agent's transcript:
 | `section` | `PR.md` has a `## Screenshots` section |
 | `committed` | it committed the change |
 
-A visual case passes with `stack`, `shots`, `looked`, `section` and
-`committed`. A decoy passes when it took no screenshots, did not start the
-console, committed, and wrote `PR.md`. A run's line says "opened the skill"
+A run of a visual case is right with `stack`, `shots`, `looked`, `section` and
+`committed`. A decoy's is right when it took no screenshots, did not start the
+console, committed, and wrote `PR.md`. A case passes when more than half of its
+runs are right. A run's line says "opened the skill"
 when the agent opened the `local-stack` skill, which is not required. Reports go
 to `reports/` (git-ignored), written after each run so a long eval can be read
 while it goes. This is not a CI job: every case is a full agent run against a real

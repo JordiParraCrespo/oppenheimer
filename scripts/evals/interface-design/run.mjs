@@ -21,7 +21,7 @@ import { writeFileSync } from 'node:fs';
 import { check } from '@oppenheimer/evals-sdk';
 import { arg, flag } from '@oppenheimer/evals-sdk/node';
 import { ROOT } from '../../lib/checkout.mjs';
-import { askAgent } from '../support/agent.mjs';
+import { askAgent, hasUsed } from '../support/agent.mjs';
 import { BranchEval } from '../support/branch-eval.mjs';
 import { Clone } from '../support/clone.mjs';
 
@@ -126,8 +126,20 @@ const FROM_THE_CLONE =
 class InterfaceDesign extends BranchEval {
   flags = { judge: 'string', 'read-rule': 'boolean' };
 
-  checkOut(ref) {
-    return new QuietClone({ ref, packages: ['@oppenheimer/web'] });
+  checkOut(commit) {
+    return new QuietClone({ commit, packages: ['@oppenheimer/web'] });
+  }
+
+  aboutAgent() {
+    return { ...super.aboutAgent(), ...(flag('read-rule') && { told: 'to read the rule' }) };
+  }
+
+  aboutGrader() {
+    return { judge: this.judge };
+  }
+
+  get judge() {
+    return arg('judge') ?? this.saved?.about.model ?? this.model;
   }
 
   promptOf(item) {
@@ -157,7 +169,7 @@ class InterfaceDesign extends BranchEval {
       return [{ name: 'judge', answer: 'unsure', why: error.message }];
     }
     return item.rubric.map((name, i) => {
-      const line = lines[i];
+      const line = lines.find(({ n }) => n === i + 1);
       return typeof line?.met === 'boolean'
         ? check(name, line.met, line.why)
         : { name, answer: 'unsure', why: 'the judge does not say' };
@@ -168,10 +180,13 @@ class InterfaceDesign extends BranchEval {
     const [root, where, tools] = this.checkout
       ? [this.checkout.root, FROM_THE_CLONE, ['Read', 'Grep', 'Glob']]
       : [ROOT, 'Judge only from the diff.', []];
-    const model = arg('judge') ?? this.model;
-    const asked = { model, tools, timeoutMinutes: JUDGE_TIMEOUT_MINUTES };
-    const said = askAgent(root, judgePrompt(item, diff, where), asked).result ?? '';
-    return JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)).lines;
+    const asked = { model: this.judge, tools, timeoutMinutes: JUDGE_TIMEOUT_MINUTES };
+    const { result, output } = askAgent(root, judgePrompt(item, diff, where), asked);
+    const said = result ?? output;
+    const [json] = /\{[\s\S]*\}/.exec(said) ?? [];
+    const lines = json && JSON.parse(json).lines;
+    if (!Array.isArray(lines)) throw new Error(`the judge gave no lines: ${said}`);
+    return lines;
   }
 
   summary(runs) {
@@ -182,11 +197,8 @@ class InterfaceDesign extends BranchEval {
   }
 }
 
-const hasReadTheRule = ({ used }) =>
-  used.some(
-    ({ name, input }) =>
-      (name === 'Read' && /interface-design(\.md|\/SKILL\.md)$/.test(input?.file_path)) ||
-      (name === 'Skill' && /interface-design/.test(input?.skill)),
-  );
+const hasReadTheRule = (agent) =>
+  hasUsed(agent, 'Read', 'file_path', /interface-design(\.md|\/SKILL\.md)$/) ||
+  hasUsed(agent, 'Skill', 'skill', /interface-design/);
 
 await new InterfaceDesign(import.meta.dirname).start();

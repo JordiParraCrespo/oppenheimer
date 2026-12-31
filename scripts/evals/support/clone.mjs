@@ -10,10 +10,11 @@ const LEFT_BY_A_BUILD = ['node_modules', 'dist', '.turbo', '*.tsbuildinfo'];
  * is where its branch starts, and a push goes nowhere.
  */
 export class Clone extends EvalCheckout {
-  create(ref) {
+  create(commit) {
     const ours = new Checkout(ROOT);
-    const commit = ours.git('rev-parse', ref).trim();
     ours.git('clone', '--quiet', '--shared', '--no-checkout', ROOT, this.root);
+    // Of a shallow checkout like ours in the cloud, a clone has only what a branch of its own reaches.
+    this.git('fetch', '--quiet', ROOT, commit);
     this.git('remote', 'set-url', 'origin', 'file:///nonexistent/eval-origin');
     this.git('checkout', '--quiet', '-B', BRANCH, commit);
     this.prepare();

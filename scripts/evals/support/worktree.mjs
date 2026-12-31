@@ -5,8 +5,8 @@ import { run } from './run.mjs';
 
 /** For an agent that changes files and commits nothing. */
 export class Worktree extends EvalCheckout {
-  create(ref) {
-    new Checkout(ROOT).git('worktree', 'add', '--quiet', '--detach', this.root, ref);
+  create(commit) {
+    new Checkout(ROOT).git('worktree', 'add', '--quiet', '--detach', this.root, commit);
     hideEvals(this.root);
   }
 

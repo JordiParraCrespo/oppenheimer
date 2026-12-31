@@ -122,7 +122,7 @@ test('a worktree that cannot be installed is tried once, and shows nothing', (t)
 
 test('--ref says where a run starts, and --keep leaves the worktree', (t) => {
   const { root, run } = toy(t);
-  assert.match(run('--reference', '--ref', 'nowhere').stdout, /nowhere/);
+  assert.match(run('--reference', '--ref', 'nowhere').stderr, /nowhere/);
   const { worktrees } = run('--reference', '--case', 'two', '--keep');
   assert.equal(worktrees.length, 1);
   const [kept] = worktrees[0].split(' ');

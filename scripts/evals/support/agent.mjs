@@ -32,7 +32,8 @@ const OUR_SESSION = Object.fromEntries(
 function eventsIn(stdout) {
   return stdout.split('\n').flatMap((line) => {
     try {
-      return [JSON.parse(line)];
+      const event = JSON.parse(line);
+      return event?.type ? [event] : [];
     } catch {
       return [];
     }
@@ -48,8 +49,13 @@ function toolsUsed(events) {
     .map(({ name, input }) => ({ name, input }));
 }
 
+/** Whether the agent gave `tool` a `field` like `pattern`. */
+export const hasUsed = ({ used }, tool, field, pattern) =>
+  used.some(({ name, input }) => name === tool && pattern.test(input?.[field] ?? ''));
+
 /**
- * Has Claude Code work in the checkout at `dir`, and says what it cost. One that ran out of time is
+ * Has Claude Code work in the checkout at `dir`, and says what it cost and which tools it
+ * used. One that ran out of time is
  * graded as far as it came. One that never worked throws: what it left says nothing of the model.
  */
 export function askAgent(dir, prompt, { model, tools, timeoutMinutes }) {
@@ -64,7 +70,7 @@ export function askAgent(dir, prompt, { model, tools, timeoutMinutes }) {
   );
   const seconds = Math.round((performance.now() - started) / 1000);
   const events = eventsIn(stdout);
-  const answer = events.findLast((event) => event?.type === 'result');
+  const answer = events.findLast((event) => event.type === 'result');
   const used = toolsUsed(events);
   if (!answer && seconds >= timeoutMinutes * 60) return { ok, seconds, used, output: tail };
   if (!answer || (answer.is_error && !answer.total_cost_usd))
