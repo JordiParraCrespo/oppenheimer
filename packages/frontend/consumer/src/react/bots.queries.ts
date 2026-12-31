@@ -257,6 +257,17 @@ export function useSuspenseBotAndHosts(id: string) {
   return { bot: bot.data, hosts: hosts.data, error: bot.error ?? hosts.error };
 }
 
+/**
+ * Both documents. With the connection down the read fails rather than waits:
+ * a Reload that only waited would count as done, and what was typed be given up
+ * for a file nobody has read.
+ */
+const documentsQuery = (app: ReturnType<typeof useConsumerApp>, id: string) => ({
+  queryKey: botsKeys.documentList(id),
+  queryFn: () => app.bots.findDocuments(id),
+  networkMode: 'always' as const,
+});
+
 /** Both documents, soul first, for a reader that draws nothing while they load. */
 export function useBotDocuments<TData = BotDocumentEntity[]>(
   id: string,
@@ -264,8 +275,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 ) {
   const app = useConsumerApp();
   return useQuery<BotDocumentEntity[], Error, TData>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
     ...options,
   });
 }
@@ -274,8 +284,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 export function useSuspenseBotDocuments(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotDocumentEntity[], Error>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
   });
 }
 
@@ -319,7 +328,7 @@ export function useSuspenseBotDocumentsAndMemory(id: string) {
   const app = useConsumerApp();
   const [documents, memory] = useSuspenseQueries({
     queries: [
-      { queryKey: botsKeys.documentList(id), queryFn: () => app.bots.findDocuments(id) },
+      documentsQuery(app, id),
       { queryKey: botsKeys.memoryList(id), queryFn: () => app.bots.findMemory(id) },
     ],
   });

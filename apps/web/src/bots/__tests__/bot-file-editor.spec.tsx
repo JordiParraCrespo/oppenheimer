@@ -9,7 +9,7 @@ import {
   BOT_DOCUMENT_NAMES,
   type BotDocumentName,
 } from '@oppenheimer/shared/schemas/bot';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +47,7 @@ const revisionOf = (content: string, revision: number) =>
 
 let documents: BotDocumentEntity[];
 let readFails: boolean;
+let revertFails: boolean;
 let saveDocument: (content: string, baseRevision: number) => Promise<BotDocumentEntity>;
 const saved = vi.fn();
 const reverted = vi.fn();
@@ -74,6 +75,7 @@ const bots = {
     PAGES[cursor ? 1 : 0],
   revert: async (id: string, name: BotDocumentName, revision: number) => {
     reverted(id, name, revision);
+    if (revertFails) throw Object.assign(new Error('down'), { status: 500 });
     documents = [soul('You are new.', 4), rules];
     return documents[0];
   },
@@ -140,6 +142,7 @@ beforeEach(() => {
     for (const file of BOT_DOCUMENT_NAMES) fileDrafts.write(fileDraftId(id, file), '');
   documents = [soul('You are Juno.', 3), rules];
   readFails = false;
+  revertFails = false;
   saveDocument = async (content, base) => {
     documents = [soul(content, base + 1), rules];
     return documents[0] as BotDocumentEntity;
@@ -149,6 +152,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   queryClient.clear();
   saved.mockClear();
   reverted.mockClear();
@@ -281,6 +285,43 @@ describe('BotFileEditor', () => {
   });
 
   // What breaks this: the text just taken back returns as the answer lands.
+  // What breaks this: a read that only waits for the connection taken for one that came.
+  it('keeps what was typed when the connection is down as the file is read again', async () => {
+    saveDocument = async () => {
+      readFails = true;
+      onlineManager.setOnline(false);
+      throw Object.assign(new Error('conflict'), {
+        code: 'BOTS_006',
+        status: 409,
+        problem: { revision: 5 },
+      });
+    };
+    await open();
+    type(' Hi.');
+    press(SAVE);
+    await screen.findByRole('alert');
+    press('bots.settings.instructions.reload');
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .some((query) => query.state.error),
+      ).toBe(true),
+    );
+    expect(editor().state.sliceDoc()).toBe('You are Juno. Hi.');
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+  });
+
+  it('says that a revert failed, and stays on the revision', async () => {
+    revertFails = true;
+    await open();
+    await pick(/file\.revision/);
+    await screen.findByText('bots.chat.file.revert');
+    press('bots.chat.file.revert');
+    expect((await screen.findByRole('alert')).textContent).toContain('revertFailed');
+  });
+
   it('keeps an undo made while the save was on its way', async () => {
     const answer = holdTheSave();
     await open();

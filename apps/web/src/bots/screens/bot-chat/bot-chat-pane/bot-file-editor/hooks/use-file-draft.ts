@@ -33,8 +33,8 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   const sending = useRef(false);
   /**
    * The drafts given up, which undo brings back, each over the revision it was
-   * typed on, or the one a save from here made of that. Empty again when the
-   * editor opens afresh.
+   * typed on, or the one a save from here made of that. Empty again when a text
+   * that was not typed here opens the editor afresh.
    */
   const [givenUp, setGivenUp] = useState<readonly FileDraft[]>([]);
   const reload = useReloadBotDocuments();

@@ -47,6 +47,28 @@ function run(marked: string, command: StateCommand): string {
   return `${text.slice(0, main.from)}⟦${text.slice(main.from, main.to)}⟧${text.slice(main.to)}`;
 }
 
+function answer(marked: string, command: StateCommand) {
+  const state = open(marked);
+  let changed = false;
+  const answered = command({
+    state,
+    dispatch: () => {
+      changed = true;
+    },
+  });
+  return { answered, changed };
+}
+
+/** The key does nothing at all, neither here nor by the editor's own command. */
+const leftAlone = (marked: string, command: StateCommand): boolean => {
+  const { answered, changed } = answer(marked, command);
+  return answered && !changed;
+};
+
+/** The key is the editor's own to answer. */
+const leftToTheEditor = (marked: string, command: StateCommand): boolean =>
+  !answer(marked, command).answered;
+
 /** What a person sees of the file: its text without what is hidden. */
 function seen(doc: string): string {
   const state = stateOf(doc);
@@ -140,6 +162,13 @@ describe('Backspace over what is hidden', () => {
 
   it('joins two paragraphs in one press', () => {
     expect(run('one\n\n|two', deleteBackward)).toBe('one|two');
+    expect(run('one\n\n\n|two', deleteBackward)).toBe('one\n\n|two');
+    expect(run('\n|two', deleteBackward)).toBe('\n|two');
+    expect(leftToTheEditor('one\n\ntw|o', deleteBackward)).toBe(true);
+  });
+
+  it('takes a bullet off where it stands, in from the margin too', () => {
+    expect(run('- one\n  - |two', deleteBackward)).toBe('- one\n\n|two');
   });
 
   // The regression: half of `**` deleted leaves stars in the text and the word no longer bold.
@@ -151,7 +180,7 @@ describe('Backspace over what is hidden', () => {
   });
 });
 
-// What breaks this: words joined to a block's last line, which makes them code and all under them.
+// What breaks this: words joined to a block, which makes them part of it, and under a fence all that follows too.
 describe('beside a block drawn as typed', () => {
   const fence = '```\na\n```';
   const table = '| a |\n| - |\n| b |';
@@ -166,11 +195,27 @@ describe('beside a block drawn as typed', () => {
   });
 
   it.each([fence, table, indented])('leaves the words under it on Delete: %j', (block) => {
-    const state = open(`${block}|\n\ntwo`);
-    let changed = false;
-    // Answered here, or the editor's own Delete would take the empty line.
-    expect(deleteForward({ state, dispatch: () => (changed = true) })).toBe(true);
-    expect(changed).toBe(false);
+    expect(leftAlone(`${block}|\n\ntwo`, deleteForward)).toBe(true);
+  });
+
+  it.each([fence, '  ```\n  a\n  ```', '    code'])(
+    'is not brought up into the words above on Delete: %j',
+    (block) => {
+      expect(leftAlone(`one|\n\n${block}`, deleteForward)).toBe(true);
+    },
+  );
+
+  it('keeps the one empty line between a table and the words under it', () => {
+    expect(run(`${table}\n|\ntwo`, deleteBackward)).toBe(`${table}|\n\ntwo`);
+    expect(leftAlone(`${table}\n|\ntwo`, deleteForward)).toBe(true);
+    expect(run(`${table}\n\n\n|two`, deleteBackward)).toBe(`${table}\n\n|two`);
+  });
+
+  it('leaves the keys to the editor inside a block, and where nothing is beside it', () => {
+    expect(leftToTheEditor('```\na\n``|`\n\ntwo', deleteForward)).toBe(true);
+    expect(leftToTheEditor('```\na|\nb\n```', deleteForward)).toBe(true);
+    expect(leftToTheEditor(`${fence}|`, deleteForward)).toBe(true);
+    expect(leftToTheEditor(`${fence}\n\nt|wo`, deleteBackward)).toBe(true);
   });
 });
 
@@ -181,6 +226,8 @@ describe('Delete over what is hidden', () => {
     expect(run('one|\n\n## two', deleteForward)).toBe('one|two');
     expect(run('one|\n\n## T\ntext', deleteForward)).toBe('one|T\n\ntext');
     expect(run('one|\n\n1. a\n2. b', deleteForward)).toBe('one|a\n\n2. b');
+    expect(run('one|\n\ntwo\nthree', deleteForward)).toBe('one|two\nthree');
+    expect(run('one|\n', deleteForward)).toBe('one|');
   });
 
   it('deletes a letter of a bold word, never half of its signs', () => {
@@ -263,9 +310,28 @@ describe('the text styles', () => {
     expect(run('⟦## T\ntext⟧', setBlock('text'))).toBe('⟦T\n\ntext⟧');
   });
 
+  it('keeps an item where it stands as its style changes, and what was under a heading out of it', () => {
+    expect(run('1. one\n   1. t|wo', setBlock('bullets'))).toBe('1. one\n   - t|wo');
+    expect(run('- one\n  - t|wo', setBlock('numbers'))).toBe('- one\n  1. t|wo');
+    expect(run('## T|\ntext', setBlock('bullets'))).toBe('- T|\n\ntext');
+    expect(run('⟦## T\ntext⟧', setBlock('bullets'))).toBe('⟦- T\n- text⟧');
+  });
+
+  it('never writes a sign into the code of an item', () => {
+    const code = '  ```\n  c\n  ```';
+    expect(run(`⟦- one\n${code}\n- two⟧`, setBlock('h2'))).toBe(`⟦## one\n${code}\n## two⟧`);
+  });
+
+  it('takes the bullet off an empty item picked with others', () => {
+    expect(run('⟦- a\n- \n- b⟧', setBlock('text'))).not.toContain('- ');
+  });
+
   it('adds nothing where what is under starts something new, or is already apart', () => {
     expect(run('1. o|ne\n\n2. x', setBlock('text'))).toBe('o|ne\n\n2. x');
     expect(run('- a|\n## T', setBlock('text'))).toBe('a|\n## T');
+  });
+
+  it('parts the words from signs under them that would make them a heading', () => {
     expect(run('- one\n- t|wo\n===', setBlock('text'))).toBe('- one\n\nt|wo\n\n===');
   });
 

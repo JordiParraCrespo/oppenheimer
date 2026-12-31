@@ -60,9 +60,11 @@ function lineUnder(state: EditorState, line: Line): Line | null {
 }
 
 /**
- * Whether a line right under a paragraph starts something new; any other would
- * be read with the paragraph's words. A bullet four spaces in is read with
- * them too, but an empty line would make it code.
+ * Whether a line is a heading or a bullet with words, which start something
+ * new right under a paragraph. Any other gets an empty line: most would be read
+ * with the paragraph's words, and a fence or a rule loses nothing by it. A
+ * bullet four spaces in is read with them too, but an empty line would make it
+ * code.
  */
 function startsAnew(line: Line): boolean {
   const { indent, sign } = openingOf(line);
@@ -110,7 +112,7 @@ function pickedLines(state: EditorState): Line[] {
 /** Makes the picked lines `style`, or plain text again where all of them already are. */
 export function setBlock(style: BlockStyle): StateCommand {
   return ({ state, dispatch }) => {
-    const lines = pickedLines(state).filter((line) => !inTypedBlock(state, line.from));
+    const lines = pickedLines(state).filter((line) => !typedLine(state, line));
     if (lines.length === 0) return false;
     const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
     const target = undo ? 'text' : style;
@@ -118,15 +120,20 @@ export function setBlock(style: BlockStyle): StateCommand {
     const picked = new Set(signed.map((line) => line.from));
     const changes = lines.flatMap((line, index) => {
       if (target === 'text')
-        // Between two picked lines the lower one brings the empty line.
+        // Between two picked lines the lower one brings the empty line, where it has a sign to lose.
         return withoutOpening(state, line).filter(
           ({ from, to }) => from === line.from || !picked.has(to + 1),
         );
       const { indent, sign } = openingOf(line);
+      // What is under a heading is apart from it; under an item it would be the item's.
+      const gap = sign.startsWith('#') && !HEADING_SIGN[target] ? gapUnder(state, line) : [];
       let insert = HEADING_SIGN[target] ?? '';
       if (target === 'bullets') insert = `${indent}- `;
       if (target === 'numbers') insert = `${indent}${index + 1}. `;
-      return [{ from: line.from, to: line.from + indent.length + sign.length, insert }];
+      return [
+        { from: line.from, to: line.from + indent.length + sign.length, insert },
+        ...gap.filter(({ to }) => !lines.some((other) => other.from === to + 1)),
+      ];
     });
     const set = state.changes(changes);
     // At the end of its words the caret stays there, above the empty line put under them.
@@ -290,9 +297,9 @@ function emptiedBy(state: EditorState, from: number, to: number) {
 /**
  * Backspace over what is hidden: at a line's start it takes the bullet or the
  * heading off, or joins the paragraph to the one above; under a block drawn as
- * typed it goes to that block's end, since words joined to it would be code,
- * and all under them; beside a bold word it deletes a letter, never half of the
- * signs that make it bold.
+ * typed it goes to that block's end, since words joined to it would become part
+ * of it, and under a code fence so would all that follows; beside a bold word it
+ * deletes a letter, never half of the signs that make it bold.
  */
 export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
@@ -304,11 +311,11 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     dispatch(clearOpening(state, line));
     return true;
   }
-  if (main.head === line.from && line.length > 0 && line.number > 1) {
+  if (main.head === line.from && line.number > 1) {
     const above = state.doc.line(line.number - 1);
-    const spaced = above.length === 0 && above.number > 1;
+    const spaced = line.length > 0 && above.length === 0 && above.number > 1;
     const target = spaced ? state.doc.line(above.number - 1) : above;
-    if (typedLine(state, target)) {
+    if (typedLine(state, target) && (line.length > 0 || wordsUnder(state, target) !== null)) {
       dispatch(
         state.update({ selection: EditorSelection.cursor(target.to), scrollIntoView: true }),
       );
@@ -317,7 +324,8 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     if (spaced) {
       dispatch(
         state.update({
-          changes: { from: target.to, to: line.from },
+          // Of two empty lines one goes: the words stay apart from what is above.
+          changes: { from: target.length > 0 ? target.to : above.from, to: line.from },
           scrollIntoView: true,
           userEvent: 'delete.backward',
         }),
@@ -358,7 +366,8 @@ function endsTypedBlock(state: EditorState, line: Line): boolean {
 
 /**
  * Delete over what is hidden: at a line's end it brings the next paragraph
- * up, without its bullet or heading, but never into a block drawn as typed;
+ * up, without its bullet or heading, but never into a block drawn as typed, nor
+ * a block into the words above it;
  * before a bold word it deletes a letter of it, never the signs alone.
  */
 export const deleteForward: StateCommand = ({ state, dispatch }) => {
@@ -380,9 +389,17 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   const { hidden } = state.field(formattedMarkdown);
   let at = main.head;
   for (const range of hidden) if (range.kind === 'inline' && range.from === at) at = range.to;
+  if (line.length === 0 && line.number > 1 && line.number < state.doc.lines) {
+    // The one empty line between a block and words, on either side.
+    const above = state.doc.line(line.number - 1);
+    const under = state.doc.line(line.number + 1);
+    const both = above.length > 0 && under.length > 0;
+    if (both && (typedLine(state, above) || typedLine(state, under))) return true;
+  }
   if (at === line.to && line.length > 0 && line.number < state.doc.lines) {
     const next = wordsUnder(state, line) ?? state.doc.line(line.number + 1);
-    if (typedLine(state, next)) return false;
+    // Answered, or the editor's own Delete would join them.
+    if (typedLine(state, next)) return true;
     // Without what opens it: a quote in a quote has two signs.
     let words = next.from;
     for (const range of hidden) if (range.kind === 'line' && range.from === words) words = range.to;
