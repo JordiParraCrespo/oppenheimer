@@ -187,7 +187,9 @@ describe('a stored word this build does not know', () => {
 
   it('reads as no contact for a turn', () => {
     const contactOf = (contact: string) =>
-      new BotTurnMapper().toDomain(stored(BotTurnOrmEntity, { ...TURN, contact })).contact;
+      new BotTurnMapper().toDomain(
+        stored(BotTurnOrmEntity, { ...TURN, origin: 'whatsapp', contact }),
+      ).contact;
     expect(contactOf('group')).toBe('group');
     expect(contactOf('pigeon')).toBeNull();
   });
@@ -195,7 +197,7 @@ describe('a stored word this build does not know', () => {
   it('reads as no last state for a subscription', () => {
     const lastStateOf = (lastState: string) =>
       new BotSubscriptionMapper().toDomain(
-        stored(BotSubscriptionOrmEntity, { ...SUBSCRIPTION, lastState }),
+        stored(BotSubscriptionOrmEntity, { ...SUBSCRIPTION, lastTurn: 1, lastState }),
       ).lastState;
     expect(lastStateOf('completed')).toBe('completed');
     expect(lastStateOf('levitating')).toBeNull();
