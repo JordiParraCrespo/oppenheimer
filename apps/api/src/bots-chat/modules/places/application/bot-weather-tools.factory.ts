@@ -5,6 +5,7 @@ import {
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
@@ -13,13 +14,13 @@ import {
   forecastForWindow,
   localIntervalOf,
   localTimeOf,
+  noForecastReason,
   noWarningsInWindow,
   WEATHER_WINDOW_MAX_MS,
-  type WeatherForecast,
+  type WeatherForecastAnswer,
   type WeatherValue,
   type WeatherWarning,
   type WeatherWarningsAnswer,
-  type WeatherWindow,
   warningsForWindow,
   weatherValueText,
   windowInstantOf,
@@ -36,6 +37,7 @@ import type {
   WeatherForecastPort,
   WeatherForecastRead,
   WeatherLocatorPort,
+  WeatherPlaceLookup,
 } from '../infrastructure/weather-forecast.port';
 import { WEATHER_FORECAST, WEATHER_LOCATOR, WORLD_WEATHER_FORECAST } from '../places.di-tokens';
 
@@ -104,48 +106,86 @@ export class BotWeatherToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           if (!context.budget.take('weather_forecast', WEATHER_CALLS_PER_TURN)) {
-            return promptText('weather/tools.refused-turn-has', {
-              callsPerTurn: String(WEATHER_CALLS_PER_TURN),
-            });
+            return notDone(
+              promptText('weather/tools.refused-turn-has', {
+                callsPerTurn: String(WEATHER_CALLS_PER_TURN),
+              }),
+              `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
+            );
           }
           const resolved = await this.resolve(input.location, signal);
-          if (typeof resolved === 'string') return resolved;
+          if (resolved.kind === 'failed') {
+            return notDone(
+              promptText('weather/tools.lookup-failed', {
+                location: input.location,
+                reason: resolved.reason,
+              }),
+              resolved.reason,
+            );
+          }
           if (resolved.kind === 'ambiguous') {
-            return promptText('weather/tools.place-ambiguous', {
-              location: input.location,
-              candidates: resolved.candidates.map(placeLabel).join('; '),
-            });
+            return notDone(
+              promptText('weather/tools.place-ambiguous', {
+                location: input.location,
+                candidates: resolved.candidates.map(placeLabel).join('; '),
+              }),
+              'More than one place has that name',
+            );
           }
           if (resolved.kind === 'unknown') {
-            return resolved.suggestions.length > 0
-              ? promptText('weather/tools.place-unknown-suggestions', {
-                  location: input.location,
-                  suggestions: resolved.suggestions.map(placeLabel).join('; '),
-                })
-              : promptText('weather/tools.place-unknown', { location: input.location });
+            const said =
+              resolved.suggestions.length > 0
+                ? promptText('weather/tools.place-unknown-suggestions', {
+                    location: input.location,
+                    suggestions: resolved.suggestions.map(placeLabel).join('; '),
+                  })
+                : promptText('weather/tools.place-unknown', { location: input.location });
+            return notDone(said, 'No such place');
           }
           const { place } = resolved;
           const start = windowInstantOf(input.start, place.timeZone);
           const end = windowInstantOf(input.end, place.timeZone);
-          if (!start) return promptText('weather/tools.refused-time', { value: input.start });
-          if (!end) return promptText('weather/tools.refused-time', { value: input.end });
-          if (end <= start) return promptText('weather/tools.refused-window-order');
+          if (!start)
+            return notDone(
+              promptText('weather/tools.refused-time', { value: input.start }),
+              `Not a time: ${input.start}`,
+            );
+          if (!end)
+            return notDone(
+              promptText('weather/tools.refused-time', { value: input.end }),
+              `Not a time: ${input.end}`,
+            );
+          if (end <= start)
+            return notDone(
+              promptText('weather/tools.refused-window-order'),
+              'The end is not after the start',
+            );
           if (
             Time.fromDate(end)
               .since(Time.fromDate(start))
               .compareTo(Duration.milliseconds(WEATHER_WINDOW_MAX_MS)) > 0
           ) {
-            return promptText('weather/tools.refused-window-wide', { windowMaxHours });
+            return notDone(
+              promptText('weather/tools.refused-window-wide', { windowMaxHours }),
+              `Longer than ${windowMaxHours} hours`,
+            );
           }
           const now = this.clock.now().toDate();
           if (end <= now) {
-            return promptText('weather/tools.refused-window-past', {
-              end: localTimeOf(end, place.timeZone),
-            });
+            return notDone(
+              promptText('weather/tools.refused-window-past', {
+                end: localTimeOf(end, place.timeZone),
+              }),
+              'That time has passed',
+            );
           }
           const window = { start, end };
           const [forecast, warnings] = await this.read(place, signal);
-          return [
+          const answer =
+            forecast.kind === 'failed'
+              ? forecast
+              : forecastForWindow(forecast.forecast, window, now);
+          const content = [
             promptText('weather/tools.header', {
               provider: promptText(
                 place.source === 'aemet'
@@ -156,12 +196,12 @@ export class BotWeatherToolsFactory implements BotToolArea {
               timeZone: place.timeZone,
               window: localIntervalOf(start, end, place.timeZone),
             }),
-            ...(forecast.kind === 'failed'
-              ? [promptText('weather/tools.forecast-failed', { reason: forecast.reason })]
-              : forecastLines(forecast.forecast, window, place.timeZone, now)),
+            ...forecastLines(answer, place.timeZone),
             '',
             ...warningLines(warningsForWindow(warnings, window), place),
           ].join('\n');
+          const missing = noForecastReason(answer);
+          return missing ? notDone(content, missing) : content;
         },
       }),
     ];
@@ -171,12 +211,12 @@ export class BotWeatherToolsFactory implements BotToolArea {
    * The place a name means (`choosePlace`): the Spanish catalogue, and a
    * worldwide lookup unless the name is qualified or an INE code that Spain
    * answers alone. A failed lookup leaves a Spanish municipality to AEMET;
-   * for any other name it is the answer, in words.
+   * for any other name it is the answer.
    */
   private async resolve(
     location: string,
     signal: AbortSignal,
-  ): Promise<PlaceResolution<AnyWeatherPlace> | string> {
+  ): Promise<PlaceResolution<AnyWeatherPlace> | Extract<WeatherPlaceLookup, { kind: 'failed' }>> {
     const spanish = resolveWeatherPlace(location);
     const spainAlone =
       spanish.kind !== 'unknown' && (/[,(]/.test(location) || /^\s*\d{5}\s*$/.test(location));
@@ -184,7 +224,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
     const lookup = await this.locator.locate(location, signal);
     if (lookup.kind === 'failed') {
       if (spanish.kind === 'place') return spanish;
-      return promptText('weather/tools.lookup-failed', { location, reason: lookup.reason });
+      return lookup;
     }
     return choosePlace(location, spanish, lookup.places);
   }
@@ -199,13 +239,10 @@ export class BotWeatherToolsFactory implements BotToolArea {
   }
 }
 
-function forecastLines(
-  forecast: WeatherForecast,
-  window: WeatherWindow,
-  timeZone: string,
-  now: Date,
-): string[] {
-  const answer = forecastForWindow(forecast, window, now);
+function forecastLines(answer: WeatherForecastAnswer, timeZone: string): string[] {
+  if (answer.kind === 'failed') {
+    return [promptText('weather/tools.forecast-failed', { reason: answer.reason })];
+  }
   const local = (at: Date) => localTimeOf(at, timeZone);
   const interval = (item: { start: Date; end: Date }) =>
     localIntervalOf(item.start, item.end, timeZone);
@@ -226,7 +263,7 @@ function forecastLines(
   }
   const trace = promptText('weather/tools.trace');
   const temperature = (value: WeatherValue) => weatherValueText(value, '°C', trace);
-  const lines = [promptText('weather/tools.issued', { issuedAt: local(forecast.issuedAt) })];
+  const lines = [promptText('weather/tools.issued', { issuedAt: local(answer.issuedAt) })];
   if (answer.before) {
     lines.push(promptText('weather/tools.before-coverage', { interval: interval(answer.before) }));
   }

@@ -206,8 +206,10 @@ export class GooglePlacesGateway implements PlacesPort {
       );
     }
     if (errorBody !== null) {
-      if (status === 404 || (status === 400 && method === 'GET')) return null;
       const said = placesErrorMessageOf(errorBody);
+      // Google answers a malformed id with a 400, and a key it does not know too.
+      const malformedId = status === 400 && method === 'GET' && !/\bAPI key\b/i.test(said ?? '');
+      if (status === 404 || malformedId) return null;
       throw new PlacesUnavailableError(
         `Google Places answered ${status}${said ? `: ${said}` : ''}`,
       );

@@ -1,65 +1,53 @@
-import { DiffStat, ToolCallRow } from '@oppenheimer/design-system-web';
+import { DiffStat, TraceStep } from '@oppenheimer/design-system-web';
 import {
   type ChatToolCall,
-  commandPurposeOf,
   firstLine,
-  onlyNamesImages,
+  isWebSearch,
+  searchResults,
   shownImages,
 } from '@oppenheimer/frontend-consumer';
-import { ChatToolOutput } from '@oppenheimer/frontend-web';
+import { searchCountKey } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { groupKindOf } from '../../../lib/chat-view';
-import { ChatImages } from '../chat-images';
+import { doneWords } from '../../../lib/chat-call-words';
+import { ChatToolReturned } from './chat-tool-returned';
 import { ChatToolTarget } from './chat-tool-target';
+import { ChatToolTitle } from './chat-tool-title';
 import { chatToolIcon } from './lib/chat-icons';
 
 /**
- * One call the agent made: its glyph and verb (for a command, what the agent
+ * One call the agent made: its glyph and words (for a command, what the agent
  * said it was for, as its terminal shows it), what it acted on, and how it
- * ended — the lines an edit changed, or a failure in red with its first line
- * under the row, readable without opening it. A call that returned something
- * folds over its output on the terminal ground, a JSON answer as a tree, and
- * over the images it read, which are asked of the host once it is open.
+ * ended: the lines an edit changed, the pages a search found, or "failed" in
+ * red with why under it, readable without opening it. A call that returned
+ * something opens to it (`ChatToolReturned`).
  */
 export function ChatToolRow({ call }: { call: ChatToolCall }) {
   const { t } = useTranslation();
-  const kind = groupKindOf(call.kind);
   const Icon = chatToolIcon(call.kind);
-  // A command that said what it was for leads with those words; the
-  // command after them is there to check, not to read, so it goes quiet.
-  const purpose = commandPurposeOf(call);
-  const verb =
-    purpose ?? (kind === 'mcp' || kind === 'other' ? call.label : t(`sessions.chat.verb.${kind}`));
   const failed = call.status === 'failed';
-  const excerpt = failed ? firstLine(call.output) : null;
-  const changed = call.diff ? (
-    <DiffStat additions={call.diff.additions} deletions={call.diff.deletions} />
-  ) : undefined;
-  const images = shownImages(call.images);
-  // `[image]` alone stands for the images drawn under it.
-  const said = images.length > 0 && onlyNamesImages(call.output) ? null : call.output;
-  const output = !said ? undefined : (
-    <ChatToolOutput text={call.truncated ? `${said}\n… ${t('sessions.chat.truncated')}` : said} />
-  );
+  const pages = isWebSearch(call) ? searchResults(call.output ?? '') : [];
+  const returned = Boolean(call.output) || shownImages(call.images).length > 0;
+
+  function metaOf() {
+    if (failed) return undefined;
+    if (call.diff) {
+      return <DiffStat additions={call.diff.additions} deletions={call.diff.deletions} />;
+    }
+    return pages.length > 0
+      ? t(searchCountKey(call.truncated), { count: pages.length })
+      : undefined;
+  }
+
   return (
-    <ToolCallRow
+    <TraceStep
       icon={<Icon />}
-      verb={verb}
-      target={
-        purpose && call.target ? (
-          <span title={call.target} className="text-fg-subtle">
-            {call.target}
-          </span>
-        ) : (
-          <ChatToolTarget call={call} />
-        )
-      }
-      meta={failed ? t('sessions.chat.failedCall') : changed}
-      tone={failed ? 'danger' : 'default'}
-      error={excerpt}
-      output={output}
+      title={<ChatToolTitle call={call} words={doneWords(call, t)} />}
+      target={<ChatToolTarget call={call} />}
+      failed={failed ? t('common.chat.tools.failed') : undefined}
+      error={failed ? firstLine(call.output) : undefined}
+      meta={metaOf()}
     >
-      {images.length > 0 ? <ChatImages images={images} source={call.target} /> : null}
-    </ToolCallRow>
+      {returned ? <ChatToolReturned call={call} pages={pages} /> : null}
+    </TraceStep>
   );
 }

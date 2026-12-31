@@ -17,7 +17,6 @@
   "apps/web/src/hosts/dialogs/host-preferences-dialog/host-preferences.tsx": 2,
   "apps/web/src/sessions/screens/new-session/new-session-form/new-session-name.tsx": 1,
   "apps/web/src/sessions/session-chat/session-chat-turn/chat-command-output.tsx": 1,
-  "apps/web/src/sessions/session-chat/session-chat-turn/chat-subagents/chat-subagent-row.tsx": 1,
   "apps/web/src/sessions/share-session/share-invite.tsx": 1,
   "apps/web/src/sessions/share-session/share-session-panel.tsx": 3,
   "apps/web/src/sessions/share-session/share-session-skeleton.tsx": 1,

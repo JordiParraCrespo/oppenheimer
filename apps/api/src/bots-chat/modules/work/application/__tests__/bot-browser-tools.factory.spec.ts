@@ -7,6 +7,10 @@ import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { browserCommandIdOf } from '../hosts/bot-browser.policy';
 import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
@@ -242,6 +246,15 @@ describe('use_browser', () => {
       expect(content).toContain('can still open and read pages');
     },
   );
+
+  it.each([
+    ['BROWSER_001', /^studio refused: (?!raw)/],
+    ['BROWSER_004', /^It may have been done, but studio failed: raw$/],
+  ])('says for the chat what %s came to', async (code, reason) => {
+    const { call } = setup({}, { kind: 'failed', code, detail: 'raw' });
+    const { data } = await call({ action: 'open', url: 'https://shop.example' });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(reason);
+  });
 });
 
 describe('submit_in_browser', () => {
@@ -313,6 +326,7 @@ describe('submit_in_browser', () => {
     expect(result.content).toContain(
       'Submitted once on studio: the page now shows "Order confirmed"',
     );
+    expect(result.outcome ?? null).toBeNull();
   });
 
   // Success is said only with its evidence. A press with no confirmation, a
@@ -325,11 +339,23 @@ describe('submit_in_browser', () => {
         kind: 'page',
         page: { url: 'https://shop.example/checkout', title: 'Checkout', submitted: 'unconfirmed' },
       },
+      'Pressed, but the page did not confirm it; it may have gone through',
     ],
-    ['a timeout', { kind: 'timed_out' }],
-    ['a failed browser', { kind: 'failed', code: 'BROWSER_004', detail: 'the page crashed' }],
-  ])('reports %s as unconfirmed, never as done, and not to retry', async (_case, outcome) => {
-    const { content } = await approved(outcome).run();
+    [
+      'a page that does not say',
+      { kind: 'page', page: { url: 'https://shop.example/checkout', title: 'Checkout' } },
+      'Pressed, but the page did not confirm it; it may have gone through',
+    ],
+    ['a timeout', { kind: 'timed_out' }, 'studio did not answer in time; it may have done it'],
+    [
+      'a failed browser',
+      { kind: 'failed', code: 'BROWSER_004', detail: 'the page crashed' },
+      'It may have been done, but studio failed: the page crashed',
+    ],
+  ])('reports %s as unconfirmed, never as done, and not to retry', async (_, answer, reason) => {
+    const result = await approved(answer).run();
+    const { content } = result;
+    expect(result.outcome).toEqual({ kind: 'failed', reason });
     expect(content).toContain('unknown');
     expect(content).toContain('Do not submit again');
     expect(content).not.toContain('Submitted once');
@@ -338,12 +364,18 @@ describe('submit_in_browser', () => {
   // A page that changed after the approval places nothing: the bot is told
   // so, and that a new approval is needed.
   it('reports a changed page as nothing submitted', async () => {
-    const { content } = await approved({
+    const { content, outcome } = await approved({
       kind: 'failed',
       code: 'BROWSER_007',
       detail: 'the page no longer shows "Total: 49.00 EUR"; nothing was submitted',
     }).run();
     expect(content).toContain('Nothing was submitted on studio (BROWSER_007');
+    expect(outcome?.reason).toMatch(/^studio refused: /);
     expect(content).toContain('Read the page again');
+  });
+
+  it('names the switch to turn on when the host has its browser off', async () => {
+    const { fix } = await approved({ kind: 'failed', code: 'BROWSER_001' }).run();
+    expect(fix?.input).toMatchObject({ browser: 'on' });
   });
 });

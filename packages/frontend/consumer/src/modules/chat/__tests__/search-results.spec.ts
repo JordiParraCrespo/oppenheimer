@@ -48,6 +48,20 @@ describe('claudeWebSearchResults', () => {
     ]);
   });
 
+  // What breaks this: "8 results" over a search that found eleven in two batches.
+  it('counts every batch of links, and none when one of them is cut', () => {
+    const batch = (from: number, count: number) =>
+      `Links: ${JSON.stringify(
+        Array.from({ length: count }, (_, i) => ({
+          title: `Page ${from + i}`,
+          url: `https://acme.dev/${from + i}`,
+        })),
+      )}`;
+    const whole = `${batch(0, 9)}\nIn short\n${batch(9, 2)}`;
+    expect(claudeWebSearchResults(whole)).toHaveLength(11);
+    expect(claudeWebSearchResults(whole.slice(0, -5))).toBeNull();
+  });
+
   it('answers nothing for a line that does not validate', () => {
     const script = `Links: ${JSON.stringify([{ title: 'x', url: 'javascript:alert(1)' }])}`;
     expect(claudeWebSearchResults(script)).toBeNull();

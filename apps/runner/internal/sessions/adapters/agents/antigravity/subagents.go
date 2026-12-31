@@ -15,7 +15,7 @@ import (
 // to its parent in `conversation_summaries.db` (`parent_conversation_id`,
 // `spawner_conversation_id`, `agent_name`, `status`, `killed`). The parent's
 // `invoke_subagent` result names the child's `conversationId`, which the
-// console matches to attach the subagent card to that call. Read off agy
+// console matches to attach the subagent's line to that call. Read off agy
 // 1.6.5's live sessions.
 
 const (

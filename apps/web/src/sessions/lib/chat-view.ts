@@ -1,12 +1,9 @@
 import {
-  type ChatToolCall,
-  type ChatToolKind,
   type ChatTurn,
   type SessionChat,
   type SessionFirstTask,
   workedMs,
 } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import type { FileHandOff } from './file-hand-off';
 import type { UnsentFiles } from './unsent-files';
@@ -80,42 +77,6 @@ export interface ChatAttach {
   sessionId: string;
   files: FileHandOff;
   unsent: UnsentFiles;
-}
-
-/** A tool's kind as the chat names it: a plan or a task list is never in a group. */
-export type GroupKind = Exclude<ChatToolKind, 'todo' | 'plan'>;
-
-export function groupKindOf(kind: ChatToolKind): GroupKind {
-  return kind === 'todo' || kind === 'plan' ? 'other' : kind;
-}
-
-/** The order a summary names the kinds in: what was looked at, then what was changed, then the rest. */
-const SUMMARY_ORDER: GroupKind[] = [
-  'read',
-  'search',
-  'web',
-  'edit',
-  'write',
-  'command',
-  'agent',
-  'mcp',
-  'question',
-  'other',
-];
-
-/** "Read 3 files, searched 2 patterns, ran 2 commands"; the failures are the group's `failed`. */
-export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
-  const counts = new Map<GroupKind, number>();
-  for (const call of calls) {
-    const kind = groupKindOf(call.kind);
-    counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  }
-  const parts = SUMMARY_ORDER.flatMap((kind) => {
-    const count = counts.get(kind);
-    return count ? [t(`sessions.chat.summary.${kind}`, { count })] : [];
-  });
-  const sentence = parts.join(', ');
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
 /** A span of the chat's work as its header says it, live or settled: "48s", "1m 13s". */

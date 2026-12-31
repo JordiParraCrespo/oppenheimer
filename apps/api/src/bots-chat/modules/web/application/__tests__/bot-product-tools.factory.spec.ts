@@ -4,6 +4,11 @@ import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
+import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
   ENDED_PAGE,
@@ -90,7 +95,7 @@ function setup(clock: Clock = CALL_CLOCK) {
   const [lookup] = new BotProductToolsFactory(web, clock).definitions();
   const run = async (input: Record<string, unknown>, turn = context()) =>
     (await lookup.bind(turn).run(input, { signal: new AbortController().signal })).content;
-  return { web, run };
+  return { web, run, lookup };
 }
 
 const WHITE = { model: 'Roborock Saros 10R', variant: { color: 'white' }, country: 'ES' };
@@ -412,4 +417,71 @@ describe('BotProductToolsFactory', () => {
       "Samsung Galaxy S24: a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
     );
   });
+
+  // What breaks this: a lookup that read no page drawn in the chat as one that looked.
+  it.each([
+    ['FR', ['https://tienda.example/saros-10r'], 'Prices in FR are not covered'],
+    ['ES', ['https://gone.example/a'], 'The address answered 404.'],
+    [
+      'ES',
+      ['https://gone.example/a', 'https://gone.example/b'],
+      'None of the 2 pages was read: The address answered 404.',
+    ],
+    ['ES', ['https://blog.example/ofertas'], undefined],
+    ['ES', ['https://gone.example/a', 'https://tienda.example/saros-10r'], undefined],
+  ])('says for the chat what a lookup in %s of %j came to', async (country, urls, reason) => {
+    const { lookup } = setup();
+    const { data } = await lookup
+      .bind(context())
+      .run({ ...WHITE, country, urls }, { signal: new AbortController().signal });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+  });
+
+  it('names the page that answered with an error, for the bot and for the chat', async () => {
+    const { web, lookup } = setup();
+    const url = 'https://tienda.example/saros-10r';
+    const read = await web.fetch(url, new AbortController().signal);
+    if (read.kind !== 'page') throw new Error('the page is served');
+    web.fetch.mockResolvedValueOnce({ kind: 'page', page: { ...read.page, status: 503 } });
+    const { content, data } = await lookup
+      .bind(context())
+      .run({ ...WHITE, urls: [url] }, { signal: new AbortController().signal });
+    expect(content).toContain(`- ${url}: the page answered 503.`);
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('The page answered 503.');
+  });
+
+  it('gives the bot what to do about a page it cannot read, and the person only why', async () => {
+    const { web, lookup } = setup();
+    const reason = promptText('web/tools.page-reason', { contentType: 'application/pdf' });
+    web.fetch.mockResolvedValueOnce({ kind: 'refused', reason });
+    const { content, data } = await lookup
+      .bind(context())
+      .run(
+        { ...WHITE, urls: ['https://a.example/x.pdf'] },
+        { signal: new AbortController().signal },
+      );
+    expect(content).toContain(`https://a.example/x.pdf: refused: ${reason}`);
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Not a text page (application/pdf); it was not read.',
+    );
+  });
+
+  // What breaks this: the words the bot is given ("Tell the person…") shown to
+  // the person, or one page's reason given for pages that failed for another.
+  it.each([
+    [0, ['https://gone.example/a'], `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`],
+    [1, ['https://gone.example/a', 'https://gone.example/b'], 'None of the 2 pages was read'],
+  ])(
+    'says for the chat what stopped a lookup with %i pages left to open',
+    async (left, urls, reason) => {
+      const { lookup } = setup();
+      const budget = new BotTurnBudget();
+      for (let i = left; i < WEB_FETCHES_PER_TURN; i++)
+        budget.take('web_fetch', WEB_FETCHES_PER_TURN);
+      const { data } = await lookup
+        .bind(context(budget))
+        .run({ ...WHITE, urls }, { signal: new AbortController().signal });
+      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    },
+  );
 });

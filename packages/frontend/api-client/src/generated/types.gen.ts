@@ -5717,6 +5717,10 @@ export type BotToolStepResponseDto = {
      * The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.
      */
     rateLimit: BotToolStepRateLimitResponseDto | null;
+    /**
+     * What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say.
+     */
+    outcome: BotToolStepOutcomeResponseDto | null;
 };
 
 export type BotSubagentRunResponseDto = {
@@ -5758,6 +5762,17 @@ export type BotToolStepRateLimitResponseDto = {
      * When it may be called again.
      */
     resetAt: string;
+};
+
+export type BotToolStepOutcomeResponseDto = {
+    /**
+     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).
+     */
+    kind: 'asked' | 'failed';
+    /**
+     * Why it failed, on one line ("Exit code 1"); null when it was asked for.
+     */
+    reason: string | null;
 };
 
 export type BotApprovalEventResponseDto = {

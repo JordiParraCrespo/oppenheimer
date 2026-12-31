@@ -144,7 +144,7 @@ test('an OpenCode session reads as the chat, live, answers its permission, takes
   await expect(page.getByText('had no initial value.')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('2 files changed')).toBeVisible();
   await page.getByRole('button', { name: /Worked for/ }).click();
-  await page.getByRole('button', { name: 'Edited 1 file, wrote 1 file, ran 1 command' }).click();
+  await page.getByRole('button', { name: 'Used 3 tools' }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
   await expect(page.getByText('apply_patch')).toHaveCount(0);
 

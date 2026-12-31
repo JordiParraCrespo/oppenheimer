@@ -1,43 +1,46 @@
-import { SubagentRow } from '@oppenheimer/design-system-web';
+import { TraceOutput, TraceStep } from '@oppenheimer/design-system-web';
+import { Bot } from '@oppenheimer/design-system-web/icons';
 import {
   blocksOf,
   type ChatBlock,
   type ChatToolCall,
   modelName,
   subagentActivityOf,
+  subagentAnswerOf,
+  subagentFailed,
   subagentOutcomeOf,
-  subagentSpanOf,
   subagentStateOf,
   subagentTurnOf,
 } from '@oppenheimer/frontend-consumer';
-import { formatTokens, useLocale } from '@oppenheimer/frontend-web';
+import { ChatToolOutput } from '@oppenheimer/frontend-web';
+import type { TFunction } from 'i18next';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ElapsedClock } from '../../../components/elapsed-clock';
-import { formatChatElapsed, groupKindOf } from '../../../lib/chat-view';
+import { liveWords, wordsNameTarget } from '../../../lib/chat-call-words';
+import { ChatSubagentFacts } from './chat-subagent-facts';
 
 /** How the row draws one block of the subagent's own work: the turn's own block. */
 export type SubagentBlock = ComponentType<{ block: ChatBlock; live: boolean; last: boolean }>;
 
 /**
  * One subagent a call started, on one line as the terminal lists them under
- * its prompt: how it stands, its kind, its task, what it is doing now while
- * it runs (or, with no work to open, how it ended), and its clock and the
- * tokens it holds. When the host sent its work, the line opens to it: the
- * model and the calls it made, then its steps, drawn as a turn's blocks are.
+ * its prompt: its task, how it failed in red with why under it, what it is
+ * doing now while it runs, its kind, then its clock and the tokens it holds,
+ * which a long task never pushes out. When the host sent its work, the line
+ * opens to it: the model and the calls it made, then its steps, drawn as a
+ * turn's blocks are; with none, to all it answered, or why it failed.
  */
 export function ChatSubagentRow({ call, Block }: { call: ChatToolCall; Block: SubagentBlock }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const subagent = call.subagent;
   const state = subagentStateOf(call);
   const running = state === 'running';
+  const failed = subagentFailed(call);
   const name = call.description ?? call.target ?? t('sessions.chat.subagents.untitled');
   const kind = subagent?.type ?? (call.target !== name ? call.target : null);
-  const role = [subagent?.name, kind].filter(Boolean).join(' · ') || undefined;
-  const { from, to } = subagentSpanOf(call);
-  const took = from && to ? formatChatElapsed(to.getTime() - from.getTime()) : undefined;
   const activity = running ? subagentActivityOf(subagent) : null;
+  const doing = activity ? activityLine(activity, t) : null;
+  const note = [doing, subagent?.name, kind].filter(Boolean).join(' · ');
   const blocks =
     subagent && subagent.steps.length > 0 ? blocksOf(subagentTurnOf(subagent, running)) : [];
   const facts = [
@@ -49,39 +52,46 @@ export function ChatSubagentRow({ call, Block }: { call: ChatToolCall; Block: Su
     .filter(Boolean)
     .join(' · ');
 
+  const said = running ? null : subagentAnswerOf(call);
+
+  const answer = said ? (
+    <TraceOutput>
+      <ChatToolOutput text={said} />
+    </TraceOutput>
+  ) : null;
+
   return (
-    <SubagentRow
-      name={name}
-      role={role}
-      state={state === 'stopped' ? 'failed' : state}
-      stateLabel={t(`sessions.chat.subagents.state.${state}`)}
-      elapsed={
-        running && from ? <ElapsedClock since={from} ticking format={formatChatElapsed} /> : took
-      }
-      activity={
-        activity ? (
-          <>
-            {t(`sessions.chat.verbLive.${groupKindOf(activity.kind)}`)} {nameOf(activity.target)}
-          </>
-        ) : undefined
-      }
-      outcome={blocks.length > 0 ? undefined : (subagentOutcomeOf(call) ?? undefined)}
-      note={
-        subagent?.tokens
-          ? t('sessions.chat.subagents.tokens', { tokens: formatTokens(subagent.tokens, locale) })
+    <TraceStep
+      live={running}
+      icon={<Bot />}
+      title={name}
+      failed={
+        failed
+          ? t(`sessions.chat.subagents.state.${state === 'stopped' ? 'stopped' : 'failed'}`)
           : undefined
       }
+      error={failed ? subagentOutcomeOf(call) : undefined}
+      note={note}
+      meta={<ChatSubagentFacts call={call} />}
     >
       {blocks.length > 0 ? (
-        <>
-          {facts ? <p className="m-0 text-[12px] text-fg-subtle">{facts}</p> : null}
+        <div className="flex flex-col gap-3 pb-2">
+          {facts ? <p className="m-0 text-fg-subtle text-xs">{facts}</p> : null}
           {blocks.map((block, index) => (
             <Block key={block.id} block={block} live={running} last={index === blocks.length - 1} />
           ))}
-        </>
-      ) : undefined}
-    </SubagentRow>
+        </div>
+      ) : (
+        answer
+      )}
+    </TraceStep>
   );
+}
+
+/** What it is doing now, on its line: "Searching Collector", a web search's words alone. */
+function activityLine(call: ChatToolCall, t: TFunction): string {
+  const words = liveWords(call, t);
+  return wordsNameTarget(call) ? words : `${words} ${nameOf(call.target)}`.trim();
 }
 
 /** What a call acted on, short: a path's last part, a command's first line. */

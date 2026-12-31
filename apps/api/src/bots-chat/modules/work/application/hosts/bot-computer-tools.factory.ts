@@ -23,6 +23,7 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import {
   computerCallProblem,
   computerCommandIdOf,
+  computerRefusal,
   computerSummary,
   describeComputer,
 } from './bot-computer.policy';
@@ -147,7 +148,12 @@ export class BotComputerToolsFactory implements BotToolArea {
         const host = await this.hosts.name(context, hostId);
         const content = describeComputer(outcome, host, shown);
         return {
-          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...hostAnswer(
+            content,
+            outcome,
+            { id: hostId, name: host },
+            { refusal: computerRefusal(outcome) },
+          ),
           ...(shown
             ? { modelImages: [{ mimeType: 'image/jpeg', data: outcome.screen.image }] }
             : {}),

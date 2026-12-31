@@ -62,6 +62,7 @@ import {
 import {
   decodeTranscriptResume,
   describeTranscriptPage,
+  unreadTranscript,
 } from '../../domain/sessions/bot-session-transcript.policy';
 import { projectsByIds } from '../projects/bot-project-reads.resolver';
 import { describeCloudSession } from '../sessions/bot-cloud-session.policy';
@@ -514,7 +515,7 @@ export class BotHostToolsFactory implements BotToolArea {
           resume ?? undefined,
         );
         context.budget.spend(SESSION_READ_BUDGET_KEY, sessionReadCost(content));
-        return content;
+        return { content, outcome: unreadTranscript(page) };
       },
     });
   }

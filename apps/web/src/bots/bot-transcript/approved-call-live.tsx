@@ -1,7 +1,7 @@
-import { TraceLive } from '@oppenheimer/design-system-web';
+import { Trace, TraceStep } from '@oppenheimer/design-system-web';
+import { Wrench } from '@oppenheimer/design-system-web/icons';
 import { type RunningApprovedCall } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { ThinkingOrb } from 'thinking-orbs';
 import { BotTurnClock } from './bot-turn-clock';
 
 /**
@@ -11,11 +11,13 @@ import { BotTurnClock } from './bot-turn-clock';
 export function ApprovedCallLive({ call }: { call: RunningApprovedCall }) {
   const { t } = useTranslation();
   return (
-    <TraceLive
-      glyph={<ThinkingOrb aria-hidden className="shrink-0" size={20} state="solving" />}
-      elapsed={<BotTurnClock since={call.since} />}
-    >
-      {t('bots.chat.event.running', { summary: call.summary })}
-    </TraceLive>
+    <Trace>
+      <TraceStep
+        live
+        icon={<Wrench />}
+        title={t('bots.chat.event.running', { summary: call.summary })}
+        meta={<BotTurnClock since={call.since} />}
+      />
+    </Trace>
   );
 }

@@ -188,6 +188,7 @@ describe('bot ledger (integration)', () => {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   });
 
   async function said(turn: BotTurnEntity, position: number, steps: BotToolStep[] = []) {

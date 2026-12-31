@@ -46,6 +46,7 @@ const step = (
   mailDraft: null,
   visual: null,
   rateLimit: null,
+  outcome: null,
 });
 
 const OPENED = Date.parse('2026-12-07T12:00:00Z');

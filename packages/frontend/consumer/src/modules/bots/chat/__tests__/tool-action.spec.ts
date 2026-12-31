@@ -13,6 +13,26 @@ describe('toolAction', () => {
     expect(toolAction(call('web_search', {}))).toEqual({ kind: 'search', query: undefined });
   });
 
+  it('reads a command as it would be typed, whole, under either name the tool has had', () => {
+    const argv = ['pnpm', 'test', '--grep', 'sign in', 'x'.repeat(100)];
+    const command = `pnpm test --grep 'sign in' ${'x'.repeat(100)}`;
+    for (const name of ['mcp__oppenheimer__hosts_run', 'run_command']) {
+      expect(toolAction(call(name, { host: 'build-02', cwd: '/srv', argv }))).toEqual({
+        kind: 'command',
+        command,
+      });
+    }
+    expect(toolAction(call('hosts_run', { host: 'build-02' })).kind).toBe('command');
+  });
+
+  it('reads a page by its address, without what says nothing of where it is', () => {
+    expect(toolAction(call('web_fetch', { url: 'https://www.bun.sh/docs/' }))).toEqual({
+      kind: 'page',
+      address: 'bun.sh/docs',
+      url: 'https://www.bun.sh/docs/',
+    });
+  });
+
   it('reads the to-do list as the plan, and any other tool by its name in words', () => {
     expect(toolAction(call('TodoWrite', { todos: [] }))).toEqual({ kind: 'plan' });
     expect(toolAction(call('delegate', { tasks: [{ task: 'a' }, { task: 'b' }] }))).toEqual({
@@ -23,6 +43,13 @@ describe('toolAction', () => {
       kind: 'tool',
       label: 'Read document',
       target: 'notes.md',
+      connected: false,
+    });
+    expect(toolAction(call('mcp__linear__get_issue', { id: 'WEB-214' }))).toEqual({
+      kind: 'tool',
+      label: 'Get issue',
+      target: 'WEB-214',
+      connected: true,
     });
   });
 });

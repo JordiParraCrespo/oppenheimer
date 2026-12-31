@@ -152,6 +152,7 @@ describe('BotSkillReviewResolver', () => {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   }));
 
   function reviewing(lastReviewAt: Date) {

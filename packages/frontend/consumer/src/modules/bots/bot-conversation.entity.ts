@@ -10,6 +10,7 @@ import type {
   BotProvider,
   BotQuestion,
   BotQuestionStatus,
+  BotStepOutcomeKind,
   BotSubagentRun,
   BotTurnFailure,
   BotTurnStatus,
@@ -38,6 +39,18 @@ export interface BotToolStep {
   visual: Visual | null;
   /** The system that was limiting our requests when the call ended, and until when; `null` when none. */
   rateLimit: BotToolRateLimit | null;
+  /**
+   * What became of a call that answered without an error and still did not do
+   * its work, or may not have: `asked`, on a card and not run; `failed`, refused,
+   * never reached its host, ran and failed, back without what it went for (a
+   * page, a forecast), or not known to have gone through, with why. `null` when it did its work.
+   */
+  outcome: BotToolOutcome | null;
+}
+
+export interface BotToolOutcome {
+  kind: BotStepOutcomeKind;
+  reason: string | null;
 }
 
 /** A system limiting a call's requests, and when it may be called again. */

@@ -86,6 +86,7 @@ const delegate = (output: string | null) => ({
       mailDraft: null,
       visual: null,
       rateLimit: null,
+      outcome: null,
     },
   ],
   event: null,

@@ -13,13 +13,17 @@ import { SetHostSettingsCommand } from '../../../../../sessions/modules/host-acc
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 
-function setup(permission: BotToolContext['permission']) {
+function setup(permission: BotToolContext['permission'], outcome?: unknown) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
@@ -43,10 +47,12 @@ function setup(permission: BotToolContext['permission']) {
     }),
   };
   const commandBus = {
-    execute: vi.fn().mockResolvedValue({
-      kind: 'set',
-      settings: { browser: 'on', computer: 'off', execMode: 'off', execAllow: [] },
-    }),
+    execute: vi.fn().mockResolvedValue(
+      outcome ?? {
+        kind: 'set',
+        settings: { browser: 'on', computer: 'off', execMode: 'off', execAllow: [] },
+      },
+    ),
   };
   const factory = new BotHostSettingsToolsFactory(
     commandBusFake(commandBus.execute),
@@ -69,6 +75,7 @@ describe('set_host_settings', () => {
     expect(command).toMatchObject({ hostId: HOST, change: { browser: 'on' } });
     expect(Object.keys(command.change)).toEqual(['browser']);
     expect(JSON.stringify(result)).toContain('pop-os now allows: browser on');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
   it('asks first under Auto, with what changes on the card, and changes nothing yet', async () => {
@@ -86,5 +93,29 @@ describe('set_host_settings', () => {
     expect(request).not.toHaveBeenCalled();
     expect(commandBus.execute).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('give at least one of');
+  });
+
+  // What breaks this: switches that were not turned on drawn as turned on.
+  it.each([
+    [{ kind: 'host_offline' }, 'pop-os is offline'],
+    [
+      { kind: 'failed', code: 'EXEC_009', detail: 'the list is full. Nothing changed' },
+      'pop-os failed: the list is full. Nothing changed',
+    ],
+    [
+      { kind: 'failed', code: 'EXEC_005', detail: 'no space; already saved: browser on' },
+      'pop-os failed: no space; already saved: browser on',
+    ],
+    [
+      { kind: 'failed', code: 'COMPUTER_005', detail: 'computer.json cannot be read' },
+      'It may have been done, but pop-os failed: computer.json cannot be read',
+    ],
+    [
+      { kind: 'failed', code: 'UNEXPECTED_REPLY' },
+      'It may have been done, but pop-os failed: UNEXPECTED_REPLY',
+    ],
+  ])('says for the chat why nothing was confirmed: %j', async (outcome, reason) => {
+    const { data } = await setup('full', outcome).call({ browser: 'on' });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({ kind: 'failed', reason });
   });
 });

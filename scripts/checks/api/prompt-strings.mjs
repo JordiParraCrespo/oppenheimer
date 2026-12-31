@@ -133,6 +133,161 @@ export const LEDGER = [
     why: "an approval card's note, for the person",
   },
   {
+    file: 'bots-chat/application/tools/bot-tool.factory.ts',
+    starts: 'Another card is still waiting for an answer',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/domain/messages/bot-shown-image.policy.ts',
+    starts: 'Over the   images one turn may show',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/mail/application/bot-mail-tools.factory.ts',
+    starts: 'Over the   attachments one turn may open',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/mail/application/bot-mail-tools.factory.ts',
+    starts: 'The image is too large to show',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-places-tools.factory.ts',
+    starts: 'The free   for   are used up until',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-places-tools.factory.ts',
+    starts: 'Over the   searches one turn may make',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-places-tools.factory.ts',
+    starts: 'Over the   places one turn may look up',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-weather-tools.factory.ts',
+    starts: 'Over the   forecasts one turn may ask for',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-weather-tools.factory.ts',
+    starts: 'More than one place has that name',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/application/bot-weather-tools.factory.ts',
+    starts: 'The end is not after the start',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/domain/weather-forecast.policy.ts',
+    starts: 'The latest forecast is too old to use',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/domain/weather-forecast.policy.ts',
+    starts: 'The forecast does not reach that time',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/places/domain/weather-forecast.policy.ts',
+    starts: 'The forecast held no hourly values',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/web/application/bot-web-tools.factory.ts',
+    starts: 'Not a PNG, JPEG, GIF or WebP image',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/web/application/bot-web-tools.factory.ts',
+    starts: 'None of the   images could be shown',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/web/domain/bot-product-lookup.policy.ts',
+    starts: 'None of the   pages was read',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/web/domain/web-reason.policy.ts',
+    starts: 'Over the   pages one turn may open',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/hosts/bot-browser.policy.ts',
+    starts: 'Pressed, but the page did not confirm it;',
+    why: "why a call may not have been done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The session lists no such file',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The file is not an image that can be shown',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The session’s host is offline',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The runner on the session’s host is too old',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The session’s host did not answer in time',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
+    starts: 'The host could not give the file',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'The runner on   is too old for this',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'did not answer in time; it may have done it',
+    why: "why a call may not have been done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'It may have been done, but   failed:',
+    why: "why a call may not have been done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-transcript.policy.ts',
+    starts: 'Its conversation is in its vendor’s cloud',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-transcript.policy.ts',
+    starts: 'Its agent keeps no conversation to read',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-transcript.policy.ts',
+    starts: 'The runner on its host is too old for this',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-transcript.policy.ts',
+    starts: 'Its host did not answer in time',
+    why: "why a call was not done, on its line in the person's chat",
+  },
+  {
     file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',
     starts: 'that follow-up never reached the host',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",

@@ -14,6 +14,7 @@ import {
   BOT_REPLY_OUTCOMES,
   BOT_ROUTINE_ACTIVITIES,
   BOT_SESSION_EVENT_STATES,
+  BOT_STEP_OUTCOMES,
   BOT_SUBAGENT_STATUSES,
   BOT_TASK_WAKE_EVENTS,
   PULL_REQUEST_WAKE_EVENTS,
@@ -57,6 +58,19 @@ export const botToolStepRateLimitResponseSchema = z
   })
   .meta({ id: 'BotToolStepRateLimitResponseDto' });
 
+/** What became of a call that answered without an error and still did not do its work, or may not have. */
+export const botToolStepOutcomeResponseSchema = z
+  .object({
+    kind: z.enum(BOT_STEP_OUTCOMES).meta({
+      description:
+        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
+    }),
+    reason: z.string().nullable().meta({
+      description: 'Why it failed, on one line ("Exit code 1"); null when it was asked for.',
+    }),
+  })
+  .meta({ id: 'BotToolStepOutcomeResponseDto' });
+
 /** One tool call in an activity line. */
 export const botToolStepResponseSchema = z
   .object({
@@ -93,6 +107,10 @@ export const botToolStepResponseSchema = z
     rateLimit: botToolStepRateLimitResponseSchema.nullable().meta({
       description:
         'The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.',
+    }),
+    outcome: botToolStepOutcomeResponseSchema.nullable().meta({
+      description:
+        'What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say.',
     }),
   })
   .meta({ id: 'BotToolStepResponseDto' });
