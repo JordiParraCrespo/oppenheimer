@@ -6,6 +6,7 @@ import {
 } from '@oppenheimer/shared';
 import { effortLevelFor } from '@oppenheimer/shared/agents';
 import {
+  type ObservedAgentState,
   SESSION_FILE_MEDIA_TYPES,
   type SessionFileMediaType,
   type SessionFirstPromptPayload,
@@ -14,10 +15,11 @@ import { cloudRunLogEntries } from './cloud/cloud-session-sync.policy';
 import type { CloudRunReport } from './cloud/session-cloud-run.entity';
 import type { SessionLaunchFile } from './launch/session-launch-file.types';
 import {
-  type AgentObservedState,
+  CLOSED_SESSION_STATE,
   launchPermissionFor,
   SESSION_EVENT_KINDS,
   type SessionAgent,
+  type SessionFold,
   type SessionLaunchFold,
 } from './session-state.policy';
 import { WorkSessionEntity } from './work-session.entity';
@@ -37,7 +39,7 @@ import type { NewSessionEvent } from './work-session-event.entity';
  * rules as any other (`session-group.policy.ts`). A failed turn waits on the
  * person as a question does; a finished one is ready for a prompt.
  */
-const CLOUD_OBSERVED: Record<CloudSessionState, AgentObservedState> = {
+const CLOUD_OBSERVED: Record<CloudSessionState, ObservedAgentState> = {
   running: 'working',
   'needs-input': 'blocked',
   failed: 'blocked',
@@ -45,8 +47,24 @@ const CLOUD_OBSERVED: Record<CloudSessionState, AgentObservedState> = {
   stopped: 'done',
 };
 
-export function cloudObservedState(cloudState: CloudSessionState): AgentObservedState {
+export function cloudObservedState(cloudState: CloudSessionState): ObservedAgentState {
   return CLOUD_OBSERVED[cloudState];
+}
+
+/**
+ * Why the extension's report has nothing to add to a session, or null when it
+ * has. It reports every minute, so what the log already says is a `repeat`; the
+ * second report of `blocked` is not, because that one starts the clock on
+ * "waiting on you" (`observedSince`). A `closed` session is seen no more.
+ */
+export function cloudReportRefusal(
+  fold: Pick<SessionFold, 'state' | 'lastObservedState' | 'observedSince'>,
+  cloudState: CloudSessionState,
+): 'closed' | 'repeat' | null {
+  if (fold.state === CLOSED_SESSION_STATE) return 'closed';
+  const state = cloudObservedState(cloudState);
+  const confirmsBlocked = state === 'blocked' && fold.observedSince === null;
+  return fold.lastObservedState === state && !confirmsBlocked ? 'repeat' : null;
 }
 
 /** The extension's report as the log's `agent.observed`, keyed to its command and session. */

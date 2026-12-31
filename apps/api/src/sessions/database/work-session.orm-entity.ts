@@ -5,6 +5,7 @@ import type {
   SessionPlace,
   SessionState,
 } from '@oppenheimer/shared';
+import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
   Check,
   Column,
@@ -15,7 +16,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import type { AgentObservedState, SessionNameSource } from '../domain/session-state.policy';
+import type { SessionNameSource } from '../domain/session-state.policy';
 
 /**
  * A session: one piece of work inside a project, and the fold of its own log.
@@ -183,7 +184,7 @@ export class WorkSessionOrmEntity {
 
   /** What the screen manifest last reported. An input to the group, never a state. */
   @Column({ type: 'varchar', nullable: true })
-  lastObservedState!: AgentObservedState | null;
+  lastObservedState!: ObservedAgentState | null;
 
   /** When the transition **into** that state was recorded; see `SessionFold.observedSince`. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })

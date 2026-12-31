@@ -33,7 +33,11 @@ import {
 } from '@oppenheimer/shared';
 import { CODING_AGENTS, effortLevelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
-import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
+import {
+  OBSERVED_AGENT_STATES,
+  type ObservedAgentState,
+  SESSION_FIRST_PROMPT_EVENT_KIND,
+} from '@oppenheimer/shared/protocol';
 
 /**
  * The fold: `(fold, event) → fold`.
@@ -77,17 +81,12 @@ export const ENDED_SESSION_STATES = [
   'failed',
 ] as const satisfies readonly SessionState[];
 
-/** What an agent the screen manifest could read was seen doing. */
-export const READABLE_AGENT_STATES = ['working', 'blocked', 'idle', 'done'] as const;
+/** What an agent whose screen the manifest could read was seen doing: every observation but `unknown`. */
+export type ReadableAgentState = Exclude<ObservedAgentState, 'unknown'>;
 
-/**
- * What the screen manifest reports. An **input** to the derived group, never a
- * session state. `done` folds in with `idle` as "ready for a prompt";
- * `unknown` counts as not-ready and is what makes a launch look stuck.
- */
-export const AGENT_OBSERVED_STATES = [...READABLE_AGENT_STATES, 'unknown'] as const;
-
-export type AgentObservedState = (typeof AGENT_OBSERVED_STATES)[number];
+export const READABLE_AGENT_STATES = OBSERVED_AGENT_STATES.filter(
+  (state): state is ReadableAgentState => state !== 'unknown',
+);
 
 /**
  * The kinds this fold acts on. `kind` is a free-form string on purpose: a runner
@@ -365,7 +364,7 @@ export interface SessionFold {
   /** Which checkout the agent was launched in. Null is the session directory itself. */
   cwdCheckoutId: string | null;
   /** What the agent was last observed doing. Null until a runner says. */
-  lastObservedState: AgentObservedState | null;
+  lastObservedState: ObservedAgentState | null;
   /**
    * When the **transition into** that state was recorded, or null when the log has
    * only ever seen it once — which is what makes the group's debounce unfakeable.
@@ -620,8 +619,8 @@ export function readAgentReport(value: unknown): SessionAgentReport | null {
   return parsed.success ? parsed.data : null;
 }
 
-function observedStateOf(payload: unknown): AgentObservedState | null {
-  return oneOf(AGENT_OBSERVED_STATES, stringField(payload, 'state'));
+function observedStateOf(payload: unknown): ObservedAgentState | null {
+  return oneOf(OBSERVED_AGENT_STATES, stringField(payload, 'state'));
 }
 
 /**
@@ -899,8 +898,8 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
  * report however the last one was read.
  */
 function turnEndReport(
-  previous: AgentObservedState | null,
-  state: AgentObservedState,
+  previous: ObservedAgentState | null,
+  state: ObservedAgentState,
   seq: number,
 ): string | null {
   const wasAtWork = previous === 'working' || previous === 'blocked';

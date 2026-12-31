@@ -1,6 +1,11 @@
 import type { SessionPlace } from '@oppenheimer/shared';
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
-import { SESSION_EVENT_KINDS } from '../session-state.policy';
+import { oneOf } from '@oppenheimer/shared/json';
+import {
+  READABLE_AGENT_STATES,
+  type ReadableAgentState,
+  SESSION_EVENT_KINDS,
+} from '../session-state.policy';
 import { SESSION_ORIGINS, type SessionOrigin } from '../transcript/session-turn.policy';
 
 /**
@@ -46,7 +51,7 @@ const ENDS_THE_AGENT = new Set<string>([
 
 /** Where an agent's time goes: `done` is the manifest's own word for being at its prompt. */
 type Bucket = 'working' | 'blocked' | 'idle';
-const BUCKET_OF: Record<string, Bucket> = {
+const BUCKET_OF: Record<ReadableAgentState, Bucket> = {
   working: 'working',
   blocked: 'blocked',
   idle: 'idle',
@@ -213,7 +218,8 @@ export function sessionActivityReport(
       const inRange = event.at >= window.start && event.at < window.end;
       if (event.kind === SESSION_EVENT_KINDS.AGENT_OBSERVED) {
         if (halted) continue;
-        const bucket = event.state === null ? undefined : BUCKET_OF[event.state];
+        const readable = oneOf(READABLE_AGENT_STATES, event.state);
+        const bucket = readable ? BUCKET_OF[readable] : undefined;
         if (bucket) agentSeen = true;
         if (bucket && inRange) measured = true;
         if (span && span.state === event.state) continue;

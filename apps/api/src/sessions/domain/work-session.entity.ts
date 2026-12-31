@@ -17,6 +17,7 @@ import type {
   SessionWatchedPull,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
   type SessionUnattended,
   sessionQuietPeriod,
@@ -35,7 +36,6 @@ import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested
 import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
 import {
-  type AgentObservedState,
   foldSessionEvent,
   INITIAL_SESSION_FOLD,
   launchPermissionFor,
@@ -463,7 +463,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /** What the agent was last observed doing, and since when that was confirmed; null until reported. */
-  get lastObservedState(): AgentObservedState | null {
+  get lastObservedState(): ObservedAgentState | null {
     return this.props.lastObservedState;
   }
 

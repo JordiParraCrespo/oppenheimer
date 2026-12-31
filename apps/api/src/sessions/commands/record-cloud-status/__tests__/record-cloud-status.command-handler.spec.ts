@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -46,11 +47,15 @@ describe('RecordCloudStatusCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
   let handler: RecordCloudStatusCommandHandler;
 
+  let logged: MockInstance<Logger['log']>;
+
   beforeEach(() => {
+    logged = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     session = startedCloudSession();
     sessions = workSessionRepositoryFake({
       findCloudByCloudIds: async () => [session],
-      appendEventsIf: async (target, events) => {
+      appendEventsIf: async (target, events, holds) => {
+        if (!holds(target.fold, target.latestTurn)) return null;
         for (const [index, event] of events.entries()) {
           target.recordEvent({
             seq: 10 + index,
@@ -63,6 +68,10 @@ describe('RecordCloudStatusCommandHandler', () => {
       },
     });
     handler = new RecordCloudStatusCommandHandler(sessions);
+  });
+
+  afterEach(() => {
+    logged.mockRestore();
   });
 
   const report = (state: 'running' | 'needs-input' | 'failed' | 'done' | 'stopped') =>
@@ -88,30 +97,57 @@ describe('RecordCloudStatusCommandHandler', () => {
     );
   });
 
+  /** What another writer does to `target` after it was read and before its row is locked. */
+  const meanwhile = (target: WorkSessionEntity, change: () => 'deleted' | undefined) => {
+    const append = sessions.appendEventsIf.getMockImplementation();
+    sessions.appendEventsIf.mockImplementation(async (asked, events, holds) =>
+      asked === target && change() === 'deleted' ? null : (append?.(asked, events, holds) ?? null),
+    );
+  };
+
   // What breaks this: an append that refuses the deleted session with a 404, so
   // the sessions after it in the report are never written.
-  it('goes on with the report past a session deleted since it was read', async () => {
+  it('goes on with the report past a session deleted since it was read, and does not count it', async () => {
     const deleted = startedCloudSession('session_deleted');
-    const recordAppend = sessions.appendEventsIf.getMockImplementation();
     sessions.findCloudByCloudIds.mockResolvedValue([deleted, session]);
-    sessions.appendEventsIf.mockImplementation(async (target, events, holds) =>
-      target === deleted ? null : (recordAppend?.(target, events, holds) ?? null),
-    );
+    meanwhile(deleted, () => 'deleted');
 
-    await handler.execute(
-      new RecordCloudStatusCommand({
-        scope: SCOPE,
-        report: {
-          sessions: [
-            { cloudSessionId: 'session_deleted', state: 'running' },
-            { cloudSessionId: CLOUD_ID, state: 'running' },
-          ],
-        },
-      }),
-    );
+    await expect(
+      handler.execute(
+        new RecordCloudStatusCommand({
+          scope: SCOPE,
+          report: {
+            sessions: [
+              { cloudSessionId: 'session_deleted', state: 'running' },
+              { cloudSessionId: CLOUD_ID, state: 'running' },
+            ],
+          },
+        }),
+      ),
+    ).resolves.toEqual({ matched: 1 });
 
     expect(deleted.lastObservedState).toBeNull();
     expect(session.lastObservedState).toBe('working');
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: deleted.id, reason: 'deleted' }),
+    );
+  });
+
+  // What breaks this: a test of the copy read before the lock alone, which writes
+  // on a closed session's log, or logs the same state twice.
+  it.each([
+    ['closed', SESSION_EVENT_KINDS.CLOSED, {}],
+    ['repeat', SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }],
+  ])('writes nothing when the row under the lock says %s', async (reason, kind, payload) => {
+    meanwhile(session, () => {
+      session.recordEvent({ seq: 5, kind, payload, occurredAt: new Date() });
+      return undefined;
+    });
+    await expect(report('running')).resolves.toEqual({ matched: 1 });
+    await expect(sessions.appendEventsIf.mock.results[0]?.value).resolves.toBeNull();
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: session.id, reason }),
+    );
   });
 
   it('writes nothing for a repeat, but takes the second report of waiting on you', async () => {
