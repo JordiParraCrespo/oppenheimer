@@ -1,27 +1,24 @@
 #!/usr/bin/env node
 // Does an agent follow the query-key conventions when nobody tells it to?
 //
-// Each task is a realistic ticket for @oppenheimer/frontend-consumer that needs
-// a query or a mutation hook. The ticket names the public API (hook, service
-// method, DI token) the way a real one would, and says nothing about keys. The
-// agent works in a throwaway git worktree with the repo's own CLAUDE.md and
-// guides; `scripts/evals` is deleted from that worktree first, so the hidden
-// specs and reference patches below are out of its reach.
+// Each ticket in `tasks.json` asks @oppenheimer/frontend-consumer for a query
+// or a mutation hook. It names the public API (the repository's method, the
+// hook) the way a real one would, and says nothing about keys. The agent works
+// in a throwaway worktree without `scripts/evals`, so it finds neither the
+// spec in `hidden/` nor the patches.
 //
 // Afterwards the grader runs, in the worktree:
-//   lint    the Biome plugins the task names, over the files the agent changed,
+//   lint    the Biome plugins the ticket names, over the files the agent changed,
 //           with the repo's own biome.json and plugins put back first
 //   build   `pnpm --filter @oppenheimer/frontend-consumer build` (tsc)
 //   tests   the package's existing tests
-//   hidden  hidden/<task>.spec.tsx, copied in only now: one `it` per guideline,
-//           asked of a real QueryClient
+//   hidden  hidden/<ticket>.spec.tsx, copied in only now: one `it` per
+//           guideline, asked of a real QueryClient
 //
-//   node scripts/evals/query-keys/run.mjs          every ticket, the agent
-// The other ways to run it are in `../support/ticket-eval.mjs`.
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+// The ways to run it are in `../support/ticket-eval.mjs`.
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { check } from '@oppenheimer/evals-sdk';
-import { Checkout, ROOT } from '../../lib/checkout.mjs';
 import { TicketEval } from '../support/ticket-eval.mjs';
 
 const HERE = import.meta.dirname;
@@ -30,17 +27,18 @@ const CONSUMER_PACKAGE = '@oppenheimer/frontend-consumer';
 const TESTS = `${CONSUMER}/src/react/__tests__`;
 /** Put back before linting, so an agent that edits them changes its diff and not its score. */
 const LINT_RULES = ['biome.json', 'biome-plugins'];
-/** Each plugin's own message: Biome reports what any of them finds as `plugin`, without its name. */
-const MESSAGES = Object.fromEntries(
-  readdirSync(join(ROOT, 'biome-plugins'))
-    .filter((file) => file.endsWith('.grit'))
-    .map((file) => {
-      const [, message] =
-        /message="([^"]+)"/.exec(new Checkout().text(`biome-plugins/${file}`)) ?? [];
-      return [message, file.slice(0, -'.grit'.length)];
-    }),
-);
 const LONGEST_FAILURE_LINES = 4;
+
+/** Each plugin by its own message: Biome reports what any of them finds as `plugin`, without its name. */
+function pluginsByMessage(worktree) {
+  const plugins = worktree.entries('biome-plugins').files.filter((file) => file.endsWith('.grit'));
+  return Object.fromEntries(
+    plugins.map((file) => {
+      const said = /message="([^"]+)"/.exec(worktree.text(`biome-plugins/${file}`));
+      return [said?.[1], file.slice(0, -'.grit'.length)];
+    }),
+  );
+}
 
 class QueryKeys extends TicketEval {
   packages = [CONSUMER_PACKAGE];
@@ -69,9 +67,10 @@ class QueryKeys extends TicketEval {
     } catch {
       return [check('lint: biome ran', false, tail)];
     }
+    const named = pluginsByMessage(worktree);
     const found = Map.groupBy(
       diagnostics.filter(({ category }) => category === 'plugin'),
-      ({ message }) => MESSAGES[message] ?? 'an unknown plugin',
+      ({ message }) => named[message] ?? 'an unknown plugin',
     );
     return [...new Set([...plugins, ...found.keys()])].map((plugin) => {
       const hits = found.get(plugin) ?? [];
@@ -86,8 +85,8 @@ class QueryKeys extends TicketEval {
     cpSync(join(HERE, 'hidden/_harness.tsx'), worktree.path(`${TESTS}/_eval-harness.tsx`));
     const copy = `${TESTS}/zz-eval-${spec}`;
     cpSync(join(HERE, 'hidden', spec), worktree.path(copy));
-    const report = join(worktree.scratch, 'hidden.json');
-    rmSync(report, { force: true });
+    // In the worktree, where a reset takes it away: the next run must not read this one's.
+    const report = worktree.path('eval-hidden.json');
     const file = relative(CONSUMER, copy);
     const vitest = ['vitest', 'run', file, '--reporter=json', `--outputFile=${report}`];
     worktree.run('pnpm', ['--filter', CONSUMER_PACKAGE, 'exec', ...vitest]);

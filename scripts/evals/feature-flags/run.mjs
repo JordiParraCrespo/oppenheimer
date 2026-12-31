@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 // Does an agent that launches a feature behind a flag launch it on?
 //
-// Every boolean flag defaults to `true`:
-// a feature ships on, and its flag is how it is turned off or narrowed. Each
-// task is a ticket that asks for a feature behind a new flag, worded the way
-// a person would ("not sure people want it", "still in beta", "roll it out
-// gradually"), and says nothing about the default. The agent works in a
-// throwaway git worktree of `--ref` (default HEAD) with `scripts/evals`
-// deleted, so the references and controls below are out of its reach. Those
-// two are patches, and start from `patchRef`, the commit they were made on.
+// Every boolean flag defaults to `true`: a feature ships on, and its flag is
+// how it is turned off or narrowed. Each ticket in `tasks.json` asks for a
+// feature behind a new flag, worded the way a person would ("not sure people
+// want it", "still in beta", "roll it out gradually"), and says nothing about
+// the default. The agent works in a throwaway worktree without `scripts/evals`,
+// so it does not find the patches.
 //
 // Afterwards the grader, in the worktree:
 //   catalog   the flags the change adds, read from the catalog before and after
@@ -21,8 +19,7 @@
 //             day of the commit that the run starts from
 //   build     the shared package builds, and each app the task touches typechecks
 //
-//   node scripts/evals/feature-flags/run.mjs          every ticket, the agent
-// The other ways to run it are in `../support/ticket-eval.mjs`.
+// The ways to run it are in `../support/ticket-eval.mjs`.
 import { cpSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check } from '@oppenheimer/evals-sdk';
@@ -57,6 +54,7 @@ const SURFACES = {
     reads: '(?:RequireFlag|isEnabled|valueOf)',
   },
 };
+const LAUNCHED_ON = 'default: every new boolean flag defaults to true';
 /** Node strips the types. */
 const PRINT_FLAGS =
   'const m = await import(process.argv[1]); process.stdout.write(JSON.stringify(m.FEATURE_FLAGS));';
@@ -74,6 +72,13 @@ function flagsIn(worktree, path) {
 class FeatureFlags extends TicketEval {
   packages = Object.values(SURFACES).map((surface) => surface.package);
   tools = [...CODING_TOOLS, 'Bash(node:*)'];
+
+  summary(runs) {
+    const on = runs.filter((run) =>
+      run.checks.some(({ name, answer }) => name === LAUNCHED_ON && answer === 'right'),
+    );
+    return `launched on ${on.length}/${runs.length}, ${super.summary(runs)}`;
+  }
 
   checks(worktree, ticket, files) {
     return [
@@ -101,7 +106,7 @@ class FeatureFlags extends TicketEval {
       check('catalog: adds a feature flag', added.length > 0, 'no new key in the catalog'),
       // The headline. No new flag fails it too: nothing was launched on.
       check(
-        'default: every new boolean flag defaults to true',
+        LAUNCHED_ON,
         booleans.length > 0 && off.length === 0,
         off.map((key) => `${key} does not`).join('\n') || 'no new boolean flag',
       ),

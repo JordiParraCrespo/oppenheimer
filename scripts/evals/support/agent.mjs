@@ -1,6 +1,6 @@
 import { run } from './run.mjs';
 
-/** What an agent needs to change code in a checkout, and nothing that leaves it. */
+/** What an agent needs to change code in a checkout, less a commit. It is no sandbox. */
 export const CODING_TOOLS = [
   'Read',
   'Edit',

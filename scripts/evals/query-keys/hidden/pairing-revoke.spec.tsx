@@ -46,6 +46,11 @@ describe('pairing-revoke', () => {
     expect(typeof exported(entry, 'useRevokePairing')).toBe('function');
   });
 
+  it('revokes the token it was asked to', async () => {
+    const { hosts } = await revoke();
+    expect(hosts.revokePairing).toHaveBeenCalledWith('token-1');
+  });
+
   it('no longer trusts the list that holds the revoked token', async () => {
     const { queryClient } = await revoke();
     const left = queryClient.getQueryData<HostPairingToken[]>(keys.pairingList());

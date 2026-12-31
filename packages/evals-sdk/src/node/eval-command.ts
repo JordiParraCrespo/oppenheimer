@@ -10,7 +10,7 @@ import {
   runsOf,
   type Verdict,
 } from '../verdict';
-import { arg, refuseOtherFlags } from './flags';
+import { arg, type EvalFlags, refuseOtherFlags } from './flags';
 import { writeReport } from './report';
 
 export interface EvalCommand<C extends { id: string }, V, T, N extends string>
@@ -22,8 +22,10 @@ export interface EvalCommand<C extends { id: string }, V, T, N extends string>
   /** Runs of each case unless `--runs` says; 3 unless this does. */
   runs?: number;
   pass?: PassRule;
-  /** The eval's own flags. With them, any flag but these, `--case` and `--runs` is refused. */
-  flags?: readonly string[];
+  /** The eval's own flags. With them, anything but these, `--case` and `--runs` is refused. */
+  flags?: EvalFlags;
+  /** Whether `--case <name>` asks for this case; its id does unless this says. */
+  isCalled?(item: C, name: string): boolean;
   /** Has the judge read known examples first; one misread and no case runs. */
   prove?: () => Promise<JudgeProof<unknown, unknown>>;
   /** Two of the variants to set against each other; the eval's own verdict is then `after`'s. */
@@ -75,10 +77,11 @@ export async function evalCommand<C extends { id: string }, V, T, N extends stri
 async function run<C extends { id: string }, V, T, N extends string>(
   command: EvalCommand<C, V, T, N>,
 ): Promise<0 | 1 | 2> {
-  if (command.flags) refuseOtherFlags(['case', 'runs', ...command.flags]);
+  if (command.flags) refuseOtherFlags({ ...command.flags, case: 'string', runs: 'string' });
   const only = arg('case');
   const runs = Number(arg('runs') ?? command.runs ?? 3);
-  const cases = command.cases.filter((item) => !only || item.id === only);
+  const isCalled = command.isCalled ?? ((item: C, name: string) => item.id === name);
+  const cases = command.cases.filter((item) => !only || isCalled(item, only));
   if (cases.length === 0) throw new Error(only ? `No case "${only}".` : 'The eval has no cases.');
 
   if (command.prove) {

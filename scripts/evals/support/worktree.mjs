@@ -7,7 +7,7 @@ import { log, run } from './run.mjs';
 
 /**
  * A throwaway worktree of this repository for the agent under test, without the evals. It is
- * installed and built once; `reset` puts it back between two runs.
+ * installed once; `reset` puts it back and builds what the grader needs.
  */
 export class Worktree extends Checkout {
   /** `packages` are those whose dependencies the grader needs built. */

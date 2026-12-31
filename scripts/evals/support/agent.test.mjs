@@ -26,9 +26,24 @@ test('its answer is the last line, whatever a hook printed before', (t) => {
 });
 
 test('it is not told which session runs the eval', (t) => {
-  process.env.CLAUDE_CODE_SESSION_ID = 'ours';
-  t.after(() => delete process.env.CLAUDE_CODE_SESSION_ID);
-  assert.equal(ask(t, `SAID="[$CLAUDE_CODE_SESSION_ID]"; ${ANSWER}`).result, '[]');
+  const names = ['CLAUDECODE', 'CLAUDE_PID'].concat(
+    ['', 'REMOTE_'].map((where) => `CLAUDE_CODE_${where}SESSION_ID`),
+    'CLAUDE_CODE_CHILD_SESSION',
+  );
+  const before = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  t.after(() => {
+    for (const [name, value] of Object.entries(before))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  });
+  for (const name of names) process.env[name] = 'ours';
+  const all = names.map((name) => `$${name}`).join('');
+  assert.equal(ask(t, `SAID="[${all}]"; ${ANSWER}`).result, '[]');
+});
+
+test('one that ended in an error after it worked is graded', (t) => {
+  const { ok, costUsd } = ask(t, `echo '{"is_error":true,"total_cost_usd":0.5}'; exit 1`);
+  assert.deepEqual({ ok, costUsd }, { ok: false, costUsd: 0.5 });
 });
 
 test('an agent that never worked is an error, with the reason', (t) => {

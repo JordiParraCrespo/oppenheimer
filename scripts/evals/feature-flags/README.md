@@ -28,6 +28,7 @@ removed. The grader then reads the catalog before and after, and checks:
 | build | `@oppenheimer/shared` builds; `@oppenheimer/web` and/or `@oppenheimer/api` typecheck |
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk   # once
 node scripts/evals/feature-flags/run.mjs [--case <ticket>] [--model <id>]   # the agent
 node scripts/evals/feature-flags/run.mjs --runs 3                       # each ticket three times
 node scripts/evals/feature-flags/run.mjs --ref <commit>                 # the agent against other rules
@@ -41,7 +42,8 @@ is a small known-bad change applied on top of it: a new flag off by default,
 an existing flag switched off, a flag nothing reads, a server-only flag put
 on the wire, a catalog that does not typecheck, no flag at all. Both apply to
 `patchRef` in `tasks.json`, the commit they were made on, and start there unless
-`--ref` says otherwise, so they do not rot as the catalog moves. A run
-that did not launch on says so under `default`. Reports go to `reports/`
+`--ref` says otherwise, so they do not rot as the catalog moves. A
+ticket's line ends with "launched on n/m": the runs whose new flags all default
+to `true`. Reports go to `reports/`
 (git-ignored). This is not a CI job: each agent run
 costs tokens.

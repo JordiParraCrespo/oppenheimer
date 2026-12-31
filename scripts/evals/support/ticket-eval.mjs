@@ -9,6 +9,33 @@ import { Worktree } from './worktree.mjs';
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_TIMEOUT_MINUTES = 30;
 const PATCH = '.patch';
+const FLAGS = {
+  ref: 'string',
+  model: 'string',
+  timeout: 'string',
+  patch: 'string',
+  reference: 'boolean',
+  control: 'boolean',
+  keep: 'boolean',
+};
+
+/** What `make` makes, made at the first call. When that fails, every call fails with it, at once. */
+function once(make) {
+  let made;
+  return () => {
+    made ??= attempt(make);
+    if (made.error) throw made.error;
+    return made.value;
+  };
+}
+
+function attempt(make) {
+  try {
+    return { value: make() };
+  } catch (error) {
+    return { error };
+  }
+}
 
 /**
  * An eval that gives an agent a ticket in a worktree and checks the code it leaves. The tickets are
@@ -17,7 +44,8 @@ const PATCH = '.patch';
  *   run.mjs [--case <ticket>] [--runs <n>]   the agent
  *   run.mjs --reference                      reference/<ticket>.patch: every check is right
  *   run.mjs --control                        controls/<ticket>.<what is wrong>.patch, on the reference:
- *                                            each fails a check, and each check fails under one
+ *                                            each fails a check, and each check fails under one;
+ *                                            `--case` takes a ticket, or a control by its file's name
  *   run.mjs --patch <file> --case <ticket>   a saved diff
  *   options: --ref <commit>, --model <id>, --timeout <minutes>, --keep (leave the worktree)
  */
@@ -52,9 +80,13 @@ export class TicketEval {
       console.error(error);
       process.exitCode = 2;
     } finally {
-      if (flag('keep')) log(`kept ${this.worktree?.root}`);
-      else this.worktree?.remove();
+      if (this.worktree) this.#putAway(this.worktree);
     }
+  }
+
+  #putAway(worktree) {
+    if (flag('keep')) log(`kept ${worktree.root}`);
+    else worktree.remove();
   }
 
   #mode() {
@@ -98,20 +130,24 @@ export class TicketEval {
   async #run({ name, cases, model, isControl = false, ref: startsAt = 'HEAD' }) {
     const ref = arg('ref') ?? startsAt;
     const timeoutMinutes = Number(arg('timeout') ?? DEFAULT_TIMEOUT_MINUTES);
+    const setUp = once(() => {
+      this.worktree = new Worktree({ ref, packages: this.packages });
+    });
     /** Each check that a control was held to, and whether one failed it. */
     const isCaught = new Map();
     await evalCommand({
       dir: this.dir,
       about: { mode: name, ref, ...(model && { model }) },
-      flags: ['ref', 'model', 'timeout', 'keep', 'reference', 'control', 'patch'],
+      flags: FLAGS,
       cases,
+      isCalled: ({ id, ticket }, called) => called === id || called === ticket,
       variants: { [name]: null },
       runs: 1,
       // They share the worktree.
       parallel: 1,
       turn: async (ticket) => {
         log(`▶ ${ticket.id} (${model ?? name})`);
-        this.worktree ??= new Worktree({ ref, packages: this.packages });
+        setUp();
         this.worktree.reset();
         for (const patch of ticket.patches ?? []) this.worktree.apply(patch);
         const prompt = `${ticket.prompt}\n\n${this.preamble}`;

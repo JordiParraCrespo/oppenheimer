@@ -8,6 +8,7 @@ The grader then runs the Biome plugins the task names, the consumer build and
 tests, and `hidden/<task>.spec.tsx` against a real `QueryClient`.
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk   # once
 node scripts/evals/query-keys/run.mjs [--case <ticket>] [--model <id>]   # the agent
 node scripts/evals/query-keys/run.mjs --reference   # every check is right
 node scripts/evals/query-keys/run.mjs --control     # each patch fails a check, and each check fails under one
