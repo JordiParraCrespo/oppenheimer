@@ -27,6 +27,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CAMERA = [
   'scripts/stack/screens.mjs',
   'scripts/lib/chromium.mjs',
+  'scripts/lib/ports.mjs',
   '.agents/hooks/visual-change.mjs',
   '.agents/hooks/branch.mjs',
 ];

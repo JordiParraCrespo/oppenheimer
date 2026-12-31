@@ -2,6 +2,7 @@ import { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
 import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { linesInPlace } from '@oppenheimer/shared/bots';
 import {
   BOT_MEMORY_FACT_MAX,
   type BotMemoryTier,
@@ -73,14 +74,20 @@ const bots = {
     saved(save);
     await answers;
     if (refuse) throw refuse();
-    // As the API answers it: newest first by when a fact was made, which an edit does not move.
     const after = facts
       .filter(({ id }) => !save.removed.some((line) => line.id === id))
       .map((each) => {
         const line = save.changed.find(({ id }) => id === each.id);
         return line ? fact(line.id, line.content, line.tier, LATER) : each;
       });
-    facts = [...save.added.map((line) => fact(line.id, line.content, line.tier, LATER)), ...after];
+    const added = save.added.map((line) => fact(line.id, line.content, line.tier, LATER));
+    // As the API keeps them: each line where the save put it.
+    facts = linesInPlace(
+      [...added, ...after],
+      [...save.changed, ...save.added].flatMap(({ id, after: under }) =>
+        under === undefined ? [] : { id, after: under },
+      ),
+    );
     // Only what the save named, as the API does.
     const named = new Set([...save.changed, ...save.added].map(({ id }) => id));
     return facts.filter(({ id }) => named.has(id));

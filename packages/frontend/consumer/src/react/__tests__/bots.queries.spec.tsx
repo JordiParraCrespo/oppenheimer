@@ -9,6 +9,7 @@
  */
 
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import type { SaveBotMemoryDto } from '@oppenheimer/shared/schemas/bot';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -24,6 +25,7 @@ import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
+  useAddBotFact,
   useBotDocumentSave,
   useBotMemorySave,
   useDeleteBotFact,
@@ -177,6 +179,25 @@ describe('a fact about the person', () => {
   });
 });
 
+// What breaks this: a new fact drawn last, and a line then typed under it stored on top with it.
+it('has a fact that was just added on top, as the API reads it', async () => {
+  const fact = (id: string) =>
+    new BotMemoryFactEntity(id, id, 'user', 'profile', 'bot', 'bot-1', at, at);
+  const app = fakeKernel({ [TOKENS.BotsRepository]: { addFact: async () => fact('new') } });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(botsKeys.memoryList('bot-1'), [fact('a'), fact('b')]);
+  const { result } = renderHook(() => useAddBotFact(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    ),
+  });
+  await act(() => result.current.mutateAsync({ id: 'bot-1', content: 'new' }));
+  const facts = queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1'));
+  expect(facts?.map(({ id }) => id)).toEqual(['new', 'a', 'b']);
+});
+
 describe('the memory saved as one document', () => {
   const fact = (id: string, scope: 'bot' | 'person' = 'bot') =>
     new BotMemoryFactEntity(id, id, 'user', 'profile', scope, 'bot-1', at, at);
@@ -188,6 +209,7 @@ describe('the memory saved as one document', () => {
     answer: BotMemoryFactEntity[],
     cached: BotMemoryFactEntity[],
     removed: string,
+    lines: Partial<SaveBotMemoryDto> = {},
   ) {
     const app = fakeKernel({
       [TOKENS.BotsRepository]: { saveMemory: async () => answer },
@@ -204,7 +226,12 @@ describe('the memory saved as one document', () => {
         </QueryClientProvider>
       ),
     });
-    const save = { changed: [], added: [], removed: [{ id: removed, seenAt: at.toISOString() }] };
+    const save = {
+      changed: [],
+      added: [],
+      removed: [{ id: removed, seenAt: at.toISOString() }],
+      ...lines,
+    };
     await act(() => result.current.save.mutateAsync({ id: 'bot-1', save }));
     return {
       kept: queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1')),
@@ -224,6 +251,16 @@ describe('the memory saved as one document', () => {
     const reworded = new BotMemoryFactEntity('b', 'New', 'user', 'log', 'bot', 'bot-1', at, at);
     const now = await savedAs([fact('n'), reworded], [fact('a'), fact('b'), fact('c')], 'c');
     expect(now.kept?.map(({ content }) => content)).toEqual(['n', 'a', 'New']);
+  });
+
+  // What breaks this: a saved line that jumps to the top, and is back in its place only at the next read.
+  it('has each line where the save put it', async () => {
+    const line = { tier: 'profile', content: 'x' } as const;
+    const now = await savedAs([fact('n'), fact('a')], [fact('a'), fact('b'), fact('c')], 'c', {
+      changed: [{ ...line, id: 'a', seenAt: at.toISOString(), after: 'b' }],
+      added: [{ ...line, id: 'n', after: 'a' }],
+    });
+    expect(now.kept?.map(({ id }) => id)).toEqual(['b', 'a', 'n']);
   });
 });
 

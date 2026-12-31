@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
+import type { BotMemoryOrder } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
@@ -18,10 +19,11 @@ export interface BotMemoryFactRepositoryPort {
    * first; a shared fact names the bot that keeps it (`botId`).
    */
   findAll(scope: AccessScope, botId: string): Promise<BotMemoryFactEntity[]>;
-  /** One page of what `findAll` answers, newest first, and how many there are in all. */
+  /** One page of what `findAll` answers, in `order`, and how many there are in all. */
   findPageForBot(
     scope: AccessScope,
     botId: string,
+    order: BotMemoryOrder,
     page: ListPageRequest,
   ): Promise<ListPage<BotMemoryFactEntity>>;
   /**

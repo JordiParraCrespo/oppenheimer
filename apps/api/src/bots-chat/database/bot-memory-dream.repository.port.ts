@@ -28,8 +28,8 @@ export interface BotMemoryDreamRepositoryPort {
   /** How many facts the bot wrote itself, how many it wrote since its last dream, and when one last started. */
   weigh(organizationId: string, botId: string): Promise<DreamWeight>;
   /**
-   * Replaces the facts the dream read with the ones it wrote, and stores the
-   * dream with the facts it replaced, under a lock on the bot's row and on
+   * Replaces the facts the dream read with the ones it wrote, but for those it
+   * left as they were, which stay the same rows, and stores the dream with the facts it replaced, under a lock on the bot's row and on
    * each of its facts.
    * `changed` when the bot's facts are no longer the ones it read (a save, an
    * edit or a forget came first): nothing is written, and the next dream

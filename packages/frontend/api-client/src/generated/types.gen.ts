@@ -3105,11 +3105,13 @@ export type SaveBotMemoryRequest = {
         content: string;
         tier: 'profile' | 'log';
         seenAt: string;
+        after?: string | null;
     }>;
     added: Array<{
         id: string;
         content: string;
         tier: 'profile' | 'log';
+        after?: string | null;
     }>;
     removed: Array<{
         id: string;
@@ -16714,6 +16716,10 @@ export type FindBotMemoryPageData = {
          * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
          */
         cursor?: string;
+        /**
+         * `newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.
+         */
+        order?: 'newest' | 'placed';
     };
     url: '/api/v1/bots/{id}/memory/page';
 };
