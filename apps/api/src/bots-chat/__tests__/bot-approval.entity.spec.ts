@@ -9,6 +9,7 @@ import {
   stoppedLine,
 } from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
 
 /**
@@ -69,6 +70,17 @@ describe('BotApprovalEntity', () => {
     approval.clearEvents();
     expect(() => approval.deny('user-1', NOW)).toThrow();
     expect(approval.domainEvents).toEqual([]);
+  });
+
+  // What breaks this: a card that says why it asks in English alone, or in a
+  // code alone, which an older client cannot say.
+  it('keeps why it asks as a code and in words, and neither when the call says it all', () => {
+    const because = causeOf('hostRefused', { host: 'mac-mini', because: causeOf('EXEC_002') });
+    expect(pending(undefined, { because })).toMatchObject({
+      reviewCause: because,
+      reviewNote: 'mac-mini refused: this program is not on the host’s allowlist',
+    });
+    expect(pending()).toMatchObject({ reviewCause: null, reviewNote: null });
   });
 
   it('starts pending, undecided, with a summary cut to fit the card', () => {
@@ -178,23 +190,26 @@ describe('approvedCallFailure', () => {
         isError: false,
         outcome: failedBecause('Exit code 1'),
       }),
-    ).toBe('Exit code 1');
+    ).toEqual({ kind: 'failed', reason: 'Exit code 1' });
   });
 
   it('is the first line of a call that errored', () => {
     expect(
       approvedCallFailure({ content: 'SESSIONS_010: Host offline.\nTry later', isError: true }),
-    ).toBe('SESSIONS_010: Host offline.');
+    ).toEqual({ kind: 'failed', reason: 'SESSIONS_010: Host offline.' });
   });
 
   // What breaks this: "Done" over a call Gmail stopped, or the advice to the model shown as the reason.
-  it('names the system that limited the call, whether it errored or stopped partway', () => {
+  it('names the system that limited the call and until when, whether it errored or stopped partway', () => {
     const rateLimit = { system: 'Gmail', resetAt: NOW };
-    const reason = 'Gmail is limiting requests, so some of it may not be done.';
     for (const isError of [true, false]) {
       expect(
         approvedCallFailure({ content: 'MAIL_008: wait, do not retry', isError, rateLimit }),
-      ).toBe(reason);
+      ).toEqual({
+        kind: 'failed',
+        reason: 'Gmail is limiting requests until 10:00 UTC, so some of it may not be done.',
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until: NOW.toISOString() } },
+      });
     }
   });
 

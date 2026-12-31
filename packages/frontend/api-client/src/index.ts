@@ -146,6 +146,7 @@ export type {
   BotSessionEventResponseDto,
   BotSessionMatchResponseDto,
   BotSkillResponseDto,
+  BotStepCauseResponseDto,
   BotSubagentRunResponseDto,
   BotSubmittedFormValueResponseDto,
   BotSuggestionResponseDto,

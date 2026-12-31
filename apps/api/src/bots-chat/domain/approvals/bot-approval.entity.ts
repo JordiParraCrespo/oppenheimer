@@ -14,6 +14,7 @@ import {
   type Scope,
 } from '@oppenheimer/shared';
 import { BotApprovalChangedDomainEvent } from '../events/bot-approval-changed.domain-event';
+import { type BotStepCause, causeWords } from '../messages/bot-step-cause.policy';
 import { currentToolCall } from '../tools/bot-tool-names.policy';
 import { clipped } from '../tools/bot-tool-text.policy';
 import { BotToolPermissionEntity, type BotToolSubject } from './bot-tool-permission.entity';
@@ -36,8 +37,10 @@ export interface BotApprovalProps {
   sharesOutside: boolean;
   /** The tool is decided call by call: the card offers this call only. */
   perCallOnly: boolean;
-  /** Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused. */
+  /** Why the card is up, when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. */
   reviewNote: string | null;
+  /** The same as a code, for a client that says it in its own language; null on a card from before the codes. */
+  reviewCause: BotStepCause | null;
   /** How far the yes went; null while pending and on any other outcome. */
   reach: BotApprovalReach | null;
   status: BotApprovalStatus;
@@ -64,7 +67,7 @@ export interface BotApprovalProps {
 export const BOT_APPROVAL_SUMMARY_MAX = 500;
 /** How much of the tool's answer an approval keeps. */
 export const BOT_APPROVAL_RESULT_MAX = 2_000;
-/** How long the line saying why a rule paused a call may be. */
+/** How long the line saying why a call waits may be. */
 export const BOT_APPROVAL_REVIEW_NOTE_MAX = 400;
 
 /**
@@ -97,19 +100,19 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
     subject?: BotToolSubject | null;
     sharesOutside?: boolean;
     perCallOnly?: boolean;
-    reviewNote?: string | null;
+    because?: BotStepCause | null;
   }): BotApprovalEntity {
+    const { because = null, ...call } = props;
     const approval = new BotApprovalEntity({
       id: randomUUID(),
       props: {
-        ...props,
+        ...call,
         summary: clipped(props.summary.trim(), BOT_APPROVAL_SUMMARY_MAX),
         subject: props.subject ?? null,
         sharesOutside: props.sharesOutside ?? false,
         perCallOnly: props.perCallOnly ?? false,
-        reviewNote: props.reviewNote
-          ? clipped(props.reviewNote.trim(), BOT_APPROVAL_REVIEW_NOTE_MAX)
-          : null,
+        reviewNote: because ? clipped(causeWords(because), BOT_APPROVAL_REVIEW_NOTE_MAX) : null,
+        reviewCause: because,
         reach: null,
         status: 'pending',
         result: null,
@@ -167,6 +170,10 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   }
   get reviewNote(): string | null {
     return this.props.reviewNote;
+  }
+
+  get reviewCause(): BotStepCause | null {
+    return this.props.reviewCause;
   }
   get reach(): BotApprovalReach | null {
     return this.props.reach;

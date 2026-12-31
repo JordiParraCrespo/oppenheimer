@@ -51,6 +51,19 @@ const KINDS: [kind: string, raw: Record<string, unknown>, json: string][] = [
     },
     '{"kind":"approval","outcome":"approved","tool":"sessions_start","summary":"Start it","sessionId":"session-1","approvalId":"approval-1","stage":"finished"}',
   ],
+  // What breaks this: a failure's code lost on the way back, and an English reason in a Spanish chat.
+  [
+    'approval',
+    {
+      stage: 'finished',
+      cause: { values: { exit: '1' }, code: 'exitCode' },
+      reason: 'Exit code 1',
+      summary: 'Test it',
+      tool: 'run_command',
+      outcome: 'failed',
+    },
+    '{"kind":"approval","outcome":"failed","tool":"run_command","summary":"Test it","sessionId":null,"reason":"Exit code 1","cause":{"code":"exitCode","values":{"exit":"1"}},"stage":"finished"}',
+  ],
   [
     'question',
     {

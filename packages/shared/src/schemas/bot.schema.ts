@@ -17,6 +17,7 @@ import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
+import type { BotStepCause } from './bot-step-cause.schema.js';
 import { listPageSchema } from './pagination.schema.js';
 import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
@@ -894,6 +895,8 @@ export interface BotApprovalEvent {
   approvalId?: string;
   /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
   reason?: string;
+  /** The same as a code, to say in the reader's language; absent when only the words say it: a system's own, or a tool's refusal. */
+  cause?: BotStepCause;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call
@@ -1533,14 +1536,18 @@ export type BotSubagentStatus = (typeof BOT_SUBAGENT_STATUSES)[number];
 
 /**
  * One subagent a `delegate` call ran inside the turn: the task it was given,
- * how it ended, what it answered (or why it failed), the tools it called, in
+ * how it ended and why, what it answered, the tools it called, in
  * order, and what it cost.
  */
 export interface BotSubagentRun {
   task: string;
   status: BotSubagentStatus;
-  /** Its answer, cut short; on a failure, why. Empty when it said nothing. */
+  /** Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing. */
   result: string;
+  /** Why it did not finish, as a code; absent when only `result` says it. */
+  cause?: BotStepCause;
+  /** With `cause`: what it had written, without why. */
+  written?: string;
   /** The tools it called, by name, in the order it called them. */
   toolCalls: string[];
   inputTokens: number;

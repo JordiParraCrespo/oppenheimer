@@ -12,6 +12,7 @@ import {
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../messages/bot-message.entity';
+import { causeOf } from '../messages/bot-step-cause.policy';
 import { type BotStepOutcome, failedBecause } from '../messages/bot-step-outcome.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
@@ -88,14 +89,15 @@ export interface ApprovedCallAnswer {
  * A command that ended with an error, or a host that refused, answers like any
  * other call: its outcome says so, as it does for a call nobody was asked
  * about. A limit is named by its system: the answer's own words are advice to
- * the model.
+ * the model, and it says until when.
  */
-export function approvedCallFailure(answer: ApprovedCallAnswer): string | null {
+export function approvedCallFailure(answer: ApprovedCallAnswer): BotStepOutcome | null {
   if (answer.rateLimit) {
-    return `${answer.rateLimit.system} is limiting requests, so some of it may not be done.`;
+    const { system, resetAt } = answer.rateLimit;
+    return failedBecause(causeOf('rateLimited', { system, until: resetAt.toISOString() }));
   }
-  if (answer.isError) return failedBecause(answer.content).reason;
-  return answer.outcome?.kind === 'failed' ? (answer.outcome.reason ?? '') : null;
+  if (answer.outcome?.kind === 'failed') return answer.outcome;
+  return answer.isError ? failedBecause(answer.content) : null;
 }
 
 /**
@@ -293,10 +295,11 @@ export function approvalFinishedTurn(
   by: string,
   answer: ApprovedCallAnswer,
 ) {
-  const reason = approvedCallFailure(answer);
+  const failure = approvedCallFailure(answer);
   return eventTurn(props, approvalFinishedWords(approval, by, answer), {
     ...approvalEventOf(approval),
-    ...(reason ? { reason } : {}),
+    ...(failure?.reason && { reason: failure.reason }),
+    ...(failure?.cause && { cause: failure.cause }),
     stage: 'finished',
   });
 }

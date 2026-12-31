@@ -21,6 +21,7 @@ import { LinkTaskSessionCommand } from '../../../../../tasks/commands/link-task-
 import { FindTaskQuery } from '../../../../../tasks/queries/find-task/find-task.query';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { BOT_APPROVAL_RESULT_MAX } from '../../../../domain/approvals/bot-approval.entity';
@@ -315,7 +316,7 @@ describe('BotSessionToolsFactory', () => {
       subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
       sharesOutside: false,
       perCallOnly: false,
-      reviewNote: null,
+      because: null,
     });
     expect(result.content).toContain('End your turn now');
     expect(commandBus.execute).not.toHaveBeenCalled();
@@ -1442,7 +1443,7 @@ describe('BotSessionToolsFactory', () => {
     ]);
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const { data } = await call('restart_session', { session_id: session.id });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('Its host is offline');
+    expect(codedReason(data)).toBe('The session’s host is offline');
   });
 
   // What breaks this: a launch the API still sends marked as lost.

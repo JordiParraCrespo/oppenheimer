@@ -1,4 +1,5 @@
 import type { BotToolSubject } from '../../domain/approvals/bot-tool-permission.entity';
+import type { BotStepCause } from '../../domain/messages/bot-step-cause.policy';
 
 /** One call of an asking tool, as the owner will be asked about it. */
 export interface BotApprovalCall {
@@ -17,8 +18,8 @@ export interface BotApprovalCall {
   sharesOutside: boolean;
   /** Every call of the tool is decided on its own: the card offers this call only. */
   perCallOnly: boolean;
-  /** Why it is asked, when the call alone does not say: a rule, rules that could not be checked, or what a host refused. The card says it. */
-  reviewNote?: string | null;
+  /** Why it is asked, when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. The card says it. */
+  because: BotStepCause | null;
 }
 
 /**

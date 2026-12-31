@@ -29,6 +29,7 @@ import {
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
@@ -44,6 +45,7 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  * it started is kept as data, beside words that never name it.
  */
 const OWNER = 'owner-1';
+const SCREEN_OFF = causeOf('hostRefused', { host: 'build-02', because: causeOf('COMPUTER_001') });
 const TOKEN: readonly Scope[] = ['sessions:write', 'bots:write'];
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
 
@@ -61,6 +63,10 @@ function setup(
     notDone?: boolean;
     /** A system's limit stops the call after part of it. */
     limited?: boolean;
+    /** The bot's owner left the workspace. */
+    ownerGone?: boolean;
+    /** The stored call says no place to run in. */
+    noPlace?: boolean;
     tool?: string;
   } = {},
 ) {
@@ -89,7 +95,9 @@ function setup(
     botId: bot.id,
     turnId: asked.id,
     tool: options.tool ?? 'sessions_start',
-    input: options.tool ? { computer: 'on' } : { task: 'Fix the test', where: 'host' },
+    input: options.tool
+      ? { computer: 'on' }
+      : { task: 'Fix the test', ...(!options.noPlace && { where: 'host' }) },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -101,7 +109,7 @@ function setup(
     if (options.blocked) {
       return {
         content: 'build-02 refused.',
-        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
+        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: SCREEN_OFF },
       };
     }
     if (options.limited) {
@@ -110,7 +118,7 @@ function setup(
         rateLimit: { system: 'Gmail', resetAt: new Date() },
       };
     }
-    if (options.notDone) return notDone('It ran.\nExit code 1', 'Exit code 1');
+    if (options.notDone) return notDone('It ran.\nExit code 1', causeOf('exitCode', { exit: '1' }));
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const changeHost = vi.fn(async () => 'on');
@@ -143,7 +151,7 @@ function setup(
     request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'a-2' })),
   });
   const owners = botOwnerScopeResolverFake({
-    resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
+    resolve: vi.fn(async () => (options.ownerGone ? null : emptyScope(OWNER, 'org-1'))),
   });
 
   const approvals = watched(
@@ -224,10 +232,14 @@ describe('RunApprovedCallCommandHandler', () => {
   });
 
   it('runs nothing when the asking turn’s token did not cover the tool', async () => {
-    const { run, approval, execute } = setup({ askedWith: ['bots:write'] });
+    const { run, approval, execute, effects } = setup({ askedWith: ['bots:write'] });
     await execute();
     expect(run).not.toHaveBeenCalled();
     expect(approval.status).toBe('failed');
+    // Our own refusal, said as a code: a Spanish chat had it in English.
+    expect(effects().continuation?.opening.event).toMatchObject({
+      cause: { code: 'credentialLacksScope' },
+    });
   });
 
   it('runs under a token that covers the tool on both sides', async () => {
@@ -255,7 +267,7 @@ describe('RunApprovedCallCommandHandler', () => {
         tool: 'set_host_settings',
         input: { computer: 'on' },
         summary: 'Turn the screen on',
-        reviewNote: 'The screen is off.',
+        because: SCREEN_OFF,
         perCallOnly: true,
       }),
     );
@@ -279,6 +291,9 @@ describe('RunApprovedCallCommandHandler', () => {
     await byToken.execute();
     expect(byToken.changeHost).not.toHaveBeenCalled();
     expect(byToken.approval.status).toBe('failed');
+    expect(byToken.effects().continuation?.opening.event).toMatchObject({
+      cause: { code: 'needsOwner' },
+    });
     const byOwner = setup({ tool: 'set_host_settings' });
     await byOwner.execute();
     expect(byOwner.changeHost).toHaveBeenCalledOnce();
@@ -289,7 +304,11 @@ describe('RunApprovedCallCommandHandler', () => {
     await execute();
     expect(approval.status).toBe('failed');
     const opening = effects().continuation?.opening;
-    expect(opening?.event).toMatchObject({ outcome: 'failed', reason: expect.any(String) });
+    expect(opening?.event).toMatchObject({
+      outcome: 'failed',
+      reason: expect.any(String),
+      cause: { code: 'unexpected' },
+    });
     expect(opening?.content).toContain('It ran and failed');
   });
 
@@ -301,6 +320,10 @@ describe('RunApprovedCallCommandHandler', () => {
     expect(effects().continuation?.opening.event).toMatchObject({
       outcome: 'failed',
       reason: expect.stringContaining('Gmail'),
+      cause: {
+        code: 'rateLimited',
+        values: { system: 'Gmail', until: expect.stringMatching(/T.*Z$/) },
+      },
     });
   });
 
@@ -310,8 +333,26 @@ describe('RunApprovedCallCommandHandler', () => {
     await execute();
     expect(approval.status).toBe('failed');
     expect(effects().continuation?.opening).toMatchObject({
-      event: { outcome: 'failed', stage: 'finished', reason: 'Exit code 1' },
+      event: {
+        outcome: 'failed',
+        stage: 'finished',
+        reason: 'Exit code 1',
+        cause: { code: 'exitCode', values: { exit: '1' } },
+      },
       content: expect.stringContaining('It ran: It ran.\nExit code 1'),
+    });
+  });
+
+  it.each([
+    [{ ownerGone: true }, 'ownerGone'],
+    [{ noPlace: true }, 'toolNoPlace'],
+  ])('runs nothing for %j, and says why as a code', async (options, code) => {
+    const { run, execute, effects } = setup(options);
+    await execute();
+    expect(run).not.toHaveBeenCalled();
+    expect(effects().continuation?.opening.event).toMatchObject({
+      outcome: 'failed',
+      cause: { code },
     });
   });
 

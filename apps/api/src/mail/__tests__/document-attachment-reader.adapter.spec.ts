@@ -56,6 +56,13 @@ describe('DocumentAttachmentReaderAdapter', () => {
     expect(reading.kind === 'text' && reading.text).toContain('Total due: 1,250.00 EUR');
   });
 
+  // What breaks this: a scanned invoice told as a damaged file.
+  it('says a PDF with no text in it is a scan', async () => {
+    await expect(
+      reader.read({ filename: 'scan.pdf', mimeType: 'application/pdf', bytes: pdfSaying('') }),
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'scan' });
+  });
+
   // Invoice PDFs map glyphs to U+0000 in their fonts' ToUnicode,
   // and text that keeps those NULs cannot be stored as the bot's tool result.
   it('reads a PDF whose font maps a glyph to NUL without the NUL', async () => {
@@ -112,16 +119,27 @@ describe('DocumentAttachmentReaderAdapter', () => {
   it('leaves archives and programs closed, and says a damaged file could not be read', async () => {
     await expect(
       reader.read({ filename: 'all.zip', mimeType: 'application/zip', bytes: Buffer.from('PK') }),
-    ).resolves.toMatchObject({ kind: 'unreadable' });
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'type' });
     await expect(
       reader.read({
         filename: 'setup.exe',
         mimeType: 'application/x-msdownload',
         bytes: Buffer.from('MZ'),
       }),
-    ).resolves.toMatchObject({ kind: 'unreadable' });
+    ).resolves.toMatchObject({
+      kind: 'unreadable',
+      why: 'type',
+      type: 'application/x-msdownload',
+    });
     await expect(
       reader.read({ filename: 'broken.docx', mimeType: '', bytes: Buffer.from('not a zip') }),
-    ).resolves.toMatchObject({ kind: 'unreadable', reason: expect.stringContaining('damaged') });
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'damaged' });
+    // With no type sent, the extension says it; with neither, nothing does.
+    await expect(
+      reader.read({ filename: 'a.xyz', mimeType: '', bytes: Buffer.from('x') }),
+    ).resolves.toMatchObject({ why: 'type', type: 'xyz' });
+    await expect(
+      reader.read({ filename: 'trailing.', mimeType: '', bytes: Buffer.from('x') }),
+    ).resolves.toMatchObject({ why: 'untyped' });
   });
 });

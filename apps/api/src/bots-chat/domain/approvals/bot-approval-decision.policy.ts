@@ -1,4 +1,5 @@
 import type { BotPermission } from '@oppenheimer/shared';
+import type { BotStepCause } from '../messages/bot-step-cause.policy';
 import { grantedLine } from './bot-approval.policy';
 import { autoReviews } from './bot-auto-review.policy';
 import { rulesToReview } from './bot-rule-review.policy';
@@ -45,13 +46,13 @@ export type BotApprovalPlan =
 /** What one review said: run (and why), ask (and why), or nothing either way. */
 export type BotApprovalVerdict =
   | { effect: 'allow'; line: string }
-  | { effect: 'ask'; note: string | null }
+  | { effect: 'ask'; because: BotStepCause | null }
   | { effect: 'none' };
 
 /** Where a call ends: it runs (its step saying why, when it would have asked), or it raises its card. */
 export type BotApprovalOutcome =
   | { kind: 'run'; line: string | null }
-  | { kind: 'ask'; note: string | null };
+  | { kind: 'ask'; because: BotStepCause | null };
 
 export function approvalPlan(input: {
   preset: BotPermission;
@@ -97,7 +98,7 @@ export async function decideApproval(
     if (verdict.effect === 'allow') {
       return { kind: 'run', line: plan.otherwise === 'ask' ? verdict.line : null };
     }
-    if (verdict.effect === 'ask') return { kind: 'ask', note: verdict.note };
+    if (verdict.effect === 'ask') return { kind: 'ask', because: verdict.because };
   }
-  return plan.otherwise === 'run' ? { kind: 'run', line: null } : { kind: 'ask', note: null };
+  return plan.otherwise === 'run' ? { kind: 'run', line: null } : { kind: 'ask', because: null };
 }

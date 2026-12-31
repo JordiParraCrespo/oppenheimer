@@ -2,12 +2,10 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { type Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
-import {
-  STEP_OUTCOME_DATA_KEY,
-  stepOutcomeOfData,
-} from '../../../../domain/messages/bot-step-outcome.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
@@ -74,7 +72,12 @@ function setup(clock: Clock = CALL_CLOCK) {
   const web = {
     fetch: vi.fn<WebPagePort['fetch']>(async (url): Promise<WebPageResult> => {
       const html = PAGES[url];
-      if (!html) return { kind: 'failed', reason: 'The address answered 404.' };
+      if (!html)
+        return {
+          kind: 'failed',
+          reason: 'The address answered 404.',
+          cause: causeOf('addressAnswered', { status: '404' }),
+        };
       return {
         kind: 'page',
         page: {
@@ -434,7 +437,7 @@ describe('BotProductToolsFactory', () => {
     const { data } = await lookup
       .bind(context())
       .run({ ...WHITE, country, urls }, { signal: new AbortController().signal });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    expect(codedReason(data)).toBe(reason);
   });
 
   it('names the page that answered with an error, for the bot and for the chat', async () => {
@@ -447,13 +450,17 @@ describe('BotProductToolsFactory', () => {
       .bind(context())
       .run({ ...WHITE, urls: [url] }, { signal: new AbortController().signal });
     expect(content).toContain(`- ${url}: the page answered 503.`);
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('The page answered 503.');
+    expect(codedReason(data)).toBe('The page answered 503.');
   });
 
   it('gives the bot what to do about a page it cannot read, and the person only why', async () => {
     const { web, lookup } = setup();
     const reason = promptText('web/tools.page-reason', { contentType: 'application/pdf' });
-    web.fetch.mockResolvedValueOnce({ kind: 'refused', reason });
+    web.fetch.mockResolvedValueOnce({
+      kind: 'refused',
+      reason,
+      cause: causeOf('pageNotText', { type: 'application/pdf' }),
+    });
     const { content, data } = await lookup
       .bind(context())
       .run(
@@ -461,9 +468,7 @@ describe('BotProductToolsFactory', () => {
         { signal: new AbortController().signal },
       );
     expect(content).toContain(`https://a.example/x.pdf: refused: ${reason}`);
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Not a text page (application/pdf); it was not read.',
-    );
+    expect(codedReason(data)).toBe('Not a text page (application/pdf); it was not read.');
   });
 
   // What breaks this: the words the bot is given ("Tell the person…") shown to
@@ -481,7 +486,7 @@ describe('BotProductToolsFactory', () => {
       const { data } = await lookup
         .bind(context(budget))
         .run({ ...WHITE, urls }, { signal: new AbortController().signal });
-      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+      expect(codedReason(data)).toBe(reason);
     },
   );
 });

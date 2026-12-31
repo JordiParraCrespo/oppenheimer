@@ -5,6 +5,7 @@ import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-su
 import { UseHostComputerCommand } from '../../../../../sessions/modules/host-access/commands/use-host-computer/use-host-computer.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -183,6 +184,6 @@ describe('use_computer', () => {
   ])('says for the chat what %s came to', async (code, reason) => {
     const { call } = setup({ permission: 'full' }, { kind: 'failed', code, detail: 'raw' });
     const { data } = await call({ action: 'click', x: 1, y: 1 });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(reason);
+    expect(codedReason(data)).toMatch(reason);
   });
 });

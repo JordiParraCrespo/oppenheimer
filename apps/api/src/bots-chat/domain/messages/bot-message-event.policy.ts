@@ -21,6 +21,7 @@ import {
   TASK_STATUSES,
 } from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
+import { causeOfRecord } from './bot-step-cause.policy';
 
 /**
  * The event a chat's line holds, read back from its jsonb column whatever a
@@ -35,6 +36,7 @@ export function toMessageEvent(raw: Record<string, unknown> | null): BotMessageE
     const outcome = BOT_EVENT_OUTCOMES.find((known) => known === raw.outcome);
     if (!outcome) return null;
     const stage = BOT_APPROVAL_EVENT_STAGES.find((known) => known === raw.stage);
+    const cause = causeOfRecord(raw.cause);
     return {
       kind: 'approval',
       outcome,
@@ -43,6 +45,7 @@ export function toMessageEvent(raw: Record<string, unknown> | null): BotMessageE
       sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : null,
       ...(typeof raw.approvalId === 'string' && { approvalId: raw.approvalId }),
       ...(typeof raw.reason === 'string' && { reason: raw.reason }),
+      ...(cause && { cause }),
       ...(stage && { stage }),
     };
   }

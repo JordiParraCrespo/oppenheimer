@@ -1609,6 +1609,7 @@ export type PromptId =
   | "web/tools-subagents.delegate-refused-turn-has"
   | "web/tools.refused-not-http"
   | "web/tools.refused-has-credentials"
+  | "web/tools.refused-not-a-url"
   | "web/tools.refused-not-public"
   | "web/tools.shown-image-url"
   | "web/tools.shown-image-caption"
@@ -1629,6 +1630,11 @@ export type PromptId =
   | "web/tools.show-image-refused-turn-has"
   | "web/tools.show-image-shown-person-under"
   | "web/tools.show"
+  | "web/tools.no-answer"
+  | "web/tools.connection-failed"
+  | "web/tools.connection-failed-code"
+  | "web/tools.too-many-redirects"
+  | "web/tools.fetch-image-answered"
   | "web/tools.fetch-image-reason"
   | "web/tools.resolve-reason-name-does-resolve"
   | "web/tools.resolve-reason-address-public-internet"
@@ -2422,6 +2428,10 @@ export interface PromptSlots {
   "web/tools.show-image-images": { messageImagesMax: string };
   "web/tools.show-image-refused-turn-has": { url: string; shownImagesPerTurn: string };
   "web/tools.show-image-shown-person-under": { shownCount: string; imagesCount: string };
+  "web/tools.no-answer": { seconds: string };
+  "web/tools.connection-failed-code": { code: string };
+  "web/tools.too-many-redirects": { max: string };
+  "web/tools.fetch-image-answered": { status: string };
   "web/tools.fetch-image-reason": { maxBytes: string };
   "web/tools.resolve-reason-name-does-resolve": { host: string };
   "web/tools.page-reason": { contentType: string };
@@ -4054,6 +4064,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "web/tools-subagents.delegate-refused-turn-has": "Refused: this turn has already delegated {{subagentCallsPerTurn}} times, the limit. Answer with what the earlier calls returned, and do any lookup still open yourself.",
   "web/tools.refused-not-http": "Only http and https pages can be fetched, not {{protocol}}. Give the page's https:// address.",
   "web/tools.refused-has-credentials": "A URL with a user name or password is refused. Give the same address without them, or ask the person for a public one.",
+  "web/tools.refused-not-a-url": "That is not a valid URL.",
   "web/tools.refused-not-public": "That address is not on the public internet. Find the page with web search, or ask the person for a public address.",
   "web/tools.shown-image-url": "The image's own address, with https://: a PNG, JPEG, GIF or WebP file, not the page it is on. Required.",
   "web/tools.shown-image-caption": "What it shows, in a few words; it becomes the picture's title in the chat. Default: the file's name.",
@@ -4074,6 +4085,11 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "web/tools.show-image-refused-turn-has": "{{url}}: refused, this turn has already shown {{shownImagesPerTurn}} images, the limit. Say where the rest can be found.",
   "web/tools.show-image-shown-person-under": "Shown to the person under your reply: {{shownCount}} of {{imagesCount}}.",
   "web/tools.show": "refused, that is not a PNG, JPEG, GIF or WebP image. Find that picture's own PNG, JPEG, GIF or WebP address, or give the page instead.",
+  "web/tools.no-answer": "No answer within {{seconds}} seconds.",
+  "web/tools.connection-failed": "The connection failed.",
+  "web/tools.connection-failed-code": "The connection failed ({{code}}).",
+  "web/tools.too-many-redirects": "More than {{max}} redirects.",
+  "web/tools.fetch-image-answered": "The address answered {{status}}.",
   "web/tools.fetch-image-reason": "The image is larger than {{maxBytes}} bytes. Find a smaller copy, or give the page instead.",
   "web/tools.resolve-reason-name-does-resolve": "The name {{host}} does not resolve. Check the address, or find the page with web search.",
   "web/tools.resolve-reason-address-public-internet": "That address is not on the public internet. Find the page with web search, or ask the person for a public address.",

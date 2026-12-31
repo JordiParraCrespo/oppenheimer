@@ -1,6 +1,7 @@
 import {
   type BotMessageEntity,
   type BotToolStep,
+  botSubagentFailure,
   firstLine,
   stepFailure,
   type ToolAction,
@@ -10,6 +11,7 @@ import {
 import { webSearchWords } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
+import { causeText } from '../../../../lib/cause-text';
 import { routineEventText } from '../../../../lib/routine-event';
 import { askedWords } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
@@ -28,6 +30,8 @@ import { questionEventText } from './question-event';
 export interface ChatExportWords {
   botName: string;
   formatTime: (date: Date) => string;
+  /** An instant days away, when only its date matters. */
+  formatDay: (date: Date) => string;
   t: TFunction;
 }
 
@@ -69,7 +73,7 @@ function saidOf(action: ToolAction, t: TFunction): string {
 /** Why a call did not go through: a rate limit, with when it lifts, or a failure; null when it did. */
 function markOf(
   step: BotToolStep,
-  { formatTime, t }: Omit<ChatExportWords, 'botName'>,
+  { formatTime, formatDay, t }: Omit<ChatExportWords, 'botName'>,
 ): string | null {
   if (step.rateLimit) {
     return t('bots.chat.activity.stepLimited', {
@@ -77,19 +81,25 @@ function markOf(
       time: formatTime(step.rateLimit.resetAt),
     });
   }
-  return stepFailure(step) ? t('common.chat.tools.failed') : null;
+  const failure = stepFailure(step);
+  if (!failure) return null;
+  const why = causeText(failure, t, { time: formatTime, day: formatDay });
+  return [t('common.chat.tools.failed'), why].filter(Boolean).join(': ');
 }
 
 /**
  * One call, as the chat's trace says it, marked when it failed or when a
  * system's rate limit stopped it (a wait, with its time); a `delegate` call
- * with a line under it per subagent and how it ended.
+ * with a line under it per subagent, how it ended and why when it failed.
  */
 function stepLine(step: BotToolStep, words: Omit<ChatExportWords, 'botName'>): string {
   const { t } = words;
-  const children = (step.subagents ?? []).map(
-    (run) => `\n  - ${run.task} (${t(`bots.chat.activity.subagent.${run.status}`)})`,
-  );
+  const children = (step.subagents ?? []).map((run) => {
+    const failure = botSubagentFailure(run);
+    const why = failure && causeText(failure, t, { time: words.formatTime, day: words.formatDay });
+    const ended = [t(`bots.chat.activity.subagent.${run.status}`), why].filter(Boolean).join(': ');
+    return `\n  - ${run.task} (${ended})`;
+  });
   const mark = markOf(step, words);
   const action = toolAction(step);
   const said = wasAsked(step) ? askedOf(step, action, t) : saidOf(action, t);
@@ -114,7 +124,8 @@ function body(message: BotMessageEntity, words: Omit<ChatExportWords, 'botName'>
   if (message.role === 'event' && event?.kind === 'routine') return routineEventText(event, t);
   if (message.role === 'event' && event?.kind === 'approval') {
     const line = t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
-    return event.reason ? `${line}\n${event.reason}` : line;
+    const why = causeText(event, t, { time: words.formatTime, day: words.formatDay });
+    return why ? `${line}\n${why}` : line;
   }
   if (message.role === 'event' && event?.kind === 'question') return questionEventText(event, t);
   if (message.role === 'event' && event?.kind === 'form') return formEventText(event, t);
@@ -141,9 +152,9 @@ export function chatExportHeader({ botName, formatTime, t }: ChatExportWords, ex
 /** One message's piece of the file, after a blank line; empty for a message with nothing to say. */
 export function chatExportChunk(
   message: BotMessageEntity,
-  { botName, formatTime, t }: ChatExportWords,
+  { botName, formatTime, formatDay, t }: ChatExportWords,
 ): string {
-  const text = body(message, { formatTime, t });
+  const text = body(message, { formatTime, formatDay, t });
   if (!text) return '';
   return `\n**${author(message, botName, t)}** · ${formatTime(message.createdAt)}\n\n${text}\n`;
 }
