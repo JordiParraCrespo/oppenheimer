@@ -21,7 +21,8 @@ export const GithubTokenCheckProblemResponses = () =>
   applyDecorators(
     ApiProblemResponse({
       status: 422,
-      description: 'GitHub did not accept the token',
+      description:
+        'GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again',
       code: 'GITHUB_018',
     }),
     ApiProblemResponse({

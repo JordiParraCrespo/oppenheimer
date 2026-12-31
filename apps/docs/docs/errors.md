@@ -493,12 +493,14 @@ on those routes are still `GITHUB_015`.
 repositories the App will never be installed on. `GITHUB_018` is GitHub
 answering `401` when a token is added or checked again: mistyped, expired,
 revoked, or an organisation's fine-grained token still waiting for an owner's
-approval; nothing is stored from it. `GITHUB_019` is also somebody else's
+approval; nothing is stored from it. Checking a token kept under a
+`GITHUB_USER_TOKEN_KEY` that has since been replaced answers it too: add the
+token again. `GITHUB_019` is also somebody else's
 token. `GITHUB_021` means the server has no `GITHUB_USER_TOKEN_KEY` to seal
 tokens with. `GITHUB_022` answers a review, comment, merge or review session
 on a repository read through a token: those happen on GitHub. `GITHUB_023`
-means no token of the person's that GitHub still accepts opens the
-repository, or a pin names a token that does not open it.
+means no token of the person's that GitHub still accepts, and this server can
+still open, opens the repository, or a pin names a token that does not open it.
 
 ## Pull requests
 
@@ -955,7 +957,8 @@ model provider's key, so no bot can answer. `BOTS_012` is a provider other than
 
 `BOTS_013` is a message to a bot whose provider has no key in the workspace;
 store one in Settings → Model providers. A turn that finds the key gone when
-it runs fails with the same words. `BOTS_014` is a turn that is not this bot's,
+it runs fails with the same words, and so does one whose every key was stored
+under a `BOTS_PROVIDER_KEY` that has since been replaced: store it again. `BOTS_014` is a turn that is not this bot's,
 or not in the caller's workspace.
 
 `BOTS_015` is an approval (a Needs input card) that is not this bot's, or not

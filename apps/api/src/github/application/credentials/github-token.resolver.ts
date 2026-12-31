@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { AppError, Clock } from '@oppenheimer/backend-core';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
 import type { ListPage, ListPageRequest } from '../../../config/list-page';
 import type {
   GithubTokenRecord,
@@ -21,6 +21,7 @@ import {
   GithubNoTokenForRepositoryError,
   GithubTokenLabelTakenError,
   GithubTokenNotFoundError,
+  GithubTokenRefusedError,
   GithubTokensNotConfiguredError,
 } from '../github-errors.factory';
 import { tokenCheckOf } from './github-token-check.factory';
@@ -32,6 +33,8 @@ import { tokenCheckOf } from './github-token-check.factory';
  */
 @Injectable()
 export class GithubTokenResolver {
+  private readonly logger = new Logger(GithubTokenResolver.name);
+
   constructor(
     @Inject(GITHUB_TOKEN_REPOSITORY)
     private readonly tokens: GithubTokenRepositoryPort,
@@ -70,14 +73,15 @@ export class GithubTokenResolver {
 
   /**
    * Asks GitHub again what the token opens and when it expires. A token GitHub
-   * now refuses is marked, so it stops being chosen, and the refusal answered.
+   * now refuses is marked, so it stops being chosen, and the refusal answered;
+   * so is one sealed under a key this server no longer has.
    */
   async recheck(userId: string, id: string, now: Date): Promise<void> {
     this.assertConfigured();
     const token = await this.requireOwn(userId, id);
     let inspection: GithubTokenInspection;
     try {
-      inspection = await this.github.inspect(this.sealer.open(token.tokenSealed));
+      inspection = await this.github.inspect(this.openedToCheck(token));
     } catch (error) {
       if (error instanceof AppError && error.code === GithubErrors.TOKEN_REFUSED.code) {
         await this.tokens.recordRefusal(userId, id, now);
@@ -133,14 +137,28 @@ export class GithubTokenResolver {
   /**
    * The credential that reads the repository now, counted against the person
    * the token belongs to. `GITHUB_023` when no token of theirs that still works
-   * opens it.
+   * opens it. A token sealed under a key this server no longer has is marked
+   * refused, and the next one that opens the repository reads it.
    */
   async credentialFor(userId: string, githubRepoId: number, now: Date): Promise<GithubCredential> {
     this.assertConfigured();
     const { token } = await this.choiceFor(userId, githubRepoId, now);
     if (!token) throw noToken(githubRepoId);
+    let secret: string;
+    try {
+      secret = this.sealer.open(token.tokenSealed);
+    } catch (error) {
+      this.logger.warn({
+        message: 'A GitHub token could not be opened; the person must add it again',
+        userId,
+        tokenId: token.id,
+        reason: loggedError(error),
+      });
+      await this.tokens.recordRefusal(userId, token.id, now);
+      return this.credentialFor(userId, githubRepoId, now);
+    }
     return {
-      token: this.sealer.open(token.tokenSealed),
+      token: secret,
       bucket: `user:${token.githubUserId}`,
       cacheScope: `token:${token.id}`,
       // A token revoked on GitHub stops being chosen at once, and another
@@ -194,6 +212,18 @@ export class GithubTokenResolver {
     const token = await this.tokens.findOneOwn(userId, id);
     if (token.isNone()) throw notFound(id);
     return token.unwrap();
+  }
+
+  /** The secret of a token being checked; one that cannot be opened is answered as one GitHub refuses. */
+  private openedToCheck(token: GithubTokenRecord): string {
+    try {
+      return this.sealer.open(token.tokenSealed);
+    } catch (error) {
+      throw new GithubTokenRefusedError({
+        detail: `This server can no longer open token ${token.label}: add it again`,
+        cause: error,
+      });
+    }
   }
 
   private assertConfigured(): void {

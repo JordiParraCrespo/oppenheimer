@@ -14,12 +14,12 @@ export interface TurnCredential {
  * else, so it never knows which providers sign in and which take a key.
  */
 export interface TurnCredentialsPort {
-  /** `BOTS_013` when the workspace has none for that provider. */
+  /** `BOTS_013` when the workspace has none for that provider that this server can open. */
   forTurn(organizationId: string, provider: ModelProvider, now: Date): Promise<TurnCredential>;
   /**
-   * Whether the workspace has a credential for `provider` that `forTurn`
-   * could open: a stored key or sign-in, and the key it is sealed under.
-   * A row read, never a refresh, so a caller can ask it on every request.
+   * Whether the workspace has a credential for `provider` and the server a key
+   * to open it with. A row read, neither opened nor refreshed, so a caller can
+   * ask it on every request, and `forTurn` may still refuse.
    */
   has(organizationId: string, provider: ModelProvider): Promise<boolean>;
   /**

@@ -47,7 +47,7 @@ export class CheckGithubTokenHttpController {
   @ApiOperation({
     summary: 'Ask GitHub about one of your tokens again',
     description:
-      'Refreshes what the token opens and when it expires. A token GitHub now refuses is marked, stops being chosen to read, and the refusal is answered.',
+      'Refreshes what the token opens and when it expires. A token GitHub now refuses, or one this server can no longer open, is marked, stops being chosen to read, and the refusal is answered.',
   })
   @ApiResponse({ status: 200, type: GithubTokenResponseDto })
   @GithubTokenCheckProblemResponses()

@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   type BotTurnFailure,
   MODEL_PROVIDER_CATALOG,
@@ -18,12 +19,14 @@ type CredentialSource = (organizationId: string, now: Date) => Promise<TurnCrede
  * Each provider's way to the credential a turn runs on, declared once: a
  * provider added to `MODEL_PROVIDERS` does not compile until it names one here.
  * A key is the provider's first stored key that is not spent, opened
- * (`keysInTurnOrder`); a sign-in (ChatGPT) is its own resolver, which
+ * (`keysInTurnOrder`), passing over one sealed under a key this server no
+ * longer has; a sign-in (ChatGPT) is its own resolver, which
  * refreshes the token it holds. A call refused for credit reports it
  * (`spent`), which marks the key and hands out the next.
  */
 @Injectable()
 export class TurnCredentialsResolver implements TurnCredentialsPort {
+  private readonly logger = new Logger(TurnCredentialsResolver.name);
   private readonly sources: Readonly<Record<ModelProvider, CredentialSource>>;
 
   constructor(
@@ -68,9 +71,8 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     const stored = await this.storedKey(organizationId, provider, used);
     if (!stored) return null;
     await this.credentials.markSpent(stored, now);
-    const next = (await this.credentials.findAllForRun(organizationId, provider))[0];
-    if (!next || next.spentAt !== null || next.id === stored.id) return null;
-    return this.opened(next);
+    const keys = await this.credentials.findAllForRun(organizationId, provider);
+    return this.firstOpened(keys.filter((key) => key.spentAt === null && key.id !== stored.id));
   }
 
   async keyLeftAfter(
@@ -102,19 +104,40 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     if (!used.keyId || !this.sealer.isConfigured()) return null;
     const keys = await this.credentials.findAllForRun(organizationId, provider);
     const stored = keys.find((key) => key.id === used.keyId);
-    if (!stored || this.sealer.open(stored.sealedKey) !== used.apiKey) return null;
-    return stored;
+    return stored && this.opened(stored)?.apiKey === used.apiKey ? stored : null;
   }
 
   private async keyFor(organizationId: string, provider: ModelProvider): Promise<TurnCredential> {
-    const stored = await this.credentials.findForRun(organizationId, provider);
-    if (stored.isNone() || !this.sealer.isConfigured()) {
-      throw new BotProviderKeyMissingError();
-    }
-    return this.opened(stored.unwrap());
+    const keys = await this.credentials.findAllForRun(organizationId, provider);
+    if (keys.length === 0 || !this.sealer.isConfigured()) throw new BotProviderKeyMissingError();
+    const credential = this.firstOpened(keys);
+    if (credential) return credential;
+    throw new BotProviderKeyMissingError({
+      detail: 'The stored key cannot be read. Store it again in Settings → Model providers.',
+    });
   }
 
-  private opened(stored: ModelProviderCredentialEntity): TurnCredential {
-    return { apiKey: this.sealer.open(stored.sealedKey), keyId: stored.id };
+  private firstOpened(keys: readonly ModelProviderCredentialEntity[]): TurnCredential | null {
+    for (const key of keys) {
+      const credential = this.opened(key);
+      if (credential) return credential;
+    }
+    return null;
+  }
+
+  /** Null for a key sealed under one this server no longer has: the owner has to store it again. */
+  private opened(stored: ModelProviderCredentialEntity): TurnCredential | null {
+    try {
+      return { apiKey: this.sealer.open(stored.sealedKey), keyId: stored.id };
+    } catch (error) {
+      this.logger.warn({
+        message: 'A model provider key could not be opened; it must be stored again',
+        organizationId: stored.organizationId,
+        provider: stored.provider,
+        keyId: stored.id,
+        reason: loggedError(error),
+      });
+      return null;
+    }
   }
 }
