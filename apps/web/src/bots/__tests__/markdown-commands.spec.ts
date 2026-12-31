@@ -37,14 +37,15 @@ function stateOf(doc: string, selection = EditorSelection.single(0)): EditorStat
 /**
  * `open`, but the editor's own first parse runs out of time after its first
  * piece, as on a busy machine: the library reads `Date.now` for its deadline,
- * then after each piece, and the second reading comes late.
+ * then after each piece. The clock then stands still, so the file's own parse
+ * to its end (`PARSE_MS`) never runs out here.
  */
 function openParsedShort(marked: string): EditorState {
   const now = Date.now();
   const clock = vi
     .spyOn(Date, 'now')
     .mockReturnValueOnce(now)
-    .mockReturnValueOnce(now + 1000);
+    .mockReturnValue(now + 1000);
   try {
     const state = open(marked);
     // Were the editor's parse not cut short, the case would prove nothing.
