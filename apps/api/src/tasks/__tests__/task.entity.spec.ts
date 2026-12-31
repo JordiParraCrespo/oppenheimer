@@ -228,3 +228,91 @@ describe('TaskEntity: the session that works it', () => {
     ]);
   });
 });
+
+describe('TaskEntity: each change is dated by the instant it is told', () => {
+  const AT = new Date('2026-12-07T09:00:00Z');
+  const logged = (change: (task: TaskEntity) => void, status: TaskEntity['status'] = 'todo') => {
+    const task = newTask(status);
+    task.clearChanges();
+    change(task);
+    return {
+      task,
+      log: task.changesToLog.map(({ kind, payload, occurredAt }) => ({
+        kind,
+        payload,
+        occurredAt,
+      })),
+    };
+  };
+  const rank = rankBetween('', null);
+
+  it('one made Done is completed then, and one made open is not', () => {
+    const made = (status: TaskEntity['status']) =>
+      TaskEntity.createNew({
+        now: AT,
+        organizationId: 'org-1',
+        projectId: 'project-1',
+        milestoneId: null,
+        status,
+        title: 'Biometric unlock',
+        createdByUserId: 'user-1',
+        actor: userActor('user-1'),
+        origin: 'person',
+      });
+    expect(made('done').completedAt).toEqual(AT);
+    expect(made('done').changesToLog.map((change) => change.kind)).toEqual([
+      'created',
+      'completed',
+    ]);
+    expect(made('todo').completedAt).toBeNull();
+    expect(made('todo').changesToLog.map((change) => change.kind)).toEqual(['created']);
+  });
+
+  it('a new due date, from the old day and time to the new', () => {
+    const { task, log } = logged((it) => it.edit({ dueDate: '2026-12-09', dueTime: '10:30' }, AT));
+    expect(task.updatedAt).toEqual(AT);
+    expect(log).toContainEqual({
+      kind: 'rescheduled',
+      payload: {
+        from: { dueDate: null, dueTime: null },
+        to: { dueDate: '2026-12-09', dueTime: '10:30' },
+      },
+      occurredAt: AT,
+    });
+  });
+
+  it('a move to another project and milestone', () => {
+    const { task, log } = logged((it) => it.file('project-2', 'milestone-2', AT));
+    expect(task.updatedAt).toEqual(AT);
+    expect(log).toEqual([
+      {
+        kind: 'reassigned',
+        payload: {
+          from: { projectId: expect.any(String), milestoneId: null },
+          to: { projectId: 'project-2', milestoneId: 'milestone-2' },
+        },
+        occurredAt: AT,
+      },
+    ]);
+  });
+
+  it('a block with its reason, and its end', () => {
+    const { log } = logged((it) => {
+      it.block(' waiting on keys ', AT);
+      it.block(null, AT);
+    });
+    expect(log).toEqual([
+      { kind: 'blocked', payload: { reason: 'waiting on keys' }, occurredAt: AT },
+      { kind: 'unblocked', payload: {}, occurredAt: AT },
+    ]);
+  });
+
+  it('a change of column, and a Done task reopened', () => {
+    expect(logged((it) => it.place('doing', rank, AT)).log).toEqual([
+      { kind: 'status_changed', payload: { from: 'todo', to: 'doing' }, occurredAt: AT },
+    ]);
+    const reopened = logged((it) => it.place('todo', rank, AT), 'done');
+    expect(reopened.task.completedAt).toBeNull();
+    expect(reopened.log).toEqual([{ kind: 'reopened', payload: { to: 'todo' }, occurredAt: AT }]);
+  });
+});

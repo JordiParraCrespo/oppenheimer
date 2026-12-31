@@ -5,8 +5,8 @@ import { userActor } from '../domain/plan-change.types';
 const CREATED = new Date('2026-12-01T09:00:00Z');
 const LATER = new Date('2026-12-07T09:00:00Z');
 
-function milestone() {
-  const made = MilestoneEntity.createNew({
+const create = () =>
+  MilestoneEntity.createNew({
     organizationId: 'org-1',
     projectId: 'project-1',
     name: 'Beta',
@@ -16,12 +16,21 @@ function milestone() {
     actor: userActor('user-1'),
     now: CREATED,
   });
+
+function milestone() {
+  const made = create();
   made.clearChanges();
   return made;
 }
 
 /** What Plan logs of a milestone: a change nobody logged is missing from its history and from Stats. */
 describe('MilestoneEntity', () => {
+  it('logs that it was made, when it was', () => {
+    expect(create().changesToLog).toEqual([
+      expect.objectContaining({ kind: 'milestone_created', occurredAt: CREATED }),
+    ]);
+  });
+
   it('logs each part an edit changed, at the time of the edit, and no part it left as it was', () => {
     const edited = milestone();
     edited.edit({ name: ' Launch ', targetDate: '2027-01-10', projectId: 'project-1' }, LATER);

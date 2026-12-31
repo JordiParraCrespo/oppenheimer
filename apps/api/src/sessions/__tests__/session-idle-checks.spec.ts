@@ -3,6 +3,7 @@ import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
+  CLOUD_ACTIVITY_WINDOW,
   SessionInteractionResolver,
   TERMINAL_INTERACTION_WINDOW,
   TERMINAL_SUBMIT_WINDOW,
@@ -292,5 +293,42 @@ describe('SessionInteractionResolver', () => {
     vi.advanceTimersByTime(1_000);
     await resolver.recordTerminalInput(session.id, true);
     expect(appendEventsIf).toHaveBeenCalledTimes(2);
+  });
+
+  it('records each cloud activity that has an id, however close together', async () => {
+    const { session, appendEventsIf, resolver } = setupResolver(35);
+    await resolver.recordCloudActivity(session.id, 'cloud-events', null);
+    await resolver.recordCloudActivity(session.id, 'cloud-events', 'activity-2');
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts a cloud activity the row was too fresh for from the row’s last one', async () => {
+    const { session, appendEventsIf, resolver } = setupResolver(0.2);
+    appendEventsIf.mockResolvedValueOnce(null);
+    await resolver.recordCloudActivity(session.id, 'cloud-events', null);
+
+    const window = CLOUD_ACTIVITY_WINDOW.minus(Duration.minutes(0.2));
+    vi.advanceTimersByTime(window.minus(Duration.milliseconds(1)).toMilliseconds());
+    await resolver.recordCloudActivity(session.id, 'cloud-events', null);
+    expect(appendEventsIf).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    await resolver.recordCloudActivity(session.id, 'cloud-events', null);
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+  });
+
+  it('appends under the lock only to a live row whose last activity is a whole window old', async () => {
+    const { session, appendEventsIf, resolver } = setupResolver(35);
+    await resolver.recordTerminalInput(session.id, false);
+    const holds = appendEventsIf.mock.calls[0]?.[2];
+    const now = Time.now();
+    const last = (ago: Duration) => ({
+      ...session.fold,
+      lastActivityAt: now.subtract(ago).toDate(),
+    });
+    const short = TERMINAL_INTERACTION_WINDOW.minus(Duration.milliseconds(1));
+    expect(holds?.(last(TERMINAL_INTERACTION_WINDOW), null)).toBe(true);
+    expect(holds?.(last(short), null)).toBe(false);
+    expect(holds?.({ ...session.fold, lastActivityAt: null }, null)).toBe(true);
+    expect(holds?.({ ...session.fold, stoppedAt: now.toDate() }, null)).toBe(false);
   });
 });

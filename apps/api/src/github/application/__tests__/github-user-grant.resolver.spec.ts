@@ -1,5 +1,5 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { Option } from 'oxide.ts';
+import { Option, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
   githubAppFake,
@@ -128,6 +128,29 @@ describe('GithubUserGrantResolver.actorFor', () => {
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
+  });
+
+  it('uses what the request it waited for stored', async () => {
+    const { resolver, github, cache } = setup(
+      lapsing(),
+      grant('their-access', 'their-refresh', 8 * HOUR),
+    );
+    cache.setIfAbsent.mockResolvedValue(false);
+
+    await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'their-access' });
+    expect(github.refreshUserToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['while it waited for the refresh', false],
+    ['before it took the lock', true],
+  ])('is nobody when the person disconnected %s', async (_when, locked) => {
+    const { resolver, grants, github, cache } = setup();
+    grants.findByUserId.mockResolvedValueOnce(Some(lapsing()));
+    if (!locked) cache.setIfAbsent.mockResolvedValue(false);
+
+    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    expect(github.refreshUserToken).not.toHaveBeenCalled();
   });
 
   it('keeps the grant, and refreshes nothing, when Redis cannot give the lock', async () => {

@@ -474,4 +474,27 @@ describe('a stop still owed to its host', () => {
     expect(h.dispatch.stop.mock.calls).toEqual([[overdue]]);
     expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
   });
+
+  // What breaks this: a session stopped a moment ago, still on its host's list
+  // while the host carries the stop out, read as running again.
+  it('is not taken back by a host that still lists a session stopped a moment ago', async () => {
+    const h = harness([]);
+    const stopped = (ago: number) => {
+      const entity = session('open');
+      entity.recordEvent({
+        seq: 3,
+        kind: 'session.stopped',
+        payload: { requestedBy: 'runner' },
+        occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
+      });
+      return entity;
+    };
+    const justNow = stopped(5_000);
+    const longAgo = stopped(60_000);
+    h.sessions.findStoppedToSettleForMachine.mockResolvedValue([justNow, longAgo]);
+
+    await h.resolver.settleStops(HOST, [justNow.id, longAgo.id]);
+
+    expect(h.sessions.appendEventsIf.mock.calls.map(([entity]) => entity)).toEqual([longAgo]);
+  });
 });

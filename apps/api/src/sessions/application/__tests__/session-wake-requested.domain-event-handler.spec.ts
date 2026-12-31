@@ -54,6 +54,14 @@ describe('SessionWakeRequestedDomainEventHandler', () => {
   });
 });
 
+describe('a time that is not one', () => {
+  it('stages no wake', async () => {
+    const { handler, wakes } = harness();
+    await handler.handle(event('tomorrow, early'));
+    expect(wakes.schedule).not.toHaveBeenCalled();
+  });
+});
+
 describe('SessionWakeRequestedDomainEventHandler, delivered by the outbox', () => {
   // The regression: a wake whose stage failed, swallowed by the listener, so
   // the outbox marked the event delivered and the agent, told to end its
