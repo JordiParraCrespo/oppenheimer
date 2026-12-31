@@ -1,6 +1,11 @@
 import type { FlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { describe, expect, it } from 'vitest';
-import { segmentProblems, targetingProblems } from '../domain/feature-flag.policy';
+import {
+  bucketUnitNameOf,
+  isFlagExpired,
+  segmentProblems,
+  targetingProblems,
+} from '../domain/feature-flag.policy';
 
 const variantFlag: FlagDefinition = {
   description: 'x',
@@ -104,5 +109,27 @@ describe('segmentProblems', () => {
     expect(
       segmentProblems([{ attribute: 'organizationId', operator: 'in', values: ['org-1'] }]),
     ).toEqual([]);
+  });
+});
+
+describe('bucketUnitNameOf', () => {
+  it('buckets by organization a flag that names no unit', () => {
+    expect(bucketUnitNameOf(booleanFlag)).toBe('organization');
+    expect(bucketUnitNameOf({ ...booleanFlag, bucketBy: 'user' })).toBe('user');
+  });
+});
+
+describe('isFlagExpired', () => {
+  const release: FlagDefinition = { ...booleanFlag, kind: 'release', expiresAt: '2027-01-31' };
+
+  it('expires as the UTC day it names begins', () => {
+    expect(isFlagExpired(release, new Date('2027-01-30T23:59:59.999Z'))).toBe(false);
+    expect(isFlagExpired(release, new Date('2027-01-31T00:00:00.000Z'))).toBe(true);
+  });
+
+  it('never expires an ops flag, nor one with no expiry', () => {
+    const later = new Date('2028-01-01T00:00:00.000Z');
+    expect(isFlagExpired({ ...release, kind: 'ops' }, later)).toBe(false);
+    expect(isFlagExpired({ ...release, expiresAt: undefined }, later)).toBe(false);
   });
 });
