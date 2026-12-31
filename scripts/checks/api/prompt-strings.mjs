@@ -65,6 +65,26 @@ export const LEDGER = [
     why: 'metric descriptions, read in the monitoring stack',
   },
   {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s home host',
+    why: "why a turn could not run on the bot's host, shown to the person as the turn's failure",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s instructions are too long',
+    why: "why a turn could not run on the bot's host, shown to the person as the turn's failure",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host',
+    why: "why a turn could not run on the bot's host, shown to the person as the turn's failure",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The link to the bot’s home host',
+    why: "why a turn could not run on the bot's host, shown to the person as the turn's failure",
+  },
+  {
     file: 'bots-chat/infrastructure/redis-bot-stream.adapter.ts',
     why: 'Lua scripts and log lines',
   },
