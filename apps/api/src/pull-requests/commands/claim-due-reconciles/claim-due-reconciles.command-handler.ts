@@ -11,7 +11,9 @@ import { ClaimDueReconcilesCommand } from './claim-due-reconciles.command';
  * Claims the repositories due a reconcile, oldest due first, and queues each.
  * The claim moves `dueAt` past a lease, so a second tick or replica does not
  * queue one twice; the reconcile sets the real next time when it ends, and a
- * reconcile that never ran is due again once the lease is over.
+ * reconcile that never ran is due again once the lease is over. One that could
+ * not be queued does not leave the rest waiting out their leases: its failure is
+ * thrown after them.
  */
 @CommandHandler(ClaimDueReconcilesCommand)
 export class ClaimDueReconcilesCommandHandler
@@ -30,9 +32,15 @@ export class ClaimDueReconcilesCommandHandler
       Time.fromDate(now).add(Duration.milliseconds(RECONCILE_LEASE_MS)).toDate(),
       RECONCILE_BATCH,
     );
+    const failures: unknown[] = [];
     for (const repository of due) {
-      await this.jobs.reconcile(repository.organizationId, repository.githubRepoId);
+      try {
+        await this.jobs.reconcile(repository.organizationId, repository.githubRepoId);
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (failures.length > 0) throw failures[0];
     return due.length;
   }
 }

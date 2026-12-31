@@ -32,10 +32,6 @@ const NOT_RETRIED: Readonly<Record<string, NotRetried>> = {
     loss: 'accepted',
     why: 'The event is emitted in process after the organization is committed, so nothing can deliver it again. `ProjectLookupResolver.unassigned` provisions the project when a session or a task first needs it.',
   },
-  'PullRequestTouchedDomainEventHandler.handle:PullRequestTouchedDomainEvent': {
-    loss: 'accepted',
-    why: 'Every watched repository is reconciled with GitHub each `RECONCILE_INTERVAL_MS`, which exists to bring back what a webhook missed. The event is emitted in process, so an error would fail the webhook request instead of delivering it again.',
-  },
   'UserDeletedDomainEventHandler.handle:UserDeletedDomainEvent': {
     loss: 'accepted',
     why: 'It only logs. The command erased the account before the event was delivered.',

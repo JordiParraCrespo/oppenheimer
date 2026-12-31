@@ -88,6 +88,27 @@ describe('a webhook about a watched repository', () => {
     expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([8, 9]);
   });
 
+  // Regression: the first failure ended the delivery, so the pull requests and
+  // workspaces after it waited for the next reconcile.
+  it('tries every pull request of every workspace, then throws the first failure for a redelivery', async () => {
+    const subject = setup(['org-a', 'org-b', 'org-c']);
+    subject.jobs.refresh.mockRejectedValueOnce(new Error('redis went away'));
+    subject.pulls.numbersAtHeadForSystem
+      .mockResolvedValueOnce([8, 9])
+      .mockRejectedValueOnce(new Error('the read timed out'));
+
+    await expect(
+      subject.handler.handle({ ...touch, kind: 'head', numbers: [], headSha: 'abc' }),
+    ).rejects.toThrow('redis went away');
+
+    expect(subject.jobs.refresh.mock.calls.map(([org, , number]) => [org, number])).toEqual([
+      ['org-a', 8],
+      ['org-a', 9],
+      ['org-c', 8],
+      ['org-c', 9],
+    ]);
+  });
+
   it('touches nothing when no workspace watches the repository', async () => {
     const subject = setup([]);
 

@@ -28,6 +28,8 @@ export const PULL_REQUEST_LISTINGS = Symbol('PULL_REQUEST_LISTINGS');
 export const PULL_REQUEST_READS = Symbol('PULL_REQUEST_READS');
 /** `PullRequestWritePort`: reviews, comments and merges in the caller's own name. */
 export const PULL_REQUEST_WRITES = Symbol('PULL_REQUEST_WRITES');
+/** `PullRequestTouchesPort`: what a webhook says moved, announced to whoever keeps pull requests. */
+export const PULL_REQUEST_TOUCHES = Symbol('PULL_REQUEST_TOUCHES');
 /** `GithubIssuesPort`: GitHub's issue endpoints, with a token the caller supplies. */
 export const GITHUB_ISSUES = Symbol('GITHUB_ISSUES');
 /**
