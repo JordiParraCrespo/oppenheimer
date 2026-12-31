@@ -4,7 +4,8 @@
  * owns, or that count for more than the package they are in, of three kinds:
  *
  *   global     something every job relies on (the workflow, the lockfile,
- *              the Docker context, the CI scripts themselves): a full run
+ *              the Docker context, the CI scripts themselves): a full run,
+ *              without the tests of our own tools where they read none of it
  *   lint-only  what the lint job runs or reads (a repo check, a hook of an
  *              agent's session, an eval's fixtures): changing one forces no
  *              full run, and selects no package that does not own it too
@@ -58,9 +59,26 @@ const TOOL_PATHS = [
 /** What ordinary work changes in those folders. The checks that run every time read it. */
 const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
 
-/** Whether the tests of the tools have to run when this file changes. */
+/** Whether this file is one of our tools, or something else that their tests start or read. */
 export const isTool = (file) =>
   !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
+
+/**
+ * Of what forces a full run (`GLOBAL_PATHS`), the files that decide the result of no test of a tool.
+ * Whatever else forces one runs those tests, so a path that is missing here costs time and no proof.
+ */
+const NOT_READ_BY_TOOLS = [
+  /^\.github\//,
+  /^docker\//,
+  /^\.dockerignore$/,
+  // The practices and the hooks take the mark of a remark in the report from `run.mjs`.
+  /^scripts\/ci\/(?!run\.mjs$)/,
+];
+
+/** Whether the tests of the tools have to run for these files, of which `global` force a full run. */
+export const toolTestsNeeded = (changed, global) =>
+  changed.some(isTool) ||
+  global.some((file) => !NOT_READ_BY_TOOLS.some((pattern) => pattern.test(file)));
 
 /**
  * The checks that a job other than lint runs, and each package whose steps run
@@ -305,4 +323,25 @@ const GO_INPUTS = [
 /** Whether the Go job has anything to say about the changed files. */
 export function goNeeded(changed) {
   return changed.some((file) => GO_INPUTS.some((re) => re.test(file)));
+}
+
+/** The outputs that `affected.mjs` wrote, a `name=value` on each line, as `plan.mjs` takes them. */
+export function selectionIn(written) {
+  const outputs = Object.fromEntries(
+    written
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+  );
+  return {
+    scope: outputs.scope,
+    packages: JSON.parse(outputs.packages),
+    filters: outputs.filters ? outputs.filters.split(' ') : [],
+    lintOnly: JSON.parse(outputs.lint_only ?? '[]'),
+    apiSuites: outputs.api_suites !== 'false',
+    toolTests: outputs.tool_tests !== 'false',
+    go: outputs.go !== 'false',
+    auditEval: outputs.audit_eval !== 'false',
+    consoleFiles: JSON.parse(outputs.console_files ?? 'null'),
+  };
 }
