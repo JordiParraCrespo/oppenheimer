@@ -68,6 +68,6 @@ export class VoicePolishResolver {
   }
 
   private get timeoutMs(): number {
-    return this.config.get<number>('voice.polishTimeoutMs') ?? 6_000;
+    return this.config.getOrThrow<number>('voice.polishTimeoutMs');
   }
 }
