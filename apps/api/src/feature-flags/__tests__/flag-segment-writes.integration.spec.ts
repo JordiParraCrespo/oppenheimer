@@ -16,6 +16,7 @@ import { FeatureFlagRepository } from '../database/feature-flag.repository';
 import { FlagSegmentMapper } from '../database/flag-segment.mapper';
 import { FlagSegmentOrmEntity } from '../database/flag-segment.orm-entity';
 import { FlagSegmentRepository } from '../database/flag-segment.repository';
+import { FeatureFlagEntity } from '../domain/feature-flag.entity';
 
 /**
  * The flag and segment repositories on the migrated schema, driven by the commands that
@@ -128,6 +129,24 @@ describe('flag segment writes (integration)', () => {
       before: { name: 'Beta', conditions: mailAt('@globex.test') },
       after: { name: 'Renamed', conditions: mailAt('@globex.test') },
     });
+  });
+
+  // Breaks when the key is not in the query: an edit then lands on whichever row comes first.
+  it('finds a segment and a flag by its own key', async () => {
+    await create('beta');
+    await create('gamma');
+    await update({ key: 'gamma', name: 'Second' });
+    await flags.serialized(async (manager) => {
+      await flags.save(FeatureFlagEntity.createFor('api_token_creation', true), manager);
+    });
+
+    expect(await stored('beta')).toMatchObject({ name: 'Beta' });
+    expect(await stored('gamma')).toMatchObject({ name: 'Second' });
+    expect(await stored('delta')).toBeNull();
+    expect((await flags.findOneByKey('api_token_creation')).unwrap().key).toBe(
+      'api_token_creation',
+    );
+    expect((await flags.findOneByKey('another_flag')).isNone()).toBe(true);
   });
 
   it('does not bring back a segment deleted while an edit was on its way', async () => {

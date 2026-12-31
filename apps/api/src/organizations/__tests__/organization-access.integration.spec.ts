@@ -162,12 +162,25 @@ describe('Organization access (integration)', () => {
     await grant(ids.kept, 'user', ids.user);
     await grant(ids.left, 'user', colleague.user);
     await grant(ids.left, 'team', ids.user);
-    const elsewhere = randomUUID();
+    const [elsewhere, third, team] = [randomUUID(), randomUUID(), randomUUID()];
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Third', $2)`,
+      [third, `third-${third}`],
+    );
+    await dataSource.query(
+      `INSERT INTO "team" ("id", "name", "organizationId", "createdAt")
+       VALUES ($1, 'General', $2, now())`,
+      [team, ids.left],
+    );
     await dataSource.query(
       `INSERT INTO "session" ("id", "userId", "token", "expiresAt", "activeOrganizationId")
        VALUES ($1, $2, $3, now() + interval '1 day', $4)`,
-      [elsewhere, ids.user, `token-${elsewhere}`, ids.kept],
+      [elsewhere, ids.user, `token-${elsewhere}`, third],
     );
+    await dataSource.query(`UPDATE "session" SET "activeTeamId" = $1 WHERE "id" = $2`, [
+      team,
+      ids.session,
+    ]);
     await dataSource.query(`UPDATE "session" SET "activeOrganizationId" = $1 WHERE "id" = $2`, [
       ids.left,
       colleague.session,
@@ -185,11 +198,20 @@ describe('Organization access (integration)', () => {
       { organizationId: ids.kept, principalType: 'user', principalId: ids.user },
       { organizationId: ids.left, principalType: 'user', principalId: colleague.user },
     ]);
-    const open = await dataSource.query(
-      `SELECT "activeOrganizationId" FROM "session" WHERE "id" IN ($1, $2) ORDER BY "id" = $1`,
-      [elsewhere, colleague.session],
-    );
-    expect(open).toEqual([{ activeOrganizationId: ids.left }, { activeOrganizationId: ids.kept }]);
+    const openIn = async (sessionId: string) =>
+      (
+        await dataSource.query(
+          `SELECT "activeOrganizationId", "activeTeamId" FROM "session" WHERE "id" = $1`,
+          [sessionId],
+        )
+      )[0];
+    expect(await openIn(elsewhere)).toEqual({ activeOrganizationId: third, activeTeamId: null });
+    expect(await openIn(colleague.session)).toMatchObject({ activeOrganizationId: ids.left });
+    // The workspace it had selected is one of the organization it left.
+    expect(await openIn(ids.session)).toEqual({
+      activeOrganizationId: ids.kept,
+      activeTeamId: null,
+    });
   });
 
   /**

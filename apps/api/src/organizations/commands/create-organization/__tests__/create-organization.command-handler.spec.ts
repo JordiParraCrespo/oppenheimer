@@ -123,7 +123,14 @@ describe('CreateOrganizationCommandHandler', () => {
   it('announces the organization it created', async () => {
     await create({ name: 'Acme' });
     expect(organizationRows.announce.mock.calls).toEqual([
-      [expect.objectContaining({ aggregateId: 'org1', creatorId: 'u1' })],
+      [
+        expect.objectContaining({
+          aggregateId: 'org1',
+          creatorId: 'u1',
+          // What an operator reads on a delivery that keeps failing.
+          reason: expect.stringContaining('Unassigned'),
+        }),
+      ],
     ]);
     expect(organizationRows.announce.mock.calls[0][0]).toBeInstanceOf(
       OrganizationCreatedDomainEvent,

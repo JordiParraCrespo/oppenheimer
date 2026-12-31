@@ -30,7 +30,15 @@ describe('DeleteOrganizationCommandHandler', () => {
       organization,
     );
 
-    expect(rows.announce.mock.calls).toEqual([[expect.objectContaining({ aggregateId: 'org1' })]]);
+    expect(auth.delete).toHaveBeenCalledWith({}, 'org1');
+    expect(rows.announce.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          aggregateId: 'org1',
+          reason: expect.stringContaining('API tokens'),
+        }),
+      ],
+    ]);
     expect(rows.announce.mock.calls[0][0]).toBeInstanceOf(OrganizationDeletedDomainEvent);
   });
 

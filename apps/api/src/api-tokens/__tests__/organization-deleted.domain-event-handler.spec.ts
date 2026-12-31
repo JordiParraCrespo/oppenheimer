@@ -3,8 +3,9 @@
  * must reach the outbox relay when it fails, so the delivery is retried. Which
  * rows are revoked is `token-revocation.integration.spec.ts`.
  */
+import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OrganizationDeletedDomainEventHandler } from '../application/event-handlers/organization-deleted.domain-event-handler';
 import { apiTokenRepositoryFake } from './api-tokens-ports.spec-support';
 
@@ -19,6 +20,23 @@ describe('OrganizationDeletedDomainEventHandler', () => {
     });
 
     expect(apiTokens.revokeAllPinnedTo).toHaveBeenCalledWith('org-1', now.toDate());
+  });
+
+  it('logs the tokens it ended, and nothing when there were none', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const deliver = (revoked: string[]) =>
+      new OrganizationDeletedDomainEventHandler(
+        apiTokenRepositoryFake({ revokeAllPinnedTo: async () => revoked }),
+        new FakeClock(now),
+      ).handle({ aggregateId: 'org-1' });
+
+    await deliver([]);
+    expect(log).not.toHaveBeenCalled();
+    await deliver(['token-1']);
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', tokenIds: ['token-1'] }),
+    );
+    log.mockRestore();
   });
 
   it('lets a failed revocation reach the relay', async () => {
