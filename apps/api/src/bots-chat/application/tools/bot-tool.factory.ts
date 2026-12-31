@@ -260,6 +260,9 @@ export const notDone = (content: string, reason: string): BotToolAnswer => ({
   outcome: failedBecause(reason),
 });
 
+/** Why a card was not put up, for the person's chat: one of the bot's is up already. */
+export const CARD_WAITING = 'Another card is still waiting for an answer';
+
 /** What a call ended with: the words the model reads, and the session it started, if any. */
 export interface BotToolResult {
   content: string;

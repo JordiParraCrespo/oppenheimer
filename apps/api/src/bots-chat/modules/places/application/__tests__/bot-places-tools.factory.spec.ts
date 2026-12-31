@@ -227,9 +227,12 @@ describe('places_search', () => {
 
   it('sends the bot to web search when the workspace has no key, opening and calling nothing', async () => {
     const { places, credentials, search, lookup } = setup(null, false);
-    const { content } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data } = await search.bind(context()).run({ query: 'Correos' }, { signal });
     expect(content).toContain('This workspace has no Google Places key');
     expect(content).toContain('Settings → Model providers');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'No Google Places key is set',
+    );
     const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
     expect(details.content).toContain('This workspace has no Google Places key');
     expect(stepOutcomeOfData(details.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
@@ -266,7 +269,7 @@ describe('places_search', () => {
     expect(content).toContain('web search');
     expect(places.search).not.toHaveBeenCalled();
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'This month’s free lookups are used up',
+      'The free searches for 2026-12 are used up until 2027-01-01',
     );
   });
 
@@ -453,12 +456,15 @@ describe('place_details', () => {
   it('refuses hours once the month’s free lookups with hours are used, and says what still works', async () => {
     const { places, usage, lookup } = setup();
     usage.reserve.mockResolvedValueOnce(false);
-    const { content } = await lookup
+    const { content, data } = await lookup
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(content).toContain('lookups with hours for 2026-12 are used up (1000 a month');
     expect(content).toContain('hours set to false still gives the address');
     expect(places.details).not.toHaveBeenCalled();
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'The free lookups with hours for 2026-12 are used up until 2027-01-01',
+    );
   });
 
   it('asks Google for no hours when the turn needs none', async () => {
@@ -511,5 +517,18 @@ describe('place_details', () => {
       'places one turn may look up',
     );
     expect(places.details).toHaveBeenCalledTimes(PLACE_LOOKUPS_PER_TURN);
+  });
+
+  it('says a Google failure in words', async () => {
+    const { places, lookup } = setup();
+    places.details.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));
+    const { content, data, isError } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(isError).toBe(false);
+    expect(content).toContain('Failed: Google Places answered 500.');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Google Places answered 500',
+    );
   });
 });

@@ -110,6 +110,7 @@ describe('BotTrace', () => {
     const line = screen.getByRole('button', { name: /common\.chat\.tools\.group\.agents/ });
     expect(line.textContent).toContain('common.chat.tools.failedCount');
     fireEvent.click(line);
+    expect(line.closest('[data-slot=trace-group]')).toBeTruthy();
     const children = screen.getAllByRole('listitem').slice(1);
     expect(children.map((child) => child.textContent?.includes('subagent.timed_out'))).toEqual([
       false,

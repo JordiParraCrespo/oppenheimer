@@ -43,15 +43,19 @@ export function hostSettingsSummary(call: HostSettingsCall, host: string): strin
   return `On ${host}: ${parts.join(', ')}`;
 }
 
+/** How the runner ends a failure when it knows what it had written by then. */
+const SAYS_WHAT_WAS_SAVED = /nothing changed|already saved/i;
+
 /**
- * Why a change was not made, or not whole, for the person's chat; null when it
- * was. The host's own words say what it had saved by then, or that nothing changed.
+ * Why a change failed, for the person's chat; null when it was made. The
+ * host's own words are enough when they say what was saved. Otherwise it may
+ * have been: a failure reading the switches back comes after they are written.
  */
 export const hostSettingsFailure = (
   outcome: HostSettingsOutcome,
   host: string,
 ): BotStepOutcome | null =>
-  outcome.kind === 'failed' && outcome.detail
+  outcome.kind === 'failed' && outcome.detail && SAYS_WHAT_WAS_SAVED.test(outcome.detail)
     ? failedBecause(`${host} failed: ${outcome.detail}`)
     : hostFailure(outcome, host);
 

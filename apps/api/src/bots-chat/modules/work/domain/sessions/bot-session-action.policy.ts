@@ -18,7 +18,7 @@ export type SessionActionVerb = 'stop' | 'restart' | 'close';
 /**
  * Each verb's answers, one per outcome. An offline host is told apart by
  * what it is owed. A stop is sent again when the host comes back, as a close
- * is, and its words here still tell the bot to check and ask again.
+ * is, though the words here tell the bot it is not: changing them needs an eval.
  */
 const SESSION_ACTION_ANSWERS: Readonly<
   Record<SessionActionVerb, Record<'done' | 'sent' | 'offline', (id: string) => string>>

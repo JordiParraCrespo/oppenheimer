@@ -4,10 +4,11 @@ import { firstLine, startOf } from '../tools/bot-tool-text.policy';
 /**
  * What became of a call that answered the model without an error and still did
  * not do what its name says, or may not have: put on a card instead of run,
- * refused by a host or never answered by it, a command that ended with an exit
- * code, a page or an image that could not be had. A tool that does not say has
- * none. The model reads the answer's own words; the chat draws the step by
- * this, and never by reading those words.
+ * turned away by the tool itself (a limit, a missing key, an input it cannot
+ * use), refused by a host or never answered by it, ended with an exit code, or
+ * left without what it went for (a page, an image, a forecast). A tool that
+ * does not say has none. The model reads the answer's own words; the chat
+ * draws the step by this, and never by reading those words.
  */
 export interface BotStepOutcome {
   kind: BotStepOutcomeKind;

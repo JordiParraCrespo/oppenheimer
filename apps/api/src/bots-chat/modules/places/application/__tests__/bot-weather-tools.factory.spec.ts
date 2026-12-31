@@ -291,7 +291,13 @@ describe('weather_forecast', () => {
       return new Response(GEOCODING_ANSWERS[`en:${url.searchParams.get('name')}`] ?? '{}');
     });
     vi.stubGlobal('fetch', fetchDouble);
-    const content = await ask('Burdeos', '2026-11-30T10:00', '2026-11-30T12:00');
+    const { content, data } = await tool().run(
+      { location: 'Burdeos', start: '2026-11-30T10:00', end: '2026-11-30T12:00' },
+      { signal },
+    );
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
+      /^Open-Meteo answered 503/,
+    );
     expect(content).toContain(
       'The place "Burdeos" could not be looked up: Open-Meteo answered 503.',
     );
@@ -342,7 +348,11 @@ describe('weather_forecast', () => {
     ['Lisbon', '2026-11-30T10:00', '2026-11-30T12:00', 'MET Norway answered 503.'],
     ['Xyzzyqqq', '2026-11-30T10:00', '2026-11-30T12:00', 'No such place'],
     ['Barcelona', 'soon', '2026-11-30T12:00', 'Not a time: soon'],
-    ['Barcelona', '2026-11-30T12:00', '2026-11-30T10:00', 'The end comes before the start'],
+    ['Barcelona', '2026-11-30T12:00', '2026-11-30T10:00', 'The end is not after the start'],
+    ['Barcelona', '2026-11-30T10:00', 'later', 'Not a time: later'],
+    ['Barcelona', '2026-11-30T10:00', '2026-12-03T11:00', 'Longer than 72 hours'],
+    // Exactly 72 hours is a window it takes, here past what the feed covers.
+    ['Barcelona', '2026-12-10T10:00', '2026-12-13T10:00', 'The forecast does not reach that time'],
     ['Barcelona', '2026-11-28T10:00', '2026-11-28T12:00', 'That time has passed'],
   ])(
     'says for the chat why %s from %s to %s has no forecast',
@@ -357,13 +367,17 @@ describe('weather_forecast', () => {
   );
 
   it(`stops a turn at ${WEATHER_CALLS_PER_TURN} forecasts, and says so in the chat`, async () => {
-    serveAemet();
+    const asked = serveAemet();
     const turn = tool();
     const input = { location: 'Barcelona', start: '2026-11-30T10:00', end: '2026-11-30T12:00' };
     const first = await turn.run(input, { signal });
     expect(stepOutcomeOfData(first.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
     for (let call = 1; call < WEATHER_CALLS_PER_TURN; call++) await turn.run(input, { signal });
+    const before = asked.mock.calls.length;
     const over = await turn.run(input, { signal });
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.kind).toBe('failed');
+    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
+    );
+    expect(asked).toHaveBeenCalledTimes(before);
   });
 });

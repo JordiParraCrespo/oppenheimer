@@ -572,6 +572,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.place === 'cloud';
   }
 
+  /** Whether a restart launches it for the first time: its host never started it, and still owes that launch. */
+  get restartLaunches(): boolean {
+    return this.state === 'starting';
+  }
+
   /**
    * Why this session cannot take input right now — typed keys, a pasted
    * image — or `null` when it can. Closed is final and stopped has no window

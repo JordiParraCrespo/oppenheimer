@@ -230,7 +230,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
     const host = await this.hosts.ofSession(context, input.session_id);
     const refusal = terminalRefusal(outcome);
     if (host) return hostAnswer(content, outcome, host, { refusal });
-    // A session with no host is refused here, by nobody's host.
+    // No host to name: it has none and was refused here, or it cannot be read any more.
     return {
       content,
       outcome: refusal ? failedBecause(refusal) : hostFailure(outcome, 'The session’s host'),

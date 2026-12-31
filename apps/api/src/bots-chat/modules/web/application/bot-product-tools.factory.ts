@@ -133,10 +133,18 @@ export class BotProductToolsFactory implements BotToolArea {
             promptText('web/tools-product-lookup.pages-below-data'),
             fenceUntrusted('product_offers', details),
           ].join('\n');
-          const noneRead = pages.every(({ verdict }) => 'failed' in verdict);
-          return noneRead ? notDone(content, 'None of the pages could be read') : content;
+          const missing = whyNoneRead(pages);
+          return missing ? notDone(content, missing) : content;
         },
       }),
     ];
   }
+}
+
+/** Why a lookup read no page at all, for the person's chat; null when it read one. */
+function whyNoneRead(pages: readonly PageOutcome[]): string | null {
+  const reasons = pages.flatMap(({ verdict }) => ('failed' in verdict ? [verdict.failed] : []));
+  if (reasons.length < pages.length) return null;
+  const [reason = null] = reasons;
+  return reasons.length > 1 ? `None of the ${pages.length} pages was read: ${reason}` : reason;
 }

@@ -24,7 +24,6 @@ import {
 } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
-import { BotSubagents } from './bot-subagents';
 
 const PLAN_MARK = { completed: '✓', in_progress: '→', pending: '○' } as const;
 
@@ -41,10 +40,7 @@ interface StepView<K extends Kind> {
   /** What the call acted on, after the words, done or running. */
   target?: (action: Extract<ToolAction, { kind: K }>) => ReactNode;
   /** What it returned, readable first, and the line's facts. */
-  detail: (
-    step: BotToolStep,
-    t: TFunction,
-  ) => { meta?: string; failed?: string; rail?: boolean; body: ReactNode };
+  detail: (step: BotToolStep, t: TFunction) => { meta?: string; body: ReactNode };
 }
 
 /** The output as it came, long text cut, JSON as a tree; nothing when it returned nothing. */
@@ -112,17 +108,8 @@ export const STEP_VIEWS: { [K in Kind]: StepView<K> } = {
   delegate: {
     icon: <UsersIcon />,
     title: (t, action) => t('common.chat.tools.group.agents', { count: action.tasks }),
-    // Each child's line, read from the runs the call stored.
-    detail: (step, t) => {
-      const runs = step.subagents ?? [];
-      if (runs.length === 0) return rawDetail(step);
-      const failed = runs.filter((run) => run.status !== 'completed').length;
-      return {
-        failed: failed > 0 ? t('common.chat.tools.failedCount', { count: failed }) : undefined,
-        rail: true,
-        body: <BotSubagents runs={runs} />,
-      };
-    },
+    // One that stored its children draws them itself (`BotSubagents`).
+    detail: rawDetail,
   },
   tool: {
     icon: <Wrench />,

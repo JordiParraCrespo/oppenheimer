@@ -84,6 +84,9 @@ describe('BotFormToolsFactory', () => {
     expect(JSON.stringify(result)).toContain('Which repository?');
     expect(JSON.stringify(result)).toContain('only one can wait at a time');
     expect(stream.publish).not.toHaveBeenCalled();
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Another card is still waiting for an answer',
+    );
   });
 
   it('asks nothing of a form that does not hold together, and says what to fix', async () => {
@@ -104,6 +107,7 @@ describe('BotFormToolsFactory', () => {
       fields: [{ id: 'c', kind: 'select', label: 'C' }],
     });
     expect(JSON.stringify(noOptions)).toContain('Not asked');
+    expect(stepOutcomeOfData(noOptions.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(/^fields/);
     expect(forms.insertPending).not.toHaveBeenCalled();
   });
 

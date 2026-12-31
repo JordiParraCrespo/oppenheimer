@@ -25,6 +25,7 @@ import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import {
   type BotToolArea,
   type BotToolDefinition,
+  CARD_WAITING,
   defineBotTool,
   notDone,
 } from '../tools/bot-tool.factory';
@@ -143,7 +144,9 @@ export class BotFormToolsFactory implements BotToolArea {
             spec: parsed.data,
           });
           const stored = await this.forms.insertPending(form);
-          if (stored !== 'inserted') return waitingForForm(stored.waiting);
+          if (stored !== 'inserted') {
+            return notDone(waitingForForm(stored.waiting), CARD_WAITING);
+          }
           await this.stream.publish(context.botId, {
             type: 'form',
             formId: form.id,

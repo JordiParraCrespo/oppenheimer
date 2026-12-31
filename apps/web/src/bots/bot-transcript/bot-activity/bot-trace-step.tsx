@@ -10,6 +10,7 @@ import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../../components/open-session-button';
 import { askedWords } from '../../lib/tool-activity';
+import { BotSubagents } from './bot-subagents';
 import { viewOf } from './step-views';
 
 /**
@@ -18,15 +19,16 @@ import { viewOf } from './step-views';
  * what the bot asked to do, never that it did it. A call a system's rate limit
  * stopped is stored as no error, and draws a clock, the system and the time it
  * may be called again. A call that would have asked and ran says why on its
- * line. A call that started a session carries Open session on its own line.
+ * line. A `delegate` call is the group of its children. A call that started a session carries Open session on its own line.
  */
 export function BotTraceStep({ step }: { step: BotToolStep }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const action = toolAction(step);
   const view = viewOf(action);
-  const { meta, failed, rail, body } = view.detail(step, t);
+  const { meta, body } = view.detail(step, t);
   const failure = stepFailure(step);
+  if (step.subagents?.length) return <BotSubagents runs={step.subagents} />;
 
   function titleOf() {
     if (!wasAsked(step)) return view.title(t, action);
@@ -49,11 +51,10 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
       icon={step.rateLimit ? <Clock /> : (view.stepIcon?.(step, action) ?? view.icon)}
       title={titleOf()}
       target={view.target?.(action)}
-      failed={failure ? t('common.chat.tools.failed') : failed}
+      failed={failure ? t('common.chat.tools.failed') : undefined}
       error={failure?.reason}
       note={noteOf()}
       meta={failure ? undefined : meta}
-      rail={rail}
       action={step.sessionId ? <OpenSessionButton sessionId={step.sessionId} /> : undefined}
     >
       {body}

@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../../../mail/domain/mail.errors';
@@ -93,11 +94,12 @@ function setup(answer: (query: unknown) => unknown) {
     return answer(query);
   });
   const queryBus = queryBusFake(execute);
+  const attachments = { insert: vi.fn() };
   const tools = new BotMailToolsFactory(
     queryBus,
     new BotMailAccountsResolver(queryBus),
     new BotShownImagesResolver(
-      botAttachmentRepositoryFake({ insert: vi.fn() }),
+      botAttachmentRepositoryFake(attachments),
       botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
     ),
   ).definitions();
@@ -106,7 +108,7 @@ function setup(answer: (query: unknown) => unknown) {
     if (!found) throw new Error(`no ${name}`);
     return found.bind(context());
   };
-  return { execute, tool };
+  return { execute, tool, attachments };
 }
 
 const signal = new AbortController().signal;
@@ -203,5 +205,22 @@ describe('BotMailToolsFactory', () => {
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
       'This format cannot be read.',
     );
+  });
+
+  it.each([
+    [BOT_IMAGE_MAX_BYTES + 1, 'The image is too large to show', 0],
+    [BOT_IMAGE_MAX_BYTES, undefined, 1],
+  ])('shows an image of %i bytes, or says why not', async (size, reason, shown) => {
+    const { tool, attachments } = setup(() => ({
+      filename: 'plan.png',
+      mimeType: 'image/png',
+      sizeBytes: size,
+      reading: { kind: 'image', mimeType: 'image/png' },
+      bytes: Buffer.alloc(size),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const { data } = await tool('read_mail_attachment').run(input, { signal });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    expect(attachments.insert).toHaveBeenCalledTimes(shown);
   });
 });

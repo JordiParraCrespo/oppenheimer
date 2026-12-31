@@ -422,7 +422,13 @@ describe('BotProductToolsFactory', () => {
   // What breaks this: a lookup that read no page drawn in the chat as one that looked.
   it.each([
     ['FR', ['https://tienda.example/saros-10r'], 'Prices in FR are not covered'],
-    ['ES', ['https://gone.example/a'], 'None of the pages could be read'],
+    ['ES', ['https://gone.example/a'], 'failed: The address answered 404.'],
+    [
+      'ES',
+      ['https://gone.example/a', 'https://gone.example/b'],
+      'None of the 2 pages was read: failed: The address answered 404.',
+    ],
+    ['ES', ['https://blog.example/ofertas'], undefined],
     ['ES', ['https://gone.example/a', 'https://tienda.example/saros-10r'], undefined],
   ])('says for the chat what a lookup in %s of %j came to', async (country, urls, reason) => {
     const { lookup } = setup();

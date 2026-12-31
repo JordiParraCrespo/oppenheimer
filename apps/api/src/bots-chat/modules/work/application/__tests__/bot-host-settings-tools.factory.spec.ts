@@ -105,6 +105,10 @@ describe('set_host_settings', () => {
       'pop-os failed: no space; already saved: browser on',
     ],
     [
+      { kind: 'failed', code: 'COMPUTER_005', detail: 'computer.json cannot be read' },
+      'It may have been done, but pop-os failed: computer.json cannot be read',
+    ],
+    [
       { kind: 'failed', code: 'UNEXPECTED_REPLY' },
       'It may have been done, but pop-os failed: UNEXPECTED_REPLY',
     ],

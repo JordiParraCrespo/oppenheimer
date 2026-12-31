@@ -45,12 +45,15 @@ const RADIUS_MIN_METERS = 100;
 /** The circle a shared location biases a search to when the call names none. */
 const RADIUS_DEFAULT_METERS = 2_000;
 
-/** The refusal each kind of call reads once the month's free calls of that kind are used up. */
+/** What each kind of call is refused with once the month's free calls of that kind are used up: the model's words, and what ran out. */
 const USED_UP = {
-  text_search_pro: 'web/tools-places.free-searches-used-up',
-  place_details_pro: 'web/tools-places.free-lookups-used-up',
-  place_details_enterprise: 'web/tools-places.free-hours-used-up',
-} as const satisfies Record<PlacesSku, string>;
+  text_search_pro: { words: 'web/tools-places.free-searches-used-up', what: 'searches' },
+  place_details_pro: { words: 'web/tools-places.free-lookups-used-up', what: 'lookups' },
+  place_details_enterprise: {
+    words: 'web/tools-places.free-hours-used-up',
+    what: 'lookups with hours',
+  },
+} as const satisfies Record<PlacesSku, { words: string; what: string }>;
 
 /** `YYYY-MM-DD` of an instant in the person's zone. */
 function localDateOf(at: Date, timeZone: string): string {
@@ -140,15 +143,16 @@ export class BotPlacesToolsFactory implements BotToolArea {
     organizationId: string,
     sku: PlacesSku,
     timeZone: string,
-  ): Promise<string | null> {
+  ): Promise<BotToolAnswer | null> {
     const billing = placesBillingMonthOf(new Date());
     const free = PLACES_FREE_CALLS[sku];
     if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
-    return promptText(USED_UP[sku], {
-      month: billing.month,
-      free: String(free),
-      resetsOn: localDateOf(billing.resetsAt, timeZone),
-    });
+    const resetsOn = localDateOf(billing.resetsAt, timeZone);
+    const { words, what } = USED_UP[sku];
+    return notDone(
+      promptText(words, { month: billing.month, free: String(free), resetsOn }),
+      `The free ${what} for ${billing.month} are used up until ${resetsOn}`,
+    );
   }
 
   /**
@@ -196,7 +200,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
             placesSkuOf({ kind: 'search' }),
             context.timeZone,
           );
-          if (refused) return notDone(refused, 'This month’s free lookups are used up');
+          if (refused) return refused;
           const { search, line } = searchOf(input);
           let found: PlaceCandidate[];
           try {
@@ -256,7 +260,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
             placesSkuOf({ kind: 'details', hours: input.hours }),
             context.timeZone,
           );
-          if (refused) return notDone(refused, 'This month’s free lookups are used up');
+          if (refused) return refused;
           let place: PlaceDetails | null;
           try {
             place = await this.places.details(

@@ -1390,8 +1390,8 @@ describe('BotSessionToolsFactory', () => {
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: HOME });
   });
 
-  // The API does send an owed stop again; the words the bot reads stay the
-  // careful ones, and the person's chat marks no failure.
+  // The API does send an owed stop again, so the person's chat marks no
+  // failure; the bot's words still say otherwise.
   it('does not promise a stop to an offline host, and tells the bot to check and stop again', async () => {
     const { commandBus, call, session } = setup('full');
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });

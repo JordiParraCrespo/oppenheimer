@@ -12,6 +12,10 @@ import {
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -91,6 +95,9 @@ describe('BotQuestionToolsFactory', () => {
     expect(JSON.stringify(result)).toContain('Start Claude Code on build-02');
     expect(JSON.stringify(result)).toContain('only one can wait at a time');
     expect(stream.publish).not.toHaveBeenCalled();
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Another card is still waiting for an answer',
+    );
   });
 
   it('is offered only on a turn a person is waiting on, and never asks to be approved', () => {

@@ -610,7 +610,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           sessionId: input.session_id,
           hints: result.hints,
           doneHere: spec.doneHere?.(session) ?? false,
-          startOwed: session.state === 'starting',
+          startOwed: session.restartLaunches,
         };
         return { content: sessionActionAnswer(action), outcome: sessionActionFailure(action) };
       },

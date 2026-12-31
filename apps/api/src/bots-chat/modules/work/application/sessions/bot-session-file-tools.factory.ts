@@ -13,6 +13,7 @@ import {
   type BotToolCallContext,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../../application/tools/bot-tool.factory';
 import { BOT_SHOWN_IMAGES } from '../../../../bots-chat.di-tokens';
 import { isShowableSharedFile } from '../../../../domain/messages/bot-shared-file.policy';
@@ -20,7 +21,6 @@ import {
   IMAGES_SPENT,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
-import { failedBecause } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
 
@@ -76,12 +76,12 @@ export class BotSessionFileToolsFactory implements BotToolArea {
           if (!isShowableSharedFile(read.file))
             return notShown({ kind: 'no_preview', file: read.file }, input.file_id);
           if (!context.budget.take('show_image', SHOWN_IMAGES_PER_TURN)) {
-            return {
-              content: promptText('sessions/tools-file.show-session-file-refused-turn-has', {
+            return notDone(
+              promptText('sessions/tools-file.show-session-file-refused-turn-has', {
                 shownImagesPerTurn: String(SHOWN_IMAGES_PER_TURN),
               }),
-              outcome: failedBecause(IMAGES_SPENT),
-            };
+              IMAGES_SPENT,
+            );
           }
           const shown = await this.store(Buffer.from(read.data, 'base64'), read.file.name, context);
           return {
@@ -125,10 +125,8 @@ const NOT_SHOWN: Record<NotShown['kind'], string> = {
   gone: 'The host could not give the file',
 };
 
-const notShown = (read: NotShown, fileId: string): BotToolAnswer => ({
-  content: refusalOf(read, fileId),
-  outcome: failedBecause(NOT_SHOWN[read.kind]),
-});
+const notShown = (read: NotShown, fileId: string): BotToolAnswer =>
+  notDone(refusalOf(read, fileId), NOT_SHOWN[read.kind]);
 
 /** Why nothing was shown, in words the model passes on or acts on. */
 function refusalOf(read: NotShown, fileId: string) {

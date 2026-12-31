@@ -12,6 +12,7 @@ import {
   type BotToolCallContext,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
 import { isBotImageMimeType } from '../../../domain/messages/bot-attachment.entity';
@@ -80,19 +81,19 @@ export class BotWebToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           if (!context.budget.take('web_fetch', WEB_FETCHES_PER_TURN)) {
-            return {
-              content: promptText('web/tools.web-fetch-refused-turn-has', {
+            return notDone(
+              promptText('web/tools.web-fetch-refused-turn-has', {
                 webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
               }),
-              outcome: failedBecause(`Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`),
-            };
+              `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`,
+            );
           }
           const result = await this.web.fetch(input.url, signal);
           if (result.kind !== 'page') {
-            return {
-              content: `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`,
-              outcome: failedBecause(result.reason),
-            };
+            return notDone(
+              `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`,
+              result.reason,
+            );
           }
           const { page } = result;
           return [
