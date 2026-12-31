@@ -1,9 +1,11 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { CursorCodec } from '@oppenheimer/backend-ddd';
 import { INBOX_REPORT_STATUSES } from '@oppenheimer/shared';
 import {
   decodeInboxReportCursor,
   encodeInboxReportCursor,
 } from '../domain/inbox-report-cursor.policy';
+
+const REFUSED = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * The cursor a walk of the reports hands back: it carries `createdAt` as
@@ -22,7 +24,7 @@ describe('the Inbox reports cursor', () => {
 
   it('refuses a cursor issued for the other status', () => {
     const issued = encodeInboxReportCursor('open', after);
-    expect(() => decodeInboxReportCursor(issued, 'answered')).toThrow(ArgumentInvalidException);
+    expect(() => decodeInboxReportCursor(issued, 'answered')).toThrow(REFUSED);
   });
 
   it('refuses what this API did not issue', () => {
@@ -31,7 +33,7 @@ describe('the Inbox reports cursor', () => {
       CursorCodec.encode({ s: 'open', k: after.key, i: 'not-a-uuid' }),
       CursorCodec.encode({ s: 'closed', k: after.key, i: after.id }),
     ]) {
-      expect(() => decodeInboxReportCursor(text, 'open')).toThrow(ArgumentInvalidException);
+      expect(() => decodeInboxReportCursor(text, 'open')).toThrow(REFUSED);
     }
   });
 
@@ -47,7 +49,7 @@ describe('the Inbox reports cursor', () => {
   ])('refuses the key %j, no instant Postgres printed, in either status', (key) => {
     for (const status of INBOX_REPORT_STATUSES) {
       const forged = encodeInboxReportCursor(status, { key, id: after.id });
-      expect(() => decodeInboxReportCursor(forged, status)).toThrow(ArgumentInvalidException);
+      expect(() => decodeInboxReportCursor(forged, status)).toThrow(REFUSED);
     }
   });
 

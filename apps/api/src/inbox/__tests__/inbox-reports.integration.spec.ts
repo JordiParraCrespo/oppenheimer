@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -146,7 +147,10 @@ describe('inbox reports (integration)', () => {
     const sent: InboxReportEntity[] = [];
     for (let index = 0; index < 7; index++) {
       sent.push(
-        await send({ title: `r${index}` }, index < 3 ? at : new Date(at.getTime() + index)),
+        await send(
+          { title: `r${index}` },
+          index < 3 ? at : Time.fromDate(at).add(Duration.milliseconds(index)).toDate(),
+        ),
       );
     }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -67,7 +67,7 @@ describe('inbox marks (integration)', () => {
   }
 
   const NOW = new Date();
-  const inAnHour = () => new Date(Date.now() + 60 * 60_000);
+  const inAnHour = () => systemClock.now().add(Duration.hours(1)).toDate();
 
   function mark(overrides: Partial<InboxMarkProps> = {}, now = NOW) {
     return InboxMarkEntity.place(
@@ -123,7 +123,7 @@ describe('inbox marks (integration)', () => {
           userId,
           itemKey: 'run:ended',
           mark: 'snoozed',
-          until: new Date(Date.now() - 60_000),
+          until: systemClock.now().subtract(Duration.minutes(1)).toDate(),
         },
       }),
     );
@@ -146,7 +146,7 @@ describe('inbox marks (integration)', () => {
           userId,
           itemKey: 'run:ended',
           mark: 'snoozed',
-          until: new Date(Date.now() - 60_000),
+          until: systemClock.now().subtract(Duration.minutes(1)).toDate(),
         },
       }),
     );
