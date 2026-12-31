@@ -355,7 +355,7 @@ export function useBotRoomLeft(id: string): BotRoomLeft {
  * have set, moved or ended any of them); when a turn has ended, the bot too (its last activity moved),
  * its Needs input card (the turn may have raised one), its usage (an open
  * `/usage` card counts the turn) and the composer's suggestion (it answers the
- * bot's last words) and its routines, files and memory (the turn may have changed any of them).
+ * bot's last words) and its routines, files, skills and memory (the turn may have changed any of them).
  */
 function refetchChat(queryClient: QueryClient, id: string, ended: boolean): Promise<unknown> {
   const reads = [
@@ -372,6 +372,7 @@ function refetchChat(queryClient: QueryClient, id: string, ended: boolean): Prom
     // activity panel's next runs and the Routines tab follow it.
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.routines(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) }));
+    reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.skillList(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.memoryList(id) }));
     // Reset, not just marked stale: the guess at an answer to the bot's earlier words is never shown beside its new ones.
     reads.push(queryClient.resetQueries({ queryKey: botsKeys.suggestion(id) }));

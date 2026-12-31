@@ -261,8 +261,9 @@ export interface CreateBotSkillInput {
 
 /**
  * A change to a skill; what is left out stays. `pinned` keeps it out of the
- * curator; `archived` puts it away or brings it back. Words go with the
- * `baseRevision` they were typed over, so newer ones are never replaced unseen.
+ * curator; `archived` puts it away or brings it back. With the
+ * `baseRevision` its words were typed over, as a skill's file sends it, newer
+ * ones are never replaced unseen.
  */
 export type UpdateBotSkillInput = Partial<CreateBotSkillInput> & {
   pinned?: boolean;

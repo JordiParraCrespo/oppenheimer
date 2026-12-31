@@ -68,6 +68,18 @@ describe('useChatSide', () => {
     expect(result.current.view).toMatchObject({ full: false });
   });
 
+  it('goes to the next row when the one that opened a file is gone with it', async () => {
+    const { result } = renderHook(() => useChatSide());
+    const [row, next] = [button(), button()];
+    row.after(next);
+    row.focus();
+    act(() => result.current.openFile('skill:s1'));
+    row.remove();
+    act(() => result.current.close());
+    await nextFrame();
+    expect(document.activeElement).toBe(next);
+  });
+
   // What breaks this: a skill saved after its editor closed opening over what is read by then.
   it('turns the new skill that is open into the one saved, and nothing else', () => {
     const { result } = renderHook(() => useChatSide());

@@ -23,6 +23,7 @@ import {
 } from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
+import { useBotSkillSave, useUpdateBotSkill } from '../bot-skills.queries';
 import { botsKeys } from '../bots.keys';
 import {
   useAddBotFact,
@@ -366,5 +367,22 @@ describe('a bot’s files, saved and reverted', () => {
     await waitFor(() => expect(result.current.file.save.isError).toBe(true));
     await waitFor(() => expect(result.current.revert.isError).toBe(true));
     expect(result.current.file.saving).toBe(false);
+  });
+
+  it('fails a change to a skill at once with the connection down', async () => {
+    onlineManager.setOnline(false);
+    const offline = () => Promise.reject(new Error('offline'));
+    const { wrapper } = setupFiles({ updateSkill: offline });
+    const { result } = renderHook(
+      () => ({ words: useBotSkillSave('bot-1', 's1'), menu: useUpdateBotSkill() }),
+      { wrapper },
+    );
+    act(() => {
+      result.current.words.save.mutate({ skillId: 's1', change: { body: 'x', baseRevision: 1 } });
+      result.current.menu.mutate({ id: 'bot-1', skillId: 's1', pinned: true });
+    });
+    await waitFor(() => expect(result.current.words.save.isError).toBe(true));
+    await waitFor(() => expect(result.current.menu.isError).toBe(true));
+    expect(result.current.words.saving).toBe(false);
   });
 });

@@ -64,7 +64,7 @@ export class BotSkillOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   lastUsedAt!: Date | null;
 
-  /** How many times its words were written: one more with each change of its name, description or body. */
+  /** Goes up by one with each change of its name, description or body. */
   @Column({ type: 'integer', default: 1 })
   revision!: number;
 

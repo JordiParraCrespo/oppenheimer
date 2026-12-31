@@ -2616,7 +2616,8 @@
         "sessionCount_many": "{{count}} sesiones",
         "sessionsMore_many": "Mostrar {{count}} más",
         "routines": "Rutinas",
-        "otherSkills": "Habilidades archivadas e integradas"
+        "otherSkills": "Habilidades archivadas e integradas",
+        "allArchived": "Todas las habilidades están archivadas. Abre abajo las archivadas para restaurar una."
       },
       "sessionLine_one": "{{count}} sesión",
       "sessionLine_other": "{{count}} sesiones",
@@ -2636,7 +2637,8 @@
           "soul": "Quién es {{name}} y cómo habla. Lo lee antes de cada respuesta. Esta nota no forma parte del archivo.",
           "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo.",
           "memory": "Lo que recuerda {{name}}, un dato por línea. Cambia una línea para corregirla, bórrala para olvidarla o añade una. Esta nota no forma parte del archivo.",
-          "skill": "Una habilidad que {{name}} usa cuando encaja con la tarea. Las primeras líneas son su nombre y para qué sirve. Esta nota no forma parte del archivo."
+          "skill": "Una habilidad que {{name}} usa cuando encaja con la tarea. Las primeras líneas son su nombre y para qué sirve. Esta nota no forma parte del archivo.",
+          "yourSkill": "Una habilidad que {{name}} usa cuando la ejecutas con {{command}}. Las primeras líneas son su nombre y para qué sirve. Esta nota no forma parte del archivo."
         },
         "save": "Guardar",
         "more": "Más sobre este archivo",
@@ -2734,9 +2736,16 @@
           "pin": "No tocar al ordenar",
           "archive": "Archivar",
           "delete": "Borrar…",
-          "archived": "Esta habilidad está archivada: {{name}} no la usa.",
+          "archived": {
+            "title": "Archivada",
+            "body": "{{name}} no usa esta habilidad."
+          },
           "gone": "Esta habilidad se ha borrado. {{name}} ya no la tiene.",
-          "goneWithDraft": "Esta habilidad se ha borrado, así que tus cambios no se pueden guardar en ella. Copia el texto si quieres conservarlo."
+          "goneWithDraft": "Esta habilidad se ha borrado, así que tus cambios no se pueden guardar en ella. Copia el texto si quieres conservarlo.",
+          "empty": "Esta habilidad está vacía.",
+          "unusable": "Usa letras de la a a la z o cifras en el nombre de la habilidad.",
+          "archiving": "Archivando…",
+          "archiveOnceSaved": "Guarda los cambios para archivarla"
         }
       }
     },

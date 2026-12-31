@@ -3,6 +3,7 @@ import {
   ActivityPanelSection,
   ActivityPanelText,
 } from '@oppenheimer/design-system-web';
+import { skillsInUse } from '@oppenheimer/frontend-consumer';
 import { useSuspenseBotSkills } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
@@ -24,13 +25,15 @@ export function BotPanelSkills({
 }) {
   const { t } = useTranslation();
   const { data, error } = useSuspenseBotSkills(botId);
-  const skills = data.filter((skill) => !skill.archived);
+  const skills = skillsInUse(data);
 
   return (
     <ActivityPanelSection label={t('bots.settings.skills.title')}>
       <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />
       {skills.length === 0 ? (
-        <ActivityPanelText>{t('bots.chat.panel.noSkills')}</ActivityPanelText>
+        <ActivityPanelText>
+          {t(data.length > 0 ? 'bots.chat.panel.allArchived' : 'bots.chat.panel.noSkills')}
+        </ActivityPanelText>
       ) : null}
       {skills.map((skill) => (
         <BotPanelSkill

@@ -29,7 +29,10 @@ export function useChatSide() {
 
   const open = (next: ChatSideView) => {
     if (!view) openers.current = [];
-    if (document.activeElement instanceof HTMLElement) openers.current.push(document.activeElement);
+    const opener = document.activeElement;
+    // The row after it takes the focus when what opened from it was deleted or put away.
+    for (const back of [opener?.nextElementSibling, opener])
+      if (back instanceof HTMLElement) openers.current.push(back);
     setView(next);
   };
 

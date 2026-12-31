@@ -143,7 +143,6 @@ module.exports = {
       'bot-file-revisions',
       'bot-revision-paper',
       'bot-skill-editor',
-      'bot-skill-file',
     ],
   },
   'bots/screens/bot-gateways': {

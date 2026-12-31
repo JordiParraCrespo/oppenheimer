@@ -225,6 +225,8 @@ test("a bot's skill is written, changed and archived as a file", async ({ page }
       description: string;
       body: string;
       archivedAt: string | null;
+      userInvocable: boolean;
+      modelInvocable: boolean;
     }[];
   await signInAs(page, owner.user);
   await page.goto(`/bots/${bot.id}`);
@@ -273,9 +275,27 @@ test("a bot's skill is written, changed and archived as a file", async ({ page }
 
   await file.getByRole('button', { name: 'More about this file' }).click();
   await page.getByRole('menuitem', { name: 'Archive' }).click();
-  await expect(file.getByText('This skill is archived')).toBeVisible();
-  await file.getByRole('button', { name: 'Close the file' }).click();
-  await expect(panel.getByRole('button', { name: 'New skill' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^release-notes/ })).toHaveCount(0);
+  await expect(file.getByText('Juno does not use this skill')).toBeVisible();
   expect((await read())[0]?.archivedAt).not.toBeNull();
+
+  // Back in use, run by the person alone, reached from another file, and deleted.
+  await file.getByRole('button', { name: 'Restore' }).click();
+  await expect(file.getByText('Juno does not use this skill')).toHaveCount(0);
+  await file.getByRole('button', { name: 'Close the file' }).click();
+  await expect(panel.getByRole('button', { name: /^release-notes/ })).toBeVisible();
+  await panel.getByRole('button', { name: 'INSTRUCTIONS.md' }).click();
+  await page.getByRole('button', { name: 'INSTRUCTIONS.md' }).last().click();
+  await page.getByRole('menuitemradio', { name: 'release-notes' }).click();
+  await file.getByRole('button', { name: 'More about this file' }).click();
+  await page.getByRole('menuitemradio', { name: 'Only you' }).click();
+  await expect(file.getByText('when you run it with /release-notes')).toBeVisible();
+  expect((await read())[0]).toMatchObject({ userInvocable: true, modelInvocable: false });
+  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete /release-notes' })
+    .click();
+  await expect(file).toHaveCount(0);
+  await expect(panel.getByText('None yet.')).toBeVisible();
+  expect(await read()).toEqual([]);
 });

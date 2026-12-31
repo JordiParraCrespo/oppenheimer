@@ -23,16 +23,21 @@ export const BOT_SKILL_DESCRIPTION_MAX = 280;
  * never one with its middle cut out.
  */
 export const BOT_SKILL_BODY_MAX = 10_000;
+/** A skill's own words: a change to any of them is a new revision of it. */
+export const BOT_SKILL_WORDS = ['name', 'description', 'body'] as const;
+export type BotSkillWord = (typeof BOT_SKILL_WORDS)[number];
 /** How many skills one bot keeps: every name and description is in each turn's prompt. */
 export const BOT_SKILLS_MAX = 50;
 
 /**
  * A name as it is being typed into a field: lowercase, every run of anything
- * else a hyphen, none at the start, cut to the cap. A hyphen at the end stays,
+ * else a hyphen, an accent dropped, no hyphen at the start, cut to the cap. A hyphen at the end stays,
  * since the next key may finish the word (`release-` before `notes`).
  */
 export function botSkillNameDraft(typed: string): string {
   return typed
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+/, '')

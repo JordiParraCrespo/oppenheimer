@@ -9,7 +9,7 @@ export class UpdateBotSkillCommand extends CommandBase {
   readonly botId: string;
   readonly skillId: string;
   readonly change: BotSkillChange;
-  /** Who changes it: a person in Settings (the default), or the bot through `save_skill`. */
+  /** Who changes it: a person in the console (the default), or the bot through `save_skill`. */
   readonly author?: BotAuthor;
   /**
    * For a writer nobody watches, so it never writes over a person's edit made

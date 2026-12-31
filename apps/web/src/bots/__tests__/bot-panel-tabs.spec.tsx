@@ -282,6 +282,14 @@ describe('BotActivityPanel', () => {
     expect(screen.queryByText('retired')).toBeNull();
   });
 
+  it('says that every skill is archived, not that there are none', async () => {
+    findSkills = async () => [skill('retired', NOW)];
+    open();
+    openTab('files');
+    expect(await screen.findByText('bots.chat.panel.allArchived')).toBeTruthy();
+    expect(screen.queryByText('bots.chat.panel.noSkills')).toBeNull();
+  });
+
   it.each([
     ['skill:triage', /^triage/],
     ['skill:new', /skill\.new/],

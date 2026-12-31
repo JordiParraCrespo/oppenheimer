@@ -6,7 +6,7 @@ import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository
 import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from './find-bot-skills.query';
 
-/** Settings → Skills and the composer's slash menu: every skill of the bot, by name. */
+/** Settings → Skills, the composer's slash menu, and the panel and files beside the chat: every skill of the bot, by name. */
 @QueryHandler(FindBotSkillsQuery)
 export class FindBotSkillsQueryHandler
   implements IQueryHandler<FindBotSkillsQuery, BotSkillEntity[]>

@@ -2969,7 +2969,7 @@ export type BotSkillResponseDto = {
      */
     lastUsedAt: string | null;
     /**
-     * How many times its name, description or body was written, from 1. Send it as `baseRevision` with an edit.
+     * Goes up by one with each change of its name, description or body; a pin, an archive or who may run it leaves it. Send it as `baseRevision` with an edit.
      */
     revision: number;
     createdAt: string;

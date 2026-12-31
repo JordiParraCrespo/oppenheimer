@@ -76,7 +76,10 @@ describe('UpdateBotSkillCommandHandler', () => {
 
   it('says which revision won when both wrote at once', async () => {
     const { edit } = setup([Some(at(3)), Some(at(4))], 'changed');
-    await expect(edit(3)).rejects.toMatchObject({ extensions: { revision: 4 } });
+    await expect(edit(3)).rejects.toMatchObject({
+      code: 'BOTS_058',
+      extensions: { revision: 4 },
+    });
   });
 
   it('says the skill is gone when it was deleted meanwhile', async () => {

@@ -1,5 +1,6 @@
 import { Button, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
+import { skillsInUse } from '@oppenheimer/frontend-consumer';
 import { useSuspenseBotSkills, useUpdateBotSkill } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import {
@@ -29,7 +30,7 @@ export function BotSkills({ botId }: { botId: string }) {
   const [editing, setEditing] = useState<BotSkillEntity | 'new' | null>(null);
   const [deleting, setDeleting] = useState<BotSkillEntity | null>(null);
   const [viewing, setViewing] = useState<BotBuiltInSkillText | null>(null);
-  const inUse = skills.filter((skill) => !skill.archived);
+  const inUse = skillsInUse(skills);
   const archived = skills.filter((skill) => skill.archived);
   // The API reads an archived skill's name as the bot's no longer, so a built-in shows again.
   const builtIns = builtInSkillsBeside(BOT_BUILT_IN_SKILL_TEXTS, inUse);

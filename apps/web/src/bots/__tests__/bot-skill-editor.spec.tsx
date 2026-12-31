@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { BotSkillEntity } from '@oppenheimer/frontend-consumer';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +73,7 @@ const entity = (row: Fields) =>
   );
 
 let rows: Fields[];
+let readFails: boolean;
 let refuses: (Error & { status?: number }) | null;
 let waitsFor: Promise<void> | null;
 const added = vi.fn();
@@ -82,7 +83,10 @@ const answer = async () => {
   if (refuses) throw refuses;
 };
 const bots = {
-  findSkills: async () => rows.map(entity),
+  findSkills: async () => {
+    if (readFails) throw Object.assign(new Error('down'), { status: 500 });
+    return rows.map(entity);
+  },
   addSkill: async (id: string, skill: Partial<Fields>) => {
     added(id, skill);
     await answer();
@@ -183,12 +187,15 @@ beforeEach(() => {
   for (const file of ['skill:notes', 'skill:new', 'skill:made'] as const)
     fileDrafts.write(fileDraftId('bot-1', file), '');
   rows = [NOTES];
+  readFails = false;
   refuses = null;
   waitsFor = null;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
+  activeAccountStore.setState({ accountId: 'account-1' });
   queryClient.clear();
   added.mockClear();
   updated.mockClear();
@@ -229,9 +236,54 @@ describe('a skill as a file', () => {
     expect(screen.getByText(saved(4))).toBeTruthy();
   });
 
+  // What breaks this: a Reload that only waited, or failed, taken for the file as it is now.
+  it.each(['down', 'offline'])('keeps what was typed when Reload finds the API %s', async (how) => {
+    await open();
+    type(' Mine.');
+    refuses = Object.assign(new Error('changed'), { code: 'BOTS_058', problem: { revision: 4 } });
+    press(SAVE);
+    await screen.findByText('bots.settings.instructions.conflict 4');
+    readFails = true;
+    onlineManager.setOnline(how === 'down');
+    press('bots.settings.instructions.reload');
+    expect((await screen.findAllByText('bots.settings.skills.loadFailed')).length).toBeGreaterThan(
+      0,
+    );
+    expect(text()).toContain('Mine.');
+    expect(kept('skill:notes')).toContain('Mine.');
+    expect(screen.getByText('bots.settings.instructions.conflict 4')).toBeTruthy();
+  });
+
+  // What breaks this: a copy of what was saved left on the device, to open over the bot's next words.
+  it('keeps no draft of blank lines typed as it was being saved', async () => {
+    await open();
+    type(' Twice.');
+    const release = holdTheSave();
+    press(SAVE);
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    type('\n\n');
+    await release();
+    expect(await screen.findByText(saved(4))).toBeTruthy();
+    expect(kept('skill:notes')).toBe('');
+  });
+
+  it('opens the others from its name: the files, and the skills in use', async () => {
+    rows = [
+      NOTES,
+      { ...NOTES, id: 'triage', name: 'triage' },
+      { ...NOTES, id: 'old', name: 'old', archived: true },
+    ];
+    await open();
+    press('release-notes');
+    expect(await screen.findByRole('menuitemradio', { name: 'SOUL.md' })).toBeTruthy();
+    expect(screen.queryByRole('menuitemradio', { name: 'old' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'triage' }));
+    await waitFor(() => expect(text()).toContain('# triage'));
+  });
+
   it('says what is missing once a save is asked for, and stops once it is there', async () => {
     await open();
-    rewrite('# release-notes\n\n1. List it.');
+    rewrite('# release-notes\n\nWrites.');
     const missing = 'bots.chat.file.skill.missing.body';
     expect(screen.queryByText(missing)).toBeNull();
     press(SAVE);
@@ -252,17 +304,21 @@ describe('a skill as a file', () => {
     expect(screen.queryByText(/missing/)).toBeNull();
   });
 
-  it('saves who runs it, what tidying leaves alone and archiving from its menu', async () => {
+  it.each([
+    [/onlyYou/, /both/, { userInvocable: true, modelInvocable: false }],
+    [/onlyBot/, /both/, { userInvocable: false, modelInvocable: true }],
+    [/both/, /onlyYou/, { userInvocable: true, modelInvocable: true }],
+  ])('saves %s as who runs it, picked where it was %s', async (next, before, change) => {
+    if (next.source === 'both') rows = [{ ...NOTES, modelInvocable: false }];
     await open();
-    await pick('menuitemradio', /onlyYou/);
-    await waitFor(() =>
-      expect(updated).toHaveBeenLastCalledWith('bot-1', 'notes', {
-        userInvocable: true,
-        modelInvocable: false,
-      }),
-    );
-    await waitFor(() => expect(queryClient.isMutating() + queryClient.isFetching()).toBe(0));
-    cleanup();
+    press('bots.chat.file.more');
+    const checked = await screen.findByRole('menuitemradio', { name: before });
+    expect(checked.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: next }));
+    await waitFor(() => expect(updated).toHaveBeenCalledWith('bot-1', 'notes', change));
+  });
+
+  it('keeps it out of tidying, archives and restores it from its menu', async () => {
     await open();
     await pick('menuitemcheckbox', /pin/);
     await waitFor(() =>
@@ -272,11 +328,24 @@ describe('a skill as a file', () => {
     cleanup();
     await open();
     await pick('menuitem', /archive/);
-    expect(await screen.findByText('bots.chat.file.skill.archived')).toBeTruthy();
+    expect(await screen.findByText('bots.chat.file.skill.archived.title')).toBeTruthy();
     expect(updated).toHaveBeenLastCalledWith('bot-1', 'notes', { pinned: false, archived: true });
     press('bots.settings.skills.archived.restore');
-    await waitFor(() => expect(screen.queryByText('bots.chat.file.skill.archived')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('bots.chat.file.skill.archived.title')).toBeNull(),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'bots.chat.file.more' }),
+    );
     expect(updated).toHaveBeenLastCalledWith('bot-1', 'notes', { archived: false });
+  });
+
+  // What breaks this: unsaved text left in a skill that no row leads to.
+  it('is not archived while it has changes to save', async () => {
+    await open();
+    type(' Mine.');
+    await pick('menuitem', /archiveOnceSaved/);
+    expect(updated).not.toHaveBeenCalled();
   });
 
   it('says that a change from the menu failed', async () => {
@@ -340,24 +409,48 @@ describe('a new skill', () => {
     });
   });
 
-  it('is not saved while it still says what it opened on', async () => {
+  it('says what to write when it is saved as it opened, and no more once taken back', async () => {
     await open('skill:new');
-    type('Read it.');
     press(SAVE);
     expect(await screen.findByText('bots.chat.file.skill.missing.name')).toBeTruthy();
+    type('Read it.');
+    press(SAVE);
+    await pick('menuitem', /discard/);
+    expect(screen.queryByText('bots.chat.file.skill.missing.name')).toBeNull();
     expect(added).not.toHaveBeenCalled();
   });
 
-  it('is saved though its editor closed meanwhile, and opens nothing by itself', async () => {
+  it('is saved once though its editor closed meanwhile, and opens nothing by itself', async () => {
     await open('skill:new');
     rewrite(NEW);
     const release = holdTheSave();
     press(SAVE);
     await waitFor(() => expect(added).toHaveBeenCalled());
     press('bots.chat.file.close');
+    fireEvent.click(await screen.findByRole('button', { name: 'open' }));
+    await screen.findByRole('textbox');
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 's', ctrlKey: true });
+    press('bots.chat.file.close');
     await release();
     await waitFor(() => expect(kept('skill:new')).toBe(''));
+    expect(kept('skill:made')).toBe('');
+    expect(added).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'open' })).toBeTruthy();
+  });
+
+  it('keeps what was typed since for the account that was saving it', async () => {
+    await open('skill:new');
+    rewrite(NEW);
+    const release = holdTheSave();
+    press(SAVE);
+    await waitFor(() => expect(added).toHaveBeenCalled());
+    type(' Then sort it.');
+    cleanup();
+    activeAccountStore.setState({ accountId: 'account-2' });
+    await release();
+    expect(kept('skill:made')).toBe('');
+    activeAccountStore.setState({ accountId: 'account-1' });
+    await waitFor(() => expect(kept('skill:made')).toContain('Then sort it.'));
   });
 
   it('keeps what was typed when the save fails', async () => {

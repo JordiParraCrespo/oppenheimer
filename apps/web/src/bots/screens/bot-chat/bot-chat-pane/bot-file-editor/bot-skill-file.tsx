@@ -1,18 +1,23 @@
-import { Alert, AlertAction, AlertDescription, Button } from '@oppenheimer/design-system-web';
+import { Callout, FileEditorPaper } from '@oppenheimer/design-system-web';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
-import { useUpdateBotSkill } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteBotSkillDialog } from '../../../../dialogs/delete-bot-skill';
 import { NEW_SKILL, skillFile } from '../../../../lib/document-files';
 import { useNewSkillText } from '../hooks/use-new-skill-text';
 import { fileDraftId, fileDrafts } from '../lib/file-drafts';
-import type { BotFilePane } from './bot-file-head';
+import { BotFileHead, type BotFilePane } from './bot-file-head';
+import { BotFileMenu } from './bot-file-menu';
+import { BotSaveRefused } from './bot-save-refused';
 import { BotSkillMenu } from './bot-skill-menu';
-import { BotTextFile } from './bot-text-file';
+import { BotSkillNote } from './bot-skill-note';
+import { useSkillCare } from './hooks/use-skill-care';
 import { useSkillDraft } from './hooks/use-skill-draft';
 import { useSkillProblemText } from './hooks/use-skill-problem-text';
+import { useTextView } from './hooks/use-text-view';
+import { MarkdownPaper } from './markdown-paper';
+import { MarkdownToolbar } from './markdown-toolbar';
 
 /**
  * A skill as a file: its name and what it is for on top, then its steps. Who
@@ -36,75 +41,83 @@ export function BotSkillFile({
   const template = useNewSkillText();
   const draft = useSkillDraft({ botId, skill, template, onAdded: onSkillAdded });
   const problem = useSkillProblemText(draft.problem);
-  const update = useUpdateBotSkill();
+  const text = useTextView(draft);
+  const care = useSkillCare(botId, skill);
+  const menu = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
+  const file = skill ? skillFile(skill.id) : NEW_SKILL;
   const name = skill?.name ?? t('bots.chat.file.skill.new');
+  const saved = skill
+    ? t('bots.settings.instructions.saved', { revision: draft.revision })
+    : t('bots.chat.file.skill.notSaved');
+  const state = draft.dirty ? t('bots.settings.instructions.unsaved') : saved;
 
   return (
     <>
-      <BotTextFile
+      <BotFileHead
         botId={botId}
-        file={skill ? skillFile(skill.id) : NEW_SKILL}
-        name={name}
-        about={t('bots.chat.file.about.skill', { name: botName })}
-        placeholder={t('bots.settings.instructions.placeholder', { file: name })}
-        draft={draft}
-        savedState={
-          skill
-            ? t('bots.settings.instructions.saved', { revision: draft.revision })
-            : t('bots.chat.file.skill.notSaved')
-        }
-        saveFailed={t('bots.settings.skills.dialog.saveFailed')}
-        canSave={draft.dirty}
+        file={file}
+        pane={pane}
+        state={care.archiving ? t('bots.chat.file.skill.archiving') : state}
+        canSave={draft.canSave}
+        saving={draft.saving}
         onSave={draft.save}
-        problem={problem}
-        notice={
-          <>
-            <ErrorAlert
-              error={update.error}
-              fallback={t('bots.settings.skills.updateFailed')}
-              onDismiss={update.reset}
-              className="m-3 shrink-0"
-            />
-            {skill?.archived ? (
-              <Alert className="m-3 shrink-0">
-                <AlertDescription>
-                  {t('bots.chat.file.skill.archived', { name: botName })}
-                </AlertDescription>
-                <AlertAction>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    pending={update.isPending}
-                    pendingLabel={t('bots.settings.skills.archived.restoring')}
-                    onClick={() => update.mutate({ id: botId, skillId: skill.id, archived: false })}
-                  >
-                    {t('bots.settings.skills.archived.restore')}
-                  </Button>
-                </AlertAction>
-              </Alert>
-            ) : null}
-          </>
-        }
-        menu={
-          skill ? (
+      >
+        <BotFileMenu trigger={menu} onDiscard={text.discard}>
+          {skill ? (
             <BotSkillMenu
-              skill={skill}
+              archived={skill.archived}
               botName={botName}
-              busy={update.isPending}
-              onChange={(change) => update.mutate({ id: botId, skillId: skill.id, ...change })}
+              care={care}
+              unsaved={draft.dirty}
               onDelete={() => setDeleting(true)}
             />
-          ) : null
-        }
-        pane={pane}
+          ) : null}
+        </BotFileMenu>
+      </BotFileHead>
+      <MarkdownToolbar disabled={!text.ready} onStyle={text.style} />
+      <BotSaveRefused
+        draft={draft}
+        name={name}
+        fallback={t('bots.settings.skills.dialog.saveFailed')}
       />
+      {problem ? (
+        <Callout tone="danger" role="alert" className="m-3 shrink-0">
+          {problem}
+        </Callout>
+      ) : null}
+      <ErrorAlert
+        error={care.error}
+        fallback={t('bots.settings.skills.updateFailed')}
+        onDismiss={care.dismissError}
+        className="m-3 shrink-0"
+      />
+      <FileEditorPaper>
+        <BotSkillNote
+          skill={skill}
+          botName={botName}
+          restoring={care.restoring}
+          // What was pressed goes with the note.
+          onRestore={() => care.change({ archived: false }, () => menu.current?.focus())}
+        />
+        <MarkdownPaper
+          key={draft.opened}
+          content={draft.content}
+          windowsLines={false}
+          label={name}
+          placeholder={t('bots.chat.file.skill.empty')}
+          readOnly={false}
+          onChange={draft.write}
+          onSave={draft.save}
+          onView={text.setView}
+        />
+      </FileEditorPaper>
       {deleting && skill ? (
         <DeleteBotSkillDialog
           botId={botId}
           skill={skill}
           onDeleted={() => {
-            fileDrafts.write(fileDraftId(botId, skillFile(skill.id)), '');
+            fileDrafts.write(fileDraftId(botId, file), '');
             pane.onClose();
           }}
           onClose={() => setDeleting(false)}

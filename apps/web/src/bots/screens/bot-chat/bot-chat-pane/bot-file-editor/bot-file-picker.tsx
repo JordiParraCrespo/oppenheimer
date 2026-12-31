@@ -3,10 +3,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  Skeleton,
 } from '@oppenheimer/design-system-web';
 import { ChevronDown } from '@oppenheimer/design-system-web/icons';
 import { useBotSkills } from '@oppenheimer/frontend-consumer/react';
@@ -27,12 +29,15 @@ export function BotFilePicker({
 }) {
   const { t } = useTranslation();
   const name = useFileName(botId, file);
-  const { data, error } = useBotSkills(botId);
-  const skills = data?.filter((skill) => !skill.archived) ?? [];
+  const { data, error, isPending, refetch } = useBotSkills(botId);
+  // The open one is listed though it is archived, so the menu says which file this is.
+  const skills = data?.filter((skill) => !skill.archived || skillFile(skill.id) === file) ?? [];
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" className="min-w-0 px-2.5 text-body" />}>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" className="min-w-0 shrink px-2.5 text-body" title={name} />}
+      >
         <span className="truncate">{name}</span>
         <ChevronDown />
       </DropdownMenuTrigger>
@@ -57,7 +62,15 @@ export function BotFilePicker({
             </DropdownMenuGroup>
           ) : null}
         </DropdownMenuRadioGroup>
-        {data ? null : <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />}
+        {isPending ? <Skeleton shape="sm" className="m-2.5 h-3 w-32" /> : null}
+        {error ? (
+          <>
+            <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />
+            <DropdownMenuItem closeOnClick={false} onClick={() => void refetch()}>
+              {t('common.retry')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

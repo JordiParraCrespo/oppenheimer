@@ -1353,6 +1353,30 @@ describe('bots (integration)', () => {
       });
     });
 
+    it('counts a revision for each of two rewrites made from the same copy', async () => {
+      const [one, other, read] = await readTwice();
+      one.edit({ body: 'Pull, then deploy.' }, userActor(userId));
+      other.edit({ description: 'Ships it.' }, userActor(userId));
+      await skills.save(one);
+      await skills.save(other);
+      expect((await read()).revision).toBe(3);
+    });
+
+    // What breaks this: a tidy-up over words that only one of its two checks can see.
+    it.each([
+      ['a person reworded its description', { description: 'Ships it.' }, 'user'],
+      ['the bot rewrote its steps', { body: 'Pull, then deploy.' }, 'bot'],
+    ] as const)('writes nothing over a skill once %s', async (_, change, kind) => {
+      const [tidied, changed, read] = await readTwice();
+      await dataSource.query("UPDATE bot_skill SET source = 'bot' WHERE id = $1", [tidied.id]);
+      const { body } = tidied;
+      changed.edit(change, kind === 'user' ? userActor(userId) : { kind });
+      expect(await skills.save(changed)).toBe('saved');
+      tidied.edit({ pinned: true }, { kind: 'bot' });
+      expect(await skills.save(tidied, { body, source: 'bot' })).toBe('changed');
+      expect(await read()).toMatchObject({ ...change, pinned: false });
+    });
+
     // What breaks this: `source` written only when it differs from the copy
     // read, so the person's words stay under the bot's name and the curator
     // may rewrite them.

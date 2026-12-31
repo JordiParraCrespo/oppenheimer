@@ -20,6 +20,7 @@ import { BotPanelMemory } from './bot-panel-memory';
 import { BotPanelPermissions } from './bot-panel-permissions';
 import { BotPanelSkeleton } from './bot-panel-skeleton';
 import { BotPanelSkills } from './bot-panel-skills';
+import { BotPanelSkillsSkeleton } from './bot-panel-skills-skeleton';
 import { PANEL_TABS, type PanelTab } from './lib/panel-tabs';
 
 const TAB_ICONS = {
@@ -111,7 +112,7 @@ export function BotActivityPanel({
             </ActivityPanelSection>
             <QueryState>
               <QueryState.Pending>
-                <BotPanelSkeleton />
+                <BotPanelSkillsSkeleton />
               </QueryState.Pending>
               <QueryState.Error fallback={t('bots.settings.skills.loadFailed')} />
               <QueryState.Data>

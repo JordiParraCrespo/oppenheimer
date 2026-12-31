@@ -10,6 +10,24 @@ import {
   unsavedDraft,
 } from '../../lib/file-drafts';
 
+/** An open file's text, and what can be done with it. */
+export interface OpenFileDraft {
+  content: string;
+  /** The revision that is saved, and its text. */
+  revision: number;
+  saved: string;
+  dirty: boolean;
+  /** Changes when the editor has to open afresh. */
+  opened: number;
+  write: (next: string) => void;
+  saving: boolean;
+  error: Error | null;
+  dismissError: () => void;
+  save: () => void;
+  /** After a conflict: the file as it is now, in place of what was typed, once it is here. */
+  reload: () => Promise<void>;
+}
+
 /** What a save made: the file, and where it lives now when it was a new one. */
 export interface SentFile {
   file: SavedFile;
@@ -55,7 +73,7 @@ export function useFileDraft({
   send: (draft: FileDraft) => Promise<SentFile>;
   /** Reads the file as it is now; it throws when that failed. */
   readAgain: () => Promise<unknown>;
-}) {
+}): OpenFileDraft {
   const [stored, setStored] = useState(read);
   // What a save answered with is newer than the list until the list is told.
   const file = stored.revision > read.revision ? stored : read;
@@ -114,16 +132,16 @@ export function useFileDraft({
           // was would open the editor afresh, on the old text.
           flushSync(() => {
             setStored(saved);
-            // The person has seen the revision this made; an older one they have not.
+            // Somebody may have saved it again before the answer: the person has seen their own.
+            const seen = Math.min(saved.revision, draft.base + 1);
+            // An older revision than the one this was typed on they have not seen.
             setGivenUp((given) =>
-              given.map((each) =>
-                each.base === draft.base ? { ...each, base: saved.revision } : each,
-              ),
+              given.map((each) => (each.base === draft.base ? { ...each, base: seen } : each)),
             );
             const rebased = (kept: string) => {
               const since = readFileDraft(kept);
-              return since && since.content !== draft.content
-                ? keptFileDraft({ ...since, base: saved.revision })
+              return since && !same(since.content, draft.content)
+                ? keptFileDraft({ ...since, base: seen })
                 : '';
             };
             if (!moved) return settle(rebased);
@@ -136,11 +154,10 @@ export function useFileDraft({
         },
         () => {
           sending.current = false;
-          settle((kept) => (readFileDraft(kept)?.content === file.content ? '' : kept));
+          settle((kept) => (unsavedDraft(kept, file.content, same) ? kept : ''));
         },
       );
     },
-    /** After a conflict: the file as it is now, in place of what was typed, once it is here. */
     reload: async () => {
       const settle = fileDrafts.setter(id);
       const given = fileDrafts.read(id);

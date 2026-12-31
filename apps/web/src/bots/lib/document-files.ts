@@ -10,7 +10,7 @@ export const DOCUMENT_FILE: Record<BotDocumentName, string> = {
   instructions: 'INSTRUCTIONS.md',
 };
 
-/** What opens beside a bot's chat: its two documents, and the memory, whose lines are facts. */
+/** The files every bot has: its two documents, and the memory, whose lines are facts. */
 export const BOT_FILES = [...BOT_DOCUMENT_NAMES, 'memory'] as const;
 export type BotFile = (typeof BOT_FILES)[number];
 
@@ -20,7 +20,7 @@ export const BOT_FILE_NAME: Record<BotFile, string> = { ...DOCUMENT_FILE, memory
 export type SkillFile = `skill:${string}`;
 export const NEW_SKILL = 'skill:new' satisfies SkillFile;
 
-/** What can stand in the editor beside the chat. */
+/** What can stand in the editor beside the chat: one of those, or a skill. */
 export type OpenFile = BotFile | SkillFile;
 
 export function skillFile(skillId: string): SkillFile {

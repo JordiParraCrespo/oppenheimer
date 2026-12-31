@@ -187,6 +187,7 @@ describe('botSkillNameOf', () => {
     expect(botSkillNameDraft('Release ')).toBe('release-');
     expect(botSkillNameDraft('release-n')).toBe('release-n');
     expect(botSkillNameDraft('  -x')).toBe('x');
+    expect(botSkillNameDraft('Notas de Publicación')).toBe('notas-de-publicacion');
   });
 });
 
@@ -228,6 +229,7 @@ describe('botSkillSchema', () => {
   it('takes a change of any one part, and refuses an empty change', () => {
     expect(updateBotSkillSchema.safeParse({ userInvocable: false }).success).toBe(true);
     expect(updateBotSkillSchema.safeParse({}).success).toBe(false);
+    expect(updateBotSkillSchema.safeParse({ baseRevision: 3 }).success).toBe(false);
   });
 });
 

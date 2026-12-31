@@ -10,7 +10,9 @@ import {
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_PATTERN,
   BOT_SKILL_RESERVED_NAMES,
+  BOT_SKILL_WORDS,
   type BotAuthor,
+  type BotSkillWord,
 } from '@oppenheimer/shared';
 import { authorOf, type BotActor } from '../bot.types';
 
@@ -27,7 +29,7 @@ export interface BotSkillProps {
   userInvocable: boolean;
   /** The prompt lists it, so the bot may use it unasked. */
   modelInvocable: boolean;
-  /** Who wrote it last: a person in Settings, or the bot through `save_skill`. */
+  /** Who wrote it last: a person in the console, or the bot through `save_skill`. */
   source: BotAuthor;
   /** The person keeps it out of the curator: never merged away, never archived. */
   pinned: boolean;
@@ -64,8 +66,7 @@ const SKILL_FIELDS = [
 /** A column an edit can set on its own. When it was last used is apart: a use never moves it back. */
 export type BotSkillEditedField = (typeof SKILL_FIELDS)[number];
 
-const SKILL_WORDS = ['name', 'description', 'body'] as const;
-type BotSkillWords = Pick<BotSkillProps, (typeof SKILL_WORDS)[number]>;
+type BotSkillWords = Pick<BotSkillProps, BotSkillWord>;
 
 /**
  * A reusable way of doing one task, saved under a name (OpenClaw's skills,
@@ -168,7 +169,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
 
   /** Whether an edit changed its words, which makes a revision. */
   get reworded(): boolean {
-    return SKILL_WORDS.some((word) => this.edited.has(word));
+    return BOT_SKILL_WORDS.some((word) => this.edited.has(word));
   }
 
   /** Whether it was written since the revision `base`, which a person read it at. */

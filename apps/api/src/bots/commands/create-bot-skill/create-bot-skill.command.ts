@@ -10,7 +10,7 @@ export class CreateBotSkillCommand extends CommandBase {
   readonly body: string;
   readonly userInvocable?: boolean;
   readonly modelInvocable?: boolean;
-  /** Who writes it: a person in Settings (the default), or the bot through `save_skill`. */
+  /** Who writes it: a person in the console (the default), or the bot through `save_skill`. */
   readonly author?: BotAuthor;
 
   constructor(props: CommandProps<CreateBotSkillCommand>) {

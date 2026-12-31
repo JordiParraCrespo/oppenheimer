@@ -3,8 +3,8 @@ import {
   changedWords,
   readSkillText,
   sameSkillText,
-  skillProblem,
   skillText,
+  skillTextProblem,
 } from '../screens/bot-chat/bot-chat-pane/lib/skill-text';
 
 /**
@@ -20,14 +20,17 @@ const SKILL = {
 };
 const TEXT = skillText(SKILL);
 const TEMPLATE = skillText({ name: 'its-name', description: 'Say it.', body: '## Steps\n\n1. ' });
-const whole = { savedName: null, template: TEMPLATE };
 
 describe('readSkillText', () => {
   it('reads back what a skill says', () => {
     expect(TEXT).toBe(
       '# release-notes\n\nWrites the notes of a release\n\n## Steps\n\n1. List the merged work.\n2. Group it.',
     );
-    expect(readSkillText(TEXT)).toEqual({ ...SKILL, title: 'release-notes' });
+    expect(readSkillText(TEXT)).toEqual({
+      ...SKILL,
+      title: 'release-notes',
+      startsWithSteps: false,
+    });
   });
 
   it.each([
@@ -39,6 +42,10 @@ describe('readSkillText', () => {
     ['Windows line ends', '# a\r\n\r\nSays.\r\n\r\nDo.\r\nMore.', ['a', 'Says.', 'Do.\nMore.']],
     ['a description on two lines', '# a\nSays\n this.\n\nDo.', ['a', 'Says this.', 'Do.']],
     ['steps right under it', '# a\n\nSays.\n1. Do.', ['a', 'Says.', '1. Do.']],
+    ['a list right under it', '# a\n\nSays.\n- Do.', ['a', 'Says.', '- Do.']],
+    ['a quote right under it', '# a\n\nSays.\n> Do.', ['a', 'Says.', '> Do.']],
+    ['code right under it', '# a\n\nSays.\n```\nDo.\n```', ['a', 'Says.', '```\nDo.\n```']],
+    ['an accent in the title', '# Publicación\n\nSays.\n\nDo.', ['publicacion', 'Says.', 'Do.']],
     ['a description that starts as a list', '# a\n\n- Says.\n\nDo.', ['a', '- Says.', 'Do.']],
     ['no description', '# a\n\n## Steps\n1. Do.', ['a', '', '## Steps\n1. Do.']],
     ['no title', 'Says.\n\nDo.', ['', 'Says.', 'Do.']],
@@ -49,34 +56,28 @@ describe('readSkillText', () => {
   });
 });
 
-describe('skillProblem', () => {
-  it('lets a whole skill be saved', () => expect(skillProblem(TEXT, whole)).toBeNull());
+describe('skillTextProblem', () => {
+  const of = (text: string) => skillTextProblem(text, { saved: null, template: TEMPLATE });
 
-  it.each([
-    ['name', { ...SKILL, name: '' }],
-    ['name', { ...SKILL, name: 'its-name' }],
-    ['description', { ...SKILL, description: '' }],
-    ['description', { ...SKILL, description: 'Say it.' }],
-    ['body', { ...SKILL, body: '' }],
-    ['body', { ...SKILL, body: '## Steps\n\n1. ' }],
-  ])('asks for the %s when it is not there, or still the template', (part, words) => {
-    expect(skillProblem(skillText(words), whole)).toEqual({ part, is: 'missing' });
+  it('asks for each part from the top, and lets a whole skill be saved', () => {
+    expect(of(TEMPLATE)).toEqual({ part: 'name', is: 'missing' });
+    expect(of(TEMPLATE.replace('its-name', 'notes'))).toMatchObject({ part: 'description' });
+    expect(of(TEXT.replace(SKILL.body, ''))).toEqual({ part: 'body', is: 'missing' });
+    expect(of(TEXT)).toBeNull();
   });
 
-  it.each([
-    ['name', 32],
-    ['description', 280],
-    ['body', 10_000],
-  ] as const)('counts what the %s has over its limit', (part, max) => {
-    const of = (length: number) => skillText({ ...SKILL, [part]: 'a'.repeat(length) });
-    expect(skillProblem(of(max), whole)).toBeNull();
-    expect(skillProblem(of(max + 2), whole)).toEqual({ part, is: 'tooLong', count: 2 });
-  });
+  // What breaks this: the first step saved as what the skill is for.
+  it.each(['1. Build.', '- Build.', '> Build.', '```\nBuild.\n```'])(
+    'asks what the skill is for when %j is under the name',
+    (steps) => {
+      const text = `# deploy\n\n${steps}\n\nShip.`;
+      expect(of(text)).toEqual({ part: 'description', is: 'missing' });
+    },
+  );
 
-  it('refuses a name of Oppenheimer, but for the skill that has it', () => {
-    const text = skillText({ ...SKILL, name: 'recap' });
-    expect(skillProblem(text, whole)).toEqual({ part: 'name', is: 'reserved', name: 'recap' });
-    expect(skillProblem(text, { savedName: 'recap', template: null })).toBeNull();
+  it('leaves a skill that was saved like that alone', () => {
+    const saved = { ...SKILL, name: 'recap', description: '- Writes.' };
+    expect(skillTextProblem(skillText(saved), { saved, template: TEMPLATE })).toBeNull();
   });
 });
 
@@ -88,6 +89,15 @@ describe('sameSkillText and changedWords', () => {
   it('sees a change in a part, and in a text that is not a whole skill', () => {
     expect(sameSkillText(TEXT, `${TEXT} More.`)).toBe(false);
     expect(sameSkillText('# a', '# a\n')).toBe(false);
+  });
+
+  it('keeps a description of several paragraphs apart from the steps', () => {
+    const saved = { ...SKILL, description: 'Writes.\n\nThe notes.' };
+    expect(readSkillText(skillText(saved))).toMatchObject({
+      description: 'Writes. The notes.',
+      body: SKILL.body,
+    });
+    expect(changedWords(skillText(saved), saved)).toEqual({});
   });
 
   it('names only the parts that changed', () => {

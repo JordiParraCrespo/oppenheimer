@@ -2547,7 +2547,8 @@
         "changePermissions": "Change permissions",
         "noSkills": "None yet. Ask it to save how it did something as a skill.",
         "routines": "Routines",
-        "otherSkills": "Archived and built-in skills"
+        "otherSkills": "Archived and built-in skills",
+        "allArchived": "Every skill is archived. Open the archived ones below to restore one."
       },
       "sessionLine_one": "{{count}} session",
       "sessionLine_other": "{{count}} sessions",
@@ -2566,7 +2567,8 @@
           "soul": "Who {{name}} is and how it speaks. It reads this before every answer. This note is not part of the file.",
           "instructions": "The rules {{name}} follows on every task. This note is not part of the file.",
           "memory": "What {{name}} remembers, one fact per line. Change a line to correct it, delete it to forget it, or add one. This note is not part of the file.",
-          "skill": "A skill {{name}} uses when it fits the task. The first lines are its name and what it is for. This note is not part of the file."
+          "skill": "A skill {{name}} uses when it fits the task. The first lines are its name and what it is for. This note is not part of the file.",
+          "yourSkill": "A skill {{name}} uses when you run it with {{command}}. The first lines are its name and what it is for. This note is not part of the file."
         },
         "save": "Save",
         "more": "More about this file",
@@ -2657,9 +2659,16 @@
           "pin": "Keep out of tidying",
           "archive": "Archive",
           "delete": "Delete…",
-          "archived": "This skill is archived: {{name}} does not use it.",
+          "archived": {
+            "title": "Archived",
+            "body": "{{name}} does not use this skill."
+          },
           "gone": "This skill was deleted. {{name}} no longer has it.",
-          "goneWithDraft": "This skill was deleted, so your changes cannot be saved to it. Copy your text if you want to keep it."
+          "goneWithDraft": "This skill was deleted, so your changes cannot be saved to it. Copy your text if you want to keep it.",
+          "empty": "This skill is empty.",
+          "unusable": "Use letters from a to z or digits in the skill's name.",
+          "archiving": "Archiving…",
+          "archiveOnceSaved": "Save your changes to archive"
         }
       }
     },

@@ -7,8 +7,8 @@ import {
   changedWords,
   readSkillText,
   sameSkillText,
-  skillProblem,
   skillText,
+  skillTextProblem,
 } from '../../lib/skill-text';
 import { useFileDraft } from './use-file-draft';
 
@@ -34,7 +34,7 @@ export function useSkillDraft({
   const reload = useReloadBotSkills();
   const [asked, setAsked] = useState(false);
 
-  const change = (content: string, base: number) => {
+  const saveWords = (content: string, base: number) => {
     if (skill) {
       const change = { ...changedWords(content, skill), baseRevision: base };
       return save.mutateAsync({ skillId: skill.id, change });
@@ -53,7 +53,7 @@ export function useSkillDraft({
     error: save.error,
     dismissError: save.reset,
     send: async ({ content, base }) => {
-      const saved = await change(content, base);
+      const saved = await saveWords(content, base);
       const file = { content: skillText(saved), revision: saved.revision };
       if (skill) return { file };
       const id = fileDraftId(botId, skillFile(saved.id));
@@ -62,16 +62,19 @@ export function useSkillDraft({
     readAgain: () => reload(botId),
   });
 
-  const problem = skillProblem(draft.content, {
-    savedName: skill?.name ?? null,
-    template: skill ? null : template,
-  });
-  // Given up or saved: the next text starts without a complaint.
-  if (asked && !draft.dirty) setAsked(false);
+  const problem = skillTextProblem(draft.content, { saved: skill, template });
+  // Taken back or saved: the next change starts without a complaint.
+  if (asked && skill && !draft.dirty) setAsked(false);
 
   return {
     ...draft,
+    /** A new one that says nothing yet can be asked for too: the answer is what to write. */
+    canSave: draft.dirty || !skill,
     problem: asked ? problem : null,
+    dismissError: () => {
+      setAsked(false);
+      draft.dismissError();
+    },
     save: () => {
       setAsked(problem !== null);
       if (!problem) draft.save();
