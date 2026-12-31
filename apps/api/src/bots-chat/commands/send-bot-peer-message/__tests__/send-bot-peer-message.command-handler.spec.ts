@@ -76,7 +76,9 @@ function setup(
     bot: vi.fn(async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace)),
   };
   const credentials = modelProviderCredentialRepositoryFake({
-    hasKey: vi.fn(async () => options.key ?? true),
+    hasKey: vi.fn(async (_scope: AccessScope, provider: string) => {
+      return provider === grace.provider && (options.key ?? true);
+    }),
   });
   let verdict: BotChainVerdict | undefined;
   const enqueueFromBot = vi.fn(

@@ -105,7 +105,9 @@ function setup(
     ),
   } satisfies Partial<BotAttachmentRepositoryPort>;
   const credentials = {
-    hasKey: vi.fn(async () => options.key ?? true),
+    hasKey: vi.fn(async (_scope: AccessScope, provider: string) => {
+      return provider === bot.provider && (options.key ?? true);
+    }),
   };
   const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
   const stream = botStreamFake({ publish: async () => undefined });
