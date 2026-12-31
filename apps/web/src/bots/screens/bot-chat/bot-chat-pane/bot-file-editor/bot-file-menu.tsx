@@ -19,13 +19,14 @@ export function BotFileMenu({
   trigger: Ref<HTMLButtonElement>;
   /** Absent while there is nothing to give up, or no way to. */
   onDiscard?: () => void;
-  /** What the file has of its own. */
+  /** What the file has of its own; nothing for one nobody saved yet. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        disabled={!onDiscard && !children}
         render={
           <IconButton
             ref={trigger}
@@ -41,7 +42,7 @@ export function BotFileMenu({
         {onDiscard ? (
           <>
             <DropdownMenuItem onClick={onDiscard}>{t('bots.chat.file.discard')}</DropdownMenuItem>
-            <DropdownMenuSeparator />
+            {children ? <DropdownMenuSeparator /> : null}
           </>
         ) : null}
         {children}

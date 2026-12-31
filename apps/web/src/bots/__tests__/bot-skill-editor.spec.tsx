@@ -425,9 +425,12 @@ describe('a new skill', () => {
 
   it('says what to write when it is saved as it opened, and no more once taken back', async () => {
     await open('skill:new');
+    const more = () => screen.getByRole('button', { name: 'bots.chat.file.more' });
+    expect(more()).toHaveProperty('disabled', true);
     press(SAVE);
     expect(await screen.findByText('bots.chat.file.skill.missing.name')).toBeTruthy();
     type('Read it.');
+    expect(more()).toHaveProperty('disabled', false);
     press(SAVE);
     await pick('menuitem', /discard/);
     expect(screen.queryByText('bots.chat.file.skill.missing.name')).toBeNull();
