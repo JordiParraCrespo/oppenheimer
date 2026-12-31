@@ -97,9 +97,10 @@ export function terminalPromptRefusal(
 /**
  * Why a cloud session's agent at its vendor cannot take a next instruction
  * now, or null when it can. A vendor takes one as a new run only while none runs,
- * so a run still going is a wait; past that, the same rule as a terminal's:
- * an open session whose agent is not working, with no prompt still waiting
- * to be taken.
+ * so a run still going is a wait; past that, {@link promptRefusal}, which a
+ * terminal shares: an open session whose agent is not working, with no prompt
+ * still waiting to be taken. A terminal's refusal of a stopped session is not
+ * asked, since a new run starts the agent again.
  */
 export function cloudPromptRefusal(
   run: { isActive: boolean },

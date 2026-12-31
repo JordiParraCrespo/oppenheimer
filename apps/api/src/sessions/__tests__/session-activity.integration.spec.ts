@@ -33,6 +33,9 @@ describe('sessions: activity read (integration)', () => {
   const hostId = randomUUID();
   const busy = randomUUID();
   const quiet = randomUUID();
+  const seenAtRest = (['blocked', 'idle', 'done'] as const).map(
+    (observed) => [randomUUID(), observed] as const,
+  );
   const old = randomUUID();
   const elsewhere = randomUUID();
   const foreign = randomUUID();
@@ -128,7 +131,18 @@ describe('sessions: activity read (integration)', () => {
       '2026-11-20T09:00:00Z',
       'working',
     );
-    // Nor did these: an ended session runs no agent, whatever was last seen of it,
+    // Nor did these, waiting on their person or at their prompt all along.
+    for (const [id, observed] of seenAtRest) {
+      await session(
+        id,
+        organizationId,
+        projectId,
+        '2026-11-20T08:00:00Z',
+        '2026-11-20T09:00:00Z',
+        observed,
+      );
+    }
+    // These are not read: an ended session runs no agent, whatever was last seen of it,
     // and an agent the screen could not read was not seen at work.
     for (const [observed, state] of [
       ['working', 'failed'],
@@ -244,7 +258,7 @@ describe('sessions: activity read (integration)', () => {
   it('reads the workspace’s sessions that lived in the range, each from the state it began in', async () => {
     const sessions = await reader.activity(range, null);
     expect(sessions.map((s) => s.sessionId).sort()).toEqual(
-      [busy, cancelled, elsewhere, quiet, retried].sort(),
+      [busy, cancelled, elsewhere, quiet, retried, ...seenAtRest.map(([id]) => id)].sort(),
     );
     const read = sessions.find((s) => s.sessionId === busy);
     expect(read).toMatchObject({ origin: 'automation', place: 'worktree', hostId });

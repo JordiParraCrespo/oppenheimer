@@ -205,7 +205,7 @@ describe('SendSessionPromptCommandHandler', () => {
   });
 
   // What breaks this: a rule that reads only the state and what the agent was
-  // seen doing. A stop leaves the first `open` and forgets the second.
+  // seen doing. A stop leaves both as they were: `open`, last seen at its prompt.
   it('types nothing into a session stopped between the read and the claim', async () => {
     const session = sessionAt('idle');
     const { handler, sessions, dispatch } = harness(session);
