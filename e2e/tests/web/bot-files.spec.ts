@@ -204,3 +204,78 @@ test("a bot's memory is edited as a document", async ({ page }) => {
   await expect(editor.getByText('Saved · 0 facts')).toBeVisible();
   expect(await read()).toEqual([]);
 });
+
+/**
+ * A skill as a file, against the real API. What breaks this: a new skill that
+ * is not the bot's once saved, or is saved twice, a skill the bot wrote
+ * meanwhile written over, or one archived that is still listed.
+ */
+test("a bot's skill is written, changed and archived as a file", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = await provisionedUser('botskillfile');
+  await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Juno', provider: 'glm' } })
+  ).json()) as { id: string };
+  const url = `/api/v1/bots/${bot.id}/skills`;
+  const read = async () =>
+    (await (await owner.api.get(url)).json()) as {
+      id: string;
+      name: string;
+      description: string;
+      body: string;
+      archivedAt: string | null;
+    }[];
+  await signInAs(page, owner.user);
+  await page.goto(`/bots/${bot.id}`);
+
+  const panel = page.getByRole('complementary', { name: 'Activity' });
+  await panel.getByRole('button', { name: 'Files' }).click();
+  await panel.getByRole('button', { name: 'New skill' }).click();
+  const editor = page.getByRole('region', { name: 'New skill' });
+  await expect(editor.getByText('Not saved yet')).toBeVisible();
+  await editor.getByRole('textbox').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await editor.getByRole('button', { name: 'Heading 1' }).click();
+  await page.keyboard.type('Release notes');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.getByText('Write what the skill is for under its name')).toBeVisible();
+  await page.keyboard.type('Writes the notes of a release');
+  await page.keyboard.press('Enter');
+  await editor.getByRole('button', { name: 'Numbered list' }).click();
+  await page.keyboard.type('List the merged work.');
+  await page.keyboard.press('ControlOrMeta+s');
+
+  // Saved, it is the bot's, and the cursor is where it was.
+  const file = page.getByRole('region', { name: 'release-notes' });
+  await expect(file.getByText('Saved · revision 1')).toBeVisible();
+  await page.keyboard.type(' Twice.');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(file.getByText('Saved · revision 2')).toBeVisible();
+  const [skill, ...others] = await read();
+  expect(others).toEqual([]);
+  expect(skill).toMatchObject({
+    name: 'release-notes',
+    description: 'Writes the notes of a release',
+    body: '1. List the merged work. Twice.',
+  });
+
+  // Written elsewhere while it is open: refused, then read again.
+  await owner.api.patch(`${url}/${skill?.id}`, { data: { body: '1. Written elsewhere.' } });
+  await page.keyboard.type(' Mine.');
+  await file.getByRole('button', { name: 'Save' }).click();
+  await expect(file.getByText('is at revision 3 now')).toBeVisible();
+  await expect(file.getByRole('textbox')).toContainText('Mine.');
+  await file.getByRole('button', { name: 'Reload' }).click();
+  await expect(file.getByRole('textbox')).toContainText('Written elsewhere.');
+
+  await file.getByRole('button', { name: 'More about this file' }).click();
+  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await expect(file.getByText('This skill is archived')).toBeVisible();
+  await file.getByRole('button', { name: 'Close the file' }).click();
+  await expect(panel.getByRole('button', { name: 'New skill' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^release-notes/ })).toHaveCount(0);
+  expect((await read())[0]?.archivedAt).not.toBeNull();
+});

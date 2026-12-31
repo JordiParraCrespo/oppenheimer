@@ -501,11 +501,9 @@
       "latest": "Latest",
       "allActivity": "See all activity",
       "changePermissions": "Change permissions",
-      "skills_one": "{{count}} skill",
-      "skills_other": "{{count}} skills",
       "noSkills": "None yet. Ask it to save how it did something as a skill.",
-      "openSkills": "Open skills",
-      "routines": "Routines"
+      "routines": "Routines",
+      "otherSkills": "Archived and built-in skills"
     },
     "sessionLine_one": "{{count}} session",
     "sessionLine_other": "{{count}} sessions",
@@ -523,7 +521,8 @@
         "title": "About this file",
         "soul": "Who {{name}} is and how it speaks. It reads this before every answer. This note is not part of the file.",
         "instructions": "The rules {{name}} follows on every task. This note is not part of the file.",
-        "memory": "What {{name}} remembers, one fact per line. Change a line to correct it, delete it to forget it, or add one. This note is not part of the file."
+        "memory": "What {{name}} remembers, one fact per line. Change a line to correct it, delete it to forget it, or add one. This note is not part of the file.",
+        "skill": "A skill {{name}} uses when it fits the task. The first lines are its name and what it is for. This note is not part of the file."
       },
       "save": "Save",
       "more": "More about this file",
@@ -581,6 +580,42 @@
         "gone": "No longer in the memory",
         "tidyOnceSaved": "Save your changes to tidy",
         "takingNew": "Reading…"
+      },
+      "skill": {
+        "one": "Skill",
+        "new": "New skill",
+        "notSaved": "Not saved yet",
+        "template": {
+          "name": "name-of-the-skill",
+          "description": "Say in one sentence what it does and when to use it.",
+          "steps": "Steps"
+        },
+        "missing": {
+          "name": "Give the skill its name in the first line, as a Heading 1.",
+          "description": "Write what the skill is for under its name, in one sentence.",
+          "body": "Write the steps under the description."
+        },
+        "reserved": "/{{name}} is already one of Oppenheimer's own. Give the skill another name.",
+        "tooLong": {
+          "name_one": "Remove {{count}} character from the name.",
+          "name_other": "Remove {{count}} characters from the name.",
+          "description_one": "Remove {{count}} character from the description, the lines under the name.",
+          "description_other": "Remove {{count}} characters from the description, the lines under the name.",
+          "body_one": "Remove {{count}} character from the text under the description.",
+          "body_other": "Remove {{count}} characters from the text under the description."
+        },
+        "runBy": {
+          "label": "Who can run it",
+          "both": "You and {{name}}",
+          "onlyYou": "Only you",
+          "onlyBot": "Only {{name}}"
+        },
+        "pin": "Keep out of tidying",
+        "archive": "Archive",
+        "delete": "Delete…",
+        "archived": "This skill is archived: {{name}} does not use it.",
+        "gone": "This skill was deleted. {{name}} no longer has it.",
+        "goneWithDraft": "This skill was deleted, so your changes cannot be saved to it. Copy your text if you want to keep it."
       }
     }
   },

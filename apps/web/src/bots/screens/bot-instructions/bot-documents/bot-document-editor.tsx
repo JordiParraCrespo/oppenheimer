@@ -1,5 +1,5 @@
 import { Button, Kbd, Textarea } from '@oppenheimer/design-system-web';
-import { type BotDocumentEntity, documentConflictRevision } from '@oppenheimer/frontend-consumer';
+import { type BotDocumentEntity, conflictRevision } from '@oppenheimer/frontend-consumer';
 import {
   useReloadBotDocuments,
   useSaveBotDocument,
@@ -37,7 +37,7 @@ export function BotDocumentEditor({
   const file = DOCUMENT_FILE[document.name];
   const dirty = draft !== document.content;
   useUnsavedInput(dirty);
-  const conflict = documentConflictRevision(save.error);
+  const conflict = conflictRevision(save.error);
   const voice = useVoiceDictation();
   const submit = () => {
     if (!dirty || save.isPending) return;

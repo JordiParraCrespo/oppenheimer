@@ -2,10 +2,10 @@ import { Button, FileEditor } from '@oppenheimer/design-system-web';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import { type ComponentProps, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOT_FILE_NAME } from '../../../lib/document-files';
 import { BotFileBar } from './bot-file-bar';
 import type { BotFileEditor as Editor } from './bot-file-editor/bot-file-editor';
 import { BotFileEditorSkeleton } from './bot-file-editor/bot-file-editor-skeleton';
+import { useFileName } from './hooks/use-file-name';
 
 /** Loads when a file is first opened: the editor's own code is not part of a chat. */
 const BotFileEditor = lazy(() =>
@@ -15,12 +15,14 @@ const BotFileEditor = lazy(() =>
 /** One of the bot's files beside its chat. Its bar, with the way out, is there while it loads and when that fails. */
 export function BotFileBeside(props: ComponentProps<typeof Editor>) {
   const { t } = useTranslation();
-  const { file, botName, sidebarToggle, onClose } = props;
+  const { botId, file, botName, sidebarToggle, onClose } = props;
+  const name = useFileName(botId, file);
   return (
-    <FileEditor aria-label={BOT_FILE_NAME[file]}>
+    <FileEditor aria-label={name}>
       <QueryState>
         <QueryState.Pending>
           <BotFileEditorSkeleton
+            botId={botId}
             file={file}
             botName={botName}
             sidebarToggle={sidebarToggle}
@@ -30,7 +32,12 @@ export function BotFileBeside(props: ComponentProps<typeof Editor>) {
         <QueryState.Error>
           {(error, retry) => (
             <>
-              <BotFileBar file={file} sidebarToggle={sidebarToggle} onClose={onClose} />
+              <BotFileBar
+                botId={botId}
+                file={file}
+                sidebarToggle={sidebarToggle}
+                onClose={onClose}
+              />
               <ErrorAlert
                 error={error}
                 fallback={t('bots.chat.file.loadFailed')}

@@ -26,6 +26,8 @@ export interface StoredTexts {
    * said for, whichever the tab is on by then. A function takes what is there.
    */
   setter(id: string): (next: string | ((current: string) => string)) => void;
+  /** `setter` for ids that are not known yet, all of them the account's the tab is on now. */
+  setters(): (id: string) => ReturnType<StoredTexts['setter']>;
   /**
    * Called as `text` starts on its way: returns what forgets it once it has
    * gone. What was written since stays, and the text is the account's that was
@@ -105,14 +107,17 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
   }
   if (follow && typeof window !== 'undefined') window.addEventListener('storage', takeOver);
 
+  const setters: StoredTexts['setters'] = () => {
+    const storage = accountStorage.bound();
+    return (id) => (next) =>
+      write(id, typeof next === 'function' ? next(read(id, storage)) : next, storage);
+  };
+
   return {
     read: (id) => read(id),
     write: (id, text) => write(id, text),
-    setter(id) {
-      const storage = accountStorage.bound();
-      return (next) =>
-        write(id, typeof next === 'function' ? next(read(id, storage)) : next, storage);
-    },
+    setter: (id) => setters()(id),
+    setters,
     sending(id, text) {
       const storage = accountStorage.bound();
       return () => {

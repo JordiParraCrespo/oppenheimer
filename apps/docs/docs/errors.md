@@ -926,6 +926,7 @@ history, and what it remembers, kept in the API; its turns run on its home host.
 | `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
 | `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
 | `BOTS_057` <a id="bots_057" />       | The memory was changed since it was loaded | 409  |
+| `BOTS_058` <a id="bots_058" />       | The skill was changed since it was loaded | 409  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1079,6 +1080,11 @@ fact that was changed or forgotten since its `seenAt`, or that this bot does not
 keep: one another of your bots shares is changed on that bot. Nothing of the save
 was written; the problem's `factIds` extension names the facts. Read the memory again,
 and send the save with what they say now.
+
+`BOTS_058` is `PATCH /bots/:id/skills/:skillId` with a `baseRevision` older than
+the skill's: the bot, or another tab, wrote its name, description or steps since.
+Nothing was written; the problem's `revision` extension is the one it is at. Read
+the skill again, and send the edit over that.
 
 ## Voice
 

@@ -59,12 +59,26 @@ describe('useChatSide', () => {
     act(() => result.current.setFull(true));
     button().focus();
     act(() => result.current.switchFile('instructions'));
-    expect(result.current.view).toEqual({ kind: 'file', file: 'instructions', full: true });
+    expect(result.current.view).toMatchObject({ kind: 'file', file: 'instructions', full: true });
     act(() => result.current.close());
     await nextFrame();
     expect(document.activeElement).toBe(row);
     // The next file opens beside the chat again, not over it.
     act(() => result.current.openFile('soul'));
     expect(result.current.view).toMatchObject({ full: false });
+  });
+
+  // What breaks this: a skill saved after its editor closed opening over what is read by then.
+  it('turns the new skill that is open into the one saved, and nothing else', () => {
+    const { result } = renderHook(() => useChatSide());
+    act(() => result.current.openFile('skill:new'));
+    act(() => result.current.skillAdded('s1'));
+    expect(result.current.view).toMatchObject({ file: 'skill:s1', editor: 'skill:new' });
+    act(() => result.current.switchFile('soul'));
+    act(() => result.current.skillAdded('s2'));
+    expect(result.current.view).toMatchObject({ file: 'soul', editor: 'soul' });
+    act(() => result.current.close());
+    act(() => result.current.skillAdded('s3'));
+    expect(result.current.view).toBeNull();
   });
 });

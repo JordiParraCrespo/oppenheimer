@@ -1237,6 +1237,29 @@ describe('bots (integration)', () => {
       expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
     });
 
+    // What breaks this: an edit made over a revision that is no longer there, a
+    // rewrite that keeps its number, or a pin that makes a person's draft stale.
+    it('counts a revision for new words alone, and writes over the one that was read', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      await skills.insert(read, 10);
+      const stored = async () => (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      const [person, curator, pin] = [await stored(), await stored(), await stored()];
+      pin.edit({ pinned: true, modelInvocable: false }, userActor(userId));
+      expect(await skills.save(pin)).toBe('saved');
+      expect((await stored()).revision).toBe(1);
+      curator.edit({ body: 'Rewritten.' }, { kind: 'bot' });
+      expect(await skills.save(curator)).toBe('saved');
+      expect((await stored()).revision).toBe(2);
+      person.edit({ description: 'Deploys.' }, userActor(userId));
+      expect(await skills.save(person, { revision: 1 })).toBe('changed');
+      expect(await stored()).toMatchObject({ description: 'Does deploy.', body: 'Rewritten.' });
+      const again = await stored();
+      again.edit({ name: 'ship' }, userActor(userId));
+      expect(await skills.save(again, { revision: 2 })).toBe('saved');
+      expect(await stored()).toMatchObject({ name: 'ship', revision: 3 });
+    });
+
     it('keeps an archived skill and its pin, leaves it out of a turn, and marks a use without moving it back', async () => {
       const bot = await create('Ana');
       const archived = skill(bot.id, 'old-deploy');

@@ -106,4 +106,13 @@ describe('BotSkillEntity', () => {
     restored.edit({ usedAt: new Date('2026-12-01T10:00:00Z') }, owner);
     expect(restored.lastUsedAt).toEqual(now);
   });
+
+  it('starts a copy on another bot at its first revision, not yet used', () => {
+    const saved = skill();
+    const worn = BotSkillEntity.create({
+      id: saved.id,
+      props: { ...saved.getProps(), revision: 7, lastUsedAt: new Date() },
+    });
+    expect(worn.copyFor('other')).toMatchObject({ botId: 'other', revision: 1, lastUsedAt: null });
+  });
 });

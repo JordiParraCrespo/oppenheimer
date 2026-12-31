@@ -28,6 +28,7 @@ export const BotChatgptRefreshingError = classes.CHATGPT_REFRESHING;
 export const BotDefaultProviderKeyMissingError = classes.DEFAULT_PROVIDER_KEY_MISSING;
 export const BotSkillNotFoundError = classes.SKILL_NOT_FOUND;
 export const BotSkillNameTakenError = classes.SKILL_NAME_TAKEN;
+export const BotSkillConflictError = classes.SKILL_CONFLICT;
 export const BotSkillsFullError = classes.SKILLS_FULL;
 export const BotProviderKeysFullError = classes.PROVIDER_KEYS_FULL;
 export const BotProviderKeyNotFoundError = classes.PROVIDER_KEY_NOT_FOUND;

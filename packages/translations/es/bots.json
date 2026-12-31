@@ -519,15 +519,12 @@
       "allActivity": "Ver toda la actividad",
       "changePermissions": "Cambiar permisos",
       "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
-      "openSkills": "Abrir las habilidades",
       "sessionCount_one": "{{count}} sesión",
       "sessionCount_other": "{{count}} sesiones",
       "sessionCount_many": "{{count}} sesiones",
-      "skills_one": "{{count}} habilidad",
-      "skills_other": "{{count}} habilidades",
-      "skills_many": "{{count}} habilidades",
       "sessionsMore_many": "Mostrar {{count}} más",
-      "routines": "Rutinas"
+      "routines": "Rutinas",
+      "otherSkills": "Habilidades archivadas e integradas"
     },
     "sessionLine_one": "{{count}} sesión",
     "sessionLine_other": "{{count}} sesiones",
@@ -546,7 +543,8 @@
         "title": "Sobre este archivo",
         "soul": "Quién es {{name}} y cómo habla. Lo lee antes de cada respuesta. Esta nota no forma parte del archivo.",
         "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo.",
-        "memory": "Lo que recuerda {{name}}, un dato por línea. Cambia una línea para corregirla, bórrala para olvidarla o añade una. Esta nota no forma parte del archivo."
+        "memory": "Lo que recuerda {{name}}, un dato por línea. Cambia una línea para corregirla, bórrala para olvidarla o añade una. Esta nota no forma parte del archivo.",
+        "skill": "Una habilidad que {{name}} usa cuando encaja con la tarea. Las primeras líneas son su nombre y para qué sirve. Esta nota no forma parte del archivo."
       },
       "save": "Guardar",
       "more": "Más sobre este archivo",
@@ -608,6 +606,45 @@
         "gone": "Ya no está en la memoria",
         "tidyOnceSaved": "Guarda los cambios para ordenar",
         "takingNew": "Leyendo…"
+      },
+      "skill": {
+        "one": "Habilidad",
+        "new": "Nueva habilidad",
+        "notSaved": "Sin guardar todavía",
+        "template": {
+          "name": "nombre-de-la-habilidad",
+          "description": "Di en una frase qué hace y cuándo usarla.",
+          "steps": "Pasos"
+        },
+        "missing": {
+          "name": "Pon el nombre de la habilidad en la primera línea, como Título 1.",
+          "description": "Escribe debajo del nombre, en una frase, para qué sirve la habilidad.",
+          "body": "Escribe los pasos debajo de la descripción."
+        },
+        "reserved": "/{{name}} ya es de Oppenheimer. Ponle otro nombre a la habilidad.",
+        "tooLong": {
+          "name_one": "Quita {{count}} carácter del nombre.",
+          "name_other": "Quita {{count}} caracteres del nombre.",
+          "name_many": "Quita {{count}} caracteres del nombre.",
+          "description_one": "Quita {{count}} carácter de la descripción, las líneas debajo del nombre.",
+          "description_other": "Quita {{count}} caracteres de la descripción, las líneas debajo del nombre.",
+          "description_many": "Quita {{count}} caracteres de la descripción, las líneas debajo del nombre.",
+          "body_one": "Quita {{count}} carácter del texto debajo de la descripción.",
+          "body_other": "Quita {{count}} caracteres del texto debajo de la descripción.",
+          "body_many": "Quita {{count}} caracteres del texto debajo de la descripción."
+        },
+        "runBy": {
+          "label": "Quién puede ejecutarla",
+          "both": "Tú y {{name}}",
+          "onlyYou": "Solo tú",
+          "onlyBot": "Solo {{name}}"
+        },
+        "pin": "No tocar al ordenar",
+        "archive": "Archivar",
+        "delete": "Borrar…",
+        "archived": "Esta habilidad está archivada: {{name}} no la usa.",
+        "gone": "Esta habilidad se ha borrado. {{name}} ya no la tiene.",
+        "goneWithDraft": "Esta habilidad se ha borrado, así que tus cambios no se pueden guardar en ella. Copia el texto si quieres conservarlo."
       }
     }
   },

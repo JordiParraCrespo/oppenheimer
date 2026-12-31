@@ -20,6 +20,7 @@ import {
 @Check('CHK_bot_skill_description', `char_length(btrim("description")) > 0`)
 @Check('CHK_bot_skill_body', `char_length(btrim("body")) > 0 AND char_length("body") <= 10000`)
 @Check('CHK_bot_skill_source', `"source" IN ('user', 'bot')`)
+@Check('CHK_bot_skill_revision', `"revision" >= 1`)
 @Check('CHK_bot_skill_pinned_not_archived', `NOT ("pinned" AND "archivedAt" IS NOT NULL)`)
 export class BotSkillOrmEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -62,6 +63,10 @@ export class BotSkillOrmEntity {
   /** When `use_skill` read it or a slash command ran it; null for never since the column came. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   lastUsedAt!: Date | null;
+
+  /** How many times its words were written: one more with each change of its name, description or body. */
+  @Column({ type: 'integer', default: 1 })
+  revision!: number;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

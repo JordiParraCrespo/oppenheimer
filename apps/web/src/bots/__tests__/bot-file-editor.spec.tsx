@@ -60,6 +60,7 @@ const PAGES = [
   { revisions: [revisionOf('You are the first.', 1)], nextCursor: null },
 ];
 const bots = {
+  findSkills: async () => [],
   findDocuments: async () => {
     if (readFails) throw Object.assign(new Error('down'), { status: 500 });
     await readWaitsFor;
@@ -99,6 +100,7 @@ const open = async ({ file = 'soul' as BotDocumentName, botId = 'bot-1' } = {}) 
             full={false}
             onFullChange={() => undefined}
             onFileChange={() => undefined}
+            onSkillAdded={() => undefined}
             onClose={() => undefined}
           />
         </Suspense>

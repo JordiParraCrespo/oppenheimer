@@ -35,6 +35,8 @@ export interface BotSkillProps {
   archivedAt: Date | null;
   /** When `use_skill` read it or a slash command ran it; null for never. */
   lastUsedAt: Date | null;
+  /** 1 when it is saved first; one more each time its words change. */
+  revision: number;
 }
 
 export type BotSkillChange = Partial<
@@ -62,7 +64,8 @@ const SKILL_FIELDS = [
 /** A column an edit can set on its own. When it was last used is apart: a use never moves it back. */
 export type BotSkillEditedField = (typeof SKILL_FIELDS)[number];
 
-type BotSkillWords = Pick<BotSkillProps, 'name' | 'description' | 'body'>;
+const SKILL_WORDS = ['name', 'description', 'body'] as const;
+type BotSkillWords = Pick<BotSkillProps, (typeof SKILL_WORDS)[number]>;
 
 /**
  * A reusable way of doing one task, saved under a name (OpenClaw's skills,
@@ -106,17 +109,18 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
         pinned: false,
         archivedAt: null,
         lastUsedAt: null,
+        revision: 1,
       },
     });
     skill.refuseReservedName();
     return skill;
   }
 
-  /** The same skill, with the same source, kept by `botId` (a duplicate of its bot), not yet used there. */
+  /** The same skill, with the same source, kept by `botId` (a duplicate of its bot), not yet used or rewritten there. */
   copyFor(botId: string): BotSkillEntity {
     return new BotSkillEntity({
       id: randomUUID(),
-      props: { ...this.props, botId, lastUsedAt: null },
+      props: { ...this.props, botId, lastUsedAt: null, revision: 1 },
     });
   }
 
@@ -155,6 +159,21 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
   get lastUsedAt(): Date | null {
     return this.props.lastUsedAt;
+  }
+
+  /** The revision that was read, or a new one's first: the write that changes the words counts them. */
+  get revision(): number {
+    return this.props.revision;
+  }
+
+  /** Whether an edit changed its words, which makes a revision. */
+  get reworded(): boolean {
+    return SKILL_WORDS.some((word) => this.edited.has(word));
+  }
+
+  /** Whether it was written since the revision `base`, which a person read it at. */
+  changedSince(base: number): boolean {
+    return this.props.revision !== base;
   }
 
   /** The columns this instance's edits changed, for the write that stores them. */

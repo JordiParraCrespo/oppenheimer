@@ -45,19 +45,24 @@ export class UpdateBotSkillHttpController {
   @ApiOperation({
     summary: "Change a bot's skill",
     description:
-      'A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.',
+      'A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused. With `baseRevision`, nothing is written over a skill whose words changed since that revision.',
   })
   @ApiResponse({ status: 200, type: BotSkillResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   @ApiProblemResponse({ status: 409, description: 'The name is taken', code: 'BOTS_039' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The skill was changed since `baseRevision`',
+    code: 'BOTS_058',
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,
     @Param('skillId', new ParseUUIDPipe()) skillId: string,
-    @Body() body: UpdateBotSkillRequest,
+    @Body() { baseRevision, ...change }: UpdateBotSkillRequest,
   ): Promise<BotSkillResponseDto> {
     await this.commandBus.execute<UpdateBotSkillCommand, string>(
-      new UpdateBotSkillCommand({ scope, botId, skillId, change: body }),
+      new UpdateBotSkillCommand({ scope, botId, skillId, change, baseRevision }),
     );
     const skill = await this.queryBus.execute<FindBotSkillQuery, BotSkillEntity>(
       new FindBotSkillQuery({ scope, botId, skill: { id: skillId } }),

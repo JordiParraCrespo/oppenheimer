@@ -16,7 +16,7 @@ export function BotFileMenu({
   onDiscard,
   children,
 }: {
-  trigger: Ref<HTMLButtonElement>;
+  trigger?: Ref<HTMLButtonElement>;
   /** Absent while there is nothing to give up, or no way to. */
   onDiscard?: () => void;
   /** What the file has of its own. */

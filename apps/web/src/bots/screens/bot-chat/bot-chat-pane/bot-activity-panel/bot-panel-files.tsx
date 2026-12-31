@@ -1,7 +1,7 @@
 import { useSuspenseBotDocuments } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { BotFile } from '../../../../lib/document-files';
+import type { OpenFile } from '../../../../lib/document-files';
 import { BotPanelInstructions } from './bot-panel-instructions';
 import { BotPanelSoul } from './bot-panel-soul';
 
@@ -14,7 +14,7 @@ export function BotPanelFiles({
   onOpenFile,
 }: {
   botId: string;
-  onOpenFile: (file: BotFile) => void;
+  onOpenFile: (file: OpenFile) => void;
 }) {
   const { t } = useTranslation();
   const { data: documents, error } = useSuspenseBotDocuments(botId);

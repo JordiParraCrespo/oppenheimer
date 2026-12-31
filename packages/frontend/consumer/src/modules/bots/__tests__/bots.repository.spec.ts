@@ -35,7 +35,7 @@ function refused(status: number, body: unknown) {
 }
 
 const { BotsRepository } = await import('../bots.repository');
-const { documentConflictRevision, isMemoryConflict } = await import('../bot.entity');
+const { conflictRevision, isMemoryConflict } = await import('../bot.entity');
 
 function botDto(overrides: Record<string, unknown> = {}) {
   return {
@@ -189,7 +189,7 @@ describe('BotsRepository', () => {
       .catch((thrown: unknown) => thrown);
 
     expect((error as AppError).code).toBe('BOTS_006');
-    expect(documentConflictRevision(error)).toBe(4);
+    expect(conflictRevision(error)).toBe(4);
   });
 
   // What breaks this: the page's cursor dropped, so the history ends at its

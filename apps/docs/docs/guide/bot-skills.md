@@ -4,7 +4,7 @@ description: A bot's skills (saved ways of doing a task, run as /<name>, saved b
 sidebar_position: 5.5
 ---
 
-A **skill** is a saved way of doing one task: when it applies, the steps, how to check, what to report. Ask the bot to "save that as a skill", or add one in **Settings → Skills**. Run it by typing `/` and its name in the chat; the bot can also use a skill on its own when a request fits, if you allow that on the skill.
+A **skill** is a saved way of doing one task: when it applies, the steps, how to check, what to report. Ask the bot to "save that as a skill", or write one yourself: click the bot's face over its chat, then **Files** and **New skill**. A skill is one text, its name as the title, a sentence on what it is for, then the steps; it opens and saves there as a file, and the file's **…** menu says who can run it, archives it or deletes it. **Settings → Skills** lists them all, archived and built-in ones too. Run it by typing `/` and its name in the chat; the bot can also use a skill on its own when a request fits, if you allow that on the skill.
 
 ## Skills the bot saves and fixes
 

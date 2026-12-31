@@ -45,6 +45,7 @@ export function BotMemoryEditor({
   return (
     <>
       <BotFileHead
+        botId={botId}
         file="memory"
         pane={pane}
         state={care.doing ?? saved}

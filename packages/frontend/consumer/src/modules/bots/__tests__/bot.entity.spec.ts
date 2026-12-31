@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { describe, expect, it } from 'vitest';
 import { botEntity } from '../../../testing';
-import { BotDocumentEntity, BotMemoryFactEntity, documentConflictRevision } from '../bot.entity';
+import { BotDocumentEntity, BotMemoryFactEntity, conflictRevision } from '../bot.entity';
 
 const at = new Date('2026-10-14T09:00:00.000Z');
 
@@ -51,7 +51,7 @@ describe('BotMemoryFactEntity.isEdited', () => {
   });
 });
 
-describe('documentConflictRevision', () => {
+describe('conflictRevision', () => {
   const conflict = (problem: Record<string, unknown>) =>
     new AppError(
       { code: 'BOTS_CLIENT_009', message: 'Failed to save the revision' },
@@ -67,20 +67,20 @@ describe('documentConflictRevision', () => {
     );
 
   it('reads the revision the document is at off the API’s conflict', () => {
-    expect(documentConflictRevision(conflict({ revision: 7 }))).toBe(7);
+    expect(conflictRevision(conflict({ revision: 7 }))).toBe(7);
   });
 
   it('is null for any other failure, so the editor shows it as a failure', () => {
-    expect(documentConflictRevision(new Error('offline'))).toBeNull();
+    expect(conflictRevision(new Error('offline'))).toBeNull();
     expect(
-      documentConflictRevision(
+      conflictRevision(
         new AppError({ code: 'BOTS_001', message: 'Bot not found' }, { status: 404 }),
       ),
     ).toBeNull();
-    expect(documentConflictRevision(null)).toBeNull();
+    expect(conflictRevision(null)).toBeNull();
   });
 
   it('is null for a conflict without a revision rather than a made-up one', () => {
-    expect(documentConflictRevision(conflict({}))).toBeNull();
+    expect(conflictRevision(conflict({}))).toBeNull();
   });
 });

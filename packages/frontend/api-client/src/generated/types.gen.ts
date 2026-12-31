@@ -2968,6 +2968,10 @@ export type BotSkillResponseDto = {
      * When the bot read it or the person ran it last; null for never.
      */
     lastUsedAt: string | null;
+    /**
+     * How many times its name, description or body was written, from 1. Send it as `baseRevision` with an edit.
+     */
+    revision: number;
     createdAt: string;
     updatedAt: string;
 };
@@ -3056,6 +3060,7 @@ export type UpdateBotSkillRequest = {
     modelInvocable?: boolean;
     pinned?: boolean;
     archived?: boolean;
+    baseRevision?: number;
 };
 
 export type BotGroupResponseDto = {
@@ -16596,6 +16601,8 @@ export type UpdateBotSkillErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * BOTS_058 — The skill was changed since `baseRevision`
+     *
      * BOTS_039 — The name is taken
      */
     409: ProblemDetailsDto;

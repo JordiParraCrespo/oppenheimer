@@ -40,6 +40,7 @@ function skill(name: string, lastUsedAt: Date | null = null, id = `id-${name}`):
       pinned: false,
       archivedAt: null,
       lastUsedAt,
+      revision: 1,
     },
   });
 }

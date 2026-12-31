@@ -129,8 +129,8 @@ beforeEach(() => {
   working = [];
   waitingOnYou = [];
   online = true;
-  fileDrafts.write(fileDraftId('bot-1', 'soul'), '');
-  fileDrafts.write(fileDraftId('bot-1', 'instructions'), '');
+  for (const file of ['soul', 'instructions', 'skill:triage', 'skill:new'] as const)
+    fileDrafts.write(fileDraftId('bot-1', file), '');
   memoryDrafts.write('bot-1', '');
   findSkills = async () => [skill('triage', null), skill('retired', NOW)];
   findDocuments = async () => [
@@ -268,8 +268,31 @@ describe('BotActivityPanel', () => {
     expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
     expect(opensMemory()).toBe(true);
     expect(linksTo('/bots/bot-1/settings/skills')).toBe(true);
-    expect(await screen.findByText('/triage')).toBeTruthy();
-    expect(screen.queryByText('/retired')).toBeNull();
+  });
+
+  it('lists the skills in use, each a file of its own, and a new one', async () => {
+    open();
+    openTab('files');
+    const triage = await screen.findByRole('button', { name: /^triage/ });
+    expect(triage.textContent).toContain('does triage');
+    fireEvent.click(triage);
+    expect(onOpenFile).toHaveBeenLastCalledWith('skill:triage');
+    fireEvent.click(screen.getByRole('button', { name: /skill\.new/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('skill:new');
+    expect(screen.queryByText('retired')).toBeNull();
+  });
+
+  it.each([
+    ['skill:triage', /^triage/],
+    ['skill:new', /skill\.new/],
+  ] as const)('says that %s has changes nobody saved, and only it', async (file, row) => {
+    act(() => fileDrafts.write(fileDraftId('bot-1', file), '1\n# triage\n\nHalf a line'));
+    open();
+    openTab('files');
+    expect((await screen.findByRole('button', { name: row })).textContent).toContain(
+      'bots.settings.instructions.unsaved',
+    );
+    expect(screen.getAllByText('bots.settings.instructions.unsaved')).toHaveLength(1);
   });
 
   // What breaks this: a draft kept on the device that nobody is reminded of.

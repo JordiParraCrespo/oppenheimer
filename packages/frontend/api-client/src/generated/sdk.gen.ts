@@ -2628,7 +2628,7 @@ export const deleteBotSkill = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Change a bot's skill
  *
- * A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.
+ * A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused. With `baseRevision`, nothing is written over a skill whose words changed since that revision.
  */
 export const updateBotSkill = <ThrowOnError extends boolean = false>(options: Options<UpdateBotSkillData, ThrowOnError>): RequestResult<UpdateBotSkillResponses, UpdateBotSkillErrors, ThrowOnError> => (options.client ?? client).patch<UpdateBotSkillResponses, UpdateBotSkillErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -20,6 +20,7 @@ export class BotSkillMapper implements PersistenceMapper<BotSkillEntity, BotSkil
     record.pinned = entity.pinned;
     record.archivedAt = entity.archivedAt;
     record.lastUsedAt = entity.lastUsedAt;
+    record.revision = entity.revision;
     return record;
   }
 
@@ -40,6 +41,7 @@ export class BotSkillMapper implements PersistenceMapper<BotSkillEntity, BotSkil
         pinned: record.pinned,
         archivedAt: record.archivedAt,
         lastUsedAt: record.lastUsedAt,
+        revision: record.revision,
       },
     });
   }

@@ -2,7 +2,7 @@ import { Button, FileEditorBar, FileEditorState, IconButton } from '@oppenheimer
 import { PanelLeft, X } from '@oppenheimer/design-system-web/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BotFile } from '../../../../lib/document-files';
+import type { OpenFile } from '../../../../lib/document-files';
 import { focusOnMount } from '../../../../lib/focus-on-mount';
 import { shortcutLabel } from '../../../../lib/shortcut-label';
 import { BotFilePicker } from './bot-file-picker';
@@ -13,12 +13,13 @@ export interface BotFilePane {
   /** The file has the chat's room too. */
   full: boolean;
   onFullChange: (full: boolean) => void;
-  onFileChange: (file: BotFile) => void;
+  onFileChange: (file: OpenFile) => void;
   onClose: () => void;
 }
 
 /** An open file's bar: its name, which opens the others, whether it is saved, Save, its menu and the way out. */
 export function BotFileHead({
+  botId,
   file,
   pane: { sidebarToggle, full, onFullChange, onFileChange, onClose },
   state,
@@ -27,7 +28,8 @@ export function BotFileHead({
   onSave,
   children,
 }: {
-  file: BotFile;
+  botId: string;
+  file: OpenFile;
   pane: BotFilePane;
   /** Whether it is saved, in words. */
   state: string;
@@ -54,7 +56,7 @@ export function BotFileHead({
       >
         <PanelLeft className="size-4.5" />
       </IconButton>
-      <BotFilePicker file={file} onFileChange={onFileChange} />
+      <BotFilePicker botId={botId} file={file} onFileChange={onFileChange} />
       <FileEditorState>{state}</FileEditorState>
       <Button
         disabled={!canSave}

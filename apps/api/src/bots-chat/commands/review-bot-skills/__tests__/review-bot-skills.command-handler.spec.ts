@@ -37,6 +37,7 @@ function skill(source: 'bot' | 'user'): BotSkillEntity {
       pinned: false,
       archivedAt: null,
       lastUsedAt: null,
+      revision: 1,
     },
   });
 }

@@ -1,38 +1,48 @@
 import {
   ActivityPanelMore,
-  ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
 } from '@oppenheimer/design-system-web';
-import { SquareSlash } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseBotSkills } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { NEW_SKILL, type OpenFile, skillFile } from '../../../../lib/document-files';
+import { BotPanelNewSkill } from './bot-panel-new-skill';
+import { BotPanelSkill } from './bot-panel-skill';
 
-/** The skills drawn; the rest are on the skills page. */
-const SHOWN = 6;
-
-/** The bot's own skills in use, by name; the archived ones are the skills page's. */
-export function BotPanelSkills({ botId }: { botId: string }) {
+/**
+ * The bot's own skills in use, by name, each a file that opens beside the chat,
+ * then a new one. The archived and the built-in ones are the skills page's.
+ */
+export function BotPanelSkills({
+  botId,
+  onOpenFile,
+}: {
+  botId: string;
+  onOpenFile: (file: OpenFile) => void;
+}) {
   const { t } = useTranslation();
   const { data, error } = useSuspenseBotSkills(botId);
   const skills = data.filter((skill) => !skill.archived);
 
   return (
-    <ActivityPanelSection label={t('bots.chat.panel.skills', { count: skills.length })}>
+    <ActivityPanelSection label={t('bots.settings.skills.title')}>
       <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />
       {skills.length === 0 ? (
         <ActivityPanelText>{t('bots.chat.panel.noSkills')}</ActivityPanelText>
-      ) : (
-        skills.slice(0, SHOWN).map((skill) => (
-          <ActivityPanelRow key={skill.id} icon={<SquareSlash />} note={skill.description}>
-            {skill.command}
-          </ActivityPanelRow>
-        ))
-      )}
+      ) : null}
+      {skills.map((skill) => (
+        <BotPanelSkill
+          key={skill.id}
+          botId={botId}
+          skill={skill}
+          onOpen={() => onOpenFile(skillFile(skill.id))}
+        />
+      ))}
+      <BotPanelNewSkill botId={botId} onOpen={() => onOpenFile(NEW_SKILL)} />
       <ActivityPanelMore render={<Link to="/bots/$botId/settings/skills" params={{ botId }} />}>
-        {t('bots.chat.panel.openSkills')}
+        {t('bots.chat.panel.otherSkills')}
       </ActivityPanelMore>
     </ActivityPanelSection>
   );

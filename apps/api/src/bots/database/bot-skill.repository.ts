@@ -2,14 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
-import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
+import type { BotSkillExpected, BotSkillRepositoryPort } from './bot-skill.repository.port';
 
 const NAME_CONSTRAINT = 'UQ_bot_skill_name';
 
@@ -97,7 +96,7 @@ export class BotSkillRepository
 
   async save(
     skill: BotSkillEntity,
-    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
+    expected?: BotSkillExpected,
   ): Promise<'saved' | 'taken' | 'missing' | 'changed'> {
     try {
       // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
@@ -115,6 +114,8 @@ export class BotSkillRepository
             source: () =>
               'CASE WHEN name = :readName AND description = :readDescription AND body = :readBody THEN :bot ELSE source END',
           }),
+          // Counted on the row, so two edits at once are two revisions.
+          ...(skill.reworded && { revision: () => 'revision + 1' }),
           // A use the entity knows of (a restore, a merge) never moves the stored one back.
           ...(skill.lastUsedAt && {
             lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
@@ -133,10 +134,15 @@ export class BotSkillRepository
           botId: skill.botId,
         });
       if (expected) {
-        query.andWhere('body = :expectedBody AND source = :expectedSource', {
-          expectedBody: expected.body,
-          expectedSource: expected.source,
-        });
+        if (expected.body !== undefined) {
+          query.andWhere('body = :expectedBody', { expectedBody: expected.body });
+        }
+        if (expected.source !== undefined) {
+          query.andWhere('source = :expectedSource', { expectedSource: expected.source });
+        }
+        if (expected.revision !== undefined) {
+          query.andWhere('revision = :expectedRevision', { expectedRevision: expected.revision });
+        }
         if (expected.pinned !== undefined) {
           query.andWhere('pinned = :expectedPinned', { expectedPinned: expected.pinned });
         }

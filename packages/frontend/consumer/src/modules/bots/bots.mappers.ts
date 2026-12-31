@@ -179,6 +179,7 @@ export function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
     new Date(dto.updatedAt),
     dto.pinned,
     dto.archivedAt ? new Date(dto.archivedAt) : null,
+    dto.revision,
   );
 }
 

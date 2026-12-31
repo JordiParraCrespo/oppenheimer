@@ -21,7 +21,7 @@ export {
   type ChatgptLoginEntity,
   type ChatgptLoginState,
   type CreateBotSkillInput,
-  documentConflictRevision,
+  conflictRevision,
   documentOverBy,
   factOverBy,
   type IssuedBotRoutineWebhook,
