@@ -59,7 +59,9 @@ function held(
 function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
   const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> = {
     findAllOwn: vi.fn(async () => rows),
-    insert: vi.fn(async () => undefined),
+    insert: vi.fn(async (_connection, limit) =>
+      rows.length >= limit ? 'limit_reached' : 'inserted',
+    ),
     saveGrant: vi.fn(async () => undefined),
   };
   const provider: Pick<GmailProviderPort, 'isConfigured' | 'exchange'> = {
@@ -140,6 +142,23 @@ describe('ConnectGmailCommandHandler', () => {
     const { connections, connect } = build(five);
 
     await expect(connect()).rejects.toMatchObject({ code: 'MAIL_003' });
-    expect(connections.insert).not.toHaveBeenCalled();
+    expect(connections.saveGrant).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: the same account connected in two tabs at once answering
+  // the second with an error, or keeping the grant of the first.
+  it('reconnects the account another request connected at the same moment', async () => {
+    const rows: GmailConnectionEntity[] = [];
+    const { connections, connect } = build(rows);
+    const first = held({ googleSubject: 'sub-work' });
+    vi.mocked(connections.insert).mockImplementationOnce(async () => {
+      rows.push(first);
+      return 'taken';
+    });
+
+    await expect(connect()).resolves.toBe(first.id);
+
+    expect(connections.saveGrant).toHaveBeenCalledExactlyOnceWith(first);
+    expect(first.refreshTokenSealed.toString()).toBe('sealed:1//fresh');
   });
 });
