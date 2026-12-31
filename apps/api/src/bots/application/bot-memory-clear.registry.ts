@@ -4,7 +4,8 @@ import type { BotMemoryClearRepositoryPort } from '../database/bot-memory-clear.
 /**
  * What other modules drop with a bot's memory, collected at boot through
  * `BotsModule.contributeMemoryClear` and run, in the order registered, inside
- * the clear.
+ * the clear. With none it throws: a clear that drops the facts alone leaves the
+ * dream whose undo would bring them back.
  */
 @Injectable()
 export class BotMemoryClearRegistry {
@@ -19,6 +20,9 @@ export class BotMemoryClearRegistry {
   async clearWithin(
     ...args: Parameters<BotMemoryClearRepositoryPort['clearWithin']>
   ): Promise<void> {
+    if (this.contributions.length === 0) {
+      throw new Error('Nothing was contributed to clear with a bot’s memory');
+    }
     for (const contribution of this.contributions) await contribution.clearWithin(...args);
   }
 }

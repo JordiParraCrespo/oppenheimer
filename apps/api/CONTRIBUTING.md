@@ -175,8 +175,8 @@ the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
 The same shape carries credential kinds (`AuthModule.contributeCredentials`),
 account erasure, host usage, the bots' tools of a submodule
 (`BotsChatModule.contributeTools`), inbound event sources, the subjects routines watch
-(`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
-bot copies.
+(`InboundEventsModule.contributeWatchedSubjects`), automation run targets,
+bot copies and what goes with a bot's cleared memory (`BotsModule.contributeMemoryClear`).
 
 **A trigger records why it fired, and the owner of the work runs it.**
 `automations/` keeps the firing: the cause, what its guards decided, and the id
