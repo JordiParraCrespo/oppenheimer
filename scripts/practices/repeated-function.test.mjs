@@ -116,6 +116,13 @@ test('a pattern with a quote or a bracket in it, and a parameter spread, hide no
   }
 });
 
+test('a parameter that JSX is given or says, and one a comment names, hide no copy', () => {
+  const icon = (text) =>
+    `const iconOf = (${text}: string) => <Mark provider={${text}} size={16}>{${text}}</Mark>; // the ${text}`;
+  const files = { [MAIL]: icon('name'), [SLACK]: icon('id') };
+  assert.deepEqual(hits(files), [`${MAIL}:1`, `${SLACK}:1`]);
+});
+
 test('its comments, its layout and whether it is exported make no difference', () => {
   const other = `/** The fields. */\nexport function recordOf(value: unknown): Record<string, unknown> {
   // An answer from outside.

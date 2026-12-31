@@ -14,6 +14,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
   BOT_DOCUMENT_REPOSITORY,
@@ -84,7 +85,7 @@ import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
 import { turnTimeZone } from './bot-turn-time-zone.policy';
 
-const ENGINE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const ENGINE_EFFORTS: readonly BotEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
 export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
@@ -195,7 +196,7 @@ export class BotTurnContextResolver {
       provider: turn.provider,
       ...access,
       model: turn.model,
-      effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
+      effort: oneOf(ENGINE_EFFORTS, turn.effort),
       // A turn on a host runs as Claude Code there, whatever the workspace's loop.
       engine:
         place === 'api'

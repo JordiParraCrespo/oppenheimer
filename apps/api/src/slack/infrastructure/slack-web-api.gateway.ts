@@ -5,6 +5,7 @@ import {
   AppError,
   fetchUpstream,
   type RefusalReader,
+  secretBucket,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
 import { parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
@@ -63,8 +64,8 @@ const REFUSED_TOKEN = new Set([
  *
  * - **What is counted.** Calls per method, per app and workspace: the bucket
  *   is `app:<team id>:<bot user id>`. `auth.test`, made once per connect
- *   before Slack has named the app, is bucketed by the token's last
- *   characters (`connect:<hint>`) and spends no budget.
+ *   before Slack has named the app, is bucketed by the token's digest
+ *   (`secretBucket`) and spends no budget.
  * - **The windows.** `chat.postMessage` is "special": about one message a
  *   second per channel, with bursts allowed; `auth.test` and `users.info`
  *   are Tier 4 (100+ a minute), `reactions.add` and `reactions.remove`
@@ -102,7 +103,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
 
   async identify(botToken: string): Promise<SlackIdentity> {
     const body = await this.call(
-      { botToken, bucket: `connect:${botToken.slice(-4)}` },
+      { botToken, bucket: secretBucket('token', botToken) },
       'auth.test',
       {},
       0,

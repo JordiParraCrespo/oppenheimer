@@ -55,10 +55,15 @@ const IN_CODE =
 /** What a template says up to its end or its next `${`. */
 const IN_TEMPLATE = /`|\$\{|(?:\\[\s\S]|(?!\$\{)[^`\\])+/y;
 
+/** A value that JSX is given or says, `size={size}` and `<b>{name}</b>`, whose brace opens no object. */
+const JSX_VALUE = /(?:\w=|[^=\s]>\s*)\{$/;
+const IS_COMMENT = /^\/[/*]./;
+
 /** Whether the word that `before` ends at names a field, whose name is part of what is answered: `a.id`, `{ id: 1 }`, `{ id }`. */
 function isField(before, after, isInBraces) {
   if (/(?<!\.\.)\.$/.test(before)) return true;
   if (!isInBraces) return false;
+  if (JSX_VALUE.test(before) && after.startsWith('}')) return false;
   return /^\??:/.test(after) || (/[{,]\s*$/.test(before) && /^\s*[,}]/.test(after));
 }
 
@@ -81,6 +86,7 @@ function* tokensOf(text, from = 0) {
 function renamed(text, names) {
   let out = '';
   for (const { token, end, isTemplate, open } of tokensOf(text)) {
+    if (!isTemplate && IS_COMMENT.test(token)) continue;
     const isWord = !isTemplate && names.has(token);
     out += isWord && !isField(out, text.slice(end), open.at(-1) === '{') ? names.get(token) : token;
   }

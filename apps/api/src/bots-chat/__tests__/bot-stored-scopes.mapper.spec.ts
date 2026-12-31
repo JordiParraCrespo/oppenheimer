@@ -176,12 +176,28 @@ describe('the scopes a stored row was written under', () => {
   });
 });
 
-describe('the reach a stored approval was given', () => {
-  // What breaks this: a word this build does not know reaches the API's answer, outside its contract.
-  it('reads as none when this build does not know it', () => {
+describe('a stored word this build does not know', () => {
+  // What breaks this: the word reaches the API's answer, outside its contract.
+  it('reads as no reach for an approval', () => {
     const reachOf = (reach: string) =>
       new BotApprovalMapper().toDomain(stored(BotApprovalOrmEntity, { ...APPROVAL, reach })).reach;
     expect(reachOf('subject')).toBe('subject');
     expect(reachOf('everywhere')).toBeNull();
+  });
+
+  it('reads as no contact for a turn', () => {
+    const contactOf = (contact: string) =>
+      new BotTurnMapper().toDomain(stored(BotTurnOrmEntity, { ...TURN, contact })).contact;
+    expect(contactOf('group')).toBe('group');
+    expect(contactOf('pigeon')).toBeNull();
+  });
+
+  it('reads as no last state for a subscription', () => {
+    const lastStateOf = (lastState: string) =>
+      new BotSubscriptionMapper().toDomain(
+        stored(BotSubscriptionOrmEntity, { ...SUBSCRIPTION, lastState }),
+      ).lastState;
+    expect(lastStateOf('completed')).toBe('completed');
+    expect(lastStateOf('levitating')).toBeNull();
   });
 });

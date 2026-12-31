@@ -688,6 +688,17 @@ describe('the agent report the fold keeps', () => {
     expect(again.observedSince).not.toBeNull();
   });
 
+  // What breaks this: a newer runner's word is stored as the state, and the API answers what its contract has not.
+  it('passes over a state this build does not know', () => {
+    const blocked = foldSessionLog([
+      entry(SESSION_EVENT_KINDS.STARTED),
+      observed({ state: 'blocked' }),
+    ]);
+    expect(foldSessionEvent(blocked, observed({ state: 'levitating' }))).toMatchObject({
+      lastObservedState: 'blocked',
+    });
+  });
+
   it('clears it when the session stops, fails, closes or restarts', () => {
     for (const kind of [
       SESSION_EVENT_KINDS.STOPPED,
