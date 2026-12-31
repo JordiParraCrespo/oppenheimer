@@ -31,8 +31,8 @@ const END_GOAL_REASON_MAX = 1_000;
  * Neither tool asks: every continuation is a line in the chat, the guards pause
  * what goes wrong, an optional budget bounds the spend, and the owner stops it
  * from there. A continuation cannot set a goal, so a goal never renews itself.
- * A turn that has not heard from the person since the goal the bot has now was
- * set neither ends nor replaces it (`mayActOnGoal`).
+ * A turn asked before the goal the bot has now, and that has not heard from the
+ * person since, neither ends nor replaces it (`mayActOnGoal`).
  */
 @Injectable()
 export class BotGoalToolsFactory implements BotToolArea {
@@ -104,11 +104,10 @@ export class BotGoalToolsFactory implements BotToolArea {
           .describe(promptText('goals/tools.end-goal-reason')),
       }),
       run: async (input, context) => {
-        const [goal, found] = await Promise.all([
-          this.goals.findForBot(context.organizationId, context.botId),
-          this.goals.findCaller(context.organizationId, context.turnId),
-        ]);
-        if (!goal || found.isNone()) return 'You have no goal to end.';
+        const goal = await this.goals.findForBot(context.organizationId, context.botId);
+        if (!goal) return 'You have no goal to end.';
+        const found = await this.goals.findCaller(goal, context.turnId);
+        if (found.isNone()) return 'You have no goal to end.';
         const caller = found.unwrap();
         if (!mayActOnGoal(goal, caller)) {
           return promptText('goals/tools.end-goal-goal-changed-meanwhile');

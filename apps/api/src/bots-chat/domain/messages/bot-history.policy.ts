@@ -1,4 +1,5 @@
-import type { BotMessageEvent, BotMessageRole, BotWordRole } from '@oppenheimer/shared';
+import type { BotMessageEvent, BotMessageRole } from '@oppenheimer/shared';
+import type { BotWordRole } from '../../../bots/domain/bot-words.policy';
 import { peerMessageNote, peerReplyNote } from '../peers/bot-peer-message.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../tools/bot-tool-text.policy';

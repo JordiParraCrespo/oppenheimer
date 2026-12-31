@@ -453,23 +453,24 @@ describe('a goal waiting out a rate limit', () => {
 // ending or pausing the goal the person just set; or the person's own later
 // "stop the goal" refused because the turn that hears it is older than the goal.
 describe('mayActOnGoal', () => {
-  const setAt = new Date('2026-12-02T10:00:00.000Z');
-  const later = new Date('2026-12-02T10:01:00.000Z');
+  const askedAt = new Date('2026-12-02T10:00:00.000Z');
+  const later = new Date('2026-12-02T10:00:00.001Z');
   const earlier = new Date('2026-12-02T09:59:59.999Z');
-  const set = BotGoalEntity.create({ id: 'goal-1', createdAt: setAt, props: goal().getProps() });
+  const set = goal();
 
   it.each([
-    ['the turn that set it', { id: 'turn-0', sourceKey: null, heardAt: earlier }, true],
-    ['its continuation', { id: 'a', sourceKey: 'goal:goal-1:1', heardAt: later }, true],
+    ['the turn that set it', { id: 'turn-0', sourceKey: null, heardAt: askedAt }, true],
+    ['its continuation', { id: 'a', sourceKey: `goal:${set.id}:1`, heardAt: earlier }, true],
+    ['a turn that heard from the person since', { id: 'a', sourceKey: null, heardAt: later }, true],
+    ['a turn asked before it', { id: 'a', sourceKey: null, heardAt: earlier }, false],
+    ['a turn asked as it was', { id: 'a', sourceKey: null, heardAt: askedAt }, false],
+    ['another goal’s turn', { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: earlier }, false],
     [
-      'a turn that heard from the person, or began, as it was set',
-      { id: 'a', sourceKey: null, heardAt: setAt },
+      'another goal’s turn that heard from the person since',
+      { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: later },
       true,
     ],
-    ['a turn that has heard nothing since', { id: 'a', sourceKey: null, heardAt: earlier }, false],
-    ['a turn that never began', { id: 'a', sourceKey: null, heardAt: null }, false],
-    ['another goal’s turn', { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: later }, false],
   ])('%s', (_name, caller, may) => {
-    expect(mayActOnGoal(set, caller)).toBe(may);
+    expect(mayActOnGoal(set, { ...caller, goalAskedAt: askedAt })).toBe(may);
   });
 });

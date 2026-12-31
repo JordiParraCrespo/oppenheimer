@@ -799,10 +799,6 @@ export const BOT_ACTIVE_TURN_STATUSES = [
 export const BOT_MESSAGE_ROLES = ['user', 'assistant', 'activity', 'event'] as const;
 export type BotMessageRole = (typeof BOT_MESSAGE_ROLES)[number];
 
-/** The roles whose messages are a conversation's words, yours and the bot's: what the sidebar shows and a search reads. */
-export const BOT_WORD_ROLES = ['user', 'assistant'] as const satisfies readonly BotMessageRole[];
-export type BotWordRole = (typeof BOT_WORD_ROLES)[number];
-
 /**
  * What an `event` message says happened, for the chat to draw without reading
  * its words: an approval decided, how it went, and the card's line; a routine

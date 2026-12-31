@@ -14,4 +14,5 @@ survive a restart of the API. One host, run or pull request that fails no longer
 holds back the others handled with it.
 
 A routine that watches a Gmail account whose id was sent in capitals now fires:
-it was accepted, and never did.
+it was accepted, and never did. One saved before this release starts to fire once
+it is saved again.

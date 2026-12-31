@@ -28,7 +28,6 @@ describe('ProvisionPersonalWorkspaceCommandHandler', () => {
     workspaces = {
       provision: vi.fn().mockResolvedValue(true),
       erase: vi.fn(),
-      eraseUnlessHeld: vi.fn(),
     };
     roles = { findOneByName: vi.fn().mockResolvedValue(Some({ id: 'owner-role-uuid' })) };
     sessionCache = {

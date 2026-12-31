@@ -10,6 +10,7 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
@@ -612,20 +613,14 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           claims.map(({ runId }) => runId),
         ]);
         answers = claims.map(({ automation, runId, host }) => claim(automation, runId, DAY, host));
-        await expect.poll(() => waitingForLocks(), { timeout: 10_000 }).toBe(claims.length);
+        await expect
+          .poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 })
+          .toBe(claims.length);
       } finally {
         await holder.rollbackTransaction();
         await holder.release();
       }
       return Promise.all(answers);
-    };
-
-    const waitingForLocks = async (): Promise<number> => {
-      const [{ waiting }]: { waiting: string }[] = await dataSource.query(
-        `SELECT count(*) AS "waiting" FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
-      return Number(waiting);
     };
 
     // What breaks this: a claim that weighs only the host's places, so two runs of
@@ -695,13 +690,13 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         // The held automation's claim takes its locks, then stops at its run's row.
         await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [heldRun]);
         waiting.push(claim(held, heldRun));
-        await expect.poll(() => waitingForLocks(), { timeout: 10_000 }).toBe(1);
+        await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(1);
 
         expect(await claim(other, otherRun, DAY, randomUUID())).toBe(true);
         // On the host of the one held, it waits its turn, and finds both places taken.
         const next = await createAutomation([hourly(0)]);
         waiting.push(claim(next, await pendingRun(next)));
-        await expect.poll(() => waitingForLocks(), { timeout: 10_000 }).toBe(2);
+        await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(2);
       } finally {
         await holder.rollbackTransaction();
         await holder.release();
@@ -1799,18 +1794,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         try {
           await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [id]);
           jobs = [job(before), job(edited)];
-          await expect
-            .poll(
-              async () => {
-                const [{ waiting }]: { waiting: string }[] = await dataSource.query(
-                  `SELECT count(*) AS "waiting" FROM pg_stat_activity
-                  WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-                );
-                return Number(waiting);
-              },
-              { timeout: 10_000 },
-            )
-            .toBe(2);
+          await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(2);
         } finally {
           await holder.rollbackTransaction();
           await holder.release();

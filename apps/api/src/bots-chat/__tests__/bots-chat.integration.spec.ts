@@ -7,6 +7,7 @@ import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -89,6 +90,7 @@ import {
   goalContinuationTurn,
   goalEndLine,
   goalPauseLine,
+  mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { loopEndLine, loopRunTurn } from '../domain/follow-ups/bot-loop-message.factory';
@@ -1682,10 +1684,7 @@ describe('bots chat (integration)', () => {
       await messageWrites.insertWithin(manager, word('The site is down.', 2));
       removal = messages.removeTurnWords(quiet.turn, [narration.id]);
       await vi.waitFor(async () => {
-        const waiting: unknown[] = await dataSource.query(
-          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        expect(waiting).toHaveLength(1);
+        expect(await sessionsWaitingForALock(dataSource)).toBe(1);
       });
     });
     await removal;
@@ -4095,12 +4094,36 @@ describe('bots chat (integration)', () => {
       });
     });
 
-    it('answers a goal tool’s turn with when it began, whatever another workspace asks', async () => {
+    // What breaks this: a turn weighed by when it began, or a goal by when it was stored.
+    it('keeps a /goal from the message that was waiting before it, and lets a "stop" reach the goal the bot set meanwhile', async () => {
+      const bot = await create('Waiting');
+      const working = await runningTurn(bot);
+      const waiting = sent(bot, 'Drop this goal');
+      await turns.enqueue(waiting.turn, waiting.message, null);
+
+      const own = goalFor(bot, working.id, 'Triage the bugs');
+      await goals.set(own);
+      const stops = (await goals.findCaller(own, waiting.turn.id)).unwrap();
+      expect(mayActOnGoal(own, stops)).toBe(true);
+
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+      await dataSource.query(`UPDATE bot_turn SET "startedAt" = now() WHERE id = $1`, [
+        waiting.turn.id,
+      ]);
+      expect(await goals.set(goalFor(bot, waiting.turn.id, 'Nothing'))).toBe('newer');
+    });
+
+    it('answers a goal tool’s turn only within its workspace', async () => {
       const bot = await create('Caller');
       const turn = await runningTurn(bot);
-      const caller = (await goals.findCaller(bot.organizationId, turn.id)).unwrap();
-      expect(caller).toEqual({ id: turn.id, sourceKey: null, heardAt: turn.startedAt });
-      expect((await goals.findCaller(randomUUID(), turn.id)).isNone()).toBe(true);
+      const goal = goalFor(bot, turn.id);
+      await goals.set(goal);
+      const elsewhere = goalFor(await create('Elsewhere'), turn.id);
+      vi.spyOn(elsewhere, 'organizationId', 'get').mockReturnValue(randomUUID());
+      expect((await goals.findCaller(goal, turn.id)).unwrap()).toMatchObject({ id: turn.id });
+      expect((await goals.findCaller(elsewhere, turn.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a /goal's turn queued in one transaction and its goal

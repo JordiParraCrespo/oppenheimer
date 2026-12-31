@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { foreignKeyViolationOf, OutboxService } from '@oppenheimer/backend-ddd';
 import { In } from 'typeorm';
+import type { OrganizationErasurePort } from '../../auth/application/organization-erasure.port';
 import { SESSION_SELECTION } from '../../auth/auth.di-tokens';
 import type { SessionSelectionRepositoryPort } from '../../auth/database/session-selection.repository.port';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
@@ -30,7 +31,9 @@ const SESSION_FOREIGN_KEYS: readonly (string | null)[] = [
  * woken after commit only then.
  */
 @Injectable()
-export class PersonalWorkspaceRepository implements PersonalWorkspaceRepositoryPort {
+export class PersonalWorkspaceRepository
+  implements PersonalWorkspaceRepositoryPort, OrganizationErasurePort
+{
   constructor(
     private readonly outbox: OutboxService,
     @Inject(USER_ROLE_REPOSITORY)

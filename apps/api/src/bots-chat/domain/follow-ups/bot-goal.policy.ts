@@ -13,7 +13,7 @@ import {
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BotTurnEntity, isTurnLimitFailure } from '../turns/bot-turn.entity';
-import { BotGoalEntity, GOAL_KEY_PREFIX, goalKeyPrefix } from './bot-goal.entity';
+import { BotGoalEntity, goalKeyPrefix } from './bot-goal.entity';
 import type { BotGoalVerdict } from './bot-goal-review.policy';
 
 /**
@@ -124,25 +124,27 @@ export function isGoalTurn(
 export interface GoalCaller {
   id: string;
   sourceKey: string | null;
-  /** When it began, or the newest of the person's messages it took, if later; null before either. */
-  heardAt: Date | null;
+  /** When it was queued, or took the newest of the person's messages while it worked, if later. */
+  heardAt: Date;
+  /** When the turn that set the goal was queued. */
+  goalAskedAt: Date;
 }
 
 /**
  * Whether a turn's tool call may act on the goal the bot has now: one of its
- * turns, or a turn that heard from the person, or began, once it was set: they
- * may have asked in a message that waited its turn, or that a turn already
- * working took. A turn that has heard nothing since may not, nor a
- * continuation of a goal this one replaced: what it decides is about what the
- * bot was doing before.
+ * turns, or one that was asked, or heard from the person, after the goal was
+ * asked for. Compared with when the goal was asked for, not when it was stored:
+ * a "stop" sent while the bot works out its own goal is about that goal, and a
+ * message that was already waiting when the person typed `/goal` is not, however
+ * late its turn begins. A steer counts from when the turn took it, seconds after
+ * it was sent: when it was sent is not kept.
  */
 export function mayActOnGoal(
-  goal: Pick<BotGoalEntity, 'id' | 'originTurnId' | 'createdAt'>,
+  goal: Pick<BotGoalEntity, 'id' | 'originTurnId'>,
   caller: GoalCaller,
 ): boolean {
   if (isGoalTurn(goal, caller)) return true;
-  if (caller.sourceKey?.startsWith(GOAL_KEY_PREFIX)) return false;
-  return caller.heardAt !== null && caller.heardAt.getTime() >= goal.createdAt.getTime();
+  return caller.heardAt.getTime() > caller.goalAskedAt.getTime();
 }
 
 /**

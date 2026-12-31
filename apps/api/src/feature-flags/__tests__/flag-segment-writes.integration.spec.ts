@@ -2,6 +2,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { FlagCondition, FlagRule } from '@oppenheimer/shared/feature-flags';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { CreateFlagSegmentCommand } from '../commands/create-flag-segment/create-flag-segment.command';
 import { CreateFlagSegmentCommandHandler } from '../commands/create-flag-segment/create-flag-segment.command-handler';
 import { DeleteFlagSegmentCommand } from '../commands/delete-flag-segment/delete-flag-segment.command';
@@ -72,11 +73,7 @@ describe('flag segment writes (integration)', () => {
       });
     const deadline = Date.now() + 5_000;
     while (!settled && Date.now() < deadline) {
-      const [{ waiting }] = await dataSource.query(
-        `SELECT count(*)::int AS waiting FROM pg_locks l JOIN pg_stat_activity a USING (pid)
-          WHERE NOT l.granted AND a.datname = current_database()`,
-      );
-      if (waiting > 0) break;
+      if ((await sessionsWaitingForALock(dataSource)) > 0) break;
     }
     return { answer };
   }

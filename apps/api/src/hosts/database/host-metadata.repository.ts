@@ -376,6 +376,8 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
   }
 
   async clearCurrentNetwork(manager: EntityManager, hostId: string): Promise<void> {
+    // The presence row first, as `recordNetwork` locks it, so the two never wait on each other.
+    await manager.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [hostId]);
     await dateCurrentNetwork(manager, hostId);
     await manager.query(
       `UPDATE "host_presence" SET "currentNetworkId" = NULL WHERE "hostId" = $1 AND "currentNetworkId" IS NOT NULL`,

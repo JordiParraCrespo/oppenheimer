@@ -43,7 +43,8 @@ test('the console is a rail, a sidebar and a pane, with no chrome bar over them'
     .toBeGreaterThanOrEqual((rail?.x ?? 0) + (rail?.width ?? 0));
 
   await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveCount(0);
+  // One, in the page's own bar.
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveCount(1);
 
   await owner.api.dispose();
 });
@@ -145,7 +146,7 @@ test('the rail is dragged into the reader’s own order, which a reload keeps', 
     );
   await expect
     .poll(order)
-    .toEqual(['Inbox', 'Employees', 'Sessions', 'Pull requests', 'Automations', 'Plan']);
+    .toEqual(['Inbox', 'Employees', 'Sessions', 'Automations', 'Plan', 'Analytics']);
 
   // Plan dragged onto the Inbox, in steps, so the drag layer sees a move past its 5px start.
   const plan = await rail.getByRole('link', { name: 'Plan' }).boundingBox();
@@ -160,14 +161,14 @@ test('the rail is dragged into the reader’s own order, which a reload keeps', 
 
   await expect
     .poll(order)
-    .toEqual(['Plan', 'Inbox', 'Employees', 'Sessions', 'Pull requests', 'Automations']);
+    .toEqual(['Plan', 'Inbox', 'Employees', 'Sessions', 'Automations', 'Analytics']);
   // The drop did not open Plan: a drag is not a click.
   await expect(page).toHaveURL(/\/sessions/);
 
   await page.reload();
   await expect
     .poll(order)
-    .toEqual(['Plan', 'Inbox', 'Employees', 'Sessions', 'Pull requests', 'Automations']);
+    .toEqual(['Plan', 'Inbox', 'Employees', 'Sessions', 'Automations', 'Analytics']);
 
   await rail.getByRole('link', { name: 'Plan' }).click();
   await expect(page).toHaveURL(/\/plan/);

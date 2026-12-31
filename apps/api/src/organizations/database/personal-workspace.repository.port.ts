@@ -33,10 +33,4 @@ export interface PersonalWorkspaceRepositoryPort {
    * transaction.
    */
   erase(organizationIds: readonly string[]): Promise<void>;
-
-  /**
-   * `erase` for one organization its owner deletes, whichever way it was made:
-   * false, with nothing deleted, when sessions still keep it.
-   */
-  eraseUnlessHeld(organizationId: string): Promise<boolean>;
 }

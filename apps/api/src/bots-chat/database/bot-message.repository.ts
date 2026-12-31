@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { BOT_WORD_ROLES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import { BotResource } from '../../bots/bots.resource';
@@ -11,6 +10,7 @@ import type {
   BotRef,
   BotWordsLeft,
 } from '../../bots/database/bot-chat-state.repository.port';
+import { BOT_WORD_ROLES } from '../../bots/domain/bot-words.policy';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';

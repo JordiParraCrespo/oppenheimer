@@ -1,5 +1,5 @@
-import type { BotWordRole } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
+import type { BotWordRole } from '../domain/bot-words.policy';
 
 /** The bot whose row a write of the chat touches. */
 export interface BotRef {

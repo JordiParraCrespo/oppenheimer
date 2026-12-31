@@ -35,24 +35,24 @@ function open(objective = 'Triage the bugs'): BotGoalEntity {
   });
 }
 
-/** The turn that calls the tool: one of a goal's continuations when `continues` names the goal. */
-function calling(continues: string | null, heardAt: Date): GoalCaller {
-  return { id: 'turn-1', sourceKey: continues && goalSourceKey(continues, 1), heardAt };
-}
-
-/** A minute after `goal` was set: the person writing once it is there. */
-function minuteAfter(goal: BotGoalEntity): Date {
-  return Time.fromDate(goal.createdAt).add(Duration.minutes(1)).toDate();
-}
-
-/** A minute before `goal` was set: a turn still working when the person set it. */
-function minuteBefore(goal: BotGoalEntity): Date {
-  return Time.fromDate(goal.createdAt).subtract(Duration.minutes(1)).toDate();
+/**
+ * The turn that calls the tool, which heard from the person since the goal was
+ * asked for or only before: one of a goal's continuations when `continues`
+ * names the goal.
+ */
+function calling(continues: string | null, heard: 'since' | 'before'): GoalCaller {
+  const minute = Duration.minutes(heard === 'since' ? 1 : -1);
+  return {
+    id: 'turn-1',
+    sourceKey: continues && goalSourceKey(continues, 1),
+    heardAt: Time.fromDate(CALL_AT).add(minute).toDate(),
+    goalAskedAt: CALL_AT,
+  };
 }
 
 function setup(
   stored: BotGoalEntity | null = null,
-  caller: GoalCaller | null = calling(null, stored ? minuteAfter(stored) : CALL_AT),
+  caller: GoalCaller | null = calling(null, 'since'),
 ) {
   const goals = {
     findCaller: async () => (caller ? Some(caller) : None),
@@ -149,7 +149,7 @@ describe('BotGoalToolsFactory', () => {
 
   it('only claims the goal met from its own turn, for the reviewer to check', async () => {
     const goal = open();
-    const { goals, goalsOf, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
+    const { goals, goalsOf, call } = setup(goal, calling(goal.id, 'since'));
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goalsOf.end).not.toHaveBeenCalled();
     expect(goal.claim).toBe('pnpm test exits 0');
@@ -159,7 +159,7 @@ describe('BotGoalToolsFactory', () => {
 
   it('pauses a blocked goal with its line, and cancels what waits, rather than ending it', async () => {
     const goal = open();
-    const { goals, goalsOf, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
+    const { goals, goalsOf, call } = setup(goal, calling(goal.id, 'since'));
     await call('end_goal', { outcome: 'blocked', reason: 'I need the deploy key' });
     expect(goalsOf.end).not.toHaveBeenCalled();
     expect(goal.paused).toMatchObject({
@@ -176,7 +176,7 @@ describe('BotGoalToolsFactory', () => {
   it('takes no claim on a paused goal', async () => {
     const goal = open();
     goal.pause('blocked', 'I need the deploy key', new Date());
-    const { goals, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
+    const { goals, call } = setup(goal, calling(goal.id, 'since'));
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goals.claim).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('paused');
@@ -192,18 +192,12 @@ describe('BotGoalToolsFactory', () => {
   // What breaks this: a turn of the goal the person just replaced, still
   // working, whose end_goal pauses or ends the goal they set in its place.
   it.each([
-    [
-      'a continuation of the goal it replaced',
-      (goal: BotGoalEntity) => calling('old', minuteAfter(goal)),
-    ],
-    [
-      'the turn that set the goal it replaced',
-      (goal: BotGoalEntity) => calling(null, minuteBefore(goal)),
-    ],
-  ])('leaves the goal alone for %s', async (_turn, turnOf) => {
+    ['a continuation of the goal it replaced', calling('old', 'before')],
+    ['the turn that set the goal it replaced', calling(null, 'before')],
+  ])('leaves the goal alone for %s', async (_turn, turn) => {
     for (const outcome of ['met', 'blocked']) {
       const goal = open();
-      const { goals, goalsOf, call } = setup(goal, turnOf(goal));
+      const { goals, goalsOf, call } = setup(goal, turn);
       const result = await call('end_goal', { outcome, reason: 'I need the deploy key' });
       expect(result.content).toContain('Your goal changed meanwhile');
       expect(goal.paused).toBeNull();

@@ -43,15 +43,15 @@ export class BotGoalRepository
     return record ? this.mapper.toDomain(record) : null;
   }
 
-  findCaller(organizationId: string, turnId: string): Promise<Option<GoalCaller>> {
-    return findCallerWithin(this.dataSource.manager, organizationId, turnId);
+  findCaller(goal: BotGoalEntity, turnId: string): Promise<Option<GoalCaller>> {
+    return findCallerWithin(this.dataSource.manager, goal, turnId);
   }
 
   set(goal: BotGoalEntity): Promise<BotGoalEntity | 'newer' | null> {
     return this.dataSource.transaction(async (manager) => {
       const previous = await lockGoalWithin(manager, goal);
       if (previous) {
-        const caller = await findCallerWithin(manager, goal.organizationId, goal.originTurnId);
+        const caller = await findCallerWithin(manager, previous, goal.originTurnId);
         const mayReplace = caller.mapOr(false, (turn) =>
           mayActOnGoal(this.mapper.toDomain(previous), turn),
         );
@@ -128,22 +128,24 @@ export class BotGoalRepository
   }
 }
 
-/** The turn, and the later of when it began and the newest message of the person's in it (a steer's is when it was taken). */
+/** The turn, with when it last heard from the person (a steer's message is dated when it was taken) and when `goal` was asked for. */
 async function findCallerWithin(
   manager: EntityManager,
-  organizationId: string,
+  goal: Pick<BotGoalOrmEntity, 'organizationId' | 'originTurnId'>,
   turnId: string,
 ): Promise<Option<GoalCaller>> {
-  // PK_bot_turn; IDX_bot_message_turn.
+  // PK_bot_turn, twice; IDX_bot_message_turn. The origin is there: the goal goes with it.
   const [caller]: GoalCaller[] = await manager.query(
     `SELECT turn.id, turn."sourceKey",
-            greatest(turn."startedAt",
+            greatest(turn."createdAt",
                      (SELECT max(message."createdAt") FROM bot_message message
                        WHERE message."organizationId" = $1 AND message."turnId" = $2
-                         AND message.role = 'user')) AS "heardAt"
+                         AND message.role = 'user')) AS "heardAt",
+            origin."createdAt" AS "goalAskedAt"
        FROM bot_turn turn
+       JOIN bot_turn origin ON origin."organizationId" = $1 AND origin.id = $3
       WHERE turn."organizationId" = $1 AND turn.id = $2`,
-    [organizationId, turnId],
+    [goal.organizationId, turnId, goal.originTurnId],
   );
   return caller ? Some(caller) : None;
 }
