@@ -14,6 +14,7 @@ import { TelegramMessageRepository } from '../database/telegram-message.reposito
 import { TelegramSendClaimOrmEntity } from '../database/telegram-send-claim.orm-entity';
 import { hashTelegramOwnerCode, TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessageDraft } from '../domain/telegram-message.types';
+import { answerAfterUncommitted } from './uncommitted-write.spec-support';
 
 /**
  * Telegram's two tables against a real Postgres, built by the migrations: a
@@ -157,6 +158,20 @@ describe('telegram (integration)', () => {
     expect(await accounts.findAllOwn(scopeOf(ana))).toHaveLength(2);
     // A full person takes no room from anyone else.
     expect(await accounts.insert(telegramBot(ben), 2)).toBe('inserted');
+  });
+
+  // What breaks this: the host's index refusing the later of two people with a
+  // server error, because neither saw the other's row before writing.
+  it('says a host is taken when someone else’s lands between the look and the write', async () => {
+    const outcome = await answerAfterUncommitted(
+      dataSource,
+      (manager) =>
+        manager
+          .getRepository(TelegramAccountOrmEntity)
+          .insert(new TelegramAccountMapper().toPersistence(telegramBot(ben))),
+      () => accounts.insert(telegramBot(ana), TELEGRAM_ACCOUNTS_MAX),
+    );
+    expect(outcome).toBe('taken');
   });
 
   // What breaks this: the second of two first connects on one host refused for
@@ -718,6 +733,7 @@ describe('telegram (integration)', () => {
     expect(await wroteIn(ref, stranger)).toBe(true);
     expect(await wroteIn(ref, '999')).toBe(true);
     expect(await wroteIn({ organizationId, accountId: theirs.id }, '999')).toBe(false);
+    expect(await wroteIn({ organizationId: randomUUID(), accountId: mine.id }, '999')).toBe(false);
   });
 
   // What breaks this: a reply that quotes a message of another chat, or of

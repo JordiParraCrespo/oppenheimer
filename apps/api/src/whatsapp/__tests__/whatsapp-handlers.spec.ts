@@ -273,6 +273,8 @@ describe('LinkWhatsappCommandHandler', () => {
     expect(accounts.rows).toHaveLength(1);
     expect(accounts.rows[0]).toMatchObject({ id, status: 'pairing', label: 'Spare' });
     expect(device.link).toHaveBeenCalledWith(HOST);
+    // Written once: a number just added is not then paired again.
+    expect(accounts.repository.saveRepair).not.toHaveBeenCalled();
   });
 
   it('pairs the caller’s logged-out number again, and leaves a connected one alone', async () => {

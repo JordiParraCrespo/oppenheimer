@@ -5,6 +5,7 @@ import { WHATSAPP_ACCOUNTS_MAX, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/sh
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { answerAfterUncommitted } from '../../telegram/__tests__/uncommitted-write.spec-support';
 import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
@@ -470,6 +471,20 @@ describe('whatsapp (integration)', () => {
     expect(await accounts.findAllOwn(scopeOf(ana))).toHaveLength(2);
     // A full person takes no room from anyone else.
     expect(await accounts.insert(number(ben), 2)).toBe('inserted');
+  });
+
+  // What breaks this: the host's index refusing the later of two people with a
+  // server error, because neither saw the other's row before writing.
+  it('says a host is taken when someone else’s lands between the look and the write', async () => {
+    const outcome = await answerAfterUncommitted(
+      dataSource,
+      (manager) =>
+        manager
+          .getRepository(WhatsappAccountOrmEntity)
+          .insert(new WhatsappAccountMapper().toPersistence(number(ben))),
+      () => accounts.insert(number(ana), WHATSAPP_ACCOUNTS_MAX),
+    );
+    expect(outcome).toBe('taken');
   });
 
   // What breaks this: the second of two first connects on one host refused for

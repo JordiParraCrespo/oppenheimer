@@ -113,6 +113,14 @@ describe('mail (integration)', () => {
     await expect(connections.insert(connection(ana), GMAIL_ACCOUNTS_MAX)).resolves.toBe('taken');
     await expect(connections.findAllOwn(scopeOf(ana))).resolves.toHaveLength(1);
     await expect(connections.insert(connection(ben), GMAIL_ACCOUNTS_MAX)).resolves.toBe('inserted');
+    // Nor does the account she holds in one workspace take its place in another.
+    const elsewhere = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [elsewhere, `other-${elsewhere.slice(0, 8)}`],
+    );
+    organizationId = elsewhere;
+    await expect(connections.insert(connection(ana), GMAIL_ACCOUNTS_MAX)).resolves.toBe('inserted');
   });
 
   // What breaks this: accounts counted before one is added, so several connected

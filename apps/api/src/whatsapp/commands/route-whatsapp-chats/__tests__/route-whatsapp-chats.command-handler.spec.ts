@@ -69,16 +69,17 @@ function build(outcome: Awaited<ReturnType<WhatsappChatGrantRepositoryPort['rout
   const handler = new RouteWhatsappChatsCommandHandler(
     new WhatsappChatRoutesResolver(chats, routes, messages),
     grants,
-    queryBusFake(),
+    // The named bot is one the caller may read.
+    queryBusFake(async () => null),
   );
-  const allow = () =>
+  const allow = (botId: string | null = null) =>
     handler.execute(
       new RouteWhatsappChatsCommand({
         scope,
         accountId: account.id,
         chatIds: [FAMILY],
-        route: 'default',
-        botId: null,
+        route: botId ? 'bot' : 'default',
+        botId,
       }),
     );
   return { account, grants, allow };
@@ -93,6 +94,19 @@ describe('RouteWhatsappChatsCommandHandler', () => {
     expect(grants.route).toHaveBeenCalledExactlyOnceWith(
       { organizationId: account.organizationId, accountId: account.id },
       { insert: [expect.objectContaining({ chatId: FAMILY })], save: [], delete: [] },
+      WHATSAPP_CHAT_GRANTS_MAX,
+    );
+  });
+
+  it('hands the write the bot that was named', async () => {
+    const { grants, allow } = build('routed');
+    const botId = randomUUID();
+
+    await allow(botId);
+
+    expect(grants.route).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      { insert: [expect.objectContaining({ chatId: FAMILY, botId })], save: [], delete: [] },
       WHATSAPP_CHAT_GRANTS_MAX,
     );
   });

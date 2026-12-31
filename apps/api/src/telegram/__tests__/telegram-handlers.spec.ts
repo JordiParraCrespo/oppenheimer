@@ -1,6 +1,12 @@
 import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/notify-telegram-owner.command';
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
-import { TELEGRAM_LATE_LINE, TELEGRAM_STRANGER_LINE } from '../domain/telegram-inbound.policy';
+import {
+  TELEGRAM_LATE_LINE,
+  TELEGRAM_NEW_LINE,
+  TELEGRAM_STOP_LINE,
+  TELEGRAM_STRANGER_LINE,
+  type TelegramInboundAction,
+} from '../domain/telegram-inbound.policy';
 import { telegramReplyResolverFake } from './telegram-collaborators.spec-support';
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
@@ -197,6 +203,8 @@ describe('LinkTelegramCommandHandler', () => {
     expect(accounts.rows).toHaveLength(1);
     expect(accounts.rows[0]).toMatchObject({ id, status: 'connecting', label: 'Shop' });
     expect(device.link).toHaveBeenCalledWith(HOST, TOKEN);
+    // Written once: a bot just added is not then connected again.
+    expect(accounts.repository.saveReconnect).not.toHaveBeenCalled();
     // The token is the host's: nothing the control plane keeps carries it.
     expect(JSON.stringify(vi.mocked(accounts.repository.insert).mock.calls)).not.toContain(
       TOKEN.split(':')[1],
@@ -516,12 +524,24 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       text: 'Is it flaky?',
       replyToId: '44',
     };
+    // A command that quotes, and a message that quotes nothing, ask for no words.
+    const command = {
+      ...inbound,
+      key: '123456789/46',
+      id: '46',
+      text: '/new',
+      replyToId: '41',
+    };
+    const plain = { ...inbound, key: '123456789/47', id: '47', text: 'Thanks' };
     await new ReceiveTelegramMessagesCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(fakeAccounts([linked]).repository, messages),
     ).execute(
-      new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [quoting, lost, sameBatch] }),
+      new ReceiveTelegramMessagesCommand({
+        hostId: HOST,
+        messages: [quoting, lost, sameBatch, command, plain],
+      }),
     );
 
     const [drafts, owed] = vi.mocked(messages.insertMany).mock.calls[0] ?? [];
@@ -534,6 +554,8 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       ['Which tests?', 'CI is red on main: 2 tests fail.'],
       ['And now?', null],
       ['Is it flaky?', 'And now?'],
+      ['', null],
+      ['Thanks', null],
     ]);
     // Asked once for them all, and not for the one that came in the batch.
     expect(messages.findByExternalIds).toHaveBeenCalledExactlyOnceWith(
@@ -628,6 +650,33 @@ describe('the fixed lines a batch is owed', () => {
         null,
       ]),
     );
+  });
+
+  // What breaks this: the owner's command, or a used link, met with silence, or
+  // answered with the other command's line.
+  it('answers a reply and the owner’s commands under the message that asked', async () => {
+    const send = vi.fn<TelegramReplyResolver['send']>(async () => 1);
+    const { answers } = answering(send);
+    const owed = new Map<string, TelegramInboundAction>([
+      ['1', { kind: 'reply', text: 'Linked.' }],
+      ['2', { kind: 'owner', command: 'new', text: '' }],
+      ['3', { kind: 'owner', command: 'stop', text: '' }],
+      ['4', { kind: 'owner', command: 'message', text: '' }],
+    ]);
+    const batch = [...owed.keys()].map((id) => from('555', id));
+
+    await answers.answer(
+      account(),
+      batch,
+      (draft) => owed.get(draft.externalId) ?? { kind: 'stranger' },
+    );
+
+    const linesSent = send.mock.calls.map(([, target, text]) => [target.replyToId, text]);
+    expect(linesSent).toEqual([
+      ['1', 'Linked.'],
+      ['2', TELEGRAM_NEW_LINE],
+      ['3', TELEGRAM_STOP_LINE],
+    ]);
   });
 
   // What breaks this: a line the host did not send counted as said, so the
