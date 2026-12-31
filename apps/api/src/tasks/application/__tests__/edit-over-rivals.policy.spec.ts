@@ -19,6 +19,7 @@ describe('editOverRivals', () => {
     const edit = vi.fn<() => Promise<TaskWriteOutcome>>(async () => 'version-conflict');
     await expect(editOverRivals('Task 1', NAMED_VERSION, edit)).rejects.toMatchObject({
       code: 'TASKS_008',
+      detail: expect.stringContaining('Task 1'),
       cause: expect.any(VersionConflictException),
     });
     expect(edit).toHaveBeenCalledTimes(1);

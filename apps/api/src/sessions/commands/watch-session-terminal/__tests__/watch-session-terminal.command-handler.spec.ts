@@ -34,6 +34,7 @@ describe('WatchSessionTerminalCommandHandler', () => {
       ),
     ).rejects.toMatchObject({
       code: 'SESSIONS_042',
+      detail: expect.stringMatching(/\S/),
       cause: expect.any(ArgumentInvalidException),
     });
     expect(watches.insert).not.toHaveBeenCalled();

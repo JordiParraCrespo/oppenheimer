@@ -79,6 +79,30 @@ describe('a webhook about a watched repository', () => {
     ]);
   });
 
+  it('closes nothing without a close and its time: it reads the pull request again', async () => {
+    const subject = setup(['org-a']);
+
+    await subject.handler.handle({ ...touch, kind: 'closed', moved: 'pull' });
+    await subject.handler.handle({
+      ...touch,
+      kind: 'changed',
+      moved: 'pull',
+      updatedAt: '2026-12-19T10:00:00Z',
+    });
+
+    expect(subject.pulls.close).not.toHaveBeenCalled();
+    expect(subject.jobs.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the numbers it was given when a status names no commit', async () => {
+    const subject = setup(['org-a']);
+
+    await subject.handler.handle({ ...touch, kind: 'head' });
+
+    expect(subject.pulls.numbersAtHeadForSystem).not.toHaveBeenCalled();
+    expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([7]);
+  });
+
   it('reads the pull requests a status’s commit heads', async () => {
     const subject = setup(['org-a']);
 

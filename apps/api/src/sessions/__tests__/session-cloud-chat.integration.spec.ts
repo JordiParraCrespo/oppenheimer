@@ -465,6 +465,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       const elsewhere = randomUUID();
 
       expect(await chat.findSource(elsewhere, cloudId)).not.toBe('browser');
+      expect(await chat.findSource(organizationId, randomUUID())).not.toBe('browser');
       expect(await chat.findLines(elsewhere, cloudId, undefined, 10)).toEqual([]);
       expect(await chat.findLines(elsewhere, cloudId, 0, 10)).toEqual([]);
       expect(await chat.findLastLines(elsewhere, cloudId, 10)).toEqual([]);
