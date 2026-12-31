@@ -46,8 +46,8 @@ export class TelegramAnswerResolver {
   async decide(
     account: TelegramAccountEntity,
     drafts: readonly TelegramMessageDraft[],
+    now: Date,
   ): Promise<Map<string, TelegramInboundAction>> {
-    const now = new Date();
     const actions = new Map<string, TelegramInboundAction>();
     for (const draft of drafts) {
       const action = telegramInboundAction(account, draft, now);
@@ -67,8 +67,9 @@ export class TelegramAnswerResolver {
     account: TelegramAccountEntity,
     inserted: readonly TelegramMessageDraft[],
     actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
+    now: Date,
   ): Promise<void> {
-    const since = Time.fromDate(new Date()).subtract(Duration.days(1)).toDate();
+    const since = Time.fromDate(now).subtract(Duration.days(1)).toDate();
     const strangerChats = inserted
       .filter((draft) => actionOf(draft).kind === 'stranger')
       .map((draft) => draft.chatId);
