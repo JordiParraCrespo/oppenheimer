@@ -82,8 +82,9 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
   ): Promise<boolean> {
     if (failure !== 'usage_limit') return false;
     if (MODEL_PROVIDER_CATALOG[provider].auth !== 'api_key') return false;
-    const first = (await this.credentials.findAllForRun(organizationId, provider))[0];
-    return first !== undefined && first.spentAt === null;
+    if (!this.sealer.isConfigured()) return false;
+    const keys = await this.credentials.findAllForRun(organizationId, provider);
+    return this.firstOpened(keys.filter((key) => key.spentAt === null)) !== null;
   }
 
   async worked(

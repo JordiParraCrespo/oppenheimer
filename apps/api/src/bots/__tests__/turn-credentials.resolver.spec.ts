@@ -27,6 +27,14 @@ function key(secret: string): ModelProviderCredentialEntity {
   });
 }
 
+function spentKey(secret: string): ModelProviderCredentialEntity {
+  const stored = key(secret);
+  return ModelProviderCredentialEntity.create({
+    id: stored.id,
+    props: { ...stored.getProps(), spentAt: NOW },
+  });
+}
+
 function resolverOver(keys: ModelProviderCredentialEntity[], unopenable: string[]) {
   const store = modelProviderCredentialRepositoryFake({
     findForRun: async () => Option(keys[0]),
@@ -91,5 +99,18 @@ describe('a provider key sealed under a replaced key', () => {
 
     expect(store.markSpent).not.toHaveBeenCalled();
     expect(store.clearSpent).not.toHaveBeenCalled();
+  });
+
+  /** What breaks this: a goal or a routine calling the exhausted account again instead of waiting. */
+  it('is not another key left once the one that opens is spent', async () => {
+    const spent = spentKey('sk-used');
+    const { resolver } = resolverOver([key('sk-before'), spent], ['sk-before']);
+    const { resolver: withNext } = resolverOver(
+      [key('sk-before'), key('sk-next'), spent],
+      ['sk-before'],
+    );
+
+    expect(await resolver.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(false);
+    expect(await withNext.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(true);
   });
 });
