@@ -9,7 +9,6 @@ import {
 } from '../../application/project-errors.factory';
 import { ProjectUsageRegistry } from '../../application/project-usage.registry';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
-import type { ProjectEntity } from '../../domain/project.entity';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { ArchiveProjectCommand } from './archive-project.command';
 
@@ -23,9 +22,7 @@ import { ArchiveProjectCommand } from './archive-project.command';
  * so an archive and a session create cannot both win.
  */
 @CommandHandler(ArchiveProjectCommand)
-export class ArchiveProjectCommandHandler
-  implements ICommandHandler<ArchiveProjectCommand, ProjectEntity>
-{
+export class ArchiveProjectCommandHandler implements ICommandHandler<ArchiveProjectCommand, void> {
   constructor(
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
@@ -33,7 +30,7 @@ export class ArchiveProjectCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: ArchiveProjectCommand): Promise<ProjectEntity> {
+  async execute(command: ArchiveProjectCommand): Promise<void> {
     if (!this.usage.canAnswer()) {
       throw new ProjectArchiveUnavailableError({
         detail: 'Nothing in this deployment can say whether the project still has open sessions',
@@ -60,10 +57,10 @@ export class ArchiveProjectCommandHandler
         throw new ProjectHasOpenSessionsError({
           detail: `Project ${outcome.project.slug} still has sessions that are not closed`,
         });
-      default:
+      case 'archived':
         // Archiving twice is the same outcome as archiving once, so a retried
         // request after a lost response is not a conflict.
-        return outcome.project;
+        return;
     }
   }
 }

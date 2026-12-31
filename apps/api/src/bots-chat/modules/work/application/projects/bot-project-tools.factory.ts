@@ -125,9 +125,10 @@ export class BotProjectToolsFactory implements BotToolArea {
       run: async (input, context) => {
         await this.refuseNamesake(context, input.name, input.allow_same_name);
         const dto = bodyOrRefuse(createProjectBody(input));
-        const project = await this.commandBus.execute<CreateProjectCommand, ProjectEntity>(
+        const id = await this.commandBus.execute<CreateProjectCommand, string>(
           new CreateProjectCommand({ scope: context.owner, input: dto }),
         );
+        const project = await this.project(context, id);
         const next = promptText('plan/tools-projects.create-project-next', { id: project.id });
         return `Created project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}\n${next}`;
       },
@@ -175,13 +176,14 @@ export class BotProjectToolsFactory implements BotToolArea {
           await this.refuseNamesake(context, input.name, input.allow_same_name, input.project_id);
         }
         const dto = bodyOrRefuse(updateProjectBody(input));
-        const project = await this.commandBus.execute<UpdateProjectCommand, ProjectEntity>(
+        await this.commandBus.execute<UpdateProjectCommand, void>(
           new UpdateProjectCommand({
             scope: context.owner,
             projectId: input.project_id,
             changes: dto,
           }),
         );
+        const project = await this.project(context, input.project_id);
         return `Updated project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}`;
       },
     });
@@ -228,9 +230,10 @@ export class BotProjectToolsFactory implements BotToolArea {
         return `Archive the project "${project.name}" (${project.slug}). Nothing new can go in it and its automations are paused; a restore brings it back, but not its automations`;
       },
       run: async (input, context) => {
-        const project = await this.commandBus.execute<ArchiveProjectCommand, ProjectEntity>(
+        await this.commandBus.execute<ArchiveProjectCommand, void>(
           new ArchiveProjectCommand({ scope: context.owner, projectId: input.project_id }),
         );
+        const project = await this.project(context, input.project_id);
         return promptText('plan/tools-projects.archive-project-archived-project-tasks', {
           id: project.id,
           name: project.name,
@@ -248,10 +251,11 @@ export class BotProjectToolsFactory implements BotToolArea {
         project_id: z.uuid().describe(promptText('plan/tools-projects.restore-project-project-id')),
       }),
       run: async (input, context) => {
-        const { project, restored } = await this.commandBus.execute<
+        const { restored } = await this.commandBus.execute<
           RestoreProjectCommand,
           RestoreProjectResult
         >(new RestoreProjectCommand({ scope: context.owner, projectId: input.project_id }));
+        const project = await this.project(context, input.project_id);
         if (!restored) {
           return promptText('plan/tools-projects.restore-not-archived', {
             id: project.id,

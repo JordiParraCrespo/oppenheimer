@@ -34,6 +34,6 @@ export class RestoreProjectCommandHandler
         detail: `No project with id ${command.projectId}`,
       });
     }
-    return { project: outcome.project, restored: outcome.result === 'restored' };
+    return { restored: outcome.result === 'restored' };
   }
 }

@@ -20,19 +20,17 @@ import { CreateProjectCommand } from './create-project.command';
  *
  * The slug is derived from the name, once. The id is minted first so the fallback slug
  * derives from the row itself; the only race is the slug, and the database's unique
- * constraint answers it rather than a check-then-act here.
+ * constraint answers it rather than a check-then-act here. Answers the project's id.
  */
 @CommandHandler(CreateProjectCommand)
-export class CreateProjectCommandHandler
-  implements ICommandHandler<CreateProjectCommand, ProjectEntity>
-{
+export class CreateProjectCommandHandler implements ICommandHandler<CreateProjectCommand, string> {
   constructor(
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
     private readonly settings: ProjectSettingsResolver,
   ) {}
 
-  async execute({ scope, input }: CreateProjectCommand): Promise<ProjectEntity> {
+  async execute({ scope, input }: CreateProjectCommand): Promise<string> {
     const { organizationId } = scope;
     requireOrganization(organizationId);
     if (isReservedProjectName(input.name)) {
@@ -56,7 +54,7 @@ export class CreateProjectCommandHandler
         defaultHostId: input.defaultHostId ?? null,
         defaultAgent: input.defaultAgent ?? null,
       });
-      if ((await this.projects.insert(project)) === 'inserted') return project;
+      if ((await this.projects.insert(project)) === 'inserted') return project.id;
     }
 
     throw new ProjectSlugUnavailableError({

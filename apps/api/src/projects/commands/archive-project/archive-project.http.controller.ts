@@ -7,7 +7,7 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
@@ -20,6 +20,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
 import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
+import { FindProjectQuery } from '../../queries/find-project/find-project.query';
 import { ArchiveProjectCommand } from './archive-project.command';
 
 @ApiTags('Projects')
@@ -31,6 +32,7 @@ import { ArchiveProjectCommand } from './archive-project.command';
 export class ArchiveProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly mapper: ProjectResponseMapper,
   ) {}
 
@@ -65,8 +67,11 @@ export class ArchiveProjectHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ProjectResponseDto> {
-    const project = await this.commandBus.execute<ArchiveProjectCommand, ProjectEntity>(
+    await this.commandBus.execute<ArchiveProjectCommand, void>(
       new ArchiveProjectCommand({ scope, projectId: id }),
+    );
+    const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
+      new FindProjectQuery({ scope, projectId: id }),
     );
     return this.mapper.toResponse(project);
   }

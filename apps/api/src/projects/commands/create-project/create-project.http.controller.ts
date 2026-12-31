@@ -1,5 +1,5 @@
 import { Body, Controller, Post, UseGuards, UseInterceptors, Version } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
@@ -12,6 +12,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
 import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
+import { FindProjectQuery } from '../../queries/find-project/find-project.query';
 import { CreateProjectCommand } from './create-project.command';
 import { CreateProjectRequest } from './create-project.request.dto';
 
@@ -24,6 +25,7 @@ import { CreateProjectRequest } from './create-project.request.dto';
 export class CreateProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly mapper: ProjectResponseMapper,
   ) {}
 
@@ -63,8 +65,12 @@ export class CreateProjectHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateProjectRequest,
   ): Promise<ProjectResponseDto> {
-    const project = await this.commandBus.execute<CreateProjectCommand, ProjectEntity>(
+    const projectId = await this.commandBus.execute<CreateProjectCommand, string>(
       new CreateProjectCommand({ scope, input: body }),
+    );
+    // allow(undocumented-failure): it reads the project this request just made, and no project's row is ever deleted
+    const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
+      new FindProjectQuery({ scope, projectId }),
     );
     return this.mapper.toResponse(project);
   }
