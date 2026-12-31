@@ -285,8 +285,8 @@ edit(
 edit(
   'N1',
   api('queue/infrastructure/email.processor.ts'),
-  `    this.logger.log(\`Processing email job \${job.id}: \${job.name}\`);`,
-  `    this.logger.log(\`Processing email job \${job.id}: \${job.name}\`);
+  `    this.logger.log({ message: 'Processing an email job', jobId: job.id, jobName: job.name });`,
+  `    this.logger.log({ message: 'Processing an email job', jobId: job.id, jobName: job.name });
     if (!job.data) throw new Error(\`Email job \${job.id} has no payload\`);`,
 );
 

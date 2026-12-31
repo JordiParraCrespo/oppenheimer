@@ -89,7 +89,12 @@ describe('backlog metrics', () => {
     const { instance } = await sampler({ missingQueue: QUEUE_NAMES.AUTOMATION_RUNS });
 
     expect(() => instance.onApplicationBootstrap()).toThrow(
-      `queue "${QUEUE_NAMES.AUTOMATION_RUNS}" is not registered`,
+      expect.objectContaining({
+        message: expect.stringContaining(
+          `queue "${QUEUE_NAMES.AUTOMATION_RUNS}" is not registered`,
+        ),
+        cause: expect.any(Error),
+      }),
     );
   });
 

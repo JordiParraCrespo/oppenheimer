@@ -105,7 +105,9 @@ export class UpstreamPause {
 
   private storeFailed(action: 'read' | 'write', bucket: string, error: unknown): void {
     this.logger.warn({
-      message: `Could not ${action} the shared ${this.system} rate-limit pause; holding it in this process only`,
+      message: 'Could not reach a shared rate-limit pause; holding it in this process only',
+      action,
+      system: this.system,
       bucket,
       error: loggedError(error),
     });

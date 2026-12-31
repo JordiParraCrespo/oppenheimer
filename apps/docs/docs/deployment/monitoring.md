@@ -24,8 +24,8 @@ What the API tells an operator about itself, and how to read it.
   answer of "up" counts as up.
 - **The body is a fixed vocabulary.** Each check is `{"status":"ok"}` or
   `{"status":"error","message":"unavailable"}`; whether it timed out or what
-  the driver said is in the API log (`Readiness: PostgreSQL timed out`), never
-  in a public response.
+  the driver said is in the API log (`Readiness check timed out`, with the
+  `dependency`), never in a public response.
 
 ## Metrics
 

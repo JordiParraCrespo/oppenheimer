@@ -87,6 +87,7 @@ describe('UpstreamLimiter', () => {
 
     await expect(limiter.exchange('app', async () => answer(200))).rejects.toMatchObject({
       code: 'X_001',
+      cause: expect.any(Error),
     });
     release(answer(200));
     await busy;

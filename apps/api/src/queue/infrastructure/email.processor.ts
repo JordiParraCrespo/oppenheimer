@@ -50,7 +50,7 @@ export class EmailProcessor extends WorkerHost {
   }
 
   async process(job: Job): Promise<void> {
-    this.logger.log(`Processing email job ${job.id}: ${job.name}`);
+    this.logger.log({ message: 'Processing an email job', jobId: job.id, jobName: job.name });
     try {
       await this.send(job);
     } catch (error) {

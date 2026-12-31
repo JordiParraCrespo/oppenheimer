@@ -64,7 +64,12 @@ describe('readiness', () => {
       status: 'error',
       checks: { database: { status: 'error', message: 'unavailable' }, redis: { status: 'ok' } },
     });
+    // One fixed message, so an alert groups on it, and which dependency beside it.
     expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0][0]).toMatchObject({
+      message: 'Readiness check failed',
+      dependency: 'PostgreSQL',
+    });
   });
 
   it('treats a data source that is not connected as unavailable without querying it', async () => {
@@ -103,5 +108,10 @@ describe('readiness', () => {
         redis: { status: 'error', message: 'unavailable' },
       },
     });
+    for (const dependency of ['PostgreSQL', 'Redis']) {
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Readiness check timed out', dependency }),
+      );
+    }
   });
 });
