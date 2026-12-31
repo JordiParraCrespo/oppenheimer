@@ -1,31 +1,43 @@
-import { Inject } from '@nestjs/common';
-import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Inject, Injectable } from '@nestjs/common';
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { GoogleCalendarAccountReadStatus } from '@oppenheimer/shared';
-import {
-  CalendarGoogleNotConfiguredError,
-  CalendarRangeTooWideError,
-} from '../../application/calendar-errors.factory';
+import type {
+  GoogleCalendarAccountReadStatus,
+  GoogleCalendarEventsQueryDto,
+} from '@oppenheimer/shared';
 import {
   CALENDAR_CONNECTION_REPOSITORY,
   CALENDAR_PROVIDER,
   TOKEN_SEALER,
-} from '../../calendar.di-tokens';
-import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import type { CalendarAccountFinding } from '../../domain/calendar-account-finding.types';
-import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
-import { dropDuplicateEvents } from '../../domain/calendar-event-dedupe.policy';
-import { isReadableRange } from '../../domain/calendar-range.policy';
-import type { ConnectionCalendarEvent } from '../../infrastructure/calendar-provider.port';
+} from '../calendar.di-tokens';
+import type { CalendarConnectionRepositoryPort } from '../database/calendar-connection.repository.port';
+import type { CalendarAccountFinding } from '../domain/calendar-account-finding.types';
+import type { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
+import { dropDuplicateEvents } from '../domain/calendar-event-dedupe.policy';
+import { isReadableRange } from '../domain/calendar-range.policy';
+import type { ConnectionCalendarEvent } from '../infrastructure/calendar-provider.port';
 import {
   CalendarGrantRevokedError,
   type CalendarProviderPort,
-} from '../../infrastructure/calendar-provider.port';
-import type { TokenSealerPort } from '../../infrastructure/token-sealer.port';
+} from '../infrastructure/calendar-provider.port';
+import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import {
-  FindGoogleCalendarEventsQuery,
-  type GoogleCalendarEventsRead,
-} from './find-google-calendar-events.query';
+  CalendarGoogleNotConfiguredError,
+  CalendarRangeTooWideError,
+} from './calendar-errors.factory';
+
+/** The caller's Google events, and how each account's read went. */
+export interface GoogleCalendarEvents {
+  events: ConnectionCalendarEvent[];
+  accounts: { id: string; status: GoogleCalendarAccountReadStatus; stoppedShort: boolean }[];
+}
+
+export interface GoogleCalendarRead extends GoogleCalendarEvents {
+  /** What the read taught about the accounts, for its caller to write. */
+  findings: CalendarAccountFinding[];
+  /** Google's quota problem when it stopped every account: the answer, once the findings are written. */
+  limited: AppError | null;
+}
 
 interface AccountRead {
   id: string;
@@ -41,13 +53,11 @@ interface AccountRead {
  * and never stored; a meeting two accounts hold is drawn once. A failing
  * account marks only itself: a dropped or unsealable grant is `revoked`,
  * anything else is `error`. It writes nothing: what it learned of an account
- * is in `findings`. Only a quota that stopped every account is `limited`
+ * is in `findings`, which `FindGoogleCalendarEventsCommandHandler` writes. Only a quota that stopped every account is `limited`
  * (`CALENDAR_010`), so the console waits as asked.
  */
-@QueryHandler(FindGoogleCalendarEventsQuery)
-export class FindGoogleCalendarEventsQueryHandler
-  implements IQueryHandler<FindGoogleCalendarEventsQuery, GoogleCalendarEventsRead>
-{
+@Injectable()
+export class GoogleCalendarReadResolver {
   constructor(
     @Inject(CALENDAR_PROVIDER)
     private readonly provider: CalendarProviderPort,
@@ -57,10 +67,7 @@ export class FindGoogleCalendarEventsQueryHandler
     private readonly connections: CalendarConnectionRepositoryPort,
   ) {}
 
-  async execute({
-    scope,
-    range,
-  }: FindGoogleCalendarEventsQuery): Promise<GoogleCalendarEventsRead> {
+  async read(scope: AccessScope, range: GoogleCalendarEventsQueryDto): Promise<GoogleCalendarRead> {
     if (!isReadableRange(range.from, range.to)) {
       throw new CalendarRangeTooWideError({ detail: `${range.from} to ${range.to}` });
     }
@@ -68,7 +75,7 @@ export class FindGoogleCalendarEventsQueryHandler
       throw new CalendarGoogleNotConfiguredError();
     }
     const owned = await this.connections.findAllOwn(scope);
-    const reads = await Promise.all(owned.map((connection) => this.read(connection, range)));
+    const reads = await Promise.all(owned.map((connection) => this.readAccount(connection, range)));
 
     const reached = reads.filter((read) => read.status !== 'revoked');
     const limited = reached.flatMap((read) => (read.limited ? [read.limited] : []));
@@ -84,9 +91,9 @@ export class FindGoogleCalendarEventsQueryHandler
     };
   }
 
-  private async read(
+  private async readAccount(
     connection: CalendarConnectionEntity,
-    range: FindGoogleCalendarEventsQuery['range'],
+    range: GoogleCalendarEventsQueryDto,
   ): Promise<AccountRead> {
     const id = connection.id;
     if (!connection.isActive) return { id, status: 'revoked', events: [] };

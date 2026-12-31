@@ -3,10 +3,11 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { GoogleCalendarReadResolver } from '../application/google-calendar-read.resolver';
 import { ConnectGoogleCalendarCommand } from '../commands/connect-google-calendar/connect-google-calendar.command';
 import { ConnectGoogleCalendarCommandHandler } from '../commands/connect-google-calendar/connect-google-calendar.command-handler';
-import { RecordGoogleCalendarFindingsCommand } from '../commands/record-google-calendar-findings/record-google-calendar-findings.command';
-import { RecordGoogleCalendarFindingsCommandHandler } from '../commands/record-google-calendar-findings/record-google-calendar-findings.command-handler';
+import { FindGoogleCalendarEventsCommand } from '../commands/find-google-calendar-events/find-google-calendar-events.command';
+import { FindGoogleCalendarEventsCommandHandler } from '../commands/find-google-calendar-events/find-google-calendar-events.command-handler';
 import { RemoveGoogleCalendarConnectionCommand } from '../commands/remove-google-calendar-connection/remove-google-calendar-connection.command';
 import { RemoveGoogleCalendarConnectionCommandHandler } from '../commands/remove-google-calendar-connection/remove-google-calendar-connection.command-handler';
 import { CalendarConnectionMapper } from '../database/calendar-connection.mapper';
@@ -27,8 +28,6 @@ import {
 } from '../infrastructure/calendar-provider.port';
 import { googleEventsToProvider } from '../infrastructure/google-calendar-event.util';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
-import { FindGoogleCalendarEventsQuery } from '../queries/find-google-calendar-events/find-google-calendar-events.query';
-import { FindGoogleCalendarEventsQueryHandler } from '../queries/find-google-calendar-events/find-google-calendar-events.query-handler';
 import { googleConnectStateResolverFake } from './calendar-collaborators.spec-support';
 import { tokenSealerFake } from './calendar-ports.spec-support';
 
@@ -192,9 +191,10 @@ describe('calendar (integration)', () => {
     );
 
   const readGoogle = () =>
-    new FindGoogleCalendarEventsQueryHandler(provider, sealer, connections).execute(
-      new FindGoogleCalendarEventsQuery({ scope: scopeOf(userId), range }),
-    );
+    new FindGoogleCalendarEventsCommandHandler(
+      new GoogleCalendarReadResolver(provider, sealer, connections),
+      connections,
+    ).execute(new FindGoogleCalendarEventsCommand({ scope: scopeOf(userId), range }));
 
   const weeklySync = (account: string): ProviderEventsRead => ({
     stoppedShort: false,
@@ -269,9 +269,6 @@ describe('calendar (integration)', () => {
     calendars.set('sub-home', async () => weeklySync('home'));
 
     const read = await readGoogle();
-    await new RecordGoogleCalendarFindingsCommandHandler(connections).execute(
-      new RecordGoogleCalendarFindingsCommand({ findings: read.findings }),
-    );
 
     expect(read.accounts).toEqual([
       { id: work, status: 'revoked', stoppedShort: false },
