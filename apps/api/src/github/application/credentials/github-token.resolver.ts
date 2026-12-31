@@ -73,15 +73,22 @@ export class GithubTokenResolver {
 
   /**
    * Asks GitHub again what the token opens and when it expires. A token GitHub
-   * now refuses is marked, so it stops being chosen, and the refusal answered;
-   * so is one sealed under a key this server no longer has.
+   * now refuses is marked, so it stops being chosen, and the refusal answered.
+   * One this server cannot open is answered the same way and left as it is: GitHub
+   * refused nothing, and the key it was sealed under may come back.
    */
   async recheck(userId: string, id: string, now: Date): Promise<void> {
     this.assertConfigured();
     const token = await this.requireOwn(userId, id);
+    const secret = this.opened(token);
+    if (secret === null) {
+      throw new GithubTokenRefusedError({
+        detail: `This server can no longer open token ${token.label}: remove it and add it again`,
+      });
+    }
     let inspection: GithubTokenInspection;
     try {
-      inspection = await this.github.inspect(this.openedToCheck(token));
+      inspection = await this.github.inspect(secret);
     } catch (error) {
       if (error instanceof AppError && error.code === GithubErrors.TOKEN_REFUSED.code) {
         await this.tokens.recordRefusal(userId, id, now);
@@ -125,81 +132,60 @@ export class GithubTokenResolver {
    * than a check keeps, so a repository missing here may still be opened.
    */
   async repositoriesOf(userId: string, now: Date): Promise<GithubListRead<TokenRepository>> {
-    const { items, stoppedShort } = await this.choices(userId, now);
+    const { items, stoppedShort } = choicesOf(await this.held(userId), now);
     return { items: items.map(toTokenRepository), stoppedShort };
   }
 
   /** One repository the person's tokens open; `GITHUB_023` when none does. */
   async repositoryOf(userId: string, githubRepoId: number, now: Date): Promise<TokenRepository> {
-    return toTokenRepository(await this.choiceFor(userId, githubRepoId, now));
+    return toTokenRepository(choiceFor(await this.held(userId), githubRepoId, now));
   }
 
   /**
    * The credential that reads the repository now, counted against the person
    * the token belongs to. `GITHUB_023` when no token of theirs that still works
-   * opens it. A token sealed under a key this server no longer has is marked
-   * refused, and the next one that opens the repository reads it.
+   * opens it. A token this server cannot open is passed over for the next one,
+   * and left as it is.
    */
   async credentialFor(userId: string, githubRepoId: number, now: Date): Promise<GithubCredential> {
     this.assertConfigured();
-    const { token } = await this.choiceFor(userId, githubRepoId, now);
-    if (!token) throw noToken(githubRepoId);
-    let secret: string;
-    try {
-      secret = this.sealer.open(token.tokenSealed);
-    } catch (error) {
-      this.logger.warn({
-        message: 'A GitHub token could not be opened; the person must add it again',
-        userId,
-        tokenId: token.id,
-        reason: loggedError(error),
-      });
-      await this.tokens.recordRefusal(userId, token.id, now);
-      return this.credentialFor(userId, githubRepoId, now);
+    const held = await this.held(userId);
+    const unopened = new Set<string>();
+    let { token } = choiceFor(held, githubRepoId, now);
+    while (token) {
+      const secret = this.opened(token);
+      if (secret !== null) return this.credentialOf(token, secret);
+      unopened.add(token.id);
+      token = tokenFor(held, githubRepoId, now, unopened);
     }
+    throw noToken(githubRepoId);
+  }
+
+  private credentialOf(
+    { userId, id, githubUserId }: GithubTokenRecord,
+    secret: string,
+  ): GithubCredential {
     return {
       token: secret,
-      bucket: `user:${token.githubUserId}`,
-      cacheScope: `token:${token.id}`,
+      bucket: `user:${githubUserId}`,
+      cacheScope: `token:${id}`,
       // A token revoked on GitHub stops being chosen at once, and another
       // that opens the repository takes over on the next read.
-      onUnauthorized: () => this.tokens.recordRefusal(userId, token.id, this.clock.now().toDate()),
+      onUnauthorized: () => this.tokens.recordRefusal(userId, id, this.clock.now().toDate()),
     };
   }
 
-  /**
-   * The one place the person's tokens and pins are loaded and the policy asked:
-   * each repository they open, archived ones aside, with the token that reads it.
-   */
-  private async choices(userId: string, now: Date): Promise<GithubListRead<TokenChoice>> {
+  /** The one place the person's tokens and pins are loaded to be chosen from. */
+  private async held(userId: string): Promise<HeldTokens> {
     const [tokens, pins] = await Promise.all([
       this.tokens.findOwn(userId),
       this.tokens.findPins(userId),
     ]);
-    const candidates = tokens.map(candidateOf);
-    const pinOf = new Map(pins.map((pin) => [pin.githubRepoId, pin.tokenId]));
-    const seen = new Map<number, TokenChoice['repository']>();
-    for (const token of tokens) {
-      for (const repository of token.repositories) {
-        if (!repository.archived && !seen.has(repository.githubRepoId)) {
-          seen.set(repository.githubRepoId, repository);
-        }
-      }
-    }
-    const items = [...seen.values()].map((repository) => {
-      const pinnedId = pinOf.get(repository.githubRepoId) ?? null;
-      const chosen = chooseToken(repository.githubRepoId, candidates, pinnedId, now);
-      const token = tokens.find((candidate) => candidate.id === chosen?.id) ?? null;
-      return { repository, token, pinned: token !== null && token.id === pinnedId };
-    });
-    return { items, stoppedShort: tokens.some((token) => token.stoppedShort) };
-  }
-
-  private async choiceFor(userId: string, githubRepoId: number, now: Date): Promise<TokenChoice> {
-    const { items, stoppedShort } = await this.choices(userId, now);
-    const choice = items.find((candidate) => candidate.repository.githubRepoId === githubRepoId);
-    if (!choice) throw noToken(githubRepoId, stoppedShort);
-    return choice;
+    return {
+      tokens,
+      candidates: tokens.map(candidateOf),
+      pinOf: new Map(pins.map((pin) => [pin.githubRepoId, pin.tokenId])),
+    };
   }
 
   /** Whether the token is one GitHub still accepts, for the settings list. */
@@ -214,15 +200,18 @@ export class GithubTokenResolver {
     return token.unwrap();
   }
 
-  /** The secret of a token being checked; one that cannot be opened is answered as one GitHub refuses. */
-  private openedToCheck(token: GithubTokenRecord): string {
+  /** Null for a token sealed under a key this server does not have. */
+  private opened(token: GithubTokenRecord): string | null {
     try {
       return this.sealer.open(token.tokenSealed);
     } catch (error) {
-      throw new GithubTokenRefusedError({
-        detail: `This server can no longer open token ${token.label}: add it again`,
-        cause: error,
+      this.logger.warn({
+        message: 'A GitHub token could not be opened; the person must add it again',
+        userId: token.userId,
+        tokenId: token.id,
+        reason: loggedError(error),
       });
+      return null;
     }
   }
 
@@ -239,6 +228,50 @@ interface TokenChoice {
   repository: GithubTokenRecord['repositories'][number];
   token: GithubTokenRecord | null;
   pinned: boolean;
+}
+
+/** What a person holds to read with: their tokens, as the policy reads them too, and their pins. */
+interface HeldTokens {
+  tokens: readonly GithubTokenRecord[];
+  candidates: readonly TokenCandidate[];
+  pinOf: ReadonlyMap<number, string>;
+}
+
+/** Each repository the tokens open, archived ones aside, with the token that reads it. */
+function choicesOf(held: HeldTokens, now: Date): GithubListRead<TokenChoice> {
+  const seen = new Map<number, TokenChoice['repository']>();
+  for (const token of held.tokens) {
+    for (const repository of token.repositories) {
+      if (!repository.archived && !seen.has(repository.githubRepoId)) {
+        seen.set(repository.githubRepoId, repository);
+      }
+    }
+  }
+  const items = [...seen.values()].map((repository) => {
+    const token = tokenFor(held, repository.githubRepoId, now);
+    const pinned = token !== null && token.id === held.pinOf.get(repository.githubRepoId);
+    return { repository, token, pinned };
+  });
+  return { items, stoppedShort: held.tokens.some((token) => token.stoppedShort) };
+}
+
+function choiceFor(held: HeldTokens, githubRepoId: number, now: Date): TokenChoice {
+  const { items, stoppedShort } = choicesOf(held, now);
+  const choice = items.find((candidate) => candidate.repository.githubRepoId === githubRepoId);
+  if (!choice) throw noToken(githubRepoId, stoppedShort);
+  return choice;
+}
+
+/** The token the policy picks for the repository, `without` the ones this server could not open. */
+function tokenFor(
+  { tokens, candidates, pinOf }: HeldTokens,
+  githubRepoId: number,
+  now: Date,
+  without: ReadonlySet<string> = new Set(),
+): GithubTokenRecord | null {
+  const left = candidates.filter((candidate) => !without.has(candidate.id));
+  const chosen = chooseToken(githubRepoId, left, pinOf.get(githubRepoId) ?? null, now);
+  return tokens.find((token) => token.id === chosen?.id) ?? null;
 }
 
 function toTokenRepository({ repository, token, pinned }: TokenChoice): TokenRepository {

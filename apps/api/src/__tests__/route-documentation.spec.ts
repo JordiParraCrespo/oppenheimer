@@ -175,6 +175,19 @@ describe('what a route documents', () => {
     expect(missing.sort()).toEqual(Object.keys(NOT_REACHED).sort());
   });
 
+  /**
+   * Both check a routine's Slack channels through the query bus, so the check above cannot see
+   * what the check refuses: an app whose token does not open, and a server with no key.
+   */
+  it.each(['resumeAutomation', 'updateBotRoutine'])(
+    'names what checking a routine’s Slack channels refuses: %s',
+    (id) => {
+      const operation = operationsOf(DOCUMENT).find((candidate) => candidate.id === id);
+      expect(operation).toBeDefined();
+      expect(undocumented(operation ?? {}, ['SLACK_001', 'SLACK_003'])).toEqual([]);
+    },
+  );
+
   it('reads the slices and their errors, so an empty answer is not a blind one', () => {
     const operations = new Set(operationsOf(DOCUMENT).map(({ id }) => id));
     const unmatched = SLICES.filter(({ id }) => !operations.has(id)).map(({ id }) => id);

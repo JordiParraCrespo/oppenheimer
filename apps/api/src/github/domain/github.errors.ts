@@ -151,7 +151,8 @@ export const GithubErrors = {
   /**
    * GitHub did not accept a token a person added or checked again: mistyped,
    * revoked, expired, or awaiting an organisation owner's approval. Nothing is
-   * stored from a token GitHub refused.
+   * stored from a token GitHub refused. Also one checked again that this server
+   * can no longer open (`GITHUB_USER_TOKEN_KEY` was replaced), which is left as it is.
    */
   TOKEN_REFUSED: {
     code: 'GITHUB_018',
@@ -190,8 +191,9 @@ export const GithubErrors = {
     httpStatus: 409,
   },
   /**
-   * No token of the person's that GitHub still accepts opens this repository:
-   * none ever did, the one that did was removed, refused or expired, or a pin
+   * No token of the person's that GitHub still accepts and this server can open
+   * reads this repository: none ever did, the one that did was removed, refused,
+   * expired or sealed under a `GITHUB_USER_TOKEN_KEY` since replaced, or a pin
    * names a token that does not open it.
    */
   NO_TOKEN_FOR_REPOSITORY: {

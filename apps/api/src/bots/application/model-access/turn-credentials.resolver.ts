@@ -8,6 +8,7 @@ import {
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
 import type { ModelProviderCredentialEntity } from '../../domain/model-access/model-provider-credential.entity';
+import { hasCreditLeft } from '../../domain/model-access/model-provider-key-order.policy';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { BotProviderKeyMissingError } from '../bot-errors.factory';
 import { ChatgptCredentialResolver } from './chatgpt-credential.resolver';
@@ -20,8 +21,8 @@ type CredentialSource = (organizationId: string, now: Date) => Promise<TurnCrede
  * provider added to `MODEL_PROVIDERS` does not compile until it names one here.
  * A key is the provider's first stored key that is not spent, opened
  * (`keysInTurnOrder`), passing over one sealed under a key this server no
- * longer has; a sign-in (ChatGPT) is its own resolver, which
- * refreshes the token it holds. A call refused for credit reports it
+ * longer has; a sign-in (ChatGPT) is its own resolver, which refreshes the
+ * token it holds. A call refused for credit reports it
  * (`spent`), which marks the key and hands out the next.
  */
 @Injectable()
@@ -72,7 +73,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     if (!stored) return null;
     await this.credentials.markSpent(stored, now);
     const keys = await this.credentials.findAllForRun(organizationId, provider);
-    return this.firstOpened(keys.filter((key) => key.spentAt === null && key.id !== stored.id));
+    return this.firstOpened(keys.filter((key) => hasCreditLeft(key) && key.id !== stored.id));
   }
 
   async keyLeftAfter(
@@ -84,7 +85,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     if (MODEL_PROVIDER_CATALOG[provider].auth !== 'api_key') return false;
     if (!this.sealer.isConfigured()) return false;
     const keys = await this.credentials.findAllForRun(organizationId, provider);
-    return this.firstOpened(keys.filter((key) => key.spentAt === null)) !== null;
+    return this.firstOpened(keys.filter(hasCreditLeft)) !== null;
   }
 
   async worked(
@@ -96,7 +97,10 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     if (stored?.spentAt) await this.credentials.clearSpent(stored);
   }
 
-  /** The stored key `used` was opened from, while it still holds that secret; null for a sign-in or a key replaced since. */
+  /**
+   * The stored key `used` was opened from, while it still holds that secret; null for a
+   * sign-in, a key replaced since, or one this server can no longer open.
+   */
   private async storedKey(
     organizationId: string,
     provider: ModelProvider,

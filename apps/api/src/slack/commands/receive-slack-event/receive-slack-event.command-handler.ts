@@ -62,7 +62,7 @@ export class ReceiveSlackEventCommandHandler
     const found = await this.accounts.findByBotForSystem(command.botId);
     if (found.isNone()) return {};
     const account = found.unwrap();
-    const secret = openSlackSecret(this.sealer, account.sealedSigningSecret);
+    const secret = openSlackSecret(this.sealer, account, 'sealedSigningSecret');
     const now = this.clock.now().toDate();
     if (!isSlackSigned(secret, command, now)) {
       throw new SlackSignatureInvalidError({ extensions: { botId: command.botId } });

@@ -182,8 +182,9 @@ export class MailSendRepository
 
 /**
  * Sends from one account that went since a moment, by when each went: a sent
- * one by its `sentAt`, one still going by its claim (`updatedAt`), so a send
- * scheduled days ago counts on the day it goes.
+ * one by its `sentAt`, one still `sending` by its `updatedAt` (its claim, or
+ * when it was left unconfirmed), so a send scheduled days ago counts on the
+ * day it goes.
  */
 function sentSince(
   repository: Repository<MailSendOrmEntity>,

@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import type { AppError } from '@oppenheimer/backend-core';
 import type { ModelProvider } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -35,7 +37,11 @@ function spentKey(secret: string): ModelProviderCredentialEntity {
   });
 }
 
-function resolverOver(keys: ModelProviderCredentialEntity[], unopenable: string[]) {
+function resolverOver(
+  keys: ModelProviderCredentialEntity[],
+  unopenable: string[] = [],
+  configured = true,
+) {
   const store = modelProviderCredentialRepositoryFake({
     findForRun: async () => Option(keys[0]),
     findAllForRun: async () => keys,
@@ -43,14 +49,14 @@ function resolverOver(keys: ModelProviderCredentialEntity[], unopenable: string[
     clearSpent: vi.fn(),
   });
   const sealer = providerKeySealerFake({
-    isConfigured: () => true,
+    isConfigured: () => configured,
     open: (sealed) => {
       if (unopenable.includes(sealed.toString())) throw new Error('Sealed under another key');
       return sealed.toString();
     },
   });
   const resolver = new TurnCredentialsResolver(store, sealer, chatgptCredentialResolverFake());
-  return { resolver, store };
+  return { resolver, store, sealer };
 }
 
 describe('a provider key sealed under a replaced key', () => {
@@ -113,4 +119,87 @@ describe('a provider key sealed under a replaced key', () => {
     expect(await resolver.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(false);
     expect(await withNext.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(true);
   });
+});
+
+describe('which of a provider’s keys a call runs on', () => {
+  it('is the first, when more than one opens', async () => {
+    const first = key('sk-first');
+    const { resolver } = resolverOver([first, key('sk-second')]);
+
+    expect(await resolver.forTurn('org-1', PROVIDER, NOW)).toEqual({
+      apiKey: 'sk-first',
+      keyId: first.id,
+    });
+  });
+
+  it('is a spent one when no other opens: it may have been topped up', async () => {
+    const spent = spentKey('sk-spent');
+    const { resolver } = resolverOver([key('sk-before'), spent], ['sk-before']);
+
+    expect(await resolver.forTurn('org-1', PROVIDER, NOW)).toEqual({
+      apiKey: 'sk-spent',
+      keyId: spent.id,
+    });
+  });
+
+  it('is none after a refusal for credit when the only other is spent too', async () => {
+    const used = key('sk-used');
+    const { resolver, store } = resolverOver([used, spentKey('sk-spent')]);
+
+    const credential = { apiKey: 'sk-used', keyId: used.id };
+    expect(await resolver.spent('org-1', PROVIDER, credential, NOW)).toBeNull();
+    expect(store.markSpent.mock.calls).toEqual([[used, NOW]]);
+  });
+
+  /** What breaks this: a turn that started before the owner replaced the key marks the new one. */
+  it('marks nothing on a key whose secret was replaced while the turn ran', async () => {
+    const replaced = spentKey('sk-new');
+    const { resolver, store } = resolverOver([replaced]);
+    const used = { apiKey: 'sk-old', keyId: replaced.id };
+
+    expect(await resolver.spent('org-1', PROVIDER, used, NOW)).toBeNull();
+    await resolver.worked('org-1', PROVIDER, used);
+
+    expect(store.markSpent).not.toHaveBeenCalled();
+    expect(store.clearSpent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the workspace has none', [], true],
+    ['the server has no key to open one with', [key('sk-stored')], false],
+  ])(
+    'is BOTS_013 and opens nothing when %s, with no word of storing it again',
+    async (_, keys, configured) => {
+      const { resolver, sealer } = resolverOver(keys, [], configured);
+
+      const refusal = await resolver
+        .forTurn('org-1', PROVIDER, NOW)
+        .catch((error: unknown) => error);
+
+      expect(refusal).toMatchObject({ code: 'BOTS_013' });
+      expect((refusal as AppError).detail ?? '').not.toContain('Store it again');
+      expect(sealer.open).not.toHaveBeenCalled();
+    },
+  );
+});
+
+it('logs which key did not open and why, and nothing of what it holds', async () => {
+  const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  const before = key('sk-before');
+  const { resolver } = resolverOver([before, key('sk-since')], ['sk-before']);
+
+  await resolver.forTurn('org-1', PROVIDER, NOW);
+
+  expect(warn.mock.calls).toEqual([
+    [
+      {
+        message: 'A model provider key could not be opened; it must be stored again',
+        organizationId: 'org-1',
+        provider: PROVIDER,
+        keyId: before.id,
+        reason: 'Sealed under another key',
+      },
+    ],
+  ]);
+  warn.mockRestore();
 });

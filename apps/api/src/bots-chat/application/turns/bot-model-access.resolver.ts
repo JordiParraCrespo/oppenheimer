@@ -46,12 +46,12 @@ export class BotModelAccessResolver implements BotFinderPort {
     return found.isSome() ? found.unwrap() : null;
   }
 
-  /** The credential `provider` runs on in the workspace; `BOTS_013` when there is none. */
+  /** The credential `provider` runs on in the workspace; `BOTS_013` when there is none this server can open. */
   credential(organizationId: string, provider: BotProvider, now: Date): Promise<TurnCredential> {
     return this.credentials.forTurn(organizationId, provider, now);
   }
 
-  /** The bot's own provider, model and credential; null when the bot is gone or has no credential. */
+  /** The bot's own provider, model and credential; null when the bot is gone or has none this server can open. */
   async ownModel(organizationId: string, botId: string, now: Date): Promise<BotModelTarget | null> {
     const found = await this.bots.findForTurn(organizationId, botId);
     if (found.isNone()) return null;

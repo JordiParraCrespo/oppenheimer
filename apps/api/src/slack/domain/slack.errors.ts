@@ -1,7 +1,10 @@
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const SlackErrors = {
-  /** No connected Slack app with that id among the caller's own. */
+  /**
+   * No connected Slack app with that id among the caller's own. Also an app whose
+   * token was sealed under a `SLACK_TOKEN_KEY` since replaced: connect it again.
+   */
   ACCOUNT_NOT_FOUND: {
     code: 'SLACK_001',
     message: 'That Slack app is not connected',

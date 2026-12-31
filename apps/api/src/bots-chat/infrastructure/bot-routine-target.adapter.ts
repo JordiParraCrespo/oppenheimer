@@ -16,6 +16,7 @@ import {
 import type { RunRefusal } from '../../automations/domain/runs/run-refusal.policy';
 import { watchesSlackSubject } from '../../automations/domain/triggers/trigger-config.policy';
 import { BotErrors } from '../../bots/domain/bots.errors';
+import { SlackErrors } from '../../slack/domain/slack.errors';
 import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { BotsChatNotFoundError } from '../application/bots-chat-errors.factory';
@@ -41,7 +42,7 @@ interface RoutineLaunch {
 
 /**
  * Refusals that mean the routine cannot run now: the bot is gone, or its
- * provider has no credential, which pauses it rather than fail every hour.
+ * provider has no credential this server can open, which pauses it rather than fail every hour.
  */
 const REFUSALS: Readonly<Record<string, RunRefusal>> = {
   [BotErrors.NOT_FOUND.code]: { reason: 'not_launchable', pause: null },
@@ -89,8 +90,8 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
     const { botId } = target;
 
     // A bot's routines go with it (`ON DELETE CASCADE`), so no model here is
-    // a provider with no credential: pause, until the owner adds one and
-    // resumes it, rather than fail every hour.
+    // a provider with no credential this server can open: pause, until the
+    // owner adds one and resumes it, rather than fail every hour.
     const model = await this.access.ownModel(automation.organizationId, botId, now);
     if (!model) return { kind: 'skip', reason: 'not_launchable', pause: 'bot_provider_missing' };
 
@@ -186,14 +187,31 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
   ): Promise<boolean> {
     const channel = event.attributes.channel;
     if (typeof channel !== 'string' || !channel) return false;
-    const check = await this.queryBus.execute<CheckSlackChannelsQuery, SlackChannelsCheck>(
-      new CheckSlackChannelsQuery({ organizationId, botId, channels: [channel] }),
-    );
+    const check = await this.slackChannel(organizationId, botId, channel);
     return (
+      check !== null &&
       check.accountId !== null &&
       event.subjectRef === slackSubjectRef(check.accountId, channel) &&
       check.channels[0]?.access === 'readable'
     );
+  }
+
+  /** Null for an app that has to be connected again: its token no longer opens (`SLACK_001`). */
+  private async slackChannel(
+    organizationId: string,
+    botId: string,
+    channel: string,
+  ): Promise<SlackChannelsCheck | null> {
+    try {
+      return await this.queryBus.execute<CheckSlackChannelsQuery, SlackChannelsCheck>(
+        new CheckSlackChannelsQuery({ organizationId, botId, channels: [channel] }),
+      );
+    } catch (error) {
+      if (error instanceof AppError && error.code === SlackErrors.ACCOUNT_NOT_FOUND.code) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   refusalOf(error: unknown): RunRefusal | null {

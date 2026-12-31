@@ -11,7 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -47,10 +47,16 @@ export class CheckGithubTokenHttpController {
   @ApiOperation({
     summary: 'Ask GitHub about one of your tokens again',
     description:
-      'Refreshes what the token opens and when it expires. A token GitHub now refuses, or one this server can no longer open, is marked, stops being chosen to read, and the refusal is answered.',
+      'Refreshes what the token opens and when it expires. A token GitHub now refuses is marked, stops being chosen to read, and the refusal is answered.',
   })
   @ApiResponse({ status: 200, type: GithubTokenResponseDto })
   @GithubTokenCheckProblemResponses()
+  @ApiProblemResponse({
+    status: 422,
+    description:
+      'The token was sealed under a key this server no longer has: remove it and add it again. Nothing is changed',
+    code: 'GITHUB_018',
+  })
   async check(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) tokenId: string,

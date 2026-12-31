@@ -30,7 +30,7 @@ export interface MailSendProps {
   /**
    * The message a scheduled send goes out as, kept until it is sent: nobody
    * plans it again when its time comes. Null once Gmail was asked and what became
-   * of it is saved, and for one sent at once.
+   * of it is saved, once it is cancelled or past the daily cap, and for one sent at once.
    */
   plan: MailPlan | null;
 }

@@ -12,6 +12,7 @@ import { AutomationRunEntity } from '../../../automations/domain/runs/automation
 import { triggerFromInput } from '../../../automations/domain/triggers/trigger-config.policy';
 import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../../bots/domain/bots.errors';
+import { SlackErrors } from '../../../slack/domain/slack.errors';
 import type { SlackChannelsCheck } from '../../../slack/domain/slack-channel-watch.policy';
 import type { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { botStreamFake, botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
@@ -95,7 +96,7 @@ function setup(
     /** What fired the run, for an event trigger; a schedule's slot by default. */
     event?: RunTargetContext['event'];
     /** What a check of the bot's Slack channels answers. */
-    slack?: SlackChannelsCheck;
+    slack?: SlackChannelsCheck | Error;
     /** Whether the routine's triggers, as they are now, watch the Slack channel. */
     watchesSlack?: boolean;
   } = {},
@@ -144,7 +145,10 @@ function setup(
     findLastOnProvider,
   });
   const publish = vi.fn(async () => undefined);
-  const checkSlack = vi.fn(async (_query: CheckSlackChannelsQuery) => options.slack);
+  const checkSlack = vi.fn(async (_query: CheckSlackChannelsQuery) => {
+    if (options.slack instanceof Error) throw options.slack;
+    return options.slack;
+  });
   const target = new BotRoutineTarget(
     access,
     turns,
@@ -337,7 +341,7 @@ describe('BotRoutineTarget', () => {
       expect(opening.content.match(/<\/untrusted_external_data>/g)).toHaveLength(1);
     });
 
-    it.each<[string, SlackChannelsCheck]>([
+    it.each<[string, SlackChannelsCheck | Error]>([
       [
         'its app revoked',
         { accountId: ACCOUNT, channels: [{ channel: 'C0ALERTS', name: null, access: 'revoked' }] },
@@ -364,6 +368,7 @@ describe('BotRoutineTarget', () => {
         'another app connected since the save',
         { accountId: 'acct-2', channels: readable.channels },
       ],
+      ['its app’s token sealed under a replaced key', new AppError(SlackErrors.ACCOUNT_NOT_FOUND)],
     ])(
       'skips the run with %s, pauses the routine with the reason, and queues nothing',
       async (_name, slack) => {
@@ -380,6 +385,12 @@ describe('BotRoutineTarget', () => {
         expect(enqueueOnce).not.toHaveBeenCalled();
       },
     );
+
+    it('leaves a check that Slack did not answer to be tried again', async () => {
+      const slack = new AppError(SlackErrors.UNAVAILABLE);
+      const { target, context } = setup({ event: message, slack, watchesSlack: true });
+      await expect(target.decide(context)).rejects.toBe(slack);
+    });
 
     // What breaks this: a message queued before the person swapped the
     // routine's Slack trigger for a schedule pausing the schedule.

@@ -32,7 +32,7 @@ export class SlackLineResolver {
   /** The app's token, opened; refused as `openSlackSecret` does where this server cannot. */
   private access(account: SlackAccountEntity): SlackAppAccess {
     return {
-      botToken: openSlackSecret(this.sealer, account.sealedBotToken),
+      botToken: openSlackSecret(this.sealer, account, 'sealedBotToken'),
       bucket: `app:${account.teamId}:${account.botUserId}`,
     };
   }

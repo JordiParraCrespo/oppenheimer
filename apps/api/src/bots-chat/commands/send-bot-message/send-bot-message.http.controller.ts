@@ -56,7 +56,7 @@ export class SendBotMessageHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'Nothing to send, too long, or too many images; a command the console runs itself, such as `/usage`; or a `/goal` or `/loop` longer than one may be. An id that is not a UUID is a 400 with no code',
+      'Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code',
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

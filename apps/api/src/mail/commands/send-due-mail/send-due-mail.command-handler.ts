@@ -30,9 +30,9 @@ const TICK_BUDGET_MS = 45_000;
  * another replica or the next tick cannot send it twice, and none is retried
  * on its own. One is recorded as failed only when nothing went out
  * (`provesUnsent`). One Gmail never confirmed, and one whose outcome cannot be
- * saved, stay `sending`, so nobody is told to send them again. The claim takes the account's daily cap under the same lock as an
- * immediate send; one past it is recorded as failed. One send failing does not
- * stop the others.
+ * saved, stay `sending`: they may have gone, so nobody is told to send them
+ * again. The claim takes the account's daily cap under the lock an immediate
+ * send takes; past it, it is recorded as failed. One failing stops no other.
  */
 @CommandHandler(SendDueMailCommand)
 export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCommand, number> {

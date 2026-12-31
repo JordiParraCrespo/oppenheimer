@@ -45,7 +45,7 @@ export class CheckSlackChannelsQueryHandler
       return { accountId: account.id, channels: everyChannel(query.channels, 'revoked') };
     }
     const access = {
-      botToken: openSlackSecret(this.sealer, account.sealedBotToken),
+      botToken: openSlackSecret(this.sealer, account, 'sealedBotToken'),
       bucket: `app:${account.teamId}:${account.botUserId}`,
     };
     const channels: SlackChannelCheck[] = [];

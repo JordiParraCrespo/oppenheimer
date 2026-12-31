@@ -1,4 +1,4 @@
-import { loggedError } from '@oppenheimer/backend-core';
+import { loggedError, rootCauseOf } from '@oppenheimer/backend-core';
 import type { MailSendStatus } from '../domain/mail-send.entity';
 
 /**
@@ -83,7 +83,8 @@ export function mailUnconfirmedLog(fields: {
   sendId: string;
   failure: unknown;
 }): MailUnconfirmedLog {
-  const said = causeOf(fields.failure) ?? fields.failure;
+  const { failure } = fields;
+  const said = failure instanceof Error ? (failure.cause ?? failure) : failure;
   const reason = rootCauseOf(said);
   return {
     message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
@@ -91,15 +92,4 @@ export function mailUnconfirmedLog(fields: {
     error: loggedError(said),
     reason: reason === null ? null : loggedError(reason),
   };
-}
-
-function causeOf(error: unknown): unknown {
-  return error instanceof Error ? (error.cause ?? null) : null;
-}
-
-/** The last cause under `error`; null when it has none. */
-function rootCauseOf(error: unknown): unknown {
-  let root = causeOf(error);
-  for (let next = causeOf(root); next !== null; next = causeOf(next)) root = next;
-  return root;
 }

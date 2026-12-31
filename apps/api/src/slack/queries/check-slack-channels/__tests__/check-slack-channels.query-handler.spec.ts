@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import {
@@ -158,6 +159,27 @@ describe('CheckSlackChannelsQueryHandler', () => {
     await expect(query(['C0ALERTS'])).rejects.toMatchObject({ code: SlackErrors[refusal].code });
     expect(slack.channel).not.toHaveBeenCalled();
     expect(account.isConnected).toBe(true);
+  });
+
+  it('says to connect the app again, and logs which one did not open and why, never its token', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const account = app();
+    const { query } = handlerWith(account, async () => channelInfo(), rekeyed);
+
+    await expect(query(['C0ALERTS'])).rejects.toMatchObject({
+      detail: expect.stringContaining('connect it again'),
+    });
+    expect(warn.mock.calls).toEqual([
+      [
+        {
+          message: 'A Slack secret could not be opened; the app must be connected again',
+          accountId: account.id,
+          botId: 'bot-1',
+          reason: 'Sealed under another key',
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 
   it('lets Slack being down surface as itself, for the save to answer or the run to retry', async () => {

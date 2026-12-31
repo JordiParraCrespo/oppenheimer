@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { boundLogText, LOGGED_STACK_MAX, loggedError, loggedStack } from '../logged-error';
+import {
+  boundLogText,
+  LOGGED_STACK_MAX,
+  loggedError,
+  loggedStack,
+  rootCauseOf,
+} from '../logged-error';
 
 const PRIVATE = 'payroll for Ana';
 
@@ -223,3 +229,26 @@ function jsonFault(text: string): Error {
   }
   throw new Error('parsed');
 }
+
+describe('rootCauseOf', () => {
+  it('is the last cause of a chain, and null for an error with none or a value that is no error', () => {
+    const root = new Error('other side closed');
+    const error = new Error('no answer', { cause: new TypeError('fetch failed', { cause: root }) });
+
+    expect(rootCauseOf(error)).toBe(root);
+    expect(rootCauseOf(root)).toBeNull();
+    expect(rootCauseOf('plain')).toBeNull();
+  });
+
+  it('ends on an error that is its own cause, or its cause’s', () => {
+    const self = new Error('socket closed');
+    self.cause = self;
+    expect(rootCauseOf(self)).toBeNull();
+    expect(rootCauseOf(new Error('no answer', { cause: self }))).toBe(self);
+
+    const inner = new Error('terminated');
+    const outer = new Error('no answer', { cause: inner });
+    inner.cause = outer;
+    expect(rootCauseOf(outer)).toBe(inner);
+  });
+});

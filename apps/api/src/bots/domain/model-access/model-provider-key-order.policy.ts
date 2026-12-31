@@ -12,6 +12,11 @@ export function keysInStoredOrder<Key extends OrderedKey>(keys: readonly Key[]):
   );
 }
 
+/** Whether the account behind the key is not known to be out of credit: a call goes to it first. */
+export function hasCreditLeft(key: Pick<OrderedKey, 'spentAt'>): boolean {
+  return key.spentAt === null;
+}
+
 /**
  * The order a call tries a provider's keys in: the ones not known to be spent,
  * in the order the workspace set; then the spent ones, the one spent longest
@@ -20,9 +25,9 @@ export function keysInStoredOrder<Key extends OrderedKey>(keys: readonly Key[]):
  */
 export function keysInTurnOrder<Key extends OrderedKey>(keys: readonly Key[]): Key[] {
   const stored = keysInStoredOrder(keys);
-  const fresh = stored.filter((key) => key.spentAt === null);
+  const fresh = stored.filter(hasCreditLeft);
   const spent = stored
-    .filter((key): key is Key & { spentAt: Date } => key.spentAt !== null)
-    .sort((a, b) => a.spentAt.getTime() - b.spentAt.getTime());
+    .filter((key) => !hasCreditLeft(key))
+    .sort((a, b) => (a.spentAt?.getTime() ?? 0) - (b.spentAt?.getTime() ?? 0));
   return [...fresh, ...spent];
 }

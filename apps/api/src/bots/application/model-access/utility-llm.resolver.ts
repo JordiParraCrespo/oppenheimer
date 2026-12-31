@@ -23,8 +23,8 @@ import type { UtilityLlm, UtilityLlmPort } from './utility-llm.port';
  *
  * A chosen provider is the only place anything goes: when it cannot be used,
  * for whatever reason (no credential yet, the server holding no sealing key,
- * a ChatGPT refresh another replica holds, a key sealed under a replaced
- * key), there is no model, never the server's. So is a choice that cannot be
+ * a ChatGPT refresh another replica holds, every key sealed under a replaced
+ * one), there is no model, never the server's. So is a choice that cannot be
  * read. A workspace that picked its own provider, or `off`, is promised its
  * prompts go nowhere else.
  */
