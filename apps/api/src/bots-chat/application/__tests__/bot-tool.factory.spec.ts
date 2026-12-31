@@ -141,6 +141,9 @@ describe('defineBotTool, an asking tool', () => {
     const result = await call({ task: '' });
     expect(result).toMatchObject({ isError: true });
     expect(result.content).toContain('Invalid input');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.cause?.code).toBe(
+      'inputInvalid',
+    );
     expect(approvals.request).not.toHaveBeenCalled();
   });
 
@@ -153,6 +156,7 @@ describe('defineBotTool, an asking tool', () => {
     expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason: 'Another card is still waiting for an answer',
+      cause: { code: 'cardWaiting', values: {} },
     });
     expect(run).not.toHaveBeenCalled();
   });

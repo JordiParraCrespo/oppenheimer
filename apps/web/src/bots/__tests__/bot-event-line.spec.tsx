@@ -487,6 +487,18 @@ describe('BotEventLine', () => {
     expect(line.textContent?.length).toBeLessThan(300);
   });
 
+  it('quotes 80 characters whole, and cuts the 81st', () => {
+    const quoted = (objective: string) => {
+      const event = goalEvent({ activity: 'stopped', objective });
+      const { container } = render(
+        <BotEventLine message={botMessage({ id: 'w', role: 'event', event })} />,
+      );
+      return container.textContent;
+    };
+    expect(quoted('a'.repeat(80))).toContain('a'.repeat(80));
+    expect(quoted('b'.repeat(81))).not.toContain('b'.repeat(80));
+  });
+
   it('links an ask on GitHub to where it was asked, and to nowhere when it is unknown', () => {
     const url = 'https://github.com/acme/app/pull/128#c1';
     render(

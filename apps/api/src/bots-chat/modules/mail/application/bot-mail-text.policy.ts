@@ -5,6 +5,7 @@ import {
   type MailPlanAttachment,
 } from '@oppenheimer/shared';
 import type { MailSendEntity } from '../../../../mail/domain/mail-send.entity';
+import type { AttachmentUnread } from '../../../../mail/infrastructure/attachment-reader.port';
 import type {
   GmailAttachmentInfo,
   GmailBulkOutcome,
@@ -13,6 +14,7 @@ import type {
   GmailMessage,
   GmailMessageSummary,
 } from '../../../../mail/infrastructure/gmail-provider.port';
+import { type BotStepCause, causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
 import { rateLimitedPartwayLine } from '../../../domain/turns/bot-rate-limit.policy';
@@ -215,6 +217,20 @@ export function labelChangeOf(
     names: Object.fromEntries([...added, ...removed].map((label) => [label.id, label.name])),
     missing,
   };
+}
+
+/** Why an attachment was not opened, for the person's chat. */
+export function unreadCause(unread: AttachmentUnread): BotStepCause {
+  switch (unread.why) {
+    case 'type':
+      return causeOf('attachmentType', { type: unread.type });
+    case 'untyped':
+      return causeOf('attachmentNoType');
+    case 'scan':
+      return causeOf('attachmentScan');
+    case 'damaged':
+      return causeOf('attachmentDamaged');
+  }
 }
 
 /** "3 threads and 2 messages", for a card. */

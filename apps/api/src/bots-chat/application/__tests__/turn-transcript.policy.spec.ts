@@ -162,7 +162,7 @@ describe('TurnTranscript', () => {
     ]);
   });
 
-  it('keeps on a step what became of a call that answered and did not do its work', () => {
+  it('keeps on a step what became of a call that did not do its work, one that errored included', () => {
     const outcome = { kind: 'failed', reason: 'Exit code 1' };
     const finished = (callId: string, isError: boolean, stored: string) => ({
       type: 'tool.finished' as const,
@@ -187,7 +187,7 @@ describe('TurnTranscript', () => {
       finished('c', true, JSON.stringify(outcome)),
     ]);
     const steps = inserted(writes).flatMap((message) => message.steps);
-    expect(steps.map((step) => step.outcome)).toEqual([outcome, null, null]);
+    expect(steps.map((step) => step.outcome)).toEqual([outcome, null, outcome]);
   });
 
   it('keeps the session a call says it started on its step, never read from its words', () => {

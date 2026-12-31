@@ -96,8 +96,8 @@ export function approvedCallFailure(answer: ApprovedCallAnswer): BotStepOutcome 
     const { system, resetAt } = answer.rateLimit;
     return failedBecause(causeOf('rateLimited', { system, until: resetAt.toISOString() }));
   }
-  if (answer.isError) return failedBecause(answer.content);
-  return answer.outcome?.kind === 'failed' ? answer.outcome : null;
+  if (answer.outcome?.kind === 'failed') return answer.outcome;
+  return answer.isError ? failedBecause(answer.content) : null;
 }
 
 /**

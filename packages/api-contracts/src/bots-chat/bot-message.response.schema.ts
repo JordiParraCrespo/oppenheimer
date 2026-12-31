@@ -20,6 +20,7 @@ import {
   PULL_REQUEST_WAKE_EVENTS,
   TASK_STATUSES,
 } from '@oppenheimer/shared';
+import { BOT_STEP_CAUSES } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 import { botAttachmentResponseSchema } from './bot-attachment.response.schema.js';
@@ -59,9 +60,10 @@ export const botToolStepRateLimitResponseSchema = z
   .meta({ id: 'BotToolStepRateLimitResponseDto' });
 
 const causeCodeSchema = z.object({
-  code: z.string().meta({ description: 'Which cause (`BOT_STEP_CAUSES` in the shared schemas).' }),
+  code: z.enum(BOT_STEP_CAUSES).meta({ description: 'Which cause.' }),
   values: z.record(z.string(), z.string()).meta({
-    description: 'What its words name: a host, an exit code, when a limit lifts (`until`, ISO).',
+    description:
+      'What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).',
   }),
 });
 
@@ -74,19 +76,19 @@ export const botStepCauseResponseSchema = causeCodeSchema
   })
   .meta({ id: 'BotStepCauseResponseDto' });
 
-/** What became of a call that answered without an error and still did not do its work, or may not have. */
+/** What became of a call that did not do its work, or may not have. */
 export const botToolStepOutcomeResponseSchema = z
   .object({
     kind: z.enum(BOT_STEP_OUTCOMES).meta({
       description:
-        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
+        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
     }),
     reason: z.string().nullable().meta({
       description: 'Why it failed, on one line ("Exit code 1"); null when it was asked for.',
     }),
     cause: botStepCauseResponseSchema.optional().meta({
       description:
-        'The same as a code; absent when the words are a system’s own, and on older steps.',
+        'The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older steps.',
     }),
   })
   .meta({ id: 'BotToolStepOutcomeResponseDto' });
@@ -167,7 +169,7 @@ export const botApprovalEventResponseSchema = z
     }),
     cause: botStepCauseResponseSchema.optional().meta({
       description:
-        'The same as a code; absent when the words are a system’s own, and on older lines.',
+        'The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older lines.',
     }),
     stage: z.enum(BOT_APPROVAL_EVENT_STAGES).optional().meta({
       description:

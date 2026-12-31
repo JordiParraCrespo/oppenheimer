@@ -112,7 +112,7 @@ describe('DocumentAttachmentReaderAdapter', () => {
   it('leaves archives and programs closed, and says a damaged file could not be read', async () => {
     await expect(
       reader.read({ filename: 'all.zip', mimeType: 'application/zip', bytes: Buffer.from('PK') }),
-    ).resolves.toMatchObject({ kind: 'unreadable', cause: { code: 'attachmentType' } });
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'type' });
     await expect(
       reader.read({
         filename: 'setup.exe',
@@ -121,10 +121,18 @@ describe('DocumentAttachmentReaderAdapter', () => {
       }),
     ).resolves.toMatchObject({
       kind: 'unreadable',
-      cause: { code: 'attachmentType', values: { type: 'application/x-msdownload' } },
+      why: 'type',
+      type: 'application/x-msdownload',
     });
     await expect(
       reader.read({ filename: 'broken.docx', mimeType: '', bytes: Buffer.from('not a zip') }),
-    ).resolves.toMatchObject({ kind: 'unreadable', cause: { code: 'attachmentDamaged' } });
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'damaged' });
+    // With no type sent, the extension says it; with neither, nothing does.
+    await expect(
+      reader.read({ filename: 'a.xyz', mimeType: '', bytes: Buffer.from('x') }),
+    ).resolves.toMatchObject({ why: 'type', type: 'xyz' });
+    await expect(
+      reader.read({ filename: 'trailing.', mimeType: '', bytes: Buffer.from('x') }),
+    ).resolves.toMatchObject({ why: 'untyped' });
   });
 });

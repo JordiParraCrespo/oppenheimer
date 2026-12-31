@@ -29,6 +29,7 @@ import {
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
@@ -110,7 +111,7 @@ function setup(
         rateLimit: { system: 'Gmail', resetAt: new Date() },
       };
     }
-    if (options.notDone) return notDone('It ran.\nExit code 1', 'Exit code 1');
+    if (options.notDone) return notDone('It ran.\nExit code 1', causeOf('exitCode', { exit: '1' }));
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const changeHost = vi.fn(async () => 'on');
@@ -224,10 +225,14 @@ describe('RunApprovedCallCommandHandler', () => {
   });
 
   it('runs nothing when the asking turn’s token did not cover the tool', async () => {
-    const { run, approval, execute } = setup({ askedWith: ['bots:write'] });
+    const { run, approval, execute, effects } = setup({ askedWith: ['bots:write'] });
     await execute();
     expect(run).not.toHaveBeenCalled();
     expect(approval.status).toBe('failed');
+    // Our own refusal, said as a code: a Spanish chat had it in English.
+    expect(effects().continuation?.opening.event).toMatchObject({
+      cause: { code: 'credentialLacksScope' },
+    });
   });
 
   it('runs under a token that covers the tool on both sides', async () => {
@@ -289,7 +294,11 @@ describe('RunApprovedCallCommandHandler', () => {
     await execute();
     expect(approval.status).toBe('failed');
     const opening = effects().continuation?.opening;
-    expect(opening?.event).toMatchObject({ outcome: 'failed', reason: expect.any(String) });
+    expect(opening?.event).toMatchObject({
+      outcome: 'failed',
+      reason: expect.any(String),
+      cause: { code: 'unexpected' },
+    });
     expect(opening?.content).toContain('It ran and failed');
   });
 
@@ -301,6 +310,10 @@ describe('RunApprovedCallCommandHandler', () => {
     expect(effects().continuation?.opening.event).toMatchObject({
       outcome: 'failed',
       reason: expect.stringContaining('Gmail'),
+      cause: {
+        code: 'rateLimited',
+        values: { system: 'Gmail', until: expect.stringMatching(/T.*Z$/) },
+      },
     });
   });
 
@@ -310,7 +323,12 @@ describe('RunApprovedCallCommandHandler', () => {
     await execute();
     expect(approval.status).toBe('failed');
     expect(effects().continuation?.opening).toMatchObject({
-      event: { outcome: 'failed', stage: 'finished', reason: 'Exit code 1' },
+      event: {
+        outcome: 'failed',
+        stage: 'finished',
+        reason: 'Exit code 1',
+        cause: { code: 'exitCode', values: { exit: '1' } },
+      },
       content: expect.stringContaining('It ran: It ran.\nExit code 1'),
     });
   });

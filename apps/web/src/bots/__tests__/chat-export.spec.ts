@@ -23,6 +23,7 @@ const at = (minute: number) => new Date(2026, 9, 15, 10, minute);
 const words: ChatExportWords = {
   botName: 'Release Bot',
   formatTime: (date) => `10:${String(date.getMinutes()).padStart(2, '0')}`,
+  formatDay: (date) => date.toISOString().slice(0, 10),
   t,
 };
 
@@ -178,10 +179,10 @@ describe('chatExportHeader and chatExportChunk', () => {
         '',
         '- common.chat.tools.done.searchFor(bun vs node)',
         '- common.chat.tools.done.plan',
-        '- Read document soul (common.chat.tools.failed)',
+        '- Read document soul (common.chat.tools.failed: no)',
         '- Archive mail (bots.chat.activity.stepLimited(Gmail,10:05))',
         // A list item holds one line, so a command's second one is left out.
-        "- common.chat.tools.done.command sh -c 'pnpm build (common.chat.tools.failed)",
+        "- common.chat.tools.done.command sh -c 'pnpm build (common.chat.tools.failed: Exit code 1)",
         '- bots.chat.activity.asked.command git push',
         '- bots.chat.activity.asked.page bun.sh',
         '- common.chat.tools.done.page bun.sh/docs',
@@ -304,6 +305,22 @@ describe('chatExportHeader and chatExportChunk', () => {
       },
     });
     expect(chatExportChunk(ran, words).endsWith('(Run pnpm test)\n')).toBe(true);
+  });
+
+  // What breaks this: a limit's instant in the file as it is stored, in UTC.
+  it('say until when a limit stopped an approved call, at the reader’s time', () => {
+    const until = at(42).toISOString();
+    const limited = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'mail_send',
+        summary: 'Send it',
+        sessionId: null,
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until } },
+      },
+    });
+    expect(chatExportChunk(limited, words)).toContain('bots.chat.cause.rateLimited(Gmail,10:42)');
   });
 
   it('leave out a message with nothing to say', () => {

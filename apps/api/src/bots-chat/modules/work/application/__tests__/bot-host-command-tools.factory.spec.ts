@@ -7,6 +7,7 @@ import type {
 } from '../../../../../sessions/modules/host-access/application/host-exec.port';
 import { RunHostCommandCommand } from '../../../../../sessions/modules/host-access/commands/run-host-command/run-host-command.command';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -130,9 +131,10 @@ describe('run_command', () => {
   ])('says for the chat what became of a command that %s', async (_, answer, reason) => {
     const { data, isError } = await setup('full', answer).call({ argv: ['pnpm', 'test'] });
     expect(isError).toBe(false);
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual(
-      reason === null ? null : expect.objectContaining({ kind: 'failed', reason }),
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.kind).toBe(
+      reason === null ? undefined : 'failed',
     );
+    expect(codedReason(data) ?? null).toBe(reason);
   });
 
   it('runs on the home host, in the bot’s own folder, under Full access', async () => {

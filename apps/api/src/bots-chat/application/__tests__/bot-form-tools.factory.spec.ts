@@ -9,12 +9,9 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../__tests__/coded-reason.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
-import {
-  STEP_OUTCOME_DATA_KEY,
-  stepOutcomeOfData,
-} from '../../domain/messages/bot-step-outcome.policy';
 import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -86,9 +83,7 @@ describe('BotFormToolsFactory', () => {
     expect(JSON.stringify(result)).toContain('Which repository?');
     expect(JSON.stringify(result)).toContain('only one can wait at a time');
     expect(stream.publish).not.toHaveBeenCalled();
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Another card is still waiting for an answer',
-    );
+    expect(codedReason(result.data)).toBe('Another card is still waiting for an answer');
   });
 
   it('asks nothing of a form that does not hold together, and says what to fix', async () => {
@@ -101,17 +96,13 @@ describe('BotFormToolsFactory', () => {
       ],
     });
     expect(JSON.stringify(result)).toContain('Two fields share the id');
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
-      /not valid: Two fields share the id/,
-    );
+    expect(codedReason(result.data)).toBe('The form it wrote was not valid');
     const noOptions = await call({
       title: 'Pick',
       fields: [{ id: 'c', kind: 'select', label: 'C' }],
     });
     expect(JSON.stringify(noOptions)).toContain('Not asked');
-    expect(stepOutcomeOfData(noOptions.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
-      /not valid: fields/,
-    );
+    expect(codedReason(noOptions.data)).toBe('The form it wrote was not valid');
     expect(forms.insertPending).not.toHaveBeenCalled();
   });
 

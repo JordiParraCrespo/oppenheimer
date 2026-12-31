@@ -80,16 +80,14 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
       return {
         kind: 'unreadable',
         reason: 'The file could not be read; it may be damaged.',
-        cause: { code: 'attachmentDamaged', values: {} },
+        why: 'damaged',
       };
     }
+    const type = file.mimeType || extension;
     return {
       kind: 'unreadable',
-      reason: `Files of type ${file.mimeType || extension || 'unknown'} are not opened; only its name and size are known.`,
-      cause: {
-        code: 'attachmentType',
-        values: { type: file.mimeType || extension || 'unknown' },
-      },
+      reason: `Files of type ${type || 'unknown'} are not opened; only its name and size are known.`,
+      ...(type ? { why: 'type', type } : { why: 'untyped' }),
     };
   }
 
@@ -102,7 +100,7 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
       return {
         kind: 'unreadable',
         reason: `The PDF has ${totalPages} page(s) and no text layer: it is a scan, which is not read in this version.`,
-        cause: { code: 'attachmentScan', values: {} },
+        why: 'scan',
       };
     }
     const body = pages

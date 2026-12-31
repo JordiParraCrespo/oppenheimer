@@ -147,7 +147,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
     const { words, cause } = USED_UP[sku];
     return notDone(
       promptText(words, { month: billing.month, free: String(free), resetsOn }),
-      causeOf(cause, { month: billing.month, day: resetsOn }),
+      causeOf(cause, { day: billing.resetsAt.toISOString() }),
     );
   }
 

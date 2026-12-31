@@ -7,18 +7,18 @@ import {
   toolAction,
   wasAsked,
 } from '@oppenheimer/frontend-consumer';
-import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import { useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../../components/open-session-button';
-import { causeText } from '../../lib/cause-text';
+import { causeText, chatCauseFormat } from '../../lib/cause-text';
 import { askedWords } from '../../lib/tool-activity';
 import { BotSubagents } from './bot-subagents';
 import { viewOf } from './step-views';
 
 /**
  * One finished call of the bot's, drawn by its kind's entry in `STEP_VIEWS`,
- * a failure marked in red with why under it, in the reader's language. A call that is only on a card says
- * what the bot asked to do, never that it did it. A call a system's rate limit
+ * a failure marked in red with why under it, in the reader's language when it
+ * has a code (`causeText`). A call that is only on a card says what the bot asked to do, never that it did it. A call a system's rate limit
  * stopped is stored as no error, and draws a clock, the system and the time it
  * may be called again. A call that would have asked and ran says why on its
  * line. A `delegate` call that stored its children is their group instead
@@ -33,7 +33,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
   const view = viewOf(action);
   const { meta, body } = view.detail(step, t);
   const failure = stepFailure(step);
-  const formatTime = (at: Date) => dateFormatter(locale, { timeStyle: 'short' }).format(at);
+  const format = chatCauseFormat(locale);
   const opens = sessionToOpen(step.name, step.sessionId);
   if (step.subagents?.length) {
     return <BotSubagents runs={step.subagents} note={step.allowedBy ?? undefined} />;
@@ -49,7 +49,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
     if (step.rateLimit) {
       return t('bots.chat.activity.stepLimited', {
         system: step.rateLimit.system,
-        time: formatTime(step.rateLimit.resetAt),
+        time: format.time(step.rateLimit.resetAt),
       });
     }
     return step.isError ? undefined : (step.allowedBy ?? undefined);
@@ -61,7 +61,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
       title={titleOf()}
       target={view.target?.(action)}
       failed={failure ? t('common.chat.tools.failed') : undefined}
-      error={failure && causeText(failure, t, formatTime)}
+      error={failure && causeText(failure, t, format)}
       note={noteOf()}
       meta={failure ? undefined : meta}
       action={opens ? <OpenSessionButton sessionId={opens} /> : undefined}

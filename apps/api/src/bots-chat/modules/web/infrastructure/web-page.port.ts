@@ -13,12 +13,11 @@ export interface WebPage extends PageRead {
   truncated: boolean;
 }
 
-/**
- * What one fetch came to: the page, or why there is none (`WebMiss`).
- */
-export type WebPageResult =
-  | { kind: 'page'; page: WebPage }
-  | ({ kind: 'refused' | 'failed' } & WebMiss);
+/** Nothing was had: turned away by a rule of ours, or tried and failed, and why. */
+export type WebPageMiss = { kind: 'refused' | 'failed' } & WebMiss;
+
+/** What one fetch came to: the page, or why there is none. */
+export type WebPageResult = { kind: 'page'; page: WebPage } | WebPageMiss;
 
 /** An image `show_image` fetched: its bytes as they came, and where it ended up. */
 export interface WebImage {
@@ -27,9 +26,7 @@ export interface WebImage {
 }
 
 /** What one image fetch came to: the image, or why there is none, said the same way. */
-export type WebImageResult =
-  | { kind: 'image'; image: WebImage }
-  | ({ kind: 'refused' | 'failed' } & WebMiss);
+export type WebImageResult = { kind: 'image'; image: WebImage } | WebPageMiss;
 
 /**
  * Reads a public web page, or an image, for a bot. The adapter, not

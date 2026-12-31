@@ -276,7 +276,7 @@ export class TurnTranscript {
     // every reader draws `isError` as a failure and `rateLimit` as a wait.
     step.isError = isError && limit === null;
     step.rateLimit = limit;
-    step.outcome = isError ? null : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
+    step.outcome = stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
     step.sessionId = isError ? null : (data?.sessionId ?? null);
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;
@@ -438,6 +438,7 @@ export function failUnstoredCall(line: BotMessageEntity, callId: string, cause: 
   step.mailDraft = null;
   step.visual = null;
   step.rateLimit = null;
+  step.outcome = null;
   return true;
 }
 

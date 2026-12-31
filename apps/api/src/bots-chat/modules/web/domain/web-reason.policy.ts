@@ -14,9 +14,6 @@ export interface WebMiss {
 export const pagesSpent = (max: number): BotStepCause =>
   causeOf('pagesSpent', { max: String(max) });
 
-/** A miss whose words are the same for the model and the person: there is no advice to give. */
-export const plainMiss = (cause: BotStepCause): WebMiss => ({ reason: causeWords(cause), cause });
-
 const NONE = {
   pages: { alone: 'noPageRead', because: 'noPageReadBecause' },
   images: { alone: 'noImageShown', because: 'noImageShownBecause' },

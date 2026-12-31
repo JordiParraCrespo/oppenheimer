@@ -5,6 +5,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -22,7 +23,6 @@ import {
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
-import { plainMiss } from '../../domain/web-reason.policy';
 import type {
   WebImageResult,
   WebPagePort,
@@ -57,7 +57,11 @@ const context = (): BotToolContext => ({
 const NOT_PUBLIC = promptText('web/tools.resolve-reason-address-public-internet');
 
 /** A miss for a call the test does not look at. */
-const UNUSED = { kind: 'failed' as const, ...plainMiss(causeOf('connectionFailed')) };
+const UNUSED = {
+  kind: 'failed' as const,
+  reason: 'The connection failed.',
+  cause: causeOf('connectionFailed'),
+};
 
 function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   const web = {
@@ -223,9 +227,7 @@ describe('BotWebToolsFactory', () => {
     }
     const over = await turn.run({ url: 'https://example.com/' }, { signal });
     expect(over.content).toContain('the limit');
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`,
-    );
+    expect(codedReason(over.data)).toBe(`Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`);
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN);
     await definition.bind(context()).run({ url: 'https://example.com/' }, { signal });
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN + 1);
@@ -282,9 +284,7 @@ describe('BotWebToolsFactory', () => {
       .run({ images: [{ url: 'https://example.com/x.svg' }] }, { signal });
     expect(result.content).toContain('Nothing was shown.');
     // The reason starts with why, not with the address, which may fill the line.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Not a PNG, JPEG, GIF or WebP image',
-    );
+    expect(codedReason(result.data)).toBe('Not a PNG, JPEG, GIF or WebP image');
     expect(result.content).toContain('not a PNG, JPEG, GIF or WebP');
     expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
     expect(files.store).not.toHaveBeenCalled();
@@ -304,7 +304,7 @@ describe('BotWebToolsFactory', () => {
     await turn.run({ images: four }, { signal });
     const over = await turn.run({ images: four.slice(0, 1) }, { signal });
     expect(over.content).toContain('the limit');
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+    expect(codedReason(over.data)).toBe(
       `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`,
     );
     expect(web.fetchImage).toHaveBeenCalledTimes(SHOWN_IMAGES_PER_TURN);
@@ -341,7 +341,7 @@ describe('BotWebToolsFactory', () => {
       const { data, content } = await showImage
         .bind(context())
         .run({ images: [{ url: 'https://x.test/a' }, { url: 'https://x.test/b' }] }, { signal });
-      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+      expect(codedReason(data)).toBe(reason);
       expect(content).toContain(`https://x.test/a: refused, ${NOT_PUBLIC}`);
     },
   );

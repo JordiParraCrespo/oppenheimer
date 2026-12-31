@@ -29,6 +29,8 @@ import { questionEventText } from './question-event';
 export interface ChatExportWords {
   botName: string;
   formatTime: (date: Date) => string;
+  /** An instant days away, when only its date matters. */
+  formatDay: (date: Date) => string;
   t: TFunction;
 }
 
@@ -70,7 +72,7 @@ function saidOf(action: ToolAction, t: TFunction): string {
 /** Why a call did not go through: a rate limit, with when it lifts, or a failure; null when it did. */
 function markOf(
   step: BotToolStep,
-  { formatTime, t }: Omit<ChatExportWords, 'botName'>,
+  { formatTime, formatDay, t }: Omit<ChatExportWords, 'botName'>,
 ): string | null {
   if (step.rateLimit) {
     return t('bots.chat.activity.stepLimited', {
@@ -78,7 +80,10 @@ function markOf(
       time: formatTime(step.rateLimit.resetAt),
     });
   }
-  return stepFailure(step) ? t('common.chat.tools.failed') : null;
+  const failure = stepFailure(step);
+  if (!failure) return null;
+  const why = causeText(failure, t, { time: formatTime, day: formatDay });
+  return [t('common.chat.tools.failed'), why].filter(Boolean).join(': ');
 }
 
 /**
@@ -115,7 +120,7 @@ function body(message: BotMessageEntity, words: Omit<ChatExportWords, 'botName'>
   if (message.role === 'event' && event?.kind === 'routine') return routineEventText(event, t);
   if (message.role === 'event' && event?.kind === 'approval') {
     const line = t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
-    const why = causeText(event, t, words.formatTime);
+    const why = causeText(event, t, { time: words.formatTime, day: words.formatDay });
     return why ? `${line}\n${why}` : line;
   }
   if (message.role === 'event' && event?.kind === 'question') return questionEventText(event, t);
@@ -143,9 +148,9 @@ export function chatExportHeader({ botName, formatTime, t }: ChatExportWords, ex
 /** One message's piece of the file, after a blank line; empty for a message with nothing to say. */
 export function chatExportChunk(
   message: BotMessageEntity,
-  { botName, formatTime, t }: ChatExportWords,
+  { botName, formatTime, formatDay, t }: ChatExportWords,
 ): string {
-  const text = body(message, { formatTime, t });
+  const text = body(message, { formatTime, formatDay, t });
   if (!text) return '';
   return `\n**${author(message, botName, t)}** · ${formatTime(message.createdAt)}\n\n${text}\n`;
 }

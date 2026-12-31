@@ -1,14 +1,14 @@
 import { TraceEvent } from '@oppenheimer/design-system-web';
 import { Check, CircleAlert, OctagonX, X } from '@oppenheimer/design-system-web/icons';
 import { sessionToOpen, showsApprovalLine } from '@oppenheimer/frontend-consumer';
-import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import { useLocale } from '@oppenheimer/frontend-web';
 import type { BotApprovalEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../components/open-session-button';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { approvalLineKey } from '../lib/approval-event';
-import { causeText } from '../lib/cause-text';
+import { causeText, chatCauseFormat } from '../lib/cause-text';
 
 const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
   approved: <Check />,
@@ -39,7 +39,7 @@ export function ApprovalEventLine({ event }: { event: BotApprovalEvent }) {
       icon={ICONS[event.outcome]}
       tone={event.outcome === 'approved' ? 'default' : 'danger'}
       title={t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
-      detail={causeText(event, t, (at) => dateFormatter(locale, { timeStyle: 'short' }).format(at))}
+      detail={causeText(event, t, chatCauseFormat(locale))}
       action={opens ? <OpenSessionButton sessionId={opens} /> : undefined}
     />
   );

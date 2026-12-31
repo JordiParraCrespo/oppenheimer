@@ -5784,7 +5784,7 @@ export type BotToolStepRateLimitResponseDto = {
 
 export type BotToolStepOutcomeResponseDto = {
     /**
-     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).
+     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).
      */
     kind: 'asked' | 'failed';
     /**
@@ -5792,18 +5792,18 @@ export type BotToolStepOutcomeResponseDto = {
      */
     reason: string | null;
     /**
-     * The same as a code; absent when the words are a system’s own, and on older steps.
+     * The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older steps.
      */
     cause?: BotStepCauseResponseDto;
 };
 
 export type BotStepCauseResponseDto = {
     /**
-     * Which cause (`BOT_STEP_CAUSES` in the shared schemas).
+     * Which cause.
      */
-    code: string;
+    code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed';
     /**
-     * What its words name: a host, an exit code, when a limit lifts (`until`, ISO).
+     * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
      */
     values: {
         [key: string]: string;
@@ -5813,11 +5813,11 @@ export type BotStepCauseResponseDto = {
      */
     because?: {
         /**
-         * Which cause (`BOT_STEP_CAUSES` in the shared schemas).
+         * Which cause.
          */
-        code: string;
+        code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed';
         /**
-         * What its words name: a host, an exit code, when a limit lifts (`until`, ISO).
+         * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
          */
         values: {
             [key: string]: string;
@@ -5849,7 +5849,7 @@ export type BotApprovalEventResponseDto = {
      */
     reason?: string;
     /**
-     * The same as a code; absent when the words are a system’s own, and on older lines.
+     * The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older lines.
      */
     cause?: BotStepCauseResponseDto;
     /**

@@ -54,6 +54,7 @@ import { type BotStepCause, causeOf } from '../../domain/messages/bot-step-cause
 import {
   ASKED,
   type BotStepOutcome,
+  erredBecause,
   failedBecause,
   STEP_OUTCOME_DATA_KEY,
 } from '../../domain/messages/bot-step-outcome.policy';
@@ -262,6 +263,13 @@ export interface BotToolAnswer {
 export const notDone = (content: string, why: BotStepCause | string): BotToolAnswer => ({
   content,
   outcome: failedBecause(why),
+});
+
+/** A call that ended with an error of ours: what the model reads, and why for the person's chat. */
+export const toolError = (content: string, cause: BotStepCause) => ({
+  content,
+  isError: true as const,
+  outcome: erredBecause(content, cause),
 });
 
 /** Why a card was not put up, for the person's chat: one of the bot's is up already. */
@@ -575,7 +583,9 @@ export function defineBotTool<Input extends z.ZodType>(
         run: async (input, { signal, callId }) => {
           const parsed = spec.input.safeParse(input ?? {});
           if (!parsed.success) {
-            return { content: `Invalid input: ${describeIssues(parsed.error)}`, isError: true };
+            return toEngineResult(
+              toolError(`Invalid input: ${describeIssues(parsed.error)}`, causeOf('inputInvalid')),
+            );
           }
           return settled(
             await call(parsed.data, callId ? { ...context, callId } : context, signal),
@@ -651,12 +661,7 @@ function decidedFirst<Input extends z.ZodType>(
         }
         const decision = toolDecision(context.permissions, traits, context.permission);
         if (decision === 'off') {
-          return toEngineResult({
-            content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
-              tool: traits.name,
-            }),
-            isError: true,
-          });
+          return toEngineResult(toolTurnedOff(traits.name));
         }
         const asks = decision === 'ask';
         const escalates =
@@ -948,14 +953,30 @@ async function settled(ran: BotToolResult, context: BotToolContext): Promise<Bot
   return settledResult;
 }
 
-/** A failed call: its words, and the limit it met when a system was limiting our requests. */
+/** A call of a tool the owner turned Off, or of a place they did. */
+export const toolTurnedOff = (tool: string) =>
+  toolError(
+    promptText('core/tools-toolbox.run-approved-content-run-turned-off', { tool }),
+    causeOf('toolOff', { tool }),
+  );
+
+/** A failed call: its words, why for the person's chat, and the limit it met when a system was limiting our requests. */
 function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
+  const content = describeToolFailure(error, context);
   const rateLimit = upstreamRateLimitOf(error);
-  return {
-    content: describeToolFailure(error, context),
-    isError: true,
-    ...(rateLimit && { rateLimit }),
-  };
+  if (rateLimit) return { content, isError: true, rateLimit };
+  const cause = causeOfError(error);
+  return cause ? toolError(content, cause) : { content, isError: true };
+}
+
+/** An error as a code, or null when only its own words say it: a tool's refusal, or what a system told us. */
+function causeOfError(error: unknown): BotStepCause | null {
+  if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return null;
+  if (error instanceof AppError && error.upstreamMessage) return null;
+  if (error instanceof AppError || error instanceof ExceptionBase) {
+    return causeOf('catalogError', { error: error.code });
+  }
+  return causeOf('unexpected');
 }
 
 /**

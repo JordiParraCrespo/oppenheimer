@@ -23,7 +23,7 @@ export interface StepFailure {
 export function stepFailure(
   step: Pick<BotToolStep, 'isError' | 'output' | 'outcome'>,
 ): StepFailure | null {
-  if (step.isError) return { reason: firstLine(step.output) };
+  if (step.isError) return { reason: firstLine(step.output), cause: step.outcome?.cause };
   return step.outcome?.kind === 'failed' ? step.outcome : null;
 }
 

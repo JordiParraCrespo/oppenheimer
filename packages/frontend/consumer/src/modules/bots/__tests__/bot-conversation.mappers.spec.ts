@@ -1,6 +1,7 @@
 import type { BotStepCauseResponseDto } from '@oppenheimer/api-client';
 import { describe, expect, it } from 'vitest';
 import { toMessage } from '../bot-conversation.mappers';
+import { stepFailure } from '../chat/step-outcome';
 
 /**
  * Why a call failed, off the wire. What breaks this: the code lost on the way,
@@ -8,7 +9,11 @@ import { toMessage } from '../bot-conversation.mappers';
  * key instead of the words that came with it.
  */
 describe('toMessage', () => {
-  const cause = { code: 'exitCode', values: { exit: '1' } };
+  const cause: BotStepCauseResponseDto = {
+    code: 'hostRefused',
+    values: { host: 'build-02' },
+    because: { code: 'EXEC_002', values: {} },
+  };
   const message = (sent: BotStepCauseResponseDto) =>
     toMessage({
       id: 'm1',
@@ -52,8 +57,24 @@ describe('toMessage', () => {
     expect(event).toMatchObject({ reason: 'why', cause });
   });
 
+  it('says a call that ended with an error as its code, beside its first line', () => {
+    const outcome = message(cause).steps[0]?.outcome ?? null;
+    expect(stepFailure({ isError: true, output: 'One\nTwo', outcome })).toEqual({
+      reason: 'One',
+      cause,
+    });
+    expect(stepFailure({ isError: true, output: 'One\nTwo', outcome: null })).toEqual({
+      reason: 'One',
+      cause: undefined,
+    });
+  });
+
   it('leaves the words alone for a code it does not know', () => {
-    const { steps, event } = message({ code: 'fromTomorrow', values: {} });
+    const { steps, event } = message({
+      // An API newer than this client.
+      code: 'fromTomorrow' as BotStepCauseResponseDto['code'],
+      values: {},
+    });
     expect(steps[0]?.outcome).toEqual({ kind: 'failed', reason: 'why', cause: undefined });
     expect(event).toMatchObject({ reason: 'why', cause: undefined });
   });

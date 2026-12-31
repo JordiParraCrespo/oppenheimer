@@ -100,11 +100,30 @@ export const BOT_STEP_CAUSES = [
   'attachmentDamaged',
   'attachmentType',
   'attachmentScan',
+  'refusedUnnamed',
+  'attachmentNoType',
+  'pageNoType',
+  'catalogError',
+  'inputInvalid',
+  'unexpected',
+  'toolGone',
+  'toolOff',
+  'toolNoPlace',
+  'ownerGone',
+  'ownerLacksScope',
+  'credentialLacksScope',
+  'needsOwner',
+  'commentUnconfirmed',
 ] as const;
 export type BotStepCauseCode = (typeof BOT_STEP_CAUSES)[number];
 
-/** The value of a cause that is an instant (ISO), which a client writes in its reader's zone. */
-export const BOT_STEP_CAUSE_INSTANT = 'until';
+/** The values of a cause that are instants (ISO), which a client writes in its reader's zone. */
+export const BOT_STEP_CAUSE_INSTANTS = {
+  /** Within the hour or so: a time says it. */
+  time: 'until',
+  /** Days away: a date says it. */
+  day: 'day',
+} as const;
 
 const plainCause = z.object({
   code: z.enum(BOT_STEP_CAUSES),

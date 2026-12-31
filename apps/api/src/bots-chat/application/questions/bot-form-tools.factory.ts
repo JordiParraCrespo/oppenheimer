@@ -134,11 +134,10 @@ export class BotFormToolsFactory implements BotToolArea {
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
             const problem = `${issue?.path.join('.') ?? 'form'}: ${issue?.message ?? ''}`;
-            return notDone(formNotAsked(problem), causeOf('formInvalid', { detail: problem }));
+            return notDone(formNotAsked(problem), causeOf('formInvalid'));
           }
           const problem = formSpecProblem(parsed.data);
-          if (problem)
-            return notDone(formNotAsked(problem), causeOf('formInvalid', { detail: problem }));
+          if (problem) return notDone(formNotAsked(problem), causeOf('formInvalid'));
           const form = BotFormEntity.ask({
             organizationId: context.organizationId,
             botId: context.botId,

@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -382,7 +383,7 @@ describe('weather_forecast', () => {
     for (let call = 1; call < WEATHER_CALLS_PER_TURN; call++) await turn.run(input, { signal });
     const before = asked.mock.calls.length;
     const over = await turn.run(input, { signal });
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+    expect(codedReason(over.data)).toBe(
       `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
     );
     expect(over.content).not.toContain('forecasts one turn may ask for');

@@ -1,4 +1,4 @@
-import type { BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
+import { BOT_HOST_REFUSALS, type BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
@@ -17,17 +17,27 @@ export type HostRefusals<Said = { meaning: string }> = Readonly<
   Partial<Record<BotHostRefusal, Said>>
 >;
 
+/** A host's code when it is a refusal we know: what a host sends is any text. */
+const knownRefusal = (code: string | undefined): BotHostRefusal | undefined =>
+  BOT_HOST_REFUSALS.find((each) => each === code);
+
 /** What a tool says of a code, when it is one of its refusals. */
 export const refusalSaid = <Said>(
   refusals: HostRefusals<Said>,
   code: string | undefined,
-): Said | undefined => refusals[code as BotHostRefusal];
+): Said | undefined => {
+  const known = knownRefusal(code);
+  return known && refusals[known];
+};
 
 /** What a failure's code means when the tool knows it as a refusal; none for a code that may come after the work. */
 export const refusalIn = (
   refusals: HostRefusals,
   { code }: HostOutcome,
-): BotStepCause | undefined => refusalSaid(refusals, code) && causeOf(code as BotHostRefusal);
+): BotStepCause | undefined => {
+  const known = knownRefusal(code);
+  return known && refusals[known] ? causeOf(known) : undefined;
+};
 
 /**
  * Why a host did not do what a tool asked, for the person's chat; null when it
@@ -61,7 +71,11 @@ function failureCause(
   host: string | null,
   because?: BotStepCause,
 ): BotStepCause {
-  // With no host to name, the refusal alone: a session that has none is refused here, by no host.
-  if (because) return host ? causeOf('hostRefused', { host, because }) : because;
+  // With no host to name, nobody is said to refuse: a session that has none is refused here, by no host.
+  if (because) {
+    return host
+      ? causeOf('hostRefused', { host, because })
+      : causeOf('refusedUnnamed', { because });
+  }
   return host ? causeOf('hostUnsure', { host, detail }) : causeOf('sessionHostUnsure', { detail });
 }

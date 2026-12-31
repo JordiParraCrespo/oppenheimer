@@ -1,6 +1,10 @@
+import type { BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotToolAnswer, BotToolFix } from '../../../../application/tools/bot-tool.factory';
-import type { BotStepCause } from '../../../../domain/messages/bot-step-cause.policy';
-import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import {
+  type BotStepCause,
+  causeOf,
+  causeWords,
+} from '../../../../domain/messages/bot-step-cause.policy';
 import { type HostOutcome, hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import type { HostSettingsCall } from './bot-host-settings.policy';
 
@@ -25,10 +29,11 @@ export function hostSwitchFix(
   if (outcome.kind !== 'failed') return null;
   const fix = switchFor(outcome.code, program);
   if (!fix) return null;
+  const because = causeOf(fix.refusal);
   return {
     tool: 'set_host_settings',
     input: { ...fix.change, host_id: host.id },
-    why: `${host.name} refused: ${fix.meaning}.`,
+    why: `${causeWords(causeOf('hostRefused', { host: host.name, because }))}.`,
   };
 }
 
@@ -53,36 +58,36 @@ export function hostAnswer(
 function switchFor(
   code: string | undefined,
   program: string | undefined,
-): { change: HostSettingsCall; meaning: string } | null {
+): { refusal: BotHostRefusal; change: HostSettingsCall } | null {
   switch (code) {
     case 'COMPUTER_001':
       return {
+        refusal: code,
         change: { computer: 'on' },
-        meaning: promptText('computer/tools.refusals-computer-001'),
       };
     case 'BROWSER_001':
       return {
+        refusal: code,
         change: { browser: 'on' },
-        meaning: promptText('browser/tools.refusals-browser-001'),
       };
     case 'EXEC_001':
       return program && PROGRAM.test(program)
         ? {
+            refusal: code,
             change: { exec_mode: 'allowlist', exec_allow: [program] },
-            meaning: promptText('sessions/tools-host-command.refusals-exec-001'),
           }
         : null;
     case 'EXEC_002':
       return program && PROGRAM.test(program)
         ? {
+            refusal: code,
             change: { exec_allow: [program] },
-            meaning: promptText('sessions/tools-host-command.refusals-exec-002'),
           }
         : null;
     case 'EXEC_006':
       return {
+        refusal: code,
         change: { exec_mode: 'full' },
-        meaning: promptText('sessions/tools-terminal.refusals-exec-006-meaning'),
       };
     default:
       return null;

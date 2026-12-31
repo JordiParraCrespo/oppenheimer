@@ -78,12 +78,12 @@ function embeddedIpv4(address: string): string | null {
   return [high >> 8, high & 255, low >> 8, low & 255].join('.');
 }
 
-/** Why a URL is refused before anything is resolved, or null when it may be tried. */
 const NOT_PUBLIC: WebMiss = {
   reason: promptText('web/tools.refused-not-public'),
   cause: causeOf('addressPrivate'),
 };
 
+/** Why a URL is refused before anything is resolved, or null when it may be tried. */
 export function refuseUrl(url: URL): WebMiss | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return {

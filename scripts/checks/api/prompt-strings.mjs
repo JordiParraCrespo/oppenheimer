@@ -43,7 +43,7 @@ const MIN_CHARS = 28;
 export const LEDGER = [
   {
     file: 'bots-chat/domain/messages/bot-step-cause.policy.ts',
-    why: "why a call did not do its work, for the person's chat; the model reads the call's own answer",
+    why: "why a call did not do its work, for the person's chat and cards; the model reads the call's own answer, whose words are prompts",
   },
   {
     file: 'bots-chat/application/skills/bot-skill-curation-log.factory.ts',

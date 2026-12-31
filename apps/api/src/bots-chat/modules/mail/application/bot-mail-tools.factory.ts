@@ -41,6 +41,7 @@ import {
   fenceMail,
   formatSize,
   MAIL_UNTRUSTED_NOTE,
+  unreadCause,
 } from './bot-mail-text.policy';
 
 /** Results one search call asks each account for. */
@@ -304,7 +305,7 @@ export class BotMailToolsFactory implements BotToolArea {
         );
         const named = `"${file.filename}" (${file.mimeType}, ${formatSize(file.sizeBytes)})`;
         if (file.reading.kind === 'unreadable') {
-          return notDone(`${named}: not opened. ${file.reading.reason}`, file.reading.cause);
+          return notDone(`${named}: not opened. ${file.reading.reason}`, unreadCause(file.reading));
         }
         if (file.reading.kind === 'image') return this.showImage(file, context);
         return [
