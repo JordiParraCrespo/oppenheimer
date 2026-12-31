@@ -1,4 +1,5 @@
 import { Inject } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, type KeySealer } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
@@ -25,6 +26,8 @@ export interface IssuedWebhook {
   token: string;
   /** Shown once, when asked for. */
   signingSecret: string | null;
+  /** Where this deployment is reached, which the URL starts with. */
+  origin: string;
 }
 
 /**
@@ -54,6 +57,7 @@ export class IssueRoutineWebhookCommandHandler
     @Inject(CREDENTIAL_ISSUANCE)
     private readonly issuance: CredentialIssuancePort,
     private readonly clock: Clock,
+    private readonly configService: ConfigService,
   ) {}
 
   async execute(command: IssueRoutineWebhookCommand): Promise<IssuedWebhook> {
@@ -79,6 +83,10 @@ export class IssueRoutineWebhookCommandHandler
       issuedVerified: issuance.ownerEmailVerified,
       issuedAt: this.clock.now().toDate(),
     });
-    return { view, token: token.token, signingSecret };
+    return { view, token: token.token, signingSecret, origin: this.publicOrigin };
+  }
+
+  private get publicOrigin(): string {
+    return this.configService.getOrThrow<string>('app.betterAuthUrl');
   }
 }

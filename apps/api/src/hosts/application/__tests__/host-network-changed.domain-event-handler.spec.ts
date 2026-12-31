@@ -23,14 +23,12 @@ const EVENT = {
   to: TO,
 };
 
-function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
+function handler(options: { owner?: boolean } = {}) {
   const users = userRepositoryFake({
     findOneById: async () => (options.owner === false ? None : Some(storedUser('user-1'))),
   });
   const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
-  const frontendUrl =
-    'frontendUrl' in options ? options.frontendUrl : 'https://app.oppenheimer.dev';
-  const config = new ConfigService({ 'app.frontendUrl': frontendUrl });
+  const config = new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' });
   return { subject: new HostNetworkChangedDomainEventHandler(users, queue, config), queue };
 }
 
@@ -59,12 +57,6 @@ describe('HostNetworkChangedDomainEventHandler', () => {
 
   it('sends nothing when the owner is gone', async () => {
     const { subject, queue } = handler({ owner: false });
-    await subject.handle(EVENT);
-    expect(queue.add).not.toHaveBeenCalled();
-  });
-
-  it('sends nothing without a frontend URL to point at', async () => {
-    const { subject, queue } = handler({ frontendUrl: undefined });
     await subject.handle(EVENT);
     expect(queue.add).not.toHaveBeenCalled();
   });

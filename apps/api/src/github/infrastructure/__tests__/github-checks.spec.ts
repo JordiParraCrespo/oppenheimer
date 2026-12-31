@@ -82,7 +82,9 @@ function githubWith(lists: Partial<Record<ListName, GithubList>>) {
     };
     return new Response(JSON.stringify(body), { status: answer.status ?? 200, headers });
   });
-  const adapter = new GithubPullsAdapter(new GithubHttp(new ConfigService({}), impl));
+  const adapter = new GithubPullsAdapter(
+    new GithubHttp(new ConfigService({ 'githubApp.apiBaseUrl': 'https://api.github.com' }), impl),
+  );
   return {
     adapter,
     calls,
