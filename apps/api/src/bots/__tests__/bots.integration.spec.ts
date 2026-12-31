@@ -587,8 +587,8 @@ describe('bots (integration)', () => {
         actor: { kind: 'bot' },
       });
     for (const each of ['one', 'two', 'three']) await memory.insert(fact(each), 10);
-    const read = async () => (await memory.findAll(scope(), bot.id)).reverse();
-    const [one, two] = await read();
+    const read = () => memory.findAll(scope(), bot.id);
+    const [, two, one] = await read();
     const by = { organizationId, botId: bot.id, actor: userActor(userId) };
     const run = (lines: Partial<SaveBotMemoryDto>, max = 10) => {
       const save = { changed: [], added: [], removed: [], ...lines };
@@ -609,18 +609,18 @@ describe('bots (integration)', () => {
       removed: [{ id: two.id, seenAt: two.updatedAt.toISOString() }],
     };
     expect(await run(edit, 4)).toBe('full');
-    expect((await read()).map((each) => each.content)).toEqual(['one', 'two', 'three']);
+    expect((await read()).map((each) => each.content)).toEqual(['three', 'two', 'one']);
     expect(await run(edit, 5)).toBe('saved');
     const after = await read();
     // The new lines in the order they were written in, though they share the instant.
     expect(after.map((each) => [each.content, each.tier, each.source])).toEqual([
-      ['uno', 'profile', 'user'],
-      ['three', 'profile', 'bot'],
       ['four', 'log', 'user'],
       ['five', 'log', 'user'],
       ['six', 'log', 'user'],
+      ['three', 'profile', 'bot'],
+      ['uno', 'profile', 'user'],
     ]);
-    expect(after[0].updatedAt.getTime()).toBeGreaterThan(one.updatedAt.getTime());
+    expect(after[4].updatedAt.getTime()).toBeGreaterThan(one.updatedAt.getTime());
     // The same save again, its answer lost.
     expect(await run(edit, 5)).toBe('saved');
     expect(await read()).toHaveLength(5);
@@ -632,11 +632,11 @@ describe('bots (integration)', () => {
       }),
     ).toEqual({ conflicts: [one.id] });
     expect((await read()).map((each) => each.content)).toEqual([
-      'uno',
-      'three',
       'four',
       'five',
       'six',
+      'three',
+      'uno',
     ]);
   });
 

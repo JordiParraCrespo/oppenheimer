@@ -4,10 +4,10 @@ import type { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
 import { useDeleteBotFact } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { factRowModel } from '../lib/fact-row';
 import { FactEditor } from './fact-editor';
 import { FactKeptMenu } from './fact-kept-menu';
 import { useFactEdit } from './hooks/use-fact-edit';
-import { factRowModel } from './lib/fact-row';
 
 /**
  * One fact the bot remembers: the sentence, who wrote it and when, a tag when

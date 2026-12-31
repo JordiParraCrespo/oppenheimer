@@ -30,6 +30,8 @@ import {
 import {
   FileEditor,
   FileEditorBar,
+  FileEditorLine,
+  FileEditorLines,
   FileEditorNote,
   FileEditorPaper,
   FileEditorState,
@@ -552,7 +554,7 @@ export function EmployeesSection() {
         id="fileeditor"
         title="FileEditor"
         meta="file-editor.tsx"
-        desc="One file open beside what it is about: a bot's SOUL.md beside its chat. The bar names the file and holds what is done with it, the toolbar styles the text, and only the paper scrolls. A FileEditorNote says what the file is for and is not part of it. On a phone the toolbar scrolls sideways and the state is read out only."
+        desc="One file open beside what it is about: a bot's SOUL.md beside its chat. The bar names the file and holds what is done with it, the toolbar styles the text, and only the paper scrolls. A FileEditorNote says what the file is for and is not part of it. A document whose lines are kept apart (a bot's MEMORY.md) is FileEditorLines: each line grows with its text and carries a quieter note. On a phone the toolbar scrolls sideways and the state is read out only."
         code={`<FileEditor aria-label="SOUL.md"><FileEditorBar>SOUL.md<FileEditorState>Saved · revision 7</FileEditorState>…</FileEditorBar><FileEditorToolbar aria-label="Text style">…</FileEditorToolbar><FileEditorPaper><FileEditorNote icon={<InfoIcon />} title="About this file">…</FileEditorNote>…</FileEditorPaper></FileEditor>`}
       >
         <div className="flex h-90 w-full max-w-150 overflow-hidden rounded-lg border border-border-subtle">
@@ -575,6 +577,14 @@ export function EmployeesSection() {
                 Who Juno is and how it speaks. This note is not part of the file.
               </FileEditorNote>
               <p className="text-body">You are Juno. You look after the wallet app.</p>
+              <FileEditorLines>
+                <FileEditorLine
+                  aria-label="Fact"
+                  value="The wallet keeps a PIN as the fallback for biometric unlock."
+                  note="Added by you · 12 Dec"
+                  readOnly
+                />
+              </FileEditorLines>
             </FileEditorPaper>
           </FileEditor>
         </div>

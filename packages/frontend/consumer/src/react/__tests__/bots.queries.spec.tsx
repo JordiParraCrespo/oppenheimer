@@ -25,6 +25,7 @@ import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
   useBotDocumentSave,
+  useBotMemorySave,
   useDeleteBotFact,
   useRevertBotDocument,
   useSaveBotDocument,
@@ -173,6 +174,43 @@ describe('a fact about the person', () => {
       own.result.current.update.mutateAsync({ id: 'bot-1', factId: 'f-1', content: 'Rebase.' }),
     );
     expect(own.stale('bot-2')).toBe(false);
+  });
+});
+
+describe('the memory saved as one document', () => {
+  const fact = (id: string, scope: 'bot' | 'person' = 'bot') =>
+    new BotMemoryFactEntity(id, id, 'user', 'profile', scope, 'bot-1', at, at);
+
+  async function saved(removed: string) {
+    const app = fakeKernel({
+      [TOKENS.BotsRepository]: { saveMemory: async () => [fact('left')] },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    const cached = [fact('own'), fact('shared', 'person')];
+    queryClient.setQueryData(botsKeys.memoryList('bot-1'), cached);
+    queryClient.setQueryData(botsKeys.memoryList('bot-2'), cached);
+    const { result } = renderHook(() => useBotMemorySave('bot-1'), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+        </QueryClientProvider>
+      ),
+    });
+    const save = { changed: [], added: [], removed: [{ id: removed, seenAt: at.toISOString() }] };
+    await act(() => result.current.save.mutateAsync({ id: 'bot-1', save }));
+    return {
+      kept: queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1')),
+      siblingStale: queryClient.getQueryState(botsKeys.memoryList('bot-2'))?.isInvalidated,
+    };
+  }
+
+  it('is what the API answered, and read again on the other bots only for a shared fact', async () => {
+    const own = await saved('own');
+    expect(own.kept?.map(({ id }) => id)).toEqual(['left']);
+    expect(own.siblingStale).toBe(false);
+    expect((await saved('shared')).siblingStale).toBe(true);
   });
 });
 

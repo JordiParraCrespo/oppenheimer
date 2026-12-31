@@ -1,6 +1,6 @@
 import { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { factRowModel } from '../bot-fact-row/lib/fact-row';
+import { factRowModel } from '../lib/fact-row';
 
 /**
  * How a memory row reads: a fact another bot shared is read only and says

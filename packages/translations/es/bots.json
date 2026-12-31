@@ -575,7 +575,8 @@
       "about": {
         "title": "Sobre este archivo",
         "soul": "Quién es {{name}} y cómo habla. Lo lee antes de cada respuesta. Esta nota no forma parte del archivo.",
-        "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo."
+        "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo.",
+        "memory": "Lo que recuerda {{name}}, un dato por línea. Cambia una línea para corregirla, bórrala para olvidarla o añade una. Esta nota no forma parte del archivo."
       },
       "save": "Guardar",
       "more": "Más sobre este archivo",
@@ -603,7 +604,35 @@
         "bullets": "Lista con viñetas",
         "numbers": "Lista numerada"
       },
-      "tooLong_many": "Quita {{count}} caracteres para guardar el archivo."
+      "tooLong_many": "Quita {{count}} caracteres para guardar el archivo.",
+      "memory": {
+        "part": {
+          "profile": "Siempre presente",
+          "log": "Anotado por el camino"
+        },
+        "saved_one": "Guardado · {{count}} dato",
+        "saved_other": "Guardado · {{count}} datos",
+        "saved_many": "Guardado · {{count}} datos",
+        "saveFailed": "No se ha podido guardar la memoria.",
+        "tools": "Herramientas de la memoria",
+        "add": "Añadir un dato",
+        "placeholder": "Un dato, en una frase",
+        "today": "hoy",
+        "now": "ahora",
+        "forgotten": "Se olvida al guardar",
+        "tooLong_one": "Quita {{count}} carácter para guardar este dato.",
+        "tooLong_other": "Quita {{count}} caracteres para guardar este dato.",
+        "tooLong_many": "Quita {{count}} caracteres para guardar este dato.",
+        "conflict_zero": "Algunos de los datos que has cambiado son distintos ahora. No se ha guardado nada y tus líneas siguen aquí.",
+        "conflict_one": "Un dato que has cambiado dice otra cosa ahora, o {{name}} lo ha olvidado. No se ha guardado nada y tu línea sigue aquí.",
+        "conflict_other": "{{count}} datos que has cambiado dicen otra cosa ahora, o {{name}} los ha olvidado. No se ha guardado nada y tus líneas siguen aquí.",
+        "conflict_many": "{{count}} datos que has cambiado dicen otra cosa ahora, o {{name}} los ha olvidado. No se ha guardado nada y tus líneas siguen aquí.",
+        "keepMine": "Guardar los míos",
+        "takeNew": "Usar los nuevos",
+        "tidy": "Ordenar la memoria ahora",
+        "undoTidy": "Deshacer el último orden",
+        "clear": "Olvidarlo todo…"
+      }
     }
   },
   "settings": {

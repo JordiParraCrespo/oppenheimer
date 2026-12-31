@@ -9,9 +9,9 @@ import {
 import { FileText, List, ShieldCheck } from '@oppenheimer/design-system-web/icons';
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { QueryState } from '@oppenheimer/frontend-web';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { BotFile } from '../../../../lib/document-files';
 import { BotPanelActivity } from './bot-panel-activity';
 import { BotPanelFiles } from './bot-panel-files';
 import { BotPanelFilesSkeleton } from './bot-panel-files-skeleton';
@@ -32,8 +32,8 @@ const TAB_ICONS = {
  * The bot beside its chat: its face, name and state, then a tab for what it
  * is doing, what it may do on its own, and its files: who it is, its rules,
  * what it remembers and its skills. Only what the tab lists scrolls. The last
- * two tabs are read when first opened. A file opens beside the chat; what is
- * not edited there yet leads to its settings page.
+ * two tabs are read when first opened. A file opens beside the chat; a
+ * skill leads to its settings page.
  */
 export function BotActivityPanel({
   bot,
@@ -45,7 +45,7 @@ export function BotActivityPanel({
   bot: BotEntity;
   onOpenFeed: () => void;
   onOpenSession: (sessionId: string) => void;
-  onOpenFile: (file: BotDocumentName) => void;
+  onOpenFile: (file: BotFile) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<PanelTab>('activity');
@@ -93,22 +93,18 @@ export function BotActivityPanel({
         {tab === 'files' ? (
           <>
             <ActivityPanelSection label={t('bots.chat.file.title')}>
-              <QueryState>
-                <QueryState.Pending>
-                  <BotPanelFilesSkeleton botId={bot.id} />
-                </QueryState.Pending>
-                <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
-                <QueryState.Error>
-                  {() => (
-                    <KeepsakeCardGrid>
-                      <BotPanelMemory botId={bot.id} />
-                    </KeepsakeCardGrid>
-                  )}
-                </QueryState.Error>
-                <QueryState.Data>
-                  <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
-                </QueryState.Data>
-              </QueryState>
+              <KeepsakeCardGrid>
+                <QueryState>
+                  <QueryState.Pending>
+                    <BotPanelFilesSkeleton />
+                  </QueryState.Pending>
+                  <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
+                  <QueryState.Data>
+                    <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
+                  </QueryState.Data>
+                </QueryState>
+                <BotPanelMemory botId={bot.id} onOpen={() => onOpenFile('memory')} />
+              </KeepsakeCardGrid>
             </ActivityPanelSection>
             <QueryState>
               <QueryState.Pending>

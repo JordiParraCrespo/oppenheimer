@@ -1,10 +1,11 @@
 import { Button, FileEditorNote, FileEditorPaper, Skeleton } from '@oppenheimer/design-system-web';
 import { Info } from '@oppenheimer/design-system-web/icons';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { BotFile } from '../../../../lib/document-files';
 import { BotFileBar } from '../bot-file-bar';
+import { BotMemoryToolbar } from './bot-memory-toolbar';
 import { MarkdownToolbar } from './markdown-toolbar';
 
 const LINES = [
@@ -24,7 +25,7 @@ export function BotFileEditorSkeleton({
   sidebarToggle,
   onClose,
 }: {
-  file: BotDocumentName;
+  file: BotFile;
   botName: string;
   sidebarToggle?: ReactNode;
   onClose: () => void;
@@ -36,7 +37,7 @@ export function BotFileEditorSkeleton({
       <BotFileBar file={file} sidebarToggle={sidebarToggle} onClose={onClose}>
         <Button disabled>{t('bots.chat.file.save')}</Button>
       </BotFileBar>
-      <MarkdownToolbar disabled />
+      {file === 'memory' ? <BotMemoryToolbar /> : <MarkdownToolbar disabled />}
       <FileEditorPaper>
         <FileEditorNote icon={<Info aria-hidden />} title={t('bots.chat.file.about.title')}>
           {t(`bots.chat.file.about.${file}`, { name: botName })}

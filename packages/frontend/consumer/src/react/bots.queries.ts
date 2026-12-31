@@ -9,7 +9,11 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
-import type { BotDocumentName, BotSection } from '@oppenheimer/shared/schemas/bot';
+import type {
+  BotDocumentName,
+  BotSection,
+  SaveBotMemoryDto,
+} from '@oppenheimer/shared/schemas/bot';
 import type {
   BotComputerFileResponse,
   BotComputerResponse,
@@ -371,7 +375,7 @@ export function useBotComputerFile(id: string, target: BotComputerTarget) {
   });
 }
 
-/** What a bot remembers, oldest first, under a Suspense `QueryState`. */
+/** What a bot remembers, newest first, under a Suspense `QueryState`. */
 export function useSuspenseBotMemory(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotMemoryFactEntity[], Error>({
@@ -755,6 +759,47 @@ export const useUpdateBotFact = mutation<BotMemoryFactEntity, UpdateBotFactVaria
     return saved.scope === 'person' || scope ? refreshSharedMemory(queryClient) : undefined;
   },
 });
+
+export interface SaveBotMemoryVariables {
+  id: string;
+  save: SaveBotMemoryDto;
+}
+
+/**
+ * The memory saved as one document. The answer is all the bot remembers, so
+ * a read still under way is dropped; a fact shared with the person's other
+ * bots, before the save or after it, is read again there.
+ */
+const useSaveBotMemory = mutation<BotMemoryFactEntity[], SaveBotMemoryVariables>({
+  networkMode: 'always',
+  run: (app, { id, save }) => app.bots.saveMemory(id, save),
+  update: async (queryClient, saved, { id, save }) => {
+    const list = { queryKey: botsKeys.memoryList(id), exact: true };
+    const touched = [...save.changed, ...save.removed];
+    const shared = touched.some((line) => isSharedFact(queryClient, id, line.id));
+    await queryClient.cancelQueries(list);
+    queryClient.setQueryData<BotMemoryFactEntity[]>(list.queryKey, saved);
+    if (shared) await refreshSharedMemory(queryClient);
+  },
+});
+
+/** The save, and whether one is on its way: one begun by an editor that has closed since counts too. */
+export function useBotMemorySave(id: string) {
+  const mutationKey = botsKeys.memorySave(id);
+  const save = useSaveBotMemory({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  return { save, saving };
+}
+
+/** What the bot remembers now, after a save that was refused; rejects when it could not be read. */
+export function useReloadBotMemory() {
+  const queryClient = useQueryClient();
+  return async (id: string): Promise<BotMemoryFactEntity[]> => {
+    const queryKey = botsKeys.memoryList(id);
+    await queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: true });
+    return queryClient.getQueryData<BotMemoryFactEntity[]>(queryKey) ?? [];
+  };
+}
 
 export interface DeleteBotFactVariables {
   id: string;

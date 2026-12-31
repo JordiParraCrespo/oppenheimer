@@ -1,9 +1,8 @@
 import { FileEditorBar, IconButton } from '@oppenheimer/design-system-web';
 import { X } from '@oppenheimer/design-system-web/icons';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DOCUMENT_FILE } from '../../../lib/document-files';
+import { BOT_FILE_NAME, type BotFile } from '../../../lib/document-files';
 
 /** The bar of a file that is not open yet, or could not be: its name and the way out. */
 export function BotFileBar({
@@ -12,7 +11,7 @@ export function BotFileBar({
   onClose,
   children,
 }: {
-  file: BotDocumentName;
+  file: BotFile;
   sidebarToggle?: ReactNode;
   onClose: () => void;
   /** What stands before the way out. */
@@ -22,7 +21,7 @@ export function BotFileBar({
   return (
     <FileEditorBar>
       {sidebarToggle}
-      <span className="flex-1 px-2.5 font-medium text-body xl:pl-12">{DOCUMENT_FILE[file]}</span>
+      <span className="flex-1 px-2.5 font-medium text-body xl:pl-12">{BOT_FILE_NAME[file]}</span>
       {children}
       <IconButton
         variant="quiet"

@@ -246,13 +246,14 @@ export class BotMemoryFactRepository
       );
     }
     if (added.length > 0) {
-      // A microsecond apart, so they keep the order they were written in.
+      // A microsecond apart, the first of them newest: read newest first, they
+      // keep the order they were written in.
       await manager.query(
         `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, "createdAt", "updatedAt")
-         SELECT line.id, $1, $2, line.content, line.source, line.tier,
-                now() + line.place * interval '1 microsecond', now()
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, made.at, made.at
            FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[]) WITH ORDINALITY
-             AS line(id, content, source, tier, place)`,
+                AS line(id, content, source, tier, place),
+                LATERAL (SELECT now() - line.place * interval '1 microsecond' AS at) made`,
         [bot.organizationId, bot.id, ...columnsOf(added)],
       );
     }

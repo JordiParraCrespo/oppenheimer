@@ -373,6 +373,8 @@ export {
 export {
   FileEditor,
   FileEditorBar,
+  FileEditorLine,
+  FileEditorLines,
   FileEditorNote,
   FileEditorPaper,
   FileEditorState,

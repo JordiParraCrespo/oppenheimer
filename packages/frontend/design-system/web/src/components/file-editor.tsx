@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import * as React from 'react';
 
 import { cn } from '../lib/utils';
 
@@ -13,6 +13,9 @@ import { cn } from '../lib/utils';
  * - `FileEditorPaper`: the text's measure, centred once the pane is wider.
  * - `FileEditorNote`: a card over the text that is not part of the file: what the
  *   file is for, or which earlier revision this is and what to do with it.
+ * - `FileEditorLines` and `FileEditorLine`: a file that is a list of separate
+ *   things (a bot's memory), each a bulleted line written in place that grows
+ *   with its text, its `note` under it.
  */
 function FileEditor({ className, ...props }: React.ComponentProps<'section'>) {
   return (
@@ -111,4 +114,72 @@ function FileEditorNote({
   );
 }
 
-export { FileEditor, FileEditorBar, FileEditorNote, FileEditorPaper, FileEditorState, FileEditorToolbar };
+function FileEditorLines({ className, ...props }: React.ComponentProps<'ul'>) {
+  return (
+    <ul
+      data-slot="file-editor-lines"
+      className={cn('m-0 mb-3 list-disc pl-5.5 marker:text-fg-subtle', className)}
+      {...props}
+    />
+  );
+}
+
+/** The text's own size and wrapping, the same for what is typed in and for the copy that gives it its height. */
+const LINE_TEXT =
+  'col-start-1 row-start-1 min-w-0 p-0 text-compose leading-[1.62] whitespace-pre-wrap wrap-anywhere';
+
+function FileEditorLine({
+  note,
+  value,
+  readOnly,
+  className,
+  id,
+  ...props
+}: Omit<React.ComponentProps<'textarea'>, 'value'> & {
+  value: string;
+  /** Who wrote it and when, or what is wrong with it. */
+  note?: React.ReactNode;
+}) {
+  const own = React.useId();
+  const noteId = `${id ?? own}-note`;
+  const shown = value || props.placeholder || '';
+  return (
+    <li data-slot="file-editor-line" className={cn('my-2.25', className)}>
+      <span className="grid">
+        {/* As tall as the text, so the field over it never scrolls. An empty last row has no height
+            of its own; a mark after any other could be the one thing on a row of its own. */}
+        <span aria-hidden data-slot="file-editor-line-ruler" className={cn(LINE_TEXT, 'invisible')}>
+          {shown === '' || shown.endsWith('\n') ? `${shown}\u200b` : shown}
+        </span>
+        <textarea
+          id={id}
+          rows={1}
+          value={value}
+          readOnly={readOnly}
+          aria-describedby={note ? noteId : undefined}
+          className={cn(
+            LINE_TEXT,
+            'block size-full resize-none overflow-hidden bg-transparent text-fg outline-none placeholder:text-fg-subtle read-only:text-fg-muted',
+          )}
+          {...props}
+        />
+      </span>
+      {note ? (
+        <span id={noteId} className="block text-sm text-fg-muted">
+          {note}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+export {
+  FileEditor,
+  FileEditorBar,
+  FileEditorLine,
+  FileEditorLines,
+  FileEditorNote,
+  FileEditorPaper,
+  FileEditorState,
+  FileEditorToolbar,
+};

@@ -12,6 +12,7 @@ const sdk = vi.hoisted(() => ({
   findBots: vi.fn(),
   createBot: vi.fn(),
   updateBotDocument: vi.fn(),
+  saveBotMemory: vi.fn(),
   findBotDocumentRevisions: vi.fn(),
   findBotFollowUps: vi.fn(),
   findBotApprovals: vi.fn(),
@@ -34,7 +35,7 @@ function refused(status: number, body: unknown) {
 }
 
 const { BotsRepository } = await import('../bots.repository');
-const { documentConflictRevision } = await import('../bot.entity');
+const { documentConflictRevision, isMemoryConflict } = await import('../bot.entity');
 
 function botDto(overrides: Record<string, unknown> = {}) {
   return {
@@ -154,6 +155,21 @@ describe('BotsRepository', () => {
       body: { content: '# Job', baseRevision: 2 },
     });
     expect(saved.revision).toBe(3);
+  });
+
+  it('tells a memory save refused for changed facts from any other failure', async () => {
+    const save = {
+      changed: [],
+      added: [],
+      removed: [{ id: 'f-1', seenAt: '2026-10-14T10:00:00Z' }],
+    };
+    const failing = async (status: number, code: string) => {
+      sdk.saveBotMemory.mockResolvedValue(refused(status, { type: 'x', title: 'x', status, code }));
+      return repository.saveMemory('bot-1', save).catch((thrown: unknown) => thrown);
+    };
+    expect(isMemoryConflict(await failing(409, 'BOTS_057'))).toBe(true);
+    expect(isMemoryConflict(await failing(409, 'BOTS_006'))).toBe(false);
+    expect(sdk.saveBotMemory).toHaveBeenCalledWith({ path: { id: 'bot-1' }, body: save });
   });
 
   it('hands a save over a newer revision back with the server’s code and revision', async () => {

@@ -1,0 +1,273 @@
+import type { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
+import { storedTexts } from '@oppenheimer/frontend-web';
+import {
+  BOT_MEMORY_TIERS,
+  type BotMemoryTier,
+  type SaveBotMemoryDto,
+} from '@oppenheimer/shared/schemas/bot';
+import { z } from 'zod';
+
+/** What a line of the memory says, and the part of the document it is in. */
+export interface MemoryLine {
+  content: string;
+  tier: BotMemoryTier;
+}
+
+/** A line as the document shows it: a fact with what the person made of it, or one they added. */
+export interface MemoryRow extends MemoryLine {
+  id: string;
+  /** Null for a line that is not a fact yet, or whose fact the bot forgot meanwhile. */
+  fact: BotMemoryFactEntity | null;
+  /** The person changed it, or added it, and it is not saved. */
+  touched: boolean;
+}
+
+export type MemoryRows = Record<BotMemoryTier, MemoryRow[]>;
+
+const lineSchema = z.object({ content: z.string(), tier: z.enum(BOT_MEMORY_TIERS) });
+const draftSchema = z.object({
+  /** Facts that read differently now, each with the `updatedAt` it was read at. */
+  changed: z.record(z.string(), lineSchema.extend({ seenAt: z.string() })),
+  added: z.record(z.string(), lineSchema),
+  /** Facts taken out, by the `updatedAt` each was read at. */
+  removed: z.record(z.string(), z.string()),
+  /** Lines that stand under another one (under the heading when `after` is null), the latest last. */
+  placed: z.array(z.object({ id: z.string(), after: z.string().nullable() })),
+});
+
+/**
+ * What the person did to a bot's memory and has not saved. It holds their
+ * lines alone, so what the bot learns meanwhile shows among them.
+ */
+export type MemoryDraft = z.infer<typeof draftSchema>;
+export type MemoryPlace = MemoryDraft['placed'][number];
+
+export const NO_DRAFT: MemoryDraft = { changed: {}, added: {}, removed: {}, placed: [] };
+
+/** The unsaved lines of each bot's memory, kept on this device as `fileDrafts` keeps a file's text. */
+export const memoryDrafts = storedTexts('oppenheimer.bot-memory-draft.');
+
+export function keptMemoryDraft(draft: MemoryDraft): string {
+  const { changed, added, removed } = draft;
+  const empty = [changed, added, removed].every((lines) => Object.keys(lines).length === 0);
+  return empty ? '' : JSON.stringify(draft);
+}
+
+export function readMemoryDraft(kept: string): MemoryDraft {
+  if (!kept) return NO_DRAFT;
+  try {
+    return draftSchema.safeParse(JSON.parse(kept)).data ?? NO_DRAFT;
+  } catch {
+    return NO_DRAFT;
+  }
+}
+
+const factOf = (facts: readonly BotMemoryFactEntity[], id: string) =>
+  facts.find((fact) => fact.id === id) ?? null;
+
+const without = <Value>(lines: Record<string, Value>, id: string): Record<string, Value> =>
+  Object.fromEntries(Object.entries(lines).filter(([each]) => each !== id));
+
+/** How the person left the line; null for one they took out, or that is not there. */
+function lineIn(
+  draft: MemoryDraft,
+  facts: readonly BotMemoryFactEntity[],
+  id: string,
+): MemoryLine | null {
+  if (id in draft.removed) return null;
+  return draft.changed[id] ?? draft.added[id] ?? factOf(facts, id);
+}
+
+/** `id` reads as `line` from now on, or is taken out. A fact back as it was is no change. */
+function withLine(
+  draft: MemoryDraft,
+  facts: readonly BotMemoryFactEntity[],
+  id: string,
+  line: MemoryLine | null,
+): MemoryDraft {
+  const fact = factOf(facts, id);
+  // What the person first wrote over, which a later read of the fact does not move.
+  const seenAt = draft.changed[id]?.seenAt ?? draft.removed[id] ?? fact?.updatedAt.toISOString();
+  const next = {
+    ...draft,
+    changed: without(draft.changed, id),
+    added: without(draft.added, id),
+    removed: without(draft.removed, id),
+  };
+  if (!line) {
+    if (fact && seenAt) next.removed[id] = seenAt;
+    return next;
+  }
+  const { content, tier } = line;
+  if (!fact || !seenAt) next.added[id] = { content, tier };
+  else if (fact.content !== content || fact.tier !== tier) {
+    next.changed[id] = { content, tier, seenAt };
+  }
+  return next;
+}
+
+/**
+ * The document: the facts newest first in their two parts, as the person left
+ * them. A line they added or moved stands where they put it (`placed` before
+ * a save too, so saving moves nothing).
+ */
+export function memoryRows(
+  facts: readonly BotMemoryFactEntity[],
+  draft: MemoryDraft,
+  placed: readonly MemoryPlace[] = draft.placed,
+): MemoryRows {
+  const rows: MemoryRows = { profile: [], log: [] };
+  const listed = new Set(facts.map((fact) => fact.id));
+  const unlisted = [...Object.keys(draft.changed), ...Object.keys(draft.added)];
+  for (const id of [...listed, ...unlisted.filter((each) => !listed.has(each))]) {
+    const line = lineIn(draft, facts, id);
+    if (!line) continue;
+    const fact = factOf(facts, id);
+    const { content, tier } = line;
+    const touched = !fact || fact.content !== content.trim() || fact.tier !== tier;
+    rows[tier].push({ id, content, tier, fact, touched });
+  }
+  for (const { id, after } of placed) {
+    for (const part of [rows.profile, rows.log]) {
+      const from = part.findIndex((row) => row.id === id);
+      const [row] = from < 0 ? [] : part.splice(from, 1);
+      if (!row) continue;
+      const under = part.findIndex((each) => each.id === after);
+      // Under a line that is gone, or in the other part now, it stays where it was.
+      const at = under < 0 && after !== null ? from : under + 1;
+      part.splice(at, 0, row);
+    }
+  }
+  return rows;
+}
+
+/** What a save sends: the lines that differ from the facts. One left empty forgets its fact. */
+export function memorySave(
+  draft: MemoryDraft,
+  facts: readonly BotMemoryFactEntity[],
+): SaveBotMemoryDto {
+  const save: SaveBotMemoryDto = { changed: [], added: [], removed: [] };
+  for (const [id, line] of Object.entries({ ...draft.added, ...draft.changed })) {
+    const fact = factOf(facts, id);
+    const content = line.content.trim();
+    const seenAt = draft.changed[id]?.seenAt ?? fact?.updatedAt.toISOString();
+    if (content === '') {
+      if (fact && seenAt) save.removed.push({ id, seenAt });
+    } else if (!fact || !seenAt) save.added.push({ id, content, tier: line.tier });
+    else if (fact.content !== content || fact.tier !== line.tier) {
+      save.changed.push({ id, content, tier: line.tier, seenAt });
+    }
+  }
+  for (const [id, seenAt] of Object.entries(draft.removed)) {
+    if (factOf(facts, id)) save.removed.push({ id, seenAt });
+  }
+  return save;
+}
+
+export function savesNothing(save: SaveBotMemoryDto): boolean {
+  return save.changed.length + save.added.length + save.removed.length === 0;
+}
+
+/**
+ * The draft over the facts as they are now (`after`), for the lines of `ids`:
+ * after a save, what the person typed while it was on its way; after a refused
+ * one they stand by, the same lines over what the bot wrote. `before` is what
+ * the draft was typed over.
+ */
+export function rebasedDraft(
+  draft: MemoryDraft,
+  before: readonly BotMemoryFactEntity[],
+  after: readonly BotMemoryFactEntity[],
+  ids: readonly string[],
+): MemoryDraft {
+  return ids.reduce((next, id) => {
+    const line = lineIn(draft, before, id);
+    const forgotten = !line?.content.trim() && !factOf(after, id);
+    return forgotten ? droppedLine(next, id) : withLine(droppedLine(next, id), after, id, line);
+  }, draft);
+}
+
+function droppedLine(draft: MemoryDraft, id: string): MemoryDraft {
+  return {
+    ...draft,
+    changed: without(draft.changed, id),
+    added: without(draft.added, id),
+    removed: without(draft.removed, id),
+  };
+}
+
+/** The person's lines over a fact that says something else now, or is gone. */
+export function outdatedLines(draft: MemoryDraft, facts: readonly BotMemoryFactEntity[]): string[] {
+  const seen = [
+    ...Object.entries(draft.changed).map(([id, { seenAt }]) => ({ id, seenAt })),
+    ...Object.entries(draft.removed).map(([id, seenAt]) => ({ id, seenAt })),
+  ];
+  return seen
+    .filter(({ id, seenAt }) => factOf(facts, id)?.updatedAt.toISOString() !== seenAt)
+    .map(({ id }) => id);
+}
+
+/** Those lines given up for what the bot remembers now. */
+export function withoutLines(draft: MemoryDraft, ids: readonly string[]): MemoryDraft {
+  return ids.reduce(droppedLine, draft);
+}
+
+/** The document being edited: what is stored, and what the person made of it. */
+export interface MemoryPage {
+  facts: readonly BotMemoryFactEntity[];
+  draft: MemoryDraft;
+}
+
+export function typedLine({ facts, draft }: MemoryPage, id: string, content: string): MemoryDraft {
+  const line = lineIn(draft, facts, id);
+  return line ? withLine(draft, facts, id, { ...line, content }) : draft;
+}
+
+/** A new line under `after`, or at the top of its part. */
+export function addedLine(
+  { facts, draft }: MemoryPage,
+  id: string,
+  line: MemoryLine,
+  after: string | null,
+): MemoryDraft {
+  const next = withLine(draft, facts, id, line);
+  return { ...next, placed: [...next.placed, { id, after }] };
+}
+
+/** The line taken out. What stood under it stands under `above`, the line before it. */
+export function removedLine(
+  { facts, draft }: MemoryPage,
+  id: string,
+  above: string | null,
+): MemoryDraft {
+  const next = withLine(draft, facts, id, null);
+  return {
+    ...next,
+    placed: next.placed
+      .filter((place) => place.id !== id)
+      .map((place) => (place.after === id ? { ...place, after: above } : place)),
+  };
+}
+
+/** The line in the other part, under `after`. */
+export function movedLine(
+  { facts, draft }: MemoryPage,
+  id: string,
+  tier: BotMemoryTier,
+  after: string | null,
+): MemoryDraft {
+  const line = lineIn(draft, facts, id);
+  if (!line || line.tier === tier) return draft;
+  const next = withLine(draft, facts, id, { ...line, tier });
+  return { ...next, placed: [...next.placed, { id, after }] };
+}
+
+const LIST_SIGN = /^\s*(?:[-*•]|\d+[.)])\s+/;
+
+/** Pasted text as facts, one a line, without the signs of a list. */
+export function pastedFacts(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(LIST_SIGN, '').trim())
+    .filter(Boolean);
+}

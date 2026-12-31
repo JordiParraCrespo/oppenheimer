@@ -201,6 +201,13 @@ function roundCode(state: EditorState, { from, to }: Span): Span {
   };
 }
 
+/** One more picked line: one stretch with the line before where the same code goes on over both. */
+function withoutOverlap(spans: Span[], { from, to }: Span): Span[] {
+  const last = spans.at(-1);
+  if (!last || from >= last.to) return [...spans, { from, to }];
+  return [...spans.slice(0, -1), { from: last.from, to: Math.max(last.to, to) }];
+}
+
 /** The stretches of `name` (bold, italic) that `span` is in or reaches into. */
 function styledIn(state: EditorState, span: Span, name: string): SyntaxNode[] {
   const found: SyntaxNode[] = [];
@@ -334,8 +341,7 @@ export function toggleInline(style: InlineStyle): StateCommand {
     const spans = pickedWords(state)
       .filter((span) => !inTypedBlock(state, span.from))
       .map((span) => roundCode(state, span))
-      // Code that goes on over two picked lines is one stretch.
-      .filter((span, index, all) => span.from >= (all[index - 1]?.to ?? 0))
+      .reduce(withoutOverlap, [])
       .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
     if (spans.length === 0) return false;
     const off = spans.every(({ span, styled }) =>
