@@ -73,9 +73,14 @@ func TestAListLostToAnUnlockIsAskedForAgain(t *testing.T) {
 		// How often git is asked before the create gives up.
 		lists int
 	}{
-		"once":            {failure: lost, failures: 1, works: true},
-		"never clears":    {failure: lost, failures: 100, lists: 5},
-		"another failure": {failure: "fatal: failed to read 'config': Permission denied", failures: 1, lists: 1},
+		"once":         {failure: lost, failures: 1, works: true},
+		"never clears": {failure: lost, failures: 100, lists: 5},
+		"another file": {
+			failure: "fatal: failed to read 'worktrees/one/commondir': No such file or directory", failures: 1, lists: 1,
+		},
+		"a lock it may not read": {
+			failure: "fatal: failed to read 'worktrees/one/locked': Permission denied", failures: 1, lists: 1,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			remote := origin(t)

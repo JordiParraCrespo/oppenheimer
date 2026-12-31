@@ -188,8 +188,7 @@ func (c *Client) records(ctx context.Context, store string) ([]worktreeRecord, e
 // No such file or directory".
 func lostLock(out string) bool {
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "failed to read") && strings.Contains(line, "/locked'") &&
-			strings.Contains(line, "No such file") {
+		if strings.Contains(line, "/locked'") && strings.Contains(line, "No such file") {
 			return true
 		}
 	}
