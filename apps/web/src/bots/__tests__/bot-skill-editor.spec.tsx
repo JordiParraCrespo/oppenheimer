@@ -281,6 +281,21 @@ describe('a skill as a file', () => {
     await waitFor(() => expect(text()).toContain('# triage'));
   });
 
+  it('lists an archived skill that is open, and reads the skills again when that failed', async () => {
+    rows = [{ ...NOTES, archived: true }];
+    await open();
+    readFails = true;
+    await act(() => queryClient.invalidateQueries().catch(() => {}));
+    press('release-notes');
+    const item = await screen.findByRole('menuitemradio', { name: 'release-notes' });
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    readFails = false;
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'common.retry' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: 'common.retry' })).toBeNull(),
+    );
+  });
+
   it('says what is missing once a save is asked for, and stops once it is there', async () => {
     await open();
     rewrite('# release-notes\n\nWrites.');

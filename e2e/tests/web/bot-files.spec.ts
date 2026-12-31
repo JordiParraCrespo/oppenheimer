@@ -268,7 +268,7 @@ test("a bot's skill is written, changed and archived as a file", async ({ page }
   await owner.api.patch(`${url}/${skill?.id}`, { data: { body: '1. Written elsewhere.' } });
   await page.keyboard.type(' Mine.');
   await file.getByRole('button', { name: 'Save' }).click();
-  await expect(file.getByText('is at revision 3 now')).toBeVisible();
+  await expect(file.getByText(/^release-notes was saved .* is at revision 3 now/)).toBeVisible();
   await expect(file.getByRole('textbox')).toContainText('Mine.');
   await file.getByRole('button', { name: 'Reload' }).click();
   await expect(file.getByRole('textbox')).toContainText('Written elsewhere.');

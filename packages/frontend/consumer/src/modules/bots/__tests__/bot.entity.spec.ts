@@ -77,6 +77,7 @@ describe('conflictRevision', () => {
         new AppError({ code: 'BOTS_001', message: 'Bot not found' }, { status: 404 }),
       ),
     ).toBeNull();
+    expect(conflictRevision(conflict({ code: 'BOTS_039', revision: 7 }))).toBeNull();
     expect(conflictRevision(null)).toBeNull();
   });
 

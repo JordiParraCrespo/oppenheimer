@@ -719,6 +719,7 @@ describe('BotFileEditor', () => {
     expect(screen.getByRole('alert').textContent).toBe('bots.chat.file.tooLong 1');
     expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', true);
     key('s', { ctrlKey: true });
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(saved).not.toHaveBeenCalled();
   });
 

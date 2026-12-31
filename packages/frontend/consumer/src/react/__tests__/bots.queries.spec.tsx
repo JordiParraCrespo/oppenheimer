@@ -369,6 +369,24 @@ describe('a bot’s files, saved and reverted', () => {
     expect(result.current.file.saving).toBe(false);
   });
 
+  it('says that a skill is being saved of that skill alone', async () => {
+    const { wrapper } = setupFiles({ updateSkill: () => new Promise(() => {}) });
+    const { result } = renderHook(
+      () => ({
+        one: useBotSkillSave('bot-1', 's1'),
+        other: useBotSkillSave('bot-1', 's2'),
+        added: useBotSkillSave('bot-1', null),
+      }),
+      { wrapper },
+    );
+    act(() =>
+      result.current.one.save.mutate({ skillId: 's1', change: { body: 'x', baseRevision: 1 } }),
+    );
+    await waitFor(() => expect(result.current.one.saving).toBe(true));
+    expect(result.current.other.saving).toBe(false);
+    expect(result.current.added.saving).toBe(false);
+  });
+
   it('fails a change to a skill at once with the connection down', async () => {
     onlineManager.setOnline(false);
     const offline = () => Promise.reject(new Error('offline'));
