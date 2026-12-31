@@ -31,9 +31,9 @@ describe('UpdateBotGroupCommandHandler', () => {
   });
 
   it('answers BOTS_003 for a group that is not there, or was deleted under the write', async () => {
-    await expect(setup(null, 'saved').rename('Research')).rejects.toMatchObject({
-      code: 'BOTS_003',
-    });
+    const gone = setup(null, 'saved');
+    await expect(gone.rename('Research')).rejects.toMatchObject({ code: 'BOTS_003' });
+    expect(gone.groups.save).not.toHaveBeenCalled();
     await expect(setup(ops(), 'missing').rename('Research')).rejects.toMatchObject({
       code: 'BOTS_003',
     });

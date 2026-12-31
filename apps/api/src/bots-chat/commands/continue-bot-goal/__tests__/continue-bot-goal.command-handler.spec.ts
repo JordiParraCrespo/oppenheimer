@@ -43,9 +43,9 @@ const PROPS = {
   credentialScopes: ['bots:read' as const],
 };
 
-function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
+function goal(props: Partial<BotGoalProps> = {}, id = 'goal-1'): BotGoalEntity {
   return BotGoalEntity.create({
-    id: 'goal-1',
+    id,
     props: {
       organizationId: 'org-1',
       botId: 'bot-1',
@@ -237,6 +237,7 @@ describe('ContinueBotGoalCommandHandler', () => {
   it.each<[string, BotGoalEntity | null]>([
     ['ended', null],
     ['moved on', goal({ claim: 'done', continuations: 2 })],
+    ['was replaced at the same count', goal({ claim: 'done' }, 'goal-2')],
   ])('leaves a goal that %s while the reviewer answered alone', async (_, latest) => {
     const { goals, goalsOf, run } = setup(goal({ claim: 'done' }), ended('completed'));
     goals.findForBot

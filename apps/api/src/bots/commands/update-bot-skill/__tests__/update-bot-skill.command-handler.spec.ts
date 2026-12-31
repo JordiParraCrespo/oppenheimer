@@ -55,7 +55,9 @@ describe('UpdateBotSkillCommandHandler', () => {
   });
 
   it('tells a skill that is gone, one whose name is taken and one that changed apart', async () => {
-    await expect(setup(null).reword()).rejects.toMatchObject({ code: 'BOTS_038' });
+    const gone = setup(null);
+    await expect(gone.reword()).rejects.toMatchObject({ code: 'BOTS_038' });
+    expect(gone.skills.save).not.toHaveBeenCalled();
     await expect(setup(triage(), 'missing').reword()).rejects.toMatchObject({ code: 'BOTS_038' });
     await expect(setup(triage(), 'taken').reword()).rejects.toMatchObject({ code: 'BOTS_039' });
     await expect(setup(triage(), 'changed').reword()).rejects.toMatchObject({

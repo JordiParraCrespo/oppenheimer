@@ -45,7 +45,9 @@ describe('UpdateBotMemoryFactCommandHandler', () => {
 
   it('answers the same code for a fact that is not there and one deleted under the write', async () => {
     const code = 'BOTS_008';
-    await expect(setup(null).reword('Likes TSV')).rejects.toMatchObject({ code });
+    const gone = setup(null);
+    await expect(gone.reword('Likes TSV')).rejects.toMatchObject({ code });
+    expect(gone.memory.save).not.toHaveBeenCalled();
     await expect(setup(likesCsv(), 'missing').reword('Likes TSV')).rejects.toMatchObject({ code });
   });
 });
