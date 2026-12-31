@@ -68,6 +68,7 @@ async function seed() {
   // The published default passwords would be an instant account takeover.
   if (process.env.NODE_ENV === 'production') {
     if (process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+      // allow(plain-error): a script, and whoever runs it at a terminal reads the message
       throw new Error(
         'Refusing to seed with NODE_ENV=production. This seed creates well-known ' +
           'admin accounts and is intended for development only. If you really mean ' +
@@ -83,6 +84,7 @@ async function seed() {
         DEFAULT_SEED_PASSWORDS.has(seedUser.password) ||
         seedUser.password.length < MIN_PRODUCTION_SEED_PASSWORD_LENGTH
       ) {
+        // allow(plain-error): a script, and whoever runs it at a terminal reads the message
         throw new Error(
           `Refusing to seed ${seedUser.email} in production with a missing, default, or weak ` +
             `password. Set a strong SEED_${seedUser.role.toUpperCase()}_PASSWORD ` +

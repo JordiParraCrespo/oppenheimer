@@ -131,6 +131,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
       // `QueueModule` re-exports, not by this module.
       return this.moduleRef.get<CountableQueue>(getQueueToken(name), { strict: false });
     } catch (error) {
+      // allow(plain-error): a queue left out of `QueueModule` stops the start, before any client
       throw new Error(
         `Backlog metrics: queue "${name}" is not registered in QueueModule (${describeError(error)})`,
         { cause: error },
