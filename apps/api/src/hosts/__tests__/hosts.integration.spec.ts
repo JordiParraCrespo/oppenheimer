@@ -841,7 +841,11 @@ describe('Hosts & pairing (integration)', () => {
         asn: null,
         asnOrg: null,
       };
-      await metadata.recordNetwork(id, observation, new Date(Date.now() - 60_000));
+      await metadata.recordNetwork(
+        id,
+        observation,
+        Time.fromDate(new Date()).subtract(Duration.minutes(1)).toDate(),
+      );
 
       let cleared: Promise<void> | undefined;
       await dataSource.transaction(async (link) => {
