@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import { type BotProvider, type BotTurnStatus, knownScopes } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 import {
   BOT_CONTACT_CHATS,
   BotTurnEntity,
@@ -103,7 +104,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
         askedByTurnId: record.askedByTurnId ?? null,
         replyRequested: record.replyRequested === true,
         steer: record.steer === true,
-        contact: BOT_CONTACT_CHATS.find((kind) => kind === record.contact) ?? null,
+        contact: oneOf(BOT_CONTACT_CHATS, record.contact),
         answersTurnId: record.answersTurnId ?? null,
         heldForTurnId: record.heldForTurnId ?? null,
         error: record.error ?? null,

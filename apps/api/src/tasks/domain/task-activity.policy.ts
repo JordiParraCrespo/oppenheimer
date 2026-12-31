@@ -1,4 +1,5 @@
 import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import type { PlanChange } from './plan-change.types';
 
 /** The changes a follower hears of: all Plan logs but a TODO day, which is the person's own planning. */
@@ -41,7 +42,7 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
 
 /** The column a logged change names; null for none, or one this build does not know. */
 export function taskStatusOf(value: unknown): TaskStatus | null {
-  return TASK_STATUSES.find((status) => status === value) ?? null;
+  return oneOf(TASK_STATUSES, value);
 }
 
 function placeOf(value: unknown): TaskActivity['previous'] {

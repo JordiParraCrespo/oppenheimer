@@ -165,7 +165,7 @@ sidebar row, a URL: no.
 
 One kind of code passes that test before a second tier asks for it: a small pure
 function with no import of its own (`json/`, `text/`, `time/`). The API's
-`domain/` may import no other package of ours that could hold it, and the console,
+`domain/` may import no other package of ours that the clients can import too, and the console,
 the phone and the extension still carry copies to replace (the ledger of the
 practice `repeated-function`).
 

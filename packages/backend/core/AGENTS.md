@@ -26,7 +26,7 @@ src/
 ├── responses/      # paginated response helpers (toPageMeta)
 ├── services/       # shared base services
 ├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions
-├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, a wait one caller can leave, the bucket of a secret whose owner is not known, the Google OAuth client Gmail and the calendar share
+├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, a wait one caller can leave, the bucket of a secret whose owner is not known, the Google OAuth client and the ID token reader Gmail and the calendar share
 └── index.ts        # public surface
 ```
 

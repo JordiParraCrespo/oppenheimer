@@ -4,6 +4,7 @@ import {
   type BotSessionWakeState,
   type SessionPlace,
 } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../../../../domain/messages/bot-message.entity';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
@@ -101,7 +102,7 @@ export type WakeDecision =
 
 /** A turn state that wakes a bot, or null for one that does not (`queued`, `in_progress`). */
 export function wakeStateOf(state: string): BotSessionWakeState | null {
-  return BOT_SESSION_WAKE_STATES.find((known) => known === state) ?? null;
+  return oneOf(BOT_SESSION_WAKE_STATES, state);
 }
 
 /** Input needed comes before the end of the same task; the ends are equal to each other. */

@@ -66,6 +66,11 @@ test('what a template says counts, also where it stands at the first column', ()
   const says = (what) =>
     `const sayOf = (${what}: string, note: string) => \`The ${what} is \${${what}}, \${note}\`;`;
   assert.deepEqual(hits({ [MAIL]: says('host'), [SLACK]: says('session') }), []);
+  for (const quote of ["'", '"']) {
+    const said = (what) =>
+      `const sayOf = (${what}: string, note: string) => ${quote}The ${what} (is ${quote} + ${what} + note;`;
+    assert.deepEqual(hits({ [MAIL]: said('host'), [SLACK]: said('session') }), []);
+  }
 });
 
 test('the names of the fields it answers count, though a parameter has the same', () => {
@@ -74,11 +79,41 @@ test('the names of the fields it answers count, though a parameter has the same'
   assert.deepEqual(hits({ [MAIL]: rowOf('userId'), [SLACK]: rowOf('botId') }), []);
   const keyed = (id) => `const rowOf = (${id}: string) => ({ ${id}: ${id}.trim(), version: 1 });`;
   assert.deepEqual(hits({ [MAIL]: keyed('userId'), [SLACK]: keyed('botId') }), []);
+  const last = (id) =>
+    `const rowOf = (${id}: string) => ({ version: 1, make: () => ({ ${id} }) });`;
+  assert.deepEqual(hits({ [MAIL]: last('userId'), [SLACK]: last('botId') }), []);
+  const read = (id) =>
+    `const readOf = (${id}: string, row: Row) => [${id}.trim(), row.${id}, row.version];`;
+  assert.deepEqual(hits({ [MAIL]: read('userId'), [SLACK]: read('botId') }), []);
+  const typed = (id) =>
+    `function readOf(${id}: string): { ${id}?: string } {\n  return JSON.parse(readIt(${id}));\n}`;
+  assert.deepEqual(hits({ [MAIL]: typed('userId'), [SLACK]: typed('botId') }), []);
   const same = (id) => `const rowOf = (${id}: string) => ({ id: ${id}, call: make(1, ${id}, 2) });`;
   assert.deepEqual(hits({ [MAIL]: same('userId'), [SLACK]: same('botId') }), [
     `${MAIL}:1`,
     `${SLACK}:1`,
   ]);
+});
+
+test('a pattern with a quote or a bracket in it, and a parameter spread, hide no copy', () => {
+  const bare = (text) =>
+    `const bareOf = (${text}: string) => ${text}.replace(/[\`'(]/g, '').concat(${text}.trim());`;
+  const all = (rows) =>
+    `const allOf = (${rows}: Row[], one: Row) => orderedByName([...${rows}, one]);`;
+  const isQuoted = (text) =>
+    `const isQuoted = (${text}: string) => /^['"\`]/.test(${text}) || ${text}.endsWith('quoted');`;
+  const quoteOf = (text) =>
+    `function quoteOf(${text}: string) {\n  return /'/.exec(${text})?.index ?? ${text}.length;\n}`;
+  for (const [one, other] of [
+    [bare('value'), bare('input')],
+    [isQuoted('value'), isQuoted('input')],
+    [quoteOf('value'), quoteOf('input')],
+    [all('rows'), all('items')],
+  ]) {
+    // What stands below each is its own.
+    const files = { [MAIL]: `${one}\nconst LIMIT = 5;`, [SLACK]: `${other}\nconst PAGE = 'a';` };
+    assert.deepEqual(hits(files), [`${MAIL}:1`, `${SLACK}:1`]);
+  }
 });
 
 test('its comments, its layout and whether it is exported make no difference', () => {

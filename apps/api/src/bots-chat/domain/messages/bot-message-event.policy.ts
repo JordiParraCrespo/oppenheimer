@@ -20,6 +20,7 @@ import {
   PULL_REQUEST_WAKE_EVENTS,
   TASK_STATUSES,
 } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 
 /**
  * The event a chat's line holds, read back from its jsonb column whatever a
@@ -227,7 +228,7 @@ function taskEventOf(raw: Record<string, unknown>): BotMessageEvent | null {
   const { subscriptionId, projectId, taskId } = raw;
   if (!event || !scope || typeof subscriptionId !== 'string') return null;
   if (typeof projectId !== 'string' || typeof taskId !== 'string') return null;
-  const status = (value: unknown) => TASK_STATUSES.find((known) => known === value) ?? null;
+  const status = (value: unknown) => oneOf(TASK_STATUSES, value);
   return {
     kind: 'task',
     subscriptionId,

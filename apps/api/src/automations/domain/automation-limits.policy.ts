@@ -2,6 +2,7 @@ import {
   AUTOMATION_OVERLAP_POLICIES,
   type AutomationOverlapPolicy,
 } from '@oppenheimer/shared/automations';
+import { oneOf } from '@oppenheimer/shared/json';
 import { Duration } from '@oppenheimer/shared/time';
 
 /**
@@ -48,7 +49,7 @@ export function workspaceLimitsOf(record: StoredWorkspaceLimits | null): Workspa
     maxRunsPerAutomationHour: record.maxRunsPerAutomationHour,
     maxRunsPerWorkspaceHour: record.maxRunsPerWorkspaceHour,
     liveRunsPerHost: record.liveRunsPerHost,
-    overlap: AUTOMATION_OVERLAP_POLICIES.find((policy) => policy === record.overlap) ?? null,
+    overlap: oneOf(AUTOMATION_OVERLAP_POLICIES, record.overlap),
     staleTtlSeconds: record.staleTtlSeconds,
     missedGraceSeconds: record.missedGraceSeconds,
     maxRunSeconds: record.maxRunSeconds,

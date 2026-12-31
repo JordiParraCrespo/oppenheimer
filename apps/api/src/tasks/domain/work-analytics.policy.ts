@@ -1,5 +1,5 @@
 import { type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
-import { recordOf, textOf } from '@oppenheimer/shared/json';
+import { oneOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
 import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
@@ -121,7 +121,7 @@ export function summarize(hours: readonly number[]): DurationSummary {
 }
 
 function stageOf(value: TaskStatus | null): WorkStage | null {
-  return WORK_STAGES.find((stage) => stage === value) ?? null;
+  return oneOf(WORK_STAGES, value);
 }
 
 function dueOf(side: unknown): string | null {

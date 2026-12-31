@@ -19,7 +19,7 @@ const IS_FUNCTION =
 const OVERLOADS = /^(?:async )?function/;
 
 /** The first column of a line that goes on with what is above it: an indent, or its closing bracket. */
-const GOES_ON = /^[\s})\]]/;
+const GOES_ON = /^\n?[^\S\n]|^\n?[})\]]/;
 
 const IMPORT = /^import (?:type )?([^;]*?) from '([^']+)';/gm;
 const OF_SHARED = /^(?:packages|@oppenheimer)\/shared(?:\/|$)/;
@@ -49,7 +49,9 @@ function parametersOf(text) {
   return names;
 }
 
-const IN_CODE = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\w+|[\s\S]/y;
+/** A comment, a string, a pattern with its quotes and brackets, a word, or any other sign. */
+const IN_CODE =
+  /\/\*[\s\S]*?\*\/|\/\/.*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|(?<=(?:=>|[(,=:[!&|?{};])\s*|return )\/(?![/*])(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/|\w+|[\s\S]/y;
 /** What a template says up to its end or its next `${`. */
 const IN_TEMPLATE = /`|\$\{|(?:\\[\s\S]|(?!\$\{)[^`\\])+/y;
 
@@ -57,23 +59,30 @@ const IN_TEMPLATE = /`|\$\{|(?:\\[\s\S]|(?!\$\{)[^`\\])+/y;
 function isField(before, after, isInBraces) {
   if (/(?<!\.\.)\.$/.test(before)) return true;
   if (!isInBraces) return false;
-  return after.startsWith(':') || (/[{,]\s*$/.test(before) && /^\s*[,}]/.test(after));
+  return /^\??:/.test(after) || (/[{,]\s*$/.test(before) && /^\s*[,}]/.test(after));
 }
 
-/** `text` with each word that `names` has as it says, but for a field and what a string or a template says. */
-function renamed(text, names) {
+/** Each token of `text` from `from` on: where it ends, whether a template says it, and what is open after it. */
+function* tokensOf(text, from = 0) {
   const open = [];
-  let out = '';
-  for (let at = 0; at < text.length; ) {
+  for (let at = from; at < text.length; ) {
     const isTemplate = open.at(-1) === '`';
     const reads = isTemplate ? IN_TEMPLATE : IN_CODE;
     reads.lastIndex = at;
     const [token] = reads.exec(text);
     at += token.length;
-    const isWord = !isTemplate && names.has(token);
     if (isTemplate ? token === '`' : /^[)\]}]$/.test(token)) open.pop();
     else if (/^(?:\$\{|[([{`])$/.test(token)) open.push(token);
-    out += isWord && !isField(out, text.slice(at), open.at(-1) === '{') ? names.get(token) : token;
+    yield { token, end: at, isTemplate, open };
+  }
+}
+
+/** `text` with each word that `names` has as it says, but for a field and what a string or a template says. */
+function renamed(text, names) {
+  let out = '';
+  for (const { token, end, isTemplate, open } of tokensOf(text)) {
+    const isWord = !isTemplate && names.has(token);
+    out += isWord && !isField(out, text.slice(end), open.at(-1) === '{') ? names.get(token) : token;
   }
   return out;
 }
@@ -88,26 +97,24 @@ function shapeOf(declared, name) {
     .replace(/,(?=[)\]}])/g, '');
 }
 
-/** Whether a line leaves a template open, or closes the one it began in. */
-const opensTemplate = (line) => line.split('`').length % 2 === 0;
-
-/** Whether a line goes on with the declaration above it. A blank one does when the next is still indented. */
-const goesOnAt = (lines, at) =>
-  GOES_ON.test(lines[at]) || (lines[at] === '' && GOES_ON.test(lines[at + 1] ?? ''));
+/** Where the declaration that starts at `from` ends: at the first line that does not go on with it, outside a template. */
+function endOf(text, from) {
+  for (const { token, end, open } of tokensOf(text, from)) {
+    if (token === '\n' && !open.includes('`') && !GOES_ON.test(text.slice(end))) return end;
+  }
+  return text.length;
+}
 
 /** Each declaration at the top of a file: its name, its first line (from 1) and its text. */
 function declarationsOf(text) {
-  const lines = text.split('\n');
-  return lines.flatMap((line, start) => {
+  let start = 0;
+  return text.split('\n').flatMap((line, at) => {
+    const from = start;
+    start += line.length + 1;
     const name = line.match(DECLARES)?.[1];
-    if (!name) return [];
-    let end = start + 1;
-    let isInTemplate = opensTemplate(line);
-    while (end < lines.length && (isInTemplate || goesOnAt(lines, end))) {
-      if (opensTemplate(lines[end])) isInTemplate = !isInTemplate;
-      end += 1;
-    }
-    return [{ name, line: start + 1, text: lines.slice(start, end).join('\n').trimEnd() }];
+    return name
+      ? [{ name, line: at + 1, text: text.slice(from, endOf(text, from)).trimEnd() }]
+      : [];
   });
 }
 

@@ -175,3 +175,13 @@ describe('the scopes a stored row was written under', () => {
     expect(scopesOf(['tasks:read', 'retired:scope'])).toEqual(['tasks:read']);
   });
 });
+
+describe('the reach a stored approval was given', () => {
+  // What breaks this: a word this build does not know reaches the API's answer, outside its contract.
+  it('reads as none when this build does not know it', () => {
+    const reachOf = (reach: string) =>
+      new BotApprovalMapper().toDomain(stored(BotApprovalOrmEntity, { ...APPROVAL, reach })).reach;
+    expect(reachOf('subject')).toBe('subject');
+    expect(reachOf('everywhere')).toBeNull();
+  });
+});

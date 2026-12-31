@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BOT_SESSION_WAKE_STATES, knownScopes } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   subscriptionKindOf,
@@ -42,7 +43,7 @@ export class BotSubscriptionMapper {
   }
 
   toDomain(record: BotSubscriptionOrmEntity): BotSubscriptionEntity {
-    const lastState = BOT_SESSION_WAKE_STATES.find((known) => known === record.lastState) ?? null;
+    const lastState = oneOf(BOT_SESSION_WAKE_STATES, record.lastState);
     return BotSubscriptionEntity.create({
       id: record.id,
       createdAt: record.createdAt,
