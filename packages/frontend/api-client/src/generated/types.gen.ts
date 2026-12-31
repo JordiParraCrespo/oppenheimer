@@ -15555,6 +15555,10 @@ export type KeepBotHomeErrors = {
      * BOTS_001 — No such bot works on this host
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.PAYLOAD_TOO_LARGE — The bundle is over the size limit
+     */
+    413: ProblemDetailsDto;
 };
 
 export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];

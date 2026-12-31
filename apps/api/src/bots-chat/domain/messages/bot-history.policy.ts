@@ -1,4 +1,4 @@
-import type { BotMessageEvent, BotMessageRole } from '@oppenheimer/shared';
+import type { BotMessageEvent, BotMessageRole, BotWordRole } from '@oppenheimer/shared';
 import { peerMessageNote, peerReplyNote } from '../peers/bot-peer-message.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
@@ -38,7 +38,7 @@ const HISTORY_ACTIVITY_MAX = 2_000;
 
 /** One entry of the history a turn is sent, oldest first. */
 export interface HistoryEntry {
-  role: 'user' | 'assistant';
+  role: BotWordRole;
   text: string;
 }
 

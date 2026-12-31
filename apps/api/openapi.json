@@ -15328,6 +15328,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "GENERIC.PAYLOAD_TOO_LARGE — The bundle is over the size limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [

@@ -25,7 +25,6 @@
   "apps/api/src/bots-chat/database/bot-goal.orm-entity.ts": 1,
   "apps/api/src/bots-chat/database/bot-memory-dream.repository.port.ts": 1,
   "apps/api/src/bots-chat/database/bot-memory-dream.repository.ts": 1,
-  "apps/api/src/bots-chat/database/bot-message.orm-entity.ts": 1,
   "apps/api/src/bots-chat/database/bot-model-call.orm-entity.ts": 2,
   "apps/api/src/bots-chat/database/bot-permission-rule.orm-entity.ts": 1,
   "apps/api/src/bots-chat/database/bot-permission-rule.repository.port.ts": 1,

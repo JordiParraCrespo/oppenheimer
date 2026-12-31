@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_MESSAGE_ROLES, BOT_WORD_ROLES } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -8,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { sqlList } from '../../config/sql-list';
 
 /** One thing a bot's chat draws (`1791001800000-AddBotTurns`). */
 @Entity('bot_message')
@@ -16,11 +18,11 @@ import {
 @Index('IDX_bot_message_turn', ['organizationId', 'turnId', 'position'])
 // GIN over to_tsvector('simple', "content") for search_chat (`AddBotMessageSearch`).
 @Index('IDX_bot_message_search', { synchronize: false })
-@Check('CHK_bot_message_role', `"role" IN ('user', 'assistant', 'activity', 'event')`)
+@Check('CHK_bot_message_role', `"role" IN (${sqlList(BOT_MESSAGE_ROLES)})`)
 @Check('CHK_bot_message_event', `("role" = 'event') = ("event" IS NOT NULL)`)
 @Check('CHK_bot_message_position', `"position" >= 0`)
 @Check('CHK_bot_message_turn', `"turnId" IS NOT NULL OR "role" = 'event'`)
-@Check('CHK_bot_message_reaction', `"reaction" IS NULL OR "role" IN ('user', 'assistant')`)
+@Check('CHK_bot_message_reaction', `"reaction" IS NULL OR "role" IN (${sqlList(BOT_WORD_ROLES)})`)
 @Check('CHK_bot_message_bot_reaction', `"botReaction" IS NULL OR "role" = 'user'`)
 export class BotMessageOrmEntity {
   @PrimaryGeneratedColumn('uuid')

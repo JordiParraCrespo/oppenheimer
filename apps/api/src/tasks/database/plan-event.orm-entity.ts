@@ -5,6 +5,7 @@ import {
   type PlanEventKind,
 } from '@oppenheimer/shared';
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { sqlList } from '../../config/sql-list';
 
 /**
  * One change worth logging on Plan, of a task or a milestone, and who made it;
@@ -22,7 +23,7 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Index('IDX_plan_event_actor_user', ['actorUserId'], { where: '"actorUserId" IS NOT NULL' })
 @Check(
   'CHK_plan_event_kind',
-  `"kind" IN (${[...PLAN_TASK_EVENT_KINDS, ...PLAN_MILESTONE_EVENT_KINDS].map((kind) => `'${kind}'`).join(', ')})`,
+  `"kind" IN (${sqlList([...PLAN_TASK_EVENT_KINDS, ...PLAN_MILESTONE_EVENT_KINDS])})`,
 )
 @Check(
   'CHK_plan_event_kind_subject',

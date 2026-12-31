@@ -18,11 +18,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-
-/** A closed set as SQL, from the shared constants the schema reads too. */
-function sqlList(values: readonly string[]): string {
-  return values.map((value) => `'${value}'`).join(', ');
-}
+import { sqlList } from '../../config/sql-list';
 
 /**
  * What one failing check on a pull request's head came to
