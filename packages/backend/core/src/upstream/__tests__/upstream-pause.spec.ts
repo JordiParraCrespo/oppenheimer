@@ -78,6 +78,12 @@ describe('UpstreamPause', () => {
     expect(await pause.pause('b', inSeconds(86_400).toDate(), NOW)).toEqual(inSeconds(60).toDate());
   });
 
+  it('still pauses for a second when the reset is already past, as their clock and ours differ', async () => {
+    const pause = new UpstreamPause('google');
+
+    expect(await pause.pause('a', inSeconds(-5).toDate(), NOW)).toEqual(inSeconds(1).toDate());
+  });
+
   it('keeps working on what this process knows when the store is down', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const broken: UpstreamPauseStore = {
