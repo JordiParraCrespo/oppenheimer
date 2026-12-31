@@ -251,7 +251,11 @@ describe('bots (integration)', () => {
 
     await state.clearWordsWithin(manager, { organizationId, botId: grace.id });
     await state.clearWordsWithin(manager, { organizationId: randomUUID(), botId: ada.id });
-    await state.refreshWordsWithin(manager, { organizationId: randomUUID(), botId: ada.id });
+    await state.replaceWordsWithin(
+      manager,
+      { organizationId: randomUUID(), botId: ada.id },
+      { last: null, lastReplyAt: null },
+    );
     expect(await lines()).toEqual([
       ['Ada', 'Ship it'],
       ['Grace', null],

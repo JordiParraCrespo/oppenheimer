@@ -219,7 +219,7 @@ export function botChatStateRepositoryFake(
   const fake = fakeOf<BotChatStateRepositoryPort>('BotChatStateRepositoryPort');
   return fake.track({
     recordWordsWithin: vi.fn(answers.recordWordsWithin ?? fake.unexpected('recordWordsWithin')),
-    refreshWordsWithin: vi.fn(answers.refreshWordsWithin ?? fake.unexpected('refreshWordsWithin')),
+    replaceWordsWithin: vi.fn(answers.replaceWordsWithin ?? fake.unexpected('replaceWordsWithin')),
     clearWordsWithin: vi.fn(answers.clearWordsWithin ?? fake.unexpected('clearWordsWithin')),
     isCurationDue: vi.fn(answers.isCurationDue ?? fake.unexpected('isCurationDue')),
     claimCurationWithin: vi.fn(

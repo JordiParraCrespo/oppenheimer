@@ -120,19 +120,29 @@ export function isGoalTurn(
   );
 }
 
+/** The turn a goal tool is called from. */
+export interface GoalCaller {
+  id: string;
+  sourceKey: string | null;
+  /** When it began, or the newest of the person's messages it took, if later; null before either. */
+  heardAt: Date | null;
+}
+
 /**
  * Whether a turn's tool call may act on the goal the bot has now: one of its
- * turns, or a turn queued after it was set (the person asking in a message).
- * A turn of a goal this one replaced, still working when it was replaced, may
- * not: what it decides is about the goal it was run for.
+ * turns, or a turn that heard from the person, or began, once it was set: they
+ * may have asked in a message that waited its turn, or that a turn already
+ * working took. A turn that has heard nothing since may not, nor a
+ * continuation of a goal this one replaced: what it decides is about what the
+ * bot was doing before.
  */
 export function mayActOnGoal(
   goal: Pick<BotGoalEntity, 'id' | 'originTurnId' | 'createdAt'>,
-  turn: Pick<EndedTurn, 'id' | 'sourceKey'> & { createdAt: Date },
+  caller: GoalCaller,
 ): boolean {
-  if (isGoalTurn(goal, turn)) return true;
-  if (turn.sourceKey?.startsWith(GOAL_KEY_PREFIX)) return false;
-  return turn.createdAt.getTime() >= goal.createdAt.getTime();
+  if (isGoalTurn(goal, caller)) return true;
+  if (caller.sourceKey?.startsWith(GOAL_KEY_PREFIX)) return false;
+  return caller.heardAt !== null && caller.heardAt.getTime() >= goal.createdAt.getTime();
 }
 
 /**

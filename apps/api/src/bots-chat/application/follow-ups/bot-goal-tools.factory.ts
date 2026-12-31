@@ -6,13 +6,17 @@ import {
   BOT_GOAL_TOKEN_BUDGET_MIN,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { BOT_GOAL_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
+import { BOT_GOAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { goalPauseLine, isGoalTurn, mayActOnGoal } from '../../domain/follow-ups/bot-goal.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';
+import {
+  type BotToolArea,
+  type BotToolDefinition,
+  BotToolRefusal,
+  defineBotTool,
+} from '../tools/bot-tool.factory';
 import { BotGoalResolver } from './bot-goal.resolver';
 import { goalSetText } from './bot-goal-text.policy';
 
@@ -27,8 +31,8 @@ const END_GOAL_REASON_MAX = 1_000;
  * Neither tool asks: every continuation is a line in the chat, the guards pause
  * what goes wrong, an optional budget bounds the spend, and the owner stops it
  * from there. A continuation cannot set a goal, so a goal never renews itself.
- * A turn of a goal the person replaced acts on nothing: the goal the bot has
- * now is not the one it ran for (`mayActOnGoal`).
+ * A turn that has not heard from the person since the goal the bot has now was
+ * set neither ends nor replaces it (`mayActOnGoal`).
  */
 @Injectable()
 export class BotGoalToolsFactory implements BotToolArea {
@@ -37,7 +41,6 @@ export class BotGoalToolsFactory implements BotToolArea {
 
   constructor(
     @Inject(BOT_GOAL_REPOSITORY) private readonly goals: BotGoalRepositoryPort,
-    @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     private readonly goalsOf: BotGoalResolver,
     private readonly clock: Clock,
   ) {}
@@ -79,6 +82,9 @@ export class BotGoalToolsFactory implements BotToolArea {
           timeZone: context.timeZone,
         });
         const replaced = await this.goalsOf.set(goal);
+        if (replaced === 'newer') {
+          throw new BotToolRefusal(promptText('goals/tools.end-goal-goal-changed-meanwhile'));
+        }
         return goalSetText(goal, replaced);
       },
     });
@@ -100,11 +106,14 @@ export class BotGoalToolsFactory implements BotToolArea {
       run: async (input, context) => {
         const [goal, found] = await Promise.all([
           this.goals.findForBot(context.organizationId, context.botId),
-          this.turns.findForRun(context.turnId),
+          this.goals.findCaller(context.organizationId, context.turnId),
         ]);
-        const turn = found.isSome() ? found.unwrap() : null;
-        if (!goal || !turn || !mayActOnGoal(goal, turn)) return 'You have no goal to end.';
-        const ownTurn = isGoalTurn(goal, turn);
+        if (!goal || found.isNone()) return 'You have no goal to end.';
+        const caller = found.unwrap();
+        if (!mayActOnGoal(goal, caller)) {
+          return promptText('goals/tools.end-goal-goal-changed-meanwhile');
+        }
+        const ownTurn = isGoalTurn(goal, caller);
         if (input.outcome === 'blocked') {
           goal.pause('blocked', input.reason, this.clock.now().toDate());
           if (!(await this.goals.pause(goal, goalPauseLine(goal, 'paused')))) {

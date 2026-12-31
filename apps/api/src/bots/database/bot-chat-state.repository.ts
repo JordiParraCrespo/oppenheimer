@@ -4,6 +4,7 @@ import type {
   BotChatStateRepositoryPort,
   BotRef,
   BotWords,
+  BotWordsLeft,
 } from './bot-chat-state.repository.port';
 
 /** How much of a message the sidebar's line keeps. */
@@ -34,24 +35,16 @@ export class BotChatStateRepository implements BotChatStateRepositoryPort {
     );
   }
 
-  async refreshWordsWithin(
+  async replaceWordsWithin(
     manager: EntityManager,
     { organizationId, botId }: BotRef,
+    { last, lastReplyAt }: BotWordsLeft,
   ): Promise<void> {
     await manager.query(
-      `UPDATE bot SET ("lastMessageAt", "lastMessagePreview") = (
-         SELECT message."createdAt", ${previewOf('message.content')}
-           FROM bot_message message
-          WHERE message."organizationId" = $1 AND message."botId" = $2
-            AND message.role IN ('user', 'assistant') AND message.content <> ''
-          ORDER BY message."createdAt" DESC, message.position DESC
-          LIMIT 1),
-        "lastReplyAt" = (
-         SELECT max(message."createdAt") FROM bot_message message
-          WHERE message."organizationId" = $1 AND message."botId" = $2
-            AND message.role = 'assistant' AND message.content <> '')
+      `UPDATE bot SET "lastMessageAt" = $3::timestamptz, "lastMessagePreview" = ${previewOf('$4::text')},
+         "lastReplyAt" = $5::timestamptz
         WHERE "organizationId" = $1 AND id = $2`,
-      [organizationId, botId],
+      [organizationId, botId, last?.at ?? null, last?.content ?? null, lastReplyAt],
     );
   }
 

@@ -2,10 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotGoalEnding } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
-import { GOAL_KEY_PREFIX } from '../domain/follow-ups/bot-goal.policy';
+import {
+  GOAL_KEY_PREFIX,
+  type GoalCaller,
+  mayActOnGoal,
+} from '../domain/follow-ups/bot-goal.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import type { BotRateLimit } from '../domain/turns/bot-rate-limit.policy';
 import { BotGoalMapper } from './bot-goal.mapper';
@@ -38,8 +43,22 @@ export class BotGoalRepository
     return record ? this.mapper.toDomain(record) : null;
   }
 
-  set(goal: BotGoalEntity): Promise<BotGoalEntity | null> {
-    return this.dataSource.transaction((manager) => setGoalWithin(manager, this.mapper, goal));
+  findCaller(organizationId: string, turnId: string): Promise<Option<GoalCaller>> {
+    return findCallerWithin(this.dataSource.manager, organizationId, turnId);
+  }
+
+  set(goal: BotGoalEntity): Promise<BotGoalEntity | 'newer' | null> {
+    return this.dataSource.transaction(async (manager) => {
+      const previous = await lockGoalWithin(manager, goal);
+      if (previous) {
+        const caller = await findCallerWithin(manager, goal.organizationId, goal.originTurnId);
+        const mayReplace = caller.mapOr(false, (turn) =>
+          mayActOnGoal(this.mapper.toDomain(previous), turn),
+        );
+        if (!mayReplace) return 'newer';
+      }
+      return replaceGoalWithin(manager, this.mapper, goal, previous);
+    });
   }
 
   pause(goal: BotGoalEntity, line: BotMessageEntity): Promise<boolean> {
@@ -109,11 +128,43 @@ export class BotGoalRepository
   }
 }
 
+/** The turn, and the later of when it began and the newest message of the person's in it (a steer's is when it was taken). */
+async function findCallerWithin(
+  manager: EntityManager,
+  organizationId: string,
+  turnId: string,
+): Promise<Option<GoalCaller>> {
+  // PK_bot_turn; IDX_bot_message_turn.
+  const [caller]: GoalCaller[] = await manager.query(
+    `SELECT turn.id, turn."sourceKey",
+            greatest(turn."startedAt",
+                     (SELECT max(message."createdAt") FROM bot_message message
+                       WHERE message."organizationId" = $1 AND message."turnId" = $2
+                         AND message.role = 'user')) AS "heardAt"
+       FROM bot_turn turn
+      WHERE turn."organizationId" = $1 AND turn.id = $2`,
+    [organizationId, turnId],
+  );
+  return caller ? Some(caller) : None;
+}
+
+/** The bot's goal, its row locked until the transaction ends, so what replaces it is decided on the goal there is. */
+function lockGoalWithin(
+  manager: EntityManager,
+  { organizationId, botId }: Pick<BotGoalEntity, 'organizationId' | 'botId'>,
+): Promise<BotGoalOrmEntity | null> {
+  // UQ_bot_goal_bot.
+  return manager.findOne(BotGoalOrmEntity, {
+    where: { organizationId, botId },
+    lock: { mode: 'pessimistic_write' },
+  });
+}
+
 /**
- * Sets a bot's goal inside a transaction, in place of the one it has, and
- * answers the one it replaced. The old one goes first, under its row lock,
- * so UQ_bot_goal_bot holds and two sets at once leave the later one
- * standing. `BotTurnRepository.enqueueWithGoal` calls it in the transaction
+ * Sets the goal a person's `/goal` asks for inside a transaction, always in
+ * place of the one the bot has, and answers the one it replaced. The old one
+ * goes first, under its row lock, so UQ_bot_goal_bot holds and two sets at once
+ * leave the later one standing. `BotTurnRepository.enqueueWithGoal` calls it in the transaction
  * that queues the turn setting it, after the turn's row (the origin's key).
  */
 export async function setGoalWithin(
@@ -121,10 +172,15 @@ export async function setGoalWithin(
   mapper: BotGoalMapper,
   goal: BotGoalEntity,
 ): Promise<BotGoalEntity | null> {
-  const previous = await manager.findOne(BotGoalOrmEntity, {
-    where: { organizationId: goal.organizationId, botId: goal.botId },
-    lock: { mode: 'pessimistic_write' },
-  });
+  return replaceGoalWithin(manager, mapper, goal, await lockGoalWithin(manager, goal));
+}
+
+async function replaceGoalWithin(
+  manager: EntityManager,
+  mapper: BotGoalMapper,
+  goal: BotGoalEntity,
+  previous: BotGoalOrmEntity | null,
+): Promise<BotGoalEntity | null> {
   // The goal it replaces ends here, and the ledger says so: nothing else will.
   if (previous) await endGoalWithin(manager, previous, 'replaced');
   await manager.insert(BotGoalOrmEntity, mapper.toPersistence(goal));

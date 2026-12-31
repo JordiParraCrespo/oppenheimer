@@ -96,6 +96,7 @@ export function botGoalRepositoryFake(
   const fake = fakeOf<BotGoalRepositoryPort>('BotGoalRepositoryPort');
   return fake.track({
     findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    findCaller: vi.fn(answers.findCaller ?? fake.unexpected('findCaller')),
     set: vi.fn(answers.set ?? fake.unexpected('set')),
     end: vi.fn(answers.end ?? fake.unexpected('end')),
     pause: vi.fn(answers.pause ?? fake.unexpected('pause')),
