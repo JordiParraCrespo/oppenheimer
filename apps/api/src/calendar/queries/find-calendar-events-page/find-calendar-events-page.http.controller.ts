@@ -43,6 +43,11 @@ export class FindCalendarEventsPageHttpController {
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: CalendarEventPageResponseDto })
   @ApiProblemResponse({ status: 400, description: 'Range too wide', code: 'CALENDAR_003' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindCalendarEventsPageRequest,
