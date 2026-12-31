@@ -75,7 +75,9 @@ function build(
   const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> =
     {
       findAllOwn: vi.fn(async () => rows),
-      insert: vi.fn(async () => undefined),
+      insert: vi.fn(async (_connection, limit) =>
+        rows.length >= limit ? 'limit_reached' : 'inserted',
+      ),
       saveGrant: vi.fn(async () => undefined),
     };
   const provider: Pick<CalendarProviderPort, 'isConfigured' | 'exchange'> = {
@@ -232,5 +234,34 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       account: { subject: 'sub-2', email: 'two@example.com' },
     });
     await expect(again.connect()).resolves.toBe(five[2].id);
+  });
+
+  // What breaks this: the last place filled after the accounts were read, and the
+  // refusal of the write read as a connection.
+  it('refuses with CALENDAR_011 when the last place went meanwhile', async () => {
+    const { connections, connect } = build([held()]);
+    vi.mocked(connections.insert).mockResolvedValueOnce('limit_reached');
+
+    await expect(connect()).rejects.toMatchObject({ code: 'CALENDAR_011' });
+  });
+
+  // What breaks this: two accounts connected at once sharing a colour, or the same
+  // one connected twice answering the second with an error.
+  it('decides again on the accounts as they are when another connect landed meanwhile', async () => {
+    const rows: CalendarConnectionEntity[] = [];
+    const landing = (landed: CalendarConnectionEntity) => async () => {
+      rows.push(landed);
+      return 'taken' as const;
+    };
+    const { connections, connect } = build(rows);
+    vi.mocked(connections.insert).mockImplementationOnce(landing(held({ colorIndex: 0 })));
+
+    await connect();
+    expect(vi.mocked(connections.insert).mock.lastCall?.[0].colorIndex).toBe(1);
+
+    const same = held({ accountSubject: 'sub-work', colorIndex: 1 });
+    vi.mocked(connections.insert).mockImplementationOnce(landing(same));
+    await expect(connect()).resolves.toBe(same.id);
+    expect(connections.saveGrant).toHaveBeenCalledExactlyOnceWith(same);
   });
 });

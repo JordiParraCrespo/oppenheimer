@@ -18,6 +18,7 @@ import { CreateCalendarEventCommandHandler } from './commands/create-calendar-ev
 import { CreateCalendarEventHttpController } from './commands/create-calendar-event/create-calendar-event.http.controller';
 import { DeleteCalendarEventCommandHandler } from './commands/delete-calendar-event/delete-calendar-event.command-handler';
 import { DeleteCalendarEventHttpController } from './commands/delete-calendar-event/delete-calendar-event.http.controller';
+import { RecordGoogleCalendarFindingsCommandHandler } from './commands/record-google-calendar-findings/record-google-calendar-findings.command-handler';
 import { RemoveGoogleCalendarConnectionCommandHandler } from './commands/remove-google-calendar-connection/remove-google-calendar-connection.command-handler';
 import { RemoveGoogleCalendarConnectionHttpController } from './commands/remove-google-calendar-connection/remove-google-calendar-connection.http.controller';
 import { StartGoogleCalendarConnectionCommandHandler } from './commands/start-google-calendar-connection/start-google-calendar-connection.command-handler';
@@ -65,6 +66,7 @@ const commandHandlers: Provider[] = [
   StartGoogleCalendarConnectionCommandHandler,
   ConnectGoogleCalendarCommandHandler,
   RemoveGoogleCalendarConnectionCommandHandler,
+  RecordGoogleCalendarFindingsCommandHandler,
 ];
 const queryHandlers: Provider[] = [
   FindCalendarEventsQueryHandler,
