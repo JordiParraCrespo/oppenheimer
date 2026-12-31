@@ -268,7 +268,8 @@ function ChoiceRow({
         {shortcut}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-[1.35]">
+        {/* 20px lines in 4px of padding: the first one stands on the tile's 28 however many follow. */}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-[15px] leading-5">
           <span className="min-w-0 break-words">{label}</span>
           {note ? (
             <Badge variant="neutral" className="bg-info-surface font-medium text-info">

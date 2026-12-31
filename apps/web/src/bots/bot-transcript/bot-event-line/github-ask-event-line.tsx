@@ -34,7 +34,7 @@ export function GithubAskEventLine({ event }: { event: BotGithubAskEvent }) {
             href={event.url}
             target="_blank"
             rel="noreferrer"
-            className="underline-offset-2 hover:text-fg hover:underline"
+            className="text-inherit underline-offset-2 hover:text-fg hover:underline"
           >
             {line}
           </a>
