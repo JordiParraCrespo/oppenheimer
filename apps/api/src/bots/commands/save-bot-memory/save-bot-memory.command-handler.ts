@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import {
@@ -26,6 +27,7 @@ export class SaveBotMemoryCommandHandler
     private readonly lookup: BotLookupResolver,
     @Inject(BOT_MEMORY_FACT_REPOSITORY)
     private readonly memory: BotMemoryFactRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, botId, save }: SaveBotMemoryCommand): Promise<AggregateID> {
@@ -34,6 +36,7 @@ export class SaveBotMemoryCommandHandler
       organizationId: bot.organizationId,
       botId: bot.id,
       actor: userActor(scope.userId),
+      now: this.clock.now().toDate(),
     };
     const outcome = await this.memory.saveTogether(
       bot,

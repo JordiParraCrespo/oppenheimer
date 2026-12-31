@@ -659,7 +659,7 @@ describe('bots (integration)', () => {
     for (const each of ['one', 'two', 'three']) await memory.insert(fact(each), 10);
     const read = () => memory.findAll(scope(), bot.id);
     const [, two, one] = await read();
-    const by = { organizationId, botId: bot.id, actor: userActor(userId) };
+    const by = { organizationId, botId: bot.id, actor: userActor(userId), now: new Date() };
     const run = (lines: Partial<SaveBotMemoryDto>, max = 10) => {
       const save = { changed: [], added: [], removed: [], ...lines };
       return memory.saveTogether(bot, factsNamedBy(save), max, (kept) =>
@@ -721,7 +721,7 @@ describe('bots (integration)', () => {
     });
     await memory.insert(fact, 10);
     await memory.saveTogether(bot, [fact.id], 10, ([kept]) => {
-      kept.edit({ content: kept.content, tier: 'log' }, userActor(userId));
+      kept.edit({ content: kept.content, tier: 'log' }, userActor(userId), new Date());
       return { added: [], edited: [kept], removed: [] };
     });
     expect((await memory.findOneById(scope(), bot.id, fact.id)).unwrap()).toMatchObject({
@@ -797,7 +797,7 @@ describe('bots (integration)', () => {
       actor: { kind: 'bot' },
     });
     await memory.insert(theirs, 10);
-    theirs.edit({ content: 'Taken.' }, userActor(userId));
+    theirs.edit({ content: 'Taken.' }, userActor(userId), new Date());
     const handed: string[] = [];
     await memory.saveTogether(ana, [theirs.id], 10, (kept) => {
       handed.push(...kept.map((fact) => fact.id));

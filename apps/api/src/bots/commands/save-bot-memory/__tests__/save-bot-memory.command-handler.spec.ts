@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { BOT_MEMORY_FACTS_MAX, type SaveBotMemoryDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import {
@@ -27,6 +28,8 @@ const save: SaveBotMemoryDto = {
   removed: [],
 };
 
+const SAVED_AT = new Date('2026-12-30T10:00:00.000Z');
+
 function setup() {
   const bot = BotEntity.createNew({
     organizationId: scope.organizationId as string,
@@ -43,6 +46,7 @@ function setup() {
   const handler = new SaveBotMemoryCommandHandler(
     new BotLookupResolver(botRepositoryFake({ findOneById })),
     botMemoryFactRepositoryFake({ saveTogether }),
+    new FakeClock(Time.fromDate(SAVED_AT)),
   );
   return {
     bot,

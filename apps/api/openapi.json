@@ -504,6 +504,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -929,6 +939,16 @@
               }
             }
           },
+          "404": {
+            "description": "USER_001 — The account is already gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
             "content": {
@@ -1081,6 +1101,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_001 — The account no longer exists",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1675,6 +1705,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "GRANT_001 — The grant was removed before it could be read back",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1901,6 +1941,16 @@
               }
             }
           },
+          "404": {
+            "description": "TOKEN_001 — The account was deleted, and the token with it, before it could be read back",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "TOKEN_009 — Active token limit reached",
             "content": {
@@ -1982,6 +2032,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -2255,6 +2315,16 @@
           },
           "403": {
             "description": "ROLE_005 — The role grants more than the caller holds\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROLE_001 — The role was deleted before it could be read back",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3023,6 +3093,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrganizationPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -4350,6 +4430,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -4529,6 +4619,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvitationPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -5064,6 +5164,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -5351,7 +5461,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 — No active workspace",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6154,6 +6264,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -6834,6 +6954,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GithubTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -7590,6 +7720,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -7795,6 +7935,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PairingTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -10012,7 +10162,7 @@
             }
           },
           "400": {
-            "description": "ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10599,6 +10749,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FlagSegmentPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -11297,6 +11457,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -11918,6 +12088,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedSessionsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -13161,6 +13341,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -13981,7 +14171,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "description": "PROJECTS_001 — The session’s project was deleted\n\nHOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13991,7 +14181,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_005 — That session is closed",
+            "description": "SESSIONS_006 — The session’s project is archived\n\nSESSIONS_005 — That session is closed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14058,7 +14248,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "description": "PROJECTS_001 — The session’s project was deleted\n\nHOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14068,7 +14258,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_052 — Only a session whose start failed can be tried again\n\nSESSIONS_039 — That session runs at its vendor, not on a host\n\nSESSIONS_005 — That session is closed",
+            "description": "SESSIONS_006 — The session’s project is archived\n\nSESSIONS_052 — Only a session whose start failed can be tried again\n\nSESSIONS_039 — That session runs at its vendor, not on a host\n\nSESSIONS_005 — That session is closed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14145,7 +14335,7 @@
             }
           },
           "404": {
-            "description": "GITHUB_010 — That repository is not one this GitHub installation covers\n\nSESSIONS_001 — Session not found",
+            "description": "PROJECTS_001 — The session’s project was deleted\n\nGITHUB_010 — That repository is not one this GitHub installation covers\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14155,7 +14345,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_010 — A running session keeps the repositories it was created with\n\nSESSIONS_005 — That session is closed\n\nSESSIONS_004 — That repository is already checked out here",
+            "description": "SESSIONS_006 — The session’s project is archived\n\nSESSIONS_010 — A running session keeps the repositories it was created with\n\nSESSIONS_005 — That session is closed\n\nSESSIONS_004 — That repository is already checked out here",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14842,7 +15032,7 @@
             }
           },
           "404": {
-            "description": "SESSIONS_001 — Session not found",
+            "description": "PROJECTS_001 — Project not found\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14930,6 +15120,16 @@
           },
           "409": {
             "description": "SESSIONS_005 — That session is closed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15145,6 +15345,16 @@
           },
           "409": {
             "description": "SESSIONS_005 — That session is closed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16148,6 +16358,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -16411,7 +16631,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — Bot not found",
+            "description": "BOTS_008 — The fact was removed before it could be read back\n\nBOTS_001 — Bot not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16646,6 +16866,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -16847,6 +17077,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonFactPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -17158,7 +17398,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — Bot not found",
+            "description": "BOTS_038 — The skill was removed before it could be read back\n\nBOTS_001 — Bot not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17246,6 +17486,16 @@
           },
           "404": {
             "description": "HOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17342,6 +17592,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "503": {
             "description": "BOTS_056 — The host could not be read",
             "content": {
@@ -17419,6 +17679,16 @@
           },
           "404": {
             "description": "BOTS_055 — No such job\n\nHOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17738,6 +18008,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_003 — The group was removed before it could be read back",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19757,6 +20037,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "503": {
             "description": "SESSIONS_027 — The host is offline",
             "content": {
@@ -19865,6 +20155,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "503": {
             "description": "SESSIONS_027 — The host is offline",
             "content": {
@@ -19954,6 +20254,16 @@
           },
           "409": {
             "description": "SESSIONS_005 — That session is closed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20251,6 +20561,16 @@
           },
           "409": {
             "description": "SESSIONS_005 — That session is closed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20722,7 +21042,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found",
+            "description": "AUTOMATIONS_001 — The automation was deleted meanwhile\n\nHOSTS_001 — Host not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21478,7 +21798,7 @@
             }
           },
           "404": {
-            "description": "AUTOMATIONS_001 — Automation not found",
+            "description": "AUTOMATIONS_008 — The run was deleted meanwhile\n\nAUTOMATIONS_001 — Automation not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22093,6 +22413,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -22801,6 +23131,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -22906,7 +23246,7 @@
             }
           },
           "404": {
-            "description": "TASKS_002 — Milestone not found",
+            "description": "TASKS_001 — The task was deleted meanwhile\n\nTASKS_002 — Milestone not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23803,6 +24143,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -23899,6 +24249,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TASKS_002 — The milestone was deleted meanwhile",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25931,7 +26291,7 @@
             }
           },
           "404": {
-            "description": "BOTS_026 — Image not found\n\nBOTS_001 — Bot not found",
+            "description": "BOTS_014 — The turn was removed before it could be read back\n\nBOTS_026 — Image not found\n\nBOTS_001 — Bot not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26047,7 +26407,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — Bot not found",
+            "description": "BOTS_026 — The image was removed before it could be read back\n\nBOTS_001 — Bot not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26299,6 +26659,16 @@
           },
           "404": {
             "description": "BOTS_051 — Follow-up not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GENERIC.VERSION_CONFLICT — The follow-up kept changing; nothing was cancelled, so try again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26561,6 +26931,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BotFollowUpPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -27173,6 +27553,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -27333,6 +27723,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkspaceBotApprovalPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -28729,6 +29129,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -29087,6 +29497,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "CALENDAR_001 — The event was removed again meanwhile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -29163,7 +29583,7 @@
             }
           },
           "400": {
-            "description": "CALENDAR_003 — Range too wide",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor\n\nCALENDAR_003 — Range too wide",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29553,7 +29973,7 @@
             }
           },
           "409": {
-            "description": "CALENDAR_011 — Five accounts already connected",
+            "description": "CALENDAR_007 — The account was disconnected again meanwhile\n\nCALENDAR_011 — Five accounts already connected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29952,7 +30372,7 @@
             }
           },
           "409": {
-            "description": "MAIL_003 — Five accounts already connected",
+            "description": "MAIL_001 — The account was disconnected again meanwhile\n\nMAIL_003 — Five accounts already connected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30157,6 +30577,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScheduledMailPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -30619,7 +31049,7 @@
             }
           },
           "429": {
-            "description": "WHATSAPP_009 — The host’s send budget is spent",
+            "description": "WHATSAPP_009 / RATE_001 — The host’s send budget is spent, or too many codes were asked for",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32002,6 +32432,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -33136,6 +33576,16 @@
               }
             }
           },
+          "400": {
+            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -33570,7 +34020,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 — No active workspace",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor\n\nTENANT_001 — No active workspace",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33740,6 +34190,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "INBOX_004 — The mark was cleared again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33962,7 +34422,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 — No active workspace",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor\n\nTENANT_001 — No active workspace",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34080,6 +34540,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "INBOX_005 — The report is gone again",
             "content": {
               "application/problem+json": {
                 "schema": {

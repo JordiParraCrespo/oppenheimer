@@ -21,8 +21,6 @@
   "apps/api/src/bots/infrastructure/bot-home-bundles.port.ts": 1,
   "apps/api/src/cloud-agents/infrastructure/cursor-cloud-agents.port.ts": 1,
   "apps/api/src/cloud-agents/infrastructure/key-sealer.port.ts": 1,
-  "apps/api/src/feature-flags/application/flag-evaluator.port.ts": 1,
-  "apps/api/src/feature-flags/database/flag-change.repository.port.ts": 1,
   "apps/api/src/github/application/issues/issue-access.port.ts": 1,
   "apps/api/src/github/infrastructure/github-issues.port.ts": 1,
   "apps/api/src/hosts/application/claude-accounts/host-claude-accounts.port.ts": 1,

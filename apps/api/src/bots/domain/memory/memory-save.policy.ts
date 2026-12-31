@@ -25,7 +25,7 @@ export function factsNamedBy(save: SaveBotMemoryDto): string[] {
 export function memoryWritesOf(
   save: SaveBotMemoryDto,
   kept: readonly BotMemoryFactEntity[],
-  by: { organizationId: string; botId: string; actor: BotActor },
+  by: { organizationId: string; botId: string; actor: BotActor; now: Date },
 ): MemoryWrites | { conflicts: string[] } {
   const factOf = new Map(kept.map((fact) => [fact.id, fact]));
   const conflicts: string[] = [];
@@ -35,14 +35,24 @@ export function memoryWritesOf(
     const fact = factOf.get(id);
     if (fact && saysAlready(fact, { content, tier })) continue;
     if (!fact || !isAsRead(fact, seenAt)) conflicts.push(id);
-    else writes.edited.push(edited(fact, { content, tier }, by.actor));
+    else writes.edited.push(edited(fact, { content, tier }, by));
   }
   for (const { id, content, tier } of save.added) {
     const fact = factOf.get(id);
-    if (!fact) writes.added.push(BotMemoryFactEntity.createNew({ ...by, id, content, tier }));
+    if (!fact)
+      writes.added.push(
+        BotMemoryFactEntity.createNew({
+          organizationId: by.organizationId,
+          botId: by.botId,
+          actor: by.actor,
+          id,
+          content,
+          tier,
+        }),
+      );
     else if (saysAlready(fact, { content, tier })) continue;
     // Added by this same save before, whose answer the person never got, and not changed since.
-    else if (isAsAdded(fact)) writes.edited.push(edited(fact, { content, tier }, by.actor));
+    else if (isAsAdded(fact)) writes.edited.push(edited(fact, { content, tier }, by));
     else conflicts.push(id);
   }
   for (const { id, seenAt } of save.removed) {
@@ -67,7 +77,11 @@ function isAsAdded(fact: BotMemoryFactEntity): boolean {
   return fact.updatedAt.getTime() === fact.createdAt.getTime();
 }
 
-function edited(fact: BotMemoryFactEntity, line: MemoryLine, actor: BotActor): BotMemoryFactEntity {
-  fact.edit(line, actor);
+function edited(
+  fact: BotMemoryFactEntity,
+  line: MemoryLine,
+  { actor, now }: { actor: BotActor; now: Date },
+): BotMemoryFactEntity {
+  fact.edit(line, actor, now);
   return fact;
 }
