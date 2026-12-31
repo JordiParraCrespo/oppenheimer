@@ -137,16 +137,37 @@ describe('readDream', () => {
           tier: 'profile',
           scope: 'person',
           createdAt: new Date('2026-10-20T00:00:00Z'),
+          keeps: null,
         },
         {
           content: 'Deploys go through dev.',
           tier: 'log',
           scope: 'bot',
           createdAt: new Date('2026-11-01T09:00:00Z'),
+          keeps: null,
         },
       ],
       note: 'Merged two.',
     });
+  });
+
+  // What breaks this: a line the dream left alone taken for a new one, so it
+  // loses its place, or a changed one taken for the same.
+  it('names the fact a note is, when its words, part and memory are the same', () => {
+    const kept = fact('a', { content: 'Staging  is\ndevbox.', tier: 'log', scope: 'bot' });
+    const same = {
+      content: 'Staging is devbox.',
+      tier: 'log',
+      memory: 'yours',
+      from: ['n2', 'n1'],
+    };
+    const keeps = (note: object) =>
+      readDream(answer([note]), factRefs([kept, fact('b')]), 0, now)?.facts[0]?.keeps;
+    expect(keeps(same)).toBe('a');
+    expect(keeps({ ...same, content: 'Staging is a devbox.' })).toBeNull();
+    expect(keeps({ ...same, tier: 'profile' })).toBeNull();
+    expect(keeps({ ...same, memory: 'general' })).toBeNull();
+    expect(keeps({ ...same, from: [] })).toBeNull();
   });
 
   it('leaves out bad notes and exact repeats, and dates a new note now', () => {

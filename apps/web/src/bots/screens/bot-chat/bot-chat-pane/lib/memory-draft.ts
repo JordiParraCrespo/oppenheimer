@@ -251,7 +251,12 @@ export function draftAfterSave(
     draft,
     asSent.map(({ id }) => id),
   );
-  return rebasedDraft(left, before, saved, settled, typing);
+  // Their places are the facts' own now, but for a line moved again since.
+  const stored = new Set(
+    written.filter(({ id, tier }) => lineIn(draft, before, id)?.tier === tier).map(({ id }) => id),
+  );
+  const placed = left.placed.filter(({ id }) => !stored.has(id));
+  return rebasedDraft({ ...left, placed }, before, saved, settled, typing);
 }
 
 const readsAs = (line: MemoryLine | null, sent: MemoryLine) =>
@@ -352,7 +357,10 @@ function placesWithout(
     .map((place) => (place.after === id ? { ...place, after: above } : place));
 }
 
-/** The line in the other part, under `after`. What stood under it stands under the line that was above. */
+/**
+ * The line in the other part, under `after`; one back in the part its fact is in
+ * goes to its place there. What stood under it stands under the line above.
+ */
 export function movedLine(
   { facts, draft }: MemoryPage,
   id: string,
@@ -364,7 +372,9 @@ export function movedLine(
   const part = memoryRows(facts, draft)[line.tier];
   const above = part[part.findIndex((row) => row.id === id) - 1]?.id ?? null;
   const next = withLine(draft, facts, id, { ...line, tier });
-  return { ...next, placed: [...placesWithout(next.placed, id, above), { id, after }] };
+  const placed = placesWithout(next.placed, id, above);
+  if (factOf(facts, id)?.tier === tier) return { ...next, placed };
+  return { ...next, placed: [...placed, { id, after }] };
 }
 
 const LIST_SIGN = /^\s*(?:[-*•]|\d+[.)])\s+/;

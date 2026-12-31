@@ -745,7 +745,7 @@ export interface AddBotFactVariables {
 
 export const useAddBotFact = mutation<BotMemoryFactEntity, AddBotFactVariables>({
   run: (app, { id, content }) => app.bots.addFact(id, content),
-  update: (queryClient, added, { id }) => settleFacts(queryClient, id, (rows) => [...rows, added]),
+  update: (queryClient, added, { id }) => settleFacts(queryClient, id, (rows) => [added, ...rows]),
 });
 
 export interface UpdateBotFactVariables extends UpdateBotFactInput {

@@ -146,18 +146,20 @@ describe('memoryWritesOf', () => {
     expect(
       memoryWritesOf(
         save({
-          added: [{ id: added.id, content: 'Always squash merge.', tier: 'log', after: null }],
+          added: [{ id: added.id, content: 'Always squash merge.', tier: 'log', after: 'x' }],
         }),
         [added],
         by,
       ),
     ).toMatchObject({
+      places: [{ id: added.id, after: 'x' }],
       added: [],
       edited: [{ id: added.id, content: 'Always squash merge.', tier: 'log' }],
     });
   });
 
-  // What breaks this: a line stored on top whatever the person put it under, or one that was only reworded moved.
+  // What breaks this: a line stored on top whatever the person put it under, one
+  // that was only reworded moved, or a new place for the same words passed over.
   it('places the lines it writes where the person put them, and no other', () => {
     const [moved, reworded, known] = [kept('Moved.'), kept('Old words.'), kept('Known.')];
     const added = randomUUID();
@@ -174,8 +176,10 @@ describe('memoryWritesOf', () => {
       by,
     );
     expect(writes).toMatchObject({
+      edited: [{ id: moved.id }, { id: reworded.id }],
       places: [
         { id: moved.id, after: known.id },
+        { id: known.id, after: null },
         { id: added, after: moved.id },
       ],
     });

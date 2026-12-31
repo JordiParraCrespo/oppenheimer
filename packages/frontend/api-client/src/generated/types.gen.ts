@@ -16154,7 +16154,7 @@ export type FindBotMemoryPageData = {
          */
         cursor?: string;
         /**
-         * `newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it.
+         * `newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.
          */
         order?: 'newest' | 'placed';
     };

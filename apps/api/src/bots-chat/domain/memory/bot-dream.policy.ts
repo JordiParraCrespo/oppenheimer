@@ -46,6 +46,8 @@ export interface DreamedFact {
   scope: BotMemoryScope;
   /** The newest of the facts it was made from, so a dated `log` entry keeps its day; now for a new one. */
   createdAt: Date;
+  /** The fact this one is, in the same words, part and memory: it is left where it is. Null for one the dream wrote. */
+  keeps: string | null;
 }
 
 /** What a dream's answer says to write. */
@@ -236,6 +238,7 @@ export function readDream(
       tier: note.tier,
       scope: note.scope,
       createdAt: newest ?? now,
+      keeps: note.sources.find((fact) => isLeftAsItWas(fact, note))?.id ?? null,
     });
   }
   if (facts.length === 0) return null;
@@ -246,6 +249,13 @@ export function readDream(
       ? oneLine(parsed.summary).slice(0, BOT_DREAM_NOTE_MAX)
       : null;
   return { facts, note: summary };
+}
+
+/** Compared as the dream was shown it, on one line. */
+function isLeftAsItWas(fact: DreamFact, note: Omit<DreamedFact, 'createdAt' | 'keeps'>): boolean {
+  return (
+    oneLine(fact.content) === note.content && fact.tier === note.tier && fact.scope === note.scope
+  );
 }
 
 function readNote(

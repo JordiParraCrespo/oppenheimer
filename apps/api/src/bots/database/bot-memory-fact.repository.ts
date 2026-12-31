@@ -18,7 +18,7 @@ import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entit
 import { placedLinesOf } from '../domain/memory/memory-place.policy';
 import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
-import { BotMemoryFactOrmEntity } from './bot-memory-fact.orm-entity';
+import { BotMemoryFactOrmEntity, positionByDate } from './bot-memory-fact.orm-entity';
 import type { BotMemoryFactRepositoryPort } from './bot-memory-fact.repository.port';
 
 /**
@@ -42,6 +42,9 @@ const CALLERS_BOTS = `SELECT mine.id FROM bot mine
 
 /** A fact about the caller is theirs when one of their bots keeps it in the `person` scope. */
 const ABOUT_CALLER = `fact."scope" = 'person' AND fact."botId" IN (${CALLERS_BOTS})`;
+
+/** The room over a top line that is dated now or later, for one to go on top of it. */
+const ABOVE_TOP_SECONDS = 0.000001;
 
 const ID_CONSTRAINT = 'PK_bot_memory_fact';
 
@@ -274,11 +277,14 @@ export class BotMemoryFactRepository
       );
     }
     if (added.length > 0) {
+      // A microsecond apart, the first of them newest: read newest first, they
+      // keep the order they were written in.
       await manager.query(
         `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, now(), now()
-           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[])
-                AS line(id, content, source, tier, scope)`,
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at
+           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[]) WITH ORDINALITY
+                AS line(id, content, source, tier, scope, nth),
+                LATERAL (SELECT now() - line.nth * interval '1 microsecond' AS at) made`,
         [bot.organizationId, bot.id, ...columnsOf(added)],
       );
     }
@@ -287,8 +293,9 @@ export class BotMemoryFactRepository
 
   /**
    * The lines put where the person left them, each at a number between those
-   * of the two it stands between. On top is under this second, so what the bot
-   * learns next still comes first.
+   * of the two it stands between, as they were read: one of the two may be
+   * forgotten meanwhile, which takes no lock of the bot. On top is under this
+   * second, so what the bot learns next still comes first.
    */
   private async place(
     manager: EntityManager,
@@ -298,31 +305,31 @@ export class BotMemoryFactRepository
     const lines = await manager
       .getRepository(BotMemoryFactOrmEntity)
       .createQueryBuilder('fact')
-      .select('fact.id')
+      .select(['fact.id', 'fact.position'])
       .where('fact.organizationId = :organizationId', { organizationId: bot.organizationId })
       .andWhere(KEPT_BY_OR_SHARED_WITH, { botId: bot.id })
       .orderBy('fact.position', 'DESC')
       .addOrderBy('fact.id', 'DESC')
       .getMany();
     const placed = placedLinesOf(lines, places);
+    const positions = new Map(lines.map((line) => [line.id, line.position]));
+    const positionOf = (id: string | null) => (id && positions.get(id)) || null;
     await manager.query(
       `UPDATE bot_memory_fact fact
           SET position = edge.low + (edge.high - edge.low) * (line.count + 1 - line.nth) / (line.count + 1)
-         FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::int[])
-                AS line(id, above, below, nth, count)
-         LEFT JOIN bot_memory_fact above ON above.id = line.above
-         LEFT JOIN bot_memory_fact below ON below.id = line.below,
+         FROM unnest($3::uuid[], $4::numeric[], $5::numeric[], $6::int[], $7::int[])
+                AS line(id, above, below, nth, count),
               LATERAL (
-                SELECT coalesce(above.position, greatest(extract(epoch FROM now()), below.position + 0.000001)) AS top
+                SELECT coalesce(line.above, greatest(${positionByDate('now()')}, line.below + ${ABOVE_TOP_SECONDS})) AS high
               ) AS upper,
-              LATERAL (SELECT upper.top AS high, coalesce(below.position, upper.top - 1) AS low) AS edge
+              LATERAL (SELECT upper.high, coalesce(line.below, upper.high - 1) AS low) AS edge
         WHERE fact."organizationId" = $1 AND fact."botId" = $2 AND fact.id = line.id`,
       [
         bot.organizationId,
         bot.id,
         placed.map((line) => line.id),
-        placed.map((line) => line.above),
-        placed.map((line) => line.below),
+        placed.map((line) => positionOf(line.above)),
+        placed.map((line) => positionOf(line.below)),
         placed.map((line) => line.nth),
         placed.map((line) => line.count),
       ],

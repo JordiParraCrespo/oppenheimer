@@ -95,6 +95,34 @@ describe('the memory as a document', () => {
     ]);
   });
 
+  // What breaks this: a line shown where no save would leave it.
+  it('puts a line back in its place when it comes back to its part, and what stood under it stays', () => {
+    const line = { content: 'New', tier: 'profile' } as const;
+    const under = addedLine(over(NO_DRAFT), 'n', line, 'b');
+    const away = movedLine(over(under), 'b', 'log', null);
+    expect(texts(away)).toEqual([
+      ['One', 'New'],
+      ['Two', 'Three'],
+    ]);
+    expect(memorySave(away, facts).added[0]?.after).toBe('a');
+    const back = movedLine(over(away), 'b', 'profile', 'n');
+    expect(texts(back)[0]).toEqual(['One', 'New', 'Two']);
+    expect(memorySave(back, facts).changed).toEqual([]);
+  });
+
+  // What breaks this: a line put over what the bot learned since, though it was only typed on.
+  it('sends no place again once a save has stored it, but for a line moved since', () => {
+    const draft = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, null);
+    const sent = memorySave(draft, facts);
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const now = [fact('d', 'Learned'), ...saved, ...facts];
+    const typed = draftAfterSave(typedLine(over(draft), 'n', 'New and more'), facts, saved, sent);
+    expect(texts(typed, now)[0].slice(0, 2)).toEqual(['Learned', 'New and more']);
+    expect(memorySave(typed, now).changed[0]).not.toHaveProperty('after');
+    const moved = draftAfterSave(movedLine(over(draft), 'n', 'log', 'c'), facts, saved, sent);
+    expect(memorySave(moved, now).changed[0]).toMatchObject({ tier: 'log', after: 'c' });
+  });
+
   it('moves a line to the other part, and there only once', () => {
     const moved = movedLine(over(NO_DRAFT), 'a', 'log', null);
     expect(texts(moved)).toEqual([['Two'], ['One', 'Three']]);

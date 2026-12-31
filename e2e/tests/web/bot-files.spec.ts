@@ -94,10 +94,15 @@ test("a bot's memory is edited as a document", async ({ page }) => {
   await signInAs(page, owner.user);
   await page.goto(`/bots/${bot.id}`);
 
-  await page.getByRole('button', { name: 'Files' }).click();
-  await page.getByRole('button', { name: /^Memory/ }).click();
+  const open = async () => {
+    await page.getByRole('button', { name: 'Files' }).click();
+    await page.getByRole('button', { name: /^Memory/ }).click();
+  };
+  await open();
   const editor = page.getByRole('region', { name: 'MEMORY.md' });
   const lines = editor.getByRole('textbox');
+  const linesNow = () =>
+    lines.evaluateAll((all) => all.map((line) => (line as HTMLTextAreaElement).value));
   await expect(lines).toHaveCount(2);
   await lines.first().click();
   await page.keyboard.press('End');
@@ -125,11 +130,9 @@ test("a bot's memory is edited as a document", async ({ page }) => {
   await expect(editor.getByText('Saved · 4 facts')).toBeVisible();
   await owner.api.post(memoryUrl, { data: { content: 'Learned meanwhile.' } });
   await page.reload();
+  await open();
   await expect(lines).toHaveCount(5);
-  const shown = await lines.evaluateAll((all) =>
-    all.map((line) => (line as HTMLTextAreaElement).value),
-  );
-  expect(shown).toEqual([
+  expect(await linesNow()).toEqual([
     'Learned meanwhile.',
     'Likes small changes.',
     'Reviews in the morning.',
@@ -140,6 +143,7 @@ test("a bot's memory is edited as a document", async ({ page }) => {
     if (['Learned meanwhile.', 'Rests on Sundays.'].includes(content))
       await owner.api.delete(`${memoryUrl}/${id}`);
   await page.reload();
+  await open();
   await expect(lines).toHaveCount(3);
 
   // The same fact changes elsewhere before the save: nothing is written until the person says whose words stay.
@@ -168,6 +172,22 @@ test("a bot's memory is edited as a document", async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+s');
   await expect(editor.getByText('Saved · 3 facts')).toBeVisible();
   expect((await read()).find(({ id }) => id === shipping)?.tier).toBe('log');
+
+  // A line moved among others there is where it was put when the file is opened again.
+  await owner.api.post(memoryUrl, { data: { content: 'Deploys go through dev.', tier: 'log' } });
+  await page.reload();
+  await open();
+  await expect(lines).toHaveCount(4);
+  await expect(lines.last()).toHaveValue('Ships on Wednesdays.');
+  await lines.first().click();
+  await editor.getByRole('button', { name: 'Noted along the way' }).click();
+  const placed = await linesNow();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(editor.getByText('Saved · 4 facts')).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(lines).toHaveCount(4);
+  expect(await linesNow()).toEqual(placed);
 
   const menu = editor.getByRole('button', { name: 'More about this file' });
   await menu.click();

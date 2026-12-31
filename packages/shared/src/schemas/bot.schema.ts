@@ -726,7 +726,8 @@ const memoryLinesMax = <Line extends z.ZodType>(line: Line) =>
  * touched, saved together or not at all. A changed or removed fact names the
  * `updatedAt` it was read at (`seenAt`); an added one brings its own new id,
  * so a save sent twice adds it once. `after` is the line that one stands
- * under, null for the top; without it a changed line stays where it is.
+ * under, null for the top; without it a changed line stays where it is, and an
+ * added one goes on top.
  */
 export const saveBotMemorySchema = z
   .object({

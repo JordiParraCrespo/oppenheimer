@@ -53,7 +53,7 @@ export class FindBotMemoryPageHttpController {
     required: false,
     enum: BOT_MEMORY_ORDERS,
     description:
-      '`newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it.',
+      '`newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.',
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: BotMemoryFactPageResponseDto })

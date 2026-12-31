@@ -37,6 +37,7 @@ import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository'
 import { BotSkillMapper } from '../database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { AddMemoryFactPosition1798727065319 } from '../database/migrations/1798727065319-AddMemoryFactPosition';
 import { ModelProviderCredentialMapper } from '../database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
@@ -660,12 +661,55 @@ describe('bots (integration)', () => {
       'three',
       'last',
     ]);
+    // Read by date, as the bot and older clients do, no line moved.
+    const byDate = (await memory.findAll(scope(), bot.id)).map((fact) => fact.content);
+    expect(byDate).toEqual([
+      'four',
+      'top',
+      'under shared',
+      'under that',
+      'last',
+      'three',
+      'shared',
+      'one',
+    ]);
     for (let nth = 0; nth < 60; nth += 1) await put({ added: [line(`n${nth}`, one)] });
     const crowded = await order(7);
     expect(crowded.slice(6, 66)).toEqual(Array.from({ length: 60 }, (_, nth) => `n${59 - nth}`));
-    // Read by date, as the bot and older clients do, nothing moves.
-    const { items } = await memory.findPageForBot(scope(), bot.id, 'newest', { limit: 1 });
-    expect(items[0].createdAt >= seenAt).toBe(true);
+    // Over a line that is dated ahead, as one is when a clock was set back.
+    await dataSource.query('UPDATE bot_memory_fact SET position = position + 100 WHERE id = $1', [
+      three,
+    ]);
+    await put({ added: [line('over it', null)] });
+    expect((await order()).slice(0, 2)).toEqual(['over it', 'three']);
+  });
+
+  // What breaks this: every memory shuffled on the day the column comes, or two facts of one instant with no room between them.
+  it('gives the facts that were there the place their dates gave them', async () => {
+    const bot = await create('Ana');
+    await dataSource.query(
+      `INSERT INTO bot_memory_fact ("organizationId", "botId", content, "createdAt")
+       SELECT $1, $2, 'fact ' || g, timestamptz '2026-01-01' - make_interval(days => g / 2)
+         FROM generate_series(1, 6) g`,
+      [organizationId, bot.id],
+    );
+    const runner = dataSource.createQueryRunner();
+    onTestFinished(async () => {
+      await runner.rollbackTransaction();
+      await runner.release();
+    });
+    await runner.startTransaction();
+    const migration = new AddMemoryFactPosition1798727065319();
+    await migration.down(runner);
+    await migration.up(runner);
+    const read = async (order: string): Promise<{ id: string; position: string }[]> =>
+      runner.query(
+        `SELECT id, position FROM bot_memory_fact WHERE "botId" = $1 ORDER BY ${order}`,
+        [bot.id],
+      );
+    const placed = await read('position DESC');
+    expect(placed).toEqual(await read('"createdAt" DESC, id DESC'));
+    expect(new Set(placed.map(({ position }) => position)).size).toBe(6);
   });
 
   // What breaks this: a save of the memory's document that lands in part, that

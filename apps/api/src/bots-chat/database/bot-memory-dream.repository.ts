@@ -4,6 +4,7 @@ import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
+import { positionByDate } from '../../bots/database/bot-memory-fact.orm-entity';
 import type { DreamState, StoredDream } from '../domain/memory/bot-dream.policy';
 import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
 import type { BotMemoryDreamOrmEntity } from './bot-memory-dream.orm-entity';
@@ -25,8 +26,8 @@ const CURATION_DUE = `("skillsCuratedAt" IS NULL
 /** How long a Tidy now reads as under way without its job settling it: a lost job does not hold the row. */
 const PENDING_FOR = '10 minutes';
 
-/** Where a fact of that date stands in the document until a person moves it. */
-const placeByDate = (date: string) => `extract(epoch FROM ${date})`;
+/** Between the places of facts of one instant, or no line could go between them; 500 of them stay within a microsecond. */
+const SAME_INSTANT_GAP_SECONDS = 0.000000001;
 
 const DREAM_COLUMNS = `id, "organizationId", "botId", "factsBefore", "factsAfter", note, "createdAt", "undoneAt"`;
 
@@ -102,7 +103,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       if (!sameFacts(own, dream.read)) return 'changed' as const;
       if (current.length - own.length + dream.facts.length > max) return 'changed' as const;
       const readIds = dream.read.map((fact) => fact.id);
-      const outputIds = dream.facts.map(() => randomUUID());
+      const outputIds = dream.facts.map((fact) => fact.keeps ?? randomUUID());
       await this.recordDream(manager, dream, readIds, outputIds);
       await this.swapFacts(manager, dream, readIds, outputIds);
       return 'applied' as const;
@@ -292,9 +293,10 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   }
 
   /**
-   * These ids out, these rows in: the facts the dream read for the ones it
-   * wrote. A line it left as it was keeps its place, read from the snapshot;
-   * any other stands by its date, those of one instant apart.
+   * The facts the dream read out, but those it left as they were, and the ones
+   * it wrote in. One it left stays the same row, in its place, for a line the
+   * person is typing under it; only its date may be that of a repeat merged
+   * into it. Any other stands by its date.
    */
   private async swapFacts(
     manager: EntityManager,
@@ -304,22 +306,16 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   ): Promise<void> {
     await manager.query(
       `DELETE FROM bot_memory_fact
-        WHERE "organizationId" = $1 AND "botId" = $2 AND id = ANY($3::uuid[])`,
-      [dream.organizationId, dream.botId, readIds],
+        WHERE "organizationId" = $1 AND "botId" = $2 AND id = ANY($3::uuid[]) AND id <> ALL($4::uuid[])`,
+      [dream.organizationId, dream.botId, readIds, outputIds],
     );
     await manager.query(
-      `WITH placed AS (
-         SELECT e->>'content' AS content, e->>'tier' AS tier, max((e->>'position')::numeric) AS position
-           FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) e
-          WHERE d."organizationId" = $1 AND d."botId" = $2
-          GROUP BY 1, 2
-       )
-       INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
+      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
        SELECT n.id, $1, $2, n.content, 'bot', n.tier, n.scope, n."createdAt", now(),
-              coalesce(placed.position, ${placeByDate('n."createdAt"')} - n.nth * 0.000000001)
+              ${positionByDate('n."createdAt"')} - n.nth * ${SAME_INSTANT_GAP_SECONDS.toFixed(9)}
          FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::timestamptz[])
            WITH ORDINALITY AS n(id, content, tier, scope, "createdAt", nth)
-         LEFT JOIN placed ON placed.content = n.content AND placed.tier = n.tier`,
+       ON CONFLICT (id) DO UPDATE SET "createdAt" = EXCLUDED."createdAt"`,
       [
         dream.organizationId,
         dream.botId,
@@ -357,8 +353,9 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
        SELECT (e->>'id')::uuid, $1, $2, e->>'content', e->>'source', e->>'tier', e->>'scope',
               (e->>'createdAt')::timestamptz, (e->>'updatedAt')::timestamptz,
               -- A dream from before facts had a place has none in its snapshot.
-              coalesce((e->>'position')::numeric, ${placeByDate(`(e->>'createdAt')::timestamptz`)})
-         FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) e
+              coalesce((e->>'position')::numeric,
+                       ${positionByDate(`(e->>'createdAt')::timestamptz`)} + nth * ${SAME_INSTANT_GAP_SECONDS.toFixed(9)})
+         FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) WITH ORDINALITY AS snapshot(e, nth)
         WHERE d."organizationId" = $1 AND d."botId" = $2
        ON CONFLICT (id) DO NOTHING`,
       [organizationId, botId],
