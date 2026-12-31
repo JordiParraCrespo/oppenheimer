@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { getIp } from 'better-auth/api';
 import express from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
+import { trustProxyHops } from '../../config/trust-proxy';
 import {
   AUTH_CLIENT_IP_HEADER,
   authIpAddressOptions,
@@ -12,7 +13,7 @@ import {
  * Better Auth's rate limit buckets `/api/auth/*` by the address `getIp` reads.
  * Before this, it read `X-Forwarded-For` as the client sent it, so a new header
  * per request was a new bucket and unlimited password guesses. These run the
- * real path: Express with `trust proxy` set as `main.ts` sets it, the
+ * real path: Express with `trust proxy` set by what `main.ts` sets it with, the
  * middleware `AppModule` wraps the Better Auth handler in, and Better Auth's
  * own `getIp` over the headers its handler would see.
  */
@@ -25,8 +26,7 @@ describe('the address Better Auth rate-limits on', () => {
   /** An app trusting `hops` proxies, answering the address Better Auth would key on. */
   async function appTrusting(hops: number): Promise<string> {
     const app = express();
-    // Exactly what `main.ts` does with `TRUST_PROXY`.
-    if (hops > 0) app.set('trust proxy', hops);
+    trustProxyHops(app, hops);
     app.use((req, res) =>
       withAuthClientIp()(req, res, () => {
         const headers = new Headers();

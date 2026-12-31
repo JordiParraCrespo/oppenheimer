@@ -52,7 +52,7 @@ export class FindAccessGrantsHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Items per page (default: 20, max: 100)',
+    description: `Items per page (default: ${PAGINATION.DEFAULT_LIMIT}, max: ${PAGINATION.MAX_LIMIT})`,
   })
   @ApiResponse({ status: 200, type: PaginatedAccessGrantsResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })

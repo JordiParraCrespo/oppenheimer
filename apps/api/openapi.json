@@ -19486,7 +19486,7 @@
     },
     "/api/v1/cloud-agents/providers/{provider}/repositories": {
       "get": {
-        "description": "Asked of the vendor on the caller’s key and kept for ten minutes: Cursor allows one listing a minute. GitHub repositories only.",
+        "description": "Asked of the vendor on the caller’s key and kept for 10 minutes: Cursor allows one listing a minute. GitHub repositories only.",
         "operationId": "findCloudAgentRepositories",
         "parameters": [
           {
@@ -19609,7 +19609,7 @@
     },
     "/api/v1/cloud-agents/providers/{provider}/repositories/page": {
       "get": {
-        "description": "By URL. Asked of the vendor on the caller’s key and kept whole for ten minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.",
+        "description": "By URL. Asked of the vendor on the caller’s key and kept whole for 10 minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.",
         "operationId": "findCloudAgentRepositoriesPage",
         "parameters": [
           {
@@ -22943,7 +22943,7 @@
     },
     "/api/v1/routine-webhooks/{token}": {
       "post": {
-        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within five minutes of now.",
+        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within 5 minutes of now.",
         "operationId": "receiveRoutineWebhook",
         "parameters": [
           {
@@ -56522,7 +56522,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the link stops working: ten minutes after it was made."
+            "description": "When the link stops working: 10 minutes after it was made."
           }
         },
         "required": [
@@ -56704,7 +56704,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the code stops working: ten minutes after it was made."
+            "description": "When the code stops working: 10 minutes after it was made."
           }
         },
         "required": [

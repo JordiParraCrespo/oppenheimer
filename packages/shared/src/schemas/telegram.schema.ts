@@ -31,6 +31,9 @@ export const TELEGRAM_ACCOUNT_STATUSES = [
 ] as const;
 export type TelegramAccountStatus = (typeof TELEGRAM_ACCOUNT_STATUSES)[number];
 
+/** How long a `start` link records the owner, in minutes. */
+export const TELEGRAM_OWNER_LINK_TTL_MINUTES = 10;
+
 /** What a chat is: one person, or a group (a supergroup is one too). */
 export const TELEGRAM_CHAT_KINDS = ['direct', 'group'] as const;
 export type TelegramChatKind = (typeof TELEGRAM_CHAT_KINDS)[number];

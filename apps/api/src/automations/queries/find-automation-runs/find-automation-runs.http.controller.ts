@@ -3,7 +3,12 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { PAGINATION, RUN_RANGE_MAX_DAYS, RUNS_LIMIT_MAX } from '@oppenheimer/shared';
+import {
+  PAGINATION,
+  RUN_RANGE_MAX_DAYS,
+  RUN_WINDOW_DEFAULT,
+  RUNS_LIMIT_MAX,
+} from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -51,7 +56,12 @@ export class FindAutomationRunsHttpController {
     type: String,
     description: `Comma-separated, any of ${AUTOMATION_RUN_STATUSES.join(', ')}. Default: every status but skipped and expired`,
   })
-  @ApiQuery({ name: 'window', required: false, enum: RUN_WINDOWS, description: 'Default `30d`' })
+  @ApiQuery({
+    name: 'window',
+    required: false,
+    enum: RUN_WINDOWS,
+    description: `Default \`${RUN_WINDOW_DEFAULT}\``,
+  })
   @ApiQuery({
     name: 'from',
     required: false,

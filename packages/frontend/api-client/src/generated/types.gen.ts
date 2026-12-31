@@ -8046,7 +8046,7 @@ export type TelegramOwnerLinkResponseDto = {
      */
     url: string;
     /**
-     * When the link stops working: ten minutes after it was made.
+     * When the link stops working: 10 minutes after it was made.
      */
     expiresAt: string;
 };
@@ -8129,7 +8129,7 @@ export type SlackOwnerLinkResponseDto = {
      */
     url: string;
     /**
-     * When the code stops working: ten minutes after it was made.
+     * When the code stops working: 10 minutes after it was made.
      */
     expiresAt: string;
 };

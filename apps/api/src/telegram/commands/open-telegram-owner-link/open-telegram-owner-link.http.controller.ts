@@ -11,12 +11,12 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { TELEGRAM_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { TELEGRAM_OWNER_LINK_TTL_MINUTES } from '../../domain/telegram-account.entity';
 import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import { TelegramOwnerLinkResponseDto } from '../../dtos/telegram-owner-link.response.dto';
 import {

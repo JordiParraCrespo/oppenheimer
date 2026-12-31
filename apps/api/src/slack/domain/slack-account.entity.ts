@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { SlackAccountStatus } from '@oppenheimer/shared';
+import { SLACK_OWNER_LINK_TTL_MINUTES, type SlackAccountStatus } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
 import { SlackOwnerWroteDomainEvent } from './events/slack-owner-wrote.domain-event';
@@ -56,7 +56,6 @@ export const SLACK_BOT_NAME_MAX = 200;
 export const SLACK_STATUS_REASON_MAX = 200;
 
 /** How long a `link` code records the owner. */
-export const SLACK_OWNER_LINK_TTL_MINUTES = 10;
 export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(
   SLACK_OWNER_LINK_TTL_MINUTES,
 ).toMilliseconds();

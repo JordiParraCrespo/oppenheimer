@@ -11,12 +11,12 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { SLACK_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { SLACK_OWNER_LINK_TTL_MINUTES } from '../../domain/slack-account.entity';
 import { SlackAccountResponseMapper } from '../../dtos/slack-account-response.mapper';
 import { SlackOwnerLinkResponseDto } from '../../dtos/slack-owner-link.response.dto';
 import {

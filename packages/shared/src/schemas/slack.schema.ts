@@ -20,6 +20,9 @@ export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 export const SLACK_ACCOUNT_STATUSES = ['connected', 'revoked'] as const;
 export type SlackAccountStatus = (typeof SLACK_ACCOUNT_STATUSES)[number];
 
+/** How long a `link` code records the owner, in minutes. */
+export const SLACK_OWNER_LINK_TTL_MINUTES = 10;
+
 /** `GET /slack/accounts/page`: your bots' apps, or only `botId`'s. */
 export const listSlackAccountsPageQuerySchema = listPageSchema.extend({
   botId: uuidSchema.optional(),

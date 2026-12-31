@@ -9,6 +9,7 @@ import {
   GITHUB_EVENT_TYPES,
   GMAIL_EVENT_TYPES,
   RUN_WINDOWS,
+  type RunWindow,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MAX_DAY_OF_MONTH,
   SLACK_EVENT_TYPES,
@@ -408,6 +409,12 @@ export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
 
+/** The days the history chart reads when a reader names none. */
+export const RUN_HISTORY_DEFAULT_DAYS = 30;
+
+/** The window the runs list reads when a reader names none. */
+export const RUN_WINDOW_DEFAULT = '30d' satisfies RunWindow;
+
 /** The most runs one page of the Runs tab holds. */
 export const RUNS_LIMIT_MAX = 100;
 
@@ -461,7 +468,7 @@ export const listAutomationRunsQuerySchema = z
     automationId: uuidSchema.optional(),
     projectId: uuidSchema.optional(),
     status: statusListSchema.optional(),
-    window: z.enum(RUN_WINDOWS).default('30d'),
+    window: z.enum(RUN_WINDOWS).default(RUN_WINDOW_DEFAULT),
     /**
      * Calendar days in `timeZone`, both included: the console's period picker.
      * Given together, they win over `window`.
@@ -485,7 +492,12 @@ export const runHistoryQuerySchema = z
   .object({
     automationId: uuidSchema.optional(),
     projectId: uuidSchema.optional(),
-    days: z.coerce.number<number>().int().min(1).max(90).default(30),
+    days: z.coerce
+      .number<number>()
+      .int()
+      .min(1)
+      .max(RUN_RANGE_MAX_DAYS)
+      .default(RUN_HISTORY_DEFAULT_DAYS),
     /**
      * Calendar days in `timezone`, both included: the period the runs list
      * picked. Given together, they win over `days`.
