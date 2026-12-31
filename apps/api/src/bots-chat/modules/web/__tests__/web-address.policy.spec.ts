@@ -48,6 +48,7 @@ describe('refuseUrl', () => {
     ['file:///etc/hostname', 'Only http and https'],
     ['ftp://example.com/', 'Only http and https'],
     ['https://user:secret@example.com/', 'user name or password'],
+    ['https://:secret@example.com/', 'user name or password'],
     ['http://localhost:3001/api', 'not on the public internet'],
     ['http://api.localhost/', 'not on the public internet'],
     ['http://metadata.google.internal/', 'not on the public internet'],

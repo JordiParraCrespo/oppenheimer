@@ -28,8 +28,10 @@ vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
     t: (key: string, values: Record<string, string | undefined> = {}) => {
-      const { summary, name, objective, prompt, reason } = values;
-      return [key, summary ?? name ?? objective ?? prompt, reason].filter(Boolean).join('|');
+      const { summary, name, objective, prompt, until, reason } = values;
+      return [key, summary ?? name ?? objective ?? prompt ?? until, reason]
+        .filter(Boolean)
+        .join('|');
     },
     i18n: { resolvedLanguage: 'en' },
   }),
@@ -91,6 +93,31 @@ describe('BotEventLine', () => {
     );
     expect(screen.getByText('bots.chat.event.finishedFailed|Run pnpm test')).toBeTruthy();
     expect(screen.getByText('bots.chat.cause.exitCode')).toBeTruthy();
+  });
+
+  // What breaks this: a limit that lifts at an instant in UTC, or at no time at all.
+  it('says until when a limit stopped an approved call, on the reader’s clock', () => {
+    const until = '2026-12-31T14:05:00.000Z';
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'e2',
+          role: 'event',
+          event: {
+            kind: 'approval',
+            outcome: 'failed',
+            tool: 'mail_send',
+            summary: 'Send it',
+            sessionId: null,
+            stage: 'finished',
+            reason: 'Gmail is limiting requests',
+            cause: { code: 'rateLimited', values: { system: 'Gmail', until } },
+          },
+        })}
+      />,
+    );
+    const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(until));
+    expect(screen.getByText(`bots.chat.cause.rateLimited|${time}`)).toBeTruthy();
   });
 
   it('draws answered questions with each answer under the line, and a dismissal as dismissed', () => {
