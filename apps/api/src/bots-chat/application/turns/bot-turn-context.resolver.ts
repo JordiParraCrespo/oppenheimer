@@ -153,7 +153,11 @@ export class BotTurnContextResolver {
     credentialRead.catch(() => undefined);
     const bot = await this.access.bot(turn.organizationId, turn.botId);
     const credential = await credentialRead;
-    const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
+    const [owner, summarized] = await Promise.all([
+      this.owners.resolve(turn.organizationId, bot.createdByUserId),
+      // The summary covers the console chat; a channel's conversation is read without one.
+      turn.inConsole ? this.summaries.findForBot(turn.organizationId, bot.id) : null,
+    ]);
     const reach = turnReach(turn);
     // In its home the bot has Claude Code's own tools and ours, through the
     // runner (`runner mcp`), less those whose work the home keeps as files; a
@@ -162,10 +166,6 @@ export class BotTurnContextResolver {
     const place =
       owner === null ? 'api' : turnPlace(bot.runtime, turn.provider, reach, images.length);
     const onHost = place === 'home';
-    // The summary covers the console chat; a channel's conversation is read without one.
-    const summarized = turn.inConsole
-      ? await this.summaries.findForBot(turn.organizationId, bot.id)
-      : null;
     const summary = summarized?.isSome() ? summarized.unwrap() : null;
     const [documents, facts, skills, earlier, hosts, reported, permissions, about, timeZone] =
       await Promise.all([
