@@ -8,6 +8,7 @@ import type { Job, Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
 import type { RetentionConfig } from '../../config/retention.config';
 import { ProcessInboundDeliveryCommand } from '../commands/process-inbound-delivery/process-inbound-delivery.command';
+import { RestageUnprocessedDeliveriesCommand } from '../commands/restage-unprocessed-deliveries/restage-unprocessed-deliveries.command';
 import { PROCESS_DELIVERY_JOB } from '../database/inbound-event.repository';
 import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
 // A domain constant, not a `retention` knob: `isBeyondReplayWindow` counts from it.
@@ -18,11 +19,6 @@ const PURGE_JOB = 'purge';
 const SWEEP_JOB = 'sweep';
 const SCHEDULER_ID = 'inbound-events-retention-daily';
 const SWEEP_SCHEDULER_ID = 'inbound-events-sweep';
-/** A delivery unprocessed this long has outlived its job's retries. */
-const STALE_AFTER = Duration.minutes(15);
-/** Past this it is not going to process; it is marked failed for a replay. */
-const ABANDON_AFTER = Duration.days(1);
-const SWEEP_BATCH = 500;
 
 /**
  * The hub's worker: processes stored deliveries (staged on the outbox by the
@@ -68,11 +64,8 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
     }
     if (job.name === PURGE_JOB) return this.purge();
     if (job.name === SWEEP_JOB) {
-      const now = Time.now();
-      return this.store.restageUnprocessed(
-        now.subtract(STALE_AFTER).toDate(),
-        now.subtract(ABANDON_AFTER).toDate(),
-        SWEEP_BATCH,
+      return this.commandBus.execute(
+        new RestageUnprocessedDeliveriesCommand({ now: Time.now().toDate() }),
       );
     }
     this.logger.warn({ message: 'Unknown inbound-events job', name: job.name });
