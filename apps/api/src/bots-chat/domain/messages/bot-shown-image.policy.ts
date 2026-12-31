@@ -10,6 +10,9 @@ import { toAttachment } from './bot-message-media.policy';
 /** Images one turn may show, over all its `show_image` calls. */
 export const SHOWN_IMAGES_PER_TURN = 8;
 
+/** Why an image past them was not shown, for the person's chat. */
+export const IMAGES_SPENT = `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`;
+
 /** The key a `show_image` call's data carries the images it stored under, as JSON. */
 export const SHOWN_IMAGES_DATA_KEY = 'shownImages';
 

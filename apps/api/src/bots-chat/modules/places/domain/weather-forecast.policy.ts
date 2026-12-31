@@ -113,6 +113,7 @@ export type WeatherWindowAnswer =
   | { kind: 'outside'; coverage: { start: Date; end: Date } | null }
   | {
       kind: 'window';
+      issuedAt: Date;
       hours: readonly WeatherHourRow[];
       /** The temperature at the window's end, when it falls on an hour the feed gives. */
       endTemperature: WeatherInstant | null;
@@ -123,6 +124,25 @@ export type WeatherWindowAnswer =
       /** The part of the window after the forecast's last hour, when there is one. */
       after: WeatherWindow | null;
     };
+
+/** The same, or why the provider gave no forecast to read. */
+export type WeatherForecastAnswer = WeatherWindowAnswer | { kind: 'failed'; reason: string };
+
+/** Why there is no forecast for the window, on the call's line in the person's chat; null when there is one. */
+export function noForecastReason(answer: WeatherForecastAnswer): string | null {
+  switch (answer.kind) {
+    case 'failed':
+      return answer.reason;
+    case 'stale':
+      return 'The latest forecast is too old to use';
+    case 'outside':
+      return answer.coverage
+        ? 'The forecast does not reach that time'
+        : 'The forecast held no hourly values';
+    case 'window':
+      return null;
+  }
+}
 
 function overlaps(interval: { start: Date; end: Date }, window: WeatherWindow): boolean {
   return interval.start < window.end && interval.end > window.start;
@@ -178,6 +198,7 @@ export function forecastForWindow(
   const atEnd = temperatures.get(window.end.getTime());
   return {
     kind: 'window',
+    issuedAt: forecast.issuedAt,
     hours,
     endTemperature:
       atEnd === undefined || hours.some((row) => row.start.getTime() === window.end.getTime())

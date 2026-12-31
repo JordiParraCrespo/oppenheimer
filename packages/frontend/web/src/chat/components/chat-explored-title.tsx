@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 export function ChatExploredTitle({ live }: { live: boolean }) {
   const { t } = useTranslation();
   return live ? (
-    <span className="motion-safe:animate-shimmer">{t('sessions.chat.exploring')}</span>
+    <span className="motion-safe:animate-shimmer">{t('common.chat.tools.exploring')}</span>
   ) : (
-    t('sessions.chat.explored.title')
+    t('common.chat.tools.explored')
   );
 }

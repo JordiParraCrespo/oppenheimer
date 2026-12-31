@@ -9,7 +9,12 @@ export {
   type ChatToolIcon,
   type ChatToolKind,
   type ChatToolOrigin,
+  humaniseBotToolName,
   humaniseToolName,
+  isWebSearch,
+  pageAddress,
   todosOf,
   toolIcon,
 } from './chat-tools';
+export { firstLine } from './first-line';
+export { type SearchResult, searchResults } from './search-results';

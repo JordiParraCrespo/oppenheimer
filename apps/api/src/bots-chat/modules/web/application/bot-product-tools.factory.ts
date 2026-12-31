@@ -5,6 +5,7 @@ import {
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
@@ -15,7 +16,9 @@ import {
   marketOf,
   type PageOutcome,
   verifyPage,
+  whyNoneRead,
 } from '../domain/bot-product-lookup.policy';
+import { pagesSpent, whatHappened } from '../domain/web-reason.policy';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import { WEB_PAGE } from '../web.di-tokens';
 import { WEB_FETCHES_PER_TURN } from './bot-web-tools.factory';
@@ -84,10 +87,13 @@ export class BotProductToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const market = marketOf(input.country);
           if (!market) {
-            return promptText('web/tools-product-lookup.market-not-covered', {
-              markets: marketList(),
-              country: input.country,
-            });
+            return notDone(
+              promptText('web/tools-product-lookup.market-not-covered', {
+                markets: marketList(),
+                country: input.country,
+              }),
+              `Prices in ${input.country} are not covered`,
+            );
           }
           const query = {
             model: input.model,
@@ -104,18 +110,31 @@ export class BotProductToolsFactory implements BotToolArea {
                   failed: promptText('web/tools-product-lookup.refused-turn-has', {
                     webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
                   }),
+                  reason: pagesSpent(WEB_FETCHES_PER_TURN),
                 },
               });
               continue;
             }
             const result = await this.web.fetch(url, signal);
             if (result.kind !== 'page') {
-              pages.push({ url, verdict: { failed: `${result.kind}: ${result.reason}` } });
+              pages.push({
+                url,
+                verdict: {
+                  failed: `${result.kind}: ${result.reason}`,
+                  reason: whatHappened(result.reason),
+                },
+              });
               continue;
             }
             const { page } = result;
             if (page.status < 200 || page.status >= 300) {
-              pages.push({ url, verdict: { failed: `the page answered ${page.status}.` } });
+              pages.push({
+                url,
+                verdict: {
+                  failed: `the page answered ${page.status}.`,
+                  reason: `The page answered ${page.status}.`,
+                },
+              });
               continue;
             }
             const listings = productListingsOf(page.structuredData);
@@ -133,11 +152,13 @@ export class BotProductToolsFactory implements BotToolArea {
           const { summary, details } = lookupAnswer(query, pages, (time) =>
             formatToolTime(time, context.timeZone),
           );
-          return [
+          const content = [
             summary,
             promptText('web/tools-product-lookup.pages-below-data'),
             fenceUntrusted('product_offers', details),
           ].join('\n');
+          const missing = whyNoneRead(pages);
+          return missing ? notDone(content, missing) : content;
         },
       }),
     ];

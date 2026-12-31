@@ -17,6 +17,7 @@ import {
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import {
   describeHostCommand,
+  hostCommandFailure,
   hostCommandIdOf,
   hostCommandSummary,
 } from './bot-host-command.policy';
@@ -123,12 +124,15 @@ export class BotHostCommandToolsFactory implements BotToolArea {
           }),
         );
         const host = await this.hosts.name(context, hostId);
-        return hostAnswer(
-          describeHostCommand(outcome, host),
-          outcome,
-          { id: hostId, name: host },
-          input.argv[0],
-        );
+        return {
+          ...hostAnswer(
+            describeHostCommand(outcome, host),
+            outcome,
+            { id: hostId, name: host },
+            { program: input.argv[0] },
+          ),
+          outcome: hostCommandFailure(outcome, host),
+        };
       },
     });
   }

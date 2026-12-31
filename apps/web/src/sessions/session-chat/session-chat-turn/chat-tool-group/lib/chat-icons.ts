@@ -4,16 +4,15 @@ import {
   FilePlus,
   FileText,
   Globe,
-  Hammer,
   ListTodo,
   type LucideIcon,
   MessageCircleQuestion,
   Plug,
   Search,
   SquareTerminal,
+  Wrench,
 } from '@oppenheimer/design-system-web/icons';
 import { type ChatToolIcon, type ChatToolKind, toolIcon } from '@oppenheimer/frontend-consumer';
-import { groupKindOf } from '../../../../lib/chat-view';
 
 /** The icon each glyph name the shared classification gives (`toolIcon`) draws in a session's chat. */
 const GLYPHS: Record<ChatToolIcon, LucideIcon> = {
@@ -28,13 +27,10 @@ const GLYPHS: Record<ChatToolIcon, LucideIcon> = {
   plan: ListTodo,
   question: MessageCircleQuestion,
   plug: Plug,
-  tool: Hammer,
+  tool: Wrench,
 };
 
-/**
- * The glyph a kind of call wears, on its row and on a group of only that
- * kind: a plan or a task list folded into a group wears the group's own.
- */
+/** The glyph a kind of call wears, on its line and on a group whose words are that kind's. */
 export function chatToolIcon(kind: ChatToolKind): LucideIcon {
-  return GLYPHS[toolIcon(groupKindOf(kind))];
+  return GLYPHS[toolIcon(kind)];
 }

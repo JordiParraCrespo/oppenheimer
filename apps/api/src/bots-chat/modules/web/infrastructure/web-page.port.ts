@@ -12,7 +12,10 @@ export interface WebPage extends PageRead {
   truncated: boolean;
 }
 
-/** What one fetch came to: the page, or why there is none, in words for the model. */
+/**
+ * What one fetch came to: the page, or why there is none, in words for the
+ * model: a sentence for what happened, then any advice (`whatHappened`).
+ */
 export type WebPageResult =
   | { kind: 'page'; page: WebPage }
   | { kind: 'refused'; reason: string }
@@ -24,7 +27,7 @@ export interface WebImage {
   bytes: Buffer;
 }
 
-/** What one image fetch came to: the image, or why there is none, in words for the model. */
+/** What one image fetch came to: the image, or why there is none, in the same words. */
 export type WebImageResult =
   | { kind: 'image'; image: WebImage }
   | { kind: 'refused'; reason: string }

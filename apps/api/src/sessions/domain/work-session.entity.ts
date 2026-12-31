@@ -573,6 +573,14 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
+   * Whether a restart sends its launch again: its host has not said it
+   * started it, so the launch is still owed to that host.
+   */
+  get restartLaunches(): boolean {
+    return this.state === 'starting';
+  }
+
+  /**
    * Why this session cannot take input right now — typed keys, a pasted
    * image — or `null` when it can. Closed is final and stopped has no window
    * to type into; both are facts about the session, whatever the input is.

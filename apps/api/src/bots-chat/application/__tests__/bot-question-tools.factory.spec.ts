@@ -13,6 +13,10 @@ import {
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -93,6 +97,24 @@ describe('BotQuestionToolsFactory', () => {
     expect(JSON.stringify(result)).toContain('Start Claude Code on build-02');
     expect(JSON.stringify(result)).toContain('only one can wait at a time');
     expect(stream.publish).not.toHaveBeenCalled();
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Another card is still waiting for an answer',
+    );
+  });
+
+  // What breaks this: a label of spaces failing as "The tool failed
+  // unexpectedly", which names no cause and is written for the bot.
+  it('refuses a question or an option of only spaces, naming it, before any card', async () => {
+    const { questions, call } = setup();
+    const [first] = QUESTIONS.questions;
+    const blank = await call({
+      questions: [{ ...first, options: [{ label: ' ' }, { label: 'Today' }] }],
+    });
+    expect(blank.isError).toBe(true);
+    expect(blank.content).toContain('questions.0.options.0.label');
+    const unasked = await call({ questions: [{ ...first, question: '  ' }] });
+    expect(unasked.content).toContain('questions.0.question');
+    expect(questions.insertPending).not.toHaveBeenCalled();
   });
 
   it('is offered only on a turn a person is waiting on, and never asks to be approved', () => {

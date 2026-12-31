@@ -15,10 +15,10 @@ export interface ClippedOutput {
 }
 
 /** Where a long line is cut: past this many characters, it keeps its head and tail. */
-export const LINE_MAX = 120;
+const LINE_MAX = 120;
 
 /** A line past `max` characters as its head, an ellipsis and its tail; any other as it is. */
-export function clipLine(line: string, max = LINE_MAX): string {
+function clipLine(line: string, max = LINE_MAX): string {
   if (line.length <= max) return line;
   const tail = Math.floor(max / 3);
   const head = max - tail;
@@ -26,7 +26,7 @@ export function clipLine(line: string, max = LINE_MAX): string {
 }
 
 /** The output's lines, its trailing newline dropped. */
-export function linesOf(text: string): string[] {
+function linesOf(text: string): string[] {
   return text.replace(/\n$/, '').split('\n');
 }
 

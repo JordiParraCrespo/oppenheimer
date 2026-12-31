@@ -17,6 +17,7 @@ import {
   isReactionEmoji,
 } from '@oppenheimer/shared';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
+import type { BotStepOutcome } from './bot-step-outcome.policy';
 
 /** One tool call in an activity line, as the chat opens it to. */
 export interface BotToolStep {
@@ -47,6 +48,11 @@ export interface BotToolStep {
    * limited step is not an error: `isError` is false on it.
    */
   rateLimit: BotRateLimit | null;
+  /**
+   * What became of a call that answered without an error and still did not do
+   * its work, or may not have (`bot-step-outcome.policy.ts`); null when it did, and while it runs.
+   */
+  outcome: BotStepOutcome | null;
 }
 
 /** How much of a tool's answer a message keeps: enough to read, never a whole page. */

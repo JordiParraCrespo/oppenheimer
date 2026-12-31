@@ -55,7 +55,7 @@ export interface ChatToolCall {
   /** The tool's own name (`Bash`, `Edit`, `mcp__github__get_issue`). */
   name: string;
   kind: ChatToolKind;
-  /** The tool in words, for a call the chat has no verb for (`github · get_issue`). */
+  /** The tool as its CLI names it, a connected app's as `github · get_issue`; the chat words that one (`humaniseToolName`). */
   label: string;
   /** What it acted on, in a line: a path, a command, a pattern, a URL. */
   target: string | null;

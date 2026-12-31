@@ -274,7 +274,7 @@ describe('SessionChat', () => {
         tail: { command: 'pnpm test', lines: ['12 passed'] },
       });
     });
-    expect(screen.getByText('sessions.chat.verbLive.command')).toBeTruthy();
+    expect(screen.getByText('common.chat.tools.live.command')).toBeTruthy();
     expect(screen.getByText('sessions.chat.verbLive.read')).toBeTruthy();
     expect(screen.getByText('12 passed')).toBeTruthy();
   });
@@ -1696,7 +1696,7 @@ describe('the work in a turn', () => {
     });
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     fireEvent.click(screen.getByRole('button', { name: /sessions\.chat\.turn\.worked/ }));
-    const explored = screen.getByRole('button', { name: /sessions\.chat\.explored\.title/ });
+    const explored = screen.getByRole('button', { name: /common\.chat\.tools\.explored/ });
     expect(explored.textContent).toContain('common.chat.explored.read a.ts');
     expect(explored.textContent).toContain('common.chat.explored.search cancel');
     expect(explored.textContent?.match(/a\.ts/g)).toHaveLength(1);
@@ -1735,7 +1735,7 @@ describe('the work in a turn', () => {
     });
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     // The two done are one folded line naming them; the one in flight says so under it.
-    const summary = screen.getByRole('button', { name: /sessions\.chat\.exploring/ });
+    const summary = screen.getByRole('button', { name: /common\.chat\.tools\.exploring/ });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     expect(summary.textContent).toContain('common.chat.explored.read a.ts, b.ts');
     expect(screen.getByText('c.ts')).toBeTruthy();
@@ -2046,22 +2046,19 @@ describe('subagents', () => {
       }),
     );
 
-    expect(
-      screen.getByText(
-        'sessions.chat.subagents.count{"count":2} · sessions.chat.subagents.running{"count":1} · sessions.chat.subagents.failed{"count":1}',
-      ),
-    ).toBeTruthy();
-    const running = screen.getByText('Read the collector').closest('[data-slot="subagent-row"]');
-    expect(running?.getAttribute('data-state')).toBe('running');
+    expect(screen.getByText('common.chat.tools.live.agentsDone{"count":2,"done":1}')).toBeTruthy();
+    const running = screen.getByText('Read the collector').closest('[data-slot="trace-step"]');
+    expect(running?.hasAttribute('data-live')).toBe(true);
+    expect(screen.getByText('common.chat.tools.failedCount{"count":1}')).toBeTruthy();
     // What it is doing now, on its line.
     expect(running?.textContent).toContain('sessions.chat.verbLive.search');
     expect(running?.textContent).toContain('Collector');
     expect(
-      screen.getByText('Fix the table').closest('[data-slot="subagent-row"]')?.textContent,
+      screen.getByText('Fix the table').closest('[data-slot="trace-step"]')?.textContent,
     ).toContain('sessions.chat.subagents.state.failed');
 
     // Its own call, once in its row's activity; opened, once more as its work.
-    const fold = screen.getByText('Read the collector').closest('[data-slot="subagent-fold"]');
+    const fold = screen.getByText('Read the collector').closest('[data-slot="trace-step"]');
     const mentions = () => fold?.textContent?.split('Collector').length ?? 0;
     const closed = mentions();
     fireEvent.click(screen.getByText('Read the collector'));

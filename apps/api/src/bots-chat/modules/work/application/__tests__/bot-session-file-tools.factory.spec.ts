@@ -18,6 +18,10 @@ import {
   SHOWN_IMAGES_DATA_KEY,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
 import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
@@ -118,7 +122,7 @@ describe('show_session_file', () => {
 
   // The regression: a text file or an unknown id answered as if it were
   // shown, or as an error the bot cannot act on, with an orphan stored.
-  it.each<[string, SessionSharedPreviewRead, string]>([
+  it.each<[string, SessionSharedPreviewRead, string, string]>([
     [
       'a text file',
       {
@@ -126,17 +130,62 @@ describe('show_session_file', () => {
         file: file({ name: 'notes.md', mediaType: 'text/markdown', hasPreview: false }),
       },
       'notes.md (text/markdown) is not an image',
+      'The file is not an image that can be shown',
     ],
-    ['an id the session never listed', { kind: 'unknown_file' }, 'get_session lists the files'],
-    ['a host that is away', { kind: 'host_offline', file: file() }, 'host is offline'],
-    ['a file the host cleaned up', { kind: 'gone', file: file(), code: 'SESS_016' }, 'SESS_016'],
-  ])('refuses %s in words and stores nothing', async (_name, read, said) => {
+    [
+      'a file with a preview that is no image',
+      {
+        kind: 'preview',
+        file: file({ name: 'plan.pdf', mediaType: 'application/pdf' }),
+        mediaType: 'image/jpeg',
+        data: JPEG,
+      },
+      'plan.pdf (application/pdf) is not an image',
+      'The file is not an image that can be shown',
+    ],
+    [
+      'a host that cannot hand files over',
+      { kind: 'not_supported', file: file() },
+      'too old',
+      'The runner on the session’s host is too old for this',
+    ],
+    [
+      'a host that went quiet',
+      { kind: 'timed_out', file: file() },
+      'in time',
+      'The session’s host did not answer in time',
+    ],
+    [
+      'an id the session never listed',
+      { kind: 'unknown_file' },
+      'get_session lists the files',
+      'The session lists no such file',
+    ],
+    [
+      'a host that is away',
+      { kind: 'host_offline', file: file() },
+      'host is offline',
+      'The session’s host is offline',
+    ],
+    [
+      'a file the host cleaned up',
+      { kind: 'gone', file: file(), code: 'SESS_016' },
+      'SESS_016',
+      'The host could not give the file',
+    ],
+  ])('refuses %s in words and stores nothing', async (_name, read, said, reason) => {
     const { tool, attachments, files } = setup(read);
     const result = await tool
       .bind(context())
       .run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain(said);
-    expect(result.data).toBeUndefined();
+    // The bot reads its own words for it, never the person's line.
+    expect(result.content).not.toContain(reason);
+    expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason,
+    });
     expect(attachments.insert).not.toHaveBeenCalled();
     expect(files.store).not.toHaveBeenCalled();
   });
@@ -154,6 +203,9 @@ describe('show_session_file', () => {
     }
     const result = await tool.bind(turn).run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain('the limit');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`,
+    );
     expect(attachments.insert).not.toHaveBeenCalled();
   });
 });

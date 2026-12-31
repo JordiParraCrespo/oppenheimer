@@ -43,6 +43,7 @@ const step = (callId: string, overrides: Partial<BotToolStep> = {}): BotToolStep
   mailDraft: null,
   visual: null,
   rateLimit: null,
+  outcome: null,
   ...overrides,
 });
 

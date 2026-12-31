@@ -35,6 +35,7 @@ const step = (
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   }) satisfies BotToolStep;
 
 const turn = (id: string, status: 'completed' | 'running' | 'cancelled', start: number) =>

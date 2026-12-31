@@ -134,7 +134,8 @@
         "more_one": "+{{count}} line",
         "more_other": "+{{count}} lines",
         "full": "Show full lines",
-        "less": "Show less"
+        "less": "Show less",
+        "raw": "Show raw output"
       },
       "explored": {
         "read": "Read",
@@ -172,6 +173,50 @@
       "navigator": {
         "label": "Messages in this chat",
         "working": "Working on it"
+      },
+      "search": {
+        "results_one": "{{count}} result",
+        "results_other": "{{count}} results",
+        "resultsAtLeast_one": "{{count}}+ result",
+        "resultsAtLeast_other": "{{count}}+ results"
+      },
+      "tools": {
+        "done": {
+          "command": "Ran",
+          "plan": "Updated its plan",
+          "page": "Fetched",
+          "search": "Searched the web",
+          "searchFor": "Searched the web for “{{query}}”"
+        },
+        "live": {
+          "command": "Running",
+          "plan": "Updating its plan",
+          "page": "Fetching",
+          "search": "Searching the web",
+          "searchFor": "Searching the web for “{{query}}”",
+          "tool": "Using {{name}}",
+          "agents_one": "Running {{count}} subagent",
+          "agents_other": "Running {{count}} subagents",
+          "agentsDone_one": "Running {{count}} subagent · {{done}} done",
+          "agentsDone_other": "Running {{count}} subagents · {{done}} done"
+        },
+        "group": {
+          "command_one": "Ran {{count}} command",
+          "command_other": "Ran {{count}} commands",
+          "page_one": "Fetched {{count}} page",
+          "page_other": "Fetched {{count}} pages",
+          "search_one": "Searched the web {{count}} time",
+          "search_other": "Searched the web {{count}} times",
+          "agents_one": "Ran {{count}} subagent",
+          "agents_other": "Ran {{count}} subagents",
+          "tools_one": "Used {{count}} tool",
+          "tools_other": "Used {{count}} tools"
+        },
+        "failed": "failed",
+        "failedCount_one": "{{count}} failed",
+        "failedCount_other": "{{count}} failed",
+        "explored": "Explored",
+        "exploring": "Exploring"
       }
     },
     "search": {
@@ -1655,9 +1700,6 @@
         "truncated": "Only the start of a long edit is shown: the host sends the chat the first lines of what was written.",
         "empty": "The chat did not carry what this change wrote."
       },
-      "failedCall": "failed",
-      "failed_one": "{{count}} failed",
-      "failed_other": "{{count}} failed",
       "files_one": "{{count}} file attached",
       "files_other": "{{count}} files attached",
       "tasks_one": "{{done}} of {{count}} task done",
@@ -1677,52 +1719,30 @@
         "unknown": "Background task ended"
       },
       "verb": {
-        "command": "Ran",
         "read": "Read",
         "edit": "Edited",
         "write": "Wrote",
         "search": "Searched",
-        "web": "Fetched",
-        "todo": "Updated tasks",
         "agent": "Ran a subagent",
-        "plan": "Proposed a plan",
-        "question": "Asked",
-        "mcp": "Called",
-        "other": "Used"
+        "question": "Asked"
       },
       "summary": {
-        "read_one": "read {{count}} file",
-        "read_other": "read {{count}} files",
-        "search_one": "searched {{count}} pattern",
-        "search_other": "searched {{count}} patterns",
-        "web_one": "fetched {{count}} page",
-        "web_other": "fetched {{count}} pages",
-        "edit_one": "edited {{count}} file",
-        "edit_other": "edited {{count}} files",
-        "write_one": "wrote {{count}} file",
-        "write_other": "wrote {{count}} files",
-        "command_one": "ran {{count}} command",
-        "command_other": "ran {{count}} commands",
-        "agent_one": "ran {{count}} subagent",
-        "agent_other": "ran {{count}} subagents",
-        "mcp_one": "called {{count}} tool",
-        "mcp_other": "called {{count}} tools",
-        "question_one": "asked {{count}} question",
-        "question_other": "asked {{count}} questions",
-        "other_one": "used {{count}} tool",
-        "other_other": "used {{count}} tools"
+        "read_one": "Read {{count}} file",
+        "read_other": "Read {{count}} files",
+        "search_one": "Searched {{count}} pattern",
+        "search_other": "Searched {{count}} patterns",
+        "edit_one": "Edited {{count}} file",
+        "edit_other": "Edited {{count}} files",
+        "write_one": "Wrote {{count}} file",
+        "write_other": "Wrote {{count}} files"
       },
       "verbLive": {
-        "command": "Running",
         "read": "Reading",
         "edit": "Editing",
         "write": "Writing",
         "search": "Searching",
-        "web": "Fetching",
         "agent": "Running a subagent",
-        "question": "Asking",
-        "mcp": "Calling",
-        "other": "Using"
+        "question": "Asking"
       },
       "thought": "Thought",
       "thoughtFor": "Thought for {{seconds}}s",
@@ -1770,28 +1790,17 @@
         "caution": "Look closely: this can delete or overwrite work",
         "truncated": "The rest of this change is longer than the chat shows"
       },
-      "explored": {
-        "title": "Explored"
-      },
-      "exploring": "Exploring",
       "file": {
         "onHost": "It stays on the host: too large for the chat, or not an image or text."
       },
       "subagents": {
-        "count_one": "{{count}} subagent",
-        "count_other": "{{count}} subagents",
-        "running": "{{count}} running",
-        "failed_one": "{{count}} failed",
-        "failed_other": "{{count}} failed",
         "untitled": "Subagent",
         "calls_one": "{{count}} call",
         "calls_other": "{{count}} calls",
         "tokens": "{{tokens}} tokens",
         "state": {
-          "running": "Running",
-          "completed": "Completed",
-          "failed": "Failed",
-          "stopped": "Stopped"
+          "failed": "failed",
+          "stopped": "stopped"
         }
       },
       "find": {
@@ -2190,31 +2199,12 @@
         "stopped": "Stopped"
       },
       "activity": {
-        "searched": "Searched the web",
-        "searchedFor": "Searched the web for “{{query}}”",
-        "searching": "Searching the web",
-        "searchingFor": "Searching the web for “{{query}}”",
-        "planned": "Updated its plan",
-        "planning": "Updating its plan",
-        "using": "Using {{name}}",
-        "stepFailed": "failed",
+        "asked": {
+          "command": "Asked to run",
+          "page": "Asked to fetch",
+          "tool": "Asked to use {{name}}"
+        },
         "stepLimited": "{{system}} limit · until {{time}}",
-        "results_one": "{{count}} result",
-        "results_other": "{{count}} results",
-        "rawOutput": "Show raw output",
-        "lessOutput": "Show less",
-        "group_one": "Used {{count}} tool",
-        "group_other": "Used {{count}} tools",
-        "groupSearched_one": "Searched the web {{count}} time",
-        "groupSearched_other": "Searched the web {{count}} times",
-        "groupFailed_one": "{{count}} failed",
-        "groupFailed_other": "{{count}} failed",
-        "delegated_one": "Ran {{count}} subagent",
-        "delegated_other": "Ran {{count}} subagents",
-        "delegating_one": "Running {{count}} subagent",
-        "delegating_other": "Running {{count}} subagents",
-        "delegatingDone_one": "Running {{count}} subagent · {{done}} done",
-        "delegatingDone_other": "Running {{count}} subagents · {{done}} done",
         "seconds": "{{count}}s",
         "subagentCalled": "Called {{tools}}",
         "subagentNoCalls": "No tools called yet",
@@ -2226,12 +2216,7 @@
           "cancelled": "stopped",
           "timed_out": "timed out"
         },
-        "subagentTokens": "{{tokens}} tokens",
-        "explored": "Explored",
-        "exploring": "Exploring",
-        "moreLines_one": "+{{count}} line",
-        "moreLines_other": "+{{count}} lines",
-        "fullLines": "Show full lines"
+        "subagentTokens": "{{tokens}} tokens"
       },
       "model": "Model",
       "searchModels": "Search models…",
