@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { ListPage } from '../../config/list-page';
 import { toListPageResponse } from '../../config/list-page.dto';
-import type { UserEntity } from '../../users/domain/user.entity';
 import { profileSessionCursor } from '../application/profile-session-cursor.policy';
 import type { SessionRecord } from '../database/session.repository.port';
 import type { UserSettingsEntity } from '../domain/user-settings.entity';
+import type { ProfileView } from '../queries/get-profile/get-profile.query';
 import { ProfileResponseDto } from './profile.response.dto';
 import type { UserSessionPageResponseDto } from './user-session.response.dto';
 import { UserSessionResponseDto } from './user-session.response.dto';
@@ -37,10 +37,10 @@ export class ProfileResponseMapper
   /**
    * `avatarUrl` is passed in rather than read off the user: what is persisted
    * is a storage key, and turning it into a loadable URL needs the storage
-   * back-end (and, on S3, a signature). Resolving it stays in `AvatarStorageAdapter`
-   * so this mapper remains pure.
+   * back-end (and, on S3, a signature). `GetProfileQueryHandler` asks it, so this
+   * mapper remains pure.
    */
-  toProfileResponse(user: UserEntity, avatarUrl: string | null): ProfileResponseDto {
+  toProfileResponse({ user, avatarUrl }: ProfileView): ProfileResponseDto {
     const dto = new ProfileResponseDto();
     dto.id = user.id;
     dto.email = user.email;

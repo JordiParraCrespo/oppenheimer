@@ -5,7 +5,6 @@
 
 import {
   Controller,
-  Inject,
   Post,
   UploadedFile,
   UseGuards,
@@ -28,10 +27,8 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
 import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
-import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AvatarFileInterceptor } from '../../interceptors/file-upload.interceptor';
-import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
+import { GetProfileQuery, type ProfileView } from '../../queries/get-profile/get-profile.query';
 import { UploadAvatarCommand } from './upload-avatar.command';
 
 @ApiTags('Profile')
@@ -44,8 +41,6 @@ export class UploadAvatarHttpController {
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly mapper: ProfileResponseMapper,
-    @Inject(AVATAR_STORAGE)
-    private readonly avatars: AvatarStoragePort,
   ) {}
 
   @Post('avatar')
@@ -99,7 +94,9 @@ export class UploadAvatarHttpController {
       }),
     );
 
-    const user = await this.queryBus.execute(new GetProfileQuery(userId));
-    return this.mapper.toProfileResponse(user, await this.avatars.resolveUrl(user.avatarUrl));
+    const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
+      new GetProfileQuery(userId),
+    );
+    return this.mapper.toProfileResponse(profile);
   }
 }
