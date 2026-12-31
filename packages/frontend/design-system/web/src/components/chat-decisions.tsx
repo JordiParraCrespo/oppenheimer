@@ -1,6 +1,8 @@
 'use client';
 
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, MessageCircleIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, MessageCircleIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react';
+import { mergeProps } from '@base-ui/react/merge-props';
+import { useRender } from '@base-ui/react/use-render';
 import * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -39,6 +41,12 @@ import { IconButton } from './icon-button';
  *   question ("Scope"), over it; `autoFocus` puts focus on the picked row, or
  *   the first, as it appears, so the keys answer without a click first, or on the person's
  *   own answer where one is begun. A person writing in another field keeps it.
+ * - `FormPanel`: the agent asks for several things at once, each a field. Its
+ *   words and the fields' labels share one line, the fields' boxes another, out
+ *   by their own padding, so what is typed starts under its label.
+ * - `DecisionChoices`: the rows alone, for a request drawn in another frame
+ *   (the Inbox's card), each on its number; a row that goes somewhere is a
+ *   link (`render`).
  */
 function DecisionCard({
   slot,
@@ -141,8 +149,9 @@ function DecisionCard({
         }
       }}
       // A long request scrolls in the card, clear of the bars and a composer around it, rather than run off a short window.
+      // Where more than 14rem stands around it, the screen says how much (`--decision-around`).
       className={cn(
-        'flex max-h-[max(16rem,calc(100dvh-14rem))] scroll-pb-20 flex-col gap-3 overflow-y-auto rounded-xl border border-border-subtle bg-card px-4.5 py-4 *:shrink-0',
+        'flex max-h-[max(16rem,calc(100dvh-var(--decision-around,14rem)))] scroll-pb-20 flex-col gap-3 overflow-y-auto rounded-xl border border-border-subtle bg-card px-4.5 py-4 *:shrink-0',
         className,
       )}
     >
@@ -221,7 +230,7 @@ type Choice = {
   note?: React.ReactNode;
 };
 
-/** One choice: its key on a soft tile, its label, and what it means under it. */
+/** One choice: its key on a soft tile, its label, and what it means under it. One that goes somewhere is a link: `render` it as one. */
 function ChoiceRow({
   shortcut,
   label,
@@ -229,26 +238,29 @@ function ChoiceRow({
   note,
   selected = false,
   className,
+  render,
   ...props
-}: Omit<React.ComponentProps<'button'>, 'type' | 'children'> &
+}: Omit<useRender.ComponentProps<'button'>, 'type' | 'children'> &
   Choice & {
     /** The key that picks it, as its tile shows it ("A", "1"). */
     shortcut: string;
     selected?: boolean;
   }) {
-  return (
-    <button
-      type="button"
-      data-slot="choice-row"
-      aria-pressed={selected}
-      aria-keyshortcuts={shortcut}
-      className={cn(
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    state: { slot: 'choice-row' },
+    props: mergeProps<'button'>(
+      {
+        ...(render ? {} : { type: 'button', 'aria-pressed': selected }),
+        'aria-keyshortcuts': shortcut,
+        className: cn(
         'flex w-full items-start gap-3 rounded-lg p-2.5 text-left text-fg outline-none transition-colors duration-instant hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:ring-1 focus-visible:ring-border disabled:pointer-events-none',
         selected ? 'bg-hover-surface' : 'disabled:opacity-55',
         className,
-      )}
-      {...props}
-    >
+      ),
+      children: (
+        <>
       <span
         aria-hidden
         className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-hover-surface text-[14px] text-fg-muted"
@@ -269,8 +281,12 @@ function ChoiceRow({
         ) : null}
       </span>
       {selected ? <CheckIcon aria-hidden strokeWidth={1.75} className="size-4.5 shrink-0 self-center text-fg-muted" /> : null}
-    </button>
-  );
+        </>
+      ),
+      },
+      props,
+    ),
+  });
 }
 
 /**
@@ -280,13 +296,49 @@ function ChoiceRow({
  * and one for its boxes.
  */
 function Choices({ children }: { children: React.ReactNode }) {
-  return <div className="-mx-2.5 flex flex-col gap-0.5">{children}</div>;
+  return (
+    <div data-slot="decision-choices" className="-mx-2.5 flex flex-col gap-0.5">
+      {children}
+    </div>
+  );
 }
 
 type ApprovalChoice = Choice & {
   /** A key of its own ("Y"), which whoever draws the panel listens for; without one, its number, which the panel does. */
   shortcut?: string;
+  /** What the row goes to, as a link element; it is no answer, so `onChoose` never hears it. */
+  render?: useRender.ComponentProps<'button'>['render'];
 };
+
+function DecisionChoices({
+  choices,
+  onChoose,
+  picked,
+  disabled = false,
+}: {
+  choices: readonly ApprovalChoice[];
+  onChoose: (index: number) => void;
+  /** The row the person chose; none at -1. */
+  picked?: number;
+  /** No row takes a press; a link still goes where it goes. */
+  disabled?: boolean;
+}) {
+  return (
+    <Choices>
+      {choices.map(({ shortcut, render, ...choice }, i) => (
+        <ChoiceRow
+          // biome-ignore lint/suspicious/noArrayIndexKey: the choices are numbered by place.
+          key={i}
+          {...choice}
+          shortcut={shortcut ?? String(i + 1)}
+          render={render}
+          selected={picked === i}
+          {...(render ? {} : { disabled, onClick: () => onChoose(i) })}
+        />
+      ))}
+    </Choices>
+  );
+}
 
 function ApprovalPanel({
   header,
@@ -360,19 +412,7 @@ function ApprovalPanel({
         </p>
       ) : null}
       {detail}
-      <Choices>
-        {choices.map(({ shortcut, ...choice }, i) => (
-          <ChoiceRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: the choices are numbered by place.
-            key={i}
-            {...choice}
-            shortcut={shortcut ?? String(i + 1)}
-            selected={picked === i}
-            disabled={disabled}
-            onClick={() => onChoose(i)}
-          />
-        ))}
-      </Choices>
+      <DecisionChoices choices={choices} onChoose={onChoose} picked={picked} disabled={disabled} />
     </DecisionCard>
   );
 }
@@ -533,5 +573,80 @@ function QuestionPanel({
   );
 }
 
-export { ApprovalApp, ApprovalCommand, ApprovalFile, ApprovalPanel, optionLetter, QuestionOwnAnswer, QuestionPanel };
+/** The box's border and its 9px: what a `FormPanelField`'s label takes, so it stands over the words typed. */
+const FIELD_INSET = 'px-2.5';
+
+function FormPanel({
+  header,
+  title,
+  description,
+  foot,
+  className,
+  children,
+}: {
+  /** Who asks, over the title. */
+  header: React.ReactNode;
+  title: React.ReactNode;
+  /** What the agent says before the fields. */
+  description?: React.ReactNode;
+  /** The buttons (Not now, Send). */
+  foot: React.ReactNode;
+  className?: string;
+  /** `FormPanelField`s, two to a row where the card is wide enough. */
+  children: React.ReactNode;
+}) {
+  return (
+    <DecisionCard
+      slot="form-panel"
+      header={<DecisionHeader icon={<ClipboardListIcon aria-hidden />}>{header}</DecisionHeader>}
+      title={
+        <span className="flex flex-col gap-1.5">
+          {title}
+          {description ? (
+            <span className="text-[13.5px] leading-normal whitespace-pre-wrap text-fg-muted">{description}</span>
+          ) : null}
+        </span>
+      }
+      count={0}
+      foot={foot}
+      className={cn('@container', className)}
+    >
+      <div className="-mx-2.5 grid grid-cols-1 gap-x-3 gap-y-4 pt-1 pb-3 @md:grid-cols-2">{children}</div>
+    </DecisionCard>
+  );
+}
+
+/** One field of a `FormPanel`: its label, its box, what is wrong with it. */
+function FormPanelField({
+  htmlFor,
+  label,
+  hint,
+  error,
+  wide = false,
+  children,
+}: {
+  htmlFor: string;
+  label: React.ReactNode;
+  /** After the label, quiet ("Optional"). */
+  hint?: React.ReactNode;
+  /** A `FieldError`, under the box. */
+  error?: React.ReactNode;
+  /** The card's whole width: a paragraph. */
+  wide?: boolean;
+  /** The control, its box padded 9px at the sides (`px-2.25`). */
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-slot="form-panel-field" className={cn('flex min-w-0 flex-col gap-1.5', wide && '@md:col-span-2')}>
+      <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2 text-[13.5px] text-fg', FIELD_INSET)}>
+        <span className="min-w-0 break-words">{label}</span>
+        {hint ? <span className="shrink-0 text-fg-subtle">{hint}</span> : null}
+      </label>
+      {children}
+      <div className={cn('empty:hidden', FIELD_INSET)}>{error}</div>
+    </div>
+  );
+}
+
+export { ApprovalApp, ApprovalCommand, ApprovalFile, ApprovalPanel, DecisionChoices, FormPanel, FormPanelField, optionLetter, QuestionOwnAnswer, QuestionPanel };
 export type { Choice, QuestionLabels };

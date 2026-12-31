@@ -13,11 +13,13 @@ import { toAnswers } from './lib/inbox-answer';
  * id). `alert` is a refused answer, `open` the Open session link.
  */
 export function InboxSessionAnswer({
+  sessionId,
   decision,
   answer,
   alert,
   open,
 }: {
+  sessionId: string;
   decision: Extract<InboxItem, { kind: 'session' }>['session']['decision'];
   answer: ReturnType<typeof useAnswerDecision>;
   alert: ReactNode;
@@ -26,14 +28,14 @@ export function InboxSessionAnswer({
   if (decision?.kind === 'permission') {
     return (
       <>
+        {alert}
         <InboxPermissionAnswer
           key={decision.id}
+          sessionId={sessionId}
           decision={decision}
           pending={answer.pending}
           onChoose={(option) => answer.send({ id: decision.id, option })}
         />
-        {alert}
-        <InboxMessageActions>{open('secondary')}</InboxMessageActions>
       </>
     );
   }

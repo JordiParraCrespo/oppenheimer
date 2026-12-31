@@ -209,6 +209,7 @@
     },
     "form": {
       "label": "Formulario",
+      "asks": "{{name}} pregunta",
       "submit": "Enviar",
       "sending": "Enviando…",
       "sent": "Enviado",

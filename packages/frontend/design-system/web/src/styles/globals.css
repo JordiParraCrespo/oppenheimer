@@ -1622,7 +1622,7 @@
   font-size: 12px;
 }
 @media (hover: hover) and (pointer: fine) {
-  [data-slot='inbox-deck-card'] [data-answer-key]::before {
+  [data-slot='inbox-deck-card'] [data-answer-key]:not([data-slot='choice-row'])::before {
     content: attr(data-answer-key);
     display: inline-flex;
     align-items: center;

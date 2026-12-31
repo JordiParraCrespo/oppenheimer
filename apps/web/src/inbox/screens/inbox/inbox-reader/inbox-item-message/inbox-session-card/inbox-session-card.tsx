@@ -81,7 +81,13 @@ export function InboxSessionCard({
           <span className="font-mono">{session.scopeLabel}</span>
         ) : null}
       </InboxMessageFacts>
-      <InboxSessionAnswer decision={decision} answer={answer} alert={alert} open={open} />
+      <InboxSessionAnswer
+        sessionId={session.id}
+        decision={decision}
+        answer={answer}
+        alert={alert}
+        open={open}
+      />
     </InboxMessage>
   );
 }

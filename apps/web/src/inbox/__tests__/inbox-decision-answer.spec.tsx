@@ -3,6 +3,7 @@ import type {
   SessionQuestionDecision,
 } from '@oppenheimer/shared/schemas/session-decision';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InboxPermissionAnswer } from '../screens/inbox/inbox-reader/inbox-item-message/inbox-session-card/inbox-permission-answer';
 import { InboxQuestionAnswer } from '../screens/inbox/inbox-reader/inbox-item-message/inbox-session-card/inbox-question-answer';
@@ -19,6 +20,15 @@ import {
  * permission answered by anything but the index of the option pressed, in
  * the dialog's own order.
  */
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    children,
+    to: _to,
+    params: _params,
+    ...props
+  }: ComponentProps<'a'> & { to: string; params: unknown }) => <a {...props}>{children}</a>,
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -146,10 +156,17 @@ describe('InboxPermissionAnswer', () => {
 
   it('shows the command and answers by the index of the option pressed, in screen order', () => {
     const onChoose = vi.fn();
-    render(<InboxPermissionAnswer decision={PERMISSION} pending={false} onChoose={onChoose} />);
+    render(
+      <InboxPermissionAnswer
+        sessionId="s-1"
+        decision={PERMISSION}
+        pending={false}
+        onChoose={onChoose}
+      />,
+    );
     expect(screen.getByText(/pnpm generate:api-client/)).toBeTruthy();
-    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
-    expect(buttons).toEqual(PERMISSION.options.map((each) => each.label));
+    const rows = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(rows).toEqual(PERMISSION.options.map((each, index) => `${index + 1}${each.label}`));
 
     fireEvent.click(option("Yes, and don't ask again for pnpm commands"));
     expect(onChoose).toHaveBeenCalledWith(1);

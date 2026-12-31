@@ -2249,6 +2249,7 @@
       },
       "form": {
         "label": "Form",
+        "asks": "{{name}} asks",
         "submit": "Submit",
         "sending": "Sending…",
         "sent": "Sent",

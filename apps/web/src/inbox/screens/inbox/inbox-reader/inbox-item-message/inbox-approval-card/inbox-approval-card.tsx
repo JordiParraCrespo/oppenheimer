@@ -1,10 +1,4 @@
-import {
-  Button,
-  InboxMessage,
-  InboxMessageActions,
-  InboxMessageBody,
-  InboxMessageFacts,
-} from '@oppenheimer/design-system-web';
+import { DecisionChoices, InboxMessage } from '@oppenheimer/design-system-web';
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { useDecideBotApproval } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
@@ -15,10 +9,14 @@ import { inboxVisit } from '../../../../../lib/inbox-visit';
 import { InboxKindIcon } from '../inbox-kind-icon';
 import { InboxApprovalRequest } from './inbox-approval-request';
 
+/** The decisions the card offers, in the order of its rows; Open chat comes after them. */
+const DECISIONS = ['approve', 'deny'] as const;
+
 /**
- * A bot's approval in the pane: what it wants to run (the tool, and
- * `InboxApprovalRequest`), and Approve or Deny through the bot's own decision endpoint.
- * Answering brings the next item; the bot's chat is a link away.
+ * A bot's approval in the pane, as its card in the chat: who wants to run what,
+ * the request (`InboxApprovalRequest`), and Approve or Deny, a row each,
+ * through the bot's own decision endpoint. Answering
+ * brings the next item; the bot's chat is the last row.
  */
 export function InboxApprovalCard({
   item,
@@ -35,8 +33,10 @@ export function InboxApprovalCard({
   const decide = useDecideBotApproval();
   const { approval } = item;
   // The decision whose request is in flight: its button says so, the other waits.
-  const inFlight = decide.isPending ? (decide.variables?.decision ?? null) : null;
-  const answer = (decision: 'approve' | 'deny') =>
+  const inFlight = decide.isPending
+    ? (DECISIONS.find((decision) => decision === decide.variables?.decision) ?? null)
+    : null;
+  const answer = (decision: (typeof DECISIONS)[number]) =>
     decide.mutate(
       { id: approval.botId, approvalId: approval.id, decision },
       {
@@ -49,15 +49,11 @@ export function InboxApprovalCard({
   return (
     <InboxMessage
       icon={<InboxKindIcon kind="approval" />}
-      sender={copy.sender}
-      meta={from}
-      title={copy.title}
+      sender={copy.title}
+      meta={from === copy.source ? null : from}
+      title={<span className="whitespace-pre-wrap">{copy.body}</span>}
       age={age}
     >
-      <InboxMessageBody>{copy.body}</InboxMessageBody>
-      <InboxMessageFacts>
-        <span className="font-mono">{approval.tool}</span>
-      </InboxMessageFacts>
       <InboxApprovalRequest approval={approval} />
       {decide.error ? (
         <ErrorAlert
@@ -66,31 +62,25 @@ export function InboxApprovalCard({
           onDismiss={decide.reset}
         />
       ) : null}
-      <InboxMessageActions>
-        <Button
-          pending={inFlight === 'approve'}
-          pendingLabel={t('inbox.approval.approving')}
-          disabled={inFlight !== null}
-          onClick={() => answer('approve')}
-        >
-          {t('inbox.approval.approve')}
-        </Button>
-        <Button
-          variant="secondary"
-          pending={inFlight === 'deny'}
-          pendingLabel={t('inbox.approval.denying')}
-          disabled={inFlight !== null}
-          onClick={() => answer('deny')}
-        >
-          {t('inbox.approval.deny')}
-        </Button>
-        <Button
-          variant="secondary"
-          render={<Link to="/bots/$botId" params={{ botId: approval.botId }} />}
-        >
-          {t('inbox.approval.openChat')}
-        </Button>
-      </InboxMessageActions>
+      <DecisionChoices
+        choices={[
+          {
+            label:
+              inFlight === 'approve' ? t('inbox.approval.approving') : t('inbox.approval.approve'),
+          },
+          { label: inFlight === 'deny' ? t('inbox.approval.denying') : t('inbox.approval.deny') },
+          {
+            label: t('inbox.approval.openChat'),
+            render: <Link to="/bots/$botId" params={{ botId: approval.botId }} />,
+          },
+        ]}
+        picked={inFlight ? DECISIONS.indexOf(inFlight) : -1}
+        disabled={inFlight !== null}
+        onChoose={(index) => {
+          const decision = DECISIONS[index];
+          if (decision) answer(decision);
+        }}
+      />
     </InboxMessage>
   );
 }

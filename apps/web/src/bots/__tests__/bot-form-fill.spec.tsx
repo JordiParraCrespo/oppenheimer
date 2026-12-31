@@ -38,7 +38,15 @@ function fill(label: string, value: string) {
 describe('BotFormFill', () => {
   it('says what is wrong where it is, in translated words, and sends nothing', async () => {
     const onSubmit = vi.fn();
-    render(<BotFormFill spec={SPEC} isPending={false} onSubmit={onSubmit} onDismiss={vi.fn()} />);
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={SPEC}
+        isPending={false}
+        onSubmit={onSubmit}
+        onDismiss={vi.fn()}
+      />,
+    );
     fill('Replicas', '9');
     fill('Contact', 'not an address');
     fireEvent.click(screen.getByRole('button', { name: 'Cut it' }));
@@ -50,7 +58,15 @@ describe('BotFormFill', () => {
 
   it('sends a value per field: a number as a number, a blank as nothing', async () => {
     const onSubmit = vi.fn();
-    render(<BotFormFill spec={SPEC} isPending={false} onSubmit={onSubmit} onDismiss={vi.fn()} />);
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={SPEC}
+        isPending={false}
+        onSubmit={onSubmit}
+        onDismiss={vi.fn()}
+      />,
+    );
     fill('Version', '  v2.4.0 ');
     fireEvent.click(screen.getByRole('button', { name: 'Cut it' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -64,7 +80,15 @@ describe('BotFormFill', () => {
 
   it('declines with Not now', () => {
     const onDismiss = vi.fn();
-    render(<BotFormFill spec={SPEC} isPending={false} onSubmit={vi.fn()} onDismiss={onDismiss} />);
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={SPEC}
+        isPending={false}
+        onSubmit={vi.fn()}
+        onDismiss={onDismiss}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.form.dismiss' }));
     expect(onDismiss).toHaveBeenCalled();
   });
