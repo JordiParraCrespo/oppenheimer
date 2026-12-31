@@ -155,7 +155,14 @@ export function mountSessionTerminal(
 
   term.open(container);
 
-  if (options.snapshot) term.write(options.snapshot, () => term.scrollToBottom());
+  // xterm still calls a write back once disposed, and scrolling then throws:
+  // its renderer is gone.
+  let disposed = false;
+  if (options.snapshot) {
+    term.write(options.snapshot, () => {
+      if (!disposed) term.scrollToBottom();
+    });
+  }
 
   // Every byte the reader sends goes through here: timed, and predicted.
   // The DOM renderer draws until WebGL attaches (`bindTerminalRenderer`).
@@ -408,6 +415,7 @@ export function mountSessionTerminal(
     } else if (options.keepSnapshot && announcedOutput) {
       options.keepSnapshot(serialize.serialize({ scrollback: SNAPSHOT_SCROLLBACK }));
     }
+    disposed = true;
     term.dispose();
   };
 }

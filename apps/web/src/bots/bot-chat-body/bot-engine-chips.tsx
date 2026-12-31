@@ -25,7 +25,6 @@ export function BotEngineChips({
   configured,
   model,
   effort,
-  disabled,
   onModelChange,
   onEffortChange,
 }: {
@@ -33,7 +32,6 @@ export function BotEngineChips({
   configured: readonly BotProvider[];
   model: string | null;
   effort: SessionEffort | null;
-  disabled?: boolean;
   onModelChange: (next: { provider: BotProvider; model: string | null }) => void;
   onEffortChange: (effort: SessionEffort) => void;
 }) {
@@ -80,7 +78,6 @@ export function BotEngineChips({
         setDraft(null);
         if (!dropped && levels && draft !== null && draft !== levels.value) onEffortChange(draft);
       }}
-      disabled={disabled}
       aria-label={t('bots.chat.model')}
       searchPlaceholder={t('bots.chat.searchModels')}
       emptyText={(query) => t('bots.chat.noModel', { query })}

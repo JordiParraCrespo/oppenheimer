@@ -16,16 +16,13 @@ import { formatRelativeTime } from '../lib/format-date';
  */
 export function RelativeTime({
   date,
-  interval = CORE_CONFIG.clock.everyMinuteMs,
   children,
 }: {
   date: Date;
-  /** How often the text moves; a minute suits anything worded in minutes. */
-  interval?: number;
   children?: (when: string | null) => ReactNode;
 }) {
   const locale = useLocale();
-  const now = useNow(interval);
+  const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
   const when = formatRelativeTime(date, locale, new Date(now));
   return children ? children(when) : when;
 }

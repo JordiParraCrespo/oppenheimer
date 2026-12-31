@@ -27,7 +27,6 @@ export function ChoiceToken({
   value,
   options,
   dirty,
-  mono,
   size = 'sm',
   onValueChange,
 }: {
@@ -35,7 +34,6 @@ export function ChoiceToken({
   value: string;
   options: ChoiceOption[];
   dirty?: boolean;
-  mono?: boolean;
   size?: 'sm' | 'md';
   onValueChange: (value: string) => void;
 }) {
@@ -46,7 +44,6 @@ export function ChoiceToken({
         render={
           <InlineToken
             size={size}
-            mono={mono}
             dirty={dirty}
             open={open}
             title={size === 'sm' ? label : undefined}

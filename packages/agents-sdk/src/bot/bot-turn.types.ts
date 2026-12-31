@@ -256,8 +256,8 @@ export type BotEngineEvent =
       failure?: BotEngineFailure;
       /**
        * Set on a `failed` end the provider refused for rate or quota (a
-       * `429`, or the SDK naming a rate limit): when it said it may be
-       * called again, or null when it did not say.
+       * `429`, its code in the stream, or the SDK naming a rate limit): when it
+       * said it may be called again, or null when it did not say.
        */
       rateLimit?: { resetAt: Date | null };
     };

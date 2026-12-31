@@ -14,6 +14,7 @@ import {
   type ModelProvider,
   runBotTurn,
 } from '../../index.js';
+import { failureOfKind } from '../turn-failure.js';
 
 const ACCOUNT: BotAccount = { provider: 'glm', apiKey: 'sk-host-key-123456', baseUrl: '' };
 const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -102,6 +103,19 @@ describe('runBotTurn', () => {
       error: 'busy, for [redacted]',
       failure: 'unavailable',
     });
+  });
+
+  // The chat's words, its Retry and the next key all follow from this kind.
+  it.each([
+    ['rate_limited', false, 'rate_limit'],
+    ['rate_limited', true, 'usage_limit'],
+    ['overloaded', false, 'unavailable'],
+    ['network', false, 'unavailable'],
+    ['auth', false, 'credential'],
+    ['bad_request', false, 'refused'],
+    ['context_too_long', false, 'context'],
+  ] as const)('ends a %s error (out of credit: %s) as %s', (kind, outOfCredit, failure) => {
+    expect(failureOfKind({ kind, outOfCredit })).toBe(failure);
   });
 
   // What breaks this: a host that cannot reach the account crashing on a

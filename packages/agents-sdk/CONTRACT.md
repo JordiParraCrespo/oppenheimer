@@ -40,8 +40,6 @@ SDK must keep of them:
   the same turns in the API and in a standalone process, event for event (§7).
 
 These are read from the source and not pinned:
-- the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
-  retries those first, so no fast test reaches the end that maps them;
 - the `working` throttle's interval, and that a `retrying` becomes a
   `working` without passing through it (the one retry pinned would pass
   the throttle too);

@@ -12,13 +12,13 @@ import { runTurn } from '../turn/turn.js';
 import type { TurnEvent, TurnPorts } from '../turn/turn.types.js';
 import type {
   BotEngineEvent,
-  BotEngineFailure,
   BotModelPort,
   BotToolData,
   BotTurnHost,
   BotTurnInput,
 } from './bot-turn.types.js';
 import { ToolLoopGuard } from './tool-loop-guard.js';
+import { failureOfKind } from './turn-failure.js';
 import {
   BOT_ENGINE_WORKING_EVERY_MS,
   describeError,
@@ -229,20 +229,11 @@ function doneOf(end: Extract<TurnEvent, { type: 'end' }>): BotEngineEvent {
 
 /** A model error as the port's failure: its kind, and when a rate limit lifts. */
 function failure(error: ModelError): BotEngineEvent {
-  if (error.kind === 'rate_limited' && !error.outOfCredit) {
-    return failed(error.message, 'rate_limit', { resetAt: error.resetAt });
-  }
-  return failed(error.message, FAILURE[error.kind]);
+  const kind = failureOfKind(error);
+  return kind === 'rate_limit'
+    ? failed(error.message, kind, { resetAt: error.resetAt })
+    : failed(error.message, kind);
 }
-
-const FAILURE: Record<ModelError['kind'], BotEngineFailure> = {
-  rate_limited: 'usage_limit',
-  overloaded: 'unavailable',
-  network: 'unavailable',
-  auth: 'credential',
-  bad_request: 'refused',
-  context_too_long: 'context',
-};
 
 /**
  * The conversation as the turn reads it: the earlier turns as the text they
