@@ -31,7 +31,7 @@ export function BotMemoryConflict({
       action={
         <>
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             pending={settling === 'mine'}
             pendingLabel={t('bots.settings.instructions.saving')}
