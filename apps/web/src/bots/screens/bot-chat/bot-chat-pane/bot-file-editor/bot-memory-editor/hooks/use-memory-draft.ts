@@ -52,9 +52,13 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const [settled, setSettled] = useState<readonly MemoryPlace[]>([]);
   /**
    * The facts a save was refused over, while the file is open. Until they are
-   * read again it is not known which of the lines stood in its way.
+   * read again it is not known which of the lines stood in its way. A read that
+   * finds nothing new hands back the same list, so `read` says it was made.
    */
-  const [refusal, setRefusal] = useState<readonly BotMemoryFactEntity[] | null>(null);
+  const [refusal, setRefusal] = useState<{
+    over: readonly BotMemoryFactEntity[];
+    read: boolean;
+  } | null>(null);
   /** The answer to it that is on its way. */
   const [settling, setSettling] = useState<MemoryAnswer | null>(null);
   /** The lines as they are drawn: while a save is refused, one that was taken out and says something else now is there again. */
@@ -67,7 +71,8 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const dirty = isUnsaved(draft, facts);
   const tooLong = isTooLong(rows);
   const outdated = refusal === null ? [] : outdatedLines(draft, facts);
-  const refused = refusal === facts ? dirty : outdated.length > 0;
+  const unread = refusal !== null && !refusal.read && refusal.over === facts;
+  const refused = unread ? dirty : outdated.length > 0;
   // It ends with the last line in question, taken back or answered.
   if (refusal !== null && !refused) setRefusal(null);
 
@@ -109,9 +114,13 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
       (error) => {
         sending.current = false;
         if (!isMemoryConflict(error)) return;
-        setRefusal(lastRead() ?? over);
+        const refusedOver = { over: lastRead() ?? over, read: false };
+        setRefusal(refusedOver);
         // The list says when they could not be read.
-        reload(botId).catch(() => {});
+        reload(botId).then(
+          () => setRefusal((now) => (now === refusedOver ? { ...now, read: true } : now)),
+          () => {},
+        );
       },
     );
   };

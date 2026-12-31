@@ -687,12 +687,38 @@ describe('BotMemoryEditor', () => {
       type('Likes tea', 'Likes green tea');
       press(SAVE);
       await waitFor(() => expect(saved).toHaveBeenCalled());
-      facts = [...facts];
+      facts = [fact('d', 'Has a cat'), ...facts];
       await act(() => queryClient.invalidateQueries());
-      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      await waitFor(() => expect(texts()[0]).toBe('Has a cat'));
+      facts = facts.map((each) =>
+        each.id === 'a' ? fact('a', 'Likes black tea', 'profile', LATER) : each,
+      );
       refuse = conflict;
+      let read = () => {};
+      reads = new Promise((resolve) => {
+        read = resolve;
+      });
       await act(async () => answer());
+      // Before the facts are read again, it is said with no line named.
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      await act(async () => read());
       await screen.findByText('bots.chat.file.memory.conflict 1');
+    });
+
+    // What breaks this: a read that finds nothing new taken for none, as when
+    // the console had the bot's change before the save was refused over it.
+    it('is over once the line is taken back, though the list had the change before the save', async () => {
+      await open();
+      type('Likes tea', 'Likes green tea');
+      type('Ships on Fridays', 'Ships on Mondays');
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      await act(() => queryClient.invalidateQueries());
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+      type('Likes green tea', 'Likes black tea');
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(screen.getByText(UNSAVED)).toBeTruthy();
     });
 
     it('takes no answer while another save is on its way', async () => {
