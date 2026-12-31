@@ -7,7 +7,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 export interface BotGoalRepositoryPort {
   /** The bot's goal, if it has one. */
   findForBot(organizationId: string, botId: string): Promise<BotGoalEntity | null>;
-  /** The turn that calls a tool about `goal`, with when each was asked; `None` when it is gone. */
+  /** The turn that calls a tool about `goal`, with when each was asked; `None` when either is gone. */
   findCaller(goal: BotGoalEntity, turnId: string): Promise<Option<GoalCaller>>;
   /**
    * Sets the goal a turn's `set_goal` asks for (its `originTurnId`) in place of

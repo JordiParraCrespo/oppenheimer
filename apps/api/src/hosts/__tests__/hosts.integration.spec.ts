@@ -860,6 +860,13 @@ describe('Hosts & pairing (integration)', () => {
       expect(
         await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
       ).toEqual([{ currentNetworkId: null }]);
+      // A link whose host was unpaired while it opened leaves no current network behind.
+      await dataSource.query(`UPDATE "host" SET "unpairedAt" = now() WHERE "id" = $1`, [id]);
+      const late = await metadata.recordNetwork(id, observation, new Date());
+      expect(late.isNone()).toBe(true);
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
       // Only that host's: this one is still on its network.
       expect(
         await rows(

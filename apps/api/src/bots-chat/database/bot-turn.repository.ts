@@ -21,7 +21,6 @@ import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
 import { sendsAsItGoes } from '../domain/channels/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
-import { isSteerOlderThanGoal } from '../domain/follow-ups/bot-goal.policy';
 import {
   HEARTBEAT_QUIET_ORIGINS,
   type HeartbeatView,
@@ -44,12 +43,12 @@ import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
 import { BotGoalMapper } from './bot-goal.mapper';
 import {
   claimContinuationWithin,
-  findAskedGoalWithin,
   holdGoalWithin,
   owesGoalWithin,
   setGoalWithin,
 } from './bot-goal.repository';
 import { recordTurnWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotLoopMapper } from './bot-loop.mapper';
 import {
   claimLoopWithin,
@@ -686,10 +685,7 @@ export class BotTurnRepository
         .addOrderBy('turn.id', 'ASC')
         .getMany();
       const taken: BotSteerTaken[] = [];
-      const goal = await findAskedGoalWithin(manager, running);
-      const waiting = records
-        .map((record) => this.mapper.toDomain(record))
-        .filter((steer) => takes(steer) && !isSteerOlderThanGoal(goal, running, steer));
+      const waiting = records.map((record) => this.mapper.toDomain(record)).filter(takes);
       for (const steer of waiting) {
         const moved = await moveSteerWithin(manager, running, steer);
         if (moved) taken.push(moved);
@@ -870,7 +866,7 @@ export async function enqueueLocked(
 /**
  * One steer moved into the running turn, in one statement under the caller's
  * lock on the bot: its message becomes the turn's newest (after the turn's
- * last stored position, as of now), so a worker that dies before the
+ * last stored position, as of now, with when it was said kept beside), so a worker that dies before the
  * transcript places it still reads it in order, and its queued turn is
  * deleted. A queued turn with a source key (a channel's message) is ended
  * instead, empty, so its key still makes a delivery twice of that message
@@ -886,7 +882,7 @@ async function moveSteerWithin(
   // for the delete, whose cascade finds the message gone from the steer's turn.
   const [moved]: { id: string; content: string }[] = await manager.query(
     `WITH moved AS (
-       UPDATE bot_message SET "turnId" = $3, "createdAt" = now(),
+       UPDATE bot_message SET "turnId" = $3, "saidAt" = "createdAt", "createdAt" = now(),
               "position" = (SELECT coalesce(max(m."position"), 0) + 1 FROM bot_message m
                              WHERE m."organizationId" = $1 AND m."turnId" = $3)
         WHERE "organizationId" = $1 AND "turnId" = $2 AND "role" = 'user'
@@ -942,23 +938,6 @@ async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Pro
   );
   const next = held[0]?.id;
   if (next) turn.holdReplyFor(next);
-}
-
-/**
- * Locks the bot's row for the rest of the transaction: the one lock a send
- * and the end of a turn take turns on, so only one of them decides which
- * turn is due. `FOR NO KEY UPDATE` leaves the bot's turns free to reference
- * it. Whether the bot is still there.
- */
-export async function lockBot(
-  manager: EntityManager,
-  turn: Pick<BotTurnEntity, 'organizationId' | 'botId'>,
-): Promise<boolean> {
-  const bot: unknown[] = await manager.query(
-    `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-    [turn.organizationId, turn.botId],
-  );
-  return bot.length > 0;
 }
 
 /**

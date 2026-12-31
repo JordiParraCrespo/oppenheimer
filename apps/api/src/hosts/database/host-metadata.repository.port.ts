@@ -1,4 +1,5 @@
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { Option } from 'oxide.ts';
 import type {
   HostInventory,
   HostNetwork,
@@ -78,14 +79,15 @@ export interface HostMetadataRepositoryPort {
    * and append `network_changed` when that moved the host. `eventsFor` names
    * the domain events a move owes — the new-network notice — and they are
    * staged on the outbox in the same transaction, so a move and its email
-   * commit together or not at all.
+   * commit together or not at all. `None`, and nothing written, once the host is
+   * unpaired: a network made current then would never leave with retention.
    */
   recordNetwork(
     hostId: string,
     observation: NetworkObservation,
     at: Date,
     eventsFor?: (movedFrom: HostNetwork, network: HostNetwork) => DomainEvent[],
-  ): Promise<RecordedNetwork>;
+  ): Promise<Option<RecordedNetwork>>;
   /** A host's timeline, newest first, keyset-paginated. */
   findTimeline(hostId: string, before: TimelineCursor | null, limit: number): Promise<TimelinePage>;
   /** Retention, one batch per call: networks unseen since `cutoff` and current for no host. */

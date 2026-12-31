@@ -7,7 +7,6 @@ import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import {
-  type AskedGoal,
   GOAL_KEY_PREFIX,
   type GoalCaller,
   mayActOnGoal,
@@ -18,6 +17,7 @@ import { BotGoalMapper } from './bot-goal.mapper';
 import { BotGoalOrmEntity } from './bot-goal.orm-entity';
 import type { BotGoalRepositoryPort, GoalTurnSpend } from './bot-goal.repository.port';
 import { endGoalWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageWriteRepository } from './bot-message-write.repository';
 
 @Injectable()
@@ -50,6 +50,8 @@ export class BotGoalRepository
 
   set(goal: BotGoalEntity): Promise<BotGoalEntity | 'newer' | null> {
     return this.dataSource.transaction(async (manager) => {
+      // As `/goal` locks: a goal set meanwhile is then seen, not run into.
+      await lockBot(manager, goal);
       const previous = await lockGoalWithin(manager, goal);
       if (previous) {
         const caller = await findCallerWithin(manager, previous, goal.originTurnId);
@@ -129,15 +131,18 @@ export class BotGoalRepository
   }
 }
 
+/** When a message of the person's was said, as SQL: a steer's place in the chat is when a turn took it. */
+const saidAt = (message: string) => `coalesce(${message}."saidAt", ${message}."createdAt")`;
+
 /**
  * When a goal was asked for, as SQL over `bot_goal goal` and its `bot_turn origin`:
- * when that turn was queued, or took the last of the person's messages before
- * it set the goal.
+ * when that turn was queued, or the last of the person's messages in it before
+ * it set the goal was said.
  */
 const GOAL_ASKED_AT = `greatest(origin."createdAt",
-  (SELECT max(asked."createdAt") FROM bot_message asked
+  (SELECT max(${saidAt('asked')}) FROM bot_message asked
     WHERE asked."organizationId" = goal."organizationId" AND asked."turnId" = goal."originTurnId"
-      AND asked.role = 'user' AND asked."createdAt" <= goal."createdAt"))`;
+      AND asked.role = 'user' AND ${saidAt('asked')} <= goal."createdAt"))`;
 
 /** The turn that calls a tool about `goal`; `None` when either is gone. */
 async function findCallerWithin(
@@ -148,7 +153,7 @@ async function findCallerWithin(
   // PK_bot_goal; PK_bot_turn, twice; IDX_bot_message_turn, twice.
   const [caller]: GoalCaller[] = await manager.query(
     `SELECT turn.id, turn."sourceKey", turn."createdAt" AS "queuedAt",
-            (SELECT max(message."createdAt") FROM bot_message message
+            (SELECT max(${saidAt('message')}) FROM bot_message message
               WHERE message."organizationId" = goal."organizationId" AND message."turnId" = turn.id
                 AND message.role = 'user') AS "toldAt",
             ${GOAL_ASKED_AT} AS "goalAskedAt"
@@ -159,22 +164,6 @@ async function findCallerWithin(
     [goal.organizationId, goal.id, turnId],
   );
   return caller ? Some(caller) : None;
-}
-
-/** The goal the bot has, with when it was asked for; null when it has none. */
-export async function findAskedGoalWithin(
-  manager: EntityManager,
-  bot: Pick<BotGoalEntity, 'organizationId' | 'botId'>,
-): Promise<AskedGoal | null> {
-  // UQ_bot_goal_bot; PK_bot_turn; IDX_bot_message_turn.
-  const [goal]: AskedGoal[] = await manager.query(
-    `SELECT goal."originTurnId", ${GOAL_ASKED_AT} AS "askedAt"
-       FROM bot_goal goal
-       JOIN bot_turn origin ON origin.id = goal."originTurnId"
-      WHERE goal."organizationId" = $1 AND goal."botId" = $2`,
-    [bot.organizationId, bot.botId],
-  );
-  return goal ?? null;
 }
 
 /** The bot's goal, its row locked until the transaction ends, so what replaces it is decided on the goal there is. */

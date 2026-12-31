@@ -21,7 +21,6 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
-  isSteerOlderThanGoal,
   mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { heldBy } from '../domain/turns/bot-rate-limit.policy';
@@ -473,22 +472,5 @@ describe('mayActOnGoal', () => {
   ])('%s', (_name, id, sourceKey, queuedAt, toldAt, may) => {
     const caller = { id, sourceKey, queuedAt, toldAt, goalAskedAt: askedAt };
     expect(mayActOnGoal(set, caller)).toBe(may);
-  });
-});
-
-// What breaks this: "drop this goal", steered in just before a `/goal`, taken
-// after it and ending the goal the person asked for last.
-describe('isSteerOlderThanGoal', () => {
-  const askedAt = new Date('2026-12-02T10:00:00.000Z');
-  const set = { originTurnId: 'turn-0', askedAt };
-  const at = (createdAt: string) => ({ createdAt: new Date(createdAt) });
-
-  it.each([
-    ['a steer sent before it', set, 'turn-1', '2026-12-02T09:59:59.999Z', true],
-    ['a steer sent since', set, 'turn-1', '2026-12-02T10:00:00.001Z', false],
-    ['a steer into the turn that set it', set, 'turn-0', '2026-12-02T09:59:59.999Z', false],
-    ['a bot with no goal', null, 'turn-1', '2026-12-02T09:59:59.999Z', false],
-  ])('%s', (_name, asked, running, sentAt, older) => {
-    expect(isSteerOlderThanGoal(asked, { id: running }, at(sentAt))).toBe(older);
   });
 });

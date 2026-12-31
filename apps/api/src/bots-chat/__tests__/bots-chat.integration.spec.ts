@@ -4082,6 +4082,15 @@ describe('bots chat (integration)', () => {
       const goal = goalFor(bot, yours.turn.id, 'Ship it');
       await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
 
+      // The bot's own words in it are not the person's.
+      await messages.insert(
+        BotMessageEntity.createNew({
+          ...yours.message.getProps(),
+          turnId: working.id,
+          role: 'assistant',
+          position: 5,
+        }),
+      );
       expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toBe('newer');
       expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
 
@@ -4101,6 +4110,14 @@ describe('bots chat (integration)', () => {
       const waiting = sent(bot, 'Drop this goal');
       await turns.enqueue(waiting.turn, waiting.message, null);
 
+      await messages.insert(
+        BotMessageEntity.createNew({
+          ...waiting.message.getProps(),
+          turnId: working.id,
+          role: 'assistant',
+          position: 5,
+        }),
+      );
       const own = goalFor(bot, working.id, 'Triage the bugs');
       await goals.set(own);
       const stops = (await goals.findCaller(own, waiting.turn.id)).unwrap();
@@ -4115,37 +4132,89 @@ describe('bots chat (integration)', () => {
       expect(await goals.set(goalFor(bot, waiting.turn.id, 'Nothing'))).toBe('newer');
     });
 
-    // What breaks this: the steer dated as of its take, so what was said about the
-    // old goal counts as said after the new one.
-    it('leaves a steer sent before a /goal to run as its own turn, and takes one sent since', async () => {
-      const bot = await create('Steered');
-      const working = await runningTurn(bot);
-      const before = sent(bot, 'Drop this goal', { steer: true });
-      await turns.enqueue(before.turn, before.message, null);
-      const yours = sent(bot, '/goal Ship it');
-      const goal = goalFor(bot, yours.turn.id, 'Ship it');
-      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
-      const since = sent(bot, 'And tell me when it is out', { steer: true });
-      await turns.enqueue(since.turn, since.message, null);
+    // What breaks this: a steer dated as of its take, or of its place in the chat, so
+    // what was said about the old goal counts as said after the new one.
+    it('weighs a steer by when it was said, whether a turn takes it before or after the /goal', async () => {
+      for (const takenFirst of [true, false]) {
+        const bot = await create(`Steered ${takenFirst}`);
+        const working = await runningTurn(bot);
+        const before = sent(bot, 'Drop this goal', { steer: true });
+        await turns.enqueue(before.turn, before.message, null);
+        const take = () => turns.takeSteers(working, () => true);
+        if (takenFirst) expect(await take()).toHaveLength(1);
+        const yours = sent(bot, '/goal Ship it');
+        const goal = goalFor(bot, yours.turn.id, 'Ship it');
+        await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+        if (!takenFirst) expect(await take()).toHaveLength(1);
+        await messages.placeSteer(
+          working,
+          { messageId: before.message.id, position: 3 },
+          new Date(),
+        );
+        expect(await goals.set(goalFor(bot, working.id, 'Nothing'))).toBe('newer');
 
-      const taken = await turns.takeSteers(working, () => true);
-      expect(taken.map((steer) => steer.turnId)).toEqual([since.turn.id]);
-      const left = (await goals.findCaller(goal, before.turn.id)).unwrap();
-      expect(mayActOnGoal(goal, left)).toBe(false);
+        const since = sent(bot, 'Drop this one too', { steer: true });
+        await turns.enqueue(since.turn, since.message, null);
+        await take();
+        const caller = (await goals.findCaller(goal, working.id)).unwrap();
+        expect(mayActOnGoal(goal, caller)).toBe(true);
+      }
     });
 
-    it('dates a goal by the message that asked its turn for it', async () => {
+    it('dates a goal by when what asked its turn for it was said, and by nothing said after', async () => {
       const bot = await create('Dated');
       const working = await runningTurn(bot);
-      const waiting = sent(bot, 'Drop this goal');
-      await turns.enqueue(waiting.turn, waiting.message, null);
-      const asks = sent(bot, 'Your goal is to ship it', { steer: true });
-      await turns.enqueue(asks.turn, asks.message, null);
-      await turns.takeSteers(working, (steer) => steer.id === asks.turn.id);
+      const queue = async (text: string, options = {}) => {
+        const { turn, message } = sent(bot, text, options);
+        await turns.enqueue(turn, message, null);
+        return turn;
+      };
+      const older = await queue('Drop this goal');
+      await queue('Your goal is to ship it', { steer: true });
+      const newer = await queue('No, drop that');
+      await turns.takeSteers(working, () => true);
       const goal = goalFor(bot, working.id, 'Ship it');
       await goals.set(goal);
-      const caller = (await goals.findCaller(goal, waiting.turn.id)).unwrap();
+      await queue('Use staging', { steer: true });
+      await turns.takeSteers(working, () => true);
+
+      const may = async (turn: BotTurnEntity) =>
+        mayActOnGoal(goal, (await goals.findCaller(goal, turn.id)).unwrap());
+      expect(await may(older)).toBe(false);
+      expect(await may(newer)).toBe(true);
+    });
+
+    // What breaks this: a goal set by a turn nobody wrote to (a routine's, a wake's)
+    // dated by nothing, so every older turn may act on it.
+    it('dates a goal by its turn when the person said nothing in it', async () => {
+      const bot = await create('Wordless');
+      const older = await runningTurn(bot);
+      const wake = sent(bot, 'x');
+      await turns.enqueue(wake.turn, wake.message, null);
+      await dataSource.query(`DELETE FROM bot_message WHERE id = $1`, [wake.message.id]);
+      const goal = goalFor(bot, wake.turn.id);
+      await goals.set(goal);
+      const caller = (await goals.findCaller(goal, older.id)).unwrap();
+      expect(caller.goalAskedAt).toBeInstanceOf(Date);
       expect(mayActOnGoal(goal, caller)).toBe(false);
+    });
+
+    // What breaks this: a turn's set_goal that does not take the bot's lock, so two
+    // first goals meet on the unique key and one write fails.
+    it('leaves the /goal standing when a turn sets one at the same moment', async () => {
+      const bot = await create('At once');
+      const working = await runningTurn(bot);
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      let own: ReturnType<typeof goals.set> | undefined;
+      await dataSource.transaction(async (manager) => {
+        await manager.query(`SELECT 1 FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
+        own = goals.set(goalFor(bot, working.id, 'Triage the bugs'));
+        await vi.waitFor(async () => expect(await sessionsWaitingForALock(dataSource)).toBe(1));
+      });
+      await own;
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
     });
 
     it('answers a goal tool’s turn only within its workspace', async () => {
@@ -4153,10 +4222,13 @@ describe('bots chat (integration)', () => {
       const turn = await runningTurn(bot);
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
-      const elsewhere = goalFor(await create('Elsewhere'), turn.id);
-      vi.spyOn(elsewhere, 'organizationId', 'get').mockReturnValue(randomUUID());
       expect((await goals.findCaller(goal, turn.id)).unwrap()).toMatchObject({ id: turn.id });
-      expect((await goals.findCaller(elsewhere, turn.id)).isNone()).toBe(true);
+
+      const elsewhere = await create('Elsewhere', { organization: await insertOrganization() });
+      const theirs = await runningTurn(elsewhere);
+      expect((await goals.findCaller(goal, theirs.id)).isNone()).toBe(true);
+      vi.spyOn(goal, 'organizationId', 'get').mockReturnValue(elsewhere.organizationId);
+      expect((await goals.findCaller(goal, turn.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a /goal's turn queued in one transaction and its goal

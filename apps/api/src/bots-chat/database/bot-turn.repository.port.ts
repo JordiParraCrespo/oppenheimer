@@ -234,8 +234,7 @@ export interface BotTurnRepositoryPort {
    * an edit or the worker that would run it sees it either waiting or gone. The message becomes the
    * running turn's newest, as of the take, until the transcript places it
    * where the turn delivered it. A steer whose message carries images stays
-   * queued: the running turn would not read them. So does one older than the
-   * goal another turn set (`isSteerOlderThanGoal`).
+   * queued: the running turn would not read them.
    */
   takeSteers(
     running: BotTurnEntity,

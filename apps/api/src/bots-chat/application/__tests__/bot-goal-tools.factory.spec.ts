@@ -193,7 +193,10 @@ describe('BotGoalToolsFactory', () => {
   it('leaves the goal alone for a turn cleared with its chat', async () => {
     const { goalsOf, call } = setup(open(), null);
     const result = await call('end_goal', { outcome: 'met', reason: 'Done' });
-    expect(result).toMatchObject({ isError: false, content: 'You have no goal to end.' });
+    expect(result).toMatchObject({
+      isError: false,
+      content: expect.stringContaining('Your goal changed meanwhile'),
+    });
     expect(goalsOf.end).not.toHaveBeenCalled();
   });
 

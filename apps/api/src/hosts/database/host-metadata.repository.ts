@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { inventoryChanges } from '../domain/inventory/host-inventory.policy';
 import type {
@@ -206,19 +207,25 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
 
   /**
    * Under the presence row's lock, so two links racing on a reconnect agree
-   * on what "before" was.
+   * on what "before" was, and an unpair that cleared the network meanwhile is seen.
    */
   async recordNetwork(
     hostId: string,
     observation: NetworkObservation,
     at: Date,
     eventsFor?: (movedFrom: HostNetwork, network: HostNetwork) => DomainEvent[],
-  ): Promise<RecordedNetwork> {
+  ): Promise<Option<RecordedNetwork>> {
     return this.outbox.transaction(async (manager) => {
       const [presence] = (await manager.query(
         `SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`,
         [hostId],
       )) as Pick<HostPresenceOrmEntity, 'currentNetworkId'>[];
+      // allow(unscoped-read): the host's own link reports, known by its host id alone.
+      const paired: unknown[] = await manager.query(
+        `SELECT 1 FROM "host" WHERE "id" = $1 AND "unpairedAt" IS NULL`,
+        [hostId],
+      );
+      if (paired.length === 0) return None;
       const [row] = (await manager.query(
         `INSERT INTO "host_network" AS n
            ("hostId", "ip", "countryCode", "region", "city", "asn", "asnOrg",
@@ -274,7 +281,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
         );
         await this.outbox.stageEvents(manager, eventsFor?.(movedFrom, network) ?? []);
       }
-      return { network, movedFrom };
+      return Some({ network, movedFrom });
     });
   }
 
@@ -376,7 +383,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
   }
 
   async clearCurrentNetwork(manager: EntityManager, hostId: string): Promise<void> {
-    // The presence row first, as `recordNetwork` locks it, so the two never wait on each other.
+    // The presence row first, as `recordNetwork` locks it, so one waits for the other and they never deadlock.
     await manager.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [hostId]);
     await dateCurrentNetwork(manager, hostId);
     await manager.query(

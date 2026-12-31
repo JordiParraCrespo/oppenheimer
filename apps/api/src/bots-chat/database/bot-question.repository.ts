@@ -11,12 +11,13 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import type { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import { recordDecisionWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotQuestionMapper } from './bot-question.mapper';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
 import type { BotQuestionRepositoryPort } from './bot-question.repository.port';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The insert broke `UQ_bot_question_pending`: the bot already has a card waiting. */
 function isPendingTaken(error: unknown): boolean {

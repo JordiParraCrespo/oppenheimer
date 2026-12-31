@@ -125,7 +125,7 @@ export interface GoalCaller {
   id: string;
   sourceKey: string | null;
   queuedAt: Date;
-  /** The newest of the person's messages in it, a steer's as of when it was taken; null when it has none. */
+  /** When the newest of the person's messages in it was said, however late the turn took it; null when it has none. */
   toldAt: Date | null;
   goalAskedAt: Date;
 }
@@ -149,25 +149,6 @@ export function mayActOnGoal(
     (!isContinuation && caller.queuedAt > caller.goalAskedAt) ||
     (caller.toldAt !== null && caller.toldAt > caller.goalAskedAt)
   );
-}
-
-/** The goal a bot has, as a waiting steer is weighed against it. */
-export interface AskedGoal {
-  originTurnId: string;
-  askedAt: Date;
-}
-
-/**
- * Whether a waiting steer is older than the goal the bot has now, which
- * another turn set. It stays queued and runs as its own turn: taken, it would
- * count as said just now, and a message about the goal before could end this one.
- */
-export function isSteerOlderThanGoal(
-  goal: AskedGoal | null,
-  running: { id: string },
-  steer: { createdAt: Date },
-): boolean {
-  return goal !== null && goal.originTurnId !== running.id && steer.createdAt <= goal.askedAt;
 }
 
 /**

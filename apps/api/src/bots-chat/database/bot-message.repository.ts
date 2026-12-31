@@ -15,6 +15,7 @@ import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { claimShownWithin } from './bot-attachment.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageMapper } from './bot-message.mapper';
 import { BotMessageOrmEntity } from './bot-message.orm-entity';
 import {
@@ -30,7 +31,6 @@ import {
   messageParameters,
 } from './bot-message-write.repository';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
-import { lockBot } from './bot-turn.repository';
 
 @Injectable()
 export class BotMessageRepository

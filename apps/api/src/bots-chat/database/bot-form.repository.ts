@@ -14,9 +14,10 @@ import { BotFormMapper } from './bot-form.mapper';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
 import type { BotFormRepositoryPort } from './bot-form.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The insert broke `UQ_bot_form_pending`: the bot already has a form waiting. */
 function isPendingTaken(error: unknown): boolean {

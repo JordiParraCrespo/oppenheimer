@@ -27,11 +27,12 @@ import type {
   NamedBotApproval,
 } from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';

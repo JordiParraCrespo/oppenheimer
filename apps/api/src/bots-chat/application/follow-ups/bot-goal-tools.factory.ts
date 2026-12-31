@@ -107,11 +107,10 @@ export class BotGoalToolsFactory implements BotToolArea {
         const goal = await this.goals.findForBot(context.organizationId, context.botId);
         if (!goal) return 'You have no goal to end.';
         const found = await this.goals.findCaller(goal, context.turnId);
-        if (found.isNone()) return 'You have no goal to end.';
-        const caller = found.unwrap();
-        if (!mayActOnGoal(goal, caller)) {
+        if (found.isNone() || !mayActOnGoal(goal, found.unwrap())) {
           return promptText('goals/tools.end-goal-goal-changed-meanwhile');
         }
+        const caller = found.unwrap();
         const ownTurn = isGoalTurn(goal, caller);
         if (input.outcome === 'blocked') {
           goal.pause('blocked', input.reason, this.clock.now().toDate());
