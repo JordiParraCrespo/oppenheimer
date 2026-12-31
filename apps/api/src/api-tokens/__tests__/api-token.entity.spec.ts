@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
   ApiTokenEntity,
@@ -99,7 +100,7 @@ describe('ApiTokenEntity usability', () => {
 
   it('is due a last-used write once the granularity has passed, equality included', () => {
     const usedAt = new Date('2026-06-01T00:00:00.000Z');
-    const later = (ms: number) => new Date(usedAt.getTime() + ms);
+    const later = (ms: number) => Time.fromDate(usedAt).add(Duration.milliseconds(ms)).toDate();
 
     expect(isLastUseStale(null, usedAt)).toBe(true);
     expect(isLastUseStale(usedAt, later(LAST_USED_GRANULARITY_MS - 1))).toBe(false);

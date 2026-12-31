@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { PauseDefaultBotHeartbeats1794775608906 } from '../automations/database/migrations/1794775608906-PauseDefaultBotHeartbeats';
 import { createTestDatabase } from './integration-services';
@@ -71,7 +72,7 @@ describe('migration PauseDefaultBotHeartbeats (integration)', () => {
           id,
           position,
           JSON.stringify({ minute: 17, ...trigger }),
-          paused ? null : new Date(Date.now() + 3_600_000),
+          paused ? null : Time.now().add(Duration.hours(1)).toDate(),
         ],
       );
     }

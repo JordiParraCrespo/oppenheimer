@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { DataSource, type Logger } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { AccessGrantOrmEntity } from '../database/access-grant.orm-entity';
@@ -101,14 +102,14 @@ describe('AccessGrantRepository (integration)', () => {
         'user',
         ids.user,
         resources.future,
-        new Date(Date.now() + 3_600_000).toISOString(),
+        Time.now().add(Duration.hours(1)).toISOString(),
       );
       await insertGrant(
         ids.organization,
         'user',
         ids.user,
         resources.expired,
-        new Date(Date.now() - 3_600_000).toISOString(),
+        Time.now().subtract(Duration.hours(1)).toISOString(),
       );
       await insertGrant(ids.organization, 'user', ids.otherUser, resources.otherUser);
       await insertGrant(ids.otherOrganization, 'user', ids.user, resources.otherOrganization);
