@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { whatsappNumberOf } from '../domain/whatsapp-owner-code.policy';
+import type { WhatsappAccountView } from '../queries/find-whatsapp-accounts/find-whatsapp-accounts.query';
 import { WhatsappAccountResponseDto } from './whatsapp-account.response.dto';
 
 @Injectable()
@@ -10,13 +10,13 @@ export class WhatsappAccountResponseMapper {
    * link's, read now. The owner's numbers go out as `+digits`, never the
    * waiting code's hash.
    */
-  toResponse(
-    entity: WhatsappAccountEntity,
-    hostOnline: boolean,
-    now: Date,
-  ): WhatsappAccountResponseDto {
+  toResponse({
+    account: entity,
+    hostOnline,
+    readAt,
+  }: WhatsappAccountView): WhatsappAccountResponseDto {
     const dto = new WhatsappAccountResponseDto();
-    const showsQr = entity.showsQrAt(now);
+    const showsQr = entity.showsQrAt(readAt);
     dto.id = entity.id;
     dto.hostId = entity.hostId;
     dto.label = entity.label;

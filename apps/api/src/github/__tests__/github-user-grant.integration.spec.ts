@@ -57,7 +57,7 @@ describe('GitHub user grants (integration)', () => {
     await grants.upsert(grant(ana, 'first'));
     await grants.upsert({ ...grant(ana, 'second'), login: 'ana-renamed' });
 
-    await expect(grants.findByUserId(ana)).resolves.toEqual({
+    expect((await grants.findByUserId(ana)).unwrap()).toEqual({
       ...grant(ana, 'second'),
       login: 'ana-renamed',
     });
@@ -71,7 +71,7 @@ describe('GitHub user grants (integration)', () => {
     await expect(grants.replace(read, grant(ana, 'winner'))).resolves.toBe(true);
     await expect(grants.replace(read, grant(ana, 'loser'))).resolves.toBe(false);
 
-    await expect(grants.findByUserId(ana)).resolves.toEqual(grant(ana, 'winner'));
+    expect((await grants.findByUserId(ana)).unwrap()).toEqual(grant(ana, 'winner'));
   });
 
   it('leaves a grant given since the read, whether the old one refreshed or was refused', async () => {
@@ -83,7 +83,7 @@ describe('GitHub user grants (integration)', () => {
     await expect(grants.replace(read, grant(ana, 'refreshed'))).resolves.toBe(false);
     await grants.drop(read);
 
-    await expect(grants.findByUserId(ana)).resolves.toEqual(grant(ana, 'reconnected'));
+    expect((await grants.findByUserId(ana)).unwrap()).toEqual(grant(ana, 'reconnected'));
   });
 
   it('drops the grant it read, and nobody else’s', async () => {
@@ -95,7 +95,7 @@ describe('GitHub user grants (integration)', () => {
     await grants.replace(grant(ben, 'same'), grant(ben, 'refreshed'));
     await grants.drop(grant(ana, 'same'));
 
-    await expect(grants.findByUserId(ana)).resolves.toBeNull();
-    await expect(grants.findByUserId(ben)).resolves.toEqual(grant(ben, 'refreshed'));
+    expect((await grants.findByUserId(ana)).isNone()).toBe(true);
+    expect((await grants.findByUserId(ben)).unwrap()).toEqual(grant(ben, 'refreshed'));
   });
 });

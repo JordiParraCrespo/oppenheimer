@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `better-auth.config` opens a real Postgres pool at import time, so mock it
@@ -35,6 +36,8 @@ import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 import { AdminNotAllowedError } from '../admin-error.util';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
   cookie: 'session=abc',
@@ -63,6 +66,7 @@ describe('AdminAuthGateway', () => {
     gateway = new AdminAuthGateway(
       delegatedSessions,
       configStub({ admin: { sessionPageSize: 3 } }),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -225,7 +229,10 @@ describe('AdminAuthGateway', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'session',
-        where: expect.arrayContaining([{ field: 'userId', value: 'u1' }]),
+        where: [
+          { field: 'userId', value: 'u1' },
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     expect(result).toHaveLength(1);
@@ -275,10 +282,11 @@ describe('AdminAuthGateway', () => {
     // Found by id *and* owner, so another user's session id finds nothing.
     expect(findOne).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.arrayContaining([
+        where: [
           { field: 'id', value: 's2' },
           { field: 'userId', value: 'u1' },
-        ]),
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     // The client passed a session id; the raw token never left the gateway.

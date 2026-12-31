@@ -1,6 +1,8 @@
 import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
 import { BOT_SUMMARY_MAX } from '../domain/memory/bot-summary.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A bot's conversation summary as an aggregate: a first one is not stored
  * yet (version 0, so its write is an insert), a revision only moves the
@@ -31,7 +33,12 @@ describe('BotConversationSummaryEntity', () => {
     expect(summary).toMatchObject({ content: 'More.', coversThroughMessageId: 'm-9' });
     expect(() =>
       summary.revise('Older.', { id: 'm-0', createdAt: at('2026-10-15T08:00:00Z') }),
-    ).toThrow('A summary only moves forward');
+    ).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('A summary only moves forward'),
+      }),
+    );
     expect(summary.coversThroughMessageId).toBe('m-9');
   });
 
@@ -51,7 +58,7 @@ describe('BotConversationSummaryEntity', () => {
         content: '   ',
         through: { id: 'm-1', createdAt: at('2026-10-15T09:00:00Z') },
       }),
-    ).toThrow();
+    ).toThrow(INVALID);
     const summary = first();
     summary.revise('z'.repeat(BOT_SUMMARY_MAX * 2), {
       id: 'm-2',

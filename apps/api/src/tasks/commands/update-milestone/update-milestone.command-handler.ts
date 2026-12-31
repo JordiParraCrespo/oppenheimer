@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { editOverRivals } from '../../application/edit-over-rivals.policy';
 import { TaskMilestoneNotFoundError } from '../../application/task-errors.factory';
@@ -21,6 +21,7 @@ export class UpdateMilestoneCommandHandler
     @Inject(MILESTONE_REPOSITORY)
     private readonly milestones: MilestoneRepositoryPort,
     private readonly filing: TaskFilingResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateMilestoneCommand): Promise<AggregateID> {
@@ -49,12 +50,8 @@ export class UpdateMilestoneCommandHandler
         ? await this.filing.activeProject(scope, changes.projectId)
         : undefined;
     milestone.actingAs(actor).expectVersion(changes.expectedVersion);
-    milestone.edit({
-      name: changes.name,
-      startDate: changes.startDate,
-      targetDate: changes.targetDate,
-      projectId,
-    });
+    const { name, startDate, targetDate } = changes;
+    milestone.edit({ name, startDate, targetDate, projectId }, this.clock.now().toDate());
     return this.milestones.save(milestone);
   }
 }

@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
@@ -12,6 +13,8 @@ import { UserErrors } from '../../../domain/user.errors';
 import { Email } from '../../../domain/value-objects/email.value-object';
 import { UpdateUserCommand } from '../update-user.command';
 import { UpdateUserCommandHandler } from '../update-user.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(): UserEntity {
   return UserEntity.create({
@@ -51,6 +54,7 @@ describe('UpdateUserCommandHandler', () => {
       userRepositoryFake(repo),
       sessionCacheFake(sessionCache),
       accountChangePolicyFake(),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -86,6 +90,7 @@ describe('UpdateUserCommandHandler', () => {
     expect(user.firstName).toBe('Updated');
     expect(user.isActive).toBe(false);
     expect(user.lastName).toBe('User');
+    expect(user.updatedAt).toEqual(NOW);
   });
 
   it('stages one UserDeactivatedDomainEvent when an active account is deactivated', async () => {
@@ -98,7 +103,7 @@ describe('UpdateUserCommandHandler', () => {
   });
 
   it('raises nothing when the account was already deactivated', async () => {
-    user.updateProfile({ isActive: false });
+    user.updateProfile({ isActive: false }, NOW);
     user.clearEvents();
 
     await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));

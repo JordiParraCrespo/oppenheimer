@@ -275,7 +275,7 @@ function setup(
       queryBusFake(queryBus.execute),
       commandBusFake(commandBus.execute),
       botSessionWatchResolverFake(watches),
-      new BotSessionWaitResolver(queryBusFake(queryBus.execute), CALL_CLOCK),
+      new BotSessionWaitResolver(queryBusFake(queryBus.execute)),
       new BotSessionLinkResolver(
         new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
       ),

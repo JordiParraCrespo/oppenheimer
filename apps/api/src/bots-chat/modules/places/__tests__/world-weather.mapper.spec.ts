@@ -1,3 +1,4 @@
+import { Time } from '@oppenheimer/backend-core';
 import { WorldWeatherMapper } from '../infrastructure/world-weather.mapper';
 import { MET_NORWAY_LISBON } from './world-weather-feeds.spec-support';
 
@@ -34,7 +35,7 @@ describe('WorldWeatherMapper.toForecast', () => {
     });
     expect(
       forecast.precipitation.every(
-        (item) => item.end.getTime() - item.start.getTime() === 3_600_000,
+        (item) => Time.fromDate(item.end).since(Time.fromDate(item.start)).toHours() === 1,
       ),
     ).toBe(true);
   });

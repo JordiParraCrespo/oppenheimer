@@ -7,6 +7,9 @@ import {
 import type { SlackAccountStatus } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
+import { SlackOwnerWroteDomainEvent } from './events/slack-owner-wrote.domain-event';
+import type { SlackInboundAction } from './slack-inbound.policy';
+import { slackChatIdOf } from './slack-text.policy';
 
 export interface SlackAccountProps {
   organizationId: string;
@@ -140,12 +143,15 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
    * New credentials for the same bot. Another Slack app, or the same app in
    * another workspace, has never met the owner: they send a `link` code again.
    */
-  replaceCredentials(next: {
-    identity: SlackIdentity;
-    sealedBotToken: Buffer;
-    sealedSigningSecret: Buffer;
-    tokenHint: string;
-  }): void {
+  replaceCredentials(
+    next: {
+      identity: SlackIdentity;
+      sealedBotToken: Buffer;
+      sealedSigningSecret: Buffer;
+      tokenHint: string;
+    },
+    now: Date,
+  ): void {
     const sameApp =
       next.identity.teamId === this.props.teamId &&
       next.identity.botUserId === this.props.botUserId;
@@ -157,18 +163,18 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
       statusReason: null,
     });
     if (!sameApp) this.props.ownerSlackUserId = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
    * Slack refused the token on a call: it reads `revoked` until connected
    * again, and the first refusal says every channel it watched is lost.
    */
-  revoke(reason: string): void {
+  revoke(reason: string, now: Date): void {
     if (this.props.status === 'connected') this.lose('revoked', null);
     this.props.status = 'revoked';
     this.props.statusReason = reason.slice(0, 200);
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** The person disconnects it: every channel it watched is lost with it. */
@@ -228,6 +234,30 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
     this.props.ownerLinkExpiresAt = null;
     this.setUpdatedAt(now);
     return true;
+  }
+
+  /** The owner's message as the event that wakes the bot; `position` is its place in the channel. */
+  ownerWrote(
+    asked: Extract<SlackInboundAction, { kind: 'owner' }>,
+    position: string,
+    correlationId: string | undefined,
+  ): SlackOwnerWroteDomainEvent {
+    return new SlackOwnerWroteDomainEvent({
+      aggregateId: this.id,
+      reason: `the owner of bot ${this.props.botId}'s Slack app asked it (${asked.command})`,
+      metadata: { correlationId },
+      organizationId: this.props.organizationId,
+      userId: this.props.userId,
+      botId: this.props.botId,
+      channel: asked.channel,
+      chatId: slackChatIdOf(asked.channel, asked.threadTs),
+      ts: asked.ts,
+      position,
+      command: asked.command,
+      text: asked.command === 'stop' ? '' : asked.text,
+      images: asked.images,
+      skippedFiles: asked.skippedFiles,
+    });
   }
 
   /** An app is always someone in a workspace: Slack named both when its token was checked. */

@@ -1,4 +1,5 @@
 import { type PullRequestWakeEvent, SESSION_WAKE_MAX_DELAY_MS } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   githubRepositoryName,
   pullEventPhrase,
@@ -61,10 +62,12 @@ export const wakeIds = {
  * now, one further than a week is a week away (the runner refuses both
  * before they get here). Null for a time that is not one.
  */
-export function wakeAt(askedIso: string, now: number): Date | null {
-  const asked = Date.parse(askedIso);
-  if (Number.isNaN(asked)) return null;
-  return new Date(Math.min(Math.max(asked, now), now + SESSION_WAKE_MAX_DELAY_MS));
+export function wakeAt(askedIso: string, now: Date): Date | null {
+  const asked = new Date(askedIso);
+  if (Number.isNaN(asked.getTime())) return null;
+  const latest = Time.fromDate(now).add(Duration.milliseconds(SESSION_WAKE_MAX_DELAY_MS)).toDate();
+  if (asked < now) return now;
+  return asked > latest ? latest : asked;
 }
 
 /**

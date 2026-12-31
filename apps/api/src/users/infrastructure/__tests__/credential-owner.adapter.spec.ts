@@ -1,3 +1,4 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userRepositoryFake } from '../../__tests__/users-ports.spec-support';
@@ -6,7 +7,7 @@ import { UserEntity, type UserProps } from '../../domain/user.entity';
 import { Email } from '../../domain/value-objects/email.value-object';
 import { UserCredentialOwnerAdapter } from '../credential-owner.adapter';
 
-const minute = 60 * 1000;
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(standing: Partial<Pick<UserProps, 'isActive' | 'banned' | 'banExpires'>>) {
   return UserEntity.create({
@@ -35,7 +36,10 @@ describe('UserCredentialOwnerAdapter', () => {
 
   beforeEach(() => {
     users = { findOneById: vi.fn() };
-    adapter = new UserCredentialOwnerAdapter(userRepositoryFake(users));
+    adapter = new UserCredentialOwnerAdapter(
+      userRepositoryFake(users),
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const withOwner = (user: UserEntity) =>
@@ -64,12 +68,19 @@ describe('UserCredentialOwnerAdapter', () => {
   });
 
   it('refuses an owner whose ban has not expired yet', async () => {
-    withOwner(makeUser({ banned: true, banExpires: new Date(Date.now() + 60 * minute) }));
+    withOwner(
+      makeUser({ banned: true, banExpires: Time.fromDate(NOW).add(Duration.hours(1)).toDate() }),
+    );
     await expect(adapter.findActiveOwner('user-uuid')).resolves.toBeNull();
   });
 
   it('accepts an owner whose ban has expired, before the plugin lifts it', async () => {
-    withOwner(makeUser({ banned: true, banExpires: new Date(Date.now() - minute) }));
+    withOwner(
+      makeUser({
+        banned: true,
+        banExpires: Time.fromDate(NOW).subtract(Duration.minutes(1)).toDate(),
+      }),
+    );
     await expect(adapter.findActiveOwner('user-uuid')).resolves.toMatchObject({ id: 'user-uuid' });
   });
 

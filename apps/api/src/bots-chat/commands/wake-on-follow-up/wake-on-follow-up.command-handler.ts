@@ -41,7 +41,8 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
   ) {}
 
   async execute({ job, metadata }: WakeOnFollowUpCommand): Promise<void> {
-    const first = await this.followUps.findOne(job.organizationId, job.followUpId);
+    const found = await this.followUps.findOne(job.organizationId, job.followUpId);
+    const first = found.isSome() ? found.unwrap() : null;
     if (!first || followUpJobAction(first, job) === 'skip') {
       this.logger.log({ message: 'Follow-up job skipped', ...job, status: first?.status });
       return;
@@ -55,14 +56,17 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
       return;
     }
     for (let tries = 1; ; tries += 1) {
-      const followUp =
-        tries === 1 ? first : await this.followUps.findOne(job.organizationId, job.followUpId);
-      const action = followUp ? followUpJobAction(followUp, job) : 'skip';
-      if (!followUp || action === 'skip') return;
+      const current =
+        tries === 1 ? found : await this.followUps.findOne(job.organizationId, job.followUpId);
+      if (current.isNone()) return;
+      const followUp = current.unwrap();
+      const action = followUpJobAction(followUp, job);
+      if (action === 'skip') return;
       if (await this.act(followUp, action, job, bot, ownerUserId, metadata)) return;
       // Another writer moved the row (a check's report, a cancel): decide
       // again on what it holds now, and past the tries let the worker retry
       // the job, never drop it, or the follow-up would have nothing due.
+      // allow(plain-error): a queue's job, which nobody waits for
       if (tries >= CLAIM_TRIES) throw new Error(`Follow-up ${job.followUpId} kept moving`);
     }
   }

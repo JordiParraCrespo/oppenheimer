@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
@@ -64,7 +64,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     propose: vi.fn().mockResolvedValue(null),
     record: vi.fn(),
   });
-  const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
+  const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming, systemClock);
   return { handler, sessions, runs, plan };
 }
 

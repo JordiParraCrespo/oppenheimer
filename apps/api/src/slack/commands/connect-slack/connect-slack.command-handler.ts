@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { lastFourOf } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
@@ -32,6 +33,7 @@ export class ConnectSlackCommandHandler
     @Inject(SLACK_SEALER) private readonly sealer: SlackSealerPort,
     @Inject(SLACK_WEB_API) private readonly slack: SlackWebApiPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -55,7 +57,7 @@ export class ConnectSlackCommandHandler
     const account = found.isSome()
       ? found.unwrap()
       : SlackAccountEntity.connect({ organizationId, userId: scope.userId, botId, ...credentials });
-    if (found.isSome()) account.replaceCredentials(credentials);
+    if (found.isSome()) account.replaceCredentials(credentials, this.clock.now().toDate());
     const put = await this.accounts.put(account);
     if (put === 'taken') {
       throw new SlackAppTakenError({

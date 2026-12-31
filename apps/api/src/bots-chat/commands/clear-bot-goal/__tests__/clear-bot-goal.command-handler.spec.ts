@@ -5,6 +5,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Option } from 'oxide.ts';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
@@ -23,7 +24,7 @@ function setup(stored: BotGoalEntity | null) {
     bot: vi.fn<BotLookupPort['bot']>(async () => storedBot()),
   };
   const goals = {
-    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
+    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => Option(stored)),
   } satisfies Partial<BotGoalRepositoryPort>;
   const goalsOf = { end: vi.fn<BotGoalResolver['end']>(async () => true) };
   const handler = new ClearBotGoalCommandHandler(

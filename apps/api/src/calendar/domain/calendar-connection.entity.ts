@@ -83,9 +83,9 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
   }
 
   /** Google said the grant is gone; the card offers Reconnect. */
-  revoke(): void {
+  revoke(now: Date): void {
     this.props.status = 'revoked';
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -93,13 +93,13 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
    * the new grant replaces the old one and the account is active again. Its
    * colour stays.
    */
-  reconnect(grant: CalendarGrantProps): void {
+  reconnect(grant: CalendarGrantProps, now: Date): void {
     this.props.accountEmail = grant.accountEmail;
     this.props.accountSubject = grant.accountSubject;
     this.props.refreshTokenSealed = grant.refreshTokenSealed;
     this.props.scopes = [...grant.scopes];
     this.props.status = 'active';
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** Whether a fresh grant is for this account: its subject, or its address on a row kept without one. */

@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import type { AppError } from '@oppenheimer/backend-core';
 import {
   defineAbilitiesFromPermissions,
   type PermissionDefinition,
@@ -56,7 +56,7 @@ describe('RoleGrantPolicy', () => {
 
     await expect(
       policy.assertGrantable(ACTOR, [{ action: 'manage', subject: 'all' }]),
-    ).rejects.toThrow(AppError);
+    ).rejects.toMatchObject({ code: 'ROLE_005' });
   });
 
   it('names what the actor is short of', async () => {
@@ -64,12 +64,12 @@ describe('RoleGrantPolicy', () => {
 
     // The catalog message titles the problem and stays stable; what this
     // caller is short of belongs in `detail`.
-    const error = await policy
-      .assertGrantable(ACTOR, [{ action: 'export', subject: 'Project' }])
-      .catch((thrown: AppError) => thrown);
-
-    expect(error).toBeInstanceOf(AppError);
-    expect((error as AppError).detail).toContain('export Project');
+    await expect(
+      policy.assertGrantable(ACTOR, [{ action: 'export', subject: 'Project' }]),
+    ).rejects.toMatchObject({
+      code: 'ROLE_005',
+      detail: expect.stringContaining('export Project'),
+    });
   });
 
   it('lets a full-access actor grant anything', async () => {
@@ -91,7 +91,6 @@ describe('RoleGrantPolicy', () => {
         .assertGrantable(ACTOR, [{ action: 'manage', subject: 'Session' }])
         .catch((thrown: AppError) => thrown);
 
-      expect(error).toBeInstanceOf(AppError);
       expect((error as AppError).code).toBe('ROLE_005');
       expect((error as AppError).detail).toContain('narrower conditions');
       expect((error as AppError).detail).toContain('manage Session');

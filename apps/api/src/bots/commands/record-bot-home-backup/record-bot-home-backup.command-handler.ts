@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
 import { BOT_DOCUMENT_REPOSITORY, BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotRepositoryPort } from '../../database/bot.repository.port';
@@ -26,6 +27,7 @@ export class RecordBotHomeBackupCommandHandler
     private readonly bots: BotRepositoryPort,
     @Inject(BOT_DOCUMENT_REPOSITORY)
     private readonly documents: BotDocumentRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, backup }: RecordBotHomeBackupCommand): Promise<void> {
@@ -37,16 +39,20 @@ export class RecordBotHomeBackupCommandHandler
     }
     const bot = found.unwrap();
     const documents = await this.documents.findAllForTurn(bot.organizationId, bot.id);
+    const now = this.clock.now().toDate();
     for (const name of BOT_DOCUMENT_NAMES) {
       const content = backup.documents[name];
       const document = documents.find((each) => each.name === name);
       if (content === null || !document) continue;
-      const outcome = document.write({
-        content,
-        baseRevision: document.revision,
-        actor: { kind: 'bot' },
-        note: backup.step,
-      });
+      const outcome = document.write(
+        {
+          content,
+          baseRevision: document.revision,
+          actor: { kind: 'bot' },
+          note: backup.step,
+        },
+        now,
+      );
       if (outcome === 'written' && (await this.documents.save(document)) === 'conflict') {
         this.logger.warn({
           message: 'a home backup lost to a write at the same time',

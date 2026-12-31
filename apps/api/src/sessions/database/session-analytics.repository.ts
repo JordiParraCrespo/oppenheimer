@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { sqlList } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
 import {
   type ActivityEvent,
   type ActivitySession,
   SESSION_ACTIVITY_KINDS,
 } from '../domain/activity/session-activity.policy';
+import { ENDED_SESSION_STATES, READABLE_AGENT_STATES } from '../domain/session-state.policy';
 import { SessionAnalyticsMapper } from './session-analytics.mapper';
 import type {
   PlanLimitReading,
@@ -193,8 +195,8 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
           AND ($6::uuid IS NULL OR s."id" > $6::uuid)
           AND s."createdAt" < ${TO}
           AND (s."createdAt" >= ${FROM} OR s."lastEventAt" >= ${FROM}
-               OR (s."state" NOT IN ('resolved', 'failed') AND s."stoppedAt" IS NULL
-                   AND s."lastObservedState" IN ('working', 'blocked', 'idle', 'done')))
+               OR (s."state" NOT IN (${sqlList(ENDED_SESSION_STATES)}) AND s."stoppedAt" IS NULL
+                   AND s."lastObservedState" IN (${sqlList(READABLE_AGENT_STATES)})))
         ORDER BY s."id"
         LIMIT $7`,
       [

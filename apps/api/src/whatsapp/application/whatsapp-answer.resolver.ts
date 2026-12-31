@@ -114,8 +114,8 @@ export class WhatsappAnswerResolver {
   async decide(
     account: WhatsappAccountEntity,
     drafts: readonly WhatsappMessageDraft[],
+    now: Date,
   ): Promise<WhatsappDecidedBatch> {
-    const now = new Date();
     const raw = drafts.map((draft) => whatsappInboundAction(account, draft));
     const switchedTo = await this.botsNamed(
       account,
@@ -150,7 +150,7 @@ export class WhatsappAnswerResolver {
         if (stopped) changed.add(grant);
         // Writing again resumes the chat whether or not a bot answers it yet.
         const wrote = whatsappContactAction(account, true, draft).kind === 'contact';
-        if (grant && wrote && !late && grant.resume()) changed.add(grant);
+        if (grant && wrote && !late && grant.resume(now)) changed.add(grant);
         const quiet = (late && action.kind === 'contact') || (action.kind === 'stop' && !stopped);
         actions.set(keyOf(draft), quiet ? { kind: 'ignore' } : action);
         return draft;
@@ -261,6 +261,7 @@ export class WhatsappAnswerResolver {
     account: WhatsappAccountEntity,
     stored: readonly WhatsappStoredMessage[],
     batch: WhatsappDecidedBatch,
+    now: Date,
   ): Promise<void> {
     let late: WhatsappStoredMessage | null = null;
     let held: WhatsappStoredMessage | null = null;
@@ -309,11 +310,7 @@ export class WhatsappAnswerResolver {
         null,
       );
     }
-    if (
-      held &&
-      account.tellOwnerMoved(new Date()) &&
-      (await this.accounts.saveOwnerTold(account))
-    ) {
+    if (held && account.tellOwnerMoved(now) && (await this.accounts.saveOwnerTold(account))) {
       await this.replies.send(
         account,
         { chatId: held.chatId, quote: null },

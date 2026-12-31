@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { BotTurnFailure, BotTurnOrigin, BotTurnStatus } from '@oppenheimer/shared';
 import { BOT_PROVIDER_HOLD_MS, heldByProvider } from '../domain/turns/bot-provider-hold.policy';
 
@@ -11,7 +12,7 @@ import { BOT_PROVIDER_HOLD_MS, heldByProvider } from '../domain/turns/bot-provid
  */
 
 const ENDED_AT = new Date('2026-11-15T09:00:00Z');
-const later = (ms: number) => new Date(ENDED_AT.getTime() + ms);
+const later = (ms: number) => Time.fromDate(ENDED_AT).add(Duration.milliseconds(ms)).toDate();
 
 function last(status: BotTurnStatus, failure: BotTurnFailure | null) {
   return { status, failure, endedAt: ENDED_AT };

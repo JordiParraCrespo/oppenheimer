@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
+import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CredentialCutoffRepositoryPort } from '../../database/credential-cutoff.repository.port';
 import { AuthErrors } from '../../domain/auth.errors';
@@ -58,7 +59,7 @@ describe('CredentialScopeResolver', () => {
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
     };
     failures = { recordFailure: vi.fn(), recordSuccess: vi.fn(), retryAfter: vi.fn() };
-    cutoffs = { findCutoff: vi.fn().mockResolvedValue(null) };
+    cutoffs = { findCutoff: vi.fn().mockResolvedValue(None) };
     resolver = new CredentialScopeResolver(registry, credentials, owners, cutoffs, failures);
   });
 
@@ -175,7 +176,7 @@ describe('CredentialScopeResolver', () => {
   // that outlived the reset.
   it('refuses a contributed credential issued before its owner’s password reset', async () => {
     contribute();
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-11-02T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-11-02T00:00:00.000Z')));
 
     await expect(resolver.resolve(requestWith('Bearer test_abc'))).rejects.toMatchObject({
       code: 'TOKEN_003',
@@ -185,7 +186,7 @@ describe('CredentialScopeResolver', () => {
 
   it('keeps a credential issued after the reset', async () => {
     contribute();
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-10-01T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-10-01T00:00:00.000Z')));
 
     await expect(resolver.resolve(requestWith('Bearer test_abc'))).resolves.toMatchObject({
       kind: 'test-credential',
@@ -193,7 +194,7 @@ describe('CredentialScopeResolver', () => {
   });
 
   it('refuses an OAuth grant issued before the reset, or with no issue time', async () => {
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-01-01T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-01-01T00:00:00.000Z')));
     vi.mocked(credentials.verifyOAuthGrant).mockResolvedValue({
       userId: owner.id,
       accessToken: 'oauth-access-token',

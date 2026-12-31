@@ -401,7 +401,7 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * a minute for each open terminal: five columns of the row, with no checkouts
    * and no turns. Unscoped for the same reason, and read fresh every time.
    */
-  findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null>;
+  findAttachTargetForMachine(id: string): Promise<Option<SessionAttachRow>>;
 
   /**
    * The session's first task, with the images it names, off its `prompt.first`
@@ -412,9 +412,9 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
 
   /**
    * How far the conversation had gone when the namer last titled the session
-   * from it, or `null` when it never has. The session is the authorization.
+   * from it, or `None` when it never has. The session is the authorization.
    */
-  findConversationNameMark(session: WorkSessionEntity): Promise<ConversationMark | null>;
+  findConversationNameMark(session: WorkSessionEntity): Promise<Option<ConversationMark>>;
 
   /** A page of the log, by `seq`. The session is the authorization. */
   findEvents(

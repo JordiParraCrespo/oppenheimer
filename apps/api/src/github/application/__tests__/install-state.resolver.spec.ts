@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
@@ -22,7 +23,7 @@ describe('InstallStateResolver', () => {
   });
 
   it('mints a base64url state bound to the person and the workspace, for 900 seconds', async () => {
-    const before = Date.now();
+    const before = Time.now();
     const { state, expiresAt } = await resolver.mint('ana', 'org-acme');
 
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -32,7 +33,9 @@ describe('InstallStateResolver', () => {
       [key, expect.anything(), INSTALL_STATE_TTL_SECONDS],
     ]);
     expect(INSTALL_STATE_TTL_SECONDS).toBe(900);
-    expect(expiresAt.getTime()).toBeGreaterThanOrEqual(before + 900_000);
+    expect(expiresAt.getTime()).toBeGreaterThanOrEqual(
+      before.add(Duration.minutes(15)).toEpochMilliseconds(),
+    );
   });
 
   it('mints a different state every time', async () => {

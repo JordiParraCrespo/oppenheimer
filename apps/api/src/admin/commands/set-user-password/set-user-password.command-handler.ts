@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { loggedStack } from '@oppenheimer/backend-core';
+import { Clock, loggedStack } from '@oppenheimer/backend-core';
 import { CompletePasswordResetCommand } from '../../../auth/commands/complete-password-reset/complete-password-reset.command';
 import { ADMIN_AUTH } from '../../admin.di-tokens';
 import type { AdminSuccessResponseDto } from '../../dtos/admin-user.response.dto';
@@ -33,6 +33,7 @@ export class SetUserPasswordCommandHandler
     @Inject(ADMIN_AUTH)
     private readonly admin: AdminAuthPort,
     private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SetUserPasswordCommand): Promise<AdminSuccessResponseDto> {
@@ -43,7 +44,10 @@ export class SetUserPasswordCommandHandler
     );
     try {
       await this.commandBus.execute(
-        new CompletePasswordResetCommand({ userId: command.userId, resetAt: new Date() }),
+        new CompletePasswordResetCommand({
+          userId: command.userId,
+          resetAt: this.clock.now().toDate(),
+        }),
       );
     } catch (error) {
       this.logger.error(

@@ -10,6 +10,8 @@ import {
   whatsappRouteChanges,
 } from '../domain/whatsapp-chat-route.policy';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 /**
  * Who answers which chats of a number, as Settings and a bot's page set it:
  * the list (merged and paged in the database, `whatsapp-chat-routes.integration.spec.ts`)
@@ -63,7 +65,7 @@ describe('how an allowed chat stands', () => {
   // the bot to write to them again), or marks a chat it does not allow.
   it('marks a stopped chat stopped before unanswered, an unanswered one unanswered, and others ok', () => {
     const stopped = grant(MARTA, 'direct', null);
-    stopped.stop(new Date());
+    stopped.stop(NOW);
     const unanswered = new Set([FAMILY, MARTA, '34600111555@s.whatsapp.net']);
     expect(whatsappChatHealth(grant(FAMILY, 'group', 'shop'), unanswered)).toBe('unanswered');
     expect(whatsappChatHealth(stopped, unanswered)).toBe('stopped');
@@ -141,26 +143,28 @@ describe('whatsappRouteChanges', () => {
   // Breaks if a bulk "Answer with Juno" leaves a chat on its old bot, allows
   // nothing new, or rewrites a chat already as asked.
   it('allows the chats not allowed yet, rebinds the others, and leaves alone what is already so', () => {
-    const changes = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'bot', 'juno');
+    const changes = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'bot', 'juno', NOW);
     if ('kind' in changes) throw new Error(changes.kind);
     expect(changes.insert.map((g) => [g.chatId, g.chatKind, g.chatName, g.botId])).toEqual([
       [MARTA, 'direct', 'Marta', 'juno'],
     ]);
-    expect(changes.save.map((g) => [g.chatId, g.botId])).toEqual([[FAMILY, 'juno']]);
+    expect(changes.save.map((g) => [g.chatId, g.botId, g.updatedAt])).toEqual([
+      [FAMILY, 'juno', NOW],
+    ]);
 
-    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', 'shop');
+    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', 'shop', NOW);
     expect(same).toEqual({ insert: [], save: [], delete: [] });
   });
 
   // Breaks if "Not answered" leaves the chat allowed, or "Default bot" keeps
   // the old bot.
   it('stops answering a chat by removing its grant, and hands one to the default by clearing its bot', () => {
-    const none = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'none', null);
+    const none = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'none', null, NOW);
     if ('kind' in none) throw new Error(none.kind);
     expect(none.delete.map((g) => g.chatId)).toEqual([FAMILY]);
     expect(none.insert).toEqual([]);
 
-    const fallback = whatsappRouteChanges(account, rows(), [FAMILY], 'default', null);
+    const fallback = whatsappRouteChanges(account, rows(), [FAMILY], 'default', null, NOW);
     if ('kind' in fallback) throw new Error(fallback.kind);
     expect(fallback.save.map((g) => g.botId)).toEqual([null]);
   });
@@ -169,17 +173,17 @@ describe('whatsappRouteChanges', () => {
   // own chat becomes someone else's.
   it('refuses a chat it does not list, nor the owner’s own', () => {
     expect(
-      whatsappRouteChanges(account, rows(), ['34699000000@s.whatsapp.net'], 'default', null),
+      whatsappRouteChanges(account, rows(), ['34699000000@s.whatsapp.net'], 'default', null, NOW),
     ).toEqual({
       kind: 'unknown',
       chatId: '34699000000@s.whatsapp.net',
     });
-    expect(whatsappRouteChanges(account, rows(), [OWNER], 'default', null)).toEqual({
+    expect(whatsappRouteChanges(account, rows(), [OWNER], 'default', null, NOW)).toEqual({
       kind: 'not_routable',
       chatId: OWNER,
     });
     const owners = [{ ...row(OWNER, 'direct', 'Me'), isOwner: true }];
-    expect(whatsappRouteChanges(account, owners, [OWNER], 'default', null)).toEqual({
+    expect(whatsappRouteChanges(account, owners, [OWNER], 'default', null, NOW)).toEqual({
       kind: 'not_routable',
       chatId: OWNER,
     });

@@ -1,7 +1,7 @@
 import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -32,6 +32,11 @@ export class GetMeHttpController {
       'The account the credential acts as. `GET /v1/profile` answers the same person with the fields they can edit.',
   })
   @ApiResponse({ status: 200, type: UserResponseDto })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The account no longer exists',
+    code: 'USER_001',
+  })
   async me(@CurrentUser('id') userId: string): Promise<UserResponseDto> {
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(
       new FindUserByIdQuery(userId),

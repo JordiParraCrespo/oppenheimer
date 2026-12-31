@@ -50,6 +50,11 @@ export class CreateBotMemoryFactHttpController {
     description: 'The bot remembers as much as it can',
     code: 'BOTS_009',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The fact was removed before it could be read back',
+    code: 'BOTS_008',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

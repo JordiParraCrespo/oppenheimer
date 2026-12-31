@@ -7,6 +7,7 @@ import {
   type SendClaim,
   type SendClaimStore,
 } from '@oppenheimer/backend-ddd';
+import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
   WhatsappChat,
@@ -126,13 +127,13 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return rows.map((row) => this.mapper.toDomain(row));
   }
 
-  async findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null> {
+  async findById(account: WhatsappAccountRef, id: string): Promise<Option<WhatsappMessage>> {
     const record = await this.repository.findOneBy({
       id,
       organizationId: account.organizationId,
       accountId: account.accountId,
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async saveTranscript(account: WhatsappAccountRef, id: string, transcript: string): Promise<void> {
@@ -150,9 +151,9 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       .execute();
   }
 
-  async findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null> {
+  async findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<Option<string>> {
     // IDX_whatsapp_message_switch, walked backward from the chat's last row.
-    const rows: { switchesToBotId: string }[] = await this.repository.query(
+    const [latest]: { switchesToBotId: string }[] = await this.repository.query(
       `SELECT "switchesToBotId" FROM whatsapp_message
         WHERE "organizationId" = $1 AND "accountId" = $2 AND "chatId" = $3
           AND "switchesToBotId" IS NOT NULL
@@ -160,7 +161,7 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
         LIMIT 1`,
       [account.organizationId, account.accountId, chatId],
     );
-    return rows[0]?.switchesToBotId ?? null;
+    return latest ? Some(latest.switchesToBotId) : None;
   }
 
   /**

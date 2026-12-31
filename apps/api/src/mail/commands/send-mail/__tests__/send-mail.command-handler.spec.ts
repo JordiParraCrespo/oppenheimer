@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
@@ -11,6 +12,9 @@ import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
 import { SendMailCommand } from '../send-mail.command';
 import { SendMailCommandHandler } from '../send-mail.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * An approved send goes out once: claimed
@@ -64,8 +68,8 @@ function claimed(status: 'sending' | 'sent' | 'failed'): MailSendEntity {
     recipients: ['bo@client.test'],
     subject: 'Invoice 42',
   });
-  if (status === 'sent') send.sent('g1', 't1', new Date());
-  if (status === 'failed') send.failed(new Date());
+  if (status === 'sent') send.sent('g1', 't1', NOW);
+  if (status === 'failed') send.failed(NOW);
   return send;
 }
 
@@ -114,7 +118,7 @@ function setup(
   // The real send step, over a stubbed build: the draft check is the resolver's.
   const compose = new MailComposeResolver(gmail);
   vi.spyOn(compose, 'build').mockResolvedValue({ raw: Buffer.from('mime'), threadId: null });
-  const handler = new SendMailCommandHandler(gmail, compose, sends);
+  const handler = new SendMailCommandHandler(gmail, compose, sends, clock);
   const send = (plan: MailPlan = PLAN) =>
     handler.execute(
       new SendMailCommand({
@@ -135,10 +139,12 @@ describe('SendMailCommandHandler', () => {
     const id = await send();
 
     expect(provider.sendMessage).toHaveBeenCalledOnce();
-    const [claim] = sends.claimUnderCap.mock.calls[0];
+    const [claim, since] = sends.claimUnderCap.mock.calls[0];
     expect(claim.id).toBe(id);
+    // The day the cap counts: the 24 hours before now, to the millisecond.
+    expect(since).toEqual(new Date('2026-11-30T12:00:00.000Z'));
     expect(sends.saveOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'sent', gmailMessageId: 'g1' }),
+      expect.objectContaining({ status: 'sent', gmailMessageId: 'g1', sentAt: NOW }),
     );
   });
 

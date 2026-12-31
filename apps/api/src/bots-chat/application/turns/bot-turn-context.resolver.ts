@@ -148,8 +148,11 @@ export class BotTurnContextResolver {
     if (!(await this.channels.answerable(turn))) return null;
     if (await this.hold.held(turn, now)) return null;
     const { prompt, images, command, message } = await this.opening.resolve(turn);
+    const credentialRead = this.access.credential(turn.organizationId, turn.provider, now);
+    // Awaited after the bot: with neither there, the turn fails for the bot that is gone.
+    credentialRead.catch(() => undefined);
     const bot = await this.access.bot(turn.organizationId, turn.botId);
-    const credential = await this.access.credential(turn.organizationId, turn.provider, now);
+    const credential = await credentialRead;
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
     // In its home the bot has Claude Code's own tools and ours, through the
@@ -164,7 +167,7 @@ export class BotTurnContextResolver {
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
       : null;
     const summary = summarized?.isSome() ? summarized.unwrap() : null;
-    const [documents, facts, skills, earlier, hosts, lastContext, permissions, about, timeZone] =
+    const [documents, facts, skills, earlier, hosts, reported, permissions, about, timeZone] =
       await Promise.all([
         this.documents.findAllForTurn(turn.organizationId, bot.id),
         this.memory.findAllForTurn(turn.organizationId, bot.id),
@@ -183,6 +186,7 @@ export class BotTurnContextResolver {
         this.aboutOf(turn.organizationId, bot.createdByUserId),
         turnTimeZone(this.turns, turn, bot.createdByUserId),
       ]);
+    const lastContext = reported.isSome() ? reported.unwrap() : null;
     // A skill the person ran as a command is used now: what the curator reads as unused.
     const ran = reach.skills && command ? invokedSkill(command, skills) : null;
     if (ran)
@@ -378,12 +382,12 @@ export class BotTurnContextResolver {
       conversationId: turn.conversationId,
       hostId,
     };
-    const conversation = await this.hostConversations.find(chat);
+    const found = await this.hostConversations.find(chat);
     return {
       hostId,
       home,
       ...as,
-      ...(conversation ? { conversation } : {}),
+      ...(found.isSome() ? { conversation: found.unwrap() } : {}),
       remember: (claudeConversationId) =>
         this.hostConversations.remember(chat, claudeConversationId),
     };

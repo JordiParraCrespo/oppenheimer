@@ -7,7 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, systemClock } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
@@ -113,7 +113,7 @@ function setup(
   const factory = new BotWatchToolsFactory(
     resolver,
     repository,
-    new BotSessionWaitResolver(queryBusFake(queries.execute), systemClock),
+    new BotSessionWaitResolver(queryBusFake(queries.execute)),
   );
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {
@@ -280,7 +280,11 @@ describe('BotWatchToolsFactory', () => {
       look: expect.objectContaining({ step: -1, since: CALL_AT.getTime() }),
     });
     expect(sent.turn).toBe(3);
-    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
   });
 
   // What breaks this: a bot that watches a session it did not start (the
@@ -296,7 +300,11 @@ describe('BotWatchToolsFactory', () => {
       check: 1,
       look: { step: -1, since: CALL_AT.getTime() },
     });
-    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
     expect(result.content).toContain('when something moved');
   });
 
@@ -452,6 +460,27 @@ describe('wait_for_session', () => {
     const waiting = call('wait_for_session', { session_id: SESSION, seconds: 10 });
     await vi.advanceTimersByTimeAsync(10_000);
     expect((await waiting).content).toMatch(/still working after 9s/);
+  });
+
+  // What breaks this: a machine whose clock is set while a bot waits, which
+  // would end the wait at once, or hold the turn for as long as it went back.
+  it.each([
+    ['forward', '2027-01-01T00:00:00Z'],
+    ['back', '2020-01-01T00:00:00Z'],
+  ])('waits as long as it was asked when the clock is set %s meanwhile', async (_, setTo) => {
+    vi.useFakeTimers();
+    let answered = false;
+    const { call, queries } = setup({ read: liveSession('in_progress') });
+    const waiting = call('wait_for_session', { session_id: SESSION, seconds: 9 }).finally(() => {
+      answered = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.setSystemTime(new Date(setTo));
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await waiting).content).toMatch(/still working after 9s/);
+    expect(queries.execute).toHaveBeenCalledTimes(4);
   });
 
   // What breaks this: a turn idling on a session minute after minute instead

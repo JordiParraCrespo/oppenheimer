@@ -49,6 +49,11 @@ export class ToggleFeatureFlagHttpController {
     const view = await this.queryBus.execute<FindFeatureFlagQuery, FeatureFlagView>(
       new FindFeatureFlagQuery(key),
     );
-    return this.mapper.toFlagResponse(view.key, getFlagDefinition(view.key), view.entity);
+    return this.mapper.toFlagResponse(
+      view.key,
+      getFlagDefinition(view.key),
+      view.entity,
+      view.readAt,
+    );
   }
 }

@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
@@ -12,6 +13,9 @@ import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settin
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { SynthesizeSpeechCommand } from '../synthesize-speech.command';
 import { SynthesizeSpeechCommandHandler } from '../synthesize-speech.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Speaking a bot's text over a double of one voice and the workspace's
@@ -44,7 +48,7 @@ function speech(
   const resolver = new VoiceSynthesisResolver(new SynthesisProviderRegistry([voice]), {
     peak: async () => peak,
   });
-  return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository) };
+  return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository, clock) };
 }
 
 const speak = (text: string) => new SynthesizeSpeechCommand({ organizationId: 'org-1', text });

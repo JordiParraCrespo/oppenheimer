@@ -192,8 +192,8 @@ export class GithubTokenResolver {
   /** One of the person's tokens; `GITHUB_019` when they have no such token. */
   async requireOwn(userId: string, id: string): Promise<GithubTokenRecord> {
     const token = await this.tokens.findOneOwn(userId, id);
-    if (!token) throw notFound(id);
-    return token;
+    if (token.isNone()) throw notFound(id);
+    return token.unwrap();
   }
 
   private assertConfigured(): void {

@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { GmailCallResolver } from '../application/gmail-call.resolver';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import {
@@ -5,6 +6,9 @@ import {
   gmailProviderFake,
   tokenSealerFake,
 } from './mail-ports.spec-support';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 const CONNECTION = GmailConnectionEntity.connect({
   organizationId: 'org-1',
@@ -23,6 +27,7 @@ describe('GmailCallResolver', () => {
       gmailProviderFake(),
       tokenSealerFake({ open: () => 'refresh' }),
       gmailConnectionRepositoryFake(),
+      clock,
     );
     const lost = new TypeError('terminated');
     await expect(calls.call(CONNECTION, () => Promise.reject(lost))).rejects.toMatchObject({

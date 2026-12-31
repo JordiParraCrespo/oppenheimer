@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   BotDocumentConflictError,
@@ -30,6 +30,7 @@ export class UpdateBotDocumentCommandHandler
     @Inject(BOT_DOCUMENT_REPOSITORY)
     private readonly documents: BotDocumentRepositoryPort,
     private readonly homes: BotHomeDocumentPolicy,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateBotDocumentCommand): Promise<AggregateID> {
@@ -43,12 +44,15 @@ export class UpdateBotDocumentCommandHandler
     // What Settings showed, so the host refuses a save over an edit the bot
     // made there that has not reached this record yet.
     const base = document.content;
-    const outcome = document.write({
-      content: input.content,
-      baseRevision: input.baseRevision,
-      actor: userActor(scope.userId),
-      note: input.note,
-    });
+    const outcome = document.write(
+      {
+        content: input.content,
+        baseRevision: input.baseRevision,
+        actor: userActor(scope.userId),
+        note: input.note,
+      },
+      this.clock.now().toDate(),
+    );
     if (outcome === 'stale') {
       throw new BotDocumentConflictError({
         detail: `${documentName} is at revision ${document.revision}, not ${input.baseRevision}`,

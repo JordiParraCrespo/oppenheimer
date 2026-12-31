@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
@@ -17,11 +18,12 @@ export class SetClaudeRemoteControlCommandHandler
   constructor(
     @Inject(USER_SETTINGS_REPOSITORY)
     private readonly settingsRepository: UserSettingsRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SetClaudeRemoteControlCommand): Promise<AggregateID> {
     const edited = await this.settingsRepository.edit(command.userId, (settings) =>
-      settings.setClaudeRemoteControl(command.enabled),
+      settings.setClaudeRemoteControl(command.enabled, this.clock.now().toDate()),
     );
     return edited.id;
   }

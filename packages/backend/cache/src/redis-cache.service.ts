@@ -343,6 +343,7 @@ function cacheNamespace(key: string): string {
 /** The stored form of a value; `undefined` has none (see `CacheService`). */
 function serialize(value: unknown): string {
   const serialized = JSON.stringify(value) as string | undefined;
+  // allow(plain-error): a mistake of the caller in our own code; no request of a client decides what is cached
   if (serialized === undefined) throw new TypeError('undefined cannot be cached; use null');
   return serialized;
 }
@@ -354,6 +355,7 @@ function serialize(value: unknown): string {
  */
 function expirySeconds(ttlSeconds: number): number {
   if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    // allow(plain-error): a mistake of the caller in our own code; no request of a client names a lifetime
     throw new RangeError(`A cache lifetime is a positive number of seconds, not ${ttlSeconds}`);
   }
   return Math.ceil(ttlSeconds);

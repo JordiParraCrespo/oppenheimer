@@ -10,8 +10,6 @@ import type {
 } from '../domain/weather-forecast.policy';
 import { xmlElements, xmlFirstText, xmlTextOf } from './aemet-xml.util';
 
-const HOUR = Duration.hours(1).toMilliseconds();
-
 /** A feed that is not what AEMET publishes: its shape changed, or the body is not the feed. */
 export class AemetFeedUnreadableError extends Error {}
 
@@ -143,7 +141,12 @@ export class AemetForecastMapper {
       issuedAt,
       coverage:
         times.length > 0
-          ? { start: new Date(Math.min(...times)), end: new Date(Math.max(...times) + HOUR) }
+          ? {
+              start: new Date(Math.min(...times)),
+              end: Time.fromEpochMilliseconds(Math.max(...times))
+                .add(Duration.hours(1))
+                .toDate(),
+            }
           : null,
       temperature,
       precipitation,
@@ -205,6 +208,9 @@ export class AemetForecastMapper {
   }
 }
 
+/** "23:59" is through the end of that minute: its last second. */
+const MINUTE_LAST_SECOND = Duration.seconds(59);
+
 /** "… a 23:59 01-12-2026 CET (UTC+1)." as an instant, or null when the sentence is not there. */
 function coveredUntilOf(description: string): Date | null {
   const match =
@@ -223,6 +229,8 @@ function coveredUntilOf(description: string): Date | null {
     Number(hour),
     Number(minute),
   );
-  // "23:59" is through the end of that minute.
-  return new Date(local - offset * 60_000 + 59_000);
+  return Time.fromEpochMilliseconds(local)
+    .subtract(Duration.minutes(offset))
+    .add(MINUTE_LAST_SECOND)
+    .toDate();
 }

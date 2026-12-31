@@ -1,8 +1,9 @@
 import type { FeatureFlagKey, FeatureFlagValueOf } from '@oppenheimer/shared/feature-flags';
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
-import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
+import type { FlagEvaluatorPort, FlagSnapshotPort } from '../application/flag-evaluator.port';
 import type { FeatureFlagRepositoryPort } from '../database/feature-flag.repository.port';
+import type { FlagChangeRepositoryPort } from '../database/flag-change.repository.port';
 import { type FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 
 export type FlagEvaluatorFake = PortFake<FlagEvaluatorPort, 'valueOf'>;
@@ -60,4 +61,21 @@ export function flagSegmentRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
+}
+
+export function flagChangeRepositoryFake(
+  answers: Partial<FlagChangeRepositoryPort> = {},
+): PortFake<FlagChangeRepositoryPort> {
+  const fake = fakeOf<FlagChangeRepositoryPort>('FlagChangeRepositoryPort');
+  return fake.track({
+    record: vi.fn(answers.record ?? fake.unexpected('record')),
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+  });
+}
+
+export function flagSnapshotFake(
+  answers: Partial<FlagSnapshotPort> = {},
+): PortFake<FlagSnapshotPort> {
+  const fake = fakeOf<FlagSnapshotPort>('FlagSnapshotPort');
+  return fake.track({ reload: vi.fn(answers.reload ?? fake.unexpected('reload')) });
 }

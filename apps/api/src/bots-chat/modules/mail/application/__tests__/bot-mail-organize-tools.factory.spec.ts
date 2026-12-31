@@ -86,7 +86,9 @@ function setup(
   };
   const queryBus = queryBusFake(
     vi.fn(async (query: unknown) => {
-      if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
+      if (query instanceof FindGmailConnectionsQuery) {
+        return [{ connection: ACCOUNT, readAt: new Date() }];
+      }
       if (query instanceof FindMailLabelsQuery) return LABELS;
       throw new Error('unexpected query');
     }),

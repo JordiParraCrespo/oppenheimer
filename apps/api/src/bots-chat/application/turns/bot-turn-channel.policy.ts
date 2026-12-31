@@ -19,7 +19,7 @@ export class BotTurnChannelPolicy {
   async answerable(turn: BotTurnEntity): Promise<boolean> {
     if (turn.inConsole) return true;
     return (
-      (await this.conversations.findChannelChat(turn.organizationId, turn.conversationId)) !== null
-    );
+      await this.conversations.findChannelChat(turn.organizationId, turn.conversationId)
+    ).isSome();
   }
 }

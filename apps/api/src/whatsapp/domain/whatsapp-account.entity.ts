@@ -243,9 +243,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
 
   /** The Oppenheimer bot that answers here by default from now on; null for none. */
-  answerAs(botId: string | null): void {
+  answerAs(botId: string | null, now: Date): void {
     this.props.answeringBotId = botId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -302,14 +302,14 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
 
   /** Pair again: a fresh QR is on its way from the host. The label stays. */
-  repair(label?: string): void {
+  repair(label: string | undefined, now: Date): void {
     if (label?.trim()) this.props.label = label.trim();
     this.props.status = 'pairing';
     this.props.qr = null;
     this.props.qrExpiresAt = null;
     this.props.statusReason = null;
     this.validate();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -317,7 +317,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
    * pairing; the number and its name are kept once learned, so a reconnect
    * that does not repeat them does not forget them.
    */
-  report(report: WhatsappDeviceReport): void {
+  report(report: WhatsappDeviceReport, now: Date): void {
     this.props.status = report.state;
     const pairing = report.state === 'pairing';
     this.props.qr = pairing ? (report.qr ?? null) : null;
@@ -335,8 +335,8 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     if (report.phone) this.props.phone = report.phone;
     if (report.name) this.props.displayName = report.name;
     this.props.statusReason = report.reason ?? null;
-    this.trackLoss(new Date());
-    this.setUpdatedAt(new Date());
+    this.trackLoss(now);
+    this.setUpdatedAt(now);
   }
 
   /**

@@ -59,6 +59,11 @@ export class ResumeAutomationHttpController {
     description: 'A routine on Slack channels its bot’s Slack app can no longer read stays paused',
     code: 'AUTOMATIONS_016',
   })
+  @ApiProblemResponse({
+    status: 503,
+    description: 'The routine watches Slack channels and Slack is not configured on this server',
+    code: 'SLACK_003',
+  })
   async handle(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) automationId: string,

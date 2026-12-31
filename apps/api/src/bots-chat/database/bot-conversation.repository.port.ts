@@ -1,3 +1,4 @@
+import type { Option } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
 
 /** What every channel's chat with a bot has: the bot, and the chat's id on that channel. */
@@ -57,9 +58,9 @@ export interface BotConversationRepositoryPort {
    */
   conversationAt(chat: BotChannelChat, startsAt: string, messageId: string): Promise<string>;
   /**
-   * The channel chat a conversation is, open or closed; null for the console
+   * The channel chat a conversation is, open or closed; none for the console
    * chat, and once its account (the Telegram bot, the linked number) was
    * disconnected.
    */
-  findChannelChat(organizationId: string, conversationId: string): Promise<BotChannelChat | null>;
+  findChannelChat(organizationId: string, conversationId: string): Promise<Option<BotChannelChat>>;
 }

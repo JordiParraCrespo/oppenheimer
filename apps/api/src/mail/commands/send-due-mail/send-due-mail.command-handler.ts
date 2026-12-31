@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
@@ -9,10 +9,12 @@ import { MailGmailNotConnectedError } from '../../application/mail-errors.factor
 import {
   scheduledMailFailedLog,
   scheduledMailOverCapLog,
+  scheduledMailUnrecordedLog,
 } from '../../application/scheduled-mail-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
 import { dayBefore } from '../../domain/mail-send.policy';
+import type { GmailSentRef } from '../../infrastructure/gmail-provider.port';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
 import { SendDueMailCommand } from './send-due-mail.command';
 
@@ -26,9 +28,11 @@ const TICK_BUDGET_MS = 45_000;
  * each as the plan it was approved with. Each is claimed with a conditional
  * write before Gmail is asked, so a cancel, another replica or the next tick
  * cannot send it twice; a claimed send that then fails is recorded as failed
- * and never retried on its own. The claim takes the account's daily cap
- * under the same lock as an immediate send; one past it is recorded as
- * failed. One send failing does not stop the others.
+ * and never retried on its own. What Gmail took is never called failed: when
+ * its outcome cannot be saved the row stays `sending`, a send nobody
+ * confirmed. The claim takes the account's daily cap under the same lock as an
+ * immediate send; one past it is recorded as failed. One send failing does not
+ * stop the others.
  */
 @CommandHandler(SendDueMailCommand)
 export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCommand, number> {
@@ -38,20 +42,19 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     private readonly gmail: GmailCallResolver,
     private readonly compose: MailComposeResolver,
     @Inject(MAIL_SEND_REPOSITORY) private readonly sends: MailSendRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ now }: SendDueMailCommand): Promise<number> {
-    const started = Time.now();
+    // A length of time, so the monotonic clock: a wall clock set back would stretch the tick.
+    const started = performance.now();
     let sent = 0;
     let due: MailSendEntity[];
     // Batch after batch while the tick has time: a busy minute still goes within it.
     do {
       due = await this.sends.findDue(now, DUE_PER_BATCH);
       for (const send of due) sent += await this.sendOne(send, now);
-    } while (
-      due.length === DUE_PER_BATCH &&
-      Time.now().since(started).compareTo(Duration.milliseconds(TICK_BUDGET_MS)) <= 0
-    );
+    } while (due.length === DUE_PER_BATCH && performance.now() - started <= TICK_BUDGET_MS);
     return sent;
   }
 
@@ -66,11 +69,10 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       return 0;
     }
     try {
-      await this.deliver(send);
-      return 1;
+      const sent = await this.deliver(send);
+      send.sent(sent.messageId, sent.threadId, this.clock.now().toDate());
     } catch (error) {
-      send.failed(new Date());
-      await this.sends.saveOutcome(send);
+      send.failed(this.clock.now().toDate());
       this.logger.warn(
         scheduledMailFailedLog({
           sendId: send.id,
@@ -78,11 +80,27 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
           error: loggedError(error),
         }),
       );
-      return 0;
+    }
+    await this.record(send);
+    return send.status === 'sent' ? 1 : 0;
+  }
+
+  /** Saves what became of a send; one that cannot be saved stops neither the rest nor the tick. */
+  private async record(send: MailSendEntity): Promise<void> {
+    try {
+      await this.sends.saveOutcome(send);
+    } catch (error) {
+      this.logger.error(
+        scheduledMailUnrecordedLog({
+          sendId: send.id,
+          outcome: send.status,
+          error: loggedError(error),
+        }),
+      );
     }
   }
 
-  private async deliver(send: MailSendEntity): Promise<void> {
+  private async deliver(send: MailSendEntity): Promise<GmailSentRef> {
     const plan = send.plan;
     if (!plan || !send.connectionId) {
       throw new MailGmailNotConnectedError({
@@ -91,10 +109,8 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     }
     const scope = emptyScope(send.userId, send.organizationId);
     const connection = await this.gmail.activeConnection(scope, send.connectionId);
-    const sent = await this.gmail.call(connection, (provider, grant) =>
+    return this.gmail.call(connection, (provider, grant) =>
       this.compose.deliver(provider, grant, plan, new Map()),
     );
-    send.sent(sent.messageId, sent.threadId, new Date());
-    await this.sends.saveOutcome(send);
   }
 }

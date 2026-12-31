@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../../sessions/commands/start-cloud-session/start-cloud-session.command';
@@ -33,6 +33,7 @@ export class StartTaskSessionCommandHandler
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
     private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: StartTaskSessionCommand): Promise<SessionCommandResult> {
@@ -72,14 +73,15 @@ export class StartTaskSessionCommandHandler
 
     // The session exists whatever happens next; a link that fails is retried
     // with the same key and finds it.
-    task.actingAs(command.actor).triage(command.origin);
+    const now = this.clock.now().toDate();
+    task.actingAs(command.actor).triage(command.origin, now);
     await this.tasks.attach(
       task,
       {
         sessionId: result.sessionId,
         origin: 'started',
         linkedByUserId: userId,
-        linkedAt: new Date(),
+        linkedAt: now,
       },
       input.seenStatus,
     );

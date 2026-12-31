@@ -2,7 +2,7 @@ import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import type { TelegramInbound, TelegramMessagesMessage } from '@oppenheimer/shared/protocol';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   TELEGRAM_INTAKE_PER_MINUTE,
   TELEGRAM_INTAKE_QUEUE_MAX,
@@ -30,6 +30,17 @@ function frame(count: number, from = 0): TelegramMessagesMessage {
   return { type: 'telegram.messages', messages };
 }
 
+/** The monotonic clock, moved by hand: how long passed, whatever time the host says it is. */
+function monotonicClock() {
+  let at = 5_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => at);
+  return {
+    advance: (ms: number) => {
+      at += ms;
+    },
+  };
+}
+
 function harness() {
   const release: Array<() => void> = [];
   const execute = vi.fn(
@@ -39,11 +50,14 @@ function harness() {
       ),
   );
   const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
+  const clock = monotonicClock();
   const processor = new TelegramLinkProcessor(commandBusFake(execute));
-  return { execute, link, processor, release };
+  return { clock, execute, link, processor, release };
 }
 
 describe('TelegramLinkProcessor', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('stores one frame at a time, in order, and acks each once stored', async () => {
     const { execute, link, processor, release } = harness();
     const first = processor.onMessages(link, frame(1, 0));
@@ -75,19 +89,20 @@ describe('TelegramLinkProcessor', () => {
   });
 
   it('drops a frame past the minute’s allowance, and takes it once the minute has passed', async () => {
-    const { execute, link, processor, release } = harness();
-    const now = Date.parse('2026-11-08T10:00:00Z');
+    const { clock, execute, link, processor, release } = harness();
     const full = TELEGRAM_INTAKE_PER_MINUTE / 50;
     for (let index = 0; index < full; index += 1) {
-      const stored = processor.onMessages(link, frame(50, index * 50), now);
+      const stored = processor.onMessages(link, frame(50, index * 50));
       await vi.waitFor(() => expect(release.length).toBe(1));
       release.shift()?.();
       await stored;
     }
-    await processor.onMessages(link, frame(1, 9_000), now + 1_000);
+    clock.advance(59_999);
+    await processor.onMessages(link, frame(1, 9_000));
     expect(execute).toHaveBeenCalledTimes(full);
 
-    const later = processor.onMessages(link, frame(1, 9_001), now + 61_000);
+    clock.advance(1);
+    const later = processor.onMessages(link, frame(1, 9_001));
     await vi.waitFor(() => expect(release.length).toBe(1));
     release.shift()?.();
     await later;

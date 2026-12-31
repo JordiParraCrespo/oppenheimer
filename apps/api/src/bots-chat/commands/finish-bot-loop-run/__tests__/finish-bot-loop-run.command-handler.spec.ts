@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A run of a loop ended. What breaks this: a
  * loop going on after its run was stopped or failed for good; a self-paced
@@ -7,7 +8,7 @@
  * `bot-loop.policy.spec.ts`; this proves the handler acts on it.
  */
 
-import { Some } from 'oxide.ts';
+import { Option, Some } from 'oxide.ts';
 import {
   botLoopRepositoryFake,
   botTurnRepositoryFake,
@@ -40,7 +41,7 @@ function loop(intervalMinutes: number | null, nextRunAt: Date | null): BotLoopEn
       intervalMinutes,
       runs: 1,
       nextRunAt,
-      expiresAt: new Date(CALL_AT.getTime() + 86_400_000),
+      expiresAt: Time.fromDate(CALL_AT).add(Duration.days(1)).toDate(),
       credentialScopes: null,
       timeZone: null,
     },
@@ -60,7 +61,7 @@ function run(status: 'completed' | 'failed' | 'cancelled', failure?: 'rate_limit
 function setup(stored: BotLoopEntity | null, turn: BotTurnEntity) {
   const turns = { findForRun: vi.fn(async () => Some(turn)) };
   const loops = {
-    findForBot: vi.fn(async () => stored),
+    findForBot: vi.fn(async () => Option(stored)),
     schedule: vi.fn<BotLoopRepositoryPort['schedule']>(async () => true),
   };
   const loopsOf = { end: vi.fn(async () => true) };
@@ -116,7 +117,7 @@ describe('FinishBotLoopRunCommandHandler', () => {
     expect(loopsOf.end).not.toHaveBeenCalled();
     expect(loops.schedule).toHaveBeenCalledWith(
       expect.anything(),
-      new Date(CALL_AT.getTime() + 60_000),
+      Time.fromDate(CALL_AT).add(Duration.minutes(1)).toDate(),
       'c-1',
     );
   });

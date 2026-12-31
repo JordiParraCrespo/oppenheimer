@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -82,6 +83,7 @@ describe('sessions: terminal watches (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
     watches = new SessionTerminalWatchRepository(
       dataSource.getRepository(SessionTerminalWatchOrmEntity),
@@ -143,8 +145,8 @@ describe('sessions: terminal watches (integration)', () => {
     const work = await liveSession();
     const made = watch(work.id);
     await watches.insert(made, 10);
-    expect(await watches.findOne(randomUUID(), work.id, made.id)).toBeNull();
-    expect((await watches.findOne(organizationId, work.id, made.id))?.pattern).toBe('FAIL');
+    expect((await watches.findOne(randomUUID(), work.id, made.id)).isNone()).toBe(true);
+    expect((await watches.findOne(organizationId, work.id, made.id)).unwrap().pattern).toBe('FAIL');
     expect(await watches.delete(randomUUID(), work.id, made.id)).toBe(false);
     expect(await watches.delete(organizationId, work.id, made.id)).toBe(true);
 
@@ -163,6 +165,6 @@ describe('sessions: terminal watches (integration)', () => {
     await watches.recordMatches(organizationId, made.id, 5);
     await watches.recordMatches(organizationId, made.id, 3);
     await watches.recordMatches(randomUUID(), made.id, 9);
-    expect((await watches.findOne(organizationId, work.id, made.id))?.matches).toBe(5);
+    expect((await watches.findOne(organizationId, work.id, made.id)).unwrap().matches).toBe(5);
   });
 });

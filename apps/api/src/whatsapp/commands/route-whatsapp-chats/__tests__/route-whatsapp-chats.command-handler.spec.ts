@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
@@ -14,8 +15,12 @@ import { WhatsappChatResolver } from '../../../application/whatsapp-chat.resolve
 import { WhatsappChatRoutesResolver } from '../../../application/whatsapp-chat-routes.resolver';
 import type { WhatsappChatGrantRepositoryPort } from '../../../database/whatsapp-chat-grant.repository.port';
 import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
+import { WhatsappChatGrantEntity } from '../../../domain/whatsapp-chat-grant.entity';
 import { RouteWhatsappChatsCommand } from '../route-whatsapp-chats.command';
 import { RouteWhatsappChatsCommandHandler } from '../route-whatsapp-chats.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * What a change of who answers asks of the write, and what it makes of its
@@ -39,14 +44,28 @@ function confirmedNumber(): WhatsappAccountEntity {
     hostId: randomUUID(),
     label: 'Spare',
   });
-  account.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
-  const sent = account.nameOwner(OWNER, new Date());
-  account.confirmOwner(sent?.code ?? '', new Date());
+  account.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, NOW);
+  const sent = account.nameOwner(OWNER, NOW);
+  account.confirmOwner(sent?.code ?? '', NOW);
   return account;
 }
 
-function build(outcome: Awaited<ReturnType<WhatsappChatGrantRepositoryPort['route']>>) {
+function build(
+  outcome: Awaited<ReturnType<WhatsappChatGrantRepositoryPort['route']>>,
+  { isAllowed = false } = {},
+) {
   const account = confirmedNumber();
+  const grant = isAllowed
+    ? WhatsappChatGrantEntity.allow({
+        organizationId: account.organizationId,
+        accountId: account.id,
+        chatId: FAMILY,
+        chatKind: 'group',
+        chatName: 'Family',
+        botId: null,
+        grantedByBotId: null,
+      })
+    : null;
   const messages = whatsappMessageRepositoryFake({ findUnanswered: async () => new Set() });
   const chats = new WhatsappChatResolver(
     whatsappAccountRepositoryFake({ findOwnById: async () => Some(account) }),
@@ -60,7 +79,7 @@ function build(outcome: Awaited<ReturnType<WhatsappChatGrantRepositoryPort['rout
         chatName: 'Family',
         messageCount: 1,
         lastAt: null,
-        grant: null,
+        grant,
         isOwner: false,
       },
     ],
@@ -71,6 +90,7 @@ function build(outcome: Awaited<ReturnType<WhatsappChatGrantRepositoryPort['rout
     grants,
     // The named bot is one the caller may read.
     queryBusFake(async () => null),
+    clock,
   );
   const allow = (botId: string | null = null) =>
     handler.execute(
@@ -107,6 +127,19 @@ describe('RouteWhatsappChatsCommandHandler', () => {
     expect(grants.route).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       { insert: [expect.objectContaining({ chatId: FAMILY, botId })], save: [], delete: [] },
+      WHATSAPP_CHAT_GRANTS_MAX,
+    );
+  });
+
+  it('dates a chat handed to another bot now', async () => {
+    const { grants, allow } = build('routed', { isAllowed: true });
+    const botId = randomUUID();
+
+    await allow(botId);
+
+    expect(grants.route).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      { insert: [], save: [expect.objectContaining({ botId, updatedAt: NOW })], delete: [] },
       WHATSAPP_CHAT_GRANTS_MAX,
     );
   });

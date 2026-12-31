@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotPlanWatchScope } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { BotResource } from '../../../../bots/bots.resource';
 import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
@@ -204,10 +205,10 @@ export class BotSubscriptionRepository
     return this.mapper.toDomain(this.repository.create(rows[0]));
   }
 
-  async findForWake(subscriptionId: string): Promise<BotSubscriptionEntity | null> {
+  async findForWake(subscriptionId: string): Promise<Option<BotSubscriptionEntity>> {
     // PK_bot_subscription.
     const record = await this.repository.findOne({ where: { id: subscriptionId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findIdsForSession(organizationId: string, sessionId: string): Promise<string[]> {
@@ -317,10 +318,10 @@ export class BotSubscriptionRepository
     );
   }
 
-  async findForTerminalWatch(watchId: string): Promise<BotSubscriptionEntity | null> {
+  async findForTerminalWatch(watchId: string): Promise<Option<BotSubscriptionEntity>> {
     // IDX_bot_subscription_terminal_watch: at most one subscription names a watch.
     const record = await this.repository.findOne({ where: { terminalWatchId: watchId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async attachTerminalWatch(

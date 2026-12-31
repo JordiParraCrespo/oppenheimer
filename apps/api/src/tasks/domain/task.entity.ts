@@ -24,6 +24,9 @@ import { taskActivityOf } from './task-activity.policy';
 import { offTodoAfterEdit } from './task-off-todo.policy';
 import { isRank } from './task-rank.policy';
 
+/** The status of a task that is finished; every other one is open. */
+export const DONE_TASK_STATUS = 'done' satisfies TaskStatus;
+
 /** How a session came to be on a task: started from it, or linked afterwards. */
 export type TaskSessionOrigin = 'started' | 'linked';
 
@@ -96,6 +99,7 @@ export interface CreateTaskProps {
   /** Who made it, as the request came in: an agent's waits for its person. */
   origin: TaskOrigin;
   idempotencyKey?: string | null;
+  now: Date;
 }
 
 /** What a person may change on the task itself; absent leaves a field, `null` clears it. */
@@ -134,7 +138,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   }
 
   static createNew(props: CreateTaskProps): TaskEntity {
-    const now = new Date();
+    const { now } = props;
     const task = new TaskEntity({
       id: randomUUID(),
       props: {
@@ -150,7 +154,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
         focusDate: props.focusDate ?? null,
         offTodo: false,
         priority: props.priority ?? null,
-        completedAt: props.status === 'done' ? new Date() : null,
+        completedAt: props.status === 'done' ? now : null,
         blockedReason: null,
         blockedAt: null,
         version: 1,
@@ -163,11 +167,11 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     });
     task.validate();
     task.actingAs(props.actor);
-    task.record('created', {});
+    task.record('created', {}, now);
     if (task.props.focusDate !== null) {
-      task.recordFocus({ focusDate: null, offTodo: false });
+      task.recordFocus({ focusDate: null, offTodo: false }, now);
     }
-    if (props.status === 'done') task.record('completed', {});
+    if (props.status === 'done') task.record('completed', {}, now);
     task.touched('created');
     return task;
   }
@@ -297,7 +301,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
    * dismissed it from the Inbox. Only the person's own request counts; an
    * agent's write leaves it waiting. Taken up once, it stays so.
    */
-  triage(by: TaskOrigin, now = new Date()): void {
+  triage(by: TaskOrigin, now: Date): void {
     if (by !== 'person' || this.props.triagedAt !== null) return;
     this.props.triagedAt = now;
     this.setUpdatedAt(now);
@@ -308,7 +312,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     return this.props.sessions.map((link) => ({ ...link }));
   }
 
-  edit(changes: TaskEdit): void {
+  edit(changes: TaskEdit, now: Date): void {
     const due = { dueDate: this.props.dueDate, dueTime: this.props.dueTime };
     const focus = { focusDate: this.props.focusDate, offTodo: this.props.offTodo };
     if (changes.title !== undefined) this.props.title = changes.title.trim();
@@ -329,28 +333,26 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
       dueDateBefore: due.dueDate,
       dueDateAfter: this.props.dueDate,
     });
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     if (rescheduled) {
-      this.record('rescheduled', {
-        from: due,
-        to: { dueDate: this.props.dueDate, dueTime: this.props.dueTime },
-      });
+      const to = { dueDate: this.props.dueDate, dueTime: this.props.dueTime };
+      this.record('rescheduled', { from: due, to }, now);
     }
     if (focus.focusDate !== this.props.focusDate || focus.offTodo !== this.props.offTodo) {
-      this.recordFocus(focus);
+      this.recordFocus(focus, now);
     }
     this.touched('updated');
   }
 
   /** File under a project and one of its milestones, or none. The caller resolved both. */
-  file(projectId: string, milestoneId: string | null): void {
+  file(projectId: string, milestoneId: string | null, now: Date): void {
     const from = { projectId: this.props.projectId, milestoneId: this.props.milestoneId };
     this.props.projectId = projectId;
     this.props.milestoneId = milestoneId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     if (from.projectId !== projectId || from.milestoneId !== milestoneId) {
-      this.record('reassigned', { from, to: { projectId, milestoneId } });
+      this.record('reassigned', { from, to: { projectId, milestoneId } }, now);
     }
     this.touched('updated');
   }
@@ -359,7 +361,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
    * Mark the task blocked and say why, or unblock it with `null`. A Done task
    * is not blocked: there is nothing left to wait for.
    */
-  block(reason: string | null, now = new Date()): void {
+  block(reason: string | null, now: Date): void {
     const next = reason === null || this.props.status === 'done' ? null : reason.trim();
     const previous = this.props.blockedReason;
     if (next === previous) return;
@@ -367,7 +369,8 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     this.props.blockedAt = next === null ? null : now;
     this.setUpdatedAt(now);
     this.validate();
-    this.record(next === null ? 'unblocked' : 'blocked', next === null ? {} : { reason: next });
+    if (next === null) this.record('unblocked', {}, now);
+    else this.record('blocked', { reason: next }, now);
     this.touched('updated');
   }
 
@@ -388,9 +391,9 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     if (this.placeChange) this.changes = this.changes.filter((c) => c !== this.placeChange);
     this.placeChange = null;
     if (from !== status) {
-      if (status === 'done') this.record('completed', { from });
-      else if (from === 'done') this.record('reopened', { to: status });
-      else this.record('status_changed', { from, to: status });
+      if (status === 'done') this.record('completed', { from }, now);
+      else if (from === 'done') this.record('reopened', { to: status }, now);
+      else this.record('status_changed', { from, to: status }, now);
       this.placeChange = this.changes[this.changes.length - 1] ?? null;
     }
     this.touched(this.isNew ? 'created' : 'updated');
@@ -415,8 +418,8 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   }
 
   /** The task is being deleted. Its sessions are their own and stay. */
-  remove(): void {
-    this.record('deleted', {});
+  remove(now: Date): void {
+    this.record('deleted', {}, now);
     this.touched('deleted');
   }
 
@@ -430,17 +433,17 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
    * Its TODO day or its place on To do moved, from `before`: what lets a past
    * day's list be rebuilt, since the row keeps only the latest.
    */
-  private recordFocus(before: { focusDate: string | null; offTodo: boolean }): void {
+  private recordFocus(before: { focusDate: string | null; offTodo: boolean }, now: Date): void {
     const payload: PlanFocusedPayload = {
       from: before.focusDate,
       to: this.props.focusDate,
       wasOffTodo: before.offTodo,
       offTodo: this.props.offTodo,
     };
-    this.record('focused', { ...payload });
+    this.record('focused', { ...payload }, now);
   }
 
-  private record(kind: PlanTaskEventKind, payload: Record<string, unknown>): void {
+  private record(kind: PlanTaskEventKind, payload: Record<string, unknown>, now: Date): void {
     if (!this.actor) {
       throw new ArgumentNotProvidedException('A change to a task names who made it');
     }
@@ -450,7 +453,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
       milestoneId: this.props.milestoneId,
       actor: this.actor,
       payload,
-      occurredAt: new Date(),
+      occurredAt: now,
     });
   }
 
@@ -480,10 +483,10 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   }
 
   /** Record a session on the task. Linking one twice records it once. */
-  attach(link: TaskSessionLink): void {
+  attach(link: TaskSessionLink, now: Date): void {
     if (this.props.sessions.some((existing) => existing.sessionId === link.sessionId)) return;
     this.props.sessions.push({ ...link });
-    this.record('session_linked', { sessionId: link.sessionId, origin: link.origin });
+    this.record('session_linked', { sessionId: link.sessionId, origin: link.origin }, now);
     this.touched('updated');
     this.addEvent(
       new TaskSessionLinkedDomainEvent({

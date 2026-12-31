@@ -147,7 +147,7 @@ export class RoleRepository implements RoleRepositoryPort {
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
       const { affected } = await repository.delete({ id });
-      // The row is locked, so this is a fault; throwing takes the bump back.
+      // allow(plain-error): the row is locked above, so one is deleted; throwing takes the bump back
       if (affected !== 1) throw new Error(`Deleting role ${id} removed ${affected} rows, not 1`);
       await this.outbox.stageEvents(manager, entity.domainEvents);
       entity.clearEvents();

@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describeError } from '@oppenheimer/backend-core';
+import type { Option } from 'oxide.ts';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
@@ -47,8 +48,8 @@ export interface BotMessageRepositoryPort {
    * when Postgres refuses what they hold; any other failure as it came.
    */
   saveSteps(message: BotMessageEntity): Promise<void>;
-  /** One message of a bot in the caller's workspace, in any of its conversations; null when none is. */
-  findOne(scope: AccessScope, botId: string, messageId: string): Promise<BotMessageEntity | null>;
+  /** One message of a bot in the caller's workspace, in any of its conversations. */
+  findOne(scope: AccessScope, botId: string, messageId: string): Promise<Option<BotMessageEntity>>;
   /** Writes the reactions to a message, yours and the bot's (`react`, `reactAsBot`), and nothing else. */
   saveReaction(message: BotMessageEntity): Promise<void>;
   /**
@@ -122,7 +123,7 @@ export interface BotMessageRepositoryPort {
     limit: number,
   ): Promise<BotMessageEntity[]>;
   /** The message that opened a turn: what you sent it, or the event Oppenheimer told it. */
-  findOpening(organizationId: string, turnId: string): Promise<BotMessageEntity | null>;
+  findOpening(organizationId: string, turnId: string): Promise<Option<BotMessageEntity>>;
   /** A turn's own text, in the order the bot wrote it: what an ask's answer is drawn from. */
   findTurnTexts(organizationId: string, turnId: string): Promise<string[]>;
   /**

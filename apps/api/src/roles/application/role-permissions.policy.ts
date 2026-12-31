@@ -13,10 +13,11 @@ import { RoleAdminLockoutError } from './role-errors.factory';
 export function replaceRolePermissions(
   role: RoleEntity,
   definitions: readonly PermissionDefinition[],
+  now: Date,
 ): void {
   const permissions = definitions.map((definition) => Permission.fromDefinition(definition));
   if (role.isSystem && role.hasFullAccess() && !RoleEntity.grantsFullAccess(permissions)) {
     throw new RoleAdminLockoutError();
   }
-  role.replacePermissions(permissions);
+  role.replacePermissions(permissions, now);
 }

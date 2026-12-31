@@ -4,7 +4,7 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
 import type { INestApplication } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
-import { Duration } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import { Queue } from 'bullmq';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -56,7 +56,7 @@ function safeEqual(a: string, b: string): boolean {
 
 interface FailureCount {
   count: number;
-  resetAt: number;
+  resetAt: Time;
 }
 
 /**
@@ -75,18 +75,18 @@ class FailureLimiter {
 
   constructor(
     private readonly maxFailures: number,
-    private readonly windowMs: number,
+    private readonly window: Duration,
     private readonly maxClients: number,
   ) {}
 
   /** Seconds until the client may try again, or 0 when it may try now. */
-  retryAfter(client: string, now: number): number {
+  retryAfter(client: string, now: Time): number {
     const entry = this.current(client, now);
     if (!entry || entry.count < this.maxFailures) return 0;
-    return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    return Math.max(1, Math.ceil(entry.resetAt.since(now).toSeconds()));
   }
 
-  fail(client: string, now: number): void {
+  fail(client: string, now: Time): void {
     const entry = this.current(client, now);
     if (entry) {
       entry.count += 1;
@@ -96,12 +96,12 @@ class FailureLimiter {
       const oldest = this.clients.keys().next().value;
       if (oldest !== undefined) this.clients.delete(oldest);
     }
-    this.clients.set(client, { count: 1, resetAt: now + this.windowMs });
+    this.clients.set(client, { count: 1, resetAt: now.add(this.window) });
   }
 
-  private current(client: string, now: number): FailureCount | undefined {
+  private current(client: string, now: Time): FailureCount | undefined {
     const entry = this.clients.get(client);
-    if (entry && entry.resetAt <= now) {
+    if (entry && !entry.resetAt.isAfter(now)) {
       this.clients.delete(client);
       return undefined;
     }
@@ -109,12 +109,12 @@ class FailureLimiter {
   }
 }
 
-function basicAuthMiddleware(auth: BullBoardAuth, limiter: FailureLimiter) {
+function basicAuthMiddleware(auth: BullBoardAuth, limiter: FailureLimiter, clock: Clock) {
   return (req: Request, res: Response, next: NextFunction): void => {
     // `req.ip` honours Express's `trust proxy`, which the API sets from
     // TRUST_PROXY, so behind a proxy this is the client and not the proxy.
     const client = req.ip ?? req.socket?.remoteAddress ?? 'unknown';
-    const now = Date.now();
+    const now = clock.now();
     const wait = limiter.retryAfter(client, now);
     if (wait > 0) {
       // Not even checked: past the limit an attempt tells the guesser nothing.
@@ -178,7 +178,7 @@ export function setupBullBoard(app: INestApplication, options: BullBoardOptions 
 
   const limiter = new FailureLimiter(
     options.maxFailures ?? DEFAULT_MAX_FAILURES,
-    options.failureWindowMs ?? DEFAULT_FAILURE_WINDOW_MS,
+    Duration.milliseconds(options.failureWindowMs ?? DEFAULT_FAILURE_WINDOW_MS),
     options.maxTrackedClients ?? DEFAULT_MAX_TRACKED_CLIENTS,
   );
 
@@ -188,6 +188,10 @@ export function setupBullBoard(app: INestApplication, options: BullBoardOptions 
   const expressApp = app.getHttpAdapter().getInstance() as {
     use: (path: string, ...handlers: unknown[]) => void;
   };
-  expressApp.use(basePath, basicAuthMiddleware(options.auth, limiter), serverAdapter.getRouter());
+  expressApp.use(
+    basePath,
+    basicAuthMiddleware(options.auth, limiter, app.get(Clock)),
+    serverAdapter.getRouter(),
+  );
   return true;
 }

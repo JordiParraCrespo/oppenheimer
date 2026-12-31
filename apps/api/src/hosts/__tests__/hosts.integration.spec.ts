@@ -800,7 +800,6 @@ describe('Hosts & pairing (integration)', () => {
     });
 
     it('retention drops old events and unseen networks, never the current one', async () => {
-      const day = 24 * 60 * 60 * 1000;
       await dataSource.query(
         `UPDATE "host_network" SET "firstSeenAt" = now() - interval '100 days', "lastSeenAt" = now() - interval '100 days' WHERE "hostId" = $1`,
         [hostId],
@@ -810,10 +809,15 @@ describe('Hosts & pairing (integration)', () => {
         [hostId],
       );
 
-      expect(await metadata.deleteNetworksUnseenSince(new Date(Date.now() - 90 * day), 5000)).toBe(
-        1,
-      );
-      expect(await metadata.deleteTimelineBefore(new Date(Date.now() - 180 * day), 5000)).toBe(1);
+      expect(
+        await metadata.deleteNetworksUnseenSince(
+          Time.now().subtract(Duration.days(90)).toDate(),
+          5000,
+        ),
+      ).toBe(1);
+      expect(
+        await metadata.deleteTimelineBefore(Time.now().subtract(Duration.days(180)).toDate(), 5000),
+      ).toBe(1);
 
       const left = await rows(
         `SELECT n."ip" FROM "host_network" n JOIN "host_presence" p ON p."currentNetworkId" = n."id" WHERE n."hostId" = $1`,

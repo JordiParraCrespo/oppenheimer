@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
@@ -22,17 +22,21 @@ export class UpdateProfileCommandHandler
     private readonly userRepository: UserRepositoryPort,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateProfileCommand): Promise<AggregateID> {
     const edited = await this.userRepository.edit(command.userId, (account) =>
-      account.updateProfile({
-        firstName: command.firstName,
-        lastName: command.lastName,
-        phone: command.phone,
-        jobTitle: command.jobTitle,
-        username: command.username,
-      }),
+      account.updateProfile(
+        {
+          firstName: command.firstName,
+          lastName: command.lastName,
+          phone: command.phone,
+          jobTitle: command.jobTitle,
+          username: command.username,
+        },
+        this.clock.now().toDate(),
+      ),
     );
     const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);

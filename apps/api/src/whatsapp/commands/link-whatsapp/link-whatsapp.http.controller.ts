@@ -82,6 +82,6 @@ export class LinkWhatsappHttpController {
     );
     // Removed since it was written.
     if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId: id } });
-    return this.mapper.toResponse(view.account, view.hostOnline, new Date());
+    return this.mapper.toResponse(view);
   }
 }

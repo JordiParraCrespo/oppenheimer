@@ -6,7 +6,6 @@
  * of these is `wake-on-pull-request.command-handler.spec.ts`; the stored
  * row's checks are the integration suite's.
  */
-import { ArgumentInvalidException, ArgumentNotProvidedException } from '@oppenheimer/backend-ddd';
 import { pullRequestWakePrompt } from '../../../domain/turns/bot-wake-prompt.policy';
 import {
   pullRequestWakeFor,
@@ -17,6 +16,8 @@ import {
 } from '../domain/github/bot-pull-request-wake.policy';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../domain/subscriptions/bot-subscription.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 type PullProps = Parameters<typeof BotSubscriptionEntity.subscribeToPullRequest>[0];
 
@@ -67,10 +68,10 @@ describe('a pull request subscription', () => {
 
   it('refuses a repository id or a number that cannot name a pull request', () => {
     const bad = (pullRequest: PullProps['pullRequest']) => () => watching({ pullRequest });
-    expect(bad({ ...PULL, githubRepoId: '0' })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, githubRepoId: 'acme/app' })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, number: 0 })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, repository: '' })).toThrow(ArgumentInvalidException);
+    expect(bad({ ...PULL, githubRepoId: '0' })).toThrow(INVALID);
+    expect(bad({ ...PULL, githubRepoId: 'acme/app' })).toThrow(INVALID);
+    expect(bad({ ...PULL, number: 0 })).toThrow(INVALID);
+    expect(bad({ ...PULL, repository: '' })).toThrow(INVALID);
   });
 
   it('refuses a session subscription that also names a pull request', () => {
@@ -83,7 +84,7 @@ describe('a pull request subscription', () => {
           resourceId: 'session-1',
         },
       }).validate(),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 });
 

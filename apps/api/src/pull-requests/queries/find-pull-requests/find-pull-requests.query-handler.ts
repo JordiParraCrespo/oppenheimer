@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { PullRequestNoActiveOrganizationError } from '../../application/pull-request-errors.factory';
@@ -36,6 +37,7 @@ export class FindPullRequestsQueryHandler
     @Inject(PULL_REQUEST_REPOSITORY)
     private readonly pulls: PullRequestRepositoryPort,
     private readonly mapper: PullRequestQueueResponseMapper,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, filter }: FindPullRequestsQuery): Promise<PullRequestQueueResponseDto> {
@@ -62,6 +64,6 @@ export class FindPullRequestsQueryHandler
       this.pulls.page(scope, queue),
       this.pulls.syncStates(scope, githubRepoIds),
     ]);
-    return this.mapper.toQueue({ page, syncs, filter: queue, now: new Date() });
+    return this.mapper.toQueue({ page, syncs, filter: queue, now: this.clock.now().toDate() });
   }
 }

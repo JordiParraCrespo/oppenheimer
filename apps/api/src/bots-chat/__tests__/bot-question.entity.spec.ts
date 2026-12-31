@@ -1,6 +1,8 @@
 import type { BotQuestion } from '@oppenheimer/shared';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A card of questions is decided once: answered with one answer per
  * question that fits it, dismissed, or retired by a new message, never
@@ -71,7 +73,7 @@ describe('BotQuestionEntity', () => {
         { picks: [], other: '   ' },
       ]),
     ).toBe('Question 2 is not answered');
-    expect(() => card.answer('owner-1', NOW, [{ picks: [0], other: null }])).toThrow();
+    expect(() => card.answer('owner-1', NOW, [{ picks: [0], other: null }])).toThrow(INVALID);
     expect(card.status).toBe('pending');
   });
 
@@ -107,7 +109,7 @@ describe('BotQuestionEntity', () => {
   });
 
   it('holds one to four questions', () => {
-    expect(() => ask([])).toThrow();
-    expect(() => ask([REPO, REPO, REPO, REPO, REPO])).toThrow();
+    expect(() => ask([])).toThrow(INVALID);
+    expect(() => ask([REPO, REPO, REPO, REPO, REPO])).toThrow(INVALID);
   });
 });

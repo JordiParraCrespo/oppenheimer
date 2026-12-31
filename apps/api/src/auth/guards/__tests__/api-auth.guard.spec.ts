@@ -1,5 +1,5 @@
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
@@ -17,7 +17,7 @@ import type { VerifiedSession } from '../../infrastructure/credential-verifier.p
 import { ApiAuthGuard } from '../api-auth.guard';
 import { OptionalApiAuthGuard } from '../optional-api-auth.guard';
 
-const minute = 60 * 1000;
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 class PlainController {
   handle() {}
@@ -83,7 +83,13 @@ describe('ApiAuthGuard, session path', () => {
 
   beforeEach(() => {
     credentials = noCredentials();
-    guard = new ApiAuthGuard(credentials, delegatedSessionFake(), noTenant(), new Reflector());
+    guard = new ApiAuthGuard(
+      credentials,
+      delegatedSessionFake(),
+      noTenant(),
+      new Reflector(),
+      new FakeClock(Time.fromDate(NOW)),
+    );
     request = { headers: { cookie: 'session=abc' } };
   });
 
@@ -113,7 +119,10 @@ describe('ApiAuthGuard, session path', () => {
   it.each([
     ['a deactivated account', { isActive: false }],
     ['a ban with no expiry', { banned: true, banExpires: null }],
-    ['a ban that has not expired', { banned: true, banExpires: new Date(Date.now() + minute) }],
+    [
+      'a ban that has not expired',
+      { banned: true, banExpires: Time.fromDate(NOW).add(Duration.minutes(1)).toDate() },
+    ],
   ])('refuses the session of %s exactly as it refuses no session', async (_label, user) => {
     // Regression: the session path never looked at the account's standing.
     const missing = await guard.canActivate(contextFor({ headers: {} })).catch((e) => e);
@@ -131,7 +140,10 @@ describe('ApiAuthGuard, session path', () => {
 
   it('admits a session whose ban has expired, before the plugin lifts it', async () => {
     credentials.resolveSession.mockResolvedValue(
-      sessionFor({ banned: true, banExpires: new Date(Date.now() - minute) }),
+      sessionFor({
+        banned: true,
+        banExpires: Time.fromDate(NOW).subtract(Duration.minutes(1)).toDate(),
+      }),
     );
 
     await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
@@ -151,7 +163,13 @@ describe('ApiAuthGuard, scoped credential', () => {
     delegatedSessions = delegatedSessionFake({
       resolveSessionToken: async () => 'delegated-token',
     });
-    guard = new ApiAuthGuard(credentials, delegatedSessions, noTenant(), new Reflector());
+    guard = new ApiAuthGuard(
+      credentials,
+      delegatedSessions,
+      noTenant(),
+      new Reflector(),
+      new FakeClock(Time.fromDate(NOW)),
+    );
     request = { headers: { authorization: 'Bearer oppenheimer_pat_abc' } };
   });
 
@@ -188,6 +206,7 @@ describe('OptionalApiAuthGuard, session path', () => {
       delegatedSessionFake(),
       noTenant(),
       new Reflector(),
+      new FakeClock(Time.fromDate(NOW)),
     );
     const request: Record<string, unknown> = { headers: { cookie: 'session=abc' } };
 

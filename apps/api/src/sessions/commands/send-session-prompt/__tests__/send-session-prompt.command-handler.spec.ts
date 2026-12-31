@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
@@ -72,6 +72,7 @@ function appended(session: WorkSessionEntity): SessionAppendOutcome {
     rejected: [],
     appended: [
       WorkSessionEventEntity.createNew({
+        occurredAt: new Date(),
         sessionId: session.id,
         seq: 3,
         idempotencyKey: 'prompt-sent',
@@ -112,8 +113,8 @@ function harness(
   const runs = cloudRunsFake({ followUp });
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),
-    new SessionPromptTyperResolver(sessions, dispatch),
-    new CloudFollowUpResolver(runs, sessions),
+    new SessionPromptTyperResolver(sessions, dispatch, systemClock),
+    new CloudFollowUpResolver(runs, sessions, systemClock),
   );
   return { handler, sessions, dispatch, runs };
 }
@@ -201,6 +202,23 @@ describe('SendSessionPromptCommandHandler', () => {
     expect(justSent).toMatchObject({ origin: 'follow_up', state: 'queued' });
     expect(holds({ ...session.fold, lastEventAt: new Date() }, null)).toBe(true);
     expect(holds({ ...session.fold, lastEventAt: new Date() }, justSent)).toBe(false);
+  });
+
+  // What breaks this: a rule that reads only the state and what the agent was
+  // seen doing. A stop leaves the first `open` and forgets the second.
+  it('types nothing into a session stopped between the read and the claim', async () => {
+    const session = sessionAt('idle');
+    const { handler, sessions, dispatch } = harness(session);
+    const stopped = sessionAt('idle');
+    stopped.recordEvents([
+      { seq: 3, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+    ]);
+    sessions.appendEventsIf.mockImplementation(async (_session, _events, holds) =>
+      holds(stopped.fold, stopped.latestTurn) ? appended(session) : null,
+    );
+    await expect(handler.execute(prompt(session))).rejects.toMatchObject({ code: 'SESSIONS_036' });
+    expect(sessions.appendEvents).not.toHaveBeenCalled();
+    expect(dispatch.typeKeys).not.toHaveBeenCalled();
   });
 
   it('refuses a stopped session with SESSIONS_014', async () => {

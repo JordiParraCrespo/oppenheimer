@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
@@ -24,6 +25,7 @@ export function gmailCallResolverFake(answers: Partial<GmailCallResolver> = {}) 
         gmailProviderFake(),
         tokenSealerFake(),
         gmailConnectionRepositoryFake(),
+        systemClock,
       ),
       {
         activeConnection: vi.fn(answers.activeConnection ?? fake.unexpected('activeConnection')),

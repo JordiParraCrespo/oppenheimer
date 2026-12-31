@@ -213,7 +213,7 @@
       "packages/shared/src/scopes/!(*.spec).ts"
     ],
     "adds": "@RequireScopes|@AllowAnyScope|@CheckPolicies|[sS]copes?:|\\bid: |'[a-z-]+:(read|write)'",
-    "ask": "Open the `description` of each scope that a new or changed route or tool asks for, in `packages/shared/src/scopes/catalog.ts`, and read it as the person who grants it: `hosts:write` is \"edit my hosts\". Does it still say all that the scope lets someone read and change, other modules' rows included? Does a route that hands over control, binds an identity or issues a credential have a scope of its own, left out of `DEFAULT_OAUTH_SCOPES`? Is each route's policy on the act it does?"
+    "ask": "Open the `description` of each scope that a new or changed route or tool asks for, in `packages/shared/src/scopes/<module>.scopes.ts`, and read it as the person who grants it: `hosts:write` is \"edit my hosts\". Does it still say all that the scope lets someone read and change, other modules' rows included? Does a route that hands over control, binds an identity or issues a credential have a scope of its own, left out of `DEFAULT_OAUTH_SCOPES`? Is each route's policy on the act it does?"
   },
   {
     "id": "guest-gets-only-their-own",

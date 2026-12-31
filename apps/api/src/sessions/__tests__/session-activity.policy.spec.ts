@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import {
   type ActivityEvent,
   type ActivitySession,
@@ -368,7 +369,12 @@ describe('sessionActivityReport', () => {
         return session(
           [
             { kind: 'agent.observed', at: begin, state: 'blocked', pull: null },
-            { kind: 'agent.observed', at: begin + wait * 60_000, state: 'working', pull: null },
+            {
+              kind: 'agent.observed',
+              at: begin + Duration.minutes(wait).toMilliseconds(),
+              state: 'working',
+              pull: null,
+            },
           ],
           { sessionId: `${hour}-${i}` },
         );

@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { storedPullRequestOf } from '../application/stored-pull-request.factory';
 import { PullRequestOrmEntity } from '../database/pull-request.orm-entity';
@@ -161,7 +162,7 @@ describe('a page of the stored queue', () => {
       authorKind: 'session',
       checksRefusal: 'rate_limited',
       unread: ['reviews'],
-      waitingSeconds: 24 * 3600,
+      waitingSeconds: Duration.days(1).toSeconds(),
     });
   });
 });

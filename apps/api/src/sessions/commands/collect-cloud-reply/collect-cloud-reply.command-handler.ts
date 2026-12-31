@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration } from '@oppenheimer/backend-core';
 import { SessionCloudChatSessionNotFoundError } from '../../application/session-errors.factory';
 import type {
   CloudChatReply,
@@ -41,10 +41,11 @@ export class CollectCloudReplyCommandHandler
         detail: `No Claude Code cloud session ${command.cloudSessionId} in this workspace`,
       });
     }
-    const until = Time.now().add(Duration.seconds(command.waitSeconds));
+    // The monotonic clock: a correction of the wall clock must not stretch or cut the wait.
+    const until = performance.now() + Duration.seconds(command.waitSeconds).toMilliseconds();
     for (;;) {
       const reply = await this.chat.collectReply(session.id);
-      const left = until.since(Time.now()).toMilliseconds();
+      const left = until - performance.now();
       if (reply || left <= 0) return reply;
       // The last look falls on the deadline, so a hook asking N seconds waits N.
       await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_MS, left)));

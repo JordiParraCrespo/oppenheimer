@@ -163,13 +163,16 @@ describe('waking a bot on WhatsApp (integration)', () => {
       provider: 'anthropic',
     });
     const docs = (['soul', 'instructions'] as const).map((documentName) =>
-      BotDocumentEntity.initial({
-        organizationId,
-        botId: bot.id,
-        name: documentName,
-        content: documentName === 'soul' ? `You are ${name}.` : '',
-        actor: userActor(createdByUserId),
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId,
+          botId: bot.id,
+          name: documentName,
+          content: documentName === 'soul' ? `You are ${name}.` : '',
+          actor: userActor(createdByUserId),
+        },
+        new Date(),
+      ),
     );
     expect(await bots.insert(bot, docs)).toBe('saved');
     return bot;
@@ -537,8 +540,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
 
       expect(await end(north)).toBe(south.id);
       expect(north.heldForTurnId).toBe(south.id);
-      expect((await turns.findHeldFor(south))?.id).toBe(north.id);
-      expect(await turns.findHeldFor(north)).toBeNull();
+      expect((await turns.findHeldFor(south)).unwrap().id).toBe(north.id);
+      expect((await turns.findHeldFor(north)).isNone()).toBe(true);
     });
 
     // What breaks this: an answer held back for a message the running turn
@@ -565,7 +568,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       const correction = await turnOf('76');
 
       expect(await end(first)).toBe(correction.id);
-      expect((await turns.findHeldFor(correction))?.id).toBe(first.id);
+      expect((await turns.findHeldFor(correction)).unwrap().id).toBe(first.id);
     });
 
     // What breaks this: a voice note (or any message that is no steer) sent
@@ -583,7 +586,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await turns.claim(voice)).toBe('claimed');
       const correction = await turnOf('79');
       expect(await end(voice)).toBe(correction.id);
-      expect((await turns.findHeldFor(correction))?.id).toBe(voice.id);
+      expect((await turns.findHeldFor(correction)).unwrap().id).toBe(voice.id);
     });
 
     // What breaks this: a quoted reply to an older bubble swallowing the
@@ -599,7 +602,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await turns.claim(reply)).toBe('claimed');
       expect(await end(reply)).toBeNull();
       await wrote('82', { text: 'Thanks' });
-      expect(await turns.findHeldFor(await turnOf('82'))).toBeNull();
+      expect((await turns.findHeldFor(await turnOf('82'))).isNone()).toBe(true);
     });
   });
 

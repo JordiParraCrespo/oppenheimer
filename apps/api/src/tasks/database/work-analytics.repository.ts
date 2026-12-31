@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TaskStatus } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
+import { DONE_TASK_STATUS } from '../domain/task.entity';
 import { PACE_DAYS } from '../domain/work-analytics.policy';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 import {
@@ -176,8 +177,8 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     const [row]: { count: number }[] = await this.events.query(
       `SELECT count(*)::int AS count FROM task
         WHERE "organizationId" = $1 AND ($2::uuid IS NULL OR "projectId" = $2::uuid)
-          AND status <> 'done' AND "blockedReason" IS NOT NULL`,
-      [organizationId, projectId],
+          AND status <> $3 AND "blockedReason" IS NOT NULL`,
+      [organizationId, projectId, DONE_TASK_STATUS],
     );
     return row?.count ?? 0;
   }

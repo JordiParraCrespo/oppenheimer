@@ -72,11 +72,14 @@ export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['
  */
 export function ruleVerdict(answer: string, rules: BotPermissions['rules']): BotRuleVerdict {
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
+  // allow(plain-error): no client hears it: a review that throws has the owner asked
   if (!json) throw new Error('The rule review gave no verdict');
   const matches: unknown = (JSON.parse(json) as { matches?: unknown }).matches;
+  // allow(plain-error): as above, the owner is asked
   if (!Array.isArray(matches)) throw new Error('The rule review gave no matches');
   const matched = matches.map((value) => {
     const rule = Number.isInteger(value) ? rules[(value as number) - 1] : undefined;
+    // allow(plain-error): as above, the owner is asked
     if (!rule) throw new Error(`The rule review named no rule ${String(value)}`);
     return rule;
   });

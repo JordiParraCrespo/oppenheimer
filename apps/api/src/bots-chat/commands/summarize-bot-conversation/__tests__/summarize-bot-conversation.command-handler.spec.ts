@@ -1,4 +1,5 @@
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
 import {
@@ -29,10 +30,16 @@ import { SummarizeBotConversationCommandHandler } from '../summarize-bot-convers
  * worker as an `LlmRateLimitError`, which delays the job (the processor's
  * spec). The write's SQL is the integration spec's.
  */
-let clock = Date.parse('2026-10-15T09:00:00Z');
+let clock = Time.fromDate(new Date('2026-10-15T09:00:00Z'));
 function stored(content: string, role: 'user' | 'assistant' = 'user'): SummarizableMessage {
-  clock += 1_000;
-  return { id: `m-${clock}`, createdAt: new Date(clock), role, content, turnEnded: true };
+  clock = clock.add(Duration.seconds(1));
+  return {
+    id: `m-${clock.toEpochMilliseconds()}`,
+    createdAt: clock.toDate(),
+    role,
+    content,
+    turnEnded: true,
+  };
 }
 /** Forty messages of about a thousand tokens each: past the trigger. */
 const long = () =>

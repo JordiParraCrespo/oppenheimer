@@ -65,6 +65,7 @@ export function rawBodyOf(request: Request): Buffer {
   }
   if (Buffer.isBuffer(request.body)) return request.body;
   if (request.body === undefined) return Buffer.alloc(0);
+  // allow(plain-error): the raw parser is mounted ahead of the others, so only a change of that order in our code gets here
   throw new Error('A webhook body was parsed before the raw parser read it');
 }
 

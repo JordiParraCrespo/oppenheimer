@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { GmailConnectionRepositoryPort } from '../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import {
@@ -33,6 +33,7 @@ export class GmailCallResolver {
     private readonly sealer: TokenSealerPort,
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /** The caller's active connection with this id, or `MAIL_001`. */
@@ -61,7 +62,7 @@ export class GmailCallResolver {
       // Gmail's quota (`MAIL_008`) passes through as is.
       if (error instanceof AppError) throw error;
       if (error instanceof GmailGrantRevokedError) {
-        connection.revoke();
+        connection.revoke(this.clock.now().toDate());
         await this.connections.markRevoked(connection);
         throw new MailGmailNotConnectedError({
           detail: `Google dropped the grant for ${connection.accountEmail}; reconnect it in Settings → Mail`,

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   WhatsappAccountNotFoundError,
@@ -27,6 +27,7 @@ export class ConfirmWhatsappOwnerCommandHandler
   constructor(
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, accountId, code }: ConfirmWhatsappOwnerCommand): Promise<AggregateID> {
@@ -36,7 +37,7 @@ export class ConfirmWhatsappOwnerCommandHandler
     }
     const account = found.unwrap();
     const usedCodeHash = account.ownerCodeHash;
-    const outcome = account.confirmOwner(code, new Date());
+    const outcome = account.confirmOwner(code, this.clock.now().toDate());
     if (outcome === 'none' || !usedCodeHash) {
       throw new WhatsappOwnerCodeNoneError({
         detail: 'Name your own number first; a code is sent to it.',

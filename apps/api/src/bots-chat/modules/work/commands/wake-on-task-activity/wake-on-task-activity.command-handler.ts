@@ -31,9 +31,11 @@ export class WakeOnTaskActivityCommandHandler
   ) {}
 
   async execute(command: WakeOnTaskActivityCommand): Promise<void> {
-    const subscription = await this.subscriptions.findForWake(command.subscriptionId);
-    const plan = subscription?.plan;
-    if (!subscription || !plan) return;
+    const found = await this.subscriptions.findForWake(command.subscriptionId);
+    if (found.isNone()) return;
+    const subscription = found.unwrap();
+    const plan = subscription.plan;
+    if (!plan) return;
     if (taskWakeFor({ botId: subscription.botId, ...plan }, command.change).kind === 'skip') return;
     const acting = await this.subjects.resolveOwner(subscription);
     if (!acting) return this.wakes.end(subscription, 'access_lost');

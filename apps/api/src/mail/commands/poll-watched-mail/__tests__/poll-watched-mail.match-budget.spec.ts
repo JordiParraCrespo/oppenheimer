@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
@@ -40,7 +41,10 @@ const config = new ConfigService(CONFIG);
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const LATE = 'late';
-const LATE_AT = NOW.getTime() - 60 * 60 * 1000;
+const LATE_SENT = Time.fromDate(NOW).subtract(Duration.hours(1));
+const LATE_AT = LATE_SENT.toEpochMilliseconds();
+/** Gmail's epoch milliseconds for a mail sent this long after `late`. */
+const afterLate = (wait: Duration) => LATE_SENT.add(wait).toEpochMilliseconds();
 const QUERY = 'from:alerts@busy.test';
 
 function json(status: number, body: unknown): Response {
@@ -54,7 +58,10 @@ function json(status: number, body: unknown): Response {
  */
 class GmailDouble {
   /** Newer than `late`, all matching the watched query: 5,000 of them, ten full pages. */
-  busy = Array.from({ length: 5_000 }, (_, i) => ({ id: `busy-${i}`, at: LATE_AT + 1_000 + i }));
+  busy = Array.from({ length: 5_000 }, (_, i) => ({
+    id: `busy-${i}`,
+    at: afterLate(Duration.milliseconds(1_000 + i)),
+  }));
   /** Whether `late` matches the watched query at all. */
   lateMatches = true;
   /** How many share `late`'s second, so a narrowed search fills a page too. */
@@ -93,7 +100,7 @@ class GmailDouble {
     const before = Number(q.match(/before:(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY) * 1000;
     const crowd = Array.from({ length: this.sameSecond }, (_, i) => ({
       id: `crowd-${i}`,
-      at: LATE_AT + 1,
+      at: afterLate(Duration.milliseconds(1)),
     }));
     const all = [...this.busy, ...crowd, ...(this.lateMatches ? [{ id: LATE, at: LATE_AT }] : [])]
       .filter((each) => each.at > after && each.at < before)

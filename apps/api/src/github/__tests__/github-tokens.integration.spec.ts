@@ -102,10 +102,10 @@ describe('GitHub tokens schema (integration)', () => {
   it('finds, renames and deletes nobody else’s token', async () => {
     const anas = await added(ANA, 'private');
 
-    expect(await tokens.findOneOwn(BRUNO, anas)).toBeNull();
+    expect((await tokens.findOneOwn(BRUNO, anas)).isNone()).toBe(true);
     expect(await tokens.relabel(BRUNO, anas, 'mine now')).toBe(false);
     expect(await tokens.delete(BRUNO, anas)).toBe(false);
-    expect(await tokens.findOneOwn(ANA, anas)).not.toBeNull();
+    expect((await tokens.findOneOwn(ANA, anas)).unwrap()).toMatchObject({ label: 'private' });
   });
 
   it('refuses a pin that names somebody else’s token', async () => {
@@ -131,21 +131,21 @@ describe('GitHub tokens schema (integration)', () => {
   it('keeps whether GitHub held more than a check reads, until a check says otherwise', async () => {
     const saved = await tokens.insert({ ...token(ANA, 'cut'), stoppedShort: true });
     if (saved === 'label_taken') throw new Error('label taken');
-    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(true);
+    expect((await tokens.findOneOwn(ANA, saved.id)).unwrap().stoppedShort).toBe(true);
 
     await tokens.recordCheck(ANA, saved.id, token(ANA, 'cut'));
 
-    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(false);
+    expect((await tokens.findOneOwn(ANA, saved.id)).unwrap().stoppedShort).toBe(false);
   });
 
   it('clears a refusal when a check succeeds', async () => {
     const id = await added(ANA, 'refused once');
     await tokens.recordRefusal(ANA, id, new Date());
-    expect((await tokens.findOneOwn(ANA, id))?.refusedAt).not.toBeNull();
+    expect((await tokens.findOneOwn(ANA, id)).unwrap().refusedAt).not.toBeNull();
 
     await tokens.recordCheck(ANA, id, { ...token(ANA, 'x'), checkedAt: new Date() });
 
-    expect((await tokens.findOneOwn(ANA, id))?.refusedAt).toBeNull();
+    expect((await tokens.findOneOwn(ANA, id)).unwrap().refusedAt).toBeNull();
   });
 
   // `NULLS NOT DISTINCT`: without it every watch of a token repository is a new row.

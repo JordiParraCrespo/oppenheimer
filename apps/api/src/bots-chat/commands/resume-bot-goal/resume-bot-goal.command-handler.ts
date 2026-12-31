@@ -28,8 +28,10 @@ export class ResumeBotGoalCommandHandler implements ICommandHandler<ResumeBotGoa
 
   async execute({ scope, botId, metadata }: ResumeBotGoalCommand): Promise<void> {
     const bot = await this.lookup.bot(scope, botId);
-    const goal = await this.goals.findForBot(bot.organizationId, bot.id);
-    if (!goal?.paused) return;
+    const found = await this.goals.findForBot(bot.organizationId, bot.id);
+    if (found.isNone()) return;
+    const goal = found.unwrap();
+    if (!goal.paused) return;
     // A goal set with a limit before 2026-11-09 that paused on its last
     // continuation has none left to queue: it ends, as it would have.
     if (goal.exhausted) {

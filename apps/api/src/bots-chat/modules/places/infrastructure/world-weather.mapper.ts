@@ -8,8 +8,6 @@ import type {
 } from '../domain/weather-forecast.policy';
 import type { WorldWeatherPlace } from '../domain/weather-place.policy';
 
-const HOUR = Duration.hours(1).toMilliseconds();
-
 /** A feed that is not what the provider publishes: its shape changed, or the body is not the feed. */
 export class WorldWeatherUnreadableError extends Error {}
 
@@ -111,7 +109,12 @@ export class WorldWeatherMapper {
       issuedAt,
       coverage:
         times.length > 0
-          ? { start: new Date(Math.min(...times)), end: new Date(Math.max(...times) + HOUR) }
+          ? {
+              start: new Date(Math.min(...times)),
+              end: Time.fromEpochMilliseconds(Math.max(...times))
+                .add(Duration.hours(1))
+                .toDate(),
+            }
           : null,
       temperature,
       precipitation,

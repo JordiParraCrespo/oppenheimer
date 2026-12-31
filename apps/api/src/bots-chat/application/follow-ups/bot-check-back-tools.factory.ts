@@ -85,10 +85,12 @@ export class BotCheckBackToolsFactory implements BotToolArea {
   private async followUpOf(context: BotToolCallContext): Promise<BotFollowUpEntity | null> {
     if (context.origin !== 'check_back') return null;
     const opening = await this.messages.findOpening(context.organizationId, context.turnId);
-    const chain = checkBackChainOf(opening?.event);
+    const chain = checkBackChainOf(opening.isSome() ? opening.unwrap().event : null);
     if (!chain) return null;
-    const followUp = await this.followUps.findOne(context.organizationId, chain.chainId);
-    return followUp?.botId === context.botId ? followUp : null;
+    const found = await this.followUps.findOne(context.organizationId, chain.chainId);
+    if (found.isNone()) return null;
+    const followUp = found.unwrap();
+    return followUp.botId === context.botId ? followUp : null;
   }
 
   private checkBack(): BotToolDefinition {
@@ -295,6 +297,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
         this.clock.now().toDate(),
       );
       if (!(await this.followUps.write(followUp, null, null))) {
+        // allow(plain-error): only the bot waits: its call is answered as a failed one
         if (tries >= REPORT_TRIES) throw new Error(`Follow-up ${followUp.id} kept moving`);
         continue;
       }

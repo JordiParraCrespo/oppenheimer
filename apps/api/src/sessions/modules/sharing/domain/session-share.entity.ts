@@ -104,7 +104,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
     sessionId: string;
     sharedByUserId: string;
     settings: SessionShareSettings;
-    now?: Date;
+    now: Date;
   }): SessionShareEntity {
     return new SessionShareEntity({
       id: randomUUID(),
@@ -112,7 +112,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
         organizationId: props.organizationId,
         sessionId: props.sessionId,
         slug: generateShareSlug(),
-        ...settingsProps(props.sharedByUserId, props.settings, props.now ?? new Date()),
+        ...settingsProps(props.sharedByUserId, props.settings, props.now),
       },
     });
   }
@@ -162,7 +162,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
     return this.props.access === 'read';
   }
 
-  isLive(now: Date = new Date()): boolean {
+  isLive(now: Date): boolean {
     return this.props.expiresAt === null || this.props.expiresAt.getTime() > now.getTime();
   }
 
@@ -171,7 +171,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
    * list of people is matched on a verified email only: an unverified address
    * is a claim anybody could make at sign-up.
    */
-  refusalFor(viewer: SessionShareViewer, now: Date = new Date()): SessionShareRefusal | null {
+  refusalFor(viewer: SessionShareViewer, now: Date): SessionShareRefusal | null {
     if (!this.isLive(now)) return 'gone';
     if (this.props.audience === 'link') return null;
     const email = viewer.email.trim().toLowerCase();

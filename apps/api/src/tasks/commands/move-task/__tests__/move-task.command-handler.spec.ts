@@ -21,6 +21,7 @@ const scope = {} as AccessScope;
 
 function setup() {
   const task = TaskEntity.createNew({
+    now: new Date(),
     organizationId: randomUUID(),
     projectId: randomUUID(),
     milestoneId: null,

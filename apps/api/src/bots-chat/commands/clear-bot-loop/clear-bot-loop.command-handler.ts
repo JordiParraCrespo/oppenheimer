@@ -23,8 +23,9 @@ export class ClearBotLoopCommandHandler implements ICommandHandler<ClearBotLoopC
 
   async execute({ scope, botId, metadata }: ClearBotLoopCommand): Promise<void> {
     const bot = await this.lookup.bot(scope, botId);
-    const loop = await this.loops.findForBot(bot.organizationId, bot.id);
-    if (!loop) return;
+    const found = await this.loops.findForBot(bot.organizationId, bot.id);
+    if (found.isNone()) return;
+    const loop = found.unwrap();
     await this.loopsOf.end(loop, { activity: 'cleared', reason: null }, metadata.correlationId);
   }
 }

@@ -275,9 +275,9 @@ TypeORM CLI and the seed find it by its path, `database/*.orm-entity.ts`.
 1. Fill in real domain logic and invariants (`validate()`).
 2. Every route needs `@ApiOperation`/`@ApiResponse`/`@ApiTags`, `@Version('1')`,
    a `@CheckPolicies` (or `@NoPolicy('reason')`) and `@RequireScopes`. A new
-   scope is a group in `packages/shared/src/scopes/catalog.ts`, and every route
-   is a row in `apps/api/src/__tests__/route-scopes.inventory.json`
-   (`scopes-and-credentials.md`).
+   scope is a group in `packages/shared/src/scopes/<module>.scopes.ts`, listed in
+   `catalog.ts` beside it, and every route is a row in
+   `apps/api/src/__tests__/route-scopes.inventory.json` (`scopes-and-credentials.md`).
 3. A new error code needs its catalog entry, an `@ApiProblemResponse`, a row in
    `apps/docs/docs/errors.md` and a message in every locale.
 4. If endpoints changed: `pnpm generate:api-client`.

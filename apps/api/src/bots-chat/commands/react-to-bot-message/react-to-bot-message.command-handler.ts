@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { requireFound } from '@oppenheimer/backend-core';
 import {
   BotsChatMessageNotFoundError,
   BotsChatMessageNotReactableError,
@@ -27,8 +28,10 @@ export class ReactToBotMessageCommandHandler
     messageId,
     emoji,
   }: ReactToBotMessageCommand): Promise<BotMessageEntity> {
-    const message = await this.messages.findOne(scope, botId, messageId);
-    if (!message) throw new BotsChatMessageNotFoundError();
+    const message = requireFound(
+      await this.messages.findOne(scope, botId, messageId),
+      BotsChatMessageNotFoundError,
+    );
     if (!message.reactable) throw new BotsChatMessageNotReactableError();
     if (message.reaction === emoji) return message;
     message.react(emoji);

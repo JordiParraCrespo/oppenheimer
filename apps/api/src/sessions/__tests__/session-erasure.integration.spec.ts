@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -69,6 +70,7 @@ describe('sessions: erasing a workspace (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 
@@ -177,6 +179,25 @@ describe('sessions: erasing a workspace (integration)', () => {
       },
     ]);
     expect(late.isNone()).toBe(true);
+  });
+
+  // The regression: a plain error, so a prompt sent to a session whose workspace
+  // was just erased read as a fault of the server.
+  it('answers an append to an erased session as not found', async () => {
+    const work = session();
+    await repository.createIfUnclaimed(work, requested());
+    await repository.eraseWorkspace(organizationId);
+
+    await expect(
+      repository.appendEvents(work, [
+        {
+          idempotencyKey: `late:${randomUUID()}`,
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.INTERACTED,
+          payload: { source: 'terminal' },
+        },
+      ]),
+    ).rejects.toMatchObject({ code: 'SESSIONS_001' });
   });
 
   it('waits for a create holding its project, then erases the session it made', async () => {

@@ -1,3 +1,5 @@
+import type { MailSendStatus } from '../domain/mail-send.entity';
+
 /**
  * The structured records the scheduled-send handler hands its logger, one
  * builder per event. Each takes only the operational fields it names, so the
@@ -39,6 +41,27 @@ export function scheduledMailFailedLog(fields: {
     message: 'A scheduled mail was not sent',
     sendId: fields.sendId,
     code: fields.code,
+    error: fields.error,
+  };
+}
+
+export interface ScheduledMailUnrecordedLog {
+  message: 'What became of a scheduled mail was not saved: its row still says sending';
+  sendId: string;
+  outcome: MailSendStatus;
+  error: string;
+}
+
+/** `outcome` is what the row should say: `sent` is a mail that went, so nobody sends it again. */
+export function scheduledMailUnrecordedLog(fields: {
+  sendId: string;
+  outcome: MailSendStatus;
+  error: string;
+}): ScheduledMailUnrecordedLog {
+  return {
+    message: 'What became of a scheduled mail was not saved: its row still says sending',
+    sendId: fields.sendId,
+    outcome: fields.outcome,
     error: fields.error,
   };
 }

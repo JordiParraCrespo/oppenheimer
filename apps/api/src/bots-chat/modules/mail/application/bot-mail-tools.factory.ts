@@ -305,7 +305,7 @@ export class BotMailToolsFactory implements BotToolArea {
         if (file.reading.kind === 'unreadable') {
           return notDone(`${named}: not opened. ${file.reading.reason}`, file.reading.reason);
         }
-        if (file.reading.kind === 'image') return this.showImage(file, context);
+        if (file.reading.kind === 'image') return this.showImage(file, file.reading, context);
         return [
           `${named}, read as ${file.reading.format}. ${MAIL_UNTRUSTED_NOTE}`,
           fenceMail(file.reading.text),
@@ -320,8 +320,11 @@ export class BotMailToolsFactory implements BotToolArea {
   }
 
   /** An image attachment, stored as the chat's own and shown to the person under the reply. */
-  private async showImage(file: MailAttachmentRead, context: BotToolCallContext) {
-    if (file.reading.kind !== 'image') throw new Error('Not an image');
+  private async showImage(
+    file: MailAttachmentRead,
+    { mimeType }: Extract<MailAttachmentRead['reading'], { kind: 'image' }>,
+    context: BotToolCallContext,
+  ) {
     if (file.bytes.length > BOT_IMAGE_MAX_BYTES) {
       return notDone(
         promptText('mail/tools.show-image', {
@@ -332,7 +335,6 @@ export class BotMailToolsFactory implements BotToolArea {
         'The image is too large to show',
       );
     }
-    const mimeType = file.reading.mimeType;
     const shown = await this.shownImages.store({
       organizationId: context.organizationId,
       botId: context.botId,

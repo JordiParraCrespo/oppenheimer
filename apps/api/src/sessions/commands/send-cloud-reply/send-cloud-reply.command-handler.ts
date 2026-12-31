@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { CLOUD_REPLY_WAKE_AFTER_SECONDS } from '@oppenheimer/shared';
 import { SessionNoCloudChatError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
@@ -25,6 +25,7 @@ export class SendCloudReplyCommandHandler
     private readonly loader: SessionLoaderResolver,
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SendCloudReplyCommand): Promise<string> {
@@ -39,7 +40,7 @@ export class SendCloudReplyCommandHandler
       session.id,
       command.authorId,
       command.text,
-      Time.now().add(Duration.seconds(CLOUD_REPLY_WAKE_AFTER_SECONDS)).toDate(),
+      this.clock.now().add(Duration.seconds(CLOUD_REPLY_WAKE_AFTER_SECONDS)).toDate(),
     );
     return reply.id;
   }

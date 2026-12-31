@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { gmailConnectStateResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
@@ -18,6 +19,10 @@ import {
 import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port';
 import { ConnectGmailCommand } from '../connect-gmail.command';
 import { ConnectGmailCommandHandler } from '../connect-gmail.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const EARLIER = new Date('2026-11-30T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Which row a fresh Gmail grant lands on, and which grants are never stored.
@@ -80,6 +85,7 @@ function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
     tokenSealerFake(sealer),
     gmailConnectionRepositoryFake(connections),
     gmailConnectStateResolverFake(states),
+    clock,
   );
   const connect = () =>
     handler.execute(new ConnectGmailCommand({ scope, input: { code: 'c', state: 's' } }));
@@ -109,7 +115,7 @@ describe('ConnectGmailCommandHandler', () => {
       accountEmail: 'old@work.example',
       label: 'Work',
     });
-    work.revoke();
+    work.revoke(EARLIER);
     const { connections, connect } = build([held(), work]);
 
     await expect(connect()).resolves.toBe(work.id);
@@ -118,6 +124,7 @@ describe('ConnectGmailCommandHandler', () => {
     expect(connections.saveGrant).toHaveBeenCalledWith(work);
     expect(work).toMatchObject({
       label: 'Work',
+      updatedAt: NOW,
       accountEmail: 'ana@work.example',
       status: 'active',
     });

@@ -11,6 +11,7 @@ export const MAX_ATTACHMENT_ID = 0xffffffff;
 
 export function encodeFrame(attachmentId: number, bytes: Uint8Array): Buffer {
   if (!Number.isInteger(attachmentId) || attachmentId < 0 || attachmentId > MAX_ATTACHMENT_ID) {
+    // allow(plain-error): every id comes from `LinkAttachments`, which wraps before the ceiling
     throw new RangeError(`attachment id out of range: ${attachmentId}`);
   }
   const frame = Buffer.allocUnsafe(FRAME_HEADER_BYTES + bytes.byteLength);

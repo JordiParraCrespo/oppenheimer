@@ -5,7 +5,7 @@ import {
 } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { WhatsappDevicePort } from '../application/whatsapp-device.port';
@@ -34,6 +34,7 @@ const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
 const SPARE = '34600111222@s.whatsapp.net';
 const MINE = '34600999888@s.whatsapp.net';
 const NOW = new Date('2026-11-09T10:00:00Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 const scope: AccessScope = {
   userId: USER,
@@ -50,7 +51,7 @@ function connected(): WhatsappAccountEntity {
     hostId: 'host',
     label: 'Spare',
   });
-  account.report({ state: 'connected', phone: SPARE });
+  account.report({ state: 'connected', phone: SPARE }, NOW);
   return account;
 }
 
@@ -110,7 +111,9 @@ describe('the owner code', () => {
     if (!named) throw new Error('the number was refused');
     expect(named.code).toMatch(/^\d{6}$/);
     expect(account.ownerCodeHash).toBe(hashWhatsappOwnerCode(named.code));
-    expect(named.expiresAt.getTime() - NOW.getTime()).toBe(WHATSAPP_OWNER_CODE_TTL_MS);
+    expect(Time.fromDate(named.expiresAt).since(clock.now()).toMilliseconds()).toBe(
+      WHATSAPP_OWNER_CODE_TTL_MS,
+    );
 
     const wrong = named.code === '000000' ? '111111' : '000000';
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -129,7 +132,7 @@ describe('the owner code', () => {
   it('refuses an expired code', () => {
     const account = connected();
     const named = account.nameOwner(MINE, NOW);
-    const late = new Date(NOW.getTime() + WHATSAPP_OWNER_CODE_TTL_MS);
+    const late = clock.now().add(Duration.milliseconds(WHATSAPP_OWNER_CODE_TTL_MS)).toDate();
     expect(account.confirmOwner(named?.code ?? '', late)).toBe('expired');
     expect(account.ownerPhone).toBeNull();
   });
@@ -147,10 +150,10 @@ describe('the owner code', () => {
     const named = account.nameOwner(MINE, NOW);
     account.confirmOwner(named?.code ?? '', NOW);
     account.nameOwner('34600777666@s.whatsapp.net', NOW);
-    account.report({ state: 'connected', phone: SPARE });
+    account.report({ state: 'connected', phone: SPARE }, NOW);
     expect(account.isOwner(MINE)).toBe(true);
 
-    account.report({ state: 'connected', phone: '34600555444@s.whatsapp.net' });
+    account.report({ state: 'connected', phone: '34600555444@s.whatsapp.net' }, NOW);
     expect(account).toMatchObject({ ownerPhone: null, ownerCodeHash: null, ownerForgotten: true });
   });
 });
@@ -163,7 +166,12 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
     const accounts = fakeAccounts(account);
     const messages = fakeMessages();
     const device = fakeDevice(sent);
-    await new RequestWhatsappOwnerCommandHandler(accounts.repository, messages, device).execute(
+    await new RequestWhatsappOwnerCommandHandler(
+      accounts.repository,
+      messages,
+      device,
+      clock,
+    ).execute(
       new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34 600 999 888' }),
     );
 
@@ -191,6 +199,7 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
         accounts.repository,
         messages,
         fakeDevice(async () => ({ kind: 'host_offline' })),
+        clock,
       ).execute(
         new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34600999888' }),
       ),
@@ -209,6 +218,7 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
         fakeAccounts(account).repository,
         fakeMessages(),
         device,
+        clock,
       ).execute(
         new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34600111222' }),
       ),
@@ -220,13 +230,13 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
 
 describe('ConfirmWhatsappOwnerCommandHandler', () => {
   const confirm = (accounts: WhatsappAccountRepositoryPort, accountId: string, code: string) =>
-    new ConfirmWhatsappOwnerCommandHandler(accounts).execute(
+    new ConfirmWhatsappOwnerCommandHandler(accounts, clock).execute(
       new ConfirmWhatsappOwnerCommand({ scope, accountId, code }),
     );
 
   it('moves the waiting number to the owner with the right code', async () => {
     const account = connected();
-    const named = account.nameOwner(MINE, new Date());
+    const named = account.nameOwner(MINE, NOW);
     const accounts = fakeAccounts(account);
     await confirm(accounts.repository, account.id, named?.code ?? '');
     expect(accounts.row.ownerPhone).toBe(MINE);
@@ -234,7 +244,7 @@ describe('ConfirmWhatsappOwnerCommandHandler', () => {
 
   it('answers a wrong code with WHATSAPP_011, the sixth with WHATSAPP_014, and none waiting with WHATSAPP_012', async () => {
     const account = connected();
-    const named = account.nameOwner(MINE, new Date());
+    const named = account.nameOwner(MINE, NOW);
     const accounts = fakeAccounts(account);
     const wrong = named?.code === '000000' ? '111111' : '000000';
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -255,7 +265,7 @@ describe('ConfirmWhatsappOwnerCommandHandler', () => {
   // What breaks this: a code checked against a replaced one still confirming its number.
   it('confirms nothing when a newer code replaced the one it was checked against', async () => {
     const account = connected();
-    const named = account.nameOwner(MINE, new Date());
+    const named = account.nameOwner(MINE, NOW);
     const accounts = fakeAccounts(account);
     accounts.row.ownerCodeHash = hashWhatsappOwnerCode('newer');
     expect(await codeOf(confirm(accounts.repository, account.id, named?.code ?? ''))).toBe(

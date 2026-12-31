@@ -12,6 +12,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ModuleRef } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { OutboxBacklog } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import { BacklogMetricsSampler, QUEUE_STATES } from '../infrastructure/backlog-m
 
 const gauge = () => ({ set: vi.fn() });
 const INTERVAL_MS = 15_000;
+const NOW = Time.fromDate(new Date('2026-10-08T12:00:00Z'));
 
 async function sampler(options: {
   token?: string;
@@ -66,6 +68,7 @@ async function sampler(options: {
     outboxServiceFake(outbox),
     moduleRef,
     config,
+    new FakeClock(NOW),
   );
   return { instance, gauges, queue, outbox, moduleRef };
 }
@@ -99,9 +102,8 @@ describe('backlog metrics', () => {
   });
 
   it('reads every queue in every state and the outbox, then reports success', async () => {
-    vi.useFakeTimers({ now: new Date('2026-10-08T12:00:00Z') });
     const { instance, gauges, queue, outbox } = await sampler({
-      oldest: new Date('2026-10-08T11:59:00Z'),
+      oldest: NOW.subtract(Duration.minutes(1)).toDate(),
     });
     instance.onApplicationBootstrap();
 
@@ -116,6 +118,8 @@ describe('backlog metrics', () => {
     expect(gauges.outboxMessages.set).toHaveBeenCalledWith({ status: 'failed' }, 5);
     expect(gauges.oldestPending.set).toHaveBeenCalledWith(60);
     expect(gauges.success.set).toHaveBeenCalledWith({ source: 'queues' }, 1);
+    // Unix seconds, not milliseconds: what Prometheus' `time()` is compared with.
+    expect(gauges.timestamp.set).toHaveBeenCalledWith({ source: 'queues' }, 1_791_460_800);
     expect(gauges.success.set).toHaveBeenCalledWith({ source: 'outbox' }, 1);
   });
 

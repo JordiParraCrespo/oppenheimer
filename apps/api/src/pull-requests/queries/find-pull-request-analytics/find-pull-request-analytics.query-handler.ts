@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import type { PullRequestListingPort } from '../../../github/application/pull-requests/pull-request-listing.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
@@ -35,6 +36,7 @@ export class FindPullRequestAnalyticsQueryHandler
     private readonly keptMapper: PullRequestKeptAnalyticsResponseMapper,
     private readonly projects: ProjectRepositoriesResolver,
     private readonly kept: KeptAnalyticsResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -43,7 +45,7 @@ export class FindPullRequestAnalyticsQueryHandler
     timeZone,
     projectId,
   }: FindPullRequestAnalyticsQuery): Promise<PullRequestAnalyticsResponseDto> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const window = analyticsWindow(range, now, timeZone);
     const empty = (project: PullRequestAnalyticsProjectDto | null) => ({
       ...this.mapper.toEmptyAnalytics({ range, window, now, project }),
@@ -74,15 +76,13 @@ export class FindPullRequestAnalyticsQueryHandler
     if (project?.watched === 0) return empty(project);
     const openBudget = this.listings.readBudget();
     const closedBudget = this.listings.readBudget();
-    // The closed reads are capped, newest first, so a page view costs the window
-    // and not the installation. The counts and the day chart are the
-    // listings', which every pull request has; the medians, the lane mix and
-    // the waiting breakdown are what was read, and deepen over the next few
-    // reads as more parts land in the cache.
+    // The closed reads are capped, newest first, so a page view costs the window and not the
+    // installation. The counts and the day chart are the listings', which every pull request
+    // has; the medians, the lane mix and the waiting breakdown are what was read, and deepen
+    // over the next few reads as more parts land in the cache.
     //
-    // A budget each: the waiting breakdown is the open pull requests', the lane
-    // mix and the medians mostly the closed ones'. With one budget, a view could
-    // spend everything on open rows and draw no lane mix, or the reverse.
+    // A budget each: the waiting breakdown is the open pull requests', the lane mix and the
+    // medians mostly the closed ones'. With one, a view could draw no lane mix, or the reverse.
     // Our own rows over the same repositories, read beside GitHub's.
     const [open, closed, kept] = await Promise.all([
       Promise.all(

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { json } from 'node:stream/consumers';
 import { Test } from '@nestjs/testing';
 import { type BotEngine, type BotEngineEvent, createBotEngine } from '@oppenheimer/backend-agents';
-import { createMetricsProvider, MetricsModule } from '@oppenheimer/backend-core';
+import { createMetricsProvider, Duration, MetricsModule, Time } from '@oppenheimer/backend-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   headersOf,
@@ -30,7 +30,9 @@ import {
 import { OwnLoopBotEngine } from '../own-loop-bot-engine.adapter';
 
 const KEY = 'sk-parity-key-1234567890';
-const RESETS_AT = new Date(Math.ceil(Date.now() / 1_000) * 1_000 + 3_600_000);
+const RESETS_AT = Time.fromEpochMilliseconds(Math.ceil(Date.now() / 1_000) * 1_000)
+  .add(Duration.hours(1))
+  .toDate();
 
 /** A turn, and the events every host of it must report. */
 type Played = Scenario & { expected: unknown[] };

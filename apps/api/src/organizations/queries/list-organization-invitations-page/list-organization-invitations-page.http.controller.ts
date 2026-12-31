@@ -38,6 +38,12 @@ export class ListOrganizationInvitationsPageHttpController {
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })
   @ApiProblemResponse({
+    status: 400,
+    description:
+      'The organization id is not a UUID, the limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
+  @ApiProblemResponse({
     status: 403,
     description: 'The caller is not a member of the organization',
     code: 'ORG_003',

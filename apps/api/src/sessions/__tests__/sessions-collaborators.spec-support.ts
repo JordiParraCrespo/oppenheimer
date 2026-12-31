@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
@@ -109,6 +110,7 @@ export function sessionNamingResolverFake(answers: Partial<SessionNamingResolver
         sessionConversationResolverFake(),
         utilityLlmFake(),
         new ConfigService({}),
+        systemClock,
       ),
       {
         nameFromBatch: vi.fn(answers.nameFromBatch ?? fake.unexpected('nameFromBatch')),

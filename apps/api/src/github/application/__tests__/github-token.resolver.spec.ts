@@ -1,4 +1,5 @@
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
 import type {
@@ -69,8 +70,8 @@ function build(
 ) {
   const store = githubTokenRepositoryFake({
     findOwn: vi.fn().mockResolvedValue(options.tokens ?? []),
-    findOneOwn: vi.fn(
-      async (_userId: string, id: string) => options.tokens?.find((t) => t.id === id) ?? null,
+    findOneOwn: vi.fn(async (_userId: string, id: string) =>
+      Option(options.tokens?.find((t) => t.id === id)),
     ),
     insert: vi.fn().mockResolvedValue({ id: 'new-token' }),
     relabel: vi.fn(),

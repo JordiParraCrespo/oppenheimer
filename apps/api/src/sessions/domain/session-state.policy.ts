@@ -56,12 +56,36 @@ import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
  */
 export type SessionAgent = SessionAgentId;
 
+/** The states of a session whose agent is up, or coming up, unless somebody stopped it. */
+export const RUNNING_SESSION_STATES = [
+  'starting',
+  'open',
+] as const satisfies readonly SessionState[];
+
+/** The state of a session that is closed: nothing of it is left on a host. */
+export const CLOSED_SESSION_STATE = 'resolved' satisfies SessionState;
+
+/** The states of a session its host still holds something of: every one but the closed. */
+export const HELD_SESSION_STATES = [
+  ...RUNNING_SESSION_STATES,
+  'failed',
+] as const satisfies readonly SessionState[];
+
+/** The states in which a session runs no agent, whatever was last seen of it. */
+export const ENDED_SESSION_STATES = [
+  CLOSED_SESSION_STATE,
+  'failed',
+] as const satisfies readonly SessionState[];
+
+/** What an agent the screen manifest could read was seen doing. */
+export const READABLE_AGENT_STATES = ['working', 'blocked', 'idle', 'done'] as const;
+
 /**
  * What the screen manifest reports. An **input** to the derived group, never a
  * session state. `done` folds in with `idle` as "ready for a prompt";
  * `unknown` counts as not-ready and is what makes a launch look stuck.
  */
-export const AGENT_OBSERVED_STATES = ['working', 'blocked', 'idle', 'done', 'unknown'] as const;
+export const AGENT_OBSERVED_STATES = [...READABLE_AGENT_STATES, 'unknown'] as const;
 
 export type AgentObservedState = (typeof AGENT_OBSERVED_STATES)[number];
 

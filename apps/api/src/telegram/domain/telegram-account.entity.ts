@@ -147,9 +147,9 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
   }
 
   /** The Oppenheimer bot that answers here from now on; null for none. */
-  answerAs(botId: string | null): void {
+  answerAs(botId: string | null, now: Date): void {
     this.props.answeringBotId = botId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -185,20 +185,20 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
   }
 
   /** Connect again with a token: the host checks it and reports back. The label stays unless given. */
-  reconnect(label?: string): void {
+  reconnect(label: string | undefined, now: Date): void {
     if (label?.trim()) this.props.label = label.trim();
     this.props.status = 'connecting';
     this.props.statusReason = null;
     this.validate();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** The host would not take a new token: how the account stands is `telegramTokenRefusal`'s. */
-  refuseToken(refusal: TelegramTokenRefusal, statusBefore: TelegramAccountStatus): void {
+  refuseToken(refusal: TelegramTokenRefusal, statusBefore: TelegramAccountStatus, now: Date): void {
     const outcome = telegramTokenRefusal(refusal, statusBefore);
     this.props.status = outcome.status;
     this.props.statusReason = outcome.statusReason;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -206,7 +206,7 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
    * name are kept once learned, so a report that does not repeat them does
    * not forget them.
    */
-  report(report: TelegramBotReport): void {
+  report(report: TelegramBotReport, now: Date): void {
     this.props.status = report.state;
     // Another Telegram bot on this account (a new token for a different bot)
     // has never met the owner: they open a `start` link again.
@@ -218,7 +218,7 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
     if (report.username) this.props.username = report.username;
     if (report.name) this.props.displayName = report.name;
     this.props.statusReason = report.reason ?? null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   public validate(): void {

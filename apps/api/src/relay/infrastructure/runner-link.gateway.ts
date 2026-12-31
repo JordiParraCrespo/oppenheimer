@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError, loggedError } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
 import {
   helloSchema,
   knownCapabilities,
@@ -128,6 +128,7 @@ export class RunnerLinkGateway {
     @Inject(LINK_STREAMS)
     private readonly streams: LinkStreamsPort,
     private readonly homes: BotHomeLinkProcessor,
+    private readonly clock: Clock,
   ) {}
 
   async handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -241,6 +242,7 @@ export class RunnerLinkGateway {
       hello.runId,
       this.links.nextEpoch(hostId),
       ws,
+      this.clock.now().toDate(),
       // A runner newer than this control plane may name capabilities it has
       // never heard of; those are dropped, never a reason to refuse the link.
       knownCapabilities(hello.capabilities),

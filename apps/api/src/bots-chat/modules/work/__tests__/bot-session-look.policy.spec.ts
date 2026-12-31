@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 /**
  * The looks at a task a bot handed off: what counts as the session moving,
  * the backoff between looks, and the quiet clock. How a look becomes a wake
@@ -21,7 +22,7 @@ describe('the looks at a running task', () => {
     latestTurn: { seq: 1, state: 'in_progress' },
     ...overrides,
   });
-  const minutes = (ms: number) => ms / 60_000;
+  const minutes = (ms: number) => Duration.milliseconds(ms).toMinutes();
 
   // What breaks this: a heartbeat of the same state read as news, so every
   // check spends a turn; or a real change read as nothing.

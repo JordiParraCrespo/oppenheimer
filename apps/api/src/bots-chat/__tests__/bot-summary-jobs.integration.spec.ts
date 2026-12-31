@@ -1,5 +1,5 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { systemClock } from '@oppenheimer/backend-core';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
@@ -119,7 +119,7 @@ describe('bot summary jobs (integration)', () => {
   });
 
   it('folds what is staged while a job waits out a rate limit into it, keeping its reset', async () => {
-    const resetAt = new Date(Date.now() + 10 * 60_000);
+    const resetAt = systemClock.now().add(Duration.minutes(10)).toDate();
     work(async () => {
       throw new LlmRateLimitError('anthropic', '429 rate limit reached', resetAt);
     });
@@ -136,7 +136,8 @@ describe('bot summary jobs (integration)', () => {
     });
     const [held] = await queue.getDelayed();
     // BullMQ counts the delay from when the job was moved, not from when it was added.
-    expect(Math.abs(held.timestamp + held.delay - resetAt.getTime())).toBeLessThan(1_000);
+    const due = Time.fromEpochMilliseconds(held.timestamp).add(Duration.milliseconds(held.delay));
+    expect(Math.abs(due.since(Time.fromDate(resetAt)).toSeconds())).toBeLessThan(1);
   });
 
   it('keeps one fold staged while a job runs, and runs it once after that job', async () => {
@@ -168,7 +169,7 @@ describe('bot summary jobs (integration)', () => {
 });
 
 async function until(check: () => Promise<boolean>, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = systemClock.now().add(Duration.milliseconds(timeoutMs)).toEpochMilliseconds();
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error('Timed out waiting for the queue');
     await new Promise((resolve) => setTimeout(resolve, 25));

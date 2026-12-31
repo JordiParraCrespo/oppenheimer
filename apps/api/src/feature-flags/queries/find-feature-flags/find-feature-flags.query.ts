@@ -6,6 +6,8 @@ import type { FeatureFlagEntity } from '../../domain/feature-flag.entity';
 export interface FeatureFlagView {
   key: FeatureFlagKey;
   entity: FeatureFlagEntity | undefined;
+  /** When the flag was read, which says whether it is past its expiry. */
+  readAt: Date;
 }
 
 export class FindFeatureFlagsQuery extends QueryBase {}

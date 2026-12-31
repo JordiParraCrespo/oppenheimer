@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -42,7 +43,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     homeHostId: onHost ? 'host-1' : null,
     provider: 'anthropic',
   });
-  if (onHost) bot.edit({ runtime: 'host' });
+  if (onHost) bot.edit({ runtime: 'host' }, NOW);
   const document = BotDocumentEntity.create({
     id: `${bot.id}:instructions`,
     props: {
@@ -71,6 +72,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
+    CLOCK,
   );
   const save = (name: string, content: string, baseRevision: number) =>
     handler.execute(
@@ -89,7 +91,11 @@ describe('UpdateBotDocumentCommandHandler', () => {
     const { document, documents, save } = setup();
     await save('instructions', 'v3', 2);
     expect(documents.save).toHaveBeenCalledWith(document);
-    expect(document.pendingRevision).toMatchObject({ revision: 3, authorUserId: userId });
+    expect(document.pendingRevision).toMatchObject({
+      revision: 3,
+      authorUserId: userId,
+      createdAt: NOW,
+    });
   });
 
   it('refuses a save over an older revision with BOTS_006 and the current one, and writes nothing', async () => {

@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
@@ -62,8 +62,8 @@ function handlerOver(
   channel: { outcome?: ChannelReactOutcome; opening?: BotMessageEntity | null } = {},
 ) {
   const messages: Pick<BotMessageRepositoryPort, 'findOne' | 'findOpening' | 'saveReaction'> = {
-    findOne: vi.fn(async () => found),
-    findOpening: vi.fn(async () => (channel.opening === undefined ? found : channel.opening)),
+    findOne: vi.fn(async () => Option(found)),
+    findOpening: vi.fn(async () => Option(channel.opening === undefined ? found : channel.opening)),
     saveReaction: vi.fn(async () => undefined),
   };
   const turns: Pick<BotTurnRepositoryPort, 'findOne'> = {
@@ -109,6 +109,13 @@ describe('ReactAsBotCommandHandler', () => {
 
   it('refuses a message of another conversation and writes nothing', async () => {
     const { handler, messages } = handlerOver(message({ conversationId: 'whatsapp-chat' }));
+    await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'no_message' });
+    expect(messages.saveReaction).not.toHaveBeenCalled();
+  });
+
+  it('says there is no message when the turn has none, or the one named is gone', async () => {
+    const { handler, messages } = handlerOver(null);
+    await expect(handler.execute(react('👍'))).resolves.toEqual({ kind: 'no_message' });
     await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'no_message' });
     expect(messages.saveReaction).not.toHaveBeenCalled();
   });

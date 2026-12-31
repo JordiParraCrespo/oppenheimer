@@ -52,7 +52,7 @@ export interface CreateWorkSessionEventProps {
   source: SessionEventSource;
   kind: string;
   payload?: unknown;
-  occurredAt?: Date;
+  occurredAt: Date;
   recordedAt?: Date;
 }
 
@@ -71,7 +71,6 @@ export class WorkSessionEventEntity extends Entity<WorkSessionEventProps> {
   }
 
   static createNew(props: CreateWorkSessionEventProps): WorkSessionEventEntity {
-    const now = new Date();
     return new WorkSessionEventEntity({
       id: randomUUID(),
       props: {
@@ -81,8 +80,8 @@ export class WorkSessionEventEntity extends Entity<WorkSessionEventProps> {
         source: props.source,
         kind: props.kind,
         payload: props.payload ?? {},
-        occurredAt: props.occurredAt ?? now,
-        recordedAt: props.recordedAt ?? now,
+        occurredAt: props.occurredAt,
+        recordedAt: props.recordedAt ?? props.occurredAt,
       },
     });
   }

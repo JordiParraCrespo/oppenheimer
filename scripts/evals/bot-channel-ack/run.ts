@@ -250,7 +250,11 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     },
   } as unknown as CommandBus;
   const conversations = {
-    findChannelChat: async () => chatOf(c.channel),
+    findChannelChat: async () => ({
+      isNone: () => false,
+      isSome: () => true,
+      unwrap: () => chatOf(c.channel),
+    }),
   } as unknown as BotConversationRepositoryPort;
   const channel = new BotChannelReplyResolver(conversations, gateway);
 
@@ -284,11 +288,11 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
   // One message per case: nothing came in after it, so no answer is held back.
   const turns = {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
-    findHeldFor: async () => null,
+    findHeldFor: async () => ({ isNone: () => true }),
   } as unknown as BotTurnRepositoryPort;
   const messages = {
     findTurnLines: async () => lines,
-    findOpening: async () => ({ botReaction: null }),
+    findOpening: async () => ({ isSome: () => true, unwrap: () => ({ botReaction: null }) }),
   } as unknown as BotMessageRepositoryPort;
   // No card waits in these cases, so the reply carries no link to one.
   const none = { findPending: async () => ({ isSome: () => false }) };

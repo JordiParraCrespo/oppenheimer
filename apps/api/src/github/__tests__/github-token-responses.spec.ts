@@ -11,6 +11,7 @@ import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AllExceptionsFilter, AppError, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { ZodValidationPipe } from 'nestjs-zod';
+import { Option } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
@@ -94,7 +95,7 @@ function tokensOf(rows: GithubTokenRecord[]) {
     rows.find((row) => row.userId === userId && row.id === id);
   return githubTokenRepositoryFake({
     findOwn: async (userId) => rows.filter((row) => row.userId === userId),
-    findOneOwn: async (userId, id) => own(userId, id) ?? null,
+    findOneOwn: async (userId, id) => Option(own(userId, id)),
     insert: async (token) => {
       if (rows.some((row) => row.userId === token.userId && row.label === token.label)) {
         return 'label_taken';

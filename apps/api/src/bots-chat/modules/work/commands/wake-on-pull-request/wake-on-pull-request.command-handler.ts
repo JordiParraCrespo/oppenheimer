@@ -37,9 +37,11 @@ export class WakeOnPullRequestCommandHandler
   ) {}
 
   async execute(command: WakeOnPullRequestCommand): Promise<void> {
-    const subscription = await this.subscriptions.findForWake(command.subscriptionId);
-    const pullRequest = subscription?.pullRequest;
-    if (!subscription || !pullRequest) return;
+    const found = await this.subscriptions.findForWake(command.subscriptionId);
+    if (found.isNone()) return;
+    const subscription = found.unwrap();
+    const pullRequest = subscription.pullRequest;
+    if (!pullRequest) return;
     const acting = await this.subjects.resolveOwner(subscription);
     if (!acting) return this.wakes.end(subscription, 'access_lost');
 

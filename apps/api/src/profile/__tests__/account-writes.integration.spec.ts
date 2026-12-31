@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
@@ -74,18 +75,21 @@ describe('writes to an account (integration)', () => {
     });
     return {
       updateUser: (props: { firstName?: string; lastName?: string; isActive?: boolean }) =>
-        new UpdateUserCommandHandler(users, sessions, accountChangePolicyFake()).execute(
-          new UpdateUserCommand({ userId, ...props }),
-        ),
+        new UpdateUserCommandHandler(
+          users,
+          sessions,
+          accountChangePolicyFake(),
+          systemClock,
+        ).execute(new UpdateUserCommand({ userId, ...props })),
       updateProfile: (
         props: { firstName?: string; phone?: string | null; username?: string },
         id = userId,
       ) =>
-        new UpdateProfileCommandHandler(users, sessions).execute(
+        new UpdateProfileCommandHandler(users, sessions, systemClock).execute(
           new UpdateProfileCommand({ userId: id, ...props }),
         ),
       uploadAvatar: () =>
-        new UploadAvatarCommandHandler(users, avatars, sessions).execute(
+        new UploadAvatarCommandHandler(users, avatars, sessions, systemClock).execute(
           new UploadAvatarCommand({
             userId,
             buffer: Buffer.from('png'),
@@ -94,7 +98,7 @@ describe('writes to an account (integration)', () => {
           }),
         ),
       deleteAvatar: () =>
-        new DeleteAvatarCommandHandler(users, avatars, sessions).execute(
+        new DeleteAvatarCommandHandler(users, avatars, sessions, systemClock).execute(
           new DeleteAvatarCommand({ userId }),
         ),
       deleteAccount: () =>

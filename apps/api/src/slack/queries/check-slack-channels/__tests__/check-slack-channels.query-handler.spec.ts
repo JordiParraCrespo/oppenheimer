@@ -11,6 +11,8 @@ import type { SlackChannelInfo, SlackWebApiPort } from '../../../infrastructure/
 import { CheckSlackChannelsQuery } from '../check-slack-channels.query';
 import { CheckSlackChannelsQueryHandler } from '../check-slack-channels.query-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 /**
  * Whether a bot's Slack app can read the channels a routine watches, the one
  * answer the save and the run's start both go by. What breaks this: a routine
@@ -50,13 +52,17 @@ function channelInfo(overrides: Partial<SlackChannelInfo> = {}): SlackChannelInf
   };
 }
 
-function handlerWith(account: SlackAccountEntity | null, channel: SlackWebApiPort['channel']) {
+function handlerWith(
+  account: SlackAccountEntity | null,
+  channel: SlackWebApiPort['channel'],
+  opener = sealer,
+) {
   const accounts = slackAccountRepositoryFake({
     findByBotForSystem: vi.fn(async () => (account ? Some(account) : None)),
   });
   const slack = slackWebApiFake({ channel: vi.fn(channel) });
   const query = (channels: string[]) =>
-    new CheckSlackChannelsQueryHandler(accounts, sealer, slack).execute(
+    new CheckSlackChannelsQueryHandler(accounts, opener, slack).execute(
       new CheckSlackChannelsQuery({ organizationId: ORG, botId: 'bot-1', channels }),
     );
   return { query, slack };
@@ -100,7 +106,8 @@ describe('CheckSlackChannelsQueryHandler', () => {
     const scopes = handlerWith(account, async () => {
       throw refusal('missing_scope');
     });
-    expect((await scopes.query(['C0ALERTS'])).channels[0].access).toBe('missing_scope');
+    const lacking = { channel: 'C0ALERTS', name: null, access: 'missing_scope' };
+    expect((await scopes.query(['C0ALERTS'])).channels).toEqual([lacking]);
     const revoked = handlerWith(account, async () => {
       throw refusal('token_revoked');
     });
@@ -111,7 +118,7 @@ describe('CheckSlackChannelsQueryHandler', () => {
 
   it('asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one', async () => {
     const revokedApp = app();
-    revokedApp.revoke('token_revoked');
+    revokedApp.revoke('token_revoked', NOW);
     for (const [account, access] of [
       [null, 'no_app'],
       [app('org-2'), 'no_app'],
@@ -122,6 +129,18 @@ describe('CheckSlackChannelsQueryHandler', () => {
       expect(check.channels).toEqual([{ channel: 'C0ALERTS', name: null, access }]);
       expect(slack.channel).not.toHaveBeenCalled();
     }
+  });
+
+  // What breaks it: an internal error for a server whose key was taken away.
+  it('says Slack is not configured on a server with no key to open the token, asking nothing', async () => {
+    const { query, slack } = handlerWith(app(), async () => channelInfo(), {
+      ...sealer,
+      isConfigured: () => false,
+    });
+    await expect(query(['C0ALERTS'])).rejects.toMatchObject({
+      code: SlackErrors.NOT_CONFIGURED.code,
+    });
+    expect(slack.channel).not.toHaveBeenCalled();
   });
 
   it('lets Slack being down surface as itself, for the save to answer or the run to retry', async () => {

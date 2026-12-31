@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
@@ -9,6 +9,8 @@ import { Email } from '../../../../users/domain/value-objects/email.value-object
 import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborators.spec-support';
 import { UploadAvatarCommand } from '../upload-avatar.command';
 import { UploadAvatarCommandHandler } from '../upload-avatar.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(avatarUrl: string | null): UserEntity {
   return UserEntity.create({
@@ -63,6 +65,7 @@ describe('UploadAvatarCommandHandler', () => {
       userRepositoryFake(repo),
       avatars,
       sessionCacheFake(sessionCache),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -92,6 +95,7 @@ describe('UploadAvatarCommandHandler', () => {
 
     expect(avatars.store).toHaveBeenCalledWith('user-uuid', expect.any(Buffer), 'image/png', 3);
     expect(user.avatarUrl).toBe('avatars/user-uuid.png');
+    expect(user.updatedAt).toEqual(NOW);
     expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
   });
 

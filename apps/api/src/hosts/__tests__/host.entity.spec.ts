@@ -104,16 +104,24 @@ describe('unpair', () => {
 
 describe('invariants', () => {
   it('refuses a fingerprint that is not a SHA-256 digest', () => {
-    expect(() => host({ publicKeyFingerprint: 'abc' })).toThrow();
+    expect(() => host({ publicKeyFingerprint: 'abc' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('refuses a host with no owner', () => {
-    expect(() => host({ ownerUserId: '' })).toThrow();
+    expect(() => host({ ownerUserId: '' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
   });
 
   it('refuses an empty name, on create and on rename', () => {
-    expect(() => host({ name: '' })).toThrow();
-    expect(() => host().rename('  ', NOW)).toThrow();
+    expect(() => host({ name: '' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
+    expect(() => host().rename('  ', NOW)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
   });
 });
 

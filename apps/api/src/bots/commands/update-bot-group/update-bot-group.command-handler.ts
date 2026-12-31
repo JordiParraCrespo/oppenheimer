@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   BotGroupNameTakenError,
@@ -18,6 +18,7 @@ export class UpdateBotGroupCommandHandler
   constructor(
     @Inject(BOT_GROUP_REPOSITORY)
     private readonly groups: BotGroupRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, groupId, input }: UpdateBotGroupCommand): Promise<AggregateID> {
@@ -26,7 +27,7 @@ export class UpdateBotGroupCommandHandler
       BotGroupNotFoundError,
       { detail: `No bot group with id ${groupId}` },
     );
-    if (input.name !== undefined) group.rename(input.name);
+    if (input.name !== undefined) group.rename(input.name, this.clock.now().toDate());
     if (input.position !== undefined) group.moveTo(input.position);
     const outcome = await this.groups.save(group);
     if (outcome === 'name-taken') {
