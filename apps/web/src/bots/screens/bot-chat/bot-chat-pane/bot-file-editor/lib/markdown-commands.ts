@@ -7,14 +7,19 @@ import {
   findClusterBreak,
   type Line,
   type StateCommand,
+  type Transaction,
 } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { formattedMarkdown, inTypedBlock } from './formatted-markdown';
-import type { BlockStyle, InlineStyle, TextStyle } from './text-styles';
+import { type BlockStyle, INLINE_STYLES, type InlineStyle, type TextStyle } from './text-styles';
 
 const BLOCK_SIGNS = /^([ \t]*)(#{1,6}[ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
 const INLINE_SIGN: Record<InlineStyle, string> = { bold: '**', italic: '*' };
 const INLINE_NODE: Record<InlineStyle, string> = { bold: 'StrongEmphasis', italic: 'Emphasis' };
+
+/** The signs of words that are bold and italic. */
+const BOTH_SIGNS = '***';
+const EMPHASIS: ReadonlySet<string> = new Set(Object.values(INLINE_NODE));
 
 const HEADING_SIGN: Partial<Record<BlockStyle, string>> = { h1: '# ', h2: '## ', h3: '### ' };
 
@@ -203,33 +208,73 @@ function beforeSigns(state: EditorState, at: number): number {
 }
 
 /**
- * Where what is typed next is out of the style, for a caret at the end of a
- * styled stretch: past its signs. Null anywhere else, the middle of a word
- * whose end alone is plain included.
+ * Where what is typed next is out of `styles`, for a caret at the end of a
+ * stretch that has one of them: past its signs. Null anywhere else, the middle
+ * of a word whose end alone is plain included. Bold ends alone on words that
+ * are italic too. Italic takes bold with it there: its sign alone would be half
+ * of a hidden one, where the browser keeps no caret.
  */
-function pastStyle(state: EditorState, name: string): number | null {
+function pastStyles(state: EditorState, styles: readonly InlineStyle[]): number | null {
   const { head } = state.selection.main;
   const end = beforeSigns(state, head);
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(end, -1);
-  while (node && node.name !== name) node = node.parent;
-  if (!node || node.to < end || !onlySigns(state, end, node.to)) return null;
-  const goesOn = (state.wordAt(node.to)?.to ?? node.to) > node.to;
-  return goesOn ? null : Math.max(head, node.to);
+  const ending: SyntaxNode[] = [];
+  for (
+    let node: SyntaxNode | null = syntaxTree(state).resolveInner(end, -1);
+    node;
+    node = node.parent
+  )
+    if (EMPHASIS.has(node.name) && node.to >= end && onlySigns(state, end, node.to))
+      ending.push(node);
+  const ended = ending.filter((node) => styles.some((style) => INLINE_NODE[style] === node.name));
+  const outer = ending.at(-1);
+  if (ended.length === 0 || !outer) return null;
+  if ((state.wordAt(outer.to)?.to ?? outer.to) > outer.to) return null;
+  return Math.max(head, ...ended.map((node) => node.to));
 }
 
 /**
- * How many spaces were typed at the end of a stretch between `sign`s, right
- * before its closing one: with them there markdown reads no style at all, so
- * they go past the sign as the style ends.
+ * Ends `styles` where the caret is at the end of their words. Spaces typed
+ * there go past the signs, since with them before a closing sign markdown
+ * reads no style at all. Null where the caret is not at such an end.
  */
-function trailingSpaces(state: EditorState, sign: string): number {
+function endStyles(state: EditorState, styles: readonly InlineStyle[]): Transaction | null {
   const { head } = state.selection.main;
   const line = state.doc.lineAt(head);
-  const typed = /(?:^|[^*])(\*+)[^*\s](?:[^*]*[^*\s])?([ \t]+)$/.exec(
-    line.text.slice(0, head - line.from),
-  );
+  const typed = line.text.slice(0, head - line.from);
+  const spaces = typed.slice(typed.trimEnd().length);
+  if (spaces === '' || state.sliceDoc(head, head + 1) !== '*') {
+    const past = pastStyles(state, styles);
+    if (past === null) return null;
+    return state.update({ selection: EditorSelection.cursor(past), scrollIntoView: true });
+  }
+  // Before a stretch of its own the sign opens, and ends nothing.
+  let next: SyntaxNode | null = syntaxTree(state).resolveInner(head, 1);
+  while (next && !EMPHASIS.has(next.name)) next = next.parent;
+  if (next?.from === head) return null;
+  const from = head - spaces.length;
+  const without = state.update({ changes: { from, to: head } }).state;
+  const past = pastStyles(without, styles);
+  if (past === null || past === from) return null;
+  const at = past + spaces.length;
+  return state.update({
+    changes: [
+      { from, to: head },
+      { from: at, insert: spaces },
+    ],
+    selection: EditorSelection.cursor(at),
+    scrollIntoView: true,
+    userEvent: 'input.format',
+  });
+}
+
+/** The caret between a style's signs with nothing typed yet: the change that takes this one's off. */
+function withoutEmptyStyle(state: EditorState, sign: string): ChangeSpec | null {
+  const { head } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  const [opening] = /\**$/.exec(line.text.slice(0, head - line.from)) ?? [''];
   const [closing] = /^\**/.exec(line.text.slice(head - line.from)) ?? [''];
-  return typed?.[1] === sign && closing === sign ? (typed[2]?.length ?? 0) : 0;
+  if (opening !== closing || (opening !== sign && opening !== BOTH_SIGNS)) return null;
+  return { from: head - sign.length, to: head + sign.length };
 }
 
 /**
@@ -242,33 +287,14 @@ export function toggleInline(style: InlineStyle): StateCommand {
     const { main } = state.selection;
     const sign = INLINE_SIGN[style];
     if (main.empty && !inTypedBlock(state, main.head)) {
-      const past = pastStyle(state, INLINE_NODE[style]);
-      if (past !== null) {
-        dispatch(state.update({ selection: EditorSelection.cursor(past), scrollIntoView: true }));
+      const ended = endStyles(state, [style]);
+      if (ended) {
+        dispatch(ended);
         return true;
       }
-      const spaces = trailingSpaces(state, sign);
-      if (spaces > 0) {
-        const from = main.head - spaces;
-        const changes = [
-          { from, to: main.head },
-          { from: main.head + sign.length, insert: state.sliceDoc(from, main.head) },
-        ];
-        const selection = EditorSelection.cursor(main.head + sign.length);
-        dispatch(state.update({ changes, selection, userEvent: 'input.format' }));
-        return true;
-      }
-      const around = /(\**)\|(\**)/.exec(
-        `${state.sliceDoc(Math.max(0, main.head - 3), main.head)}|${state.sliceDoc(main.head, main.head + 3)}`,
-      );
-      if (around?.[1] === sign && around[2] === sign) {
-        const from = main.head - sign.length;
-        dispatch(
-          state.update({
-            changes: { from, to: main.head + sign.length },
-            userEvent: 'input.format',
-          }),
-        );
+      const emptied = withoutEmptyStyle(state, sign);
+      if (emptied) {
+        dispatch(state.update({ changes: emptied, userEvent: 'input.format' }));
         return true;
       }
     }
@@ -328,10 +354,12 @@ const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false
 /**
  * Enter as a person who sees formatted text means it: the next item in a list,
  * out of the list on an empty item, else a new paragraph, which in the file is
- * an empty line between the two.
+ * an empty line between the two. At the end of bold or italic words it ends
+ * them first, or their closing signs would go down with the caret.
  */
 export const newParagraph: StateCommand = (target) => {
-  const { state, dispatch } = target;
+  const { dispatch } = target;
+  let { state } = target;
   const { main } = state.selection;
   const line = state.doc.lineAt(main.head);
   if (inTypedBlock(state, main.head)) return false;
@@ -340,7 +368,12 @@ export const newParagraph: StateCommand = (target) => {
     dispatch(clearOpening(state, line));
     return true;
   }
-  if (continueMarkup(target)) return true;
+  const ended = main.empty ? endStyles(state, INLINE_STYLES) : null;
+  if (ended && (ended.docChanged || ended.newSelection.main.head !== main.head)) {
+    dispatch(ended);
+    state = ended.state;
+  }
+  if (continueMarkup({ state, dispatch })) return true;
   dispatch(
     state.update(state.replaceSelection(line.length === 0 ? '\n' : '\n\n'), {
       scrollIntoView: true,
@@ -373,14 +406,22 @@ function emptiedBy(state: EditorState, from: number, to: number) {
  * Backspace over what is hidden: at a line's start it takes the bullet or the
  * heading off, or joins the paragraph to the one above; under a block drawn as
  * typed it goes to that block's end, since words joined to it would become part
- * of it, and under a code fence so would all that follows; beside a bold word it
+ * of it, and under a code fence so would all that follows, and from such a
+ * block's start to the end of what is above; beside a bold word it
  * deletes a letter, never half of the signs that make it bold.
  */
 export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
-  if (!main.empty || inTypedBlock(state, main.head)) return false;
+  if (!main.empty) return false;
   const line = state.doc.lineAt(main.head);
-  if (line.length > 0 && typedLine(state, line)) return false;
+  if (inTypedBlock(state, main.head) || (line.length > 0 && typedLine(state, line))) {
+    if (main.head !== line.from || line.number < 3) return false;
+    const gap = state.doc.line(line.number - 1);
+    const above = state.doc.line(line.number - 2);
+    if (gap.length > 0 || typedLine(state, gap) || above.length === 0) return false;
+    dispatch(state.update({ selection: EditorSelection.cursor(above.to), scrollIntoView: true }));
+    return true;
+  }
   const { indent, sign } = openingOf(line);
   if (sign && main.head === line.from + indent.length + sign.length) {
     dispatch(clearOpening(state, line));

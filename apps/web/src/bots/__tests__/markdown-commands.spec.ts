@@ -205,10 +205,12 @@ describe('beside a block drawn as typed', () => {
     },
   );
 
-  it('keeps the one empty line between a table and the words under it', () => {
+  it('keeps the one empty line between a block and the words beside it', () => {
     expect(run(`${table}\n|\ntwo`, deleteBackward)).toBe(`${table}|\n\ntwo`);
     expect(leftAlone(`${table}\n|\ntwo`, deleteForward)).toBe(true);
     expect(leftAlone('one\n|\n    code', deleteForward)).toBe(true);
+    for (const above of ['one', table, '<div>\nx\n</div>'])
+      expect(run(`${above}\n\n|    code`, deleteBackward)).toBe(`${above}|\n\n    code`);
     expect(run(`${table}\n\n\n|two`, deleteBackward)).toBe(`${table}\n\n|two`);
   });
 
@@ -216,7 +218,6 @@ describe('beside a block drawn as typed', () => {
     expect(leftToTheEditor('```\na\n``|`\n\ntwo', deleteForward)).toBe(true);
     expect(leftToTheEditor('```\na|\nb\n```', deleteForward)).toBe(true);
     expect(leftToTheEditor(`${fence}|`, deleteForward)).toBe(true);
-    expect(leftToTheEditor('one\n\n|    code', deleteBackward)).toBe(true);
     expect(leftToTheEditor(`${fence}\n\nt|wo`, deleteBackward)).toBe(true);
   });
 });
@@ -383,6 +384,43 @@ describe('the text styles', () => {
     expect(run('*two words  |* on', toggleInline('italic'))).toBe('*two words*  | on');
     expect(run('a **b** c |', toggleInline('bold'))).toBe('a **b** c **|**');
     expect(run('```\n**|**\n```', toggleInline('bold'))).toBe('```\n**|**\n```');
+    expect(run('a **I |**', toggleInline('bold'))).toBe('a **I** |');
+    expect(run('a **b\t|**', toggleInline('bold'))).toBe('a **b**\t|');
+    expect(run('a **b *c* d |**', toggleInline('bold'))).toBe('a **b *c* d** |');
+    expect(run('a **b *c |***', toggleInline('italic'))).toBe('a **b *c* |**');
+    expect(run('a **use `*` |**', toggleInline('bold'))).toBe('a **use `*`** |');
+  });
+
+  it('does not take a sign that opens, or stands alone, for the end of a style', () => {
+    expect(run('**Name**: a |**b** c', toggleInline('bold'))).toBe('**Name**: a |b c');
+    expect(run('a **b |', toggleInline('bold'))).toBe('a **b **|**');
+    expect(run('a **b | cd', toggleInline('bold'))).toBe('a **b **|** cd');
+  });
+
+  it('ends bold alone on words that are italic too, and italic with it', () => {
+    expect(run('a ***b|***', toggleInline('bold'))).toBe('a ***b**|*');
+    expect(run('a ***b**|*', toggleInline('italic'))).toBe('a ***b***|');
+    expect(run('a ***b|***', toggleInline('italic'))).toBe('a ***b***|');
+    expect(run('a ***b |***', toggleInline('bold'))).toBe('a ***b** |*');
+    expect(run('a ***|***', toggleInline('bold'))).toBe('a *|*');
+    expect(run('a ***|***', toggleInline('italic'))).toBe('a **|**');
+  });
+
+  it('styles a whole word from its end, or where a part of it alone has the style', () => {
+    expect(run('one two|', toggleInline('bold'))).toBe('one **two|**');
+    expect(run('one |two', toggleInline('bold'))).toBe('one **|two**');
+    expect(run('a **b**|c', toggleInline('bold'))).toBe('a **b|c**');
+    expect(run('one **|two**', toggleInline('bold'))).toBe('one |two');
+    expect(run('one **⟦two⟧**', toggleInline('bold'))).toBe('one ⟦two⟧');
+    expect(run('⟦one **two**⟧', toggleInline('bold'))).toBe('**⟦one two⟧**');
+  });
+
+  // What breaks this: a bold title that stops being bold on Enter, its stars on the line below.
+  it('ends bold and italic on Enter at the end of their words', () => {
+    expect(run('**Title|**', newParagraph)).toBe('**Title**\n\n|');
+    expect(run('**Title |**', newParagraph)).toBe('**Title** \n\n|');
+    expect(run('- ***Title|***', newParagraph)).toBe('- ***Title***\n- |');
+    expect(run('**Ti|tle**', newParagraph)).toBe('**Ti\n\n|tle**');
   });
 
   it('takes a style off from the start of its words, and one with no words yet', () => {
