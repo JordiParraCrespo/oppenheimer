@@ -139,8 +139,10 @@ describe('SendMailCommandHandler', () => {
     const id = await send();
 
     expect(provider.sendMessage).toHaveBeenCalledOnce();
-    const [claim] = sends.claimUnderCap.mock.calls[0];
+    const [claim, since] = sends.claimUnderCap.mock.calls[0];
     expect(claim.id).toBe(id);
+    // The day the cap counts: the 24 hours before now, to the millisecond.
+    expect(since).toEqual(new Date('2026-11-30T12:00:00.000Z'));
     expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g1', sentAt: NOW }),
     );

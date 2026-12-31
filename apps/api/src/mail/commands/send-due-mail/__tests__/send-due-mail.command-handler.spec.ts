@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import {
   gmailCallResolverFake,
@@ -107,7 +107,7 @@ function setup(due: MailSendEntity[]) {
 }
 
 describe('SendDueMailCommandHandler', () => {
-  beforeEach(() => clock.set(Time.fromDate(NOW)));
+  afterEach(() => vi.restoreAllMocks());
 
   it('sends each due mail as its stored plan, once it has claimed it', async () => {
     const send = scheduled('Invoice 42');
@@ -115,7 +115,9 @@ describe('SendDueMailCommandHandler', () => {
 
     await expect(tick()).resolves.toBe(1);
 
-    expect(sends.claimDueUnderCap).toHaveBeenCalledWith(send, expect.any(Date), 50);
+    // The day the cap counts: the 24 hours before the tick, to the millisecond.
+    const dayBefore = new Date('2026-11-30T12:00:00.000Z');
+    expect(sends.claimDueUnderCap).toHaveBeenCalledWith(send, dayBefore, 50);
     expect(deliver.mock.calls[0][2]).toMatchObject({ subject: 'Invoice 42' });
     expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g-Invoice 42', plan: null }),
@@ -148,6 +150,51 @@ describe('SendDueMailCommandHandler', () => {
     );
   });
 
+  // What breaks it: a mail Gmail took recorded as failed, which the person then sends again.
+  it('never calls failed a mail Gmail took when saving that goes wrong, and sends the rest', async () => {
+    const { error } = spyOnLogs();
+    const [first, second] = [scheduled('First'), scheduled('Second')];
+    const { tick, sends, deliver } = setup([first, second]);
+    const saved: string[] = [];
+    sends.saveOutcome.mockImplementation(async (send) => {
+      if (send === first) throw new Error('the database went away');
+      saved.push(`${send.subject} ${send.status}`);
+    });
+
+    await expect(tick()).resolves.toBe(2);
+
+    expect(deliver).toHaveBeenCalledTimes(2);
+    expect(first.status).toBe('sent');
+    // One try each: the first row is left as its claim wrote it, `sending`.
+    expect(sends.saveOutcome).toHaveBeenCalledTimes(2);
+    expect(saved).toEqual(['Second sent']);
+    expect(error.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'What became of a scheduled mail was not saved: its row still says sending',
+          sendId: first.id,
+          outcome: 'sent',
+          error: 'the database went away',
+        },
+      ],
+    ]);
+  });
+
+  it('sends the rest when a failure cannot be saved either', async () => {
+    const { error } = spyOnLogs();
+    const [first, second] = [scheduled('First'), scheduled('Second')];
+    const { tick, sends, deliver } = setup([first, second]);
+    deliver.mockRejectedValueOnce(new Error('Gmail said no'));
+    sends.saveOutcome.mockRejectedValueOnce(new Error('the database went away'));
+
+    await expect(tick()).resolves.toBe(1);
+
+    expect(second.status).toBe('sent');
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ sendId: first.id, outcome: 'failed' }),
+    );
+  });
+
   it('does not send one past the daily cap, which the claim has recorded as failed', async () => {
     const { tick, sends, deliver } = setup([scheduled('Fifty-first')]);
     sends.claimDueUnderCap.mockResolvedValueOnce({ outcome: 'over_cap', sentInWindow: 50 });
@@ -174,8 +221,9 @@ describe('SendDueMailCommandHandler', () => {
   ])('%s', async (_, spent, reads) => {
     const batch = Array.from({ length: 50 }, (_, i) => scheduled(`Batch ${i}`));
     const { tick, sends, deliver } = setup(batch);
+    const passed = vi.spyOn(performance, 'now').mockReturnValue(1_000);
     deliver.mockImplementationOnce(async () => {
-      clock.advance(Duration.milliseconds(spent));
+      passed.mockReturnValue(1_000 + spent);
       return { messageId: 'g-slow', threadId: 't1' };
     });
 
