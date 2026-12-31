@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
   completionsOf,
@@ -14,8 +15,7 @@ import {
 } from '../domain/work-analytics.policy';
 
 const PROJECT = 'project-1';
-const HOUR = 3_600_000;
-const T0 = Date.parse('2026-11-30T09:00:00Z');
+const T0 = Time.fromDate(new Date('2026-11-30T09:00:00Z'));
 
 function event(
   kind: string,
@@ -23,7 +23,7 @@ function event(
   payload: Record<string, unknown> = {},
   extra: Partial<WorkEvent> = {},
 ): WorkEvent {
-  const at = T0 + hoursAfterT0 * HOUR;
+  const at = T0.add(Duration.hours(hoursAfterT0)).toEpochMilliseconds();
   return {
     taskId: 'task-1',
     kind,

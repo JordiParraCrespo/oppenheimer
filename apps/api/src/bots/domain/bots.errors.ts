@@ -65,7 +65,7 @@ export const BotErrors = {
     message: 'No such model provider',
     httpStatus: 404,
   },
-  /** The bot's provider has no key in the workspace, so it cannot answer. */
+  /** The bot's provider has no key in the workspace that this server can open, so it cannot answer. */
   PROVIDER_KEY_MISSING: {
     code: 'BOTS_013',
     message: "The bot's model provider has no key",

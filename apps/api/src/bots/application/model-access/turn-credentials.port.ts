@@ -14,19 +14,19 @@ export interface TurnCredential {
  * else, so it never knows which providers sign in and which take a key.
  */
 export interface TurnCredentialsPort {
-  /** `BOTS_013` when the workspace has none for that provider. */
+  /** `BOTS_013` when the workspace has none for that provider that this server can open. */
   forTurn(organizationId: string, provider: ModelProvider, now: Date): Promise<TurnCredential>;
   /**
-   * Whether the workspace has a credential for `provider` that `forTurn`
-   * could open: a stored key or sign-in, and the key it is sealed under.
-   * A row read, never a refresh, so a caller can ask it on every request.
+   * Whether the workspace has a credential for `provider` and the server a key
+   * to open it with. A row read, neither opened nor refreshed, so a caller can
+   * ask it on every request, and `forTurn` may still refuse.
    */
   has(organizationId: string, provider: ModelProvider): Promise<boolean>;
   /**
    * The provider refused a call on `used` because the account behind it is out
    * of credit or quota: marks that key spent (unless it was replaced since),
    * and answers the key to try next, or null when the provider has no key left
-   * that is not spent (or `used` was a sign-in, which has no other).
+   * that is not spent and this server can open (or `used` was a sign-in, which has no other).
    */
   spent(
     organizationId: string,
@@ -37,8 +37,8 @@ export interface TurnCredentialsPort {
   /**
    * Whether a turn that ended with `failure` leaves the provider a key to go
    * on with: only a refusal for credit (`usage_limit`) does, and only while a
-   * stored key is not marked spent, so a hold or a pause waiting for the
-   * account to be topped up is not needed. Never for a sign-in, which has no
+   * stored key this server can open is not marked spent, so a hold or a pause
+   * waiting for the account to be topped up is not needed. Never for a sign-in, which has no
    * other. The one place that decides it; read before a hold or a pause.
    */
   keyLeftAfter(

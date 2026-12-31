@@ -31,6 +31,7 @@ export const INBOUND_EVENT_INSERT_COLUMNS = [
 export class InboundEventMapper {
   deliveryToDomain(record: InboundDeliveryOrmEntity): InboundDelivery {
     if (!isExternalTriggerSource(record.source)) {
+      // allow(plain-error): CHK_inbound_delivery_source stores no source the catalog does not list
       throw new Error(`Delivery ${record.id} names an unknown source ${record.source}`);
     }
     return {
@@ -69,6 +70,7 @@ export class InboundEventMapper {
 
   eventToDomain(record: InboundEventOrmEntity): StoredExternalEvent {
     if (!isExternalTriggerSource(record.source)) {
+      // allow(plain-error): CHK_inbound_event_source stores no source the catalog does not list
       throw new Error(`Event ${record.id} names an unknown source ${record.source}`);
     }
     const subjectName = record.context?.subjectName;

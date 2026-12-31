@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
@@ -17,17 +18,21 @@ export class UpdateUserSettingsCommandHandler
   constructor(
     @Inject(USER_SETTINGS_REPOSITORY)
     private readonly settingsRepository: UserSettingsRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateUserSettingsCommand): Promise<AggregateID> {
     const edited = await this.settingsRepository.edit(command.userId, (settings) =>
-      settings.update({
-        theme: command.theme,
-        locale: command.locale,
-        density: command.density,
-        weeklyDigest: command.weeklyDigest,
-        productUpdates: command.productUpdates,
-      }),
+      settings.update(
+        {
+          theme: command.theme,
+          locale: command.locale,
+          density: command.density,
+          weeklyDigest: command.weeklyDigest,
+          productUpdates: command.productUpdates,
+        },
+        this.clock.now().toDate(),
+      ),
     );
     return edited.id;
   }

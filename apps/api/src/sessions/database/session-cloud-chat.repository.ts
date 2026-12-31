@@ -5,6 +5,7 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import { type CloudChatSource, type CloudReplyDelivery, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';
+import { CLOSED_SESSION_STATE } from '../domain/session-state.policy';
 import type {
   BrowserCloudReply,
   CloudChatEvent,
@@ -336,11 +337,11 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
           AND session.place = 'cloud'
           AND session.agent = 'claude-code'
           AND session."agentSessionId" IS NOT NULL
-          AND session.state <> 'resolved'
+          AND session.state <> $4
        RETURNING reply.id, reply."authorId", reply."text", reply."createdAt",
                  reply."collectedAt", reply."deliveredVia",
                  session."agentSessionId" AS "cloudSessionId"`,
-      [organizationId, authorId, leaseSeconds],
+      [organizationId, authorId, leaseSeconds, CLOSED_SESSION_STATE],
     );
     return rows
       .map((row) => ({ ...asReply(row), cloudSessionId: row.cloudSessionId }))

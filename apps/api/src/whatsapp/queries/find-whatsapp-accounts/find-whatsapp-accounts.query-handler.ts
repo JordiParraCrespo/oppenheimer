@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_DEVICE } from '../../whatsapp.di-tokens';
@@ -22,15 +23,18 @@ export class FindWhatsappAccountsQueryHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, id }: FindWhatsappAccountsQuery): Promise<WhatsappAccountView[]> {
     const accounts = id
       ? (await this.accounts.findOwnById(scope, id)).mapOr([], (account) => [account])
       : await this.accounts.findAllOwn(scope);
+    const readAt = this.clock.now().toDate();
     return accounts.map((account) => ({
       account,
       hostOnline: this.device.reach(account.hostId) === 'online',
+      readAt,
     }));
   }
 }

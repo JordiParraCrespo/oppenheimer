@@ -1,4 +1,3 @@
-import { ArgumentInvalidException, ArgumentNotProvidedException } from '@oppenheimer/backend-ddd';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
 import { describe, expect, it } from 'vitest';
@@ -88,19 +87,21 @@ describe('ProjectEntity', () => {
 
   it('refuses a project with no organization or no name', () => {
     expect(() => ProjectEntity.createNew({ ...VALID, organizationId: ' ' })).toThrow(
-      ArgumentNotProvidedException,
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
     );
     expect(() => ProjectEntity.createNew({ ...VALID, name: '  ' })).toThrow(
-      ArgumentNotProvidedException,
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
     );
     expect(() => ProjectEntity.createNew(VALID).rename('', NOW)).toThrow(
-      ArgumentNotProvidedException,
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
     );
   });
 
   it('refuses a slug that is not lower-case kebab', () => {
     for (const slug of ['XRP Mobile', 'xrp_mobile', 'xrp--mobile', '-xrp', 'xrp-', '']) {
-      expect(() => ProjectEntity.createNew({ ...VALID, slug })).toThrow(ArgumentInvalidException);
+      expect(() => ProjectEntity.createNew({ ...VALID, slug })).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     }
     expect(ProjectEntity.createNew({ ...VALID, slug: 'client-sites-3f9a7b2c' }).slug).toBe(
       'client-sites-3f9a7b2c',
@@ -134,20 +135,20 @@ describe('a project’s repositories and defaults', () => {
 
   it('refuses repositories with none offered by default', () => {
     expect(() => ProjectEntity.createNew({ ...VALID, repositories: [repo('1')] })).toThrow(
-      ArgumentInvalidException,
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
     );
   });
 
   it('refuses one repository twice and a blank base', () => {
     expect(() =>
       ProjectEntity.createNew({ ...VALID, repositories: [repo('1', true), repo('1')] }),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
     expect(() =>
       ProjectEntity.createNew({
         ...VALID,
         repositories: [{ ...repo('1', true), baseBranch: '  ' }],
       }),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 
   it('replaces the repositories as a set, and leaves the rest alone', () => {
@@ -164,7 +165,7 @@ describe('a project’s repositories and defaults', () => {
     const project = ProjectEntity.createNew(VALID);
 
     expect(() => project.configure({ repositories: [repo('7')] }, NOW)).toThrow(
-      ArgumentInvalidException,
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
     );
     expect(project.repositories).toEqual(REPOSITORIES);
   });
@@ -184,12 +185,14 @@ describe('a project’s repositories and defaults', () => {
 
   it('refuses the Unassigned project’s name, in any case, to any other project', () => {
     for (const name of ['Unassigned', 'unassigned ', ' UNASSIGNED', 'Sin asignar', 'sin ASIGNAR']) {
-      expect(() => ProjectEntity.createNew({ ...VALID, name })).toThrow(ArgumentInvalidException);
+      expect(() => ProjectEntity.createNew({ ...VALID, name })).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
       expect(() => ProjectEntity.createNew(VALID).rename(name, NOW)).toThrow(
-        ArgumentInvalidException,
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
       );
       expect(() => ProjectEntity.createNew(VALID).configure({ name }, NOW)).toThrow(
-        ArgumentInvalidException,
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
       );
     }
   });
@@ -254,13 +257,19 @@ describe('a project’s repositories and defaults', () => {
     it('keeps its name', () => {
       const project = unassigned();
 
-      expect(() => project.rename('Personal', NOW)).toThrow(ArgumentInvalidException);
-      expect(() => project.configure({ name: 'Personal' }, NOW)).toThrow(ArgumentInvalidException);
+      expect(() => project.rename('Personal', NOW)).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
+      expect(() => project.configure({ name: 'Personal' }, NOW)).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
       expect(() => project.configure({ name: 'Unassigned' }, NOW)).not.toThrow();
     });
 
     it('cannot be archived', () => {
-      expect(() => unassigned().archive(new Date())).toThrow(ArgumentInvalidException);
+      expect(() => unassigned().archive(new Date())).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     });
   });
 

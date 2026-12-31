@@ -9,9 +9,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { CqrsModule } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AllExceptionsFilter } from '@oppenheimer/backend-core';
+import { AllExceptionsFilter, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -56,7 +56,6 @@ describe('POST /telegram/accounts/:id/owner-link', () => {
   let open: (id: string) => Promise<Response>;
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     account = linked();
     const moduleRef = await Test.createTestingModule({
       imports: [CqrsModule, ConfigModule.forRoot({ ignoreEnvFile: true })],
@@ -65,6 +64,7 @@ describe('POST /telegram/accounts/:id/owner-link', () => {
         OpenTelegramOwnerLinkCommandHandler,
         TelegramAccountResponseMapper,
         { provide: TELEGRAM_ACCOUNT_REPOSITORY, useValue: accountsOf(account) },
+        { provide: Clock, useValue: new FakeClock(Time.fromDate(NOW)) },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
       ],
     })
@@ -89,12 +89,11 @@ describe('POST /telegram/accounts/:id/owner-link', () => {
   });
 
   afterEach(async () => {
-    vi.useRealTimers();
     await app?.close();
   });
 
   it('answers the link and when it stops working, ten minutes on', async () => {
-    account.report({ state: 'connected', botId: '7000', username: 'shop_bot' });
+    account.report({ state: 'connected', botId: '7000', username: 'shop_bot' }, NOW);
 
     const response = await open(account.id);
 

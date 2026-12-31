@@ -14,7 +14,7 @@ import {
 
 function killSwitchPulled(): FeatureFlagEntity {
   const flag = FeatureFlagEntity.createFor('api_token_creation', true);
-  flag.setEnabled(false, { actorId: 'admin' });
+  flag.setEnabled(false, { actorId: 'admin' }, new Date());
   return flag;
 }
 

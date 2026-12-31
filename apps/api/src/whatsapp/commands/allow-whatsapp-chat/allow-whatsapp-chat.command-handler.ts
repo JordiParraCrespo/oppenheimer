@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
@@ -33,6 +34,7 @@ export class AllowWhatsappChatCommandHandler
     @Inject(WHATSAPP_CHAT_GRANT_REPOSITORY)
     private readonly grants: WhatsappChatGrantRepositoryPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: AllowWhatsappChatCommand): Promise<AggregateID> {
@@ -78,7 +80,7 @@ export class AllowWhatsappChatCommandHandler
     botId: string | null | undefined,
   ): Promise<AggregateID> {
     grant.seenAs(chatName);
-    if (botId !== undefined) grant.answerAs(botId);
+    if (botId !== undefined) grant.answerAs(botId, this.clock.now().toDate());
     await this.grants.save(grant, botId === undefined ? ['chatName'] : ['chatName', 'botId']);
     return grant.id;
   }

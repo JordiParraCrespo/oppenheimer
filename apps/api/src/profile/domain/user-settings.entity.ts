@@ -100,13 +100,13 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
   }
 
   /** Leaves "Show sessions in the Claude app" as it is: that switch has its own route. */
-  update(props: ReplaceableUserSettings): void {
+  update(props: ReplaceableUserSettings, now: Date): void {
     this.props.theme = props.theme;
     this.props.locale = props.locale;
     this.props.density = props.density;
     this.props.weeklyDigest = props.weeklyDigest;
     this.props.productUpdates = props.productUpdates;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 
@@ -114,10 +114,10 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
    * Turns "Show sessions in the Claude app" on or off. A change is raised for
    * the hosts to follow; saving the value it already has raises nothing.
    */
-  setClaudeRemoteControl(enabled: boolean): void {
+  setClaudeRemoteControl(enabled: boolean, now: Date): void {
     if (this.props.claudeRemoteControl === enabled) return;
     this.props.claudeRemoteControl = enabled;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.addEvent(
       new ClaudeRemoteControlChangedDomainEvent({
         aggregateId: this.id,
@@ -130,10 +130,10 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
   }
 
   /** Sets the attended-time idle threshold, in seconds. */
-  setAttentionIdleSeconds(seconds: number): void {
+  setAttentionIdleSeconds(seconds: number, now: Date): void {
     if (this.props.attentionIdleSeconds === seconds) return;
     this.props.attentionIdleSeconds = seconds;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

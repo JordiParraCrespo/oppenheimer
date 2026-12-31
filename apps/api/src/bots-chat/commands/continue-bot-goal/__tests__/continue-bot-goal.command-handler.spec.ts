@@ -1,3 +1,4 @@
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 /**
  * A turn of a goal ended, with no limit of continuations.
  * What breaks this: a goal ending on a failed or stopped
@@ -9,7 +10,7 @@
  * the workspace. Queuing the continuation itself is the resolver's spec.
  */
 
-import { Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import {
   botGoalRepositoryFake,
@@ -42,9 +43,9 @@ const PROPS = {
   credentialScopes: ['bots:read' as const],
 };
 
-function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
+function goal(props: Partial<BotGoalProps> = {}, id = 'goal-1'): BotGoalEntity {
   return BotGoalEntity.create({
-    id: 'goal-1',
+    id,
     props: {
       organizationId: 'org-1',
       botId: 'bot-1',
@@ -71,7 +72,7 @@ function ended(
   step = 1,
 ): BotTurnEntity {
   const turn = BotTurnEntity.queue({ ...PROPS, origin: 'goal', sourceKey: `goal:goal-1:${step}` });
-  turn.start(new Date(Date.now() - 60_000));
+  turn.start(systemClock.now().subtract(Duration.minutes(1)).toDate());
   turn.end(status, new Date(), {
     error: failure ? 'It stopped' : null,
     failure,
@@ -87,7 +88,7 @@ function setup(
   options: { owned?: boolean; calledTools?: boolean; verdict?: BotGoalVerdict | null } = {},
 ) {
   const goals = {
-    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
+    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => Option(stored)),
     countTurnSpend: vi.fn<BotGoalRepositoryPort['countTurnSpend']>(async () => true),
   } satisfies Partial<BotGoalRepositoryPort>;
   const reviewer = {
@@ -233,15 +234,29 @@ describe('ContinueBotGoalCommandHandler', () => {
 
   // What breaks this: a Stop or a new /goal landing while the reviewer
   // answered, and the old goal queuing a continuation anyway.
-  it('leaves the goal alone when it ended or was replaced while the reviewer answered', async () => {
+  it.each<[string, BotGoalEntity | null]>([
+    ['ended', null],
+    ['moved on', goal({ claim: 'done', continuations: 2 })],
+    ['was replaced at the same count', goal({ claim: 'done' }, 'goal-2')],
+  ])('leaves a goal that %s while the reviewer answered alone', async (_, latest) => {
     const { goals, goalsOf, run } = setup(goal({ claim: 'done' }), ended('completed'));
     goals.findForBot
-      .mockResolvedValueOnce(goal({ claim: 'done' }))
-      .mockResolvedValueOnce(goal({ claim: 'done' }))
-      .mockResolvedValueOnce(null);
+      .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
+      .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
+      .mockResolvedValueOnce(Option(latest));
     await run();
     expect(goalsOf.queueContinuation).not.toHaveBeenCalled();
     expect(goalsOf.end).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a goal cleared while its turn's spend was counted
+  // failing the job, which the worker then retries for nothing.
+  it('is done when the goal was cleared while its spend was counted', async () => {
+    const { goals, goalsOf, run } = setup(goal(), ended('completed'));
+    goals.findForBot.mockResolvedValueOnce(Some(goal())).mockResolvedValueOnce(None);
+    await run();
+    expect(goals.countTurnSpend).toHaveBeenCalledTimes(1);
+    expect(goalsOf.queueContinuation).not.toHaveBeenCalled();
   });
 
   // What breaks this: the turn in which the bot said blocked, or one whose

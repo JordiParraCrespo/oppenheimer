@@ -1,3 +1,4 @@
+import { NOW } from './bot-clock.spec-support';
 /**
  * The Computer tab's reads of a bot's home: which bots are asked of a host at
  * all, what a host that cannot answer reads as, and which reads are refused
@@ -47,7 +48,7 @@ function setup(options: { onHost: boolean; hostRefused?: boolean }) {
     homeHostId: options.onHost ? HOST : null,
     provider: 'anthropic',
   });
-  if (options.onHost) bot.edit({ runtime: 'host' });
+  if (options.onHost) bot.edit({ runtime: 'host' }, NOW);
   const bots = {
     findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;

@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
@@ -81,6 +82,7 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
     botGroupRepositoryFake(groups),
     hosts,
     new NewBotProviderResolver(credentials),
+    CLOCK,
   );
   const written = () => {
     const [bot, documents] = bots.insert.mock.calls[0] as [BotEntity, BotDocumentEntity[]];

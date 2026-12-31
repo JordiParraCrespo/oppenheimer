@@ -24,6 +24,7 @@ export const GithubPullRequestNotFoundError = classes.PULL_REQUEST_NOT_FOUND;
 export const GithubMergeRefusedError = classes.MERGE_REFUSED;
 export const GithubRateLimitedError = classes.RATE_LIMITED;
 export const GithubIssueNotFoundError = classes.ISSUE_NOT_FOUND;
+export const GithubTokenRefusedError = classes.TOKEN_REFUSED;
 export const GithubTokenNotFoundError = classes.TOKEN_NOT_FOUND;
 export const GithubTokenLabelTakenError = classes.TOKEN_LABEL_TAKEN;
 export const GithubTokensNotConfiguredError = classes.TOKENS_NOT_CONFIGURED;

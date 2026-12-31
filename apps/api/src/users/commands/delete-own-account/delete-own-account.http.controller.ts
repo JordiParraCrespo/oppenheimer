@@ -36,6 +36,11 @@ export class DeleteOwnAccountHttpController {
   })
   @ApiResponse({ status: 204, description: 'Account deleted' })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The account is already gone',
+    code: 'USER_001',
+  })
+  @ApiProblemResponse({
     status: 400,
     description: 'The confirmation is not the account’s email',
     code: 'USER_003',

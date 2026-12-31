@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import { deviceReportOf } from '../../domain/whatsapp-device-report.factory';
@@ -26,6 +27,7 @@ export class RecordWhatsappStateCommandHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, report }: RecordWhatsappStateCommand): Promise<void> {
@@ -41,7 +43,7 @@ export class RecordWhatsappStateCommandHandler
       return;
     }
     const account = found.unwrap();
-    account.report(deviceReportOf(report));
+    account.report(deviceReportOf(report), this.clock.now().toDate());
     await this.accounts.save(account);
   }
 }

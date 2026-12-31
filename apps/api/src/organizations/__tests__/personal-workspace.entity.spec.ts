@@ -1,4 +1,3 @@
-import { ArgumentInvalidException, ArgumentNotProvidedException } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
 import { PersonalWorkspaceProvisionedDomainEvent } from '../domain/events/personal-workspace-provisioned.domain-event';
 import { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
@@ -38,7 +37,9 @@ describe('OrganizationSlug', () => {
   });
 
   it('rejects a slug that is not URL-safe', () => {
-    expect(() => new OrganizationSlug({ value: 'Not A Slug' })).toThrow(ArgumentInvalidException);
+    expect(() => new OrganizationSlug({ value: 'Not A Slug' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -87,7 +88,7 @@ describe('PersonalWorkspaceEntity', () => {
         ownerName: 'Ada Lovelace',
         ownerRoleId: '',
       }),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 
   it('refuses a workspace with no owner', () => {
@@ -98,6 +99,6 @@ describe('PersonalWorkspaceEntity', () => {
         ownerName: 'Ada Lovelace',
         ownerRoleId: OWNER_ROLE_ID,
       }),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 });

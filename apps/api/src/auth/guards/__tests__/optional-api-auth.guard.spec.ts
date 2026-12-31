@@ -1,5 +1,5 @@
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
 import {
@@ -12,6 +12,8 @@ import { AuthErrors } from '../../domain/auth.errors';
 import { ApiAuthGuard } from '../api-auth.guard';
 import { OptionalApiAuthGuard } from '../optional-api-auth.guard';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 describe('OptionalApiAuthGuard', () => {
   let guard: OptionalApiAuthGuard;
   let tenants: RequestTenantFake;
@@ -23,6 +25,7 @@ describe('OptionalApiAuthGuard', () => {
       delegatedSessionFake(),
       tenants,
       new Reflector(),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 

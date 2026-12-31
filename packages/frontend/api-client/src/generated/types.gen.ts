@@ -876,7 +876,7 @@ export type GithubTokenResponseDto = {
      */
     refusedAt: string | null;
     /**
-     * Not refused and not past its expiry: it can be chosen to read.
+     * Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does.
      */
     usable: boolean;
     /**
@@ -903,7 +903,7 @@ export type GithubTokenReadsResponseDto = {
     fullName: string;
     private: boolean;
     /**
-     * The token that reads it now; null when no token that still works opens it.
+     * The token chosen to read it now; null when no usable token opens it. One this server can no longer open may be named, and is passed over.
      */
     tokenId: string | null;
     /**
@@ -8674,6 +8674,10 @@ export type FindProfileSessionsPageData = {
 
 export type FindProfileSessionsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8829,6 +8833,10 @@ export type DeleteOwnAccountErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * USER_001 — The account is already gone
+     */
+    404: ProblemDetailsDto;
+    /**
      * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
     409: ProblemDetailsDto;
@@ -8968,6 +8976,10 @@ export type GetMeErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * USER_001 — The account no longer exists
+     */
+    404: ProblemDetailsDto;
 };
 
 export type GetMeError = GetMeErrors[keyof GetMeErrors];
@@ -9276,6 +9288,10 @@ export type CreateAccessGrantErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * GRANT_001 — The grant was removed before it could be read back
+     */
+    404: ProblemDetailsDto;
 };
 
 export type CreateAccessGrantError = CreateAccessGrantErrors[keyof CreateAccessGrantErrors];
@@ -9398,6 +9414,10 @@ export type CreateApiTokenErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TOKEN_001 — The account was deleted, and the token with it, before it could be read back
+     */
+    404: ProblemDetailsDto;
+    /**
      * TOKEN_009 — Active token limit reached
      */
     409: ProblemDetailsDto;
@@ -9436,6 +9456,10 @@ export type FindApiTokensPageData = {
 };
 
 export type FindApiTokensPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9576,6 +9600,10 @@ export type CreateRoleErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * ROLE_001 — The role was deleted before it could be read back
+     */
+    404: ProblemDetailsDto;
     /**
      * ROLE_002 — A role with this name already exists
      */
@@ -9816,7 +9844,7 @@ export type FindUserRolesPageData = {
 
 export type FindUserRolesPageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -9934,6 +9962,10 @@ export type ListOrganizationsPageData = {
 };
 
 export type ListOrganizationsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10537,6 +10569,10 @@ export type ListOrganizationInvitationsPageData = {
 
 export type ListOrganizationInvitationsPageErrors = {
     /**
+     * AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10625,6 +10661,10 @@ export type ListMyInvitationsPageData = {
 };
 
 export type ListMyInvitationsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10883,6 +10923,10 @@ export type ListMyWorkspacesPageData = {
 
 export type ListMyWorkspacesPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11015,7 +11059,7 @@ export type ListWorkspacesPageData = {
 
 export type ListWorkspacesPageErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -11395,6 +11439,10 @@ export type FindInstallationsPageData = {
 
 export type FindInstallationsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11710,6 +11758,10 @@ export type FindGithubTokensPageData = {
 
 export type FindGithubTokensPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11907,6 +11959,8 @@ export type CheckGithubTokenErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * GITHUB_018 — The token was sealed under a key this server no longer has: remove it and add it again. Nothing is changed
+     *
      * GITHUB_018 — GitHub did not accept the token
      */
     422: ProblemDetailsDto;
@@ -12064,6 +12118,10 @@ export type FindHostsPageData = {
 
 export type FindHostsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12164,6 +12222,10 @@ export type FindPairingTokensPageData = {
 };
 
 export type FindPairingTokensPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13208,7 +13270,7 @@ export type ListUserSessionsPageData = {
 
 export type ListUserSessionsPageErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -13466,6 +13528,10 @@ export type FindFlagSegmentsPageData = {
 };
 
 export type FindFlagSegmentsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13767,6 +13833,10 @@ export type FindProjectsData = {
 
 export type FindProjectsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14037,6 +14107,10 @@ export type FindSessionsData = {
 
 export type FindSessionsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14240,6 +14314,10 @@ export type FindSessionEventsData = {
 
 export type FindSessionEventsErrors = {
     /**
+     * VALIDATION_FAILED — `afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14285,6 +14363,8 @@ export type FindSessionTranscriptData = {
 
 export type FindSessionTranscriptErrors = {
     /**
+     * VALIDATION_FAILED — `cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code
+     *
      * SESSIONS_049 — Invalid cursor
      */
     400: ProblemDetailsDto;
@@ -14595,6 +14675,10 @@ export type RecordCloudStatusErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type RecordCloudStatusError = RecordCloudStatusErrors[keyof RecordCloudStatusErrors];
@@ -14959,12 +15043,16 @@ export type RestartSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * HOSTS_001 — Host not found
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
@@ -14997,12 +15085,16 @@ export type RetrySessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * HOSTS_001 — Host not found
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_052 — Only a session whose start failed can be tried again
      *
      * SESSIONS_039 — That session runs at its vendor, not on a host
@@ -15039,12 +15131,16 @@ export type AddCheckoutErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * GITHUB_010 — That repository is not one this GitHub installation covers
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_010 — A running session keeps the repositories it was created with
      *
      * SESSIONS_005 — That session is closed
@@ -15357,6 +15453,8 @@ export type MoveSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — Project not found
+     *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
@@ -15404,6 +15502,10 @@ export type FindSessionWindowsErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_031 — No answer in time
      */
@@ -15507,6 +15609,10 @@ export type FindSessionChangesErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_031 — No answer in time
      */
@@ -15999,6 +16105,10 @@ export type FindBotDocumentRevisionsData = {
 
 export type FindBotDocumentRevisionsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16187,6 +16297,8 @@ export type CreateBotMemoryFactErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_008 — The fact was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -16227,6 +16339,10 @@ export type FindBotMemoryPageData = {
 };
 
 export type FindBotMemoryPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16320,6 +16436,10 @@ export type FindPersonFactsData = {
 };
 
 export type FindPersonFactsErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16455,6 +16575,8 @@ export type CreateBotSkillErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_038 — The skill was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -16501,6 +16623,10 @@ export type FindBotComputerErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * BOTS_056 — The host did not answer
      */
     503: ProblemDetailsDto;
@@ -16546,6 +16672,10 @@ export type FindBotComputerFileErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * BOTS_056 — The host could not be read
      */
     503: ProblemDetailsDto;
@@ -16586,6 +16716,10 @@ export type FindBotJobLogErrors = {
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * BOTS_056 — The host could not be read
      */
@@ -16731,6 +16865,10 @@ export type CreateBotGroupErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — The group was removed before it could be read back
+     */
+    404: ProblemDetailsDto;
     /**
      * BOTS_004 — A group with that name already exists
      */
@@ -17648,6 +17786,10 @@ export type FindHostFoldersErrors = {
      */
     422: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * SESSIONS_027 — The host is offline
      */
     503: ProblemDetailsDto;
@@ -17699,6 +17841,10 @@ export type SearchHostFoldersErrors = {
      */
     409: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * SESSIONS_027 — The host is offline
      */
     503: ProblemDetailsDto;
@@ -17746,6 +17892,10 @@ export type FindSessionPortsErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_031 — No answer in time
      */
@@ -17944,6 +18094,10 @@ export type PutSessionShareErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type PutSessionShareError = PutSessionShareErrors[keyof PutSessionShareErrors];
@@ -18056,6 +18210,10 @@ export type FindAutomationsData = {
 
 export type FindAutomationsErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18094,6 +18252,8 @@ export type CreateAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * AUTOMATIONS_001 — The automation was deleted meanwhile
+     *
      * HOSTS_001 — Host not found
      */
     404: ProblemDetailsDto;
@@ -18152,6 +18312,10 @@ export type FindRoutinesData = {
 };
 
 export type FindRoutinesErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18363,6 +18527,8 @@ export type ResumeAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
@@ -18374,6 +18540,18 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
@@ -18441,6 +18619,8 @@ export type RunAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * AUTOMATIONS_008 — The run was deleted meanwhile
+     *
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
@@ -18500,6 +18680,10 @@ export type FindAutomationRunsData = {
 
 export type FindAutomationRunsErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, `from` and `to` are not a range it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18550,6 +18734,10 @@ export type FindRunHistoryData = {
 };
 
 export type FindRunHistoryErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, `days` is out of bounds, or `from` and `to` are not a range it takes
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18754,6 +18942,10 @@ export type UpdateBotRoutineData = {
 
 export type UpdateBotRoutineErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18762,6 +18954,8 @@ export type UpdateBotRoutineErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Routine not found
      */
     404: ProblemDetailsDto;
@@ -18773,6 +18967,18 @@ export type UpdateBotRoutineErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
@@ -19037,6 +19243,10 @@ export type FindTasksData = {
 
 export type FindTasksErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19081,6 +19291,8 @@ export type CreateTaskErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TASKS_001 — The task was deleted meanwhile
+     *
      * TASKS_002 — Milestone not found
      */
     404: ProblemDetailsDto;
@@ -19486,6 +19698,10 @@ export type FindMilestonesData = {
 
 export type FindMilestonesErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19529,6 +19745,10 @@ export type CreateMilestoneErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — The milestone was deleted meanwhile
+     */
+    404: ProblemDetailsDto;
     /**
      * TASKS_004 — Project archived or missing
      */
@@ -20276,6 +20496,10 @@ export type SendBotMessageData = {
 
 export type SendBotMessageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20284,15 +20508,15 @@ export type SendBotMessageErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_014 — The turn was removed before it could be read back
+     *
      * BOTS_026 — Image not found
      *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
     /**
-     * BOTS_027 — The image can no longer be sent
-     *
-     * BOTS_013 — The bot's model provider has no key
+     * BOTS_013 / BOTS_027 — The bot's model provider has no key, or the image can no longer be sent
      */
     409: ProblemDetailsDto;
     /**
@@ -20334,6 +20558,8 @@ export type UploadBotAttachmentErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_026 — The image was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -20457,6 +20683,10 @@ export type CancelBotFollowUpErrors = {
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.VERSION_CONFLICT — The follow-up kept changing; nothing was cancelled, so try again
+     */
+    409: ProblemDetailsDto;
 };
 
 export type CancelBotFollowUpError = CancelBotFollowUpErrors[keyof CancelBotFollowUpErrors];
@@ -20586,6 +20816,10 @@ export type FindBotFollowUpsData = {
 };
 
 export type FindBotFollowUpsErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20883,6 +21117,10 @@ export type FindBotApprovalsData = {
 
 export type FindBotApprovalsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20950,6 +21188,10 @@ export type FindWorkspaceBotApprovalsPageData = {
 };
 
 export type FindWorkspaceBotApprovalsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21541,6 +21783,10 @@ export type DeleteArtifactErrors = {
      * ARTIFACTS_001 — Artifact not found
      */
     404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type DeleteArtifactError = DeleteArtifactErrors[keyof DeleteArtifactErrors];
@@ -21760,6 +22006,10 @@ export type CreateCalendarEventErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * CALENDAR_001 — The event was removed again meanwhile
+     */
+    404: ProblemDetailsDto;
 };
 
 export type CreateCalendarEventError = CreateCalendarEventErrors[keyof CreateCalendarEventErrors];
@@ -21796,6 +22046,8 @@ export type FindCalendarEventsPageData = {
 
 export type FindCalendarEventsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * CALENDAR_003 — Range too wide
      */
     400: ProblemDetailsDto;
@@ -21978,6 +22230,8 @@ export type ConnectGoogleCalendarErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * CALENDAR_007 — The account was disconnected again meanwhile
+     *
      * CALENDAR_011 — Five accounts already connected
      */
     409: ProblemDetailsDto;
@@ -22173,6 +22427,8 @@ export type ConnectGmailErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * MAIL_001 — The account was disconnected again meanwhile
+     *
      * MAIL_003 — Five accounts already connected
      */
     409: ProblemDetailsDto;
@@ -22274,6 +22530,10 @@ export type FindScheduledMailData = {
 };
 
 export type FindScheduledMailErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22505,7 +22765,7 @@ export type RequestWhatsappOwnerErrors = {
      */
     422: ProblemDetailsDto;
     /**
-     * WHATSAPP_009 — The host’s send budget is spent
+     * WHATSAPP_009 / RATE_001 — The host’s send budget is spent, or too many codes were asked for
      */
     429: ProblemDetailsDto;
     /**
@@ -23168,6 +23428,10 @@ export type FindSlackAccountsPageData = {
 
 export type FindSlackAccountsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23692,6 +23956,10 @@ export type FindWorkspaceBotNoticesPageData = {
 
 export type FindWorkspaceBotNoticesPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23909,6 +24177,8 @@ export type FindInboxMarksPageData = {
 
 export type FindInboxMarksPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -24028,6 +24298,10 @@ export type PutInboxMarkErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * INBOX_004 — The mark was cleared again
+     */
+    404: ProblemDetailsDto;
+    /**
      * INBOX_003 — Snooze not in the future
      */
     422: ProblemDetailsDto;
@@ -24090,6 +24364,8 @@ export type FindInboxReportsData = {
 
 export type FindInboxReportsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -24143,6 +24419,10 @@ export type PostInboxReportErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * INBOX_005 — The report is gone again
+     */
+    404: ProblemDetailsDto;
     /**
      * INBOX_008 — Picture too large
      */

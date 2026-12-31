@@ -24,8 +24,7 @@ import {
  */
 @Module({
   providers: [
-    // A factory, so the registry's clock parameter is not mistaken for a dependency.
-    { provide: LINK_REGISTRY, useFactory: () => new InProcessLinkRegistry() },
+    { provide: LINK_REGISTRY, useClass: InProcessLinkRegistry },
     { provide: PARKED_FILES, useClass: CacheParkedFileAdapter },
     // The same store: an upload is staged once, wherever it is for.
     { provide: STAGED_FILE_READER, useExisting: PARKED_FILES },

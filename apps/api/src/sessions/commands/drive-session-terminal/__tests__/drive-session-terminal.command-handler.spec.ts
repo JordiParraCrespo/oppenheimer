@@ -77,7 +77,9 @@ describe('DriveSessionTerminalCommandHandler', () => {
   // not found, and nothing is typed.
   it('types into no session the caller cannot see', async () => {
     const { terminals, drive } = harness(null);
-    await expect(drive('00000000-0000-4000-8000-000000000000')).rejects.toThrow();
+    await expect(drive('00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({
+      code: 'SESSIONS_001',
+    });
     expect(terminals.drive).not.toHaveBeenCalled();
   });
 });

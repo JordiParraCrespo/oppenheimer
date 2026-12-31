@@ -1,10 +1,15 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { limitBucketMs, planLimits } from '../domain/plan-limits.policy';
 import type { PlanSample } from '../domain/plan-share.policy';
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-const START = Date.parse('2026-12-01T00:00:00Z');
+const BEGAN = Time.fromDate(new Date('2026-12-01T00:00:00Z'));
+const START = BEGAN.toEpochMilliseconds();
+const HOUR = Duration.hours(1).toMilliseconds();
+
+/** Where the range is `days` and `hours` on from its start, as the readings carry an instant. */
+const at = (days: number, hours = 0): number =>
+  BEGAN.add(Duration.days(days)).add(Duration.hours(hours)).toEpochMilliseconds();
 
 const sample = (
   window: PlanSample['window'],
@@ -21,24 +26,24 @@ const sample = (
 });
 
 /** A week's range, read at `now`, hour by hour. */
-const read = (readings: PlanSample[], now = START + 3 * DAY) =>
-  planLimits(readings, { start: START, end: START + 7 * DAY, now, bucketMs: HOUR });
+const read = (readings: PlanSample[], now = at(3)) =>
+  planLimits(readings, { start: START, end: at(7), now, bucketMs: HOUR });
 
 describe('planLimits, this week’s pace', () => {
   // The weekly window began on Dec 1 and resets on Dec 8; 40% two days in is
   // 20 points a day, full on Dec 6. Regression: a pace from the range's start
   // rather than the window's would date the run-out by the range picked.
   it('dates the day the week runs out at the pace since the window began', () => {
-    const [pace] = read([sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY)]).pace;
+    const [pace] = read([sample('seven_day', at(2), 40, at(7))]).pace;
     expect(pace).toMatchObject({ status: 'runsOut', gap: null, usedPercent: 40 });
     expect(pace?.perDay).toBeCloseTo(20);
-    expect(pace?.runsOutAt).toBe(START + 5 * DAY);
+    expect(pace?.runsOutAt).toBe(at(5));
   });
 
   // 20% in two days is 70% by the reset: it lasts the week, and no date is
   // given, since a date past the reset would read as a warning.
   it('says a week that lasts at this pace does not run out', () => {
-    const [pace] = read([sample('seven_day', START + 2 * DAY, 20, START + 7 * DAY)]).pace;
+    const [pace] = read([sample('seven_day', at(2), 20, at(7))]).pace;
     expect(pace).toMatchObject({ status: 'doesNotRunOut', runsOutAt: null });
     expect(pace?.projectedPercent).toBeCloseTo(70);
   });
@@ -47,10 +52,7 @@ describe('planLimits, this week’s pace', () => {
   // since, that date is behind us and the week was never seen full.
   // Regression: the tab forecast a run-out that had already passed.
   it('reads no pace when the run-out date it would give has already passed', () => {
-    const [pace] = read(
-      [sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY)],
-      START + 6 * DAY,
-    ).pace;
+    const [pace] = read([sample('seven_day', at(2), 40, at(7))], at(6)).pace;
     expect(pace).toMatchObject({ status: 'notMeasured', gap: 'stale', runsOutAt: null });
   });
 
@@ -59,38 +61,35 @@ describe('planLimits, this week’s pace', () => {
   // was dropped as stale, so the pace kept Dec 3's date and read as stale.
   it('paces from the latest reading when the level has not moved', () => {
     const [pace] = read(
-      [
-        sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY),
-        sample('seven_day', START + 6 * DAY, 40, START + 7 * DAY),
-      ],
-      START + 6 * DAY + HOUR,
+      [sample('seven_day', at(2), 40, at(7)), sample('seven_day', at(6), 40, at(7))],
+      at(6, 1),
     ).pace;
-    expect(pace).toMatchObject({ status: 'doesNotRunOut', observedAt: START + 6 * DAY });
+    expect(pace).toMatchObject({ status: 'doesNotRunOut', observedAt: at(6) });
     expect(pace?.perDay).toBeCloseTo(40 / 6);
   });
 
   it('dates a week already full by the reading that first said so', () => {
     const [pace] = read([
-      sample('seven_day', START + 2 * DAY, 90, START + 7 * DAY),
-      sample('seven_day', START + 2 * DAY + 5 * HOUR, 100, START + 7 * DAY),
+      sample('seven_day', at(2), 90, at(7)),
+      sample('seven_day', at(2, 5), 100, at(7)),
     ]).pace;
-    expect(pace).toMatchObject({ status: 'ranOut', runsOutAt: START + 2 * DAY + 5 * HOUR });
+    expect(pace).toMatchObject({ status: 'ranOut', runsOutAt: at(2, 5) });
   });
 
   // Not measured is not zero: an agent that gives no reset time, or a week
   // that reset after its last reading, has no pace to draw. Regression: a
   // window that ended read as 0% used and "does not run out".
   it('reads no pace without a reset time, or once the window has ended unread', () => {
-    expect(read([sample('seven_day', START + DAY, 30, null)]).pace[0]).toMatchObject({
+    expect(read([sample('seven_day', at(1), 30, null)]).pace[0]).toMatchObject({
       status: 'notMeasured',
       gap: 'noReset',
     });
-    const ended = read([sample('seven_day', START + DAY, 30, START + 2 * DAY)], START + 3 * DAY);
+    const ended = read([sample('seven_day', at(1), 30, at(2))], at(3));
     expect(ended.pace[0]).toMatchObject({ status: 'notMeasured', gap: 'windowEnded' });
   });
 
   it('reads no pace for an account that reports only the 5-hour window', () => {
-    expect(read([sample('five_hour', START + HOUR, 30, START + 5 * HOUR)]).pace).toEqual([]);
+    expect(read([sample('five_hour', at(0, 1), 30, at(0, 5))]).pace).toEqual([]);
   });
 });
 
@@ -99,47 +98,44 @@ describe('planLimits, the windows over the range', () => {
   // its reset is marked where it reset, not where the next reading came.
   it('counts the windows that reached 100% and marks each reset', () => {
     const [series] = read([
-      sample('five_hour', START + HOUR, 60, START + 5 * HOUR),
-      sample('five_hour', START + 3 * HOUR, 100, START + 5 * HOUR),
-      sample('five_hour', START + 7 * HOUR, 20, START + 10 * HOUR),
+      sample('five_hour', at(0, 1), 60, at(0, 5)),
+      sample('five_hour', at(0, 3), 100, at(0, 5)),
+      sample('five_hour', at(0, 7), 20, at(0, 10)),
     ]).series;
     expect(series).toMatchObject({ windows: 2, windowsFull: 1 });
-    expect(series?.resets).toEqual([START + 5 * HOUR, START + 10 * HOUR]);
+    expect(series?.resets).toEqual([at(0, 5), at(0, 10)]);
   });
 
   // An idle session can write a lower, stale figure of the same window.
   // Regression: drawing it dropped the curve as if the window had reset.
   it('keeps the curve at the window’s highest through a stale lower reading', () => {
     const [series] = read([
-      sample('five_hour', START + HOUR, 60, START + 5 * HOUR),
-      sample('five_hour', START + 2 * HOUR, 30, START + 5 * HOUR),
+      sample('five_hour', at(0, 1), 60, at(0, 5)),
+      sample('five_hour', at(0, 2), 30, at(0, 5)),
     ]).series;
     expect(series?.values.slice(0, 6)).toEqual([null, 60, 60, 60, 60, 0]);
-    expect(series?.resets).toEqual([START + 5 * HOUR]);
+    expect(series?.resets).toEqual([at(0, 5)]);
   });
 
   // Before the first reading nothing is known, and after now nothing has
   // happened: both are gaps, never 0.
   it('leaves the curve empty before the first reading and after now', () => {
-    const [series] = read(
-      [sample('seven_day', START + 2 * HOUR, 10, START + 7 * DAY)],
-      START + 4 * HOUR,
-    ).series;
+    const [series] = read([sample('seven_day', at(0, 2), 10, at(7))], at(0, 4)).series;
     expect(series?.values.slice(0, 6)).toEqual([null, null, 10, 10, 10, null]);
-    expect(series?.measuredFrom).toBe(START + 2 * HOUR);
+    expect(series?.measuredFrom).toBe(at(0, 2));
   });
 
   // A reading from before the range sets where it begins while its window
   // lasts into the range.
   it('carries a window open at the range’s start in from the reading before it', () => {
-    const [series] = read([sample('seven_day', START - DAY, 25, START + 6 * DAY)]).series;
+    const [series] = read([sample('seven_day', at(-1), 25, at(6))]).series;
     expect(series?.values[0]).toBe(25);
     expect(series).toMatchObject({ windows: 1, measuredFrom: START });
   });
 
   it('draws an hour a point over a week, and coarser over longer ranges', () => {
     expect(limitBucketMs(7)).toBe(HOUR);
-    expect(limitBucketMs(30)).toBe(6 * HOUR);
-    expect(limitBucketMs(90)).toBe(DAY);
+    expect(limitBucketMs(30)).toBe(Duration.hours(6).toMilliseconds());
+    expect(limitBucketMs(90)).toBe(Duration.days(1).toMilliseconds());
   });
 });

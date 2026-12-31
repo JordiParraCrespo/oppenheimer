@@ -22,6 +22,7 @@ type Outcome = 'saved' | 'version-conflict';
 
 function taskDelete(outcome: Outcome, found = true) {
   const task = TaskEntity.createNew({
+    now: new Date(),
     organizationId: 'org-1',
     projectId: 'project-1',
     milestoneId: null,
@@ -44,6 +45,7 @@ function taskDelete(outcome: Outcome, found = true) {
 
 function milestoneDelete(outcome: Outcome, found = true) {
   const milestone = MilestoneEntity.createNew({
+    now: new Date(),
     organizationId: 'org-1',
     projectId: 'project-1',
     name: 'Beta',

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { analyticsDays } from '@oppenheimer/shared';
 import type {
   SessionAnalyticsRange,
@@ -40,6 +41,7 @@ export class SessionTabSourcesResolver {
     private readonly sessions: SessionAnalyticsReader,
     @Inject(TASK_SESSION_READER)
     private readonly tasks: TaskSessionReader,
+    private readonly clock: Clock,
   ) {}
 
   async read(
@@ -58,7 +60,7 @@ export class SessionTabSourcesResolver {
       days,
       timeZone: range.timeZone,
       ...bounds,
-      now: Date.now(),
+      now: this.clock.now().toEpochMilliseconds(),
     });
     // Only the per-session time and cost are read from this: no plan share,
     // so no readings and no tools.

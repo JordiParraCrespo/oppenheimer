@@ -39,6 +39,7 @@ export {
   type LogTextSource,
   loggedError,
   loggedStack,
+  rootCauseOf,
 } from './logged-error';
 export type { Mapper, ResponseMapper } from './mapper.interface';
 export { QueryBase } from './query.base';

@@ -19,6 +19,7 @@ export class SpeechProviderRegistry {
   constructor(private readonly providers: readonly SpeechProvider[]) {
     const ids = providers.map((provider) => provider.id);
     if (new Set(ids).size !== ids.length) {
+      // allow(plain-error): two providers wired to one id stop the start, before any client
       throw new Error(`Two speech providers share an id: ${ids.join(', ')}`);
     }
   }

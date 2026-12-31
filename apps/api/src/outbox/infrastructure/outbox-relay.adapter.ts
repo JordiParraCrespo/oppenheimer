@@ -57,6 +57,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
     if (message.channel === 'queue') {
       const queue = message.topic ? this.queues.get(message.topic) : undefined;
       if (!queue) {
+        // allow(plain-error): the relay catches it and tries the row again; no client waits for a delivery
         throw new Error(`No BullMQ queue registered for outbox topic "${message.topic}"`);
       }
       // The outbox row id doubles as the BullMQ job id: if the process dies

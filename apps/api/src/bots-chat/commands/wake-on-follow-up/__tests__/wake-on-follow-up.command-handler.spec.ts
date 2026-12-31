@@ -9,7 +9,8 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { Duration } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -52,7 +53,7 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
       },
       findQueuedBySourcePrefix: async (_organizationId, _botId, prefix) =>
         queued.filter((turn) => turn.status === 'queued' && turn.sourceKey?.startsWith(prefix)),
-      findRunningIn: async () => null,
+      findRunningIn: async () => None,
       finish: async () => true,
       requestCancel: async () => true,
     }),
@@ -89,7 +90,7 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
       target: 'staging.example.com/health',
       condition: 'answers 200 with status ok',
       notify: props.notify ?? 'outcome',
-      deadlineAt: props.deadlineAt ?? new Date(now.getTime() + 3 * 60 * 60_000),
+      deadlineAt: props.deadlineAt ?? Time.fromDate(now).add(Duration.hours(3)).toDate(),
       credentialScopes: ['bots:write', 'sessions:read'],
       timeZone: 'Europe/Madrid',
       now,
@@ -192,6 +193,20 @@ describe('WakeOnFollowUpCommandHandler', () => {
     expect(queued).toHaveLength(1);
   });
 
+  // What breaks this: a chat cleared with a check queued failing the job,
+  // which the worker then retries for nothing.
+  it('is done for a follow-up that is gone, before its first read or after a lost write', async () => {
+    const { store, queued, run, promise } = setup();
+    const job = await promise();
+    const kept = store.stored(job.followUpId);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(None);
+    await run(job);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(Some(kept)).mockResolvedValueOnce(None);
+    vi.spyOn(store, 'write').mockResolvedValueOnce(false);
+    await run(job);
+    expect(queued).toHaveLength(0);
+  });
+
   // What breaks this: a cancel with a job already queued still telling the
   // person what the next check found.
   it('wakes nothing for a follow-up cancelled with its job queued', async () => {
@@ -234,7 +249,9 @@ describe('WakeOnFollowUpCommandHandler', () => {
     // twice when its expiry job is delivered twice.
     it('expires on its expiry job and queues one turn telling the person', async () => {
       const { store, queued, run, promise } = setup({});
-      const job = await promise({ deadlineAt: new Date(CALL_AT.getTime() + 30_000) });
+      const job = await promise({
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
+      });
       await run(job);
       const expiry = store.jobs.at(-1) as FollowUpJob;
       expect(expiry.kind).toBe('expire');
@@ -255,7 +272,9 @@ describe('WakeOnFollowUpCommandHandler', () => {
     // retried job skipped it, so the person never hears it gave up.
     it('tells the expiry on a retry when queueing it failed the first time', async () => {
       const { store, queued, turns, run, promise } = setup();
-      const job = await promise({ deadlineAt: new Date(CALL_AT.getTime() + 30_000) });
+      const job = await promise({
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
+      });
       await run(job);
       const expiry = store.jobs.at(-1) as FollowUpJob;
       turns.enqueueOnce.mockRejectedValueOnce(new Error('lock timeout'));
@@ -271,7 +290,7 @@ describe('WakeOnFollowUpCommandHandler', () => {
       const { store, queued, run, promise } = setup();
       const job = await promise({
         notify: 'success',
-        deadlineAt: new Date(CALL_AT.getTime() + 30_000),
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
       });
       await run(job);
       await run(store.jobs.at(-1) as FollowUpJob);

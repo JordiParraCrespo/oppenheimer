@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { BotPermission } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
@@ -41,6 +41,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     @Inject(HOST_ACCESS)
     private readonly hosts: HostAccessPort,
     private readonly providers: NewBotProviderResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: CreateBotCommand): Promise<AggregateID> {
@@ -53,9 +54,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
       ? await this.creatorAllowing(scope, command.creatorBotId, command.permission)
       : undefined;
     const groupId = input.groupId ?? null;
-    if (groupId) {
-      requireFound(await this.groups.findOneById(scope, groupId), BotGroupNotFoundError);
-    }
+    if (groupId) requireFound(await this.groups.findOneById(scope, groupId), BotGroupNotFoundError);
     const homeHostId = input.homeHostId ?? null;
     if (homeHostId) await this.hosts.assertUsable(scope, homeHostId);
     const taken = await this.bots.namesIn(scope);
@@ -76,8 +75,9 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
       idempotencyKey: command.idempotencyKey,
       sections: input.sections,
     });
-    const author = userActor(scope.userId);
-    const documents = BotDocumentEntity.firstOf(bot, author, firstDocumentsOf(command));
+    const now = this.clock.now().toDate();
+    const given = firstDocumentsOf(command);
+    const documents = BotDocumentEntity.firstOf(bot, userActor(scope.userId), given, now);
     const outcome = await this.bots.insert(bot, documents, { creator });
     if (outcome === 'group-missing') throw new BotGroupNotFoundError();
     if (outcome === 'creator-changed') throw new BotLooserThanCreatorException();

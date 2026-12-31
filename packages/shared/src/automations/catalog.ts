@@ -632,6 +632,17 @@ export const LISTED_RUN_STATUSES = [
   'cancelled',
 ] as const satisfies readonly AutomationRunStatus[];
 
+/** The statuses of a run that has not ended: its automation shows as running. */
+export const UNFINISHED_RUN_STATUSES = [
+  'queued',
+  'running',
+] as const satisfies readonly AutomationRunStatus[];
+
+/** Whether a run in this status has yet to end. */
+export function isUnfinishedRun(status: AutomationRunStatus): boolean {
+  return (UNFINISHED_RUN_STATUSES as readonly AutomationRunStatus[]).includes(status);
+}
+
 /** The windows the runs list and the history chart offer, in the frames' words. */
 export const RUN_WINDOWS = ['24h', '7d', '30d'] as const;
 export type RunWindow = (typeof RUN_WINDOWS)[number];

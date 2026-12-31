@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -60,6 +60,12 @@ export class FindRunHistoryHttpController {
     description: 'The viewer’s IANA zone, whose midnights split the days. Default `UTC`',
   })
   @ApiResponse({ status: 200, type: RunHistoryResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'A filter is not one it takes, `days` is out of bounds, or `from` and `to` are not a range it takes',
+    code: 'VALIDATION_FAILED',
+  })
   async history(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindRunHistoryRequest,

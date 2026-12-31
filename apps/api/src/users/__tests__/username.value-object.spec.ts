@@ -6,7 +6,15 @@ describe('Username', () => {
     expect(Username.from('  Jordi-Parra ').value).toBe('jordi-parra');
   });
 
-  it.each(['-adri', 'adri-', 'ad--ri', 'adri_parra', '', 'a'.repeat(40)])('refuses %j', (raw) => {
-    expect(() => Username.from(raw)).toThrow();
+  it.each(['-adri', 'adri-', 'ad--ri', 'adri_parra', 'a'.repeat(40)])('refuses %j', (raw) => {
+    expect(() => Username.from(raw)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+  });
+
+  it('refuses an empty one', () => {
+    expect(() => Username.from('')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
   });
 });

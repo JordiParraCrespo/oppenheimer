@@ -17,6 +17,7 @@ import type {
   SessionWatchedPull,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
   type SessionUnattended,
   sessionQuietPeriod,
@@ -35,7 +36,6 @@ import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested
 import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
 import {
-  type AgentObservedState,
   foldSessionEvent,
   INITIAL_SESSION_FOLD,
   launchPermissionFor,
@@ -55,7 +55,9 @@ import {
   type SessionTurnFold,
   sameTurn,
 } from './transcript/session-turn.policy';
-import type { WorkSessionEventEntity } from './work-session-event.entity';
+
+/** A log entry the database took. `recordedAt` is its time for the write, the row's `updatedAt` too. */
+export type RecordedLogEntry = SessionLogEntry & { recordedAt?: Date };
 
 export interface WorkSessionProps extends SessionFold {
   organizationId: string;
@@ -461,7 +463,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /** What the agent was last observed doing, and since when that was confirmed; null until reported. */
-  get lastObservedState(): AgentObservedState | null {
+  get lastObservedState(): ObservedAgentState | null {
     return this.props.lastObservedState;
   }
 
@@ -611,12 +613,12 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.checkouts.map((checkout) => checkout.directoryName);
   }
 
-  group(now: Date = new Date()): SessionGroup {
+  group(now: Date): SessionGroup {
     return sessionGroup(this.fold, now);
   }
 
   /** Whether this live session has sat quiet for `afterMinutes` and should appear in the Inbox. */
-  unattended(afterMinutes: number, now: Date = new Date()): SessionUnattended | null {
+  unattended(afterMinutes: number, now: Date): SessionUnattended | null {
     return sessionUnattended(this.id, this.fold, afterMinutes, now);
   }
 
@@ -694,7 +696,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
    * Apply one log entry: delegates to {@link recordEvents} so single-entry and
    * batch appends share the exact same domain event emission rules.
    */
-  recordEvent(entry: SessionLogEntry): void {
+  recordEvent(entry: RecordedLogEntry): void {
     this.recordEvents([entry]);
   }
 
@@ -703,7 +705,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
    * unattended check per batch when the final folded state enters or advances
    * a live quiet period; the handler times it from the deployment's setting.
    */
-  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
+  recordEvents(entries: readonly RecordedLogEntry[]): void {
     if (entries.length === 0) return;
     const beforeQuiet = sessionQuietPeriod(this.fold);
     for (const entry of entries) {
@@ -713,6 +715,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         payload: entry.payload,
         occurredAt: entry.occurredAt,
       });
+      if (entry.recordedAt) this.setUpdatedAt(entry.recordedAt);
     }
     const afterQuiet = sessionQuietPeriod(this.fold);
     if (
@@ -743,7 +746,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     }
     const folded = this.fold;
     this.foldTurn(entry);
-    this.setUpdatedAt(new Date());
     this.validate();
 
     // One per write, however many entries it lands: the row is re-read once.
@@ -834,7 +836,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     }
     if (this.props.checkouts.some((existing) => existing.id === checkout.id)) return;
     this.props.checkouts.push(checkout);
-    this.setUpdatedAt(new Date());
   }
 
   /** The key the API uses for its own log entries: the command that caused them. */

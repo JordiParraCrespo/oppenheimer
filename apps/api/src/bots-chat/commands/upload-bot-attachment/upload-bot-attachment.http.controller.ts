@@ -79,6 +79,11 @@ export class UploadBotAttachmentHttpController {
     code: 'BOTS_028',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The image was removed before it could be read back',
+    code: 'BOTS_026',
+  })
   async upload(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

@@ -49,7 +49,8 @@ export class BotTurnOpeningResolver {
   ) {}
 
   async resolve(turn: BotTurnEntity): Promise<BotTurnOpening> {
-    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
+    const found = await this.messages.findOpening(turn.organizationId, turn.id);
+    const opening = found.isSome() ? found.unwrap() : null;
     await this.media.read(turn, opening);
     const command = opening?.role === 'user' ? parseBotSlashCommand(opening.content) : null;
     if (!opening?.attachments.length) {

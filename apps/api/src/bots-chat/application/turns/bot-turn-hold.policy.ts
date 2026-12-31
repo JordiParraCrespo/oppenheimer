@@ -31,11 +31,12 @@ export class BotTurnHoldPolicy {
 
   async held(turn: HoldCandidate, now: Date): Promise<boolean> {
     if (!holdableOrigin(turn.origin)) return false;
-    const last = await this.turns.findLastOnProvider(
+    const found = await this.turns.findLastOnProvider(
       turn.organizationId,
       turn.botId,
       turn.provider,
     );
+    const last = found.isSome() ? found.unwrap() : null;
     const keyLeft = await this.credentials.keyLeftAfter(
       turn.organizationId,
       turn.provider,

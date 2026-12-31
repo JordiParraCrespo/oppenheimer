@@ -8,7 +8,7 @@ import type { RepositoryAccessPort } from '../../github/application/repositories
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
-import type { GmailConnectionEntity } from '../../mail/domain/gmail-connection.entity';
+import type { GmailConnectionView } from '../../mail/queries/find-gmail-connection/find-gmail-connection.query';
 import { FindGmailConnectionsQuery } from '../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
@@ -120,10 +120,12 @@ export class AutomationPlanFactory {
       input.source === 'gmail' ? [input.connectionId] : [],
     );
     if (watched.length === 0) return;
-    const own = await this.queryBus.execute<FindGmailConnectionsQuery, GmailConnectionEntity[]>(
+    const own = await this.queryBus.execute<FindGmailConnectionsQuery, GmailConnectionView[]>(
       new FindGmailConnectionsQuery({ scope }),
     );
-    const active = new Set(own.filter(({ isActive }) => isActive).map(({ id }) => id));
+    const active = new Set(
+      own.filter(({ connection }) => connection.isActive).map(({ connection }) => connection.id),
+    );
     // Matched as `triggerFromInput` stores it, whatever case it was typed in.
     const missing = watched.find((id) => !active.has(id.toLowerCase()));
     if (missing) {

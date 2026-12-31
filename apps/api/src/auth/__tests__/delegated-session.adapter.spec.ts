@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { DelegatedSessionAdapter } from '../infrastructure/delegated-session.adapter';
@@ -30,8 +31,9 @@ vi.mock('../infrastructure/better-auth.config', () => ({
   },
 }));
 
-const DAY_SECONDS = 24 * 60 * 60;
-const WEEK_SECONDS = 7 * DAY_SECONDS;
+const START = Time.fromDate(new Date('2027-01-01T12:00:00.000Z'));
+/** Moved by the tests: what the fake adapter dates its rows by, and the service reads. */
+let clock = new FakeClock(START);
 
 /**
  * Reproduces Better Auth 1.6.25's `internalAdapter.createSession` precedence
@@ -55,10 +57,13 @@ function fakeAdapter() {
       const row = {
         userAgent: '',
         ...rest,
-        expiresAt: new Date(Date.now() + (dontRememberMe ? DAY_SECONDS : WEEK_SECONDS) * 1000),
+        expiresAt: clock
+          .now()
+          .add(Duration.days(dontRememberMe ? 1 : 7))
+          .toDate(),
         userId,
         token: `session-token-${++minted}`,
-        createdAt: new Date(),
+        createdAt: clock.now().toDate(),
         delegated: false,
         ...(overrideAll ? rest : {}),
       } as SessionRow;
@@ -71,7 +76,8 @@ function fakeAdapter() {
     async (userId: string, options?: { onlyActiveSessions?: boolean }) =>
       rows.filter(
         (row) =>
-          row.userId === userId && (!options?.onlyActiveSessions || row.expiresAt > new Date()),
+          row.userId === userId &&
+          (!options?.onlyActiveSessions || row.expiresAt > clock.now().toDate()),
       ),
   );
 
@@ -86,13 +92,8 @@ const OPTIONS = {
   label: 'oppenheimer-api-token/abc',
 };
 
-/**
- * Backdates a row, standing in for the nine minutes that pass between a session
- * being minted and its cache entry expiring. Nothing else in these tests waits.
- */
-function ageRow(token: string | null, minutes: number): void {
-  rowFor(token).createdAt = new Date(Date.now() - minutes * 60_000);
-}
+/** The nine minutes between a session being minted and its cache entry expiring. */
+const CACHED_FOR = Duration.minutes(9);
 
 /** The row the adapter persisted for a token, as it would be read back. */
 function rowFor(token: string | null): SessionRow {
@@ -108,9 +109,10 @@ describe('DelegatedSessionAdapter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rows = [];
+    clock = new FakeClock(START);
     fakeAdapter();
     cache = memoryCacheFake();
-    service = new DelegatedSessionAdapter(cache);
+    service = new DelegatedSessionAdapter(cache, clock);
   });
 
   it('mints once and serves the rest from cache', async () => {
@@ -153,9 +155,7 @@ describe('DelegatedSessionAdapter', () => {
     // spread, then overwritten, and the row lives a day instead of ten minutes.
     const token = await service.resolveSessionToken(OPTIONS);
 
-    const lifetimeMinutes = (rowFor(token).expiresAt.getTime() - Date.now()) / 60_000;
-    expect(lifetimeMinutes).toBeGreaterThan(9);
-    expect(lifetimeMinutes).toBeLessThanOrEqual(10);
+    expect(rowFor(token).expiresAt).toEqual(START.add(Duration.minutes(10)).toDate());
   });
 
   it('marks the row delegated and names the credential it belongs to', async () => {
@@ -174,8 +174,8 @@ describe('DelegatedSessionAdapter', () => {
   it('replaces the row a remint supersedes rather than stacking rows', async () => {
     // What made one account show 23 devices: a credential in steady use
     // re-mints every nine minutes, and every previous row stayed live.
-    const first = await service.resolveSessionToken(OPTIONS);
-    ageRow(first, 9); // the nine minutes until its cache entry expires
+    await service.resolveSessionToken(OPTIONS);
+    clock.advance(CACHED_FOR); // the nine minutes until its cache entry expires
     await service.invalidate('cred-1', 'user-1');
     const second = await service.resolveSessionToken(OPTIONS);
 
@@ -184,10 +184,10 @@ describe('DelegatedSessionAdapter', () => {
   });
 
   it('retires only the credential’s own rows', async () => {
-    const first = await service.resolveSessionToken(OPTIONS);
+    await service.resolveSessionToken(OPTIONS);
     await service.resolveSessionToken({ ...OPTIONS, credentialId: 'cred-2' });
 
-    ageRow(first, 9);
+    clock.advance(CACHED_FOR);
     await service.invalidate('cred-1', 'user-1');
     await service.resolveSessionToken(OPTIONS);
 
@@ -201,14 +201,14 @@ describe('DelegatedSessionAdapter', () => {
       token: 'browser-session',
       userId: 'user-1',
       userAgent: 'Mozilla/5.0',
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + WEEK_SECONDS * 1000),
+      createdAt: START.toDate(),
+      expiresAt: START.add(Duration.days(7)).toDate(),
       delegated: false,
       delegatedCredentialId: null,
     });
 
-    const first = await service.resolveSessionToken(OPTIONS);
-    ageRow(first, 9);
+    await service.resolveSessionToken(OPTIONS);
+    clock.advance(CACHED_FOR);
     await service.invalidate('cred-1', 'user-1');
     await service.resolveSessionToken(OPTIONS);
 

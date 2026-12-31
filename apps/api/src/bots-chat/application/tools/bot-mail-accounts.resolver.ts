@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
+import type { GmailConnectionView } from '../../../mail/queries/find-gmail-connection/find-gmail-connection.query';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { describeAccount, NO_GMAIL } from '../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
@@ -19,9 +20,10 @@ export class BotMailAccountsResolver implements BotMailAccountsPort {
   constructor(private readonly queryBus: QueryBus) {}
 
   async all(owner: AccessScope): Promise<GmailConnectionEntity[]> {
-    return this.queryBus.execute<FindGmailConnectionsQuery, GmailConnectionEntity[]>(
+    const held = await this.queryBus.execute<FindGmailConnectionsQuery, GmailConnectionView[]>(
       new FindGmailConnectionsQuery({ scope: owner }),
     );
+    return held.map(({ connection }) => connection);
   }
 
   async choose(owner: AccessScope, wanted: string | undefined): Promise<GmailConnectionEntity[]> {

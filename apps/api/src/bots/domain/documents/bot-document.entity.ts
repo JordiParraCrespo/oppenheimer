@@ -63,13 +63,16 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
   }
 
   /** A new bot's document at revision 1, which the history reads as "Created". */
-  static initial(props: {
-    organizationId: string;
-    botId: string;
-    name: BotDocumentName;
-    content: string;
-    actor: BotActor;
-  }): BotDocumentEntity {
+  static initial(
+    props: {
+      organizationId: string;
+      botId: string;
+      name: BotDocumentName;
+      content: string;
+      actor: BotActor;
+    },
+    now: Date,
+  ): BotDocumentEntity {
     const { author, authorUserId } = authorOf(props.actor);
     const document = new BotDocumentEntity({
       id: `${props.botId}:${props.name}`,
@@ -84,7 +87,7 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
       },
     });
     document.validate();
-    document.pending = document.revisionRecord('', null);
+    document.pending = document.revisionRecord('', null, now);
     return document;
   }
 
@@ -96,19 +99,23 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
     bot: { organizationId: string; id: string; name: string },
     actor: BotActor,
     given: { soul?: string; instructions?: string },
+    now: Date,
   ): BotDocumentEntity[] {
     const contents = {
       soul: given.soul ?? botSoulFor(bot.name),
       instructions: given.instructions ?? '',
     };
     return BOT_DOCUMENT_NAMES.map((name) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name,
-        content: contents[name],
-        actor,
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId: bot.organizationId,
+          botId: bot.id,
+          name,
+          content: contents[name],
+          actor,
+        },
+        now,
+      ),
     );
   }
 
@@ -142,20 +149,28 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
     return this.pending;
   }
 
-  write(change: BotDocumentWrite): BotDocumentWriteOutcome {
+  write(change: BotDocumentWrite, now: Date): BotDocumentWriteOutcome {
     if (change.baseRevision !== this.props.revision) return 'stale';
     if (change.content === this.props.content) return 'unchanged';
-    this.apply(change.content, change.actor, change.note?.trim() ?? '', null);
+    this.apply(
+      {
+        content: change.content,
+        actor: change.actor,
+        note: change.note?.trim() ?? '',
+        revertedFrom: null,
+      },
+      now,
+    );
     return 'written';
   }
 
   /** Make `target`'s content current again, as a new revision. */
-  revertTo(target: BotDocumentRevision, actor: BotActor): 'written' | 'unchanged' {
+  revertTo(target: BotDocumentRevision, actor: BotActor, now: Date): 'written' | 'unchanged' {
     if (target.botId !== this.props.botId || target.name !== this.props.name) {
       throw new ArgumentInvalidException('A revert restores a revision of the same document');
     }
     if (target.content === this.props.content) return 'unchanged';
-    this.apply(target.content, actor, '', target.revision);
+    this.apply({ content: target.content, actor, note: '', revertedFrom: target.revision }, now);
     return 'written';
   }
 
@@ -165,18 +180,25 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
     this.pending = null;
   }
 
-  private apply(content: string, actor: BotActor, note: string, revertedFrom: number | null): void {
-    const { author, authorUserId } = authorOf(actor);
-    this.props.content = content;
+  private apply(
+    next: { content: string; actor: BotActor; note: string; revertedFrom: number | null },
+    now: Date,
+  ): void {
+    const { author, authorUserId } = authorOf(next.actor);
+    this.props.content = next.content;
     this.props.revision += 1;
     this.props.updatedBy = author;
     this.props.updatedByUserId = authorUserId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
-    this.pending = this.revisionRecord(note, revertedFrom);
+    this.pending = this.revisionRecord(next.note, next.revertedFrom, now);
   }
 
-  private revisionRecord(note: string, revertedFrom: number | null): BotDocumentRevision {
+  private revisionRecord(
+    note: string,
+    revertedFrom: number | null,
+    now: Date,
+  ): BotDocumentRevision {
     if (note.length > BOT_REVISION_NOTE_MAX) {
       throw new ArgumentInvalidException(
         `A revision note is at most ${BOT_REVISION_NOTE_MAX} characters`,
@@ -193,7 +215,7 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
       authorUserId: this.props.updatedByUserId,
       note,
       revertedFrom,
-      createdAt: new Date(),
+      createdAt: now,
     };
   }
 

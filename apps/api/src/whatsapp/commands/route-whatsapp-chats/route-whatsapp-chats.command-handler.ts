@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatRoutesResolver } from '../../application/whatsapp-chat-routes.resolver';
@@ -38,6 +38,7 @@ export class RouteWhatsappChatsCommandHandler
     @Inject(WHATSAPP_CHAT_GRANT_REPOSITORY)
     private readonly grants: WhatsappChatGrantRepositoryPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RouteWhatsappChatsCommand): Promise<void> {
@@ -46,7 +47,14 @@ export class RouteWhatsappChatsCommandHandler
     if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (route === 'bot' && botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const of = { organizationId: account.organizationId, accountId: account.id };
-    const changes = whatsappRouteChanges(account, rows, command.chatIds, route, botId);
+    const changes = whatsappRouteChanges(
+      account,
+      rows,
+      command.chatIds,
+      route,
+      botId,
+      this.clock.now().toDate(),
+    );
     if ('kind' in changes) throw refusalOf(changes);
     const outcome = await this.grants.route(of, changes, WHATSAPP_CHAT_GRANTS_MAX);
     if (outcome === 'limit_reached') throw new WhatsappGrantLimitReachedError();

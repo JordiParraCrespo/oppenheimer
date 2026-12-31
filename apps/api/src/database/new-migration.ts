@@ -27,6 +27,7 @@ if (!dir) {
   process.exit(1);
 }
 const existing = migrationFiles(SOURCE_ROOT).map((path) => basename(path));
+// allow(clock-not-injected): a script run by hand, which names the file by the time it is run
 const file = newMigrationFile(name, Date.now(), existing);
 
 if ('error' in file) {

@@ -37,7 +37,7 @@ export class SeeWhatsappImageCommandHandler
     if (found.isNone()) return { seen: false, reason: 'the WhatsApp number was removed' };
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const message = await this.messages.findById(ref, command.messageRowId);
+    const message = (await this.messages.findById(ref, command.messageRowId)).into();
     if (message?.media !== 'image') return { seen: false, reason: 'it is no longer kept' };
     const image = await this.device.image(account.hostId, message.chatId, message.externalId);
     if (image.kind !== 'fetched')

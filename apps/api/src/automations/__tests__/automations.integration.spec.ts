@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
-import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -47,9 +46,6 @@ import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
 import { storedEvent as anExternalEvent } from './automation-rows.spec-support';
-
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 /**
  * The unit tests prove each handler decides from what it is handed. This
@@ -314,7 +310,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     outcome: 'pending' | 'skipped' | 'expired' | 'dispatched',
     session: { state?: string; turn?: string; costUsd?: string } = {},
   ): Promise<void> {
-    const createdAt = new Date(Date.now() - daysAgo * DAY);
+    const createdAt = Time.now().subtract(Duration.days(daysAgo)).toDate();
     let sessionId: string | null = null;
     if (outcome === 'dispatched') {
       sessionId = randomUUID();
@@ -360,12 +356,13 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     );
   }
 
-  /** One run of every status, `daysAgo`: queued ×2 (pending, a queued turn), then one each. */
+  /** Runs of every status, `daysAgo`: two queued, three running (one waits on a person), then one each. */
   async function everyStatus(automation: AutomationEntity, daysAgo: number): Promise<void> {
     await run(automation, daysAgo, 'pending');
     await run(automation, daysAgo, 'dispatched', { turn: 'queued' });
     await run(automation, daysAgo, 'dispatched', { state: 'open' });
     await run(automation, daysAgo, 'dispatched', { turn: 'in_progress' });
+    await run(automation, daysAgo, 'dispatched', { turn: 'requires_action' });
     await run(automation, daysAgo, 'dispatched', { state: 'resolved' });
     await run(automation, daysAgo, 'dispatched', { turn: 'failed' });
     await run(automation, daysAgo, 'dispatched', { turn: 'cancelled' });
@@ -412,6 +409,36 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await makeDue();
       expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(2);
       expect(await outcomes()).toEqual({ 'pending:': 2, 'skipped:automation_rate_limited': 1 });
+    });
+  });
+
+  // What breaks this: a cap that forgets a firing once it is dispatched, or that
+  // spends the hour on the ones that never started.
+  describe('what an hour’s cap counts', () => {
+    const usedTwice = async (maxRunsPerHour?: number): Promise<void> => {
+      const automation = await createAutomation([prOpened()], { maxRunsPerHour });
+      await run(automation, 0, 'dispatched');
+      await run(automation, 0, 'dispatched');
+      await run(automation, 0, 'skipped');
+      await run(automation, 0, 'expired');
+    };
+
+    it('is the dispatched runs, and not the skipped or expired, for a tick', async () => {
+      await settings.upsert(organizationId, { maxRunsPerWorkspaceHour: 3 });
+      await usedTwice();
+      for (let i = 0; i < 2; i += 1) await createAutomation([hourly(0)]);
+      await makeDue();
+      expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(1);
+    });
+
+    it('is the same for an event, under the automation’s own cap', async () => {
+      await usedTwice(3);
+      expect(await fireEvent('pr-1')).toBe(1);
+      expect(await fireEvent('pr-2')).toBe(0);
+      expect(await outcomes()).toMatchObject({
+        'pending:': 1,
+        'skipped:automation_rate_limited': 1,
+      });
     });
   });
 
@@ -539,7 +566,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
 
       pausing.pause('host_unpaired', new Date());
       // Regression: the lost pause resolved, so the event that owed it was never delivered again.
-      await expect(automations.saveForSystem(pausing)).rejects.toThrow(VersionConflictException);
+      await expect(automations.saveForSystem(pausing)).rejects.toMatchObject({
+        code: 'GENERIC.VERSION_CONFLICT',
+      });
       expect(await read()).toMatchObject({ name: 'Renamed', isPaused: false });
 
       const again = await read();
@@ -565,7 +594,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     const claim = async (
       automation: AutomationEntity,
       runId: string,
-      liveSince = DAY,
+      liveFor = Duration.days(1),
       host: string | null = hostId,
     ) => {
       const now = new Date();
@@ -575,8 +604,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         revisionId: automation.revision.id,
         hostId: host,
         liveRunsPerHost: 2,
-        liveSince: new Date(now.getTime() - liveSince),
-        claimFloor: new Date(now.getTime() - HOUR),
+        liveSince: Time.fromDate(now).subtract(liveFor).toDate(),
+        claimFloor: Time.fromDate(now).subtract(Duration.hours(1)).toDate(),
         now,
       });
     };
@@ -597,6 +626,25 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(refused.automation, refused.runId)).toBe(false);
     });
 
+    // What breaks this: a run whose agent waits on a person read as over, so its
+    // host is given one more than it has places for.
+    it('keeps the place of a run whose agent waits on a person, and frees it once the turn ends', async () => {
+      for (let n = 0; n < 2; n += 1) {
+        await run(await createAutomation([hourly(0)]), 0, 'dispatched', {
+          turn: 'requires_action',
+        });
+      }
+      const automation = await createAutomation([hourly(0)]);
+      const runId = await pendingRun(automation);
+      expect(await claim(automation, runId)).toBe(false);
+
+      await dataSource.query(
+        `UPDATE "session_turn" SET "state" = 'completed' WHERE "organizationId" = $1`,
+        [organizationId],
+      );
+      expect(await claim(automation, runId)).toBe(true);
+    });
+
     /**
      * Two runs of one automation claimed at once: each run's row is held until
      * Postgres has both claims waiting, so whatever each one counted, it counted
@@ -612,7 +660,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = ANY($1) FOR UPDATE`, [
           claims.map(({ runId }) => runId),
         ]);
-        answers = claims.map(({ automation, runId, host }) => claim(automation, runId, DAY, host));
+        answers = claims.map(({ automation, runId, host }) =>
+          claim(automation, runId, Duration.days(1), host),
+        );
         await expect
           .poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 })
           .toBe(claims.length);
@@ -692,7 +742,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         waiting.push(claim(held, heldRun));
         await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(1);
 
-        expect(await claim(other, otherRun, DAY, randomUUID())).toBe(true);
+        expect(await claim(other, otherRun, Duration.days(1), randomUUID())).toBe(true);
         // On the host of the one held, it waits its turn, and finds both places taken.
         const next = await createAutomation([hourly(0)]);
         waiting.push(claim(next, await pendingRun(next)));
@@ -721,7 +771,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
 
       let claimed = true;
       const statements = await sentStatements(async () => {
-        claimed = await claim(automation, runId, 60_000);
+        claimed = await claim(automation, runId, Duration.minutes(1));
       });
       expect(claimed).toBe(false);
 
@@ -769,7 +819,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       for (const costUsd of costs) {
         await run(automation, 1, 'dispatched', { turn: 'completed', costUsd });
       }
-      const since = new Date(Date.now() - 2 * DAY);
+      const since = Time.now().subtract(Duration.days(2)).toDate();
       const { items } = await runs.page(scope(), { since }, 1, 10);
       const sent = items.map((item) =>
         JSON.stringify(new AutomationRunResponseMapper().toResponse(item).turn),
@@ -794,27 +844,27 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await everyStatus(first, 35); // outside the window
       await everyStatus(second, 2);
       await everyStatus(foreign, 1); // another workspace
-      const since = new Date(Date.now() - 30 * DAY);
-      // Each `everyStatus` in the window lists seven: queued 2, running 2,
+      const since = Time.now().subtract(Duration.days(30)).toDate();
+      // Each `everyStatus` in the window lists eight: queued 2, running 3,
       // completed 1, failed 1, cancelled 1; skipped and expired only when asked.
       const listed = await runs.page(scope(), { since }, 1, 10);
-      expect(listed.total).toBe(3 * 7);
+      expect(listed.total).toBe(3 * 8);
       expect(listed.items).toHaveLength(10);
-      expect(listed.counts).toEqual({ all: 21, completed: 3, failed: 3, running: 12 });
+      expect(listed.counts).toEqual({ all: 24, completed: 3, failed: 3, running: 15 });
       const last = await runs.page(scope(), { since }, 3, 10);
-      expect(last.items).toHaveLength(1);
+      expect(last.items).toHaveLength(4);
 
       const skipped = await runs.page(scope(), { since, statuses: ['skipped'] }, 1, 10);
       expect(skipped.total).toBe(3);
       expect(skipped.items.every((item) => item.status === 'skipped')).toBe(true);
-      expect(skipped.counts.all).toBe(21);
+      expect(skipped.counts.all).toBe(24);
 
       const byAutomation = await runs.page(scope(), { since, automationId: first.id }, 1, 10);
-      expect(byAutomation.total).toBe(14);
-      expect(byAutomation.counts).toEqual({ all: 14, completed: 2, failed: 2, running: 8 });
+      expect(byAutomation.total).toBe(16);
+      expect(byAutomation.counts).toEqual({ all: 16, completed: 2, failed: 2, running: 10 });
 
       const byProject = await runs.page(scope(), { since, projectId: secondProjectId }, 1, 10);
-      expect(byProject.total).toBe(7);
+      expect(byProject.total).toBe(8);
       expect(byProject.items.every((item) => item.automationId === second.id)).toBe(true);
     });
 
@@ -827,12 +877,15 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await everyStatus(first, 20);
       const listed = await runs.page(
         scope(),
-        { since: new Date(Date.now() - 15 * DAY), until: new Date(Date.now() - 5 * DAY) },
+        {
+          since: Time.now().subtract(Duration.days(15)).toDate(),
+          until: Time.now().subtract(Duration.days(5)).toDate(),
+        },
         1,
         10,
       );
-      expect(listed.total).toBe(7);
-      expect(listed.counts.all).toBe(7);
+      expect(listed.total).toBe(8);
+      expect(listed.counts.all).toBe(8);
     });
 
     // Analytics' Automations chart. What breaks it: a run counted on UTC's day
@@ -862,7 +915,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         Object.fromEntries(tokyo.map((row) => [`${row.status}:${row.skipReason ?? ''}`, row.runs])),
       ).toEqual({
         'queued:': 2,
-        'running:': 2,
+        'running:': 3,
         'completed:': 1,
         'failed:': 1,
         'cancelled:': 1,
@@ -881,7 +934,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       });
       await run(mine, 1, 'pending');
       await run(foreign, 1, 'pending');
-      const since = new Date(Date.now() - DAY - HOUR);
+      const since = Time.now()
+        .subtract(Duration.days(1).plus(Duration.hours(1)))
+        .toDate();
       const everyone = await runs.page(
         scope({ bypass: true, organizationId: null }),
         { since, statuses: ['queued'] },
@@ -1002,15 +1057,15 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         [organizationId, projectId, userId, hostId, automation.id, zombies, automation.revision.id],
       );
       await run(automation, 2 / 24, 'dispatched', { state: 'open' });
-      const now = Date.now();
+      const now = Time.now();
       const live = await runs.findLiveDispatchedBefore(
-        new Date(now - 60_000),
-        new Date(now - 7 * HOUR),
+        now.subtract(Duration.minutes(1)).toDate(),
+        now.subtract(Duration.hours(7)).toDate(),
         200,
       );
       const mine = live.filter((candidate) => candidate.automationId === automation.id);
       expect(mine).toHaveLength(1);
-      expect(now - mine[0].dispatchedAt.getTime()).toBeLessThan(3 * HOUR);
+      expect(now.since(Time.fromDate(mine[0].dispatchedAt)).toHours()).toBeLessThan(3);
     });
   });
 
@@ -1488,6 +1543,10 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         status: 'running',
         projectId: null,
       });
+      // Its routine reads as running for as long as one of its runs has not ended.
+      const since = Time.now().subtract(Duration.days(1)).toDate();
+      const digest = (await runs.digests(scope(), [routine.id], since)).get(routine.id);
+      expect(digest).toMatchObject({ running: true, runCount: 1 });
       // The run page reads it too: no project, agent or host, which are its bot's.
       await expect(
         new FindAutomationRunQueryHandler(runs).execute(
@@ -1529,9 +1588,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(stored.botTurnId).toBeNull();
 
       expect((await runs.findOne(scope(), run.id)).unwrap()).toMatchObject({ status: 'failed' });
-      const digest = (await runs.digests(scope(), [routine.id], new Date(Date.now() - DAY))).get(
-        routine.id,
-      );
+      const digest = (
+        await runs.digests(scope(), [routine.id], Time.now().subtract(Duration.days(1)).toDate())
+      ).get(routine.id);
       expect(digest).toMatchObject({ running: false, runCount: 1 });
       expect(digest?.lastRuns.map((last) => last.status)).toEqual(['failed']);
     });
@@ -1561,7 +1620,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         } | null,
       ) => {
         minute += 1;
-        const at = new Date(Date.now() - (60 - minute) * 60_000);
+        const at = Time.now()
+          .subtract(Duration.minutes(60 - minute))
+          .toDate();
         const run = await fireByHand(routine, at);
         if (!turn) {
           run.skip('workspace_rate_limited', at);
@@ -1611,7 +1672,14 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const skipped = await runOf(null);
 
       const read = async (statuses?: readonly AutomationRunStatus[]) =>
-        (await runs.digests(scope(), [routine.id], new Date(Date.now() - DAY), statuses))
+        (
+          await runs.digests(
+            scope(),
+            [routine.id],
+            Time.now().subtract(Duration.days(1)).toDate(),
+            statuses,
+          )
+        )
           .get(routine.id)
           ?.lastRuns.map((run) => ({
             id: run.id,
@@ -1679,8 +1747,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId: automation.revision.id,
           hostId: host,
           liveRunsPerHost: 1,
-          liveSince: new Date(now.getTime() - DAY),
-          claimFloor: new Date(now.getTime() - DAY),
+          liveSince: Time.fromDate(now).subtract(Duration.days(1)).toDate(),
+          claimFloor: Time.fromDate(now).subtract(Duration.days(1)).toDate(),
           now,
         });
       };
@@ -1705,8 +1773,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId,
           hostId,
           liveRunsPerHost: 2,
-          liveSince: new Date(now.getTime() - DAY),
-          claimFloor: new Date(at.getTime() - HOUR),
+          liveSince: Time.fromDate(now).subtract(Duration.days(1)).toDate(),
+          claimFloor: Time.fromDate(at).subtract(Duration.hours(1)).toDate(),
           now: at,
         });
       expect(await claim(automation.revision.id)).toBe(true);
@@ -1723,7 +1791,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       );
       expect(await automations.save(moved, moved.version)).toBe('saved');
       expect(await claim(moved.revision.id)).toBe(false);
-      expect(await claim(moved.revision.id, new Date(now.getTime() + 2 * HOUR))).toBe(true);
+      expect(
+        await claim(moved.revision.id, Time.fromDate(now).add(Duration.hours(2)).toDate()),
+      ).toBe(true);
     });
 
     // What breaks this: a claim that replaces the revision another job is already launching.
@@ -1916,8 +1986,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId: edited.revision.id,
           hostId: edited.revision.kind === 'session' ? edited.revision.hostId : null,
           liveRunsPerHost: 2,
-          liveSince: new Date(now.getTime() - DAY),
-          claimFloor: new Date(now.getTime() - HOUR),
+          liveSince: Time.fromDate(now).subtract(Duration.days(1)).toDate(),
+          claimFloor: Time.fromDate(now).subtract(Duration.hours(1)).toDate(),
           now,
         });
         expect(late).toBe(false);

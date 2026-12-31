@@ -31,8 +31,9 @@ rules.
   `VersionConflictException`), `TypeOrmRepositoryBase.saveVersioned` (the
   same inside `writeWithEvents`), and `retryOnVersionConflict` for the
   handler that decides again on a fresh read.
-- **Closed sets in a CHECK**: `sqlList(values)`, the inside of `IN (…)`, so an
-  entity's CHECK is built from the set's own constant.
+- **Closed sets in SQL**: `sqlList(values)`, the inside of `IN (…)`, so an
+  entity's CHECK, or the states a query reads, come from the set's own constant.
+  It escapes nothing: only for our own constants, never for a value from outside.
 - **Constraint violations**: `uniqueViolationOf(error)` and
   `foreignKeyViolationOf(error)`, the name of the constraint a refused write
   broke, or `null` when it failed for another reason. A repository compares it
@@ -85,7 +86,7 @@ with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
-| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `describeError` | Node built-ins only |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `rootCauseOf`, `describeError` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
 | `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `sqlList`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |

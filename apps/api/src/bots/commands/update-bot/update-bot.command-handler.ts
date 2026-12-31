@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
@@ -32,6 +32,7 @@ export class UpdateBotCommandHandler implements ICommandHandler<UpdateBotCommand
     private readonly groups: BotGroupRepositoryPort,
     @Inject(HOST_ACCESS)
     private readonly hosts: HostAccessPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, botId, input }: UpdateBotCommand): Promise<AggregateID> {
@@ -43,21 +44,24 @@ export class UpdateBotCommandHandler implements ICommandHandler<UpdateBotCommand
       await this.hosts.assertUsable(scope, input.homeHostId);
     }
     try {
-      bot.edit({
-        name: input.name,
-        description: input.description,
-        avatarColor: input.avatarColor,
-        avatarFace: input.avatarFace,
-        homeHostId: input.homeHostId,
-        provider: input.provider,
-        model: input.model,
-        effort: input.effort,
-        permission: input.permission,
-        learnAutomatically: input.learnAutomatically,
-        urgentNoticesTo: input.urgentNoticesTo,
-        runtime: input.runtime,
-        sections: input.sections,
-      });
+      bot.edit(
+        {
+          name: input.name,
+          description: input.description,
+          avatarColor: input.avatarColor,
+          avatarFace: input.avatarFace,
+          homeHostId: input.homeHostId,
+          provider: input.provider,
+          model: input.model,
+          effort: input.effort,
+          permission: input.permission,
+          learnAutomatically: input.learnAutomatically,
+          urgentNoticesTo: input.urgentNoticesTo,
+          runtime: input.runtime,
+          sections: input.sections,
+        },
+        this.clock.now().toDate(),
+      );
     } catch (error) {
       if (!(error instanceof BotModelUnsupportedException)) throw error;
       throw new BotModelUnsupportedError({ detail: error.message, cause: error });

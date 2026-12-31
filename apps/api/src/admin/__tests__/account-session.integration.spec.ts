@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { Session } from '../../auth/database/session.orm-entity';
@@ -19,7 +20,7 @@ describe('AccountSessionRepository (integration)', () => {
   beforeAll(async () => {
     const { url } = await createTestDatabase();
     dataSource = await new DataSource({ type: 'postgres', url, entities: [Session] }).initialize();
-    sessions = new AccountSessionRepository(dataSource.getRepository(Session));
+    sessions = new AccountSessionRepository(dataSource.getRepository(Session), systemClock);
   }, 180000);
 
   afterAll(async () => {

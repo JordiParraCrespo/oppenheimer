@@ -4,8 +4,9 @@
  * `bot-subscription.policy.spec.ts`; the stored row's checks are the
  * integration suite's.
  */
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 type SubscribeProps = Parameters<typeof BotSubscriptionEntity.subscribe>[0];
 
@@ -29,9 +30,9 @@ describe('BotSubscriptionEntity', () => {
   it('names the task it follows only when it follows one, and drops a blank purpose', () => {
     expect(subscribe({ purpose: '  ' }).purpose).toBeNull();
     expect(subscribe({ until: 'closed', watchedTurn: 4 }).watchedTurn).toBeNull();
-    expect(() => subscribe({ watchedTurn: null })).toThrow(ArgumentInvalidException);
-    expect(() => subscribe({ watchedTurn: 0 })).toThrow(ArgumentInvalidException);
-    expect(() => subscribe({ purpose: 'x'.repeat(501) })).toThrow(ArgumentInvalidException);
+    expect(() => subscribe({ watchedTurn: null })).toThrow(INVALID);
+    expect(() => subscribe({ watchedTurn: 0 })).toThrow(INVALID);
+    expect(() => subscribe({ purpose: 'x'.repeat(501) })).toThrow(INVALID);
   });
 
   it('starts from the state the bot already knows, with no wakes', () => {

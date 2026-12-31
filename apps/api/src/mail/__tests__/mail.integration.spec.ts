@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { GMAIL_ACCOUNTS_MAX, type MailPlan } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -155,7 +156,7 @@ describe('mail (integration)', () => {
   it('writes a rename and a revoke, and the grant goes with the person', async () => {
     const mine = connection(ana);
     await connections.insert(mine, GMAIL_ACCOUNTS_MAX);
-    mine.rename('Work');
+    mine.rename('Work', new Date());
     await connections.saveLabel(mine);
     await connections.markRevoked(mine);
 
@@ -184,9 +185,9 @@ describe('mail (integration)', () => {
     };
     const [renamed, reconnected] = [await load(), await load()];
 
-    reconnected.reconnect(grant);
+    reconnected.reconnect(grant, new Date());
     await connections.saveGrant(reconnected);
-    renamed.rename('Work');
+    renamed.rename('Work', new Date());
     await connections.saveLabel(renamed);
     expect(await load()).toMatchObject({
       label: 'Work',
@@ -196,9 +197,12 @@ describe('mail (integration)', () => {
     // The other order: the reconnect read the row before the rename.
     const stale = await load();
     const again = await load();
-    again.rename('Home');
+    again.rename('Home', new Date());
     await connections.saveLabel(again);
-    stale.reconnect({ ...grant, refreshTokenSealed: Buffer.from('sealed a third time') });
+    stale.reconnect(
+      { ...grant, refreshTokenSealed: Buffer.from('sealed a third time') },
+      new Date(),
+    );
     await connections.saveGrant(stale);
     expect((await load()).label).toBe('Home');
 
@@ -272,8 +276,12 @@ describe('mail (integration)', () => {
     await sends.saveOutcome(sent);
     await sends.saveOutcome(failed);
 
-    await expect(sentInWindow(account.id, new Date(Date.now() - 60_000))).resolves.toBe(2);
-    await expect(sentInWindow(account.id, new Date(Date.now() + 60_000))).resolves.toBe(0);
+    await expect(
+      sentInWindow(account.id, systemClock.now().subtract(Duration.minutes(1)).toDate()),
+    ).resolves.toBe(2);
+    await expect(
+      sentInWindow(account.id, systemClock.now().add(Duration.minutes(1)).toDate()),
+    ).resolves.toBe(0);
 
     await dataSource.query(`DELETE FROM gmail_connection WHERE id = $1`, [account.id]);
     const own = await sends.findRecentOwn(scopeOf(ana), 10);
@@ -320,7 +328,7 @@ describe('mail (integration)', () => {
         subject: 'Invoice 42',
       },
       PLAN(account.id),
-      new Date(Date.now() - 60_000),
+      systemClock.now().subtract(Duration.minutes(1)).toDate(),
     );
     await sends.claim(due);
 
@@ -329,7 +337,7 @@ describe('mail (integration)', () => {
     expect(found[0].plan).toMatchObject({ subject: 'Invoice 42' });
     expect((await sends.findScheduledOwn(scopeOf(ana), 10)).items).toHaveLength(1);
 
-    const day = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const day = systemClock.now().subtract(Duration.days(1)).toDate();
     const [claimed, cancelled] = await Promise.all([
       sends.claimDueUnderCap(due, day, 50).then((claim) => claim.outcome === 'claimed'),
       sends.cancelOwn(scopeOf(ana), due.id),
@@ -360,7 +368,7 @@ describe('mail (integration)', () => {
           subject: at,
         },
         PLAN(account.id),
-        new Date(Date.now() + 60_000),
+        systemClock.now().add(Duration.minutes(1)).toDate(),
       );
       await sends.claim(send);
       // Microseconds, which no `Date` carries, set by hand.
@@ -410,7 +418,7 @@ describe('mail (integration)', () => {
   it('lets only one of two sends approved at once take the last place under the day’s cap', async () => {
     const account = connection(ana);
     await connections.insert(account, GMAIL_ACCOUNTS_MAX);
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const since = systemClock.now().subtract(Duration.days(1)).toDate();
     for (let i = 0; i < 2; i += 1) await sends.claim(claimOf(account.id));
 
     const racers = [claimOf(account.id), claimOf(account.id)];
@@ -423,7 +431,7 @@ describe('mail (integration)', () => {
   it('lets only one of a send approved now and a scheduled one falling due take the last place', async () => {
     const account = connection(ana);
     await connections.insert(account, GMAIL_ACCOUNTS_MAX);
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const since = systemClock.now().subtract(Duration.days(1)).toDate();
     for (let i = 0; i < 2; i += 1) await sends.claim(claimOf(account.id));
     const due = MailSendEntity.schedule(
       {
@@ -438,7 +446,7 @@ describe('mail (integration)', () => {
         subject: 'Invoice 43',
       },
       PLAN(account.id),
-      new Date(Date.now() - 60_000),
+      systemClock.now().subtract(Duration.minutes(1)).toDate(),
     );
     await sends.claim(due);
 
@@ -453,5 +461,31 @@ describe('mail (integration)', () => {
     await expect(sends.findDue(new Date(), 50)).resolves.not.toContainEqual(
       expect.objectContaining({ id: due.id }),
     );
+  });
+
+  // What breaks it: the message of a mail nobody confirmed kept for good, or that mail
+  // left out of the day, so an account goes past its limit.
+  it('drops the message of a due send Gmail never confirmed, and still counts it in the day', async () => {
+    const account = connection(ana);
+    await connections.insert(account, GMAIL_ACCOUNTS_MAX);
+    const since = systemClock.now().subtract(Duration.days(1)).toDate();
+    const { approvalId, ...claim } = claimOf(account.id).getProps();
+    const due = MailSendEntity.schedule(
+      { ...claim, approvalId },
+      PLAN(account.id),
+      systemClock.now().subtract(Duration.minutes(1)).toDate(),
+    );
+    await sends.claim(due);
+    await sends.claimDueUnderCap(due, since, 50);
+    const claimed = (await sends.findByApproval(approvalId)).unwrap();
+    expect(claimed).toMatchObject({ status: 'sending', plan: { subject: 'Invoice 42' } });
+
+    // The send the job holds, read before the claim, as it saves it.
+    due.unconfirmed(new Date());
+    await sends.saveOutcome(due);
+
+    const stored = (await sends.findByApproval(approvalId)).unwrap();
+    expect(stored).toMatchObject({ status: 'sending', plan: null });
+    await expect(sentInWindow(account.id, since)).resolves.toBe(1);
   });
 });

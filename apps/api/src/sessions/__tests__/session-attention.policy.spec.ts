@@ -1,4 +1,3 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { attentionBuckets } from '../domain/activity/session-attention.policy';
 
 /**
@@ -30,7 +29,9 @@ describe('attentionBuckets', () => {
     ['an hour that has not begun', '2026-12-04T11:00:00Z'],
     ['a time off the hour', '2026-12-04T09:30:00Z'],
   ])('refuses %s', (_case, hourStart) => {
-    expect(() => attentionBuckets([bucket(hourStart)], now)).toThrow(ArgumentInvalidException);
+    expect(() => attentionBuckets([bucket(hourStart)], now)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('refuses the same hour twice', () => {
@@ -39,6 +40,6 @@ describe('attentionBuckets', () => {
         [bucket('2026-12-04T09:00:00Z'), bucket('2026-12-04T09:00:00.000+00:00')],
         now,
       ),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 });

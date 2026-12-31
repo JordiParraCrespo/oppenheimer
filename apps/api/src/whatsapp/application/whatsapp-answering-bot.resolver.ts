@@ -51,8 +51,8 @@ export class WhatsappAnsweringBotResolver {
     if (account.isOwner(where.chatId)) {
       // The number may be in someone else's hands until the owner confirms.
       if (account.isOwnerHeld) return null;
-      const botId =
-        (await this.messages.findSwitchedBot(ref, where.chatId)) ?? account.answeringBotId;
+      const switchedTo = await this.messages.findSwitchedBot(ref, where.chatId);
+      const botId = switchedTo.into() ?? account.answeringBotId;
       return botId === where.botId ? { account } : null;
     }
     const grant = await this.grants.findByChat(ref, where.chatId);

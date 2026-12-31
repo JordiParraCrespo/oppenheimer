@@ -134,7 +134,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
    * A share a bot's approved card makes names its approval. Answers the
    * address.
    */
-  share(approvalId: string | null = null, now: Date = new Date()): string {
+  share(approvalId: string | null, now: Date): string {
     if (this.props.shareSlug !== null) return this.props.shareSlug;
     const slug = generateShareSlug();
     this.props.shareSlug = slug;

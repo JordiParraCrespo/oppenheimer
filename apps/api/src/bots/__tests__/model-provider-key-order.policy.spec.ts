@@ -1,4 +1,7 @@
-import { keysInTurnOrder } from '../domain/model-access/model-provider-key-order.policy';
+import {
+  hasCreditLeft,
+  keysInTurnOrder,
+} from '../domain/model-access/model-provider-key-order.policy';
 
 /**
  * The order a call tries a provider's keys in. What breaks if this regresses:
@@ -12,6 +15,13 @@ const key = (id: string, position: number, spentAt: Date | null, createdAt = at(
   position,
   spentAt,
   createdAt,
+});
+
+it('takes a key for one with credit left until it is marked spent', () => {
+  expect([null, at('2026-11-20')].map((spentAt) => hasCreditLeft({ spentAt }))).toEqual([
+    true,
+    false,
+  ]);
 });
 
 describe('keysInTurnOrder', () => {

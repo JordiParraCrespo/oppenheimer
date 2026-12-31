@@ -48,6 +48,11 @@ export class CreateApiTokenHttpController {
   })
   @ApiResponse({ status: 201, type: CreatedApiTokenResponseDto })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The account was deleted, and the token with it, before it could be read back',
+    code: 'TOKEN_001',
+  })
+  @ApiProblemResponse({
     status: 403,
     description:
       'The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization',

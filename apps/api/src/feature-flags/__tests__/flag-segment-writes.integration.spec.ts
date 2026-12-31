@@ -1,3 +1,4 @@
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { FlagCondition, FlagRule } from '@oppenheimer/shared/feature-flags';
 import { DataSource } from 'typeorm';
@@ -51,7 +52,7 @@ describe('flag segment writes (integration)', () => {
       }),
     );
   const update = (props: { key: string; name?: string }) =>
-    new UpdateFlagSegmentCommandHandler(segments, flags).execute(
+    new UpdateFlagSegmentCommandHandler(segments, flags, systemClock).execute(
       new UpdateFlagSegmentCommand({ ...props, ...admin }),
     );
   const remove = (key: string) =>
@@ -71,8 +72,8 @@ describe('flag segment writes (integration)', () => {
       .finally(() => {
         settled = true;
       });
-    const deadline = Date.now() + 5_000;
-    while (!settled && Date.now() < deadline) {
+    const deadline = Time.now().add(Duration.seconds(5));
+    while (!settled && Time.now().isBefore(deadline)) {
       if ((await sessionsWaitingForALock(dataSource)) > 0) break;
     }
     return { answer };
@@ -114,7 +115,7 @@ describe('flag segment writes (integration)', () => {
     const second = await flags.serialized(async (manager) => {
       const segment = (await segments.findOneByKey('beta', manager)).unwrap();
       const waiting = await started(() => update({ key: 'beta', name: 'Renamed' }));
-      segment.update({ conditions: mailAt('@globex.test') }, admin);
+      segment.update({ conditions: mailAt('@globex.test') }, admin, new Date());
       await segments.save(segment, manager);
       return waiting;
     });
@@ -173,7 +174,7 @@ describe('flag segment writes (integration)', () => {
   it('keeps a segment a flag targets, and deletes it once none does', async () => {
     await create('beta');
     const target = (rules: FlagRule[]) =>
-      new UpdateFeatureFlagCommandHandler(flags, segments).execute(
+      new UpdateFeatureFlagCommandHandler(flags, segments, systemClock).execute(
         new UpdateFeatureFlagCommand({
           key: 'api_token_creation',
           enabled: true,

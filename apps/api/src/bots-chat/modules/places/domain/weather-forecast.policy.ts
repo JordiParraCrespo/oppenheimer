@@ -261,8 +261,9 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 export function localTimeOf(instant: Date, timeZone: string): string {
   const wall = wallTimeAt(instant.getTime(), timeZone);
   const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
-  const offsetMinutes = Math.round(
-    (asUtc - Math.floor(instant.getTime() / 60_000) * 60_000) / 60_000,
+  // The wall clock was read to the minute, so it is short of the offset by the instant's seconds.
+  const offsetMinutes = Math.ceil(
+    Time.fromEpochMilliseconds(asUtc).since(Time.fromDate(instant)).toMinutes(),
   );
   const sign = offsetMinutes < 0 ? '-' : '+';
   const abs = Math.abs(offsetMinutes);

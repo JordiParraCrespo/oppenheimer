@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
@@ -34,16 +35,16 @@ export class BotLoopRepository
     super();
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<BotLoopEntity | null> {
+  async findForBot(organizationId: string, botId: string): Promise<Option<BotLoopEntity>> {
     // UQ_bot_loop_bot.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findForRun(loopId: string): Promise<BotLoopEntity | null> {
+  async findForRun(loopId: string): Promise<Option<BotLoopEntity>> {
     // PK_bot_loop.
     const record = await this.repository.findOne({ where: { id: loopId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   schedule(loop: BotLoopEntity, at: Date, correlationId: string | null): Promise<boolean> {

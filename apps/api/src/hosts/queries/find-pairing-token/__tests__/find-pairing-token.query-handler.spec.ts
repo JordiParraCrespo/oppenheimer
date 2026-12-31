@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-support';
@@ -33,7 +34,7 @@ function token(redeemedHostId: string | null) {
       tokenHash: 'h'.repeat(64),
       createdFromIp: null,
       redeemedFromIp: null,
-      expiresAt: new Date(Date.now() + 60_000),
+      expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
       revokedAt: null,
       redeemedAt: redeemedHostId ? new Date() : null,
       redeemedHostId,

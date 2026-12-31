@@ -493,12 +493,15 @@ export function defineBotTool<Input extends z.ZodType>(
   spec: BotToolSpec<Input>,
 ): BotToolDefinition {
   if (spec.asks && spec.readOnly) {
+    // allow(plain-error): a tool declared wrong in our code, which fails every spec that builds it
     throw new Error(`${spec.name} cannot both ask first and be read-only.`);
   }
   if (spec.perCallOnly && !spec.asks) {
+    // allow(plain-error): a tool declared wrong in our code, as above
     throw new Error(`${spec.name} is per call only, so it must ask first.`);
   }
   if (spec.escalates && !spec.asks) {
+    // allow(plain-error): a tool declared wrong in our code, as above
     throw new Error(`${spec.name} can escalate a call, so it must ask first.`);
   }
   // A tool that always asks skips the reviewer, until the owner allows it.

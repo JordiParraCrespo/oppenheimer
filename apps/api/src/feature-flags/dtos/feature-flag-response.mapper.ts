@@ -25,15 +25,16 @@ export class FeatureFlagResponseMapper
   }
 
   /**
-   * A catalog flag joined to its targeting. `today` (`YYYY-MM-DD`) decides
-   * `expired`; it is a parameter so a test can pin it.
+   * A catalog flag joined to its targeting. It is `expired` from the UTC day its
+   * expiry names, as of `readAt`.
    */
   toFlagResponse(
     key: string,
     definition: FlagDefinition,
     entity: FeatureFlagEntity | undefined,
-    today: string = new Date().toISOString().slice(0, 10),
+    readAt: Date,
   ): FeatureFlagResponseDto {
+    const today = readAt.toISOString().slice(0, 10);
     const dto = new FeatureFlagResponseDto();
     dto.key = key;
     dto.description = definition.description;

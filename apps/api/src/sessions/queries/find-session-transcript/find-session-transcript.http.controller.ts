@@ -60,6 +60,12 @@ export class FindSessionTranscriptHttpController {
   })
   @ApiResponse({ status: 200, type: SessionTranscriptPageResponseDto })
   @ApiProblemResponse({ status: 400, description: 'Invalid cursor', code: 'SESSIONS_049' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      '`cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code',
+    code: 'VALIDATION_FAILED',
+  })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import { GithubUserGrantOrmEntity } from './github-user-grant.orm-entity';
 import type {
@@ -14,9 +15,9 @@ export class GithubUserGrantRepository implements GithubUserGrantRepositoryPort 
     private readonly repository: Repository<GithubUserGrantOrmEntity>,
   ) {}
 
-  async findByUserId(userId: string): Promise<GithubUserGrantRecord | null> {
+  async findByUserId(userId: string): Promise<Option<GithubUserGrantRecord>> {
     const record = await this.repository.findOne({ where: { userId } });
-    return record ? toRecord(record) : null;
+    return record ? Some(toRecord(record)) : None;
   }
 
   async upsert(grant: GithubUserGrantRecord): Promise<void> {

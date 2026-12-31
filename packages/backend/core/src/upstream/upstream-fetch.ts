@@ -44,6 +44,7 @@ export class UpstreamAnswer implements ExchangedResponse {
       case 'read':
         return this.body.bytes;
       case 'too_large':
+        // allow(plain-error): the adapter that reads the body answers with its own code, or asks `tooLarge` first
         throw new Error(`the answer is over ${this.body.maxBytes} bytes`);
       case 'failed':
         throw this.body.error;
@@ -111,13 +112,16 @@ function cutBy(signals: (AbortSignal | undefined)[]): { off: Promise<never>; rel
  */
 function refuseUnsendable(url: string | URL, headers: RequestInit['headers']): void {
   const address = String(url);
+  // allow(plain-error): the adapter that sends it folds every failure to send onto its own code
   if (!URL.canParse(address)) throw new TypeError('the address is not a valid URL');
   const { username, password } = new URL(address);
+  // allow(plain-error): the adapter folds this one onto its own code as well
   if (username || password) throw new TypeError('the address carries credentials');
   try {
     new Headers(headers);
   } catch {
     // allow(lost-cause): what `Headers` throws quotes the value it refused, which can be a key
+    // allow(plain-error): the adapter folds this one onto its own code as well
     throw new TypeError('a request header holds a character that cannot be sent');
   }
 }

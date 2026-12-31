@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import { type AggregateID, VersionConflictException } from '@oppenheimer/backend-ddd';
 import {
   BotSkillConflictError,
@@ -21,7 +21,10 @@ import { UpdateBotSkillCommand } from './update-bot-skill.command';
 export class UpdateBotSkillCommandHandler
   implements ICommandHandler<UpdateBotSkillCommand, AggregateID>
 {
-  constructor(@Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort) {}
+  constructor(
+    @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
+    private readonly clock: Clock,
+  ) {}
 
   async execute(command: UpdateBotSkillCommand): Promise<AggregateID> {
     const { scope, botId, skillId, baseRevision } = command;
@@ -34,7 +37,7 @@ export class UpdateBotSkillCommandHandler
       throw this.conflict(skill, baseRevision);
     }
     const actor: BotActor = command.author === 'bot' ? { kind: 'bot' } : userActor(scope.userId);
-    skill.edit(command.change, actor);
+    skill.edit(command.change, actor, this.clock.now().toDate());
     const outcome = await this.skills.save(
       skill,
       baseRevision === undefined

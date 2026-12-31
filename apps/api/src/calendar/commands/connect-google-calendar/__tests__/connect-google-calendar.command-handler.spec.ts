@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { googleConnectStateResolverFake } from '../../../__tests__/calendar-collaborators.spec-support';
@@ -29,6 +30,10 @@ import {
 import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port';
 import { ConnectGoogleCalendarCommand } from '../connect-google-calendar.command';
 import { ConnectGoogleCalendarCommandHandler } from '../connect-google-calendar.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const EARLIER = new Date('2026-11-30T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Which row a fresh grant lands on. What breaks if this regresses: reconnecting
@@ -100,6 +105,7 @@ function build(
     tokenSealerFake(sealer),
     calendarConnectionRepositoryFake(connections),
     googleConnectStateResolverFake(states),
+    clock,
   );
   const connect = () =>
     handler.execute(new ConnectGoogleCalendarCommand({ scope, input: { code: 'c', state: 's' } }));
@@ -131,7 +137,8 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       accountEmail: 'old@work.example',
       colorIndex: 3,
     });
-    work.revoke();
+    work.revoke(EARLIER);
+    expect(work.updatedAt).toEqual(EARLIER);
     const { connections, connect } = build([held(), work]);
 
     await expect(connect()).resolves.toBe(work.id);
@@ -142,6 +149,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       3,
       'ana@work.example',
     ]);
+    expect(work.updatedAt).toEqual(NOW);
     expect(work.refreshTokenSealed.toString()).toBe('sealed:1//fresh');
     expect(connections.insert).not.toHaveBeenCalled();
   });

@@ -197,8 +197,7 @@ All base classes come from `@oppenheimer/backend-ddd`.
 
 Extends `AggregateRoot`/`Entity`. Always valid: invariants live in `validate()`.
 State changes go through methods that may raise domain events. No `@nestjs/*`,
-no `typeorm`. `now` is the instant that the handler read from the injected `Clock`:
-`users` itself still reads the system clock, and `api-tokens` is the module to copy.
+no `typeorm`. `now` is the instant that the handler read from the injected `Clock`.
 
 ```typescript
 export class UserEntity extends AggregateRoot<UserProps> {

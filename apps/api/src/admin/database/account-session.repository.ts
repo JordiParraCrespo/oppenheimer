@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Clock } from '@oppenheimer/backend-core';
 import type { Repository } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
 import {
@@ -20,6 +21,7 @@ export class AccountSessionRepository implements AccountSessionRepositoryPort {
   constructor(
     @InjectRepository(Session)
     private readonly sessions: Repository<Session>,
+    private readonly clock: Clock,
   ) {}
 
   findLivePage(userId: string, page: ListPageRequest): Promise<ListPage<AccountSession>> {
@@ -27,7 +29,7 @@ export class AccountSessionRepository implements AccountSessionRepositoryPort {
     const query = this.sessions
       .createQueryBuilder('session')
       .where('session.userId = :userId', { userId })
-      .andWhere('session.expiresAt > :now', { now: new Date() });
+      .andWhere('session.expiresAt > :now', { now: this.clock.now().toDate() });
     return readListPage(query, SIGNED_IN_ORDER, page, (record) => ({
       id: record.id,
       userId: record.userId,

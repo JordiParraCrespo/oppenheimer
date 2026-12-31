@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { mayHaveGone } from '@oppenheimer/backend-ddd';
 import {
   CHANNEL_UNANSWERED_AFTER,
@@ -45,6 +45,7 @@ export class SendTelegramMessageCommandHandler
     private readonly messages: TelegramMessageRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SendTelegramMessageCommand): Promise<string> {
@@ -66,7 +67,7 @@ export class SendTelegramMessageCommandHandler
 
     const claim = await this.messages.claimBotSend(
       ref,
-      Time.now().subtract(Duration.days(1)).toDate(),
+      this.clock.now().subtract(Duration.days(1)).toDate(),
       TELEGRAM_SENDS_PER_DAY,
     );
     if (claim.outcome === 'over_cap') {

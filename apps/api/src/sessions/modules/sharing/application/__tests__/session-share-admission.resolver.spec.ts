@@ -1,3 +1,4 @@
+import { type Clock, Duration, FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { sessionShareRepositoryFake } from '../../__tests__/sharing-ports.spec-support';
@@ -14,6 +15,7 @@ const GUEST = { userId: 'u-guest', email: 'ada@example.com', emailVerified: true
 
 function writing(sharedByUserId = 'u-owner') {
   return SessionShareEntity.share({
+    now: new Date(),
     organizationId: 'org-1',
     sessionId: 'session-1',
     sharedByUserId,
@@ -21,9 +23,9 @@ function writing(sharedByUserId = 'u-owner') {
   });
 }
 
-function resolverOver(share: SessionShareEntity | null) {
+function resolverOver(share: SessionShareEntity | null, clock: Clock = systemClock) {
   const shares = { findOneById: vi.fn().mockResolvedValue(share ? Some(share) : None) };
-  return new SessionShareAdmissionResolver(sessionShareRepositoryFake(shares));
+  return new SessionShareAdmissionResolver(sessionShareRepositoryFake(shares), clock);
 }
 
 describe('SessionShareAdmissionResolver.shareAdmits', () => {
@@ -36,6 +38,7 @@ describe('SessionShareAdmissionResolver.shareAdmits', () => {
 
   it('ends a typing ticket once the share is narrowed to watching, and keeps a watching one', async () => {
     const share = SessionShareEntity.share({
+      now: new Date(),
       organizationId: 'org-1',
       sessionId: 'session-1',
       sharedByUserId: 'u-owner',
@@ -59,6 +62,16 @@ describe('SessionShareAdmissionResolver.shareAdmits', () => {
     await expect(
       resolverOver(null).shareAdmits(share.id, 'session-1', 'u-owner', GUEST, true),
     ).resolves.toBe(false);
+  });
+
+  it('ends it once the share runs out, with nobody stopping it', async () => {
+    const share = writing();
+    const clock = new FakeClock(Time.now().add(Duration.minutes(59)));
+    const admits = () =>
+      resolverOver(share, clock).shareAdmits(share.id, 'session-1', 'u-owner', GUEST, true);
+    await expect(admits()).resolves.toBe(true);
+    clock.advance(Duration.minutes(2));
+    await expect(admits()).resolves.toBe(false);
   });
 
   it('ends a terminal opened as one member once another member shares it again', async () => {

@@ -71,17 +71,17 @@ export class WhatsappChatGrantEntity extends AggregateRoot<WhatsappChatGrantProp
   }
 
   /** The person wrote again: bots may answer them. Answers whether that changed anything. */
-  resume(): boolean {
+  resume(now: Date): boolean {
     if (!this.props.stoppedAt) return false;
     this.props.stoppedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     return true;
   }
 
   /** The bot that answers in this chat from now on; null for the number's default. */
-  answerAs(botId: string | null): void {
+  answerAs(botId: string | null, now: Date): void {
     this.props.botId = botId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** The chat's name as the number last saw it; a chat with none keeps the one it had. */

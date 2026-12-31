@@ -5,6 +5,7 @@ import { botSoulFor } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -48,13 +49,13 @@ function sourceBot(): BotEntity {
     sections: ['plan'],
   });
   bot.placed(3);
-  bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' });
+  bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' }, NOW);
   return bot;
 }
 
 function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
   const documents = source
-    ? BotDocumentEntity.firstOf(source, userActor(userId), { soul, instructions: 'Be brief.' })
+    ? BotDocumentEntity.firstOf(source, userActor(userId), { soul, instructions: 'Be brief.' }, NOW)
     : [];
   const skill = source
     ? BotSkillEntity.createNew({
@@ -85,6 +86,7 @@ function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
     botDocumentRepositoryFake(docs),
     botSkillRepositoryFake(skills),
     hosts,
+    CLOCK,
   );
   const written = () => {
     const [bot, documents, options] = bots.insert.mock.calls[0];
@@ -158,6 +160,7 @@ describe('DuplicateBotCommandHandler', () => {
       ['soul', 'You review code.', 1, bot.id],
       ['instructions', 'Be brief.', 1, bot.id],
     ]);
+    expect(documents.map((d) => d.pendingRevision?.createdAt)).toEqual([NOW, NOW]);
     expect(skills).toHaveLength(1);
     expect(skills[0]).toMatchObject({
       botId: bot.id,

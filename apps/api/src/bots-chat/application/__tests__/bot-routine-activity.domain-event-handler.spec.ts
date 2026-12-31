@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * The one writer of routine activity in a bot's chat: a routine's change and
  * a run that failed to start each become one line, written once however
@@ -108,7 +109,12 @@ describe('BotRoutineActivityDomainEventHandler', () => {
     for (const [index, minute] of [1, 20, 59].entries()) {
       await handler.onRun({
         id: `event-${index}`,
-        metadata: { ...metadata, timestamp: RAISED + minute * 60_000 },
+        metadata: {
+          ...metadata,
+          timestamp: Time.fromEpochMilliseconds(RAISED)
+            .add(Duration.minutes(minute))
+            .toEpochMilliseconds(),
+        },
         aggregateId: `run-${index}`,
         automationId: 'automation-1',
         outcome: 'skipped',

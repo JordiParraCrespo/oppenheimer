@@ -20,7 +20,8 @@ const MILLI = 1_000;
 export class CoalescingSender<T> {
   /** In thousandths of a frame, so the refill is integer milliseconds × the rate, exactly. */
   private milliTokens: number;
-  private refilledAt = Date.now();
+  /** On the monotonic clock, in whole milliseconds. */
+  private refilledAt = Math.floor(performance.now());
   private pending: T | null = null;
   private timer: NodeJS.Timeout | null = null;
   private disposed = false;
@@ -62,9 +63,10 @@ export class CoalescingSender<T> {
   }
 
   private take(): boolean {
-    const now = Date.now();
+    const now = Math.floor(performance.now());
     // A rate in frames per second refills that many thousandths per millisecond.
-    const refill = (now - this.refilledAt) * this.options.perSecond;
+    const elapsedMs = now - this.refilledAt;
+    const refill = elapsedMs * this.options.perSecond;
     this.milliTokens = Math.min(this.options.burst * MILLI, this.milliTokens + refill);
     this.refilledAt = now;
     if (this.milliTokens < MILLI) return false;

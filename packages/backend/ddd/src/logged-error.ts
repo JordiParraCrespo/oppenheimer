@@ -117,6 +117,14 @@ function causesOf(error: Error): Error[] {
   return [...chain].slice(1);
 }
 
+/**
+ * The error at the bottom of `error`'s causes, as far as a chain is read
+ * (`CHAIN_MAX`); null when it has no cause but itself.
+ */
+export function rootCauseOf(error: unknown): Error | null {
+  return error instanceof Error ? (causesOf(error).at(-1) ?? null) : null;
+}
+
 /** What stands for a message that is empty or of a kind that quotes data; null for any other. */
 function ownTextOf(error: Error): string | null {
   if (hasLogText(error)) return error.logText();

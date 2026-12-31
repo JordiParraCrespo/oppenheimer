@@ -50,6 +50,12 @@ export class FindSessionEventsHttpController {
   })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Entries per page' })
   @ApiResponse({ status: 200, type: SessionEventPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      '`afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code',
+    code: 'VALIDATION_FAILED',
+  })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   async list(
     @CurrentAccessScope() scope: AccessScope,

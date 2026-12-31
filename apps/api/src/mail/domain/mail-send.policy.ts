@@ -6,6 +6,7 @@ import {
   type MailPlanAttachment,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { MailErrors } from './mail.errors';
 import type { MailSendStatus } from './mail-send.entity';
 
 /**
@@ -46,6 +47,26 @@ export function priorSendRefusal(status: MailSendStatus): string | null {
   return status === 'sending'
     ? 'An earlier attempt at this send started and was never confirmed. Check Sent in Gmail before sending again.'
     : 'An earlier attempt at this send failed. Check Sent in Gmail, then ask again.';
+}
+
+/**
+ * Whether Gmail's answer to the request that sends leaves open that the
+ * message went: no answer came (null: a deadline, a dropped connection), or
+ * Gmail failed while it had the message (5xx). Any other refusal is before
+ * Gmail takes it.
+ */
+export function sendAnswerLeavesOpen(status: number | null): boolean {
+  return status === null || status >= 500;
+}
+
+/**
+ * Whether a failed send proves that nothing went out, by its code. Only
+ * `MAIL_015` does not: Gmail was asked to send and never said what became of
+ * it (`sendAnswerLeavesOpen`). Anything else stopped before that request, or
+ * is Gmail refusing it: its quota, a 4xx, a grant that is gone.
+ */
+export function provesUnsent(code: string | undefined): boolean {
+  return code !== MailErrors.SEND_UNCONFIRMED.code;
 }
 
 /** The window the daily cap counts over. */

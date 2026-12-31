@@ -24,13 +24,16 @@ function resolver(saved: UserSettingsEntity | null, userId: string | null = 'use
 
 function savedIn(locale: 'en' | 'es'): UserSettingsEntity {
   const settings = UserSettingsEntity.createDefault('user-1');
-  settings.update({
-    theme: 'system',
-    locale,
-    density: 'comfortable',
-    weeklyDigest: true,
-    productUpdates: false,
-  });
+  settings.update(
+    {
+      theme: 'system',
+      locale,
+      density: 'comfortable',
+      weeklyDigest: true,
+      productUpdates: false,
+    },
+    new Date(),
+  );
   return settings;
 }
 

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
@@ -29,13 +29,14 @@ export class DeleteAvatarCommandHandler
     private readonly avatars: AvatarStoragePort,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DeleteAvatarCommand): Promise<AggregateID> {
     let previousKey = null as string | null;
     const edited = await this.userRepository.edit(command.userId, (account) => {
       previousKey = account.avatarUrl;
-      account.updateProfile({ avatarUrl: null });
+      account.updateProfile({ avatarUrl: null }, this.clock.now().toDate());
     });
     const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);

@@ -60,7 +60,10 @@ const SPARE = WhatsappAccountEntity.link({
   hostId: 'host-1',
   label: 'Spare',
 });
-SPARE.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+SPARE.report(
+  { state: 'connected', phone: '34600111222@s.whatsapp.net' },
+  CALL_CLOCK.now().toDate(),
+);
 
 const HOSTILE: WhatsappMessage = {
   id: 'm1',

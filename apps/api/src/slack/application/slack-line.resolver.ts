@@ -4,6 +4,7 @@ import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackAppAccess, SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { SLACK_SEALER, SLACK_WEB_API } from '../slack.di-tokens';
+import { openSlackSecret } from './slack-secret.policy';
 
 /** The reaction on the owner's message while the bot works on it: seen, and on it. */
 export const SLACK_WORKING_REACTION = 'eyes';
@@ -28,9 +29,10 @@ export class SlackLineResolver {
     @Inject(SLACK_WEB_API) private readonly slack: SlackWebApiPort,
   ) {}
 
+  /** The app's token, opened; refused as `openSlackSecret` does where this server cannot. */
   private access(account: SlackAccountEntity): SlackAppAccess {
     return {
-      botToken: this.sealer.open(account.sealedBotToken),
+      botToken: openSlackSecret(this.sealer, account, 'sealedBotToken'),
       bucket: `app:${account.teamId}:${account.botUserId}`,
     };
   }
@@ -102,15 +104,15 @@ export class SlackLineResolver {
     message: { channel: string; ts: string },
     on: boolean,
   ): Promise<void> {
-    await this.slack
-      .react(this.access(account), { ...message, name: SLACK_WORKING_REACTION }, on)
-      .catch((error: unknown) =>
-        this.logger.debug({
-          message: 'Could not change the working reaction on Slack',
-          accountId: account.id,
-          error: loggedError(error),
-        }),
-      );
+    try {
+      await this.react(account, message, SLACK_WORKING_REACTION, on);
+    } catch (error) {
+      this.logger.debug({
+        message: 'Could not change the working reaction on Slack',
+        accountId: account.id,
+        error: loggedError(error),
+      });
+    }
   }
 
   /** A bot's own reaction `name` on the owner's message, or off it; throws as `post` does. */

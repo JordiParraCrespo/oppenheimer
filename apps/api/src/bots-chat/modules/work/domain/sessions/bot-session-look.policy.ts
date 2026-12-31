@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Duration } from '@oppenheimer/shared/time';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /**
  * The looks at a task a bot handed off (#1342, "babysitting"): what counts
@@ -96,7 +96,9 @@ export interface LookReading {
 /** The session read at a check against the looks so far; a check with none (queued before them) sees it moved. */
 export function readLook(previous: LookState | null, mark: string, now: number): LookReading {
   const changed = previous === null || previous.seen !== mark;
-  return { mark, changed, quietMs: changed || !previous ? 0 : now - previous.since };
+  if (changed || !previous) return { mark, changed, quietMs: 0 };
+  const quiet = Time.fromEpochMilliseconds(now).since(Time.fromEpochMilliseconds(previous.since));
+  return { mark, changed, quietMs: quiet.toMilliseconds() };
 }
 
 /**

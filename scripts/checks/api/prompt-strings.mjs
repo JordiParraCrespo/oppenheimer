@@ -69,6 +69,36 @@ export const LEDGER = [
     why: 'metric descriptions, read in the monitoring stack',
   },
   {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s home host',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s instructions are too long',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host refused the turn',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host stopped answering',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host never said the turn ended',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The link to the bot’s home host',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
     file: 'bots-chat/infrastructure/redis-bot-stream.adapter.ts',
     why: 'Lua scripts and log lines',
   },

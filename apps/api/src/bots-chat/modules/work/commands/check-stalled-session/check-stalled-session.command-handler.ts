@@ -49,8 +49,9 @@ export class CheckStalledSessionCommandHandler
     look,
     metadata,
   }: CheckStalledSessionCommand): Promise<void> {
-    const subscription = await this.subscriptions.findForWake(subscriptionId);
-    if (!subscription) return;
+    const found = await this.subscriptions.findForWake(subscriptionId);
+    if (found.isNone()) return;
+    const subscription = found.unwrap();
     const subject = await this.subjects.resolve(subscription);
     if (!subject) return;
 

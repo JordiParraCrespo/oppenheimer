@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A loop's run came due. What breaks this: a job
  * for a run that was already queued, or moved by the bot, queuing a second
@@ -8,6 +9,7 @@
  * lock (the integration suite).
  */
 
+import { Option } from 'oxide.ts';
 import {
   botLoopRepositoryFake,
   botStreamFake,
@@ -35,7 +37,7 @@ const PROPS = {
 
 function loop(
   nextRunAt: Date,
-  expiresAt = new Date(CALL_AT.getTime() + 86_400_000),
+  expiresAt = Time.fromDate(CALL_AT).add(Duration.days(1)).toDate(),
 ): BotLoopEntity {
   return BotLoopEntity.create({
     id: 'loop-1',
@@ -55,7 +57,9 @@ function loop(
 }
 
 function setup(stored: BotLoopEntity | null, owned = true) {
-  const loops = { findForRun: vi.fn(async () => stored) } satisfies Partial<BotLoopRepositoryPort>;
+  const loops = {
+    findForRun: vi.fn(async () => Option(stored)),
+  } satisfies Partial<BotLoopRepositoryPort>;
   const turns = {
     enqueueLoopRun: vi.fn<BotTurnRepositoryPort['enqueueLoopRun']>(async () => 'staged'),
   };
@@ -79,7 +83,7 @@ const due = (at: Date, run = 1) =>
 
 describe('RunBotLoopCommandHandler', () => {
   it('queues the run as the owner, keyed by the loop and its count, with the next one due an interval on', async () => {
-    const at = new Date(CALL_AT.getTime() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, stream } = setup(loop(at));
     await handler.execute(due(at));
     const [turn, opening, , , times] = vi.mocked(turns.enqueueLoopRun).mock.calls[0];
@@ -90,13 +94,15 @@ describe('RunBotLoopCommandHandler', () => {
       credentialScopes: ['bots:read'],
     });
     expect(opening.event).toMatchObject({ kind: 'loop', activity: 'ran', run: 2 });
-    expect(times.next?.getTime()).toBe(at.getTime() + 5 * 60_000);
+    expect(times.next?.getTime()).toBe(
+      Time.fromDate(at).add(Duration.minutes(5)).toEpochMilliseconds(),
+    );
     expect(stream.publish).toHaveBeenCalledWith('bot-1', expect.objectContaining({ type: 'turn' }));
   });
 
   it('does nothing for a job that is not the next run any more, nor for a loop gone', async () => {
-    const at = new Date(CALL_AT.getTime() - 1_000);
-    const moved = setup(loop(new Date(at.getTime() + 60_000)));
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
+    const moved = setup(loop(Time.fromDate(at).add(Duration.minutes(1)).toDate()));
     await moved.handler.execute(due(at));
     await moved.handler.execute(due(at, 2));
     const gone = setup(null);
@@ -107,7 +113,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('ends an expired loop with its line instead of running it', async () => {
-    const at = new Date(CALL_AT.getTime() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, loopsOf } = setup(loop(at, at));
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(
@@ -119,7 +125,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('stops the loop of an owner who can no longer act in the workspace', async () => {
-    const at = new Date(CALL_AT.getTime() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, loopsOf } = setup(loop(at), false);
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(

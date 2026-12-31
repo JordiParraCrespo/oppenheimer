@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { systemClock } from '@oppenheimer/backend-core';
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -117,13 +117,16 @@ describe('BotMemoryDreamRepository (integration)', () => {
       provider: 'anthropic',
     });
     const docs = (['soul', 'instructions'] as const).map((name) =>
-      BotDocumentEntity.initial({
-        organizationId,
-        botId: created.id,
-        name,
-        content: '',
-        actor: userActor(userId),
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId,
+          botId: created.id,
+          name,
+          content: '',
+          actor: userActor(userId),
+        },
+        new Date(),
+      ),
     );
     expect(await bots.insert(created, docs)).toBe('saved');
     return created;
@@ -259,7 +262,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     ] as const;
     expect(await dreams.apply({ ...dream, facts }, BOT_MEMORY_FACTS_MAX)).toBe('applied');
     const moved = (await memory.findOneById(ownerScope(), ada.id, kept.id)).unwrap();
-    moved.edit({ tier: 'profile' }, userActor(userId));
+    moved.edit({ tier: 'profile' }, userActor(userId), new Date());
     expect(await memory.save(moved)).toBe('saved');
     await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
     const back = await memory.findAll(ownerScope(), ada.id);
@@ -461,7 +464,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const ada = await createBot();
     const fact = await remember(ada, 'one');
     const read = await ownFacts(ada);
-    fact.edit({ content: 'one, as the owner put it' }, userActor(userId));
+    fact.edit({ content: 'one, as the owner put it' }, userActor(userId), new Date());
     expect(await memory.save(fact)).toBe('saved');
 
     expect(await dreams.apply(dreamOf(ada, read), BOT_MEMORY_FACTS_MAX)).toBe('changed');
@@ -478,7 +481,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const dreamed = (await memory.findAllForTurn(organizationId, ada.id)).find(
       (fact) => fact.source === 'bot',
     );
-    dreamed?.edit({ content: 'Ana squashes, she said so herself' }, userActor(userId));
+    dreamed?.edit({ content: 'Ana squashes, she said so herself' }, userActor(userId), new Date());
     if (dreamed) expect(await memory.save(dreamed)).toBe('saved');
 
     await dreams.undo(organizationId, ada.id, 2);
@@ -488,7 +491,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
   it('claims the day when the trigger stages a dream, so a second turn stages none', async () => {
     const ada = await createBot();
     await remember(ada, 'one');
-    const day = 24 * 60 * 60 * 1000;
+    const day = Duration.days(1).toMilliseconds();
 
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(false);
@@ -507,8 +510,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
 
   it('claims the curator’s day on the bot, apart from the dream’s, so a second turn stages none', async () => {
     const [ada, grace] = [await createBot(), await createBot()];
-    const day = 24 * 60 * 60 * 1000;
-    const timing = { intervalMs: day, delayMs: 30 * 60 * 1000 };
+    const day = Duration.days(1).toMilliseconds();
+    const timing = { intervalMs: day, delayMs: Duration.minutes(30).toMilliseconds() };
     const due = (intervalMs = day) => dreams.isCurationDue(organizationId, ada.id, intervalMs);
 
     // Asking claims nothing; the staging does, and the answer follows it.
@@ -525,7 +528,9 @@ describe('BotMemoryDreamRepository (integration)', () => {
       [ada.id],
     );
     expect(staged.map((row) => row.eventName)).toEqual(['curate-bot-skills']);
-    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 1000);
+    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(
+      systemClock.now().add(Duration.minutes(20)).toEpochMilliseconds(),
+    );
     // The dream's day and its count of memory writes are untouched.
     expect((await dreams.weigh(organizationId, ada.id)).lastDreamAt).toBeNull();
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);

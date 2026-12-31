@@ -3,6 +3,7 @@ export {
   type LogTextSource,
   loggedError,
   loggedStack,
+  rootCauseOf,
 } from '@oppenheimer/backend-ddd/domain';
 export type { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 export { ClockModule } from './clock/clock.module';

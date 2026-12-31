@@ -29,11 +29,12 @@ export type GmailDeliveredMessage = {
   inbox: boolean;
 };
 
-/** One account's taken mail as the poll hands it to the hub. */
+/** One account's taken mail as the poll hands it to the hub; mail Gmail gave no date is dated `now`. */
 export function toGmailDelivery(
   connection: { id: string; organizationId: string; accountEmail: string },
   summaries: readonly GmailMessageSummary[],
   taken: readonly { id: string; matched: string[]; inbox: boolean }[],
+  now: Date,
 ): GmailDeliveryPayload {
   return {
     connectionId: connection.id,
@@ -47,7 +48,7 @@ export function toGmailDelivery(
         from: summary.from,
         subject: summary.subject,
         snippet: summary.snippet,
-        date: (summary.date ?? new Date()).toISOString(),
+        date: (summary.date ?? now).toISOString(),
         matched: took?.matched ?? [],
         inbox: took?.inbox ?? false,
       };

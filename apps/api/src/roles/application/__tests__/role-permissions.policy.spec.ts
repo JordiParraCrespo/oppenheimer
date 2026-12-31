@@ -4,6 +4,8 @@ import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { replaceRolePermissions } from '../role-permissions.policy';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 const FULL: PermissionDefinition = { action: 'manage', subject: 'all' };
 const READ: PermissionDefinition = { action: 'read', subject: 'Project' };
 
@@ -24,7 +26,7 @@ describe('replaceRolePermissions', () => {
   it('refuses to take full access from a system role that has it, and changes nothing', () => {
     const admin = role(true, [FULL]);
 
-    expect(() => replaceRolePermissions(admin, [READ])).toThrow(
+    expect(() => replaceRolePermissions(admin, [READ], NOW)).toThrow(
       expect.objectContaining({ code: 'ROLE_004' }),
     );
     expect(admin.hasFullAccess()).toBe(true);
@@ -32,7 +34,7 @@ describe('replaceRolePermissions', () => {
 
   it('lets that role change while it keeps full access', () => {
     const admin = role(true, [FULL]);
-    replaceRolePermissions(admin, [READ, FULL]);
+    replaceRolePermissions(admin, [READ, FULL], NOW);
     expect(admin.permissions).toHaveLength(2);
   });
 
@@ -40,7 +42,7 @@ describe('replaceRolePermissions', () => {
     ['a custom role lose full access', role(false, [FULL])],
     ['a system role that never had it change', role(true, [READ])],
   ])('lets %s', (_label, changed) => {
-    replaceRolePermissions(changed, [READ]);
+    replaceRolePermissions(changed, [READ], NOW);
     expect(changed.hasFullAccess()).toBe(false);
   });
 });

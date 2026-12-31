@@ -32,10 +32,11 @@ export class ReactOnWhatsappCommandHandler
     const answered = await this.answering.answering(command);
     if (!answered) return false;
     const { account } = answered;
-    const message = await this.messages.findById(
+    const found = await this.messages.findById(
       { organizationId: account.organizationId, accountId: account.id },
       command.messageRowId,
     );
+    const message = found.into();
     if (!message || message.chatId !== command.chatId) return false;
     const outcome = await this.device.react(
       account.hostId,

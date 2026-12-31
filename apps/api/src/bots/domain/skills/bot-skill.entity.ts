@@ -188,12 +188,12 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
-  pin(pinned: boolean): void {
+  pin(pinned: boolean, now: Date): void {
     const before = { ...this.props };
-    if (pinned && this.props.archivedAt) this.used(new Date());
+    if (pinned && this.props.archivedAt) this.used(now);
     this.props.pinned = pinned;
     if (pinned) this.props.archivedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.noteChanges(before);
   }
 
@@ -222,7 +222,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    * An unpin goes first and a pin last, so unpinning and archiving at once
    * works, and pinning brings back what the same change archived.
    */
-  edit(change: BotSkillChange, actor: BotActor): void {
+  edit(change: BotSkillChange, actor: BotActor, now: Date): void {
     const before = { ...this.props };
     this.words ??= { name: before.name, description: before.description, body: before.body };
     if (change.name !== undefined) this.props.name = change.name.trim();
@@ -231,9 +231,9 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     if (change.userInvocable !== undefined) this.props.userInvocable = change.userInvocable;
     if (change.modelInvocable !== undefined) this.props.modelInvocable = change.modelInvocable;
     if (change.usedAt) this.used(change.usedAt);
-    if (change.pinned === false) this.pin(false);
-    if (change.archived !== undefined) this.archive(change.archived, new Date());
-    if (change.pinned === true) this.pin(true);
+    if (change.pinned === false) this.pin(false, now);
+    if (change.archived !== undefined) this.archive(change.archived, now);
+    if (change.pinned === true) this.pin(true, now);
     if (
       change.name !== undefined ||
       change.description !== undefined ||
@@ -243,7 +243,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
       // Written even when it is who the copy read names: another edit may have changed it since.
       this.edited.add('source');
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     if (before.name !== this.props.name) this.refuseReservedName();
     this.noteChanges(before);

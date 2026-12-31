@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type { MilestoneRepositoryPort } from '../../database/milestone.repository.port';
@@ -17,6 +18,7 @@ export class CreateMilestoneCommandHandler
     @Inject(MILESTONE_REPOSITORY)
     private readonly milestones: MilestoneRepositoryPort,
     private readonly filing: TaskFilingResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -36,6 +38,7 @@ export class CreateMilestoneCommandHandler
       createdByUserId: userId,
       actor,
       idempotencyKey,
+      now: this.clock.now().toDate(),
     });
     const outcome = await this.milestones.insert(milestone);
     return typeof outcome === 'object' ? outcome.existingId : milestone.id;

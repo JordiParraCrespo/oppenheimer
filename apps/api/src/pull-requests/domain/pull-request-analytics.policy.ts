@@ -75,17 +75,17 @@ export function analyticsWindow(
  * at its first instant, which the first read found.
  */
 export function startOfLocalDay(day: string, timeZone: string): Date {
-  const guess = Date.parse(`${day}T00:00:00Z`);
-  const first = guess - offsetOf(new Date(guess), timeZone);
-  const second = new Date(guess - offsetOf(new Date(first), timeZone));
-  return calendarDayIn(second, timeZone) === day ? second : new Date(first);
+  const guess = Time.fromDate(new Date(`${day}T00:00:00Z`));
+  const first = guess.subtract(offsetAt(guess, timeZone));
+  const second = guess.subtract(offsetAt(first, timeZone)).toDate();
+  return calendarDayIn(second, timeZone) === day ? second : first.toDate();
 }
 
-/** How far `timeZone`'s wall clock is ahead of UTC at `at`, in milliseconds. */
-function offsetOf(at: Date, timeZone: string): number {
-  const p = zonedParts(at, timeZone);
-  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return wall - Math.floor(at.getTime() / 1000) * 1000;
+/** How far `timeZone`'s wall clock is ahead of UTC at `at`, which holds no part of a second. */
+function offsetAt(at: Time, timeZone: string): Duration {
+  const p = zonedParts(at.toDate(), timeZone);
+  const wall = new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second));
+  return Time.fromDate(wall).since(at);
 }
 
 function zonedParts(at: Date, timeZone: string) {

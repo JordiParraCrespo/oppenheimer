@@ -166,16 +166,16 @@ export interface BotTurnRepositoryPort {
   ): Promise<BotTurnEntity[]>;
   /**
    * What the model's context held at the end of the bot's newest turn that
-   * reported it, for the next turn to be told how full it is. Null before any
+   * reported it, for the next turn to be told how full it is. None before any
    * turn reported one.
    */
-  findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null>;
+  findLastContext(organizationId: string, botId: string): Promise<Option<BotTurnContext>>;
   /**
    * The time zone of the newest message this person sent any of their bots
    * with one, no later than `until`. Only messages: a wake keeps the zone of
    * the turn that set it, which may be the UTC of one that had none.
    */
-  findLastTimeZone(organizationId: string, userId: string, until: Date): Promise<string | null>;
+  findLastTimeZone(organizationId: string, userId: string, until: Date): Promise<Option<string>>;
   /**
    * What a heartbeat's scheduled beat is decided on (`routineIsIdle`): when
    * the routine whose turns begin with `routinePrefix` last queued one, other
@@ -193,13 +193,13 @@ export interface BotTurnRepositoryPort {
    * The bot's last turn to end on the provider that reached it (spent a
    * token) or failed: what the provider last said of the account
    * (`bot-provider-hold.policy.ts`). A turn that ended without asking it
-   * says nothing. Null when there is none.
+   * says nothing.
    */
   findLastOnProvider(
     organizationId: string,
     botId: string,
     provider: BotProvider,
-  ): Promise<BotTurnEntity | null>;
+  ): Promise<Option<BotTurnEntity>>;
   /** These turns of a bot, and any still queued or running, oldest first. */
   findForConversation(
     scope: AccessScope,
@@ -244,14 +244,14 @@ export interface BotTurnRepositoryPort {
   /**
    * The turn whose answer was held for this one (`heldForTurnId`, decided by
    * `finish`): the person's previous message, still unanswered when this one
-   * came in. Null when none was.
+   * came in.
    */
-  findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
+  findHeldFor(turn: BotTurnEntity): Promise<Option<BotTurnEntity>>;
 
   /** Stop on a running turn: the worker sees it and aborts. Whether it was still running. */
   requestCancel(turn: BotTurnEntity, now: Date): Promise<boolean>;
   /** The turn running in a conversation, if one is: what a Telegram `/stop` stops. */
-  findRunningIn(organizationId: string, conversationId: string): Promise<BotTurnEntity | null>;
+  findRunningIn(organizationId: string, conversationId: string): Promise<Option<BotTurnEntity>>;
   /** The bots with a turn queued or running, on the bots the scope may read: the sidebar's working bots. */
   findWorkingBotIds(scope: AccessScope): Promise<string[]>;
   /**

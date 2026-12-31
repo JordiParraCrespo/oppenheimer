@@ -1,6 +1,5 @@
-import { type Clock, Duration, FakeClock } from '@oppenheimer/backend-core';
+import { Duration } from '@oppenheimer/backend-core';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
-import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import 'reflect-metadata';
 import type {
   HostTurnChunk,
@@ -49,11 +48,7 @@ const START: HostTurnStart = {
   credential: { apiKey: 'sk-test', bearer: false },
 };
 
-function harness(
-  capabilities: RunnerCapability[] = ['bot.turn'],
-  present = true,
-  clock: Clock = CALL_CLOCK,
-) {
+function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true) {
   const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
@@ -70,7 +65,7 @@ function harness(
   return {
     link,
     streams,
-    adapter: new RelayBotTurnAdapter(links, streams, clock),
+    adapter: new RelayBotTurnAdapter(links, streams),
     dropLink: () => {
       current = undefined;
     },
@@ -256,23 +251,23 @@ describe('RelayBotTurnAdapter', () => {
     await failed;
   });
 
-  // What breaks this: a host that stays linked and never says the end holding the bot's turns for ever.
+  // What breaks this: a host that stays linked and never says the end holding the bot's turns for
+  // ever, or this machine's clock set forward ending a turn that has just started.
   it('gives up on a host that never says the turn ended, only past the longest a turn may take', async () => {
     vi.useFakeTimers();
-    const clock = new FakeClock(CALL_CLOCK.now());
-    const { adapter, link } = harness(['bot.turn'], true, clock);
+    const { adapter, link } = harness();
     const settled = vi.fn();
     const run = collect(adapter.start(START, new AbortController().signal));
     const failed = expect(run.finally(settled)).rejects.toThrow('never said the turn ended');
     await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
 
-    clock.advance(Duration.seconds(BOT_HOST_TURN_SECONDS));
-    clock.advance(Duration.milliseconds(BOT_HOST_TURN_GRACE_MS));
-    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
+    vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+    await vi.advanceTimersByTimeAsync(
+      Duration.seconds(BOT_HOST_TURN_SECONDS).toMilliseconds() + BOT_HOST_TURN_GRACE_MS,
+    );
     expect(settled).not.toHaveBeenCalled();
 
-    clock.advance(Duration.milliseconds(1));
-    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
+    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS);
     await failed;
     expect(link.send).toHaveBeenLastCalledWith({
       type: 'bot.turn.stop',

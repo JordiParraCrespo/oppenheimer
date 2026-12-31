@@ -1,7 +1,10 @@
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const SlackErrors = {
-  /** No connected Slack app with that id among the caller's own. */
+  /**
+   * No connected Slack app with that id among the caller's own. Also an app whose
+   * token was sealed under a `SLACK_TOKEN_KEY` since replaced: connect it again.
+   */
   ACCOUNT_NOT_FOUND: {
     code: 'SLACK_001',
     message: 'That Slack app is not connected',
@@ -12,7 +15,10 @@ export const SlackErrors = {
     message: 'Slack belongs to an organization',
     httpStatus: 400,
   },
-  /** No `SLACK_TOKEN_KEY` on this server, so no Slack token can be kept. */
+  /**
+   * No `SLACK_TOKEN_KEY` on this server: no Slack token can be kept, and an app
+   * connected before the key was removed stops until it is back.
+   */
   NOT_CONFIGURED: {
     code: 'SLACK_003',
     message: 'Slack is not configured on this server',

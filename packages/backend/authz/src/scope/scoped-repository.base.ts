@@ -29,6 +29,7 @@ export abstract class ScopedRepositoryBase<Orm extends ObjectLiteral> {
    */
   protected scopedQuery(scope: AccessScope | undefined | null): SelectQueryBuilder<Orm> {
     if (!scope) {
+      // allow(plain-error): a use case that passes no scope is a fault of our own code; no client can act on it
       throw new Error(
         `${this.constructor.name} is scope-enforced but was queried without an AccessScope. ` +
           'Pass the scope resolved for the request, or call unscopedQuery() with an explicit reason.',
@@ -46,6 +47,7 @@ export abstract class ScopedRepositoryBase<Orm extends ObjectLiteral> {
    */
   protected unscopedQuery(reason: string): SelectQueryBuilder<Orm> {
     if (!reason.trim()) {
+      // allow(plain-error): each reason is a text written at the call, never one a client sends
       throw new Error('unscopedQuery() requires a reason describing why no scope applies');
     }
     return this.repository.createQueryBuilder(this.alias);

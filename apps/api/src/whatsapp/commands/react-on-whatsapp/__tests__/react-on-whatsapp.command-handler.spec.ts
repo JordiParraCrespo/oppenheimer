@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -70,7 +71,7 @@ function messages(message: WhatsappMessage) {
   return guarded(
     whatsappMessageRepositoryFake({
       findById: vi.fn<WhatsappMessageRepositoryPort['findById']>(async (_ref, id) =>
-        id === message.id ? message : null,
+        id === message.id ? Some(message) : None,
       ),
     }),
   );

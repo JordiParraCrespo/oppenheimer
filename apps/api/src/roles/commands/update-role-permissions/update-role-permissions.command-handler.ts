@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { RoleNotFoundError } from '../../application/role-errors.factory';
 import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
@@ -18,6 +18,7 @@ export class UpdateRolePermissionsCommandHandler
     @Inject(ROLE_REPOSITORY)
     private readonly roleRepository: RoleRepositoryPort,
     private readonly grantPolicy: RoleGrantPolicy,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateRolePermissionsCommand): Promise<AggregateID> {
@@ -29,7 +30,7 @@ export class UpdateRolePermissionsCommandHandler
     await this.grantPolicy.assertCanModify(actor, role);
 
     const edited = await this.roleRepository.edit(role, (current) =>
-      replaceRolePermissions(current, command.permissions),
+      replaceRolePermissions(current, command.permissions, this.clock.now().toDate()),
     );
     return requireFound(edited, RoleNotFoundError).id;
   }

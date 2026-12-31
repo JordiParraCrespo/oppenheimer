@@ -1,5 +1,6 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
@@ -21,6 +22,9 @@ import type { WhatsappMessageRepositoryPort } from '../../../database/whatsapp-m
 import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
 import { ReceiveWhatsappMessagesCommand } from '../receive-whatsapp-messages.command';
 import { ReceiveWhatsappMessagesCommandHandler } from '../receive-whatsapp-messages.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * What WhatsApp intake logs: answering the stored messages runs after intake
@@ -102,7 +106,12 @@ function setup(answered: () => Promise<void>) {
     actionOf: () => stop,
   }));
   const answer = vi.spyOn(answers, 'answer').mockImplementation(answered);
-  const handler = new ReceiveWhatsappMessagesCommandHandler(accountRows, messageRows, answers);
+  const handler = new ReceiveWhatsappMessagesCommandHandler(
+    accountRows,
+    messageRows,
+    answers,
+    clock,
+  );
   return { linked, handler, answer };
 }
 
@@ -115,7 +124,7 @@ const inbound = (id: string): WhatsappInbound => ({
   senderName: 'Marta',
   fromMe: false,
   text: 'stop',
-  sentAt: new Date().toISOString(),
+  sentAt: NOW.toISOString(),
 });
 
 function spyOnLogs() {

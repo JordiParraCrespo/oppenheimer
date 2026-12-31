@@ -1,11 +1,12 @@
+import type { Option } from 'oxide.ts';
 import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 export interface BotLoopRepositoryPort {
   /** The bot's loop, if it has one. */
-  findForBot(organizationId: string, botId: string): Promise<BotLoopEntity | null>;
+  findForBot(organizationId: string, botId: string): Promise<Option<BotLoopEntity>>;
   /** The worker's read: by id alone, the job carries nothing else it can trust. */
-  findForRun(loopId: string): Promise<BotLoopEntity | null>;
+  findForRun(loopId: string): Promise<Option<BotLoopEntity>>;
   /**
    * Sets when the loop runs next and stages that run, conditional on the
    * count it was loaded at; false when the loop ended or a run was queued

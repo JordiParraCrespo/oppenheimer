@@ -3,6 +3,8 @@ import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramChat, TelegramMessage } from '../domain/telegram-message.types';
 import { pickTelegramChat } from '../domain/telegram-send.policy';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 const account = () =>
   TelegramAccountEntity.link({
     organizationId: 'org',
@@ -34,13 +36,16 @@ describe('TelegramAccountEntity', () => {
 
   it('keeps the bot’s id, username and name once learned', () => {
     const linked = account();
-    linked.report({
-      state: 'connected',
-      botId: '7012345678',
-      username: 'shop_helper_bot',
-      name: 'Shop helper',
-    });
-    linked.report({ state: 'connecting' });
+    linked.report(
+      {
+        state: 'connected',
+        botId: '7012345678',
+        username: 'shop_helper_bot',
+        name: 'Shop helper',
+      },
+      NOW,
+    );
+    linked.report({ state: 'connecting' }, NOW);
     expect(linked).toMatchObject({
       status: 'connecting',
       botId: '7012345678',
@@ -51,8 +56,8 @@ describe('TelegramAccountEntity', () => {
 
   it('connects again from a revoked token, clearing the reason', () => {
     const linked = account();
-    linked.report({ state: 'revoked', reason: 'Telegram refused that token' });
-    linked.reconnect('Shop');
+    linked.report({ state: 'revoked', reason: 'Telegram refused that token' }, NOW);
+    linked.reconnect('Shop', NOW);
     expect(linked).toMatchObject({ status: 'connecting', statusReason: null, label: 'Shop' });
   });
 });

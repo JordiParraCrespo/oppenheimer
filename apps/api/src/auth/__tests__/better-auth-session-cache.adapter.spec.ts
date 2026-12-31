@@ -1,3 +1,4 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redisFake } from '../../__tests__/store-fakes.spec-support';
 
@@ -22,7 +23,8 @@ import {
 } from '../infrastructure/better-auth-secondary-storage.adapter';
 import { BetterAuthSessionCacheAdapter } from '../infrastructure/better-auth-session-cache.adapter';
 
-const HOUR = 60 * 60 * 1000;
+const NOW = Time.fromDate(new Date('2026-12-22T12:00:00Z'));
+const AN_HOUR_ON = NOW.add(Duration.hours(1));
 
 /** A Redis stand-in keyed as the store keys it. */
 function fakeRedis() {
@@ -58,14 +60,14 @@ const row = (token: string, overrides: Record<string, unknown> = {}) => ({
   token,
   userId: 'user-1',
   activeOrganizationId: 'org-new',
-  expiresAt: new Date(Date.now() + HOUR),
+  expiresAt: AN_HOUR_ON.toDate(),
   ...overrides,
 });
 
 describe('BetterAuthSessionCacheAdapter', () => {
   let redis: ReturnType<typeof fakeRedis>;
   let binding: { onApplicationShutdown(): void };
-  const adapter = new BetterAuthSessionCacheAdapter();
+  const adapter = new BetterAuthSessionCacheAdapter(new FakeClock(NOW));
 
   const cache = (token: string, value: unknown) =>
     redis.store.set(sessionStoreKey(token), JSON.stringify(value));
@@ -98,21 +100,18 @@ describe('BetterAuthSessionCacheAdapter', () => {
         user: { name: 'New Name', isActive: false },
       });
       // A TTL that runs out with the session.
-      const ttl = redis.client.eval.mock.calls[0]?.[5];
-      expect(ttl).toBeGreaterThan(3500);
-      expect(ttl).toBeLessThanOrEqual(3600);
+      expect(redis.client.eval.mock.calls[0]?.[5]).toBe(3600);
     });
 
     it('keeps a copy for the whole seconds its session has left, and none past its end', async () => {
-      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
       const left = { whole: 1_000, fraction: 1_999, last: 999, ended: 0 };
       const rows = Object.entries(left).map(([token, ms]) =>
-        row(token, { expiresAt: new Date(Date.now() + ms) }),
+        row(token, { expiresAt: NOW.add(Duration.milliseconds(ms)).toDate() }),
       );
       for (const session of rows) cache(session.token, { session, user: {} });
       findMany.mockResolvedValue(rows);
 
-      await adapter.refreshUser('user-1').finally(() => vi.useRealTimers());
+      await adapter.refreshUser('user-1');
 
       const kept = redis.client.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
       // Seconds, rounded down: a copy never outlives its session.
@@ -166,7 +165,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
       cache('signed-in-since', { session: row('signed-in-since') });
       redis.store.set(
         sessionStoreKey('active-sessions-user-1'),
-        JSON.stringify([{ token: 'signed-in-since', expiresAt: Date.now() + HOUR }]),
+        JSON.stringify([{ token: 'signed-in-since', expiresAt: AN_HOUR_ON.toEpochMilliseconds() }]),
       );
 
       await adapter.evictUser('user-1');

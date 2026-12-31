@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { AppError, Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../hosts/domain/hosts.errors';
@@ -47,6 +47,7 @@ export class DuplicateBotCommandHandler
     private readonly skills: BotSkillRepositoryPort,
     @Inject(HOST_ACCESS)
     private readonly hosts: HostAccessPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DuplicateBotCommand): Promise<AggregateID> {
@@ -71,11 +72,16 @@ export class DuplicateBotCommandHandler
     const contentOf = (name: string) =>
       documents.find((document) => document.name === name)?.content;
     const soul = contentOf('soul');
-    const firstDocuments = BotDocumentEntity.firstOf(copy, userActor(scope.userId), {
-      soul:
-        soul === undefined ? undefined : soulForDuplicate({ name: source.name, soul }, copy.name),
-      instructions: contentOf('instructions'),
-    });
+    const firstDocuments = BotDocumentEntity.firstOf(
+      copy,
+      userActor(scope.userId),
+      {
+        soul:
+          soul === undefined ? undefined : soulForDuplicate({ name: source.name, soul }, copy.name),
+        instructions: contentOf('instructions'),
+      },
+      this.clock.now().toDate(),
+    );
     const outcome = await this.bots.insert(copy, firstDocuments, {
       skills: skills.map((skill) => skill.copyFor(copy.id)),
       copyOf: source.id,

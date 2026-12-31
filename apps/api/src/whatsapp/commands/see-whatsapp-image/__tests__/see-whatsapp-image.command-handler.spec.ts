@@ -62,7 +62,7 @@ function setup(opts: {
       organizationId === ORG && id === account.id ? Some(account) : None,
   };
   const messages: Pick<WhatsappMessageRepositoryPort, 'findById'> = {
-    findById: vi.fn(async () => (opts.message === undefined ? photo() : opts.message)),
+    findById: vi.fn(async () => (opts.message === null ? None : Some(opts.message ?? photo()))),
   };
   const device: Pick<WhatsappDevicePort, 'image'> = {
     image: vi.fn(
@@ -87,20 +87,21 @@ function setup(opts: {
         messageRowId: 'row-1',
       }),
     );
-  return { run, device };
+  return { run, device, messages };
 }
 
 describe('SeeWhatsappImageCommandHandler', () => {
   // What breaks this: the host asked for another chat's message, or the image
   // answered as something the bot cannot be sent.
   it('asks the number’s host for the stored message’s image and answers its bytes', async () => {
-    const { run, device } = setup({});
+    const { run, device, messages } = setup({});
 
     await expect(run()).resolves.toEqual({
       seen: true,
       data: Buffer.from('jpeg'),
       mimeType: 'image/jpeg',
     });
+    expect(messages.findById).toHaveBeenCalledWith(expect.anything(), 'row-1');
     expect(device.image).toHaveBeenCalledWith(
       account.hostId,
       '34600999888@s.whatsapp.net',

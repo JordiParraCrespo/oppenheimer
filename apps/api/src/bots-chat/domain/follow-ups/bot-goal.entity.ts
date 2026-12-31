@@ -202,6 +202,14 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
     );
   }
 
+  /**
+   * Whether `other`, read later, is this goal at the count this one holds:
+   * another end of the turn, a Stop or the owner may have moved it meanwhile.
+   */
+  isStill(other: BotGoalEntity): boolean {
+    return other.id === this.id && other.continuations === this.continuations;
+  }
+
   /** Its next decision waits out `limit`: the chat says so until it goes on. */
   hold(limit: BotRateLimit): void {
     this.props.waiting = { system: limit.system.slice(0, 64), resetAt: limit.resetAt };

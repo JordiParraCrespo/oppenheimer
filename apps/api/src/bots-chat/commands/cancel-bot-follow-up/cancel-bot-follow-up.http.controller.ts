@@ -42,6 +42,11 @@ export class CancelBotFollowUpHttpController {
   @ApiResponse({ status: 204, description: 'The follow-up has ended.' })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Follow-up not found', code: 'BOTS_051' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The follow-up kept changing; nothing was cancelled, so try again',
+    code: 'GENERIC.VERSION_CONFLICT',
+  })
   async cancel(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

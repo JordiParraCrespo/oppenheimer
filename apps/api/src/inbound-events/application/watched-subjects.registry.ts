@@ -14,6 +14,7 @@ export class WatchedSubjectsRegistry implements WatchedSubjectsPort {
 
   register(reader: WatchedSubjectsPort): void {
     if (this.reader && this.reader !== reader) {
+      // allow(plain-error): two modules wired as the reader stop the start, before any client
       throw new Error('Two readers were contributed for the watched subjects');
     }
     this.reader = reader;
@@ -22,6 +23,7 @@ export class WatchedSubjectsRegistry implements WatchedSubjectsPort {
   async findWatchedSubjects(
     ...question: Parameters<WatchedSubjectsPort['findWatchedSubjects']>
   ): Promise<WatchedSubject[]> {
+    // allow(plain-error): a wiring fault no client can act on; AutomationsModule always contributes the reader
     if (!this.reader) throw new Error('No reader was contributed for the watched subjects');
     return this.reader.findWatchedSubjects(...question);
   }

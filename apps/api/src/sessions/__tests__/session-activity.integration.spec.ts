@@ -33,6 +33,9 @@ describe('sessions: activity read (integration)', () => {
   const hostId = randomUUID();
   const busy = randomUUID();
   const quiet = randomUUID();
+  const seenAtRest = (['blocked', 'idle', 'done'] as const).map(
+    (observed) => [randomUUID(), observed] as const,
+  );
   const old = randomUUID();
   const elsewhere = randomUUID();
   const foreign = randomUUID();
@@ -91,13 +94,25 @@ describe('sessions: activity read (integration)', () => {
       createdAt: string,
       lastEventAt: string,
       observed: string | null,
+      state = 'open',
     ) =>
       dataSource.query(
         `INSERT INTO "work_session"
            ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name", "slug",
             "agent", "state", "createdAt", "lastEventAt", "lastObservedState", "origin")
-         VALUES ($1, $2, $3, $4, $5, 'a session', $6, 'claude-code', 'open', $7, $8, $9, 'automation')`,
-        [id, org, project, userId, hostId, `s-${id.slice(0, 8)}`, createdAt, lastEventAt, observed],
+         VALUES ($1, $2, $3, $4, $5, 'a session', $6, 'claude-code', $10, $7, $8, $9, 'automation')`,
+        [
+          id,
+          org,
+          project,
+          userId,
+          hostId,
+          `s-${id.slice(0, 8)}`,
+          createdAt,
+          lastEventAt,
+          observed,
+          state,
+        ],
       );
     await session(
       busy,
@@ -116,6 +131,34 @@ describe('sessions: activity read (integration)', () => {
       '2026-11-20T09:00:00Z',
       'working',
     );
+    // Nor did these, waiting on their person or at their prompt all along.
+    for (const [id, observed] of seenAtRest) {
+      await session(
+        id,
+        organizationId,
+        projectId,
+        '2026-11-20T08:00:00Z',
+        '2026-11-20T09:00:00Z',
+        observed,
+      );
+    }
+    // These are not read: an ended session runs no agent, whatever was last seen of it,
+    // and an agent the screen could not read was not seen at work.
+    for (const [observed, state] of [
+      ['working', 'failed'],
+      ['working', 'resolved'],
+      ['unknown', 'open'],
+    ] as const) {
+      await session(
+        randomUUID(),
+        organizationId,
+        projectId,
+        '2026-11-20T08:00:00Z',
+        '2026-11-20T09:00:00Z',
+        observed,
+        state,
+      );
+    }
     // Last active long before the range, and at its prompt: it did not live in it.
     await session(
       old,
@@ -215,7 +258,7 @@ describe('sessions: activity read (integration)', () => {
   it('reads the workspace’s sessions that lived in the range, each from the state it began in', async () => {
     const sessions = await reader.activity(range, null);
     expect(sessions.map((s) => s.sessionId).sort()).toEqual(
-      [busy, cancelled, elsewhere, quiet, retried].sort(),
+      [busy, cancelled, elsewhere, quiet, retried, ...seenAtRest.map(([id]) => id)].sort(),
     );
     const read = sessions.find((s) => s.sessionId === busy);
     expect(read).toMatchObject({ origin: 'automation', place: 'worktree', hostId });

@@ -108,7 +108,9 @@ function setup(
     approvals: { request },
   };
   const queries = vi.fn(async (query: unknown): Promise<unknown> => {
-    if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
+    if (query instanceof FindGmailConnectionsQuery) {
+      return [{ connection: ACCOUNT, readAt: new Date() }];
+    }
     if (query instanceof PlanMailQuery) return PLAN;
     throw new Error('unexpected query');
   });

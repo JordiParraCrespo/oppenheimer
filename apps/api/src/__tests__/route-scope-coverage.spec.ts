@@ -189,7 +189,7 @@ describe('route scope coverage', () => {
     const beyond = routes.filter(checksBeyondItsScope).map((route) => route.route);
     expect(
       beyond.sort(),
-      "Add the policy to the scope's entry in packages/shared/src/scopes/catalog.ts, or ask the scope that lists it (scopes-and-credentials.md#The catalog is the single source of truth)",
+      "Add the policy to the scope's entry in packages/shared/src/scopes/<module>.scopes.ts, or ask the scope that lists it (scopes-and-credentials.md#The catalog is the single source of truth)",
     ).toEqual(Object.keys(BEYOND_ITS_SCOPE).sort());
   });
 

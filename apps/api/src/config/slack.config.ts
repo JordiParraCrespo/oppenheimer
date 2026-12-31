@@ -8,8 +8,9 @@ import { parseEnv } from './env';
  *
  * `tokenKey` is optional capability config: the AES-256-GCM key an app's bot
  * token and signing secret are sealed under, 32 bytes as base64. Without it
- * connecting an app answers `SLACK_003`, and nothing else in the API is
- * affected. `eventsBaseUrl` is the API's public origin as Slack reaches it,
+ * connecting an app answers `SLACK_003`, and an app connected before the key
+ * was removed stops (its events, answers, channel checks and routines) until it
+ * is back; nothing else in the API is affected. `eventsBaseUrl` is the API's public origin as Slack reaches it,
  * `BETTER_AUTH_URL` when unset; `apiUrl` is Slack's Web API, the seam an
  * end-to-end run points at a stub.
  */

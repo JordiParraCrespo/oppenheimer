@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   FeatureFlagInvalidSegmentError,
@@ -28,6 +28,7 @@ export class UpdateFlagSegmentCommandHandler
     private readonly segments: FlagSegmentRepositoryPort,
     @Inject(FEATURE_FLAG_REPOSITORY)
     private readonly flags: FeatureFlagRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateFlagSegmentCommand): Promise<AggregateID> {
@@ -50,6 +51,7 @@ export class UpdateFlagSegmentCommandHandler
       segment.update(
         { name: command.name, description: command.description, conditions: command.conditions },
         { actorId: command.actorId, comment: command.comment },
+        this.clock.now().toDate(),
       );
       await this.segments.save(segment, manager);
       return segment.id;

@@ -23,6 +23,6 @@ export class FindGithubUserIdsQueryHandler
       this.grants.findByUserId(userId),
       this.tokens.findOwn(userId),
     ]);
-    return githubUserIdsOf(grant?.githubUserId ?? null, tokens);
+    return githubUserIdsOf(grant.isSome() ? grant.unwrap().githubUserId : null, tokens);
   }
 }

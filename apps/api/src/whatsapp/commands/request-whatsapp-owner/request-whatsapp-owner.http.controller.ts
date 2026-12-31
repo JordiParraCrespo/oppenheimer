@@ -71,8 +71,8 @@ export class RequestWhatsappOwnerHttpController {
   })
   @ApiProblemResponse({
     status: 429,
-    description: 'The host’s send budget is spent',
-    code: 'WHATSAPP_009',
+    description: 'The host’s send budget is spent, or too many codes were asked for',
+    code: ['WHATSAPP_009', 'RATE_001'],
   })
   @ApiProblemResponse({
     status: 422,
@@ -92,6 +92,6 @@ export class RequestWhatsappOwnerHttpController {
     );
     // Removed since it was written.
     if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
-    return this.mapper.toResponse(view.account, view.hostOnline, new Date());
+    return this.mapper.toResponse(view);
   }
 }

@@ -52,6 +52,11 @@ export class ConnectGoogleCalendarHttpController {
     description: 'Five accounts already connected',
     code: 'CALENDAR_011',
   })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The account was disconnected again meanwhile',
+    code: 'CALENDAR_007',
+  })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'CALENDAR_004' })
   async connect(

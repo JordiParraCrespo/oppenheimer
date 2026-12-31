@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../../../__tests__/integration-services';
 import { outboxServiceFake } from '../../../../__tests__/platform-fakes.spec-support';
@@ -71,6 +72,7 @@ describe('sessions: sharing a session (integration)', () => {
 
   const share = (sessionId: string, settings: Partial<SessionShareSettings> = {}) =>
     SessionShareEntity.share({
+      now: new Date(),
       organizationId,
       sessionId,
       sharedByUserId: userId,
@@ -98,6 +100,7 @@ describe('sessions: sharing a session (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
     shares = new SessionShareRepository(
       dataSource.getRepository(SessionShareOrmEntity),

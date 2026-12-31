@@ -175,9 +175,11 @@ export class HttpMetricsModule implements NestModule {
       options.routes.length > HTTP_METRICS_MAX_RULES ||
       new Set(options.routes.map((rule) => rule.group)).size > HTTP_METRICS_MAX_GROUPS
     ) {
+      // allow(plain-error): a policy is read as the module is wired, so it stops the start, before any client
       throw new Error('HTTP metrics route policy exceeds its cardinality budget');
     }
     if (options.routes.some((rule) => !GROUP_NAME.test(rule.group))) {
+      // allow(plain-error): a policy is read as the module is wired, so it stops the start, before any client
       throw new Error('HTTP metrics groups must be static identifiers');
     }
     const policy: HttpMetricsOptions = Object.freeze({

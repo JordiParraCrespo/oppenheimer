@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A follow-up's rules: what two promises share, when each job is due and
  * what a due job does against the row, and which outcomes the person hears.
@@ -16,8 +17,7 @@ import {
 } from '../domain/follow-ups/bot-follow-up.policy';
 
 const NOW = new Date('2026-11-29T15:00:00Z');
-const MINUTE = 60_000;
-const at = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
+const at = (minutes: number) => Time.fromDate(NOW).add(Duration.minutes(minutes)).toDate();
 const FOLLOW_UP = { id: 'f-1', organizationId: 'org-1', deadlineAt: at(180) };
 
 describe('followUpConditionKey', () => {
@@ -74,7 +74,9 @@ describe('firstFollowUpJob and nextFollowUpJob', () => {
   it('stages the expiry a grace after the look at the deadline', () => {
     const job = nextFollowUpJob(FOLLOW_UP, 6, at(180));
     expect(job).toMatchObject({ step: 7, kind: 'expire' });
-    expect(job.at).toEqual(new Date(at(180).getTime() + BOT_FOLLOW_UP_EXPIRY_GRACE_MS));
+    expect(job.at).toEqual(
+      Time.fromDate(at(180)).add(Duration.milliseconds(BOT_FOLLOW_UP_EXPIRY_GRACE_MS)).toDate(),
+    );
   });
 });
 

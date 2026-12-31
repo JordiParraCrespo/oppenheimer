@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
@@ -9,6 +9,8 @@ import { Email } from '../../../../users/domain/value-objects/email.value-object
 import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborators.spec-support';
 import { DeleteAvatarCommand } from '../delete-avatar.command';
 import { DeleteAvatarCommandHandler } from '../delete-avatar.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(avatarUrl: string | null): UserEntity {
   return UserEntity.create({
@@ -50,6 +52,7 @@ describe('DeleteAvatarCommandHandler', () => {
       userRepositoryFake(repo),
       avatars,
       sessionCacheFake(sessionCache),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -77,6 +80,7 @@ describe('DeleteAvatarCommandHandler', () => {
     await service.execute(new DeleteAvatarCommand({ userId: 'user-uuid' }));
 
     expect(user.avatarUrl).toBeNull();
+    expect(user.updatedAt).toEqual(NOW);
     expect(avatars.remove).toHaveBeenCalledWith('avatars/user-uuid.png');
   });
 

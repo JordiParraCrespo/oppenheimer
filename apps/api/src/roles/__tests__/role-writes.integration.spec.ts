@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
@@ -93,11 +94,11 @@ describe('writes to a role (integration)', () => {
           }),
         ),
       update: (props: { description?: string; permissions?: PermissionDefinition[] }) =>
-        new UpdateRoleCommandHandler(roles, everyone).execute(
+        new UpdateRoleCommandHandler(roles, everyone, systemClock).execute(
           new UpdateRoleCommand({ roleId, ...props }),
         ),
       setPermissions: (permissions: PermissionDefinition[]) =>
-        new UpdateRolePermissionsCommandHandler(roles, everyone).execute(
+        new UpdateRolePermissionsCommandHandler(roles, everyone, systemClock).execute(
           new UpdateRolePermissionsCommand({ roleId, permissions }),
         ),
       remove: () =>

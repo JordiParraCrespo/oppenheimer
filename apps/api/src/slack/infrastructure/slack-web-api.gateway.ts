@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import {
   AppError,
+  Duration,
   fetchUpstream,
   type RefusalReader,
   secretBucket,
@@ -29,9 +30,9 @@ const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 /** A name looked up while Slack waits for its event's answer: short, or the id stands. */
 const NAME_TIMEOUT_MS = 1_500;
 /** How long a person's name is kept: a renamed person reads by their old name for up to a day. */
-const NAME_TTL_SECONDS = 86_400;
+const NAME_TTL_SECONDS = Duration.days(1).toSeconds();
 /** How long an app Slack refused `users.info` for (made before it asked for `users:read`) is not asked again. */
-const UNSCOPED_TTL_SECONDS = 3_600;
+const UNSCOPED_TTL_SECONDS = Duration.hours(1).toSeconds();
 /** A reaction the turn waits on before it runs: short, so a slow Slack holds a turn up little. */
 const REACTION_TIMEOUT_MS = 3_000;
 /** What `reactions.add` and `reactions.remove` answer when the message already is as asked. */
@@ -44,7 +45,14 @@ const LIMITS = { maxInFlight: 8, maxQueued: 20, maxWaitMs: 5_000 };
  */
 const BUDGET = { units: 40, windowMs: 60_000 };
 
-/** What Slack calls a token that will not work again: the app reads `revoked` until connected anew. */
+/**
+ * What Slack answers when it refuses a call for its token (`SLACK_004`).
+ * What it does to the app is its caller's (`slackTokenRefusal`): an answer
+ * (`reply-on-slack`) marks the app revoked for any of them, a reaction the bot
+ * chose (`react-on-slack`) for any but `missing_scope`. The working reaction, a
+ * fixed line, a name, an image, a channel read and the urgent notice to an owner
+ * (`notify-slack-owner`) change nothing on it.
+ */
 const REFUSED_TOKEN = new Set([
   'invalid_auth',
   'not_authed',

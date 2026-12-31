@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import type { SubmitPullRequestReviewDto } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { pullRequestWriteFake } from '../../../../github/__tests__/github-ports.spec-support';
@@ -57,6 +57,7 @@ function submit(
     pullRequestWriteFake(port),
     pullRequestRepositoryFake(stored.pulls),
     pullRequestSyncJobsFake(stored.jobs),
+    systemClock,
   ).execute(
     new SubmitPullRequestReviewCommand({
       scope: SCOPE,

@@ -48,7 +48,7 @@ describe('FeatureFlagRepository.serialized', () => {
   it('writes and stages events on the manager it is given, not on a second transaction', async () => {
     const { flags, manager, saved, outbox } = repository();
     const flag = FeatureFlagEntity.createFor('api_token_creation', true);
-    flag.setEnabled(false, { actorId: 'admin-1' });
+    flag.setEnabled(false, { actorId: 'admin-1' }, new Date());
 
     await flags.serialized((m) => flags.save(flag, m));
 
