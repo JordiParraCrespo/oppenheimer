@@ -1,8 +1,10 @@
+import type { BotStepCause } from '@oppenheimer/shared/schemas/bot-step-cause';
+
 /** What one attachment is to a bot: text it can read, an image to show, or neither. */
 export type AttachmentReading =
   | { kind: 'text'; format: string; text: string; truncated: boolean }
   | { kind: 'image'; mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp' }
-  | { kind: 'unreadable'; reason: string };
+  | { kind: 'unreadable'; reason: string; cause: BotStepCause };
 
 /**
  * Reads an attachment's bytes as a bot can take them: PDFs, Word, Excel and

@@ -289,9 +289,10 @@ describe('chatExportHeader and chatExportChunk', () => {
         sessionId: null,
         stage: 'finished',
         reason: 'Exit code 1',
+        cause: { code: 'exitCode', values: { exit: '1' } },
       },
     });
-    expect(chatExportChunk(failed, words)).toContain('(Run pnpm test)\nExit code 1\n');
+    expect(chatExportChunk(failed, words)).toContain('(Run pnpm test)\nbots.chat.cause.exitCode');
     const ran = message('event', 'Ana approved a call', 5, {
       event: {
         kind: 'approval',

@@ -642,12 +642,12 @@ describe('BotHostToolsFactory', () => {
 
     // What breaks this: a conversation nobody could read drawn as read.
     it.each([
-      ['host_offline', 'Its host is offline'],
-      ['timed_out', 'Its host did not answer in time'],
-      ['host_refused', 'Its host could not read it'],
+      ['host_offline', 'The session’s host is offline'],
+      ['timed_out', 'The session’s host did not answer in time'],
+      ['host_refused', 'The session’s host could not read it'],
       ['cloud_vendor', 'Its conversation is in its vendor’s cloud', 'unsupported'],
       ['agent_keeps_none', 'Its agent keeps no conversation to read', 'unsupported'],
-      ['runner_too_old', 'The runner on its host is too old for this', 'unsupported'],
+      ['runner_too_old', 'The runner on the session’s host is too old for this', 'unsupported'],
     ])(
       'says for the chat that %s kept it from reading',
       async (reason, said, status = 'unavailable') => {
@@ -658,7 +658,7 @@ describe('BotHostToolsFactory', () => {
         });
         // The bot reads its own words for it, never the person's line.
         expect(content).not.toContain(said);
-        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
           kind: 'failed',
           reason: said,
         });

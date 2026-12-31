@@ -270,7 +270,11 @@ describe('BotTrace', () => {
             name: 'mcp__oppenheimer__hosts_run',
             input: { host: 'build-02', cwd: '/srv/api', argv: ['pnpm', 'test', 'sign in'] },
             output: 'Ran on build-02. Exit code 1.\n2 of 40 failed',
-            outcome: { kind: 'failed', reason: 'Exit code 1' },
+            outcome: {
+              kind: 'failed',
+              reason: 'Exit code 1',
+              cause: { code: 'exitCode', values: { exit: '1' } },
+            },
           }),
         ]}
       />,
@@ -279,7 +283,8 @@ describe('BotTrace', () => {
     expect(within(line).getByText("pnpm test 'sign in'")).toBeTruthy();
     expect(line.textContent).not.toContain('/srv/api');
     expect(within(line).getByText('common.chat.tools.failed')).toBeTruthy();
-    expect(within(line).getByText('Exit code 1')).toBeTruthy();
+    // The code's words, in the reader's language, not the ones stored in English.
+    expect(within(line).getByText('bots.chat.cause.exitCode')).toBeTruthy();
     expect(line.textContent).toContain('common.chat.tools.done.command');
     expect(line.textContent).not.toContain('2 of 40 failed');
   });

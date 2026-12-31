@@ -125,7 +125,10 @@ describe('terminal tools', () => {
     ],
   ])('says for the chat why the host did not answer: %j', async (outcome, reason) => {
     const { data } = await setup(outcome).call('read_terminal', { session_id: SESSION });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({ kind: 'failed', reason });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+      kind: 'failed',
+      reason,
+    });
   });
 
   it.each<[string, unknown, () => string | null, RegExp]>([

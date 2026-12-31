@@ -5791,6 +5791,38 @@ export type BotToolStepOutcomeResponseDto = {
      * Why it failed, on one line ("Exit code 1"); null when it was asked for.
      */
     reason: string | null;
+    /**
+     * The same as a code; absent when the words are a system’s own, and on older steps.
+     */
+    cause?: BotStepCauseResponseDto;
+};
+
+export type BotStepCauseResponseDto = {
+    /**
+     * Which cause (`BOT_STEP_CAUSES` in the shared schemas).
+     */
+    code: string;
+    /**
+     * What its words name: a host, an exit code, when a limit lifts (`until`, ISO).
+     */
+    values: {
+        [key: string]: string;
+    };
+    /**
+     * The cause behind it, when it has one: what a host refused with.
+     */
+    because?: {
+        /**
+         * Which cause (`BOT_STEP_CAUSES` in the shared schemas).
+         */
+        code: string;
+        /**
+         * What its words name: a host, an exit code, when a limit lifts (`until`, ISO).
+         */
+        values: {
+            [key: string]: string;
+        };
+    };
 };
 
 export type BotApprovalEventResponseDto = {
@@ -5816,6 +5848,10 @@ export type BotApprovalEventResponseDto = {
      * Why an approved call did not do its work, on one line; absent when it did, and on older lines.
      */
     reason?: string;
+    /**
+     * The same as a code; absent when the words are a system’s own, and on older lines.
+     */
+    cause?: BotStepCauseResponseDto;
     /**
      * Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.
      */

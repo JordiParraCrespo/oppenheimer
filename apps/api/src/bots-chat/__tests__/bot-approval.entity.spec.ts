@@ -178,23 +178,26 @@ describe('approvedCallFailure', () => {
         isError: false,
         outcome: failedBecause('Exit code 1'),
       }),
-    ).toBe('Exit code 1');
+    ).toEqual({ kind: 'failed', reason: 'Exit code 1' });
   });
 
   it('is the first line of a call that errored', () => {
     expect(
       approvedCallFailure({ content: 'SESSIONS_010: Host offline.\nTry later', isError: true }),
-    ).toBe('SESSIONS_010: Host offline.');
+    ).toEqual({ kind: 'failed', reason: 'SESSIONS_010: Host offline.' });
   });
 
   // What breaks this: "Done" over a call Gmail stopped, or the advice to the model shown as the reason.
-  it('names the system that limited the call, whether it errored or stopped partway', () => {
+  it('names the system that limited the call and until when, whether it errored or stopped partway', () => {
     const rateLimit = { system: 'Gmail', resetAt: NOW };
-    const reason = 'Gmail is limiting requests, so some of it may not be done.';
     for (const isError of [true, false]) {
       expect(
         approvedCallFailure({ content: 'MAIL_008: wait, do not retry', isError, rateLimit }),
-      ).toBe(reason);
+      ).toEqual({
+        kind: 'failed',
+        reason: 'Gmail is limiting requests until 10:00 UTC, so some of it may not be done.',
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until: NOW.toISOString() } },
+      });
     }
   });
 

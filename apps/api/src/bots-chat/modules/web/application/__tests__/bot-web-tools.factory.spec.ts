@@ -14,6 +14,7 @@ import {
   SHOWN_IMAGES_DATA_KEY,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   STEP_OUTCOME_DATA_KEY,
   stepOutcomeOfData,
@@ -21,6 +22,7 @@ import {
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
+import { plainMiss } from '../../domain/web-reason.policy';
 import type {
   WebImageResult,
   WebPagePort,
@@ -54,12 +56,13 @@ const context = (): BotToolContext => ({
 /** A refusal as the adapter words it: what happened, then advice for the bot only. */
 const NOT_PUBLIC = promptText('web/tools.resolve-reason-address-public-internet');
 
+/** A miss for a call the test does not look at. */
+const UNUSED = { kind: 'failed' as const, ...plainMiss(causeOf('connectionFailed')) };
+
 function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   const web = {
     fetch: vi.fn<WebPagePort['fetch']>(async () => result),
-    fetchImage: vi.fn<WebPagePort['fetchImage']>(async (url) =>
-      image ? image(url) : { kind: 'failed', reason: 'unused' },
-    ),
+    fetchImage: vi.fn<WebPagePort['fetchImage']>(async (url) => (image ? image(url) : UNUSED)),
   };
   const attachments = { insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => {}) };
   const files = {
@@ -194,7 +197,11 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('says why a page was refused', async () => {
-    const { definition } = setup({ kind: 'refused', reason: NOT_PUBLIC });
+    const { definition } = setup({
+      kind: 'refused',
+      reason: NOT_PUBLIC,
+      cause: causeOf('addressPrivate'),
+    });
     const { content, isError, data } = await definition
       .bind(context())
       .run({ url: 'http://10.0.0.1/' }, { signal });
@@ -204,11 +211,12 @@ describe('BotWebToolsFactory', () => {
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
       kind: 'failed',
       reason: 'That address is not on the public internet.',
+      cause: { code: 'addressPrivate', values: {} },
     });
   });
 
   it(`stops a turn at ${WEB_FETCHES_PER_TURN} pages, and starts the next turn afresh`, async () => {
-    const { web, definition } = setup({ kind: 'failed', reason: 'The connection failed.' });
+    const { web, definition } = setup(UNUSED);
     const turn = definition.bind(context());
     for (let call = 0; call < WEB_FETCHES_PER_TURN; call++) {
       await turn.run({ url: 'https://example.com/' }, { signal });
@@ -224,10 +232,10 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('shows an image as the bot’s own attachment, named by its caption or its address', async () => {
-    const { showImage, files, attachments, web } = setup(
-      { kind: 'failed', reason: 'unused' },
-      (url) => ({ kind: 'image', image: { url, bytes: PNG } }),
-    );
+    const { showImage, files, attachments, web } = setup(UNUSED, (url) => ({
+      kind: 'image',
+      image: { url, bytes: PNG },
+    }));
     const result = await showImage.bind(context()).run(
       {
         images: [
@@ -265,13 +273,10 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('refuses a body that is not an image, whatever its server called it, and stores nothing', async () => {
-    const { showImage, files, attachments } = setup(
-      { kind: 'failed', reason: 'unused' },
-      (url) => ({
-        kind: 'image',
-        image: { url, bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
-      }),
-    );
+    const { showImage, files, attachments } = setup(UNUSED, (url) => ({
+      kind: 'image',
+      image: { url, bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
+    }));
     const result = await showImage
       .bind(context())
       .run({ images: [{ url: 'https://example.com/x.svg' }] }, { signal });
@@ -287,7 +292,7 @@ describe('BotWebToolsFactory', () => {
   });
 
   it(`stops a turn at ${SHOWN_IMAGES_PER_TURN} images, fetching none past it`, async () => {
-    const { showImage, web } = setup({ kind: 'failed', reason: 'unused' }, (url) => ({
+    const { showImage, web } = setup(UNUSED, (url) => ({
       kind: 'image',
       image: { url, bytes: PNG },
     }));
@@ -306,10 +311,10 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('counts a call that showed some of its images as done', async () => {
-    const { showImage } = setup({ kind: 'failed', reason: 'unused' }, (url) =>
+    const { showImage } = setup(UNUSED, (url) =>
       url.endsWith('.png')
         ? { kind: 'image', image: { url, bytes: PNG } }
-        : { kind: 'refused', reason: 'a private address' },
+        : { kind: 'refused', reason: 'a private address', cause: causeOf('addressPrivate') },
     );
     const { content, data } = await showImage
       .bind(context())
@@ -319,17 +324,19 @@ describe('BotWebToolsFactory', () => {
   });
 
   it.each([
-    ['too large', 'None of the 2 images could be shown'],
+    [causeOf('imageTooLarge'), 'None of the 2 images could be shown'],
     [
-      NOT_PUBLIC,
+      causeOf('addressPrivate'),
       'None of the 2 images could be shown: That address is not on the public internet.',
     ],
   ])(
     'says why none of several images could be shown, the second one for %j',
     async (other, reason) => {
-      const { showImage } = setup({ kind: 'failed', reason: 'unused' }, (url) => ({
+      const { showImage } = setup(UNUSED, (url) => ({
         kind: 'refused',
-        reason: url.endsWith('a') ? NOT_PUBLIC : other,
+        ...(url.endsWith('a')
+          ? { reason: NOT_PUBLIC, cause: causeOf('addressPrivate') }
+          : { reason: 'advice', cause: other }),
       }));
       const { data, content } = await showImage
         .bind(context())

@@ -139,7 +139,7 @@ describe('a call refused over a host’s switch', () => {
     expect(result.content).toContain('already being asked to fix this');
     expect(raisedCard(result)).toBe(true);
     // The person's chat marks the call failed, whichever host tool it was.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason: expect.stringMatching(/^pop-os refused: (?!off$)./),
     });

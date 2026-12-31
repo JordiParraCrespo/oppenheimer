@@ -1,33 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
-import { whatHappened } from '../domain/web-reason.policy';
+import { causeOf, causeWords } from '../../../domain/messages/bot-step-cause.policy';
+import { sharedCause } from '../domain/web-reason.policy';
 
 /**
- * Why a page or an image was not had, as the person reads it. What breaks
- * this: the advice each reason gives the bot ("Say so, and look for…") shown
- * to the person as the reason, or a dot inside a name cutting the sentence.
+ * Why none of several pages was had, as the person reads it. What breaks this:
+ * one page's reason given for pages that failed for another, or a call with
+ * one page counted as "none of the 1".
  */
-describe('whatHappened', () => {
+describe('sharedCause', () => {
+  const gone = causeOf('addressAnswered', { status: '404' });
+  const down = causeOf('addressAnswered', { status: '503' });
+
   it.each([
+    ['one page', [gone], 'The address answered 404.'],
     [
-      promptText('web/tools.page-reason', { contentType: 'application/pdf' }),
-      'Not a text page (application/pdf); it was not read.',
+      'two that failed alike',
+      [gone, gone],
+      'None of the 2 pages was read: The address answered 404.',
     ],
-    [
-      promptText('web/tools.resolve-reason-name-does-resolve', { host: 'shop.acme.example' }),
-      'The name shop.acme.example does not resolve.',
-    ],
-    [
-      promptText('web/tools.resolve-reason-address-public-internet'),
-      'That address is not on the public internet.',
-    ],
-    [
-      promptText('web/tools.fetch-image-reason', { maxBytes: '5242880' }),
-      'The image is larger than 5242880 bytes.',
-    ],
-    ['The address answered 404.', 'The address answered 404.'],
-    ['fetch failed', 'fetch failed'],
-  ])('keeps of %j what happened', (reason, said) => {
-    expect(whatHappened(reason)).toBe(said);
+    ['two that did not', [gone, down], 'None of the 2 pages was read'],
+  ])('says of %s why it was not read', (_which, causes, said) => {
+    const cause = sharedCause(causes, 'pages');
+    expect(cause && causeWords(cause)).toBe(said);
+  });
+
+  it('has nothing to say when nothing was asked for', () => {
+    expect(sharedCause([], 'images')).toBeNull();
   });
 });

@@ -84,12 +84,13 @@ describe('BotEventLine', () => {
             sessionId: null,
             stage: 'finished',
             reason: 'Exit code 1',
+            cause: { code: 'exitCode', values: { exit: '1' } },
           },
         })}
       />,
     );
     expect(screen.getByText('bots.chat.event.finishedFailed|Run pnpm test')).toBeTruthy();
-    expect(screen.getByText('Exit code 1')).toBeTruthy();
+    expect(screen.getByText('bots.chat.cause.exitCode')).toBeTruthy();
   });
 
   it('draws answered questions with each answer under the line, and a dismissal as dismissed', () => {

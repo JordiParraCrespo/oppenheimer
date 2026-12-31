@@ -1,3 +1,4 @@
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
@@ -64,5 +65,5 @@ export const sessionActionFailure = ({
   startOwed: boolean;
 }): BotStepOutcome | null =>
   verb === 'restart' && hints.includes('host_offline') && !startOwed
-    ? failedBecause('Its host is offline')
+    ? failedBecause(causeOf('sessionHostOffline'))
     : null;

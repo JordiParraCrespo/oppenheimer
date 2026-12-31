@@ -4,6 +4,7 @@ import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   STEP_OUTCOME_DATA_KEY,
   stepOutcomeOfData,
@@ -25,6 +26,7 @@ import {
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
 import { productListingsOf } from '../../domain/bot-product-listing.factory';
+import { plainMiss } from '../../domain/web-reason.policy';
 import { structuredDataOf } from '../../infrastructure/product-structured-data.util';
 import type { WebPagePort, WebPageResult } from '../../infrastructure/web-page.port';
 import { BotProductToolsFactory } from '../bot-product-tools.factory';
@@ -74,7 +76,8 @@ function setup(clock: Clock = CALL_CLOCK) {
   const web = {
     fetch: vi.fn<WebPagePort['fetch']>(async (url): Promise<WebPageResult> => {
       const html = PAGES[url];
-      if (!html) return { kind: 'failed', reason: 'The address answered 404.' };
+      if (!html)
+        return { kind: 'failed', ...plainMiss(causeOf('addressAnswered', { status: '404' })) };
       return {
         kind: 'page',
         page: {
@@ -453,7 +456,11 @@ describe('BotProductToolsFactory', () => {
   it('gives the bot what to do about a page it cannot read, and the person only why', async () => {
     const { web, lookup } = setup();
     const reason = promptText('web/tools.page-reason', { contentType: 'application/pdf' });
-    web.fetch.mockResolvedValueOnce({ kind: 'refused', reason });
+    web.fetch.mockResolvedValueOnce({
+      kind: 'refused',
+      reason,
+      cause: causeOf('pageNotText', { type: 'application/pdf' }),
+    });
     const { content, data } = await lookup
       .bind(context())
       .run(

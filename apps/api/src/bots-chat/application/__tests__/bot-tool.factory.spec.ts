@@ -150,7 +150,7 @@ describe('defineBotTool, an asking tool', () => {
     expect(result.content).toContain('"Stop the old thing"');
     expect(result.content).toContain('only one can wait at a time');
     // Drawn as asked, the person would look for a card that is not there.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason: 'Another card is still waiting for an answer',
     });

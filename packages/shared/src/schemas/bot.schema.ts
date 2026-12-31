@@ -17,6 +17,7 @@ import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
+import type { BotStepCause } from './bot-step-cause.schema.js';
 import { listPageSchema } from './pagination.schema.js';
 import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
@@ -872,6 +873,8 @@ export interface BotApprovalEvent {
   approvalId?: string;
   /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
   reason?: string;
+  /** The same as a code, to say in the reader's language; absent when the words are a system's own. */
+  cause?: BotStepCause;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call

@@ -1442,7 +1442,9 @@ describe('BotSessionToolsFactory', () => {
     ]);
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const { data } = await call('restart_session', { session_id: session.id });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('Its host is offline');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'The session’s host is offline',
+    );
   });
 
   // What breaks this: a launch the API still sends marked as lost.

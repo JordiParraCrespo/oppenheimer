@@ -102,14 +102,16 @@ describe('BotFormToolsFactory', () => {
     });
     expect(JSON.stringify(result)).toContain('Two fields share the id');
     expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
-      /^Two fields share the id/,
+      /not valid: Two fields share the id/,
     );
     const noOptions = await call({
       title: 'Pick',
       fields: [{ id: 'c', kind: 'select', label: 'C' }],
     });
     expect(JSON.stringify(noOptions)).toContain('Not asked');
-    expect(stepOutcomeOfData(noOptions.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(/^fields/);
+    expect(stepOutcomeOfData(noOptions.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
+      /not valid: fields/,
+    );
     expect(forms.insertPending).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,5 @@
+import type { BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
@@ -10,38 +12,56 @@ export interface HostOutcome {
   detail?: string;
 }
 
-/** A tool's refusals by the host's code, each with what it means in words. */
-export type HostRefusals = Readonly<Record<string, { meaning: string }>>;
+/** A tool's refusals by the host's code, each with what it means in words for the model. */
+export type HostRefusals<Said = { meaning: string }> = Readonly<
+  Partial<Record<BotHostRefusal, Said>>
+>;
+
+/** What a tool says of a code, when it is one of its refusals. */
+export const refusalSaid = <Said>(
+  refusals: HostRefusals<Said>,
+  code: string | undefined,
+): Said | undefined => refusals[code as BotHostRefusal];
 
 /** What a failure's code means when the tool knows it as a refusal; none for a code that may come after the work. */
-export const refusalIn = (refusals: HostRefusals, { code }: HostOutcome): string | undefined =>
-  code === undefined ? undefined : refusals[code]?.meaning;
+export const refusalIn = (
+  refusals: HostRefusals,
+  { code }: HostOutcome,
+): BotStepCause | undefined => refusalSaid(refusals, code) && causeOf(code as BotHostRefusal);
 
 /**
  * Why a host did not do what a tool asked, for the person's chat; null when it
- * answered. `refusal` is what the tool knows the code to mean (`refusalIn`). A
+ * answered. `host` is null when it cannot be named, and is then "the session's
+ * host". `refusal` is what the tool knows the code to mean (`refusalIn`). A
  * code it does not know, or a host that went quiet, may come after the work,
  * and the reason says so: read as a plain failure, a push would be made twice.
  */
 export function hostFailure(
   outcome: HostOutcome,
-  host: string,
-  refusal?: string,
+  host: string | null,
+  refusal?: BotStepCause,
 ): BotStepOutcome | null {
   switch (outcome.kind) {
     case 'host_offline':
-      return failedBecause(`${host} is offline`);
+      return failedBecause(host ? causeOf('hostOffline', { host }) : causeOf('sessionHostOffline'));
     case 'not_supported':
-      return failedBecause(`The runner on ${host} is too old for this`);
+      return failedBecause(host ? causeOf('hostTooOld', { host }) : causeOf('sessionHostTooOld'));
     case 'timed_out':
-      return failedBecause(`${host} did not answer in time; it may have done it`);
+      return failedBecause(host ? causeOf('hostSilent', { host }) : causeOf('sessionHostSilent'));
     case 'failed':
-      return failedBecause(
-        refusal
-          ? `${host} refused: ${refusal}`
-          : `It may have been done, but ${host} failed: ${outcome.detail ?? outcome.code}`,
-      );
+      return failedBecause(failureCause(outcome, host, refusal));
     default:
       return null;
   }
+}
+
+/** A failure a host answered with: a refusal, which did nothing, or one that may have come after the work. */
+function failureCause(
+  { code, detail = code ?? '' }: HostOutcome,
+  host: string | null,
+  because?: BotStepCause,
+): BotStepCause {
+  // With no host to name, the refusal alone: a session that has none is refused here, by no host.
+  if (because) return host ? causeOf('hostRefused', { host, because }) : because;
+  return host ? causeOf('hostUnsure', { host, detail }) : causeOf('sessionHostUnsure', { detail });
 }

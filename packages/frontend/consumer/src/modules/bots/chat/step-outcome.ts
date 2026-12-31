@@ -1,4 +1,5 @@
 import type { BotSubagentRun } from '@oppenheimer/shared/schemas/bot';
+import type { BotStepCause } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { firstLine } from '../../chat/first-line';
 import type { BotToolStep } from '../bot-conversation.entity';
 
@@ -12,12 +13,18 @@ import type { BotToolStep } from '../bot-conversation.entity';
 export const wasAsked = (step: Pick<BotToolStep, 'outcome'>): boolean =>
   step.outcome?.kind === 'asked';
 
+/** Why a call failed: the API's words on one line, and the same as a code when it has one. */
+export interface StepFailure {
+  reason: string | null;
+  cause?: BotStepCause;
+}
+
 /** That the call failed, and why on one line when it is known; null when it did not. */
 export function stepFailure(
   step: Pick<BotToolStep, 'isError' | 'output' | 'outcome'>,
-): { reason: string | null } | null {
+): StepFailure | null {
   if (step.isError) return { reason: firstLine(step.output) };
-  return step.outcome?.kind === 'failed' ? { reason: step.outcome.reason } : null;
+  return step.outcome?.kind === 'failed' ? step.outcome : null;
 }
 
 /** Whether a subagent that has ended did not do its task: it failed, was cancelled or ran out of time. */

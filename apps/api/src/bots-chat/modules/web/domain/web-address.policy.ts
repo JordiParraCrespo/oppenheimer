@@ -1,5 +1,7 @@
 import { BlockList, isIP } from 'node:net';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import type { WebMiss } from './web-reason.policy';
 
 /**
  * Which addresses a bot's `web_fetch` may reach: public
@@ -77,16 +79,29 @@ function embeddedIpv4(address: string): string | null {
 }
 
 /** Why a URL is refused before anything is resolved, or null when it may be tried. */
-export function refuseUrl(url: URL): string | null {
+const NOT_PUBLIC: WebMiss = {
+  reason: promptText('web/tools.refused-not-public'),
+  cause: causeOf('addressPrivate'),
+};
+
+export function refuseUrl(url: URL): WebMiss | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return promptText('web/tools.refused-not-http', { protocol: String(url.protocol) });
+    return {
+      reason: promptText('web/tools.refused-not-http', { protocol: url.protocol }),
+      cause: causeOf('urlNotWeb', { protocol: url.protocol }),
+    };
   }
-  if (url.username || url.password) return promptText('web/tools.refused-has-credentials');
+  if (url.username || url.password) {
+    return {
+      reason: promptText('web/tools.refused-has-credentials'),
+      cause: causeOf('urlHasPassword'),
+    };
+  }
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(host) && !isPublicAddress(host)) return promptText('web/tools.refused-not-public');
+  if (isIP(host) && !isPublicAddress(host)) return NOT_PUBLIC;
   const lower = host.toLowerCase();
   if (lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.internal')) {
-    return promptText('web/tools.refused-not-public');
+    return NOT_PUBLIC;
   }
   return null;
 }

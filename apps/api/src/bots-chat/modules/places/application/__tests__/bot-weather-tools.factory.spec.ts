@@ -366,7 +366,7 @@ describe('weather_forecast', () => {
       const { data, content } = await tool().run({ location, start, end }, { signal });
       // The bot reads its own words for it; a provider's answer is told to both.
       if (!why.startsWith('MET Norway')) expect(content).not.toContain(why);
-      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
         kind: 'failed',
         reason: why,
       });

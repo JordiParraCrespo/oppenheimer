@@ -42,7 +42,7 @@ describe('what a stop, a restart or a close answers', () => {
   it('fails for the chat only a restart its host never heard, which is not sent again', () => {
     const failure = (verb: 'stop' | 'restart' | 'close', ...hints: string[]) =>
       sessionActionFailure({ verb, hints, startOwed: false });
-    expect(failure('restart', 'host_offline')?.reason).toBe('Its host is offline');
+    expect(failure('restart', 'host_offline')?.reason).toBe('The session’s host is offline');
     expect(failure('restart')).toBeNull();
     // Its host had not started it yet, and launches it when it is back.
     const owed = { verb: 'restart', hints: ['host_offline'], startOwed: true } as const;

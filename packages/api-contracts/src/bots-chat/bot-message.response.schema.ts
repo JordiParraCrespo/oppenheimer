@@ -58,6 +58,22 @@ export const botToolStepRateLimitResponseSchema = z
   })
   .meta({ id: 'BotToolStepRateLimitResponseDto' });
 
+const causeCodeSchema = z.object({
+  code: z.string().meta({ description: 'Which cause (`BOT_STEP_CAUSES` in the shared schemas).' }),
+  values: z.record(z.string(), z.string()).meta({
+    description: 'What its words name: a host, an exit code, when a limit lifts (`until`, ISO).',
+  }),
+});
+
+/** Why a call did not do its work, as a code a client says in its own language. */
+export const botStepCauseResponseSchema = causeCodeSchema
+  .extend({
+    because: causeCodeSchema.optional().meta({
+      description: 'The cause behind it, when it has one: what a host refused with.',
+    }),
+  })
+  .meta({ id: 'BotStepCauseResponseDto' });
+
 /** What became of a call that answered without an error and still did not do its work, or may not have. */
 export const botToolStepOutcomeResponseSchema = z
   .object({
@@ -67,6 +83,10 @@ export const botToolStepOutcomeResponseSchema = z
     }),
     reason: z.string().nullable().meta({
       description: 'Why it failed, on one line ("Exit code 1"); null when it was asked for.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'The same as a code; absent when the words are a system’s own, and on older steps.',
     }),
   })
   .meta({ id: 'BotToolStepOutcomeResponseDto' });
@@ -144,6 +164,10 @@ export const botApprovalEventResponseSchema = z
     reason: z.string().optional().meta({
       description:
         'Why an approved call did not do its work, on one line; absent when it did, and on older lines.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'The same as a code; absent when the words are a system’s own, and on older lines.',
     }),
     stage: z.enum(BOT_APPROVAL_EVENT_STAGES).optional().meta({
       description:

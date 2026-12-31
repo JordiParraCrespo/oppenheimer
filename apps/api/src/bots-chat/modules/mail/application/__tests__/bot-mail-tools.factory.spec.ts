@@ -201,14 +201,18 @@ describe('BotMailToolsFactory', () => {
       filename: 'old.doc',
       mimeType: 'application/msword',
       sizeBytes: 2048,
-      reading: { kind: 'unreadable', reason: 'This format cannot be read.' },
+      reading: {
+        kind: 'unreadable',
+        reason: 'Files of type application/msword are not opened; only its name is known.',
+        cause: { code: 'attachmentType', values: { type: 'application/msword' } },
+      },
       bytes: Buffer.from(''),
     }));
     const input = { account: 'Work', message_id: 'm1', part_id: '1' };
     const { content, data } = await tool('read_mail_attachment').run(input, { signal });
     expect(content).toContain('not opened');
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'This format cannot be read.',
+      'Files of type application/msword are not opened.',
     );
   });
 

@@ -10,6 +10,7 @@ import {
 import { webSearchWords } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
+import { causeText } from '../../../../lib/cause-text';
 import { routineEventText } from '../../../../lib/routine-event';
 import { askedWords } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
@@ -114,7 +115,8 @@ function body(message: BotMessageEntity, words: Omit<ChatExportWords, 'botName'>
   if (message.role === 'event' && event?.kind === 'routine') return routineEventText(event, t);
   if (message.role === 'event' && event?.kind === 'approval') {
     const line = t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
-    return event.reason ? `${line}\n${event.reason}` : line;
+    const why = causeText(event, t, words.formatTime);
+    return why ? `${line}\n${why}` : line;
   }
   if (message.role === 'event' && event?.kind === 'question') return questionEventText(event, t);
   if (message.role === 'event' && event?.kind === 'form') return formEventText(event, t);

@@ -1,4 +1,5 @@
 import type { BotToolAnswer, BotToolFix } from '../../../../application/tools/bot-tool.factory';
+import type { BotStepCause } from '../../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { type HostOutcome, hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import type { HostSettingsCall } from './bot-host-settings.policy';
@@ -40,7 +41,7 @@ export function hostAnswer(
   content: string,
   outcome: HostOutcome,
   host: { id: string; name: string },
-  { refusal, program }: { refusal?: string; program?: string } = {},
+  { refusal, program }: { refusal?: BotStepCause; program?: string } = {},
 ): BotToolAnswer {
   return {
     content,

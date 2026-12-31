@@ -51218,11 +51218,60 @@
             "description": "Why it failed, on one line (\"Exit code 1\"); null when it was asked for.",
             "type": "string",
             "nullable": true
+          },
+          "cause": {
+            "description": "The same as a code; absent when the words are a system’s own, and on older steps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
           }
         },
         "required": [
           "kind",
           "reason"
+        ]
+      },
+      "BotStepCauseResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Which cause (`BOT_STEP_CAUSES` in the shared schemas)."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What its words name: a host, an exit code, when a limit lifts (`until`, ISO)."
+          },
+          "because": {
+            "description": "The cause behind it, when it has one: what a host refused with.",
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Which cause (`BOT_STEP_CAUSES` in the shared schemas)."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "What its words name: a host, an exit code, when a limit lifts (`until`, ISO)."
+              }
+            },
+            "required": [
+              "code",
+              "values"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "values"
         ]
       },
       "BotApprovalEventResponseDto": {
@@ -51267,6 +51316,14 @@
           "reason": {
             "description": "Why an approved call did not do its work, on one line; absent when it did, and on older lines.",
             "type": "string"
+          },
+          "cause": {
+            "description": "The same as a code; absent when the words are a system’s own, and on older lines.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
           },
           "stage": {
             "description": "Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.",

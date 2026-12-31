@@ -50,6 +50,7 @@ import {
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { type BotStepCause, causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
   ASKED,
   type BotStepOutcome,
@@ -258,13 +259,13 @@ export interface BotToolAnswer {
 }
 
 /** An answer that did not do the work: the words for the model, and why, for the person's chat. */
-export const notDone = (content: string, reason: string): BotToolAnswer => ({
+export const notDone = (content: string, why: BotStepCause | string): BotToolAnswer => ({
   content,
-  outcome: failedBecause(reason),
+  outcome: failedBecause(why),
 });
 
 /** Why a card was not put up, for the person's chat: one of the bot's is up already. */
-export const CARD_WAITING = 'Another card is still waiting for an answer';
+export const CARD_WAITING = causeOf('cardWaiting');
 
 /** What a call ended with: the words the model reads, and the session it reached, if any. */
 export interface BotToolResult {

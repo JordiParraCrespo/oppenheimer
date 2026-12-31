@@ -112,16 +112,19 @@ describe('DocumentAttachmentReaderAdapter', () => {
   it('leaves archives and programs closed, and says a damaged file could not be read', async () => {
     await expect(
       reader.read({ filename: 'all.zip', mimeType: 'application/zip', bytes: Buffer.from('PK') }),
-    ).resolves.toMatchObject({ kind: 'unreadable' });
+    ).resolves.toMatchObject({ kind: 'unreadable', cause: { code: 'attachmentType' } });
     await expect(
       reader.read({
         filename: 'setup.exe',
         mimeType: 'application/x-msdownload',
         bytes: Buffer.from('MZ'),
       }),
-    ).resolves.toMatchObject({ kind: 'unreadable' });
+    ).resolves.toMatchObject({
+      kind: 'unreadable',
+      cause: { code: 'attachmentType', values: { type: 'application/x-msdownload' } },
+    });
     await expect(
       reader.read({ filename: 'broken.docx', mimeType: '', bytes: Buffer.from('not a zip') }),
-    ).resolves.toMatchObject({ kind: 'unreadable', reason: expect.stringContaining('damaged') });
+    ).resolves.toMatchObject({ kind: 'unreadable', cause: { code: 'attachmentDamaged' } });
   });
 });

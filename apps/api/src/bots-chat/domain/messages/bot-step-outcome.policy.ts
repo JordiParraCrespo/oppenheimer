@@ -1,5 +1,6 @@
 import { BOT_STEP_OUTCOMES, type BotStepOutcomeKind } from '@oppenheimer/shared/schemas/bot';
 import { firstLine, startOf } from '../tools/bot-tool-text.policy';
+import { type BotStepCause, causeOfRecord, causeWords } from './bot-step-cause.policy';
 
 /**
  * What became of a call that answered the model without an error and still did
@@ -14,6 +15,8 @@ export interface BotStepOutcome {
   kind: BotStepOutcomeKind;
   /** Why it failed, on one line for the person ("Exit code 1"); null when it was asked for. */
   reason: string | null;
+  /** The same as a code, for a client to say in its own language; absent when the words are a system's own. */
+  cause?: BotStepCause;
 }
 
 /** The key a call's data carries its outcome under, as JSON. */
@@ -24,18 +27,29 @@ const REASON_MAX = 300;
 /** A call that is on a card and has not run. */
 export const ASKED: BotStepOutcome = { kind: 'asked', reason: null };
 
-/** A call that did not do its work, or may not have, and why: the first line of it. */
-export const failedBecause = (reason: string): BotStepOutcome => ({
-  kind: 'failed',
-  reason: startOf(firstLine(reason), REASON_MAX),
-});
+/**
+ * A call that did not do its work, or may not have, and why: a cause, or a
+ * system's own words (a provider's error), kept as their first line.
+ */
+export function failedBecause(why: BotStepCause | string): BotStepOutcome {
+  const line = (words: string) => startOf(firstLine(words), REASON_MAX);
+  return typeof why === 'string'
+    ? { kind: 'failed', reason: line(why) }
+    : { kind: 'failed', reason: line(causeWords(why)), cause: why };
+}
 
 /** An outcome as it is stored, or null when it is not one. */
 export function stepOutcomeOfRecord(value: unknown): BotStepOutcome | null {
   if (!value || typeof value !== 'object') return null;
-  const { kind, reason } = value as { kind?: unknown; reason?: unknown };
+  const { kind, reason, cause } = value as { kind?: unknown; reason?: unknown; cause?: unknown };
   const known = BOT_STEP_OUTCOMES.find((each) => each === kind);
-  return known ? { kind: known, reason: typeof reason === 'string' ? reason : null } : null;
+  if (!known) return null;
+  const code = causeOfRecord(cause);
+  return {
+    kind: known,
+    reason: typeof reason === 'string' ? reason : null,
+    ...(code && { cause: code }),
+  };
 }
 
 /** The outcome a call's data carried (JSON, as tool data is strings), or null when none or malformed. */

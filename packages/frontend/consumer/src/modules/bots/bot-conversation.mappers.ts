@@ -31,6 +31,7 @@ import {
   type BotMessageEvent,
   PULL_REQUEST_WAKE_EVENTS,
 } from '@oppenheimer/shared/schemas/bot';
+import { type BotStepCause, botStepCauseSchema } from '@oppenheimer/shared/schemas/bot-step-cause';
 import {
   type BotMailDraft,
   botMailDraftSchema,
@@ -60,6 +61,7 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
     rateLimit: step.rateLimit
       ? { system: step.rateLimit.system, resetAt: new Date(step.rateLimit.resetAt) }
       : null,
+    outcome: step.outcome && { ...step.outcome, cause: causeOf(step.outcome.cause) },
   }));
   return new BotMessageEntity(
     dto.id,
@@ -73,6 +75,11 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
     dto.reaction ?? null,
     dto.botReaction ?? null,
   );
+}
+
+/** Why a call did not do its work, as a code; none for one this client does not know, whose words are drawn. */
+function causeOf(cause: unknown): BotStepCause | undefined {
+  return botStepCauseSchema.safeParse(cause).data;
 }
 
 export function toAttachment(dto: BotAttachmentResponseDto): BotAttachment {
@@ -99,6 +106,7 @@ function toEvent(dto: NonNullable<BotMessageResponseDto['event']>): BotMessageEv
             sessionId: dto.sessionId ?? null,
             ...(dto.approvalId && { approvalId: dto.approvalId }),
             ...(dto.reason && { reason: dto.reason }),
+            cause: causeOf(dto.cause),
             ...(dto.stage && { stage: dto.stage }),
           }
         : null;

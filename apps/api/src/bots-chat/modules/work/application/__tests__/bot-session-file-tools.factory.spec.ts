@@ -185,7 +185,7 @@ describe('show_session_file', () => {
     // The bot reads its own words for it, never the person's line.
     expect(result.content).not.toContain(reason);
     expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason,
     });

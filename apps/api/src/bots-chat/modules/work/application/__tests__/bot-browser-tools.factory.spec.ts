@@ -355,7 +355,7 @@ describe('submit_in_browser', () => {
   ])('reports %s as unconfirmed, never as done, and not to retry', async (_, answer, reason) => {
     const result = await approved(answer).run();
     const { content } = result;
-    expect(result.outcome).toEqual({ kind: 'failed', reason });
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason });
     expect(content).toContain('unknown');
     expect(content).toContain('Do not submit again');
     expect(content).not.toContain('Submitted once');

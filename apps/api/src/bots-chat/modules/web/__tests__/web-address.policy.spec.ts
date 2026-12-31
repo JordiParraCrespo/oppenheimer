@@ -1,3 +1,4 @@
+import { causeWords } from '../../../domain/messages/bot-step-cause.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 
 /**
@@ -54,7 +55,10 @@ describe('refuseUrl', () => {
     ['http://[::1]/', 'not on the public internet'],
     ['http://169.254.169.254/latest/meta-data/', 'not on the public internet'],
   ])('refuses %s', (url, reason) => {
-    expect(refuseUrl(new URL(url))).toContain(reason);
+    const refusal = refuseUrl(new URL(url));
+    expect(refusal?.reason).toContain(reason);
+    // The person is told the same, in words of their own language.
+    expect(refusal && causeWords(refusal.cause)).toContain(reason);
   });
 
   it('lets a public https URL through to be resolved', () => {

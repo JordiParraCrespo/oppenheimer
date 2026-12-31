@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { hostFailure } from '../domain/hosts/bot-host-failure.policy';
 
 /**
@@ -24,8 +25,8 @@ describe('hostFailure', () => {
     [
       'refused',
       { kind: 'failed', code: 'BROWSER_001', detail: 'raw' },
-      'the browser is off',
-      'studio refused: the browser is off',
+      causeOf('BROWSER_001'),
+      'studio refused: browsers for bots are switched off on this host',
     ],
     [
       'failed with words of its own',
@@ -40,7 +41,28 @@ describe('hostFailure', () => {
       'It may have been done, but studio failed: UNEXPECTED_REPLY',
     ],
   ])('says so for a host that %s', (_, outcome, refusal, reason) => {
-    expect(hostFailure(outcome, 'studio', refusal)).toEqual({ kind: 'failed', reason });
+    expect(hostFailure(outcome, 'studio', refusal)).toMatchObject({ kind: 'failed', reason });
+  });
+
+  // What breaks this: a Spanish console with nothing but the English words to show.
+  it('names the refusal apart from the host, for a client that says it in its own language', () => {
+    const outcome = { kind: 'failed', code: 'BROWSER_001' };
+    expect(hostFailure(outcome, 'studio', causeOf('BROWSER_001'))?.cause).toEqual({
+      code: 'hostRefused',
+      values: { host: 'studio' },
+      because: { code: 'BROWSER_001', values: {} },
+    });
+  });
+
+  it.each([
+    [{ kind: 'host_offline' }, 'The session’s host is offline'],
+    [{ kind: 'timed_out' }, 'The session’s host did not answer in time; it may have done it'],
+    [
+      { kind: 'failed', code: 'X', detail: 'it broke' },
+      'It may have been done, but the session’s host failed: it broke',
+    ],
+  ])('says %j of a host it cannot name', (outcome, reason) => {
+    expect(hostFailure(outcome, null)?.reason).toBe(reason);
   });
 
   it('has nothing to say of a host that answered', () => {

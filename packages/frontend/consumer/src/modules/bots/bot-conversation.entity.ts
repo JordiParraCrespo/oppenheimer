@@ -15,6 +15,7 @@ import type {
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared/schemas/bot';
+import type { BotStepCause } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotMailDraft, MailPlan } from '@oppenheimer/shared/schemas/mail';
 import type { Visual } from '@oppenheimer/shared/schemas/visual';
 
@@ -51,6 +52,8 @@ export interface BotToolStep {
 export interface BotToolOutcome {
   kind: BotStepOutcomeKind;
   reason: string | null;
+  /** The reason as a code, said in the reader's language; none when the words are a system's own. */
+  cause?: BotStepCause;
 }
 
 /** A system limiting a call's requests, and when it may be called again. */

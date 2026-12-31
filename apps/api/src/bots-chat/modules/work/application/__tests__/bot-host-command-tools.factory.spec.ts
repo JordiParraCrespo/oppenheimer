@@ -131,7 +131,7 @@ describe('run_command', () => {
     const { data, isError } = await setup('full', answer).call({ argv: ['pnpm', 'test'] });
     expect(isError).toBe(false);
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual(
-      reason === null ? null : { kind: 'failed', reason },
+      reason === null ? null : expect.objectContaining({ kind: 'failed', reason }),
     );
   });
 
