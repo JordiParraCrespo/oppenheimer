@@ -40,6 +40,7 @@ export const BOT_STEP_CAUSES = [
   'hostRefused',
   'hostUnsure',
   'hostFailed',
+  'sessionStopped',
   'sessionHostOffline',
   'sessionHostTooOld',
   'sessionHostSilent',

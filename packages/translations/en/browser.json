@@ -2659,6 +2659,7 @@
         "hostRefused": "{{host}} refused: {{because}}",
         "hostUnsure": "It may have been done, but {{host}} failed: {{detail}}",
         "hostFailed": "{{host}} failed: {{detail}}",
+        "sessionStopped": "The session is stopped",
         "sessionHostOffline": "The session’s host is offline",
         "sessionHostTooOld": "The runner on the session’s host is too old for this",
         "sessionHostSilent": "The session’s host did not answer in time; it may have done it",

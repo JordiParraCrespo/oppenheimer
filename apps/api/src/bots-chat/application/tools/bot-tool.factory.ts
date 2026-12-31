@@ -986,7 +986,8 @@ const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
   [BotErrors.MEMORY_CONFLICT.code]: causeOf('changedMeanwhile'),
   [AutomationErrors.VERSION_CONFLICT.code]: causeOf('changedMeanwhile'),
   'GENERIC.VERSION_CONFLICT': causeOf('changedMeanwhile'),
-  // A session's host went offline: the console says it of a file.
+  // A session stopped, and one whose host went offline: the console says both of a file.
+  SESSIONS_014: causeOf('sessionStopped'),
   SESSIONS_016: causeOf('sessionHostOffline'),
   'GENERIC.NOT_FOUND': causeOf('notFound'),
   'GENERIC.ARGUMENT_INVALID': causeOf('inputInvalid'),
@@ -997,13 +998,6 @@ const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
   [WhatsappErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
 };
 
-/** A cloud follow-up its vendor did not confirm: the code it carries as `upstreamCode` is ours too. */
-const CLOUD_FOLLOW_UP_UNCONFIRMED = 'SESSIONS_051';
-
-const saysAnothersWords = (error: AppError): boolean =>
-  error.code !== CLOUD_FOLLOW_UP_UNCONFIRMED &&
-  Boolean(error.upstreamMessage || error.extensions.upstreamCode);
-
 /**
  * An error as a code, or null when only its own words say it: a tool's
  * refusal, or what a host or a system answered.
@@ -1011,7 +1005,9 @@ const saysAnothersWords = (error: AppError): boolean =>
 function causeOfError(error: unknown): BotStepCause | null {
   if (error instanceof BotToolRefusal) return null;
   if (error instanceof BotToolUnconfirmed) return causeOf('commentUnconfirmed');
-  if (error instanceof AppError && saysAnothersWords(error)) return null;
+  if (error instanceof AppError && (error.upstreamMessage || error.extensions.upstreamCode)) {
+    return null;
+  }
   if (error instanceof AppError || error instanceof ExceptionBase) {
     return CAUSE_BY_ERROR[error.code] ?? causeOf('catalogError', { error: error.code });
   }

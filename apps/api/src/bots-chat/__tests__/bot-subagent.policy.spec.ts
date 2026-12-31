@@ -45,6 +45,11 @@ describe('bot subagent policy', () => {
     expect(subagentStatusOf(reason, stopped)).toBe(status);
   });
 
+  it('tells the bot a child that answered nothing said nothing', () => {
+    expect(subagentReport([childOf({})])).toContain('(it said nothing)');
+    expect(subagentReport([childOf({ result: 'Found it' })])).not.toContain('(it said nothing)');
+  });
+
   // What breaks this: why a child stopped kept as English in what it said, so
   // a chat in Spanish shows it so, or the bot no longer told of it.
   it.each([
@@ -81,11 +86,12 @@ describe('bot subagent policy', () => {
   it.each(['completed', 'timed_out', 'failed'] as const)(
     'cuts what a %s child said to the most a chat keeps',
     (status) => {
-      const { result } = subagentEnd(status, 'x'.repeat(SUBAGENT_RESULT_MAX * 2), {
+      const { result, written = '' } = subagentEnd(status, 'x'.repeat(SUBAGENT_RESULT_MAX * 2), {
         error: 'boom',
         started: true,
       });
       expect(result.length).toBeLessThan(SUBAGENT_RESULT_MAX + 20);
+      expect(written.length).toBeLessThan(SUBAGENT_RESULT_MAX + 20);
     },
   );
 
@@ -145,6 +151,7 @@ describe('toSubagentRuns', () => {
       },
       { task: 'b', status: 'exploded' },
       { task: 'c', status: 'timed_out', written: 'Half', cause: causeOf('timeLimit') },
+      { task: 'e', status: 'cancelled', cause: causeOf('stoppedWithTurn') },
       { task: 'd', status: 'failed', result: 'boom', cause: { code: 'from_later', values: {} } },
     ];
     const read = [
@@ -161,6 +168,7 @@ describe('toSubagentRuns', () => {
         durationMs: 10,
       },
       childOf({ task: 'c', status: 'timed_out', written: 'Half', cause: causeOf('timeLimit') }),
+      childOf({ task: 'e', status: 'cancelled', written: '', cause: causeOf('stoppedWithTurn') }),
       childOf({ task: 'd', status: 'failed', result: 'boom' }),
     ];
     expect(toSubagentRuns(JSON.stringify(stored))).toEqual(read);

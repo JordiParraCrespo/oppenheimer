@@ -181,11 +181,9 @@ describe('defineBotTool, a call that throws', () => {
       'sessionHostOffline',
     ],
     [
-      'of a cloud follow-up nobody confirmed, though it carries a code',
-      new AppError(SessionErrors.CLOUD_FOLLOW_UP_UNCONFIRMED, {
-        extensions: { upstreamCode: 'CLOUD_AGENTS_006' },
-      }),
-      'catalogError',
+      'of a session that is stopped, never as a file it cannot take',
+      new AppError(SessionErrors.NOT_RUNNING),
+      'sessionStopped',
     ],
     ['that nobody foresaw', new Error('boom'), 'unexpected'],
     ['a tool refused with', new BotToolRefusal('Say where.'), null],

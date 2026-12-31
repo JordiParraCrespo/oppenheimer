@@ -643,6 +643,7 @@
       "hostRefused": "{{host}} lo rechazó: {{because}}",
       "hostUnsure": "Puede que se haya hecho, pero {{host}} falló: {{detail}}",
       "hostFailed": "{{host}} falló: {{detail}}",
+      "sessionStopped": "La sesión está detenida",
       "sessionHostOffline": "El host de la sesión está desconectado",
       "sessionHostTooOld": "El runner del host de la sesión es demasiado antiguo para esto",
       "sessionHostSilent": "El host de la sesión no respondió a tiempo; puede que lo haya hecho",

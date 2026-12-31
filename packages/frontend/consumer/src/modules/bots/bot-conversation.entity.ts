@@ -347,7 +347,7 @@ export interface BotApprovalDetails {
   /** The thing it acts on, named (`acme/docs`); "Always allow for …" offers it. */
   subjectLabel: string | null;
   sharesOutside: boolean;
-  /** Why it waits when the call alone does not say: a rule, or what a host refused. */
+  /** Why it waits when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. */
   reviewNote: string | null;
   /** The same as a code; absent on an older card, or a code this client does not know. */
   reviewCause?: BotStepCause;

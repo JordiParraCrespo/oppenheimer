@@ -1,6 +1,8 @@
 import {
   AUTO_REVIEW_OWNER_MESSAGES_MAX,
   AutoReviewIncompleteError,
+  autoAllowedLine,
+  autoLeft,
   autoReviews,
   autoVerdict,
   composeAutoReview,
@@ -8,6 +10,7 @@ import {
   ownerMessagesFor,
 } from '../domain/approvals/bot-auto-review.policy';
 import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * Auto's reviewer, as a policy: what it is shown (the owner's own
@@ -41,6 +44,19 @@ describe('autoVerdict', () => {
     expect(
       autoVerdict(answer({ risk: 'low', authorization: 'high', outcome: 'ask', reason: 'r' })),
     ).toMatchObject({ outcome: 'ask', reason: 'r' });
+  });
+
+  // What breaks this: a card in Spanish that gives "high risk" as Auto's reason.
+  it.each([undefined, '  '])('keeps no reason for one the model left out (%s)', (reason) => {
+    const verdict = autoVerdict(
+      answer({ risk: 'high', authorization: 'low', outcome: 'ask', reason }),
+    );
+    expect(verdict.reason).toBeNull();
+    expect(autoLeft(verdict)).toEqual(causeOf('autoLeftUnsaid'));
+    expect(autoAllowedLine(verdict)).toBe('Auto-approved: high risk');
+    const said = { ...verdict, reason: 'It deletes a branch' };
+    expect(autoLeft(said)).toEqual(causeOf('autoLeft', { reason: 'It deletes a branch' }));
+    expect(autoAllowedLine(said)).toBe('Auto-approved: It deletes a branch');
   });
 
   it.each([
