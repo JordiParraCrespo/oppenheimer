@@ -41,9 +41,18 @@ export class AuthzVersionRepository implements AuthzVersionRepositoryPort {
  * changed, or an assignment scoped to it did.
  */
 export async function bumpRoleVersion(manager: Queryable, organizationId: string): Promise<void> {
+  await bumpRoleVersions(manager, [organizationId]);
+}
+
+/** {@link bumpRoleVersion} for several organizations at once, each once. */
+async function bumpRoleVersions(
+  manager: Queryable,
+  organizationIds: readonly string[],
+): Promise<void> {
+  // allow(foreign-table-write): `roleVersion` is this module's own counter on the organization's row. It moves in the transaction that changes the permissions, and `organizations` imports `roles`, so there is no port to ask
   await manager.query(
-    'UPDATE "organization" SET "roleVersion" = "roleVersion" + 1 WHERE "id" = $1',
-    [organizationId],
+    'UPDATE "organization" SET "roleVersion" = "roleVersion" + 1 WHERE "id" = ANY($1::uuid[])',
+    [organizationIds],
   );
 }
 
@@ -63,6 +72,20 @@ export async function bumpUserRoleVersion(manager: Queryable, userId: string): P
      ON CONFLICT ("userId") DO UPDATE SET "version" = "user_role_version"."version" + 1`,
     [userId],
   );
+}
+
+/**
+ * Bump the counters that cover roles just written. Nobody holds a new role, so
+ * no person's own counter moves, unlike {@link bumpForRole}.
+ */
+export async function bumpForNewRoles(
+  manager: Queryable,
+  roles: readonly { organizationId: string | null }[],
+): Promise<void> {
+  const homes = new Set(roles.map((role) => role.organizationId));
+  if (homes.delete(null)) await bumpRoleCatalogVersion(manager);
+  const organizationIds = [...homes].filter((id) => id !== null);
+  if (organizationIds.length > 0) await bumpRoleVersions(manager, organizationIds);
 }
 
 /**

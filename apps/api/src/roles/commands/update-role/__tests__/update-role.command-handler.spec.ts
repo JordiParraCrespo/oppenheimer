@@ -41,7 +41,7 @@ describe('UpdateRoleCommandHandler', () => {
     role = makeRole();
     repo = {
       findOneById: vi.fn(async () => Some(role)),
-      edit: vi.fn(async (_id, change) => {
+      edit: vi.fn(async (_role, change) => {
         change(role);
         return Some(role);
       }),
@@ -101,7 +101,10 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(id).toBe('role-1');
     expect(role.description).toBe('Updated');
-    expect(repo.edit).toHaveBeenCalledWith('role-1', expect.any(Function));
+    expect(repo.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'role-1' }),
+      expect.any(Function),
+    );
   });
 
   it('replaces the permission set when permissions are provided', async () => {

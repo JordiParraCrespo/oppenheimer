@@ -7,9 +7,9 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
 import { RoleNameTakenError } from '../application/role-errors.factory';
 import type { RoleEntity } from '../domain/role.entity';
-import { bumpForRole } from './authz-version.repository';
+import { bumpForNewRoles, bumpForRole } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
-import type { FindRolesParams, RoleRepositoryPort } from './role.repository.port';
+import type { FindRolesParams, RoleKey, RoleRepositoryPort } from './role.repository.port';
 import { RoleMapper } from './roles.mapper';
 
 /** The names the migration gives the two indexes: a global role's name, and one in an organization. */
@@ -41,10 +41,11 @@ export class RoleRepository implements RoleRepositoryPort {
         // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
         // represent the free-form `permissions` jsonb (Record<string, unknown>).
         await repository.insert(records as Parameters<typeof repository.insert>[0]);
-        for (const role of entities) {
-          await bumpForRole(manager, versioned(role));
-          await this.outbox.stageEvents(manager, role.domainEvents);
-        }
+        await bumpForNewRoles(manager, entities.map(versioned));
+        await this.outbox.stageEvents(
+          manager,
+          entities.flatMap((role) => role.domainEvents),
+        );
       });
     } catch (error) {
       // The caller checks the name first; a create racing it is refused here.
@@ -56,13 +57,16 @@ export class RoleRepository implements RoleRepositoryPort {
     for (const role of entities) role.clearEvents();
   }
 
-  async edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>> {
+  async edit(
+    { id, organizationId }: RoleKey,
+    change: (role: RoleEntity) => void,
+  ): Promise<Option<RoleEntity>> {
     // A transaction whether or not the edit raised an event, as in `insert`.
     return this.outbox.transaction(async (manager) => {
       const repository = manager.getRepository(RoleOrmEntity);
       // Not `FOR UPDATE`: the role may still be assigned while it is edited.
       const record = await repository.findOne({
-        where: { id },
+        where: { id, organizationId: organizationId ?? IsNull() },
         lock: { mode: 'for_no_key_update' },
       });
       if (!record) return None;
@@ -135,7 +139,7 @@ export class RoleRepository implements RoleRepositoryPort {
       // The role before its version, the order `edit` takes them in: the other
       // way round, a deletion and an edit at once deadlock.
       const record = await repository.findOne({
-        where: { id },
+        where: { id, organizationId: entity.organizationId ?? IsNull() },
         lock: { mode: 'pessimistic_write' },
       });
       if (!record) return false;
@@ -157,7 +161,7 @@ function isNameTaken(error: unknown): boolean {
   return constraint !== null && NAME_CONSTRAINTS.includes(constraint);
 }
 
-function versioned(role: RoleEntity): { id: string; organizationId: string | null } {
+function versioned(role: RoleEntity): RoleKey {
   return { id: role.id as string, organizationId: role.organizationId };
 }
 
