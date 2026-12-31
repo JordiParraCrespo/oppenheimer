@@ -1240,6 +1240,23 @@ describe('BotSessionToolsFactory', () => {
       expect(started.watches.follow).toHaveBeenCalledTimes(3);
     });
 
+    it('names on the card the host each entry starts from', async () => {
+      const { queryBus, approvals, call } = setup('auto');
+      const answer = queryBus.execute.getMockImplementation();
+      queryBus.execute.mockImplementation(async (query: unknown) =>
+        query instanceof FindHostQuery
+          ? { host: { name: query.hostId === HOME ? 'build-02' : 'studio' }, online: true }
+          : answer?.(query),
+      );
+      const [first, second] = batch(2);
+      const sessions = [first, { ...second, host_id: '88888888-8888-4888-8888-888888888888' }];
+      await call('sessions_start', { sessions });
+      const { summary } = approvals.request.mock.calls[0][0];
+      expect(summary).toBe(
+        'Start 2 cloud sessions: Claude Code from build-02 in acme/xrp-mobile (1); Claude Code from studio in acme/xrp-mobile (2): 1. Payments-02; 2. Payments-03',
+      );
+    });
+
     it('asks no host its name for the entries that run on none', async () => {
       const { queryBus, approvals, call } = setup('auto');
       await call('sessions_start', {
