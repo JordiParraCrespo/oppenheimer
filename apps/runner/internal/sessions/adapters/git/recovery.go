@@ -164,13 +164,35 @@ func (c *Client) hasBranch(ctx context.Context, store, branch string) bool {
 	return err == nil
 }
 
-// records lists what git has registered for the store.
+// maxLists is how many times records asks before it takes a lost lock file for
+// a failure: each is one checkout that ended in the instant git was reading.
+const maxLists = 5
+
+// records lists what git has registered for the store. Another create's
+// checkout ends without the store's lock (fill), and git gives up on the whole
+// list when a worktree is unlocked between seeing its lock and reading it: the
+// list is asked for again.
 func (c *Client) records(ctx context.Context, store string) ([]worktreeRecord, error) {
-	out, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "worktree", "list", "--porcelain")
-	if err != nil {
-		return nil, err
+	for asked := 1; ; asked++ {
+		out, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "worktree", "list", "--porcelain")
+		if err == nil {
+			return parseWorktreeList(out), nil
+		}
+		if asked == maxLists || !lostLock(out) {
+			return nil, err
+		}
 	}
-	return parseWorktreeList(out), nil
+}
+
+// lostLock recognises git's "fatal: failed to read 'worktrees/<name>/locked':
+// No such file or directory".
+func lostLock(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "/locked'") && strings.Contains(line, "No such file") {
+			return true
+		}
+	}
+	return false
 }
 
 // parseWorktreeList reads `git worktree list --porcelain`: one block per

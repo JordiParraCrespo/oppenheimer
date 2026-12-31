@@ -1,5 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { BotTurnFailure } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_TURN_FAILURES, type BotTurnFailure } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -52,10 +52,7 @@ export interface BotTurnPlanLimitsRecord {
   'CHK_bot_turn_origin',
   `"origin" IN ('message', 'approval', 'question', 'routine', 'subscription', 'goal', 'loop', 'telegram', 'whatsapp', 'slack', 'github', 'check_back')`,
 )
-@Check(
-  'CHK_bot_turn_failure',
-  `"failure" IS NULL OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other')`,
-)
+@Check('CHK_bot_turn_failure', `"failure" IS NULL OR "failure" IN (${sqlList(BOT_TURN_FAILURES)})`)
 @Check('CHK_bot_turn_tokens', `"inputTokens" >= 0 AND "outputTokens" >= 0`)
 @Check('CHK_bot_turn_cache_tokens', `"cacheReadTokens" >= 0 AND "cacheWriteTokens" >= 0`)
 @Check(

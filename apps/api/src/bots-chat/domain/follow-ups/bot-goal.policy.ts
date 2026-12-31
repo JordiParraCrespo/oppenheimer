@@ -148,7 +148,8 @@ export function isDecidedTurn(
 /**
  * Why a failed turn pauses its goal, by the turn's failure: the provider's
  * limit, quota or sign-in waits until it is sorted (`usage_limit`), the loop
- * guard's stop needs the person (`blocked`), and any other failure is
+ * guard's stop, and a host that does not let the bot run, need the person
+ * (`blocked`), and any other failure is
  * `failed`. A new failure that pauses differently is a row here.
  */
 const FAILURE_PAUSES: Partial<Record<BotTurnFailure, BotGoalPauseReason>> = {
@@ -156,6 +157,7 @@ const FAILURE_PAUSES: Partial<Record<BotTurnFailure, BotGoalPauseReason>> = {
   usage_limit: 'usage_limit',
   credential: 'usage_limit',
   loop: 'blocked',
+  host_blocked: 'blocked',
 };
 
 /** The pause a failed turn of a goal causes (`FAILURE_PAUSES`). */
@@ -170,8 +172,8 @@ export function pauseReasonOf(failure: BotTurnFailure | null): BotGoalPauseReaso
  * provider refused for a limit, quota or sign-in pauses it (`usage_limit`),
  * to resume once that passes, unless the provider named when its limit ends:
  * then the decision was held until that time (`waiting`) and the goal goes
- * on by itself. One the loop guard stopped, or that failed otherwise, pauses
- * it (`blocked`, `failed`). A turn stopped without fault
+ * on by itself. One the loop guard stopped, or that the bot's host refused to run,
+ * pauses it as `blocked`, and any other failure as `failed`. A turn stopped without fault
  * (`isTurnLimitFailure`: its model went silent, its worker restarted), or one
  * refused for credit while the provider has another key left (`keyLeft`), goes
  * on like one that completed. Then: a claim that it is met is reviewed; a spent

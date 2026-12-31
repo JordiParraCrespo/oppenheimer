@@ -258,7 +258,7 @@
       "type": "timeseries",
       "title": "Failures by kind",
       "id": 7,
-      "description": "What the engine said a failed run was: rate_limit, usage_limit, credential, refused, unavailable, other.",
+      "description": "What the engine said a failed run was: rate_limit, usage_limit, credential, refused, unavailable, context, host_blocked, other.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"

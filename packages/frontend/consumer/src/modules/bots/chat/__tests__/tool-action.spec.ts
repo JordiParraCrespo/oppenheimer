@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { botMessage, botStep } from '../../../../testing';
-import { runningStep, sharedKind, toolAction } from '../tool-action';
+import { runningStep, sessionToOpen, sharedKind, toolAction } from '../tool-action';
 
 const call = (name: string, input: Record<string, unknown> = {}) => ({ name, input });
 
+describe('sessionToOpen', () => {
+  // What breaks this: a second way into a session beside the line that names
+  // it, or none on the line of the call that started or showed it.
+  it.each([
+    ['sessions_start', 's-1'],
+    ['show_session', 's-1'],
+    ['send_to_session', null],
+    ['answer_session', null],
+    ['type_in_terminal', null],
+    ['wait_for_session', null],
+  ])('%s opens %s from its own line', (tool, opens) => {
+    expect(sessionToOpen(tool, 's-1')).toBe(opens);
+  });
+});
+
 describe('toolAction', () => {
+  // What breaks this: another system's id asked of our API as if it were a session.
+  it('takes a session_id for one of our sessions only on a call of ours', () => {
+    const input = { session_id: 's-1' };
+    expect(toolAction(call('get_session', input))).toMatchObject({ sessionId: 's-1' });
+    expect(toolAction(call('mcp__browser__open', input))).not.toHaveProperty('sessionId');
+  });
+
   it('reads a web search with its query, from either engine', () => {
     expect(toolAction(call('WebSearch', { query: ' bun vs node ' }))).toEqual({
       kind: 'search',

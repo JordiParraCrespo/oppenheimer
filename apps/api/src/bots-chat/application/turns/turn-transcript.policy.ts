@@ -256,7 +256,7 @@ export class TurnTranscript {
 
   /**
    * A call's end: its words, cut and without the skill reminder, and what the tool said it made: the
-   * session it started, the children it ran, whose tokens are the turn's
+   * session it reached, the children it ran, whose tokens are the turn's
    * cost too, the draft it saved, or the images it showed, which follow the
    * line as a message.
    */
