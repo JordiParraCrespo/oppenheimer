@@ -9,6 +9,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+/** The SQL for where a fact kept at `date` stands in the document until a person moves it: the second it was kept at. */
+export const positionByDate = (date: string) => `EXTRACT(epoch FROM ${date})`;
+
 /**
  * One fact a bot remembers, kept in mind or looked up (`tier`), for itself or
  * for its owner's every bot (`scope`). Capped per bot by the API, counted
@@ -46,6 +49,10 @@ export class BotMemoryFactOrmEntity {
   /** `bot`, this bot's alone; `person`, read by every bot of its owner. */
   @Column({ type: 'varchar', length: 8, default: 'bot' })
   scope!: string;
+
+  /** Where it stands in the memory's document, the highest on top: the second it was kept at until a person puts it elsewhere. */
+  @Column({ type: 'numeric', default: () => positionByDate('now()') })
+  position!: string;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

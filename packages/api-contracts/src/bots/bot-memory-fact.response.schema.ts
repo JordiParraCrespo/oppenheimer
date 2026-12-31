@@ -23,7 +23,7 @@ export const botMemoryFactResponseSchema = z
   })
   .meta({ id: 'BotMemoryFactResponseDto' });
 
-/** One page of what a bot remembers, newest first. */
+/** One page of what a bot remembers, in the order asked for. */
 export const botMemoryFactPageResponseSchema = pageSchema(
   botMemoryFactResponseSchema,
   listPageMetaSchema,

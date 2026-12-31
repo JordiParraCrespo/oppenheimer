@@ -6,7 +6,7 @@ import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact
 import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { FindBotMemoryQuery } from './find-bot-memory.query';
 
-/** Everything the bot remembers, newest first: its Memory page and its MEMORY.md. */
+/** Everything the bot remembers, newest first: what `GET /bots/:id/memory` and a save of the document answer. */
 @QueryHandler(FindBotMemoryQuery)
 export class FindBotMemoryQueryHandler
   implements IQueryHandler<FindBotMemoryQuery, BotMemoryFactEntity[]>

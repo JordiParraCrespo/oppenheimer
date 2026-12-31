@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_KEYS_MAX, type SaveBotMemoryDto } from '@oppenheimer/shared';
+import { type KeysetCursor, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type BotMemoryScope,
+  MODEL_PROVIDER_KEYS_MAX,
+  type SaveBotMemoryDto,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
@@ -9,6 +13,7 @@ import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permis
 import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
+import { botMemoryCursors } from '../application/memory/bot-memory-cursor.policy';
 import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
 import { NewBotProviderResolver } from '../application/model-access/new-bot-provider.resolver';
 import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
@@ -34,6 +39,7 @@ import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository'
 import { BotSkillMapper } from '../database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { AddMemoryFactPosition1798727065319 } from '../database/migrations/1798727065319-AddMemoryFactPosition';
 import { ModelProviderCredentialMapper } from '../database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
@@ -623,6 +629,140 @@ describe('bots (integration)', () => {
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
   });
 
+  const document = async (botId: string, limit = 50) => {
+    const facts: BotMemoryFactEntity[] = [];
+    let after: KeysetCursor | undefined;
+    do {
+      const page = await memory.findPageForBot(scope(), botId, 'placed', { limit, after });
+      facts.push(...page.items);
+      after = page.next
+        ? botMemoryCursors.placed.decode(botMemoryCursors.placed.encode(page.next))
+        : undefined;
+    } while (after);
+    return facts;
+  };
+
+  // What breaks this: a line that the person put somewhere back on top, or
+  // among others, once the document is opened again; one that has no room left
+  // under the line it was put under; what the bot learns next below it.
+  it('keeps each line of the document where the person put it', async () => {
+    const [bot, sibling] = [await create('Ana'), await create('Bea')];
+    const learn = async (content: string, botId = bot.id, about: BotMemoryScope = 'bot') => {
+      const fact = BotMemoryFactEntity.createNew({
+        organizationId,
+        botId,
+        content,
+        actor: { kind: 'bot' },
+        scope: about,
+      });
+      expect(await memory.insert(fact, 100)).toBe('inserted');
+      return fact.id;
+    };
+    const [one, shared, three] = [
+      await learn('one'),
+      await learn('shared', sibling.id, 'person'),
+      await learn('three'),
+    ];
+    const by = { organizationId, botId: bot.id, actor: userActor(userId) };
+    const put = async (lines: Partial<SaveBotMemoryDto>) => {
+      const save = { changed: [], added: [], removed: [], ...lines };
+      expect(
+        await memory.saveTogether(bot, factsNamedBy(save), 100, (kept) =>
+          memoryWritesOf(save, kept, by),
+        ),
+      ).toBe('saved');
+    };
+    const line = (content: string, after: string | null) => ({
+      id: randomUUID(),
+      content,
+      tier: 'log' as const,
+      after,
+    });
+    const order = async (limit?: number) =>
+      (await document(bot.id, limit)).map((fact) => fact.content);
+    expect(await order()).toEqual(['three', 'shared', 'one']);
+
+    const under = line('under shared', shared);
+    await put({ added: [under, line('under that', under.id), line('last', one)] });
+    await put({ added: [line('top', null)] });
+    await learn('four');
+    const read = ['four', 'top', 'three', 'shared', 'under shared', 'under that', 'one', 'last'];
+    expect(await order()).toEqual(read);
+    // A page at a time, on a place between two others.
+    expect(await order(1)).toEqual(read);
+
+    const seenAt = (await document(bot.id)).find(({ id }) => id === three)?.updatedAt as Date;
+    const moved = {
+      id: three,
+      content: 'three',
+      tier: 'log' as const,
+      seenAt: seenAt.toISOString(),
+    };
+    await put({ changed: [{ ...moved, after: one }] });
+    expect(await order()).toEqual([
+      'four',
+      'top',
+      'shared',
+      'under shared',
+      'under that',
+      'one',
+      'three',
+      'last',
+    ]);
+    // Read by date, as the bot and older clients do, no line moved.
+    const byDate = (await memory.findAll(scope(), bot.id)).map((fact) => fact.content);
+    expect(byDate).toEqual([
+      'four',
+      'top',
+      'under shared',
+      'under that',
+      'last',
+      'three',
+      'shared',
+      'one',
+    ]);
+    for (let nth = 0; nth < 60; nth += 1) await put({ added: [line(`n${nth}`, one)] });
+    const crowded = await order(7);
+    expect(crowded.slice(6, 66)).toEqual(Array.from({ length: 60 }, (_, nth) => `n${59 - nth}`));
+    // Over a line that is dated ahead, as one is when a clock was set back.
+    await dataSource.query('UPDATE bot_memory_fact SET position = position + 100 WHERE id = $1', [
+      three,
+    ]);
+    await put({ added: [line('over it', null)] });
+    expect((await order()).slice(0, 2)).toEqual(['over it', 'three']);
+    // Under lines that were forgotten meanwhile: on top of what is dated before, as they were written.
+    await put({ added: [line('lost one', randomUUID()), line('lost two', randomUUID())] });
+    expect((await order()).slice(2, 5)).toEqual(['lost one', 'lost two', 'four']);
+  });
+
+  // What breaks this: every memory shuffled on the day the column comes, or two facts of one instant with no room between them.
+  it('gives the facts that were there the place their dates gave them', async () => {
+    const bot = await create('Ana');
+    await dataSource.query(
+      `INSERT INTO bot_memory_fact ("organizationId", "botId", content, "createdAt")
+       SELECT $1, $2, 'fact ' || g, timestamptz '2026-01-01' - make_interval(days => g / 2)
+         FROM generate_series(1, 6) g`,
+      [organizationId, bot.id],
+    );
+    const runner = dataSource.createQueryRunner();
+    onTestFinished(async () => {
+      await runner.rollbackTransaction();
+      await runner.release();
+    });
+    await runner.startTransaction();
+    const migration = new AddMemoryFactPosition1798727065319();
+    await migration.down(runner);
+    await migration.up(runner);
+    const read = async (order: string): Promise<{ id: string; position: string }[]> =>
+      runner.query(
+        `SELECT id, position FROM bot_memory_fact WHERE "botId" = $1 ORDER BY ${order}`,
+        [bot.id],
+      );
+    const placed = await read('position DESC');
+    expect(placed).toEqual(await read('"createdAt" DESC, id DESC'));
+    expect(new Set(placed.map(({ position }) => position)).size).toBe(6);
+  });
+
   // What breaks this: a save of the memory's document that lands in part, that
   // writes over a line the bot changed meanwhile, or takes away one it added.
   it('saves the lines of the memory’s document together, or none of them', async () => {
@@ -635,7 +775,7 @@ describe('bots (integration)', () => {
         actor: { kind: 'bot' },
       });
     for (const each of ['one', 'two', 'three']) await memory.insert(fact(each), 10);
-    const read = () => memory.findAll(scope(), bot.id);
+    const read = () => document(bot.id);
     const [, two, one] = await read();
     const by = { organizationId, botId: bot.id, actor: userActor(userId) };
     const run = (lines: Partial<SaveBotMemoryDto>, max = 10) => {
@@ -648,6 +788,7 @@ describe('bots (integration)', () => {
       id: randomUUID(),
       content,
       tier: 'log' as const,
+      after: null,
     }));
     const edit = {
       changed: [
@@ -660,7 +801,7 @@ describe('bots (integration)', () => {
     expect((await read()).map((each) => each.content)).toEqual(['three', 'two', 'one']);
     expect(await run(edit, 5)).toBe('saved');
     const after = await read();
-    // The new lines in the order they were written in, though they share the instant.
+    // The new lines on top, in the order they were written in.
     expect(after.map((each) => [each.content, each.tier, each.source])).toEqual([
       ['four', 'log', 'user'],
       ['five', 'log', 'user'],
@@ -676,7 +817,7 @@ describe('bots (integration)', () => {
     expect(
       await run({
         changed: [{ ...edit.changed[0], content: 'ein' }],
-        added: [{ id: randomUUID(), content: 'seven', tier: 'log' }],
+        added: [{ id: randomUUID(), content: 'seven', tier: 'log', after: null }],
       }),
     ).toEqual({ conflicts: [one.id] });
     expect((await read()).map((each) => each.content)).toEqual([
@@ -700,7 +841,7 @@ describe('bots (integration)', () => {
     await memory.insert(fact, 10);
     await memory.saveTogether(bot, [fact.id], 10, ([kept]) => {
       kept.edit({ content: kept.content, tier: 'log' }, userActor(userId));
-      return { added: [], edited: [kept], removed: [] };
+      return { added: [], edited: [kept], removed: [], places: [] };
     });
     expect((await memory.findOneById(scope(), bot.id, fact.id)).unwrap()).toMatchObject({
       tier: 'log',
@@ -729,7 +870,7 @@ describe('bots (integration)', () => {
       ]);
       saving = memory.saveTogether(bot, [first.id], 10, ([kept]) => {
         read.push(kept.content);
-        return { added: [], edited: [], removed: [] };
+        return { added: [], edited: [], removed: [], places: [] };
       });
       // Long enough for a save that does not wait to have read the old words.
       await manager.query('SELECT pg_sleep(0.3)');
@@ -739,7 +880,12 @@ describe('bots (integration)', () => {
 
     const outcomes = await Promise.all([
       memory.insert(fact('two'), 2),
-      memory.saveTogether(bot, [], 2, () => ({ added: [fact('three')], edited: [], removed: [] })),
+      memory.saveTogether(bot, [], 2, () => ({
+        added: [fact('three')],
+        edited: [],
+        removed: [],
+        places: [],
+      })),
     ]);
     expect(outcomes.filter((outcome) => outcome === 'full')).toHaveLength(1);
     expect(await memory.findAll(scope(), bot.id)).toHaveLength(2);
@@ -762,6 +908,7 @@ describe('bots (integration)', () => {
         added: [line(ana.id, theirs.id)],
         edited: [],
         removed: [],
+        places: [],
       })),
     ).toEqual({ conflicts: [theirs.id] });
   });
@@ -779,7 +926,7 @@ describe('bots (integration)', () => {
     const handed: string[] = [];
     await memory.saveTogether(ana, [theirs.id], 10, (kept) => {
       handed.push(...kept.map((fact) => fact.id));
-      return { added: [], edited: [theirs], removed: [theirs.id] };
+      return { added: [], edited: [theirs], removed: [theirs.id], places: [] };
     });
     expect(handed).toEqual([]);
     expect((await memory.findOneById(scope(), bea.id, theirs.id)).unwrap().content).toBe(
