@@ -30,6 +30,7 @@ export {
 export { createBotEngine, engineCapabilities, runsOnOwnLoop } from './bot-engine.factory';
 export {
   ClaudeHostBotEngine,
+  HostShellBlockedError,
   type HostTurnChunk,
   type HostTurnStart,
   type HostTurnTools,

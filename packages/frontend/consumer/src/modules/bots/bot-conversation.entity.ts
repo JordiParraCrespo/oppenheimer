@@ -27,7 +27,7 @@ export interface BotToolStep {
   /** What it answered, cut short; `null` while it runs. */
   output: string | null;
   isError: boolean;
-  /** The session the call started (`sessions_start`), for the chat to open; `null` for any other. */
+  /** The session the call started, showed, wrote to, answered or waited on, for the chat to name and open; `null` for any other. */
   sessionId: string | null;
   /** The subagents a `delegate` call ran, as they ended; `null` for any other call, and while it runs. */
   subagents: readonly BotSubagentRun[] | null;
@@ -445,7 +445,7 @@ export class WorkspaceBotApprovalEntity extends BotApprovalEntity {
     approval: BotApprovalEntity,
     public readonly botId: string,
     public readonly botName: string,
-    /** The session the call started on a yes; null before. */
+    /** The session the call started, wrote to or answered on a yes; null before. */
     public readonly sessionId: string | null,
     /** The call exactly as it will run on a yes. */
     public readonly input: Readonly<Record<string, unknown>>,
@@ -464,7 +464,7 @@ export class WorkspaceBotApprovalEntity extends BotApprovalEntity {
   }
 
   /**
-   * The session this card concerns: the one it started, or the one its call
+   * The session this card concerns: the one it reached, or the one its call
    * names (`session_id`), else none.
    */
   get concernsSessionId(): string | null {

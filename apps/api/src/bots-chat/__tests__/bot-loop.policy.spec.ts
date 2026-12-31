@@ -158,6 +158,9 @@ describe('loopRunEnd', () => {
     expect(
       loopRunEnd(fixed, run({ sourceKey: key, status: 'failed', failure: 'usage_limit' })),
     ).toMatchObject({ kind: 'end', activity: 'stopped' });
+    expect(
+      loopRunEnd(fixed, run({ sourceKey: key, status: 'failed', failure: 'host_blocked' })),
+    ).toMatchObject({ kind: 'end', activity: 'stopped' });
   });
 
   // What breaks this: a run that used its 20 steps, now a failure, ending

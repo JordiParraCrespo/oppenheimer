@@ -28,10 +28,10 @@ export interface ChatTurnBlock {
   about?: readonly SessionMention[];
 }
 
-/** A session a turn is about, with its name when the wake said it. */
+/** A session a turn is about, with its name when a wake said it. */
 export interface SessionMention {
   sessionId: string;
-  name: string;
+  name?: string;
 }
 
 /**
@@ -147,7 +147,7 @@ export function isQuietRoutineRun(block: ChatTurnBlock, toolCallsShown: boolean)
 
 /**
  * Whether a tool step made something the chat draws even while its tool
- * calls are hidden (`BotActivity`): a session to open, a draft's card, a visual. A new
+ * calls are hidden: a session to open (`sessionThreads`), a draft's card or a visual (`BotActivity`). A new
  * thing of that kind is a line here, so a run that made one is never hidden.
  */
 function stepShowsWithToolsHidden(step: BotToolStep): boolean {
@@ -172,7 +172,7 @@ function withoutToolEvents(block: ChatTurnBlock): ChatTurnBlock {
 }
 
 /** Each followed session among the events, once, by the name it last had. */
-function sessionsThatWoke(messages: readonly BotMessageEntity[]): SessionMention[] {
+export function sessionsThatWoke(messages: readonly BotMessageEntity[]): SessionMention[] {
   const sessions = new Map<string, SessionMention>();
   for (const { event } of messages) {
     if (event?.kind !== 'session') continue;

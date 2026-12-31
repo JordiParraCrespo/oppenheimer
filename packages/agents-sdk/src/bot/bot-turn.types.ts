@@ -267,7 +267,7 @@ export type BotEngineEvent =
  * answer: a rate limit, a spent quota or credit, a refused key or sign-in,
  * a request the provider refused (its content, the model), the provider
  * down or unreachable, the turn's context full past what compaction could
- * free, or none of those.
+ * free, a host that does not let the agent run on it, or none of those.
  */
 export const BOT_ENGINE_FAILURES = [
   'rate_limit',
@@ -276,6 +276,7 @@ export const BOT_ENGINE_FAILURES = [
   'refused',
   'unavailable',
   'context',
+  'host_blocked',
   'other',
 ] as const;
 export type BotEngineFailure = (typeof BOT_ENGINE_FAILURES)[number];

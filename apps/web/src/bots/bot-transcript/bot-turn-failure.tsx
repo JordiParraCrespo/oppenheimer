@@ -1,22 +1,26 @@
 import { ChatErrorAction, ChatErrorBanner } from '@oppenheimer/design-system-web';
-import { KeyRound, RotateCcw } from '@oppenheimer/design-system-web/icons';
+import { KeyRound, RotateCcw, Server } from '@oppenheimer/design-system-web/icons';
 import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
 import { BOT_PROVIDER_CATALOG, BOT_TURN_FAILURE_RETRIES } from '@oppenheimer/shared/schemas/bot';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
  * Why a turn failed, and what helps (from Grok Bot's failure lines): the
  * title says what happened and whether sending it again can succeed, the
  * details keep the provider's own words. Retry is offered only when it can
- * help; a refused key or sign-in points at Model providers instead, where
- * it is fixed.
+ * help; a refused key or sign-in points at Model providers instead, and a
+ * host that blocks the bot at the bot's Home host, where each is fixed.
  */
 export function BotTurnFailure({
+  homeHostLink,
   turn,
   onRetry,
   retrying,
   onOpenProviders,
 }: {
+  /** The link to the bot's Home host page, drawn by the entry, which knows the router. */
+  homeHostLink: ReactElement;
   turn: BotTurnEntity;
   onRetry?: () => void;
   retrying: boolean;
@@ -39,6 +43,12 @@ export function BotTurnFailure({
             <ChatErrorAction onClick={onOpenProviders}>
               <KeyRound aria-hidden />
               {t('bots.chat.openProviders')}
+            </ChatErrorAction>
+          ) : null}
+          {failure === 'host_blocked' ? (
+            <ChatErrorAction render={homeHostLink}>
+              <Server aria-hidden />
+              {t('bots.chat.openHomeHost')}
             </ChatErrorAction>
           ) : null}
           {onRetry && retryHelps ? (
