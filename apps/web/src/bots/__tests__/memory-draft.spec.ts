@@ -59,7 +59,7 @@ describe('the memory as a document', () => {
     expect(texts(gone)).toEqual([['New', 'Two'], ['Three']]);
     expect(memorySave(gone, facts)).toEqual({
       changed: [],
-      added: [{ id: 'n', content: 'New', tier: 'profile' }],
+      added: [{ id: 'n', content: 'New', tier: 'profile', after: null }],
       removed: [{ id: 'a', seenAt: DAY }],
     });
   });
@@ -72,6 +72,121 @@ describe('the memory as a document', () => {
       added: [],
       removed: [{ id: 'b', seenAt: DAY }],
     });
+  });
+
+  // What breaks this: a line that is somewhere else once the file is opened
+  // again, or one that was only reworded sent somewhere.
+  it('says what each new or moved line stands under, of the lines that stay', () => {
+    const line = { content: 'New', tier: 'profile' } as const;
+    const first = addedLine(over(NO_DRAFT), 'n', line, 'a');
+    const second = addedLine(over(first), 'm', line, 'n');
+    const blank = addedLine(over(second), 'o', { ...line, content: ' ' }, 'm');
+    const last = addedLine(over(blank), 'p', line, 'o');
+    const reworded = typedLine(over(last), 'b', 'Two more');
+    const save = memorySave(movedLine(over(reworded), 'a', 'log', 'c'), facts);
+    expect(save.added.map(({ id, after }) => [id, after])).toEqual([
+      ['n', null],
+      ['m', 'n'],
+      ['p', 'm'],
+    ]);
+    expect(save.changed.map(({ id, after }) => [id, after])).toEqual([
+      ['b', undefined],
+      ['a', 'c'],
+    ]);
+  });
+
+  // What breaks this: a line shown where no save would leave it.
+  it('puts a line back in its place when it comes back to its part, and what stood under it stays', () => {
+    const line = { content: 'New', tier: 'profile' } as const;
+    const under = addedLine(over(NO_DRAFT), 'n', line, 'b');
+    const away = movedLine(over(under), 'b', 'log', null);
+    expect(texts(away)).toEqual([
+      ['One', 'New'],
+      ['Two', 'Three'],
+    ]);
+    expect(memorySave(away, facts).added[0]?.after).toBe('a');
+    const back = movedLine(over(away), 'b', 'profile', 'n');
+    expect(texts(back)[0]).toEqual(['One', 'New', 'Two']);
+    expect(memorySave(back, facts).changed).toEqual([]);
+  });
+
+  // What breaks this: a line put over what the bot learned since, though it was only typed on.
+  it('sends no place again once a save has stored it, but for a line moved since', () => {
+    const draft = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, null);
+    const sent = memorySave(draft, facts);
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const now = [fact('d', 'Learned'), ...saved, ...facts];
+    const typed = draftAfterSave(typedLine(over(draft), 'n', 'New and more'), facts, saved, sent);
+    expect(texts(typed, now)[0].slice(0, 2)).toEqual(['Learned', 'New and more']);
+    expect(memorySave(typed, now).changed[0]).not.toHaveProperty('after');
+    const moved = draftAfterSave(movedLine(over(draft), 'n', 'log', 'c'), facts, saved, sent);
+    expect(memorySave(moved, now).changed[0]).toMatchObject({ tier: 'log', after: 'c' });
+  });
+
+  // What breaks this: a line that jumps when the answer of a save comes, away from where it was put back meanwhile.
+  it('keeps where a line was put back while the save that moved it was on its way', () => {
+    const away = movedLine(over(NO_DRAFT), 'b', 'log', null);
+    const sent = memorySave(away, facts);
+    const saved = [fact('b', 'Two', 'log', LATER)];
+    const back = draftAfterSave(movedLine(over(away), 'b', 'profile', 'a'), facts, saved, sent);
+    const now = [...saved, ...facts.filter(({ id }) => id !== 'b')];
+    expect(texts(back, now)).toEqual([['One', 'Two'], ['Three']]);
+    expect(memorySave(back, now).changed).toEqual([
+      { id: 'b', content: 'Two', tier: 'profile', seenAt: LATER, after: 'a' },
+    ]);
+
+    // And a line typed under it before the answer.
+    const typed = addedLine(
+      over(movedLine(over(away), 'b', 'profile', 'a')),
+      'n',
+      { content: 'New', tier: 'profile' },
+      'b',
+    );
+    const both = draftAfterSave(typed, facts, saved, sent);
+    expect(texts(both, now)).toEqual([['One', 'Two', 'New'], ['Three']]);
+    expect(memorySave(both, now).added[0]?.after).toBe('b');
+  });
+
+  // What breaks this: a line moved out and back during a save that jumps to where
+  // it was sent, with nothing left to save; or one that is unsaved for ever.
+  it('keeps a line that is elsewhere in the part it was sent in, for the next save to store', () => {
+    const draft = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, 'a');
+    const sent = memorySave(draft, facts);
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const now = [facts[0], ...saved, ...facts.slice(1)] as BotMemoryFactEntity[];
+    const away = movedLine(over(draft), 'n', 'log', null);
+    const left = draftAfterSave(movedLine(over(away), 'n', 'profile', 'b'), facts, saved, sent);
+    expect(texts(left, now)[0]).toEqual(['One', 'Two', 'New']);
+    expect(readMemoryDraft(keptMemoryDraft(left))).toEqual(left);
+    const second = memorySave(left, now);
+    expect(second.changed).toEqual([
+      { id: 'n', content: 'New', tier: 'profile', seenAt: LATER, after: 'b' },
+    ]);
+    const stored = [facts[0], facts[1], ...saved, facts[2]] as BotMemoryFactEntity[];
+    expect(isUnsaved(draftAfterSave(left, now, saved, second), stored)).toBe(false);
+  });
+
+  it('leaves a line typed while a save was on its way where it was typed', () => {
+    const typed = typedLine(over(NO_DRAFT), 'c', 'Three!');
+    const sent = memorySave(typed, facts);
+    const draft = addedLine(over(typed), 'n', { content: 'New', tier: 'profile' }, 'a');
+    const saved = [fact('c', 'Three!', 'log', LATER)];
+    const now = [...facts.slice(0, 2), ...saved];
+    expect(texts(draftAfterSave(draft, facts, saved, sent), now)[0]).toEqual(['One', 'New', 'Two']);
+  });
+
+  it('gives up where a line was moved to along with the line', () => {
+    const draft = movedLine(over(NO_DRAFT), 'a', 'log', 'c');
+    expect(isUnsaved(withoutLines(draft, ['a']), facts)).toBe(false);
+  });
+
+  it('has nothing left to save once a line under an empty one is stored', () => {
+    const blank = addedLine(over(NO_DRAFT), 'e', { content: '', tier: 'profile' }, 'a');
+    const draft = addedLine(over(blank), 'n', { content: 'New', tier: 'profile' }, 'e');
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const left = draftAfterSave(draft, facts, saved, memorySave(draft, facts));
+    const now = [facts[0], ...saved, ...facts.slice(1)] as BotMemoryFactEntity[];
+    expect(isUnsaved(left, now)).toBe(false);
   });
 
   it('moves a line to the other part, and there only once', () => {
@@ -104,7 +219,7 @@ describe('the memory as a document', () => {
     expect(outdatedLines(typed, now)).toEqual(['a', 'b']);
     expect(memorySave(rebasedDraft(typed, now, now, ['a', 'b']), now)).toEqual({
       changed: [],
-      added: [{ id: 'a', content: 'One more', tier: 'profile' }],
+      added: [{ id: 'a', content: 'One more', tier: 'profile', after: null }],
       removed: [],
     });
   });
@@ -230,12 +345,13 @@ describe('the memory as a document', () => {
     const sent = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, null);
     const typed = typedLine(over(sent), 'n', 'New and more');
     const saved = [fact('n', 'New', 'profile', LATER), ...facts];
-    expect(savesNothing(memorySave(rebasedDraft(sent, facts, saved, ['n']), saved))).toBe(true);
+    const answered = draftAfterSave(sent, facts, saved, memorySave(sent, facts));
+    expect(savesNothing(memorySave(answered, saved))).toBe(true);
     const spaced = typedLine(over(sent), 'n', 'New ');
     expect(rebasedDraft(spaced, facts, saved, ['n']).changed).toEqual({});
     expect(rebasedDraft(spaced, facts, saved, ['n'], 'n').changed.n?.content).toBe('New ');
     expect(memorySave(rebasedDraft(typed, facts, saved, ['n']), saved).changed).toEqual([
-      { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER },
+      { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER, after: null },
     ]);
   });
 

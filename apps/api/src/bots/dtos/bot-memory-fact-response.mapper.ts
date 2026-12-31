@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
+import type { BotMemoryOrder } from '@oppenheimer/shared';
 import type { ListPage } from '../../config/list-page';
 import { toListPageResponse } from '../../config/list-page.dto';
-import { botMemoryCursor } from '../application/memory/bot-memory-cursor.policy';
+import { botMemoryCursors } from '../application/memory/bot-memory-cursor.policy';
 import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import type { BotMemoryFactPageResponseDto } from './bot-memory-fact.response.dto';
 import { BotMemoryFactResponseDto } from './bot-memory-fact.response.dto';
@@ -24,7 +25,11 @@ export class BotMemoryFactResponseMapper
     return dto;
   }
 
-  toPageResponse(page: ListPage<BotMemoryFactEntity>, limit: number): BotMemoryFactPageResponseDto {
-    return toListPageResponse(page, limit, botMemoryCursor.encode, (row) => this.toResponse(row));
+  toPageResponse(
+    page: ListPage<BotMemoryFactEntity>,
+    { limit, order }: { limit: number; order: BotMemoryOrder },
+  ): BotMemoryFactPageResponseDto {
+    const { encode } = botMemoryCursors[order];
+    return toListPageResponse(page, limit, encode, (row) => this.toResponse(row));
   }
 }

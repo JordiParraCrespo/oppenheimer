@@ -96,6 +96,20 @@ describe('a save of the memory’s document', () => {
     expect(takes({ added: many })).toBe(false);
   });
 
+  // What breaks this: a moved line whose place is dropped on the way in, or a
+  // reworded one taken for one put on top.
+  it('reads where a line goes, and a changed one with nothing said apart from the top', () => {
+    const changed = { ...line(one), seenAt };
+    const place = (part: 'changed' | 'added', value: object) =>
+      saveBotMemorySchema.parse({ changed: [], added: [], removed: [], [part]: [value] })[part][0]
+        ?.after;
+    expect(place('changed', { ...changed, after: two })).toBe(two);
+    expect(place('changed', { ...changed, after: null })).toBeNull();
+    expect(place('changed', changed)).toBeUndefined();
+    expect(place('added', { ...line(one), after: two.toUpperCase() })).toBe(two);
+    expect(place('added', line(one))).toBeNull();
+  });
+
   it('refuses a line with no words, one too long, and a change that does not say what it was over', () => {
     expect(takes({ added: [line(one, '  ')] })).toBe(false);
     expect(takes({ added: [line(one, 'x'.repeat(BOT_MEMORY_FACT_MAX + 1))] })).toBe(false);

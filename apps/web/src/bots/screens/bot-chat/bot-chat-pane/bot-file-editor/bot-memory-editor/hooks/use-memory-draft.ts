@@ -14,7 +14,6 @@ import {
   type MemoryAnswer,
   type MemoryDraft,
   type MemoryPage,
-  type MemoryPlace,
   type MemoryRows,
   memoryDrafts,
   memoryRows,
@@ -48,8 +47,6 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const steps = useMemorySteps(botId);
   // From the press, before `saving` has been drawn: a second one sends nothing.
   const sending = useRef(false);
-  /** Where the lines saved from here stand, so that a save moves none. */
-  const [settled, setSettled] = useState<readonly MemoryPlace[]>([]);
   /**
    * The facts a save was refused over, while the file is open. Until they are
    * read again it is not known which of the lines stood in its way. A read that
@@ -67,7 +64,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     return refusal === null ? lines : removedAsLines(lines, facts);
   };
   const draft = drawn(kept);
-  const rows = memoryRows(facts, draft, [...settled, ...draft.placed]);
+  const rows = memoryRows(facts, draft);
   const dirty = isUnsaved(draft, facts);
   const tooLong = isTooLong(rows);
   const outdated = refusal === null ? [] : outdatedLines(draft, facts);
@@ -81,7 +78,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const page = (): MemoryPage => ({ facts, draft: drawn(memoryDrafts.read(botId)) });
   const rowsNow = (): MemoryRows => {
     const now = page();
-    return memoryRows(facts, now.draft, [...settled, ...now.draft.placed]);
+    return memoryRows(now.facts, now.draft);
   };
 
   const endRefusal = () => {
@@ -104,11 +101,9 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
         steps.forget();
         setRefusal(null);
         flushSync(() =>
-          settle((left) => {
-            const typed = readMemoryDraft(left);
-            setSettled((places) => [...places, ...typed.placed]);
-            return keptMemoryDraft(draftAfterSave(typed, over, saved, sent, typing));
-          }),
+          settle((left) =>
+            keptMemoryDraft(draftAfterSave(readMemoryDraft(left), over, saved, sent, typing)),
+          ),
         );
       },
       (error) => {

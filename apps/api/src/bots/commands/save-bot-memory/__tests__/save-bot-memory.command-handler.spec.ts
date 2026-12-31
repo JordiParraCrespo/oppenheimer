@@ -23,7 +23,7 @@ const scope: AccessScope = {
 };
 const save: SaveBotMemoryDto = {
   changed: [],
-  added: [{ id: randomUUID(), content: 'Always squash merge.', tier: 'log' }],
+  added: [{ id: randomUUID(), content: 'Always squash merge.', tier: 'log', after: null }],
   removed: [],
 };
 
@@ -54,6 +54,7 @@ function setup() {
 
 describe('SaveBotMemoryCommandHandler', () => {
   it('writes the lines as the caller’s, under the per-bot cap', async () => {
+    const [{ after, ...line }] = save.added;
     const { bot, saveTogether, run } = setup();
     expect(await run()).toBe(bot.id);
     const [on, ids, max, decide] = saveTogether.mock.calls[0];
@@ -63,12 +64,13 @@ describe('SaveBotMemoryCommandHandler', () => {
     expect(decide([])).toMatchObject({
       added: [
         {
-          ...save.added[0],
+          ...line,
           source: 'user',
           botId: bot.id,
           organizationId: scope.organizationId,
         },
       ],
+      places: [{ id: line.id, after }],
     });
   });
 

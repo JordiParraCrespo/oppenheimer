@@ -9,15 +9,17 @@ import {
   keysetPage,
 } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { type BotMemoryOrder } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import { BotMemoryClearRegistry } from '../application/bot-memory-clear.registry';
 import { BotResource } from '../bots.resource';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { placedLinesOf } from '../domain/memory/memory-place.policy';
 import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
-import { BotMemoryFactOrmEntity } from './bot-memory-fact.orm-entity';
+import { BotMemoryFactOrmEntity, positionByDate } from './bot-memory-fact.orm-entity';
 import type { BotMemoryFactRepositoryPort } from './bot-memory-fact.repository.port';
 
 /**
@@ -42,6 +44,9 @@ const CALLERS_BOTS = `SELECT mine.id FROM bot mine
 /** A fact about the caller is theirs when one of their bots keeps it in the `person` scope. */
 const ABOUT_CALLER = `fact."scope" = 'person' AND fact."botId" IN (${CALLERS_BOTS})`;
 
+/** The room over a top line that is dated now or later, for one to go on top of it. */
+const ABOVE_TOP_SECONDS = 0.000001;
+
 const ID_CONSTRAINT = 'PK_bot_memory_fact';
 
 /** Facts newest first, whichever bots keep them. */
@@ -51,6 +56,12 @@ const FACT_ORDER: KeysetOrder = {
   id: '"fact"."id"',
   idType: 'uuid',
   direction: 'DESC',
+};
+
+/** What each way to read a bot's memory goes by; `position` is `numeric`, so it is compared as one. */
+const MEMORY_ORDERS: Record<BotMemoryOrder, KeysetOrder> = {
+  newest: FACT_ORDER,
+  placed: { ...FACT_ORDER, key: '"fact"."position"', keyType: 'numeric' },
 };
 
 @Injectable()
@@ -78,10 +89,13 @@ export class BotMemoryFactRepository
   findPageForBot(
     scope: AccessScope,
     botId: string,
+    order: BotMemoryOrder,
     page: ListPageRequest,
   ): Promise<ListPage<BotMemoryFactEntity>> {
     const query = this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId });
-    return readListPage(query, FACT_ORDER, page, (record) => this.mapper.toDomain(record));
+    return readListPage(query, MEMORY_ORDERS[order], page, (record) =>
+      this.mapper.toDomain(record),
+    );
   }
 
   async findAboutPerson(
@@ -234,7 +248,7 @@ export class BotMemoryFactRepository
   private async write(
     manager: EntityManager,
     bot: { organizationId: string; id: string },
-    { added, edited, removed }: MemoryWrites,
+    { added, edited, removed, places }: MemoryWrites,
   ): Promise<void> {
     const columnsOf = (facts: readonly BotMemoryFactEntity[]) => {
       const records = facts.map((fact) => this.mapper.toPersistence(fact));
@@ -268,14 +282,60 @@ export class BotMemoryFactRepository
       // A microsecond apart, the first of them newest: read newest first, they
       // keep the order they were written in.
       await manager.query(
-        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at
+        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at, ${positionByDate('made.at')}
            FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[]) WITH ORDINALITY
-                AS line(id, content, source, tier, scope, place),
-                LATERAL (SELECT now() - line.place * interval '1 microsecond' AS at) made`,
+                AS line(id, content, source, tier, scope, nth),
+                LATERAL (SELECT now() - line.nth * interval '1 microsecond' AS at) made`,
         [bot.organizationId, bot.id, ...columnsOf(added)],
       );
     }
+    if (places.length > 0) await this.place(manager, bot, places);
+  }
+
+  /**
+   * The lines put where the person left them, each at a number between those
+   * of the two it stands between, as they were read: one of the two may be
+   * forgotten meanwhile, which takes no lock of the bot. On top is under this
+   * second, so what the bot learns next still comes first.
+   */
+  private async place(
+    manager: EntityManager,
+    bot: { organizationId: string; id: string },
+    places: MemoryWrites['places'],
+  ): Promise<void> {
+    const lines = await manager
+      .getRepository(BotMemoryFactOrmEntity)
+      .createQueryBuilder('fact')
+      .select(['fact.id', 'fact.position'])
+      .where('fact.organizationId = :organizationId', { organizationId: bot.organizationId })
+      .andWhere(KEPT_BY_OR_SHARED_WITH, { botId: bot.id })
+      .orderBy('fact.position', 'DESC')
+      .addOrderBy('fact.id', 'DESC')
+      .getMany();
+    const placed = placedLinesOf(lines, places);
+    const positions = new Map(lines.map((line) => [line.id, line.position]));
+    const positionOf = (id: string | null) => (id && positions.get(id)) || null;
+    await manager.query(
+      `UPDATE bot_memory_fact fact
+          SET position = edge.low + (edge.high - edge.low) * (line.count + 1 - line.nth) / (line.count + 1)
+         FROM unnest($3::uuid[], $4::numeric[], $5::numeric[], $6::int[], $7::int[])
+                AS line(id, above, below, nth, count),
+              LATERAL (
+                SELECT coalesce(line.above, greatest(${positionByDate('now()')}, line.below + ${ABOVE_TOP_SECONDS})) AS high
+              ) AS upper,
+              LATERAL (SELECT upper.high, coalesce(line.below, upper.high - 1) AS low) AS edge
+        WHERE fact."organizationId" = $1 AND fact."botId" = $2 AND fact.id = line.id`,
+      [
+        bot.organizationId,
+        bot.id,
+        placed.map((line) => line.id),
+        placed.map((line) => positionOf(line.above)),
+        placed.map((line) => positionOf(line.below)),
+        placed.map((line) => line.nth),
+        placed.map((line) => line.count),
+      ],
+    );
   }
 
   /** Whether the bot is there, its row locked: what an insert, a save of the document, a clear, a dream and its undo take in turn. */

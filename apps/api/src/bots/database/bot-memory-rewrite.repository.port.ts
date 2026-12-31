@@ -18,7 +18,12 @@ export interface RewrittenFact {
  * became of them never disagree.
  */
 export interface BotMemoryRewriteRepositoryPort {
-  /** The facts of `replaced` out, `facts` in, each as the bot's own. */
+  /**
+   * The facts of `replaced` out, `facts` in, each as the bot's own and where
+   * its date puts it. One that is in both stays the same row, in its place, for
+   * a line the person is typing under it: only its date is the one given, that
+   * of a repeat merged into it.
+   */
   swapWithin(
     manager: EntityManager,
     bot: BotRef,
@@ -27,8 +32,13 @@ export interface BotMemoryRewriteRepositoryPort {
   ): Promise<void>;
   /** Deletes the facts of `ids`, but not one the owner has edited since: that is theirs. */
   takeBackWithin(manager: EntityManager, bot: BotRef, ids: readonly string[]): Promise<void>;
-  /** Puts back rows of `bot_memory_fact` as they were stored (`to_jsonb`), with their ids and dates. */
-  restoreWithin(manager: EntityManager, bot: BotRef, rows: readonly unknown[]): Promise<void>;
+  /**
+   * Puts back rows of `bot_memory_fact` as they were stored (`to_jsonb`), with
+   * their ids, dates and places. One that is still there keeps what was done to
+   * it since, and only its date goes back. `rows` is the array as the database prints it:
+   * a place has more digits than a number of JavaScript keeps.
+   */
+  restoreWithin(manager: EntityManager, bot: BotRef, rows: string): Promise<void>;
   /** Past `max`, the bot's own oldest `log` facts make room; the person's never do. */
   trimWithin(manager: EntityManager, bot: BotRef, max: number): Promise<void>;
 }
