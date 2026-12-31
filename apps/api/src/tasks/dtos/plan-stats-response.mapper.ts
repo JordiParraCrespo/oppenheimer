@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
+import { tokensMeasuredBy } from '../domain/plan-usage.policy';
 import type { PlanUsageWeek } from '../domain/plan-usage.types';
 import {
   PlanStatsModelTokensDto,
@@ -54,7 +55,7 @@ export class PlanStatsResponseMapper {
     dto.previousFrom = sources.previous?.from ?? null;
     dto.previousTo = sources.previous?.to ?? null;
     dto.projects = this.toProjects(sources.counts, sources.usage);
-    dto.tokensMeasured = sources.usage && sources.usage.length > 0 ? 'headless' : 'none';
+    dto.tokensMeasured = tokensMeasuredBy(sources.usage);
     return dto;
   }
 

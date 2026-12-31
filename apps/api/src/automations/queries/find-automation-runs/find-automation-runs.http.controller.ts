@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { PAGINATION, RUN_RANGE_MAX_DAYS, RUNS_LIMIT_MAX } from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -96,10 +96,6 @@ export class FindAutomationRunsHttpController {
     const page = await this.queryBus.execute<FindAutomationRunsQuery, RunPage>(
       new FindAutomationRunsQuery({ scope, filters: query }),
     );
-    return {
-      data: page.items.map((run) => this.mapper.toResponse(run)),
-      meta: toPageMeta({ count: page.total, page: query.page, limit: query.limit }),
-      counts: page.counts,
-    };
+    return this.mapper.toPageResponse(page, { page: query.page, limit: query.limit });
   }
 }
