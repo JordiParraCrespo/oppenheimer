@@ -79,6 +79,15 @@ describe('a webhook about a watched repository', () => {
     ]);
   });
 
+  it('throws a workspace’s failure to read its pull requests, for a redelivery', async () => {
+    const subject = setup(['org-a']);
+    subject.pulls.numbersAtHeadForSystem.mockRejectedValueOnce(new Error('the read timed out'));
+
+    await expect(
+      subject.handler.handle({ ...touch, kind: 'head', numbers: [], headSha: 'abc' }),
+    ).rejects.toThrow('the read timed out');
+  });
+
   it('closes nothing without a close and its time: it reads the pull request again', async () => {
     const subject = setup(['org-a']);
 
@@ -94,13 +103,14 @@ describe('a webhook about a watched repository', () => {
     expect(subject.jobs.refresh).toHaveBeenCalledTimes(2);
   });
 
-  it('reads the numbers it was given when a status names no commit', async () => {
+  it('reads the numbers it was given when a status names no commit, or it was no status', async () => {
     const subject = setup(['org-a']);
 
     await subject.handler.handle({ ...touch, kind: 'head' });
+    await subject.handler.handle({ ...touch, kind: 'changed', moved: 'pull', headSha: 'abc' });
 
     expect(subject.pulls.numbersAtHeadForSystem).not.toHaveBeenCalled();
-    expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([7]);
+    expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([7, 7]);
   });
 
   it('reads the pull requests a status’s commit heads', async () => {

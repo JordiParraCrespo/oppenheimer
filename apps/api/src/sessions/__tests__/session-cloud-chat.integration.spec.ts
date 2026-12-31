@@ -458,6 +458,27 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.deferWakeWhileLeased(cloudId, reply.id)).toBeNull();
     });
 
+    it('reads one session’s lines and not another’s of the workspace, from the place asked for', async () => {
+      const other = await adopt();
+      const events = (...ids: string[]) => ids.map((id) => ({ id, line: entry(id, id) }));
+      await chat.appendEvents(organizationId, cloudId, events('e1', 'e2', 'e3'), 0);
+      await chat.appendEvents(organizationId, other.id, events('o1'), 0);
+      const uuids = (lines: { line: string }[]) => lines.map(({ line }) => JSON.parse(line).uuid);
+
+      expect(uuids(await chat.findLines(organizationId, cloudId, undefined, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(uuids(await chat.findLines(organizationId, cloudId, 1, 10))).toEqual(['e2', 'e3']);
+      expect(uuids(await chat.findLastLines(organizationId, cloudId, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 2)).toBe(2);
+    });
+
     // What breaks this: a read by the session's id alone, which answers another
     // workspace's chat to whoever learns the id.
     it('answers nothing of a chat to another workspace', async () => {

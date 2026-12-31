@@ -48,6 +48,7 @@ describe('FindCloudChatQueryHandler', () => {
     expect(chat.findSource).toHaveBeenCalledWith('org-1', 'cloud-1');
     expect(chat.countLinesBefore).toHaveBeenCalledWith('org-1', 'cloud-1', 7);
     expect(chat.findLines).toHaveBeenCalledWith('org-1', 'cloud-1', 7, 50);
+    expect(chat.findReplies).toHaveBeenCalledWith('org-1', 'cloud-1', expect.any(Number));
   });
 
   it('counts no lines before a chat read from its start', async () => {

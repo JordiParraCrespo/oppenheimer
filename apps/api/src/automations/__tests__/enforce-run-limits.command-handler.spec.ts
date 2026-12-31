@@ -50,7 +50,9 @@ function setup(candidates: LiveRun[]) {
     upsert: vi.fn(),
   };
   const config = new ConfigService({});
-  const resolve = vi.fn(async () => emptyScope('user-1', 'org-1'));
+  const resolve = vi.fn(async (_organizationId: string, _userId: string) =>
+    emptyScope('user-1', 'org-1'),
+  );
   const owners = ownerScopeResolverFake({ resolve });
   const execute = vi.fn(async () => undefined);
   const commandBus = commandBusFake(execute);
@@ -85,8 +87,14 @@ describe('EnforceRunLimitsCommandHandler', () => {
     ]);
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
     expect(findManyByIdForSystem.mock.calls).toEqual([[['automation-1', 'gone']]]);
-    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve.mock.calls).toEqual([['org-1', sessionAutomation().ownerUserId]]);
     expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a run that is at its limit and not past it', async () => {
+    const { handler, execute } = setup([live('run-1', 'automation-1', 1)]);
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(0);
+    expect(execute).not.toHaveBeenCalled();
   });
 
   // Regression: a stop that failed for any reason but a refusal ended the sweep.

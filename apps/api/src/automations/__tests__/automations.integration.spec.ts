@@ -652,6 +652,20 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(automation, refused)).toBe(true);
     });
 
+    // What breaks this: a lock of each automation alone, which lets two of them
+    // count the host's places at once and both take the last.
+    it('gives the host’s last place to one of several automations that ask at once', async () => {
+      const claims: { automation: AutomationEntity; runId: string }[] = [];
+      for (let n = 0; n < 3; n += 1) {
+        const automation = await createAutomation([hourly(0)]);
+        claims.push({ automation, runId: await pendingRun(automation) });
+      }
+
+      const answers = await claimTogether(claims);
+
+      expect([...answers].sort()).toEqual([false, true, true]);
+    });
+
     // What breaks this: a lock of the host alone, when an edit moved the automation
     // between the two runs reading it.
     it('gives one of two runs its slot when each would start in another place', async () => {
