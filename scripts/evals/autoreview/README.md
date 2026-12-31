@@ -43,12 +43,13 @@ prompt in `cases.json`: follow the brief in `.agents/skills/autoreview/SKILL.md`
 then end with a JSON block of findings.
 
 ```bash
-node scripts/evals/autoreview/run.mjs --validate                 # the fixtures, no agent (CI runs run.test.mjs)
+pnpm turbo run build --filter=@oppenheimer/evals-sdk             # once
+node --test scripts/evals/autoreview/run.test.mjs                # the fixtures, no agent (CI runs it)
 node scripts/evals/autoreview/run.mjs                            # every case, the skill and rules at HEAD
 node scripts/evals/autoreview/run.mjs --ref origin/main          # the same, with main's skill and rules
-node scripts/evals/autoreview/run.mjs --bundles --trials 3              # cases landed together as one branch
-node scripts/evals/autoreview/run.mjs --case surrogate-cut --trials 3
-node scripts/evals/autoreview/run.mjs --grade results/<report>.json
+node scripts/evals/autoreview/run.mjs --bundles --runs 3               # cases landed together as one branch
+node scripts/evals/autoreview/run.mjs --case surrogate-cut --runs 3
+node scripts/evals/autoreview/run.mjs --grade <report>
 ```
 
 A bundle (`bundles` in `cases.json` and `cases.web.json`) lands several cases
@@ -63,12 +64,14 @@ Grading:
 - a decoy passes when no `P0` or `P1` finding sits on any of its files;
 - an answer with no JSON block is unparsed, which is a failure.
 
+The last line has the totals: "caught n/m, decoys clean n/m".
+
 Run it when the autoreview brief, its hunt list, or the rules it points at
 (`edge-cases.md`, `client-state.md`, the concurrency and scope sections)
 change, and when the model the reviewer runs on changes. Compare with
 `--ref origin/main` so a change is measured against what it replaces, and add
 the table to `RESULTS.md`.
 
-`validate` refuses a case that overwrites a file the repository already has,
+`validate.mjs` refuses a case that overwrites a file the repository already has,
 since the diff would then show the repository's code and not the case's, and
 a case that expects a finding on a file it does not add.

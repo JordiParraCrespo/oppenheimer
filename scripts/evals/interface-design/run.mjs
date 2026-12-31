@@ -14,7 +14,7 @@
 //   the diff and the files around it
 //
 // Run it on the branch and on the commit before the rule to see what the rule
-// changed. The ways to run it are in `../support/branch-eval.mjs`, and:
+// changed. The ways to run it are in `../support/case-eval.mjs`, and:
 //   --judge <id>   the judge's model (default: the agent's)
 //   --read-rule    has the agent read the rule first
 import { writeFileSync } from 'node:fs';
@@ -151,20 +151,20 @@ class InterfaceDesign extends BranchEval {
     return { commits: clone.commits(), diff: clone.diff(GENERATED) };
   }
 
-  checks({ commits, diff }, item) {
+  async checks({ commits, diff }, item) {
     const tells = findTells(diff).map(({ tell, file, line }) => `${tell} in ${file}: ${line}`);
     return [
       check('committed', commits > 0),
       check('no tells', tells.length === 0, tells.join('\n')),
-      ...this.#rubric(item, diff),
+      ...(await this.#rubric(item, diff)),
     ];
   }
 
   /** A judge that fails, or passes over a line, leaves it open: it says nothing of the change. */
-  #rubric(item, diff) {
+  async #rubric(item, diff) {
     let lines;
     try {
-      lines = this.#judge(item, diff);
+      lines = await this.#judge(item, diff);
     } catch (error) {
       return [{ name: 'judge', answer: 'unsure', why: error.message }];
     }
@@ -176,12 +176,12 @@ class InterfaceDesign extends BranchEval {
     });
   }
 
-  #judge(item, diff) {
+  async #judge(item, diff) {
     const [root, where, tools] = this.checkout
       ? [this.checkout.root, FROM_THE_CLONE, ['Read', 'Grep', 'Glob']]
       : [ROOT, 'Judge only from the diff.', []];
     const asked = { model: this.judge, tools, timeoutMinutes: JUDGE_TIMEOUT_MINUTES };
-    const { result, output } = askAgent(root, judgePrompt(item, diff, where), asked);
+    const { result, output } = await askAgent(root, judgePrompt(item, diff, where), asked);
     const said = result ?? output;
     const [json] = /\{[\s\S]*\}/.exec(said) ?? [];
     const lines = json && JSON.parse(json).lines;

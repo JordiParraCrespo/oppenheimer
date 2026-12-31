@@ -233,6 +233,8 @@ export function rootManifestChange(before, after) {
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
+  /^scripts\/evals\/support\/(eval-checkout|hide-evals|run|worktree)\.mjs$/,
+  /^\.agents\/hooks\/(branch|file-kinds|is-main)\.mjs$/,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
   /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
   /^scripts\/lib\/(check|checkout|rule-check|source-file|text)\.mjs$/,

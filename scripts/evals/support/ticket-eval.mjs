@@ -95,7 +95,7 @@ export class TicketEval extends AgentEval {
         log(`▶ ${ticket.id} (${model ?? name})`);
         const worktree = await this.cleanCheckout();
         for (const patch of ticket.patches ?? []) worktree.apply(patch);
-        const agent = model && this.ask(`${ticket.prompt}\n\n${this.preamble}`);
+        const agent = model && (await this.ask(worktree, `${ticket.prompt}\n\n${this.preamble}`));
         return { ...(agent && { agent }), ...worktree.change() };
       },
       grade: ({ files }, ticket) => {

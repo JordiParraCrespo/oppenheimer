@@ -501,10 +501,11 @@ test('the tests of the evals run when something that one of them imports changes
 
 test("the frontend audit's fixtures run when a check that reads them changes, or a script that one imports", () => {
   const checks = [
+    'scripts/evals/frontend-audit/validate.mjs',
     'scripts/checks/frontend/structure.mjs',
     'scripts/checks/frontend/react-compiler.mjs',
   ];
-  const scripts = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
+  const scripts = [...withImports(checks)].filter((file) => /^(scripts|\.agents)\//.test(file));
   assert.ok(scripts.length > checks.length);
   assert.deepEqual(
     scripts.filter((file) => !auditEvalNeeded([file])),

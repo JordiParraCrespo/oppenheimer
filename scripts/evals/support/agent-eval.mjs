@@ -14,6 +14,8 @@ const FLAGS = { ref: 'string', model: 'string', timeout: 'string', keep: 'boolea
 export class AgentEval {
   tools = CODING_TOOLS;
   timeoutMinutes = DEFAULT_TIMEOUT_MINUTES;
+  /** What the agent's environment has beside ours. */
+  env = {};
   /** Its own, beside those of every eval. */
   flags = {};
   #made;
@@ -39,7 +41,7 @@ export class AgentEval {
   }
 
   /** What a run's line shows. */
-  show({ agent }) {
+  show({ agent }, _item) {
     return agent ? `${agent.seconds}s $${(agent.costUsd ?? 0).toFixed(2)}` : '';
   }
 
@@ -77,7 +79,7 @@ export class AgentEval {
       runs: 1,
       parallel: 1,
       summary: (runs) => this.summary(runs),
-      show: (turn) => this.show(turn),
+      show: (turn, item) => this.show(turn, item),
       ...command,
       about: { mode, ref: at, ...command.about },
     });
@@ -95,9 +97,9 @@ export class AgentEval {
     this.checkout = await this.checkOut(this.commit);
   }
 
-  ask(prompt) {
+  ask(checkout, prompt) {
     const timeoutMinutes = Number(arg('timeout') ?? this.timeoutMinutes);
-    const { model, tools } = this;
-    return askAgent(this.checkout.root, prompt, { model, tools, timeoutMinutes });
+    const { model, tools, env } = this;
+    return askAgent(checkout.root, prompt, { model, tools, env, timeoutMinutes });
   }
 }

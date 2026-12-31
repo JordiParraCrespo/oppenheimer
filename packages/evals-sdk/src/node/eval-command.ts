@@ -30,7 +30,7 @@ export interface EvalCommand<C extends { id: string }, V, T, N extends string>
   prove?: () => Promise<JudgeProof<unknown, unknown>>;
   /** Two of the variants to set against each other; the eval's own verdict is then `after`'s. */
   compare?: { before: NoInfer<N>; after: NoInfer<N> };
-  /** What a case's line says of its runs beside how many were right. */
+  /** What a case's line says of its runs beside how many were right, and the last line of them all. */
   summary?(runs: Run<T>[]): string;
   /** What a run's line shows of its turn. */
   show?(turn: T, item: C): string;
@@ -134,8 +134,9 @@ async function run<C extends { id: string }, V, T, N extends string>(
   const right = judged.reduce((sum, each) => sum + each.tally.right, 0);
   const failed = judged.filter((each) => each.verdict === 'fail').length;
   const open = judged.filter((each) => each.verdict === 'unsure').length;
+  const total = command.summary?.(result.runs.filter((each) => !after || each.variant === after));
   console.log(
-    `\n${Object.values(command.about).join(', ')}: ${right}/${judged.length * runs} runs right; ${failed} of ${judged.length} cases failed${open ? `, ${open} could not be decided` : ''}.`,
+    `\n${Object.values(command.about).join(', ')}: ${right}/${judged.length * runs} runs right; ${failed} of ${judged.length} cases failed${open ? `, ${open} could not be decided` : ''}.${total ? ` ${total}` : ''}`,
   );
   if (comparison) {
     const words = {
