@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
+import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -39,7 +40,7 @@ export class FindAccessGrantsHttpController {
   @RequireScopes('roles:read')
   @ApiOperation({
     summary: 'List the access grants in the active organization',
-    description: 'Newest first, one page at a time (`page`, `limit` up to 100).',
+    description: `Newest first, one page at a time (\`page\`, \`limit\` up to ${PAGINATION.MAX_LIMIT}).`,
   })
   @ApiQuery({
     name: 'page',
