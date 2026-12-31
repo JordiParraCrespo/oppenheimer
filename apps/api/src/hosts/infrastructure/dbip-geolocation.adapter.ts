@@ -52,20 +52,21 @@ export class DbipGeolocationAdapter implements IpGeolocationPort {
   }
 
   private asnReader(): Promise<Reader<AsnResponse> | null> {
-    this.asn ??= this.openReader<AsnResponse>(this.asnPath, 'ASN');
+    this.asn ??= this.openReader<AsnResponse>(this.asnPath, 'asn');
     return this.asn;
   }
 
   private async openReader<T extends CityResponse | AsnResponse>(
     path: string | undefined,
-    label: string,
+    database: 'city' | 'asn',
   ): Promise<Reader<T> | null> {
     if (!path) return null;
     try {
       return await open<T>(path);
     } catch (error) {
       this.logger.warn({
-        message: `the ${label} IP database could not be opened; networks are recorded without it`,
+        message: 'An IP database could not be opened; networks are recorded without it',
+        database,
         error: loggedError(error),
       });
       return null;

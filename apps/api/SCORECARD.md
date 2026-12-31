@@ -113,7 +113,7 @@ in the 125. The three files in the last row were `authz`'s.
 | --- | ---: | ---: | ---: | --- |
 | Production files, API | 3,368 | 3,544 | 3,559 | **up 191**: mostly 22 page routes, 26 error factories, 18 log files, and the split mappers |
 | Production lines, API | 243,342 | 250,217 | 253,058 | **up 4.0 %**. The refactor added code; it did not shrink the API |
-| Listeners whose failure is not retried | 33 of 58 | 33 of 58 | 4 of 58 | improved since: the 4 are losses [accepted with a reason](#the-listeners-retry-decisions) |
+| Listeners whose failure is not retried | 33 of 58 | 33 of 58 | 2 of 61 | improved since, counted on 31 December 2026: the 2 are losses [accepted with a reason](#the-listeners-retry-decisions) |
 | Bare Nest exceptions | 2 | 2 | 2 | unchanged, both on the metrics probe |
 | `new Date()` in production | 262 | 266 | 269 | seven more |
 | Exact cost sums in Analytics | 152 to 157 ms | 578 to 667 ms | not measured | **slower**, on 108,000 made-up rows, as #1470 measured it against its own base. No real workspace was measured |
@@ -190,7 +190,8 @@ What each one left behind:
 
 **Closed.** 33 of the 58 `@OnEvent` listeners used to leave Nest's default in
 place, which logs a failure and never runs the listener again. Every listener now
-says which it wants: 54 are retried, and 4 accept the loss with a reason.
+says which it wants: of the 61 there are now, 59 are retried and 2 accept the
+loss with a reason.
 [`event-listener-retry.spec.ts`](./src/__tests__/event-listener-retry.spec.ts)
 refuses a listener that says neither. #1489 decided 31 of them and #1547 the last
 two.
@@ -220,7 +221,7 @@ One is open:
 
 - **9. Errors.** Typed error arguments and a check for undocumented `extensions`
   do not exist. A raise in a `catch` that drops its `cause` is refused now
-  (`lost-cause`); the few older ones are in its ledger.
+  (`lost-cause`); the two that stay say why above them.
 
 What is left to do in the code is in the [backlog](./QUALITY-BACKLOG.md).
 

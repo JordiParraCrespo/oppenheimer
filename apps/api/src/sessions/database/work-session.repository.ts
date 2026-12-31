@@ -219,9 +219,7 @@ export class WorkSessionRepository
       );
       if (inserted.length === 0) return 'taken' as const;
 
-      for (const checkout of session.checkouts) {
-        await this.checkouts.insert(manager, checkout);
-      }
+      await this.checkouts.insert(manager, session.checkouts);
       if (session.cloudRun) await this.cloudRuns.insert(manager, session.cloudRun);
       await this.appendWithin(manager, session, events);
       return 'created' as const;
@@ -367,7 +365,7 @@ export class WorkSessionRepository
     events: NewSessionEvent[],
   ): Promise<SessionAppendOutcome> {
     const outcome = await this.outbox.transaction(async (manager) => {
-      await this.checkouts.insert(manager, checkout);
+      await this.checkouts.insert(manager, [checkout]);
       return this.appendWithin(manager, session, events);
     });
     session.clearEvents();

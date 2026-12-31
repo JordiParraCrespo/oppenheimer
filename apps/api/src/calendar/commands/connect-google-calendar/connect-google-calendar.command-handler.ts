@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import * as Calendar from '../../application/calendar-errors.factory';
 import { GoogleConnectStateResolver } from '../../application/google-connect-state.resolver';
 import {
@@ -11,7 +12,7 @@ import {
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import { canConnectAnotherAccount, nextColorIndex } from '../../domain/calendar-accounts.policy';
+import { heldAccountOf, nextColorIndex } from '../../domain/calendar-accounts.policy';
 import {
   CalendarConnectionEntity,
   type CalendarGrantProps,
@@ -32,8 +33,9 @@ import { ConnectGoogleCalendarCommand } from './connect-google-calendar.command'
  *
  * An account the person already connected is reconnected in place, keeping its
  * colour: matched by Google's `sub`, or, for a row kept before subjects were,
- * by its address, which keys that row. Any other account is a new connection,
- * up to five, in the lowest colour none of the person's others holds.
+ * by its address, which keys that row. Any other is a new connection, up to
+ * five, in the lowest colour none of the person's others holds. One that finds
+ * another connect landed meanwhile (`taken`) decides again, as if after it.
  */
 @CommandHandler(ConnectGoogleCalendarCommand)
 export class ConnectGoogleCalendarCommandHandler
@@ -81,25 +83,23 @@ export class ConnectGoogleCalendarCommandHandler
     grant: CalendarGrantProps,
   ): Promise<AggregateID> {
     const held = await this.connections.findAllOwn(scope);
-    const same =
-      held.find((row) => row.accountSubject !== null && row.isAccountOf(grant)) ??
-      held.find((row) => row.isAccountOf(grant));
+    const same = heldAccountOf(held, grant);
     if (same) {
       same.reconnect(grant);
       await this.connections.saveGrant(same);
       return same.id;
     }
     const colorIndex = nextColorIndex(held.map((row) => row.colorIndex));
-    if (!canConnectAnotherAccount(held.length) || colorIndex === null) {
-      throw new Calendar.CalendarGoogleAccountLimitReachedError();
-    }
+    if (colorIndex === null) throw new Calendar.CalendarGoogleAccountLimitReachedError();
     const connection = CalendarConnectionEntity.connect({
       organizationId,
       userId: scope.userId,
       colorIndex,
       ...grant,
     });
-    await this.connections.insert(connection);
+    const outcome = await this.connections.insert(connection, GOOGLE_CALENDAR_ACCOUNTS_MAX);
+    if (outcome === 'limit_reached') throw new Calendar.CalendarGoogleAccountLimitReachedError();
+    if (outcome === 'taken') return this.keep(scope, organizationId, grant);
     return connection.id;
   }
 

@@ -335,6 +335,7 @@ describe('SendSessionPromptCommandHandler', () => {
       await expect(handler.execute(prompt(session))).rejects.toMatchObject({
         code: 'SESSIONS_051',
         extensions: { upstreamCode: 'CLOUD_AGENTS_006' },
+        cause: { code: 'CLOUD_AGENTS_006' },
       });
       expect(sessions.appendEvents).not.toHaveBeenCalled();
       expect(sessions.saveCloudRunIf).not.toHaveBeenCalled();

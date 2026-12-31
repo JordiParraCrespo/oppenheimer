@@ -28,7 +28,7 @@ import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
+import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
@@ -66,13 +66,15 @@ function setup(
   options: {
     read?: WorkSessionEntity | Error | (() => WorkSessionEntity);
     following?: BotSubscriptionEntity[];
+    /** The bot follows as many as it may: the write finds no room. */
+    full?: boolean;
     replacedWatch?: string;
     hints?: string[];
   } = {},
 ) {
   const subscriptions = {
-    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(
-      async (subscription) => subscription,
+    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(async (subscription) =>
+      options.full ? 'full' : subscription,
     ),
     findForBot: vi.fn<BotSubscriptionRepositoryPort['findForBot']>(
       async () => options.following ?? [],
@@ -180,7 +182,7 @@ describe('BotWatchToolsFactory', () => {
   });
 
   // What breaks this: a bot following a session its owner cannot read.
-  it('stores nothing for a session the owner cannot read, one that is closed, or past the cap', async () => {
+  it('stores nothing for a session the owner cannot read, one that is closed, or one past the cap', async () => {
     const refused = setup({ read: new AppError(SessionErrors.NOT_FOUND) });
     expect((await refused.call('watch_session', { session_id: SESSION })).isError).toBe(true);
     expect(refused.subscriptions.subscribe).not.toHaveBeenCalled();
@@ -190,14 +192,15 @@ describe('BotWatchToolsFactory', () => {
     expect(answer.content).toContain('is closed');
     expect(closed.subscriptions.subscribe).not.toHaveBeenCalled();
 
-    const many = Array.from({ length: BOT_SUBSCRIPTIONS_PER_BOT }, (_, index) =>
-      stored({ resourceId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }),
+    const full = setup({ full: true });
+    expect(await full.call('watch_session', { session_id: SESSION })).toMatchObject({
+      content: expect.stringContaining(`already follow ${BOT_SUBSCRIPTIONS_PER_BOT} sessions`),
+      isError: true,
+    });
+    expect(full.subscriptions.subscribe).toHaveBeenCalledWith(
+      expect.any(BotSubscriptionEntity),
+      BOT_SUBSCRIPTIONS_PER_BOT,
     );
-    const full = setup({ following: many });
-    expect((await full.call('watch_session', { session_id: SESSION })).content).toContain(
-      `already follow ${BOT_SUBSCRIPTIONS_PER_BOT} sessions`,
-    );
-    expect(full.subscriptions.subscribe).not.toHaveBeenCalled();
   });
 
   it("unwatches only the bot's own subscription, and lists what it follows", async () => {

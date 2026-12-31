@@ -1256,7 +1256,7 @@ export type HostTimelineEntryResponseDto = {
     id: string;
     kind: 'paired' | 'renamed' | 'unpaired' | 'facts_changed' | 'network_changed' | 'runner_updated' | 'runner_rolled_back';
     /**
-     * `renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks. `runner_updated`: `{ from, to }` versions.
+     * `renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks, each without its `ip` once the host has not been seen on it for `RETENTION_HOST_NETWORK_DAYS` (90 by default). `runner_updated`: `{ from, to }` versions.
      */
     payload: {
         [key: string]: unknown;
@@ -15573,6 +15573,10 @@ export type KeepBotHomeErrors = {
      * BOTS_001 — No such bot works on this host
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.PAYLOAD_TOO_LARGE — The bundle is over the size limit
+     */
+    413: ProblemDetailsDto;
 };
 
 export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];

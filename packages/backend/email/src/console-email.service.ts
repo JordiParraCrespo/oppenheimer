@@ -12,6 +12,7 @@ export class ConsoleEmailService extends EmailDriver {
     if (kind === 'action') parts.push(`Subject: ${params.subject}`);
     parts.push(`Locale: ${params.locale}`);
     if ('url' in params) parts.push(`URL: ${params.url}`);
+    // allow(log-shape): this driver delivers to the terminal, where a developer and the e2e suite read the mail
     this.logger.log(parts.join(' | '));
   }
 }

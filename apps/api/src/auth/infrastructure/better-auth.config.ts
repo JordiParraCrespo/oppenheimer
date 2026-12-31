@@ -241,6 +241,7 @@ export const auth = betterAuth({
       } catch {
         // Logged with its stack by the dispatch; an `APIError` keeps Better
         // Auth from dumping it again and answers a body the client can read.
+        // allow(lost-cause): `dispatchFromAuthHookOrFail` has logged it, and an APIError's cause would sit in its answer's body
         throw new APIError('INTERNAL_SERVER_ERROR', {
           message:
             'The password was changed, but the credentials issued before it could not be revoked. Request a new reset link and reset it again.',
@@ -526,8 +527,8 @@ export const auth = betterAuth({
         allowRemovingAllTeams: false,
       },
       organizationHooks: {
-        beforeDeleteOrganization: ({ organization }, ctx) =>
-          deleteOrganizationWhole(pool, organization.id, ctx),
+        beforeDeleteOrganization: ({ organization, user }, ctx) =>
+          deleteOrganizationWhole({ organizationId: organization.id, userId: user.id }, ctx),
       },
       sendInvitationEmail: async (data) => {
         const acceptUrl = buildInvitationUrl(frontendUrl, {

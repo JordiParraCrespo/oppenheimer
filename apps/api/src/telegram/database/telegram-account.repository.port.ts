@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 
 /**
@@ -16,8 +17,12 @@ export interface TelegramAccountRepositoryPort {
   findByHostForSystem(hostId: string): Promise<Option<TelegramAccountEntity>>;
   /** A Telegram bot by its id, whoever's: for a reply its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<TelegramAccountEntity>>;
-  /** Inserts a new one, or answers `false`, changing nothing, when its host already holds one. */
-  insert(account: TelegramAccountEntity): Promise<boolean>;
+  /**
+   * Adds one while the person holds fewer than `limit` in the workspace, on a
+   * host that holds none. A person's are added one at a time, so two at once
+   * never both take the last place. `taken` when the host holds one already.
+   */
+  insert(account: TelegramAccountEntity, limit: number): Promise<CappedInsertOutcome>;
   /**
    * Writes what the host said of the bot (`report`, `refuseToken`), and the
    * owner's forgetting when a report of another Telegram bot forgot them.

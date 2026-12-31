@@ -85,6 +85,7 @@ export class CloudFollowUpResolver {
         throw new SessionCloudFollowUpUnconfirmedError({
           detail: `It may be running at ${session.vendorUrl ?? 'its vendor'}; check there before sending it again.`,
           extensions: error instanceof AppError ? { upstreamCode: error.code } : undefined,
+          cause: error,
         });
       }
       await this.sessions.appendEvents(session, [

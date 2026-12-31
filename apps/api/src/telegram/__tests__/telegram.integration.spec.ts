@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { answerAfterUncommitted } from '../../__tests__/uncommitted-write.spec-support';
 import { TelegramAccountMapper } from '../database/telegram-account.mapper';
 import { TelegramAccountOrmEntity } from '../database/telegram-account.orm-entity';
 import { TelegramAccountRepository } from '../database/telegram-account.repository';
@@ -125,7 +127,7 @@ describe('telegram (integration)', () => {
 
   it('reads a Telegram bot only for its owner, a workspace-wide reader included', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
 
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).isSome()).toBe(true);
     expect((await accounts.findOwnById(scopeOf(ben, true), mine.id)).isNone()).toBe(true);
@@ -135,16 +137,61 @@ describe('telegram (integration)', () => {
 
   it('holds one Telegram bot per host', async () => {
     const landed = await Promise.all(
-      [telegramBot(ana), telegramBot(ben)].map((one) => accounts.insert(one)),
+      [telegramBot(ana), telegramBot(ben)].map((one) =>
+        accounts.insert(one, TELEGRAM_ACCOUNTS_MAX),
+      ),
     );
-    expect([...landed].sort()).toEqual([false, true]);
-    const holder = landed[0] ? ana : ben;
+    expect([...landed].sort()).toEqual(['inserted', 'taken']);
+    const holder = landed[0] === 'inserted' ? ana : ben;
     expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
+  });
+
+  // What breaks this: a person's bots counted before one is added, so several
+  // added at once all find room.
+  it('adds a person’s bots one at a time, so those added at once never pass the limit', async () => {
+    const hosts = await Promise.all(Array.from({ length: 5 }, () => insertHost(ana)));
+    const outcomes = await Promise.all(
+      hosts.map((host) => accounts.insert(telegramBot(ana, host), 2)),
+    );
+    expect(outcomes.filter((outcome) => outcome === 'inserted')).toHaveLength(2);
+    expect(outcomes.filter((outcome) => outcome === 'limit_reached')).toHaveLength(3);
+    expect(await accounts.findAllOwn(scopeOf(ana))).toHaveLength(2);
+    // A full person takes no room from anyone else.
+    expect(await accounts.insert(telegramBot(ben), 2)).toBe('inserted');
+    // Nor do those of one workspace take room in another.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [organizationId, `other-${organizationId.slice(0, 8)}`],
+    );
+    expect(await accounts.insert(telegramBot(ana, await insertHost(ana)), 1)).toBe('inserted');
+  });
+
+  // What breaks this: the host's index refusing the later of two people with a
+  // server error, because neither saw the other's row before writing.
+  it('says a host is taken when someone else’s lands between the look and the write', async () => {
+    const outcome = await answerAfterUncommitted(
+      dataSource,
+      (manager) =>
+        manager
+          .getRepository(TelegramAccountOrmEntity)
+          .insert(new TelegramAccountMapper().toPersistence(telegramBot(ben))),
+      () => accounts.insert(telegramBot(ana), TELEGRAM_ACCOUNTS_MAX),
+    );
+    expect(outcome).toBe('taken');
+  });
+
+  // What breaks this: the second of two first connects on one host refused for
+  // the place the first took.
+  it('says a host is taken before that the person holds as many as they may', async () => {
+    await accounts.insert(telegramBot(ana), 1);
+    expect(await accounts.insert(telegramBot(ana), 1)).toBe('taken');
+    expect(await accounts.insert(telegramBot(ben), 1)).toBe('taken');
   });
 
   it('keeps the host’s report across a save', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     mine.report({
       state: 'connected',
       botId: '7012345678',
@@ -164,7 +211,7 @@ describe('telegram (integration)', () => {
   // the other: the label just typed, or the bot's name just learned.
   it('keeps the label of a reconnect and the name of a report that land at once', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
     const [reporting, reconnecting] = [await read(), await read()];
 
@@ -188,7 +235,7 @@ describe('telegram (integration)', () => {
   // conversation because the two came in one batch and were delivered out of order.
   it('tells each owner message the last /new of its chat at or before it, the batch included', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const owner = '123456789';
     const told: Record<string, string> = {};
     const owed = {
@@ -226,7 +273,7 @@ describe('telegram (integration)', () => {
   // sends made at once are each counted without the others and all go.
   it('lets no more sends through at once than the day has left', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const since = new Date(Date.now() - 60_000);
 
@@ -245,7 +292,7 @@ describe('telegram (integration)', () => {
   // its place, or one nobody answered for that holds it past the day.
   it('counts a send once, gives a refused one’s place back, and forgets a claim past the window', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const botId = randomUUID();
     await dataSource.query(
@@ -282,7 +329,7 @@ describe('telegram (integration)', () => {
 
   it('stores a message the host sends twice once, and marks a bot’s send recorded twice once', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const botId = randomUUID();
     await dataSource.query(
@@ -306,7 +353,7 @@ describe('telegram (integration)', () => {
 
   it('lists chats newest first with their last message and the name last seen', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const now = Date.now();
     await messages.insertMany([
@@ -331,7 +378,7 @@ describe('telegram (integration)', () => {
 
   it('keeps a direct chat’s @username once the bot has answered last, and gives a group none', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const botId = randomUUID();
     await dataSource.query(
@@ -369,7 +416,7 @@ describe('telegram (integration)', () => {
 
   it('finds a chat by its exact id, whichever chats were active since, and no other account’s', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const now = Date.now();
     await messages.insertMany([
@@ -391,7 +438,7 @@ describe('telegram (integration)', () => {
 
   it('searches text ignoring case, taking % literally', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     await messages.insertMany([
       message(mine, { text: 'The invoice is 100% paid' }),
@@ -405,7 +452,7 @@ describe('telegram (integration)', () => {
 
   it('deletes only old messages, a batch at a time, and every message with its Telegram bot', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const old = new Date('2026-01-01T00:00:00Z');
     await messages.insertMany([
@@ -478,8 +525,8 @@ describe('telegram (integration)', () => {
       async function twoAccounts() {
         const mine = telegramBot(ana);
         const other = telegramBot(ana, await insertHost(ana));
-        await accounts.insert(mine);
-        await accounts.insert(other);
+        await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
+        await accounts.insert(other, TELEGRAM_ACCOUNTS_MAX);
         return { mine, other, ref: { organizationId, accountId: mine.id } };
       }
 
@@ -604,7 +651,7 @@ describe('telegram (integration)', () => {
   // predicate, so a leaked or forwarded link makes a second person the owner.
   it('records one owner from a link opened twice in a row, and clears the link', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const { code } = mine.openOwnerLink(new Date());
     await accounts.saveOwnerLink(mine);
     const used = hashTelegramOwnerCode(code);
@@ -630,7 +677,7 @@ describe('telegram (integration)', () => {
   // thought they had withdrawn (sent to the wrong chat) can still be claimed.
   it('takes no owner from a link replaced by a new one, and the new link still works', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const old = mine.openOwnerLink(new Date());
     await accounts.saveOwnerLink(mine);
     const loadedWithOld = (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
@@ -655,26 +702,29 @@ describe('telegram (integration)', () => {
   // have written themselves, or one chat's reply silencing another chat.
   it('says the bot wrote in a chat lately only for its own send there, in that account, since the time asked', async () => {
     const mine = telegramBot(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const otherHost = await insertHost(ben);
     const theirs = telegramBot(ben, otherHost);
-    await accounts.insert(theirs);
+    await accounts.insert(theirs, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const now = Date.now();
     const since = new Date(now - 24 * 60 * 60_000);
     const stranger = '555000111';
+    // Asked of both chats at once, as a batch from two strangers asks.
+    const wroteIn = async (account: typeof ref, chatId: string) =>
+      (await messages.chatsWrittenInSince(account, [stranger, '999'], since)).has(chatId);
 
     // The stranger's own messages count for nothing.
     await messages.insertMany([
       message(mine, { chatId: stranger, senderId: stranger, sentAt: new Date(now - 60_000) }),
     ]);
-    expect(await messages.wroteInChatSince(ref, stranger, since)).toBe(false);
+    expect(await wroteIn(ref, stranger)).toBe(false);
 
     // The bot's line 25 hours ago is past the window.
     await messages.recordBotSend(
       message(mine, { chatId: stranger, fromBot: true, sentAt: new Date(now - 25 * 3_600_000) }),
     );
-    expect(await messages.wroteInChatSince(ref, stranger, since)).toBe(false);
+    expect(await wroteIn(ref, stranger)).toBe(false);
 
     // A send in another chat, or another account's send in this chat id, is not this chat's.
     await messages.recordBotSend(
@@ -683,14 +733,38 @@ describe('telegram (integration)', () => {
     await messages.recordBotSend(
       message(theirs, { chatId: stranger, fromBot: true, sentAt: new Date(now - 1_000) }),
     );
-    expect(await messages.wroteInChatSince(ref, stranger, since)).toBe(false);
+    expect(await wroteIn(ref, stranger)).toBe(false);
 
     // Exactly at `since` counts.
     await messages.recordBotSend(message(mine, { chatId: stranger, fromBot: true, sentAt: since }));
-    expect(await messages.wroteInChatSince(ref, stranger, since)).toBe(true);
-    expect(await messages.wroteInChatSince(ref, '999', since)).toBe(true);
-    expect(
-      await messages.wroteInChatSince({ organizationId, accountId: theirs.id }, '999', since),
-    ).toBe(false);
+    expect(await wroteIn(ref, stranger)).toBe(true);
+    expect(await wroteIn(ref, '999')).toBe(true);
+    expect(await wroteIn({ organizationId, accountId: theirs.id }, '999')).toBe(false);
+    expect(await wroteIn({ organizationId: randomUUID(), accountId: mine.id }, '999')).toBe(false);
+  });
+
+  // What breaks this: a reply that quotes a message of another chat, or of
+  // another account, with the same number; or no reference reading every message.
+  it('reads the messages quoted by their chat and id together, in that account alone', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
+    const theirs = telegramBot(ben, await insertHost(ben));
+    await accounts.insert(theirs, TELEGRAM_ACCOUNTS_MAX);
+    const ref = { organizationId, accountId: mine.id };
+    await messages.insertMany([
+      message(mine, { chatId: '1', externalId: '40', text: 'first' }),
+      message(mine, { chatId: '2', externalId: '40', text: 'other chat' }),
+      message(mine, { chatId: '2', externalId: '41', text: 'second' }),
+      message(theirs, { chatId: '1', externalId: '41', text: 'other account' }),
+    ]);
+
+    const quoted = await messages.findByExternalIds(ref, [
+      { chatId: '1', externalId: '40' },
+      { chatId: '2', externalId: '41' },
+      { chatId: '1', externalId: '41' },
+    ]);
+    expect(quoted.map((found) => found.text).sort()).toEqual(['first', 'second']);
+    expect(await messages.findByExternalIds(ref, [])).toEqual([]);
+    expect(await messages.chatsWrittenInSince(ref, [], new Date(0))).toEqual(new Set());
   });
 });

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { sealingKeyBytes } from '../config/sealing-key';
+import { GoogleCalendarReadResolver } from './application/google-calendar-read.resolver';
 import { GoogleConnectStateResolver } from './application/google-connect-state.resolver';
 import {
   CALENDAR_CONNECTION_REPOSITORY,
@@ -18,6 +19,8 @@ import { CreateCalendarEventCommandHandler } from './commands/create-calendar-ev
 import { CreateCalendarEventHttpController } from './commands/create-calendar-event/create-calendar-event.http.controller';
 import { DeleteCalendarEventCommandHandler } from './commands/delete-calendar-event/delete-calendar-event.command-handler';
 import { DeleteCalendarEventHttpController } from './commands/delete-calendar-event/delete-calendar-event.http.controller';
+import { FindGoogleCalendarEventsCommandHandler } from './commands/find-google-calendar-events/find-google-calendar-events.command-handler';
+import { FindGoogleCalendarEventsHttpController } from './commands/find-google-calendar-events/find-google-calendar-events.http.controller';
 import { RemoveGoogleCalendarConnectionCommandHandler } from './commands/remove-google-calendar-connection/remove-google-calendar-connection.command-handler';
 import { RemoveGoogleCalendarConnectionHttpController } from './commands/remove-google-calendar-connection/remove-google-calendar-connection.http.controller';
 import { StartGoogleCalendarConnectionCommandHandler } from './commands/start-google-calendar-connection/start-google-calendar-connection.command-handler';
@@ -42,8 +45,6 @@ import { FindCalendarEventsPageQueryHandler } from './queries/find-calendar-even
 import { FindGoogleCalendarConnectionQueryHandler } from './queries/find-google-calendar-connection/find-google-calendar-connection.query-handler';
 import { FindGoogleCalendarConnectionsHttpController } from './queries/find-google-calendar-connections/find-google-calendar-connections.http.controller';
 import { FindGoogleCalendarConnectionsQueryHandler } from './queries/find-google-calendar-connections/find-google-calendar-connections.query-handler';
-import { FindGoogleCalendarEventsHttpController } from './queries/find-google-calendar-events/find-google-calendar-events.http.controller';
-import { FindGoogleCalendarEventsQueryHandler } from './queries/find-google-calendar-events/find-google-calendar-events.query-handler';
 
 const httpControllers = [
   FindCalendarEventsHttpController,
@@ -65,6 +66,7 @@ const commandHandlers: Provider[] = [
   StartGoogleCalendarConnectionCommandHandler,
   ConnectGoogleCalendarCommandHandler,
   RemoveGoogleCalendarConnectionCommandHandler,
+  FindGoogleCalendarEventsCommandHandler,
 ];
 const queryHandlers: Provider[] = [
   FindCalendarEventsQueryHandler,
@@ -72,7 +74,6 @@ const queryHandlers: Provider[] = [
   FindCalendarEventQueryHandler,
   FindGoogleCalendarConnectionQueryHandler,
   FindGoogleCalendarConnectionsQueryHandler,
-  FindGoogleCalendarEventsQueryHandler,
 ];
 
 /**
@@ -95,6 +96,7 @@ const queryHandlers: Provider[] = [
     CalendarEventResponseMapper,
     CalendarConnectionMapper,
     CalendarConnectionResponseMapper,
+    GoogleCalendarReadResolver,
     GoogleConnectStateResolver,
     { provide: CALENDAR_EVENT_REPOSITORY, useClass: CalendarEventRepository },
     { provide: CALENDAR_CONNECTION_REPOSITORY, useClass: CalendarConnectionRepository },

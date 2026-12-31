@@ -18,6 +18,7 @@ import { TelegramMessageMapper } from './telegram-message.mapper';
 import { TelegramMessageOrmEntity } from './telegram-message.orm-entity';
 import type {
   TelegramAccountRef,
+  TelegramMessageRef,
   TelegramMessageRepositoryPort,
   TelegramMessagesOwed,
 } from './telegram-message.repository.port';
@@ -81,20 +82,22 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     });
   }
 
-  async wroteInChatSince(
+  async chatsWrittenInSince(
     account: TelegramAccountRef,
-    chatId: string,
+    chatIds: readonly string[],
     since: Date,
-  ): Promise<boolean> {
-    // IDX_telegram_message_chat.
-    const rows: unknown[] = await this.repository.query(
-      `SELECT 1 FROM telegram_message
-        WHERE "organizationId" = $1 AND "accountId" = $2 AND "chatId" = $3
-          AND "fromBot" AND "sentAt" >= $4
-        LIMIT 1`,
-      [account.organizationId, account.accountId, chatId, since],
+  ): Promise<Set<string>> {
+    if (chatIds.length === 0) return new Set();
+    // IDX_telegram_message_chat, once for each chat.
+    const rows: { chatId: string }[] = await this.repository.query(
+      `SELECT asked."chatId" FROM unnest($3::varchar[]) AS asked("chatId")
+        WHERE EXISTS (
+          SELECT 1 FROM telegram_message m
+           WHERE m."organizationId" = $1 AND m."accountId" = $2 AND m."chatId" = asked."chatId"
+             AND m."fromBot" AND m."sentAt" >= $4)`,
+      [account.organizationId, account.accountId, [...chatIds], since],
     );
-    return rows.length > 0;
+    return new Set(rows.map((row) => row.chatId));
   }
 
   async recordBotSend(message: TelegramMessageDraft, claimId?: string): Promise<void> {
@@ -158,19 +161,17 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return this.chats(account, limit, null);
   }
 
-  async findByExternalId(
-    account: TelegramAccountRef,
-    chatId: string,
-    externalId: string,
-  ): Promise<TelegramMessage | null> {
+  async findByExternalIds(
+    { organizationId, accountId }: TelegramAccountRef,
+    refs: readonly TelegramMessageRef[],
+  ): Promise<TelegramMessage[]> {
+    // An empty list of conditions would match every row.
+    if (refs.length === 0) return [];
     // UQ_telegram_message_external.
-    const record = await this.repository.findOneBy({
-      organizationId: account.organizationId,
-      accountId: account.accountId,
-      chatId,
-      externalId,
-    });
-    return record ? this.mapper.toDomain(record) : null;
+    const records = await this.repository.findBy(
+      refs.map(({ chatId, externalId }) => ({ organizationId, accountId, chatId, externalId })),
+    );
+    return records.map((record) => this.mapper.toDomain(record));
   }
 
   async findChat(account: TelegramAccountRef, chatId: string): Promise<Option<TelegramChat>> {

@@ -7,6 +7,7 @@ import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -54,7 +55,6 @@ import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotAttachmentMapper } from '../database/bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from '../database/bot-attachment.orm-entity';
 import { BotAttachmentRepository } from '../database/bot-attachment.repository';
-import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotConversationSummaryMapper } from '../database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
@@ -70,11 +70,7 @@ import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
 import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import {
-  BotMessageRepository,
-  insertMessageWithin,
-  isDataException,
-} from '../database/bot-message.repository';
+import { BotMessageRepository, isDataException } from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
 import { BotQuestionMapper } from '../database/bot-question.mapper';
@@ -94,6 +90,7 @@ import {
   goalContinuationTurn,
   goalEndLine,
   goalPauseLine,
+  mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { loopEndLine, loopRunTurn } from '../domain/follow-ups/bot-loop-message.factory';
@@ -119,6 +116,7 @@ import { BotSubscriptionRepository } from '../modules/work/database/bot-subscrip
 import { BotSubscriptionEntity } from '../modules/work/domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
+  BOT_SUBSCRIPTIONS_PER_BOT,
   type SessionWake,
   sessionWakeTurn,
 } from '../modules/work/domain/subscriptions/bot-subscription.policy';
@@ -127,10 +125,14 @@ import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
 import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
+  botConversationRepository,
   botTurnRepository,
+  chatState,
   insertBot,
   insertUser,
   insertOrganization as insertWorkspace,
+  memoryClears,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
@@ -243,6 +245,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
@@ -258,13 +261,15 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
       new BotMessageMapper(),
+      messageWrites,
+      chatState,
     );
     approvals = new BotApprovalRepository(
       dataSource.getRepository(BotApprovalOrmEntity),
       new BotApprovalMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     questions = new BotQuestionRepository(
@@ -272,14 +277,14 @@ describe('bots chat (integration)', () => {
       new BotQuestionMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     forms = new BotFormRepository(
       dataSource.getRepository(BotFormOrmEntity),
       new BotFormMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     summaries = new BotConversationSummaryRepository(
       dataSource.getRepository(BotConversationSummaryOrmEntity),
@@ -298,14 +303,14 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotGoalOrmEntity),
       dataSource,
       new BotGoalMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     usage = new BotUsageRepository(dataSource.getRepository(BotModelCallOrmEntity));
     loops = new BotLoopRepository(
       dataSource.getRepository(BotLoopOrmEntity),
       new OutboxService(dataSource),
       new BotLoopMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
   }, 180000);
 
@@ -822,9 +827,7 @@ describe('bots chat (integration)', () => {
       position: 1,
     });
     const statements = await sentStatements(() =>
-      dataSource.transaction((manager) =>
-        insertMessageWithin(manager, new BotMessageMapper(), line),
-      ),
+      dataSource.transaction((manager) => messageWrites.insertWithin(manager, line)),
     );
     expect(statements.filter(({ sql }) => /bot_conversation/.test(sql))).toEqual([]);
     const stored: { same: boolean }[] = await dataSource.query(
@@ -930,7 +933,7 @@ describe('bots chat (integration)', () => {
   // channel's conversation behind.
   it('keeps a Telegram chat’s conversations apart from the console chat, split by /new in message order', async () => {
     const bot = await create('Telegram Bot');
-    const conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+    const conversations = botConversationRepository(dataSource);
     const chat = {
       kind: 'telegram' as const,
       organizationId,
@@ -1051,7 +1054,7 @@ describe('bots chat (integration)', () => {
       const access = new BotModelAccessResolver(bots, turnCredentialsFake());
       wakeOn = new WakeOnTelegramCommandHandler(
         new BotChannelWakeResolver(
-          new BotConversationRepository(dataSource, new BotConversationMapper()),
+          botConversationRepository(dataSource),
           turns,
           access,
           systemClock,
@@ -1207,7 +1210,7 @@ describe('bots chat (integration)', () => {
       await wake('60');
       const [queued] = await telegramTurns();
       const conversationId = queued?.conversationId ?? '';
-      const conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+      const conversations = botConversationRepository(dataSource);
       const channel = new BotTurnChannelPolicy(conversations);
       const onTelegram = (await turns.findForRun(queued?.id ?? '')).unwrap();
       expect(await channel.answerable(onTelegram)).toBe(true);
@@ -1295,7 +1298,7 @@ describe('bots chat (integration)', () => {
     beforeEach(async () => {
       bot = await create('Shop');
       whatsappAccountId = await insertWhatsappAccount();
-      conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+      conversations = botConversationRepository(dataSource);
     });
 
     /** The turn the owner's message queues there (wave 2's `whatsappTurn`). */
@@ -1625,6 +1628,18 @@ describe('bots chat (integration)', () => {
     const narration = word(second.turn.id, 'Still closed, and you know.', 1);
     await messages.insert(narration);
 
+    // Another bot of the workspace says the newest words of all.
+    const other = await create('Grace');
+    const elsewhere = sent(other, 'Hello, Grace.');
+    await turns.enqueue(elsewhere.turn, elsewhere.message, null);
+    await messages.insert(
+      BotMessageEntity.createNew({
+        ...word(elsewhere.turn.id, 'Hello.', 1).getProps(),
+        botId: other.id,
+        conversationId: other.id,
+      }),
+    );
+
     // Another turn's id for the same message removes nothing.
     await messages.removeTurnWords(first.turn, [narration.id]);
     expect(await messages.findTurnTexts(organizationId, second.turn.id)).toHaveLength(1);
@@ -1632,11 +1647,50 @@ describe('bots chat (integration)', () => {
     await messages.removeTurnWords(second.turn, [narration.id]);
     expect(await messages.findTurnTexts(organizationId, second.turn.id)).toEqual([]);
     expect(await messages.findTurnTexts(organizationId, first.turn.id)).toEqual(['On it.']);
-    const [{ lastMessagePreview }] = await dataSource.query(
-      `SELECT "lastMessagePreview" FROM bot WHERE id = $1`,
-      [bot.id],
-    );
-    expect(lastMessagePreview).toBe('Run the check.');
+    const line = async (id: string) => (await bots.findOneById(scope(), id)).unwrap().getProps();
+    const stored = await messages.findConversation(scope(), bot.id, 10);
+    const saidAt = (content: string) =>
+      stored.find((message) => message.content === content)?.createdAt;
+    // The unread dot goes back too: the bot last replied with the words that stay.
+    expect(await line(bot.id)).toMatchObject({
+      lastMessagePreview: 'Run the check.',
+      lastMessageAt: saidAt('Run the check.'),
+      lastReplyAt: saidAt('On it.'),
+    });
+    expect((await line(other.id)).lastMessagePreview).toBe('Hello.');
+
+    await messages.removeTurnWords(first.turn, [kept.id]);
+    expect((await line(bot.id)).lastReplyAt).toBeNull();
+  });
+
+  // What breaks this: a quiet turn's words taken back while the bot says new
+  // ones elsewhere, and the older line written over them.
+  it('leaves words said while a quiet turn’s are taken back as the sidebar line', async () => {
+    const bot = await create('Glm Bot');
+    const quiet = sent(bot, 'Run the check.');
+    await turns.enqueue(quiet.turn, quiet.message, null);
+    const word = (content: string, position: number) =>
+      BotMessageEntity.createNew({
+        ...quiet.message.getProps(),
+        role: 'assistant',
+        content,
+        position,
+      });
+    const narration = word('Still closed.', 1);
+    await messages.insert(narration);
+
+    let removal: Promise<void> | undefined;
+    await dataSource.transaction(async (manager) => {
+      await messageWrites.insertWithin(manager, word('The site is down.', 2));
+      removal = messages.removeTurnWords(quiet.turn, [narration.id]);
+      await vi.waitFor(async () => {
+        expect(await sessionsWaitingForALock(dataSource)).toBe(1);
+      });
+    });
+    await removal;
+
+    const stored = (await bots.findOneById(scope(), bot.id)).unwrap();
+    expect(stored.lastMessagePreview).toBe('The site is down.');
   });
 
   // What breaks this: a tool's words written as they came, so a
@@ -1919,9 +1973,7 @@ describe('bots chat (integration)', () => {
       owners,
       hosts,
       turns,
-      new BotTurnChannelPolicy(
-        new BotConversationRepository(dataSource, new BotConversationMapper()),
-      ),
+      new BotTurnChannelPolicy(botConversationRepository(dataSource)),
       botToolboxOver(),
       botApprovalRequestFactoryFake(),
       botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
@@ -3459,12 +3511,85 @@ describe('bots chat (integration)', () => {
       });
     }
 
+    /** Stores a watch that has room, as every one here but the cap's own cases does. */
+    async function follow(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity> {
+      const stored = await subscriptions.subscribe(subscription, BOT_SUBSCRIPTIONS_PER_BOT);
+      if (stored === 'full') throw new Error('the bot has no room for another watch');
+      return stored;
+    }
+
+    // What breaks this: two watches at once at the cap's edge (tool calls run
+    // side by side), each counting before the other's row is there, so both
+    // are stored; or a watch the bot already has refused as one too many.
+    it('stores one of the watches racing for the last place, and still takes one again when full', async () => {
+      const bot = await create('Full watcher');
+      const max = 2;
+      const kept = await subscriptions.subscribe(watching(bot), max);
+      const pull = BotSubscriptionEntity.subscribeToPullRequest({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        pullRequest: { githubRepoId: '42', repository: 'acme-labs/app', number: 7 },
+        originTurnId: null,
+        purpose: null,
+        credentialScopes: null,
+        timeZone: null,
+      });
+      const sessions = Array.from({ length: 7 }, () => watching(bot, { sessionId: randomUUID() }));
+      // Connections open already, or the first watch is stored while the rest still connect.
+      await Promise.all(sessions.map(() => dataSource.query('SELECT pg_sleep(0.05)')));
+      const raced = await Promise.all(
+        [pull, ...sessions].map((watch) => subscriptions.subscribe(watch, max)),
+      );
+      expect(raced.filter((stored) => stored !== 'full')).toHaveLength(1);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(max);
+
+      expect(await subscriptions.subscribe(watching(bot), max)).toMatchObject({
+        id: (kept as BotSubscriptionEntity).id,
+      });
+      // Another bot's watches are not this one's.
+      const other = await create('Other watcher');
+      expect(await subscriptions.subscribe(watching(other), max)).not.toBe('full');
+    });
+
+    // What breaks this: the same number in another repository, or the same id
+    // under another kind, taken for the watch the bot already has.
+    it('counts a watch as new unless its kind and its subject are ones the bot follows', async () => {
+      const bot = await create('Exact watcher');
+      const pull = (githubRepoId: string, number: number) =>
+        BotSubscriptionEntity.subscribeToPullRequest({
+          organizationId: bot.organizationId,
+          botId: bot.id,
+          pullRequest: { githubRepoId, repository: 'acme-labs/app', number },
+          originTurnId: null,
+          purpose: null,
+          credentialScopes: null,
+          timeZone: null,
+        });
+      const project = BotSubscriptionEntity.subscribeToPlan({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        scope: 'project',
+        resourceId: SESSION,
+        taskEvents: ['completed'],
+        originTurnId: null,
+        purpose: null,
+        credentialScopes: null,
+        timeZone: null,
+      });
+      await subscriptions.subscribe(watching(bot), 2);
+      await subscriptions.subscribe(pull('42', 7), 2);
+      for (const another of [pull('43', 7), pull('42', 8), project]) {
+        expect(await subscriptions.subscribe(another, 2)).toBe('full');
+      }
+      expect(await subscriptions.subscribe(pull('42', 7), 2)).not.toBe('full');
+    });
+
     // What breaks this: a stall check delivered at once, before the agent
     // had any time to start, or lost with a restart.
     it('stages the stall check on the outbox, held until its time', async () => {
       await dataSource.query(`DELETE FROM outbox_message WHERE topic = 'bot-stall-checks'`);
       const bot = await create('Stall');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const at = new Date(Date.now() + 5 * 60_000);
       await new OutboxBotStallChecksAdapter(new OutboxService(dataSource)).schedule(
         {
@@ -3493,11 +3618,11 @@ describe('bots chat (integration)', () => {
 
     it('holds one subscription per bot and session: a second subscribe keeps its id, wakes and newest state', async () => {
       const bot = await create('Watcher');
-      const first = await subscriptions.subscribe(watching(bot));
+      const first = await follow(watching(bot));
       first.recordWake(1, 'requires_action');
       expect(await subscriptions.recordWake(first)).toBe(true);
 
-      const again = await subscriptions.subscribe(
+      const again = await follow(
         watching(bot, { purpose: null, until: 'closed', watchedTurn: null }),
       );
       expect(again).toMatchObject({
@@ -3523,7 +3648,7 @@ describe('bots chat (integration)', () => {
     // end, keeping a finished one-task subscription alive.
     it('records one of two racing wakes, and ends a subscription whatever was recorded since', async () => {
       const bot = await create('Racer');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const a = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
       const b = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
       a.recordWake(1, 'requires_action');
@@ -3556,9 +3681,9 @@ describe('bots chat (integration)', () => {
           credentialScopes: ['pulls:read'],
           timeZone: 'UTC',
         });
-      const first = await subscriptions.subscribe(pull());
+      const first = await follow(pull());
       expect(await subscriptions.claimWake(first.id, BOT_SUBSCRIPTION_WAKE_LIMIT)).toBe(1);
-      const again = await subscriptions.subscribe(pull({ purpose: null }));
+      const again = await follow(pull({ purpose: null }));
       expect(again).toMatchObject({
         id: first.id,
         resourceKind: 'pull_request',
@@ -3569,9 +3694,9 @@ describe('bots chat (integration)', () => {
         wakes: 1,
       });
       // A session subscription of the same bot is a row of its own.
-      await subscriptions.subscribe(watching(bot));
-      const theirs = await subscriptions.subscribe(pull({ botId: other.id }));
-      await subscriptions.subscribe(pull({ number: 129 }));
+      await follow(watching(bot));
+      const theirs = await follow(pull({ botId: other.id }));
+      await follow(pull({ number: 129 }));
 
       expect(
         (
@@ -3623,7 +3748,7 @@ describe('bots chat (integration)', () => {
     // so a watch wakes its bot past the limit.
     it('takes one wake per event, never past the limit, even for events delivered together', async () => {
       const bot = await create('PR racer');
-      const followed = await subscriptions.subscribe(
+      const followed = await follow(
         BotSubscriptionEntity.subscribeToPullRequest({
           organizationId: bot.organizationId,
           botId: bot.id,
@@ -3674,12 +3799,12 @@ describe('bots chat (integration)', () => {
           credentialScopes: null,
           timeZone: null,
         });
-      const onProject = await subscriptions.subscribe(plan('project', project, ['completed']));
-      const onMilestone = await subscriptions.subscribe(plan('milestone', milestone, ['blocked']));
+      const onProject = await follow(plan('project', project, ['completed']));
+      const onMilestone = await follow(plan('milestone', milestone, ['blocked']));
       expect(onProject.plan).toEqual({ scope: 'project', id: project, taskEvents: ['completed'] });
       await subscriptions.countWake(onProject.id);
 
-      const again = await subscriptions.subscribe(plan('project', project, ['created', 'deleted']));
+      const again = await follow(plan('project', project, ['created', 'deleted']));
       expect(again).toMatchObject({ id: onProject.id, wakes: 1 });
       expect(again.taskEvents).toEqual(['created', 'deleted']);
 
@@ -3713,7 +3838,7 @@ describe('bots chat (integration)', () => {
 
     it('names a terminal watch, answers the one it replaced, finds it by the watch, and keeps the newest count', async () => {
       const bot = await create('Pattern watcher');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const first = randomUUID();
       const second = randomUUID();
       expect(
@@ -3733,7 +3858,7 @@ describe('bots chat (integration)', () => {
       found.recordMatch(4);
       expect(await subscriptions.recordWake(found)).toBe(true);
       // A second subscribe keeps the watch and what it counted.
-      await subscriptions.subscribe(watching(bot, { until: 'closed', watchedTurn: null }));
+      await follow(watching(bot, { until: 'closed', watchedTurn: null }));
       expect(await subscriptions.findForWake(stored.id)).toMatchObject({
         terminalWatch: { id: second, pattern: 'PASS' },
         matches: 4,
@@ -3755,7 +3880,7 @@ describe('bots chat (integration)', () => {
 
       const { turn, message } = sent(bot, 'Research this');
       await turns.enqueue(turn, message, null);
-      const stored = await subscriptions.subscribe(watching(bot, { originTurnId: turn.id }));
+      const stored = await follow(watching(bot, { originTurnId: turn.id }));
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('busy');
       await dataSource.query(`UPDATE bot_turn SET status = 'completed' WHERE id = $1`, [turn.id]);
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('cleared');
@@ -3770,7 +3895,7 @@ describe('bots chat (integration)', () => {
     it('queues one turn per task and state, however often and by whichever process the wake is built', async () => {
       await dataSource.query(`DELETE FROM outbox_message`);
       const bot = await create('Wakes');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const news: SessionWake = {
         subscriptionId: stored.id,
         sessionId: SESSION,
@@ -3945,6 +4070,169 @@ describe('bots chat (integration)', () => {
         continuations: 0,
         credentialScopes: ['bots:read'],
       });
+    });
+
+    // What breaks this: a turn still working when the person ran /goal putting
+    // its own goal in place of theirs; or the same turn, once it has taken the
+    // person's next message, refused what they asked for in it.
+    it('leaves a goal set since the turn last heard from the person, until it hears from them', async () => {
+      const bot = await create('Newer');
+      const working = await runningTurn(bot);
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+
+      // The bot's own words in it are not the person's.
+      await messages.insert(
+        BotMessageEntity.createNew({
+          ...yours.message.getProps(),
+          turnId: working.id,
+          role: 'assistant',
+          position: 5,
+        }),
+      );
+      expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toBe('newer');
+      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
+
+      const next = sent(bot, 'Drop that, triage the bugs', { steer: true });
+      await turns.enqueue(next.turn, next.message, null);
+      const taken = await turns.takeSteers(working, (waiting) => waiting.id === next.turn.id);
+      expect(taken).toHaveLength(1);
+      expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toMatchObject({
+        id: goal.id,
+      });
+    });
+
+    // What breaks this: a turn weighed by when it began, or a goal by when it was stored.
+    it('keeps a /goal from the message that was waiting before it, and lets a "stop" reach the goal the bot set meanwhile', async () => {
+      const bot = await create('Waiting');
+      const working = await runningTurn(bot);
+      const waiting = sent(bot, 'Drop this goal');
+      await turns.enqueue(waiting.turn, waiting.message, null);
+
+      await messages.insert(
+        BotMessageEntity.createNew({
+          ...waiting.message.getProps(),
+          turnId: working.id,
+          role: 'assistant',
+          position: 5,
+        }),
+      );
+      const own = goalFor(bot, working.id, 'Triage the bugs');
+      await goals.set(own);
+      const stops = (await goals.findCaller(own, waiting.turn.id)).unwrap();
+      expect(mayActOnGoal(own, stops)).toBe(true);
+
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+      await dataSource.query(`UPDATE bot_turn SET "startedAt" = now() WHERE id = $1`, [
+        waiting.turn.id,
+      ]);
+      expect(await goals.set(goalFor(bot, waiting.turn.id, 'Nothing'))).toBe('newer');
+    });
+
+    // What breaks this: a steer dated as of its take, or of its place in the chat, so
+    // what was said about the old goal counts as said after the new one.
+    it('weighs a steer by when it was said, whether a turn takes it before or after the /goal', async () => {
+      for (const takenFirst of [true, false]) {
+        const bot = await create(`Steered ${takenFirst}`);
+        const working = await runningTurn(bot);
+        const before = sent(bot, 'Drop this goal', { steer: true });
+        await turns.enqueue(before.turn, before.message, null);
+        const take = () => turns.takeSteers(working, () => true);
+        if (takenFirst) expect(await take()).toHaveLength(1);
+        const yours = sent(bot, '/goal Ship it');
+        const goal = goalFor(bot, yours.turn.id, 'Ship it');
+        await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+        if (!takenFirst) expect(await take()).toHaveLength(1);
+        await messages.placeSteer(
+          working,
+          { messageId: before.message.id, position: 3 },
+          new Date(),
+        );
+        expect(await goals.set(goalFor(bot, working.id, 'Nothing'))).toBe('newer');
+
+        const since = sent(bot, 'Drop this one too', { steer: true });
+        await turns.enqueue(since.turn, since.message, null);
+        await take();
+        const caller = (await goals.findCaller(goal, working.id)).unwrap();
+        expect(mayActOnGoal(goal, caller)).toBe(true);
+      }
+    });
+
+    it('dates a goal by when what asked its turn for it was said, and by nothing said after', async () => {
+      const bot = await create('Dated');
+      const working = await runningTurn(bot);
+      const queue = async (text: string, options = {}) => {
+        const { turn, message } = sent(bot, text, options);
+        await turns.enqueue(turn, message, null);
+        return turn;
+      };
+      const older = await queue('Drop this goal');
+      await queue('Your goal is to ship it', { steer: true });
+      const newer = await queue('No, drop that');
+      await turns.takeSteers(working, () => true);
+      // Said before the goal is set, read after it.
+      await queue('Use staging', { steer: true });
+      const goal = goalFor(bot, working.id, 'Ship it');
+      await goals.set(goal);
+      await turns.takeSteers(working, () => true);
+
+      const may = async (turn: BotTurnEntity) =>
+        mayActOnGoal(goal, (await goals.findCaller(goal, turn.id)).unwrap());
+      expect(await may(older)).toBe(false);
+      expect(await may(newer)).toBe(true);
+    });
+
+    // What breaks this: a goal set by a turn nobody wrote to (a routine's, a wake's)
+    // dated by nothing, so every older turn may act on it.
+    it('dates a goal by its turn when the person said nothing in it', async () => {
+      const bot = await create('Wordless');
+      const older = await runningTurn(bot);
+      const wake = sent(bot, 'x');
+      await turns.enqueue(wake.turn, wake.message, null);
+      await dataSource.query(`DELETE FROM bot_message WHERE id = $1`, [wake.message.id]);
+      const goal = goalFor(bot, wake.turn.id);
+      await goals.set(goal);
+      const caller = (await goals.findCaller(goal, older.id)).unwrap();
+      expect(caller.goalAskedAt).toBeInstanceOf(Date);
+      expect(mayActOnGoal(goal, caller)).toBe(false);
+    });
+
+    // What breaks this: a turn's set_goal that does not take the bot's lock, so two
+    // first goals meet on the unique key and one write fails.
+    it('leaves the /goal standing when a turn sets one at the same moment', async () => {
+      const bot = await create('At once');
+      const working = await runningTurn(bot);
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      const writes: Promise<unknown>[] = [];
+      const waiting = (count: number) =>
+        vi.waitFor(async () => expect(await sessionsWaitingForALock(dataSource)).toBe(count));
+      await dataSource.transaction(async (manager) => {
+        await manager.query(`SELECT 1 FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
+        writes.push(turns.enqueueWithGoal(yours.turn, yours.message, goal, null));
+        await waiting(1);
+        writes.push(goals.set(goalFor(bot, working.id, 'Triage the bugs')));
+        await waiting(2);
+      });
+      expect((await Promise.all(writes))[1]).toBe('newer');
+      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
+    });
+
+    it('answers a goal tool’s turn only within its workspace', async () => {
+      const bot = await create('Caller');
+      const turn = await runningTurn(bot);
+      const goal = goalFor(bot, turn.id);
+      await goals.set(goal);
+      expect((await goals.findCaller(goal, turn.id)).unwrap()).toMatchObject({ id: turn.id });
+
+      const elsewhere = await create('Elsewhere', { organization: await insertOrganization() });
+      const theirs = await runningTurn(elsewhere);
+      expect((await goals.findCaller(goal, theirs.id)).isNone()).toBe(true);
+      vi.spyOn(goal, 'organizationId', 'get').mockReturnValue(elsewhere.organizationId);
+      expect((await goals.findCaller(goal, turn.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a /goal's turn queued in one transaction and its goal

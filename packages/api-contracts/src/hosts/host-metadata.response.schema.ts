@@ -82,7 +82,7 @@ export const hostTimelineEntryResponseSchema = z
     ]),
     payload: z.record(z.string(), z.unknown()).meta({
       description:
-        '`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks. `runner_updated`: `{ from, to }` versions.',
+        '`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks, each without its `ip` once the host has not been seen on it for `RETENTION_HOST_NETWORK_DAYS` (90 by default). `runner_updated`: `{ from, to }` versions.',
     }),
     occurredAt: instantSchema,
   })

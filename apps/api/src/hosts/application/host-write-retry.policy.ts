@@ -14,6 +14,7 @@ export async function retryHostWrite<T>(hostId: string, attempt: () => Promise<T
     if (!(error instanceof VersionConflictException)) throw error;
     throw new HostChangedConcurrentlyError({
       detail: `Host ${hostId} was written by someone else, again on the retry`,
+      cause: error,
     });
   }
 }

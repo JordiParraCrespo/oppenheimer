@@ -90,7 +90,10 @@ describe('RenameHostCommandHandler', () => {
     vi.mocked(hosts.findOneById).mockImplementation(async () => Some(host()));
     vi.mocked(hosts.save).mockRejectedValue(new VersionConflictException('stale'));
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'HOSTS_009' });
+    await expect(handler.execute(command())).rejects.toMatchObject({
+      code: 'HOSTS_009',
+      cause: expect.any(VersionConflictException),
+    });
     expect(hosts.save).toHaveBeenCalledTimes(2);
   });
 });

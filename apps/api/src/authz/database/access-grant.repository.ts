@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import type { AccessGrantEntity } from '../domain/access-grant.entity';
 import { AccessGrantOrmEntity } from './access-grant.orm-entity';
 import type { AccessGrantRepositoryPort } from './access-grant.repository.port';
@@ -53,6 +53,18 @@ export class AccessGrantRepository implements AccessGrantRepositoryPort {
       organizationId: entity.organizationId,
     });
     return (result.affected ?? 0) > 0;
+  }
+
+  async deleteForUser(
+    organizationId: string,
+    userId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.delete(AccessGrantOrmEntity, {
+      organizationId,
+      principalType: 'user',
+      principalId: userId,
+    });
   }
 
   async findActiveForPrincipals(

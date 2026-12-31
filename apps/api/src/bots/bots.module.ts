@@ -12,6 +12,7 @@ import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
+import { BotMemoryClearRegistry } from './application/bot-memory-clear.registry';
 import { BotComputerResolver } from './application/home/bot-computer.resolver';
 import { BotHomeDocumentPolicy } from './application/home/bot-home-document.policy';
 import { ChatgptCredentialResolver } from './application/model-access/chatgpt-credential.resolver';
@@ -20,12 +21,14 @@ import { NewBotProviderResolver } from './application/model-access/new-bot-provi
 import { TurnCredentialsResolver } from './application/model-access/turn-credentials.resolver';
 import { UtilityLlmResolver } from './application/model-access/utility-llm.resolver';
 import {
+  BOT_CHAT_STATE_REPOSITORY,
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
   BOT_HOME_BUNDLES,
   BOT_HOME_FILES,
   BOT_LOOKUP,
   BOT_MEMORY_FACT_REPOSITORY,
+  BOT_MEMORY_REWRITE_REPOSITORY,
   BOT_REPOSITORY,
   BOT_SKILL_REPOSITORY,
   CHATGPT_AUTH,
@@ -100,6 +103,7 @@ import { UpdateUtilityModelHttpController } from './commands/update-utility-mode
 import { BotMapper } from './database/bot.mapper';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
+import { BotChatStateRepository } from './database/bot-chat-state.repository';
 import type { BotCopyRepositoryPort } from './database/bot-copy.repository.port';
 import { BotDocumentMapper } from './database/bot-document.mapper';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
@@ -108,9 +112,11 @@ import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.o
 import { BotGroupMapper } from './database/bot-group.mapper';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
 import { BotGroupRepository } from './database/bot-group.repository';
+import type { BotMemoryClearRepositoryPort } from './database/bot-memory-clear.repository.port';
 import { BotMemoryFactMapper } from './database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from './database/bot-memory-fact.repository';
+import { BotMemoryRewriteRepository } from './database/bot-memory-rewrite.repository';
 import { BotSkillMapper } from './database/bot-skill.mapper';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
 import { BotSkillRepository } from './database/bot-skill.repository';
@@ -346,12 +352,15 @@ const queryHandlers: Provider[] = [
     { provide: BOT_GROUP_REPOSITORY, useClass: BotGroupRepository },
     { provide: BOT_DOCUMENT_REPOSITORY, useClass: BotDocumentRepository },
     { provide: BOT_MEMORY_FACT_REPOSITORY, useClass: BotMemoryFactRepository },
+    { provide: BOT_MEMORY_REWRITE_REPOSITORY, useClass: BotMemoryRewriteRepository },
+    { provide: BOT_CHAT_STATE_REPOSITORY, useClass: BotChatStateRepository },
     { provide: PERSON_MEMORY_REPOSITORY, useClass: PersonMemoryRepository },
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
     { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
     { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     BotCopyRegistry,
+    BotMemoryClearRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.
   exports: [
@@ -359,6 +368,8 @@ const queryHandlers: Provider[] = [
     BOT_REPOSITORY,
     BOT_DOCUMENT_REPOSITORY,
     BOT_MEMORY_FACT_REPOSITORY,
+    BOT_MEMORY_REWRITE_REPOSITORY,
+    BOT_CHAT_STATE_REPOSITORY,
     PERSON_MEMORY_REPOSITORY,
     BOT_SKILL_REPOSITORY,
     MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -367,6 +378,7 @@ const queryHandlers: Provider[] = [
     // What a session's title and a pull request's brief run on.
     UTILITY_LLM,
     BotCopyRegistry,
+    BotMemoryClearRegistry,
   ],
 })
 export class BotsModule implements NestModule {
@@ -403,6 +415,26 @@ export class BotsModule implements NestModule {
         provide: Symbol('BOT_COPY_CONTRIBUTION'),
         inject: [BotCopyRegistry, ...contributions],
         useFactory: (registry: BotCopyRegistry, ...contributed: BotCopyRepositoryPort[]) => {
+          registry.registerAll(contributed);
+          return contributed;
+        },
+      },
+    ];
+  }
+  /**
+   * The providers a module adds to drop what it keeps of a bot's memory when
+   * the owner clears it, inside the clear, as `contributeCopy` does for a copy.
+   */
+  static contributeMemoryClear(contributions: Type<BotMemoryClearRepositoryPort>[]): Provider[] {
+    return [
+      ...contributions,
+      {
+        provide: Symbol('BOT_MEMORY_CLEAR_CONTRIBUTION'),
+        inject: [BotMemoryClearRegistry, ...contributions],
+        useFactory: (
+          registry: BotMemoryClearRegistry,
+          ...contributed: BotMemoryClearRepositoryPort[]
+        ) => {
           registry.registerAll(contributed);
           return contributed;
         },

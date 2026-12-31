@@ -64,7 +64,9 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
     });
     expect(inserted).toEqual([{ userId: 'u1', roleId: 'owner-role', organizationId: 'org1' }]);
     // Cached abilities in the organization are invalidated in the same transaction.
-    expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('"roleVersion"'), ['org1']);
+    expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('"roleVersion"'), [
+      ['org1'],
+    ]);
   });
 
   it('never touches a custom role scoped to the organization, even one also held globally', async () => {
@@ -94,7 +96,7 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
 describe('UserRoleRepository: version bumps', () => {
   const orgBump = (organizationId: string) => [
     expect.stringContaining('"roleVersion" + 1'),
-    [organizationId],
+    [[organizationId]],
   ];
   const userBump = (userId: string) => [
     expect.stringContaining('INSERT INTO "user_role_version"'),

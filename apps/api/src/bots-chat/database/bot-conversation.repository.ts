@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
+import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
 import {
   type ChannelConversationStart,
   channelConversationFor,
@@ -38,6 +40,7 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
   constructor(
     private readonly dataSource: DataSource,
     private readonly mapper: BotConversationMapper,
+    @Inject(BOT_CHAT_STATE_REPOSITORY) private readonly chatState: BotChatStateRepositoryPort,
   ) {}
 
   async conversationAt(chat: BotChannelChat, startsAt: string, messageId: string): Promise<string> {
@@ -125,10 +128,6 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
       `DELETE FROM bot_message WHERE "organizationId" = $1 AND "conversationId" = $2`,
       params,
     );
-    await manager.query(
-      `UPDATE bot SET "lastMessageAt" = NULL, "lastMessagePreview" = NULL
-        WHERE "organizationId" = $1 AND id = $2`,
-      params,
-    );
+    await this.chatState.clearWordsWithin(manager, { organizationId, botId });
   }
 }

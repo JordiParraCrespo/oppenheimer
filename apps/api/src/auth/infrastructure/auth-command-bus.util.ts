@@ -59,17 +59,17 @@ export async function dispatchFromAuthHook(
  * Run a use case from a Better Auth hook that must not be reported as done
  * when the use case is not: the failure is logged like
  * {@link dispatchFromAuthHook}'s, then thrown, so the endpoint that awaited
- * the hook answers an error instead of success.
+ * the hook answers an error instead of success. Answers what the use case does.
  *
- * Only for a hook Better Auth awaits inside its endpoint (`onPasswordReset`);
- * a throw from a `databaseHooks.*.after` would go unhandled. Without a command
+ * Only for a hook Better Auth awaits inside its endpoint (`onPasswordReset`,
+ * `beforeDeleteOrganization`); a throw from a `databaseHooks.*.after` would go unhandled. Without a command
  * bus it throws as well: a process that cannot run the use case cannot claim
  * it ran.
  */
-export async function dispatchFromAuthHookOrFail(
+export async function dispatchFromAuthHookOrFail<Answer = void>(
   command: CommandBase,
   context: AuthHookDispatch,
-): Promise<void> {
+): Promise<Answer> {
   const owed = { task: context.description, userId: context.userId };
   if (!commandBus) {
     logger.error({
@@ -80,7 +80,7 @@ export async function dispatchFromAuthHookOrFail(
   }
 
   try {
-    await commandBus.execute(command);
+    return await commandBus.execute<CommandBase, Answer>(command);
   } catch (error) {
     logger.error({ message: 'A use case an auth hook owed failed', ...owed }, loggedStack(error));
     throw error;

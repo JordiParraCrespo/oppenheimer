@@ -1,15 +1,19 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { loggedError, loggedStack } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
+import type { OrganizationAnnouncementsPort } from '../../application/organization-announcements.port';
 import { OrganizationCreatedDomainEvent } from '../../domain/events/organization-created.domain-event';
 import { OrganizationSlug } from '../../domain/value-objects/organization-slug.value-object';
 import type { OrganizationAuthPort } from '../../infrastructure/organization-auth.port';
 import type { WorkspaceAuthPort } from '../../infrastructure/workspace-auth.port';
-import { ORGANIZATION_AUTH, WORKSPACE_AUTH } from '../../organizations.di-tokens';
+import {
+  ORGANIZATION_ANNOUNCEMENTS,
+  ORGANIZATION_AUTH,
+  WORKSPACE_AUTH,
+} from '../../organizations.di-tokens';
 import { CreateOrganizationCommand } from './create-organization.command';
 
 /** The workspace (Better Auth team) an organization created here starts with. */
@@ -38,7 +42,8 @@ export class CreateOrganizationCommandHandler
     @Inject(WORKSPACE_AUTH)
     private readonly workspaces: WorkspaceAuthPort,
     private readonly membershipAccess: MembershipAccessPolicy,
-    private readonly events: EventEmitter2,
+    @Inject(ORGANIZATION_ANNOUNCEMENTS)
+    private readonly announcements: OrganizationAnnouncementsPort,
   ) {}
 
   async execute({ headers, input, creatorId }: CreateOrganizationCommand): Promise<AggregateID> {
@@ -75,16 +80,19 @@ export class CreateOrganizationCommandHandler
     }
   }
 
-  /** Announce the organization in process, so it gets its Unassigned project. */
+  /** Announce the organization, so it gets its Unassigned project. */
   private async announce(organizationId: string, creatorId: string): Promise<void> {
     try {
-      await this.events.emitAsync(
-        OrganizationCreatedDomainEvent.name,
-        new OrganizationCreatedDomainEvent({ aggregateId: organizationId, creatorId }),
+      await this.announcements.announce(
+        new OrganizationCreatedDomainEvent({
+          aggregateId: organizationId,
+          creatorId,
+          reason: 'An organization was created; it must get its Unassigned project',
+        }),
       );
     } catch (error) {
       this.logger.error(
-        { message: 'A listener failed on a new organization', organizationId },
+        { message: 'Could not announce a new organization', organizationId },
         loggedStack(error),
       );
     }

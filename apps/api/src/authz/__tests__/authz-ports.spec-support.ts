@@ -23,6 +23,7 @@ export function accessGrantRepositoryFake(
       answers.findPageInOrganization ?? fake.unexpected('findPageInOrganization'),
     ),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    deleteForUser: vi.fn(answers.deleteForUser ?? fake.unexpected('deleteForUser')),
     findActiveForPrincipals: vi.fn(
       answers.findActiveForPrincipals ?? fake.unexpected('findActiveForPrincipals'),
     ),

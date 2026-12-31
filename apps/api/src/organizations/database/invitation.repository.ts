@@ -23,6 +23,7 @@ export class InvitationRepository implements InvitationRepositoryPort {
   ) {}
 
   async findOneById(invitationId: string): Promise<Option<Invitation>> {
+    // allow(unscoped-read): the caller has only the invitation's id. Better Auth has let them write that invitation first, or `AcceptInvitationCommandHandler` compares its address and membership with theirs
     const row = await this.invitations.findOne({ where: { id: invitationId } });
     return row ? Some(OrganizationMapper.toInvitation(row)) : None;
   }

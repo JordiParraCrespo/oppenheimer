@@ -76,6 +76,9 @@ export interface AutomationRepositoryPort {
   /** Unscoped, deleted included: the dispatcher and the scheduler, acting for the owner. */
   findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>>;
 
+  /** Several of them in one read, in no order; an id with no automation is left out. */
+  findManyByIdForSystem(ids: readonly string[]): Promise<AutomationEntity[]>;
+
   /**
    * A pending run's automation as it stood when the run last claimed its slot
    * to launch, at the revision it claimed with; `None` before it has. To

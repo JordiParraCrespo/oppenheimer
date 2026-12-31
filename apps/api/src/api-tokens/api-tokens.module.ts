@@ -7,6 +7,7 @@ import { API_TOKEN_REPOSITORY, ORGANIZATION_MEMBERSHIP_READER } from './api-toke
 import { ApiTokenCredentialResolver } from './application/api-token-credential.resolver';
 import { ApiTokenRevokedDomainEventHandler } from './application/event-handlers/api-token-revoked.domain-event-handler';
 import { MembershipEndedDomainEventHandler } from './application/event-handlers/membership-ended.domain-event-handler';
+import { OrganizationDeletedDomainEventHandler } from './application/event-handlers/organization-deleted.domain-event-handler';
 import { PasswordResetDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
 import { CreateApiTokenCommandHandler } from './commands/create-api-token/create-api-token.command-handler';
 import { CreateApiTokenHttpController } from './commands/create-api-token/create-api-token.http.controller';
@@ -82,8 +83,10 @@ const repositories: Provider[] = [
     // raises the event, this module owns what it costs a token.
     PasswordResetDomainEventHandler,
     // A token pinned to an organization is revoked when its owner's
-    // membership there ends; the organizations module raises the event.
+    // membership there ends, and with everyone's when the organization is
+    // deleted; the organizations module raises both events.
     MembershipEndedDomainEventHandler,
+    OrganizationDeletedDomainEventHandler,
   ],
   exports: [API_TOKEN_REPOSITORY, ApiTokenMapper, TypeOrmModule],
 })

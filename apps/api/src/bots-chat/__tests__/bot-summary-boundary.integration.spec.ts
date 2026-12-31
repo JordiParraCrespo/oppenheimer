@@ -27,9 +27,11 @@ import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
+  chatState,
   insertBot,
   insertOrganization,
   insertUser,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 import {
@@ -98,6 +100,8 @@ describe('bot summary boundary (integration)', () => {
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
       new BotMessageMapper(),
+      messageWrites,
+      chatState,
     );
     summaries = new BotConversationSummaryRepository(
       dataSource.getRepository(BotConversationSummaryOrmEntity),

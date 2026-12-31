@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_ACCOUNTS_MAX, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { answerAfterUncommitted } from '../../__tests__/uncommitted-write.spec-support';
 import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
@@ -165,7 +167,7 @@ describe('whatsapp (integration)', () => {
 
   it('reads a number only for its owner, a workspace-wide reader included', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
 
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).isSome()).toBe(true);
     expect((await accounts.findOwnById(scopeOf(ben, true), mine.id)).isNone()).toBe(true);
@@ -177,7 +179,7 @@ describe('whatsapp (integration)', () => {
   // it), or a number's grants outliving it.
   it('allows a chat once per number, and forgets its grants when the number is unlinked', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const of = { organizationId, accountId: mine.id };
     const family = () =>
       WhatsappChatGrantEntity.allow({
@@ -188,12 +190,12 @@ describe('whatsapp (integration)', () => {
         botId: null,
         grantedByBotId: null,
       });
-    expect(await grants.insert(family())).toBe('inserted');
-    expect(await grants.insert(family())).toBe('taken');
-    expect(await grants.count(of)).toBe(1);
+    expect(await grants.insert(family(), WHATSAPP_CHAT_GRANTS_MAX)).toBe('inserted');
+    expect(await grants.insert(family(), WHATSAPP_CHAT_GRANTS_MAX)).toBe('taken');
+    expect(await grants.findAll(of)).toHaveLength(1);
 
     await accounts.delete(mine);
-    expect(await grants.count(of)).toBe(0);
+    expect(await grants.findAll(of)).toEqual([]);
   });
 
   async function insertBot(): Promise<string> {
@@ -220,7 +222,7 @@ describe('whatsapp (integration)', () => {
 
     beforeEach(async () => {
       const mine = number(ana);
-      await accounts.insert(mine);
+      await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
       of = { organizationId, accountId: mine.id };
     });
 
@@ -228,7 +230,7 @@ describe('whatsapp (integration)', () => {
     // by the new bot and the rest by the old one.
     it('writes none of it when one chat cannot be written, and all of it on the retry', async () => {
       const [gone, moved] = [allowed('1@s.whatsapp.net'), allowed('2@s.whatsapp.net')];
-      for (const grant of [gone, moved]) await grants.insert(grant);
+      for (const grant of [gone, moved]) await grants.insert(grant, WHATSAPP_CHAT_GRANTS_MAX);
       const bot = await insertBot();
       moved.answerAs(bot);
       const changes = (botId: string) => ({
@@ -237,13 +239,15 @@ describe('whatsapp (integration)', () => {
         insert: [allowed('3@s.whatsapp.net', bot), allowed('4@s.whatsapp.net', botId)],
       });
 
-      await expect(grants.route(of, changes(randomUUID()))).rejects.toThrow();
+      await expect(
+        grants.route(of, changes(randomUUID()), WHATSAPP_CHAT_GRANTS_MAX),
+      ).rejects.toThrow();
       let now = await standing();
       expect([...now.keys()].sort()).toEqual(['1@s.whatsapp.net', '2@s.whatsapp.net']);
       expect(now.get('2@s.whatsapp.net')?.botId).toBeNull();
 
       // Twice: a request sent again changes nothing the first did not.
-      for (const _ of [1, 2]) await grants.route(of, changes(bot));
+      for (const _ of [1, 2]) await grants.route(of, changes(bot), WHATSAPP_CHAT_GRANTS_MAX);
       now = await standing();
       expect([...now].map(([chatId, grant]) => [chatId, grant.botId]).sort()).toEqual([
         ['2@s.whatsapp.net', bot],
@@ -257,11 +261,15 @@ describe('whatsapp (integration)', () => {
     it('keeps the grant a chat was given meanwhile, its stop included, with this change’s bot', async () => {
       const raced = allowed('1@s.whatsapp.net');
       raced.stop(new Date());
-      await grants.insert(raced);
+      await grants.insert(raced, WHATSAPP_CHAT_GRANTS_MAX);
       await grants.save(raced, ['stoppedAt']);
       const bot = await insertBot();
 
-      await grants.route(of, { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] });
+      await grants.route(
+        of,
+        { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] },
+        WHATSAPP_CHAT_GRANTS_MAX,
+      );
 
       const kept = (await standing()).get('1@s.whatsapp.net');
       expect(kept?.id).toBe(raced.id);
@@ -274,7 +282,7 @@ describe('whatsapp (integration)', () => {
       const read = async () => (await grants.findByChat(of, chatId)).unwrap();
 
       beforeEach(async () => {
-        await grants.insert(allowed(chatId));
+        await grants.insert(allowed(chatId), WHATSAPP_CHAT_GRANTS_MAX);
       });
 
       // What breaks this: a write putting back the columns it only read, so a bot
@@ -284,7 +292,7 @@ describe('whatsapp (integration)', () => {
         [
           'a set of chats’ bot',
           (grant: WhatsappChatGrantEntity) =>
-            grants.route(of, { delete: [], save: [grant], insert: [] }),
+            grants.route(of, { delete: [], save: [grant], insert: [] }, WHATSAPP_CHAT_GRANTS_MAX),
         ],
       ])('keeps the stop and the new bot when %s changes at once', async (_what, choose) => {
         const bot = await insertBot();
@@ -302,6 +310,73 @@ describe('whatsapp (integration)', () => {
       });
     });
 
+    // What breaks this: grants counted before they are written, or by a write that
+    // does not wait for the others, so a number allows more chats than it may.
+    it.each([
+      ['one by one', () => true],
+      ['in Settings', () => false],
+      ['both ways', (n: number) => n % 2 === 0],
+    ])(
+      'never allows more chats than the limit when many are allowed at once, %s',
+      async (_how, oneByOne) => {
+        const limit = 3;
+        const bot = await insertBot();
+        const chats = Array.from({ length: 8 }, (_, n) => `${n}@s.whatsapp.net`);
+        const outcomes = await Promise.all(
+          chats.map((chatId, n) =>
+            oneByOne(n)
+              ? grants.insert(allowed(chatId), limit)
+              : grants.route(of, { delete: [], save: [], insert: [allowed(chatId, bot)] }, limit),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome !== 'limit_reached')).toHaveLength(limit);
+        expect((await standing()).size).toBe(limit);
+      },
+    );
+
+    // What breaks this: a full number that can no longer swap one chat for another,
+    // allow again a chat it has, or change who answers one; or a refused change
+    // that wrote half of what was asked.
+    it('counts what a change leaves, and writes nothing of one that would pass the limit', async () => {
+      const [one, two] = [allowed('1@s.whatsapp.net'), allowed('2@s.whatsapp.net')];
+      for (const grant of [one, two]) await grants.insert(grant, 2);
+      const bot = await insertBot();
+      const third = allowed('3@s.whatsapp.net', bot);
+
+      two.answerAs(bot);
+      const over = { delete: [], save: [two], insert: [third] };
+      expect(await grants.route(of, over, 2)).toBe('limit_reached');
+      let now = await standing();
+      expect([...now.keys()].sort()).toEqual(['1@s.whatsapp.net', '2@s.whatsapp.net']);
+      expect(now.get('2@s.whatsapp.net')?.botId).toBeNull();
+
+      expect(await grants.insert(allowed('1@s.whatsapp.net'), 2)).toBe('taken');
+      // Read as not allowed yet, and allowed meanwhile: it is counted once.
+      const again = { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] };
+      expect(await grants.route(of, again, 2)).toBe('routed');
+      // Past a limit it once kept, who answers can still change.
+      expect(await grants.route(of, { delete: [], save: [two], insert: [] }, 1)).toBe('routed');
+      expect(await grants.route(of, { delete: [one], save: [], insert: [third] }, 2)).toBe(
+        'routed',
+      );
+      now = await standing();
+      expect([...now].map(([chatId, grant]) => [chatId, grant.botId]).sort()).toEqual([
+        ['2@s.whatsapp.net', bot],
+        ['3@s.whatsapp.net', bot],
+      ]);
+    });
+
+    // What breaks this: one number's full list refusing another number's first chat.
+    it('counts each number’s chats apart', async () => {
+      await grants.insert(allowed('1@s.whatsapp.net'), 1);
+      const other = number(ben, await insertHost(ben));
+      await accounts.insert(other, WHATSAPP_ACCOUNTS_MAX);
+      of = { organizationId, accountId: other.id };
+      expect(await grants.insert(allowed('1@s.whatsapp.net'), 1)).toBe('inserted');
+      const more = { delete: [], save: [], insert: [allowed('2@s.whatsapp.net')] };
+      expect(await grants.route(of, more, 2)).toBe('routed');
+    });
+
     // What breaks this: two changes taking the same rows in two orders, which
     // Postgres ends by failing one of them.
     it('lets changes of the same chats at once wait for each other, never deadlock', async () => {
@@ -309,12 +384,20 @@ describe('whatsapp (integration)', () => {
       const [one, two] = [await insertBot(), await insertBot()];
       for (let round = 0; round < 5; round++) {
         await Promise.all([
-          grants.route(of, { delete: [], save: [], insert: chats.map((c) => allowed(c, one)) }),
-          grants.route(of, {
-            delete: [],
-            save: [],
-            insert: [...chats].reverse().map((c) => allowed(c, two)),
-          }),
+          grants.route(
+            of,
+            { delete: [], save: [], insert: chats.map((c) => allowed(c, one)) },
+            WHATSAPP_CHAT_GRANTS_MAX,
+          ),
+          grants.route(
+            of,
+            {
+              delete: [],
+              save: [],
+              insert: [...chats].reverse().map((c) => allowed(c, two)),
+            },
+            WHATSAPP_CHAT_GRANTS_MAX,
+          ),
         ]);
         const bots = new Set([...(await standing()).values()].map((grant) => grant.botId));
         expect(bots.size).toBe(1);
@@ -328,7 +411,7 @@ describe('whatsapp (integration)', () => {
   // kept forever and filling the cap, or a number's chats outliving it.
   it('keeps each reported chat once, renames it in place, stops at the cap, forgets the stale, and forgets them on unlink', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const of = { organizationId, accountId: mine.id };
     const family = { chatId: '120363000000000001@g.us', chatKind: 'group' as const };
     const longAgo = new Date(Date.now() - 86_400_000);
@@ -379,15 +462,58 @@ describe('whatsapp (integration)', () => {
   });
 
   it('holds one number per host', async () => {
-    const landed = await Promise.all([number(ana), number(ben)].map((one) => accounts.insert(one)));
-    expect([...landed].sort()).toEqual([false, true]);
-    const holder = landed[0] ? ana : ben;
+    const landed = await Promise.all(
+      [number(ana), number(ben)].map((one) => accounts.insert(one, WHATSAPP_ACCOUNTS_MAX)),
+    );
+    expect([...landed].sort()).toEqual(['inserted', 'taken']);
+    const holder = landed[0] === 'inserted' ? ana : ben;
     expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
+  });
+
+  // What breaks this: a person's numbers counted before one is added, so several
+  // added at once all find room.
+  it('adds a person’s numbers one at a time, so those added at once never pass the limit', async () => {
+    const hosts = await Promise.all(Array.from({ length: 5 }, () => insertHost(ana)));
+    const outcomes = await Promise.all(hosts.map((host) => accounts.insert(number(ana, host), 2)));
+    expect(outcomes.filter((outcome) => outcome === 'inserted')).toHaveLength(2);
+    expect(outcomes.filter((outcome) => outcome === 'limit_reached')).toHaveLength(3);
+    expect(await accounts.findAllOwn(scopeOf(ana))).toHaveLength(2);
+    // A full person takes no room from anyone else.
+    expect(await accounts.insert(number(ben), 2)).toBe('inserted');
+    // Nor do those of one workspace take room in another.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [organizationId, `other-${organizationId.slice(0, 8)}`],
+    );
+    expect(await accounts.insert(number(ana, await insertHost(ana)), 1)).toBe('inserted');
+  });
+
+  // What breaks this: the host's index refusing the later of two people with a
+  // server error, because neither saw the other's row before writing.
+  it('says a host is taken when someone else’s lands between the look and the write', async () => {
+    const outcome = await answerAfterUncommitted(
+      dataSource,
+      (manager) =>
+        manager
+          .getRepository(WhatsappAccountOrmEntity)
+          .insert(new WhatsappAccountMapper().toPersistence(number(ben))),
+      () => accounts.insert(number(ana), WHATSAPP_ACCOUNTS_MAX),
+    );
+    expect(outcome).toBe('taken');
+  });
+
+  // What breaks this: the second of two first connects on one host refused for
+  // the place the first took.
+  it('says a host is taken before that the person holds as many as they may', async () => {
+    await accounts.insert(number(ana), 1);
+    expect(await accounts.insert(number(ana), 1)).toBe('taken');
+    expect(await accounts.insert(number(ben), 1)).toBe('taken');
   });
 
   it('keeps the host’s report across a save', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     mine.report({ state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' });
     await accounts.save(mine);
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap()).toMatchObject({
@@ -401,7 +527,7 @@ describe('whatsapp (integration)', () => {
   // the other: the label just typed, or the number just learned.
   it('keeps the label of a pairing and the number of a report that land at once', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
     const [reporting, pairing] = [await read(), await read()];
 
@@ -426,7 +552,7 @@ describe('whatsapp (integration)', () => {
   // sends made at once are each counted without the others and all go.
   it('lets no more sends through at once than the day has left', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const since = new Date(Date.now() - 60_000);
 
@@ -445,7 +571,7 @@ describe('whatsapp (integration)', () => {
   // its place, or one nobody answered for that holds it past the day.
   it('counts a send once, gives a refused one’s place back, and forgets a claim past the window', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const botId = randomUUID();
     await dataSource.query(
@@ -482,7 +608,7 @@ describe('whatsapp (integration)', () => {
 
   it('stores a message the host sends twice once, and marks a bot’s send on the host’s copy', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const botId = randomUUID();
     await dataSource.query(
@@ -508,7 +634,7 @@ describe('whatsapp (integration)', () => {
   // with only two of the bot's messages refused, or a stop not kept.
   it('finds the chats whose last messages are all the number’s own, and keeps a chat’s stop', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const at = (minutes: number) => new Date(Date.now() - minutes * 60_000);
     const silent = '34600000001@s.whatsapp.net';
@@ -544,7 +670,7 @@ describe('whatsapp (integration)', () => {
       botId: null,
       grantedByBotId: null,
     });
-    await grants.insert(marta);
+    await grants.insert(marta, WHATSAPP_CHAT_GRANTS_MAX);
     marta.stop(new Date());
     await grants.save(marta, ['stoppedAt']);
     expect((await grants.findByChat(ref, silent)).unwrap().isStopped).toBe(true);
@@ -555,7 +681,7 @@ describe('whatsapp (integration)', () => {
   it('keeps a voice note’s first transcript, on that number’s row alone', async () => {
     const mine = number(ana);
     const theirs = number(ana, randomUUID());
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const [note] = await messages.insertMany([
       message(mine, { text: '', media: 'audio', voiceSeconds: 12 }),
@@ -577,7 +703,7 @@ describe('whatsapp (integration)', () => {
 
   it('lists chats newest first with their last message and the name last seen', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const now = Date.now();
     await messages.insertMany([
@@ -605,7 +731,7 @@ describe('whatsapp (integration)', () => {
 
   it('searches text ignoring case, taking % literally', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     await messages.insertMany([
       message(mine, { text: 'The invoice is 100% paid' }),
@@ -619,7 +745,7 @@ describe('whatsapp (integration)', () => {
 
   it('deletes only old messages, a batch at a time, and every message with its number', async () => {
     const mine = number(ana);
-    await accounts.insert(mine);
+    await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const old = new Date('2026-01-01T00:00:00Z');
     await messages.insertMany([
@@ -697,8 +823,8 @@ describe('whatsapp (integration)', () => {
       async function twoAccounts() {
         const mine = number(ana);
         const other = number(ana, await insertHost(ana));
-        await accounts.insert(mine);
-        await accounts.insert(other);
+        await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
+        await accounts.insert(other, WHATSAPP_ACCOUNTS_MAX);
         return { mine, other, ref: { organizationId, accountId: mine.id } };
       }
 
@@ -818,7 +944,7 @@ describe('whatsapp (integration)', () => {
 
     beforeEach(async () => {
       mine = number(ana);
-      await accounts.insert(mine);
+      await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
       defaultBot = await insertBot('Juno');
       shop = await insertBot('Shop');
     });

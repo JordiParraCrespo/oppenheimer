@@ -65,7 +65,7 @@ export class SessionConversationResolver {
   }
 
   async read(session: WorkSessionEntity, due: ConversationDue): Promise<ConversationRead | null> {
-    if (hasCloudChat(session)) return this.readCloud(session.id, due);
+    if (hasCloudChat(session)) return this.readCloud(session, due);
     if (session.place === 'cloud' || session.hostId === null) return null;
     return this.readHost(session.hostId, session.id, due);
   }
@@ -102,22 +102,22 @@ export class SessionConversationResolver {
   }
 
   private async readCloud(
-    sessionId: string,
+    { organizationId, id: sessionId }: WorkSessionEntity,
     due: ConversationDue,
   ): Promise<ConversationRead | null> {
     // One line says how far the copy has gone; the lines are parsed only once
     // it has grown enough to be due.
-    const [last] = await this.chat.findLastLines(sessionId, 1);
+    const [last] = await this.chat.findLastLines(organizationId, sessionId, 1);
     if (!last) return null;
     const mark = { extent: last.seq + 1, conversation: null };
     if (!due(mark, Number.POSITIVE_INFINITY)) return null;
-    const end = await this.chat.findLastLines(sessionId, CLOUD_TAIL_LINES);
+    const end = await this.chat.findLastLines(organizationId, sessionId, CLOUD_TAIL_LINES);
     const latest = promptsOf(entriesIn(end.map((line) => line.line)));
     const firstSeq = end[0]?.seq ?? 0;
     if (firstSeq === 0) return titled(mark, promptsToTitle(latest), due);
 
     // Lines are numbered, so the start is cut where the end begins and the two never overlap.
-    const start = await this.chat.findLines(sessionId, undefined, CLOUD_HEAD_LINES);
+    const start = await this.chat.findLines(organizationId, sessionId, undefined, CLOUD_HEAD_LINES);
     const before = start.filter((line) => line.seq < firstSeq);
     const met = before.length < start.length || start.length < CLOUD_HEAD_LINES;
     const first = promptsOf(entriesIn(before.map((line) => line.line)));

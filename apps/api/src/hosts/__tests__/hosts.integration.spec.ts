@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, type KeyObject, randomUUID, sign } fro
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, Time } from '@oppenheimer/backend-core';
 import { EmailService } from '@oppenheimer/backend-email';
 import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
@@ -11,11 +11,13 @@ import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner
 import { z } from 'zod';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/claude-accounts/host-claude-accounts.port';
 import type { HostPresencePort } from '../application/presence/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
+import { HostMetadataRepository } from '../database/host-metadata.repository';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
 import {
@@ -822,6 +824,202 @@ describe('Hosts & pairing (integration)', () => {
         1,
       );
       expect(await kinds()).not.toContain('network_changed');
+    });
+
+    // What breaks this: an unpair that takes the network's row before the presence's,
+    // against a link that opens and takes them the other way round.
+    it('clears the network of a host whose link is opening, with no deadlock', async () => {
+      const minted = await mintPairingToken('Unpaired');
+      const registered = await register(minted.secret, hostKey());
+      const id = registered.body?.hostId as string;
+      await presence.observe(id, { facts: FACTS });
+      const observation = {
+        ip: '198.51.100.77',
+        countryCode: null,
+        region: null,
+        city: null,
+        asn: null,
+        asnOrg: null,
+      };
+      await metadata.recordNetwork(
+        id,
+        observation,
+        Time.fromDate(new Date()).subtract(Duration.minutes(1)).toDate(),
+      );
+
+      let cleared: Promise<void> | undefined;
+      await dataSource.transaction(async (link) => {
+        await link.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [id]);
+        cleared = dataSource.transaction((unpair) =>
+          app.get(HostMetadataRepository).clearCurrentNetwork(unpair, id),
+        );
+        await expect.poll(() => sessionsWaitingForALock(dataSource)).toBe(1);
+        await link.query(`UPDATE "host_network" SET "updatedAt" = now() WHERE "hostId" = $1`, [id]);
+      });
+      await cleared;
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
+      // A link whose host was unpaired while it opened leaves no current network behind.
+      let late: ReturnType<typeof metadata.recordNetwork> | undefined;
+      await dataSource.transaction(async (unpair) => {
+        await unpair.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [id]);
+        late = metadata.recordNetwork(id, observation, new Date());
+        await expect.poll(() => sessionsWaitingForALock(dataSource)).toBe(1);
+        await unpair.query(`UPDATE "host" SET "unpairedAt" = now() WHERE "id" = $1`, [id]);
+      });
+      expect((await late)?.isNone()).toBe(true);
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
+      // Only that host's: this one is still on its network.
+      expect(
+        await rows(
+          `SELECT 1 FROM "host_presence" WHERE "hostId" = $1 AND "currentNetworkId" IS NOT NULL`,
+          [hostId],
+        ),
+      ).toHaveLength(1);
+    });
+
+    describe('an address in the timeline', () => {
+      const LEFT = '203.0.113.7';
+      const NOW_ON = '198.51.100.9';
+      const cutoff = () => Time.fromDate(new Date()).subtract(Duration.days(90)).toDate();
+      const place = { countryCode: 'ES', city: 'Barcelona', asn: 24940 };
+      let movedHost: string;
+      let otherHost: string;
+
+      const anotherHost = async (name: string) => {
+        const minted = await mintPairingToken(name);
+        const registered = await register(minted.secret, hostKey());
+        expect(registered.status, JSON.stringify(registered.body)).toBe(201);
+        const id = registered.body?.hostId as string;
+        await presence.observe(id, { facts: FACTS });
+        return id;
+      };
+      const move = (id: string, from: string, to: string) =>
+        dataSource.query(
+          `INSERT INTO "host_event" ("hostId", "kind", "payload") VALUES ($1, 'network_changed', $2)`,
+          [id, JSON.stringify({ from: { ip: from, ...place }, to: { ip: to, ...place } })],
+        );
+      const network = (id: string, ip: string, daysAgo: number) =>
+        dataSource.query(
+          `INSERT INTO "host_network" ("hostId", "ip", "firstSeenAt", "lastSeenAt")
+           VALUES ($1, $2, now() - interval '300 days', now() - $3 * interval '1 day')
+           RETURNING "id"`,
+          [id, ip, daysAgo],
+        );
+      const moves = async (id: string) =>
+        (
+          await rows(
+            `SELECT "payload" FROM "host_event"
+              WHERE "hostId" = $1 AND "kind" = 'network_changed' ORDER BY "id"`,
+            [id],
+          )
+        ).map((row) => row.payload as { from: { ip?: string }; to: { ip?: string } });
+
+      beforeEach(async () => {
+        await dataSource.query(`DELETE FROM "host_event" WHERE "kind" = 'network_changed'`);
+        movedHost = await anotherHost('Moved box');
+        otherHost = await anotherHost('Other box');
+      });
+
+      // Regression: a move kept its addresses for the timeline's 180 days, twice
+      // what the networks themselves are kept for.
+      it('goes once its host was last seen on it before the cutoff, and only the address', async () => {
+        await network(movedHost, LEFT, 91);
+        await network(movedHost, NOW_ON, 89);
+        // The same address, still used by a host of its own.
+        await network(otherHost, LEFT, 1);
+        await move(movedHost, LEFT, NOW_ON);
+        await move(otherHost, LEFT, '192.0.2.1');
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(2);
+
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+        // No network row is left for the other end of this one: it was purged.
+        expect(await moves(otherHost)).toEqual([{ from: { ip: LEFT, ...place }, to: place }]);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(0);
+      });
+
+      it('stays while its host is on it, and goes when the host itself was not seen since', async () => {
+        const [current] = await network(movedHost, NOW_ON, 200);
+        await dataSource.query(
+          `UPDATE "host_presence" SET "currentNetworkId" = $2 WHERE "hostId" = $1`,
+          [movedHost, current.id],
+        );
+        await move(movedHost, LEFT, NOW_ON);
+
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+
+        await dataSource.query(
+          `UPDATE "host_presence" SET "lastSeenAt" = now() - interval '91 days' WHERE "hostId" = $1`,
+          [movedHost],
+        );
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: place }]);
+      });
+
+      describe('of a host that was on one link for longer than addresses are kept', () => {
+        const lastBeat = Time.fromDate(new Date()).subtract(Duration.hours(1)).toDate();
+        const seenAt = async (ip: string) =>
+          (
+            await rows(
+              `SELECT "lastSeenAt" FROM "host_network" WHERE "hostId" = $1 AND "ip" = $2`,
+              [movedHost, ip],
+            )
+          )[0]?.lastSeenAt;
+
+        // The link opened 100 days ago, and its host's last heartbeat was an hour ago.
+        beforeEach(async () => {
+          const opened = Time.fromDate(new Date()).subtract(Duration.days(100)).toDate();
+          await presence.connectedFrom(movedHost, LEFT, opened);
+          await dataSource.query(
+            `UPDATE "host_presence" SET "lastSeenAt" = $2 WHERE "hostId" = $1`,
+            [movedHost, lastBeat],
+          );
+        });
+
+        // Regression: a network was dated by when its link opened, so an address left
+        // this minute was cleared the same night.
+        it('is kept from the last heartbeat before the move, not from when the link opened', async () => {
+          const connectedAt = new Date();
+          await presence.observe(movedHost, { facts: FACTS, connectedAt });
+          await presence.connectedFrom(movedHost, NOW_ON, connectedAt);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.deleteNetworksUnseenSince(cutoff(), 5000);
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+          const [moved] = await moves(movedHost);
+          expect(moved).toMatchObject({ from: { ip: LEFT }, to: { ip: NOW_ON } });
+        });
+
+        it('is kept from the last heartbeat before the host was unpaired', async () => {
+          const removed = await call(`/api/v1/hosts/${movedHost}`, {
+            method: 'DELETE',
+            token: user.sessionToken,
+          });
+          expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+        });
+
+        it('is not dated by a heartbeat, which opens no link', async () => {
+          const before = await seenAt(LEFT);
+          await presence.observe(movedHost, { facts: FACTS });
+          expect(await seenAt(LEFT)).toEqual(before);
+        });
+      });
+
+      it('goes a batch at a time', async () => {
+        for (let n = 0; n < 3; n += 1) await move(movedHost, LEFT, NOW_ON);
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(2);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(1);
+        expect(await moves(movedHost)).toEqual(Array(3).fill({ from: place, to: place }));
+      });
     });
 
     it('writes presence only for a paired host, in one statement that is also the check', async () => {

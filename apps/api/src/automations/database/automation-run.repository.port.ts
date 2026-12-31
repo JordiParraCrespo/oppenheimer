@@ -136,10 +136,11 @@ export interface AutomationRunRepositoryPort {
 
   /**
    * Reserve the run's slot on `hostId`, atomically, or answer false when there
-   * is none. Counts and writes under one lock, so concurrent dispatches cannot
-   * all pass the same count — see the adapter. A run whose session holds no
-   * place on a host (one in the cloud) passes `null`: only the automation's
-   * own overlap is counted, under a lock of the automation's. The claim also
+   * is none: the host is full, or another run of the automation is live or
+   * starting. Counts and writes under the locks of the automation and the host,
+   * so concurrent dispatches cannot all pass the same count — see the adapter. A
+   * run whose session holds no place on a host (one in the cloud) passes `null`:
+   * only the automation's own runs are counted. The claim also
    * records the revision the run is about to launch, and is refused when an
    * earlier claim already launched another one at a vendor.
    */
@@ -149,7 +150,6 @@ export interface AutomationRunRepositoryPort {
     automationId: string;
     hostId: string | null;
     liveRunsPerHost: number;
-    overlap: string;
     liveSince: Date;
     claimFloor: Date;
     now: Date;

@@ -13,6 +13,5 @@
   "apps/api/src/github/database/github-user-grant.repository.port.ts": 1,
   "apps/api/src/sessions/database/session-terminal-watch.repository.port.ts": 1,
   "apps/api/src/sessions/database/work-session.repository.port.ts": 2,
-  "apps/api/src/telegram/database/telegram-message.repository.port.ts": 1,
   "apps/api/src/whatsapp/database/whatsapp-message.repository.port.ts": 2
 }

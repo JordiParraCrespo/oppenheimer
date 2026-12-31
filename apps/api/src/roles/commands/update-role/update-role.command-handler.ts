@@ -28,7 +28,7 @@ export class UpdateRoleCommandHandler implements ICommandHandler<UpdateRoleComma
     await this.grantPolicy.assertCanModify(actor, role);
 
     const { description, permissions } = command;
-    const edited = await this.roleRepository.edit(role.id, (current) => {
+    const edited = await this.roleRepository.edit(role, (current) => {
       if (description !== undefined) current.updateDescription(description);
       if (permissions !== undefined) replaceRolePermissions(current, permissions);
     });

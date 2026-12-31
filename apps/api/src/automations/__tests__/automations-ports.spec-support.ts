@@ -61,6 +61,9 @@ export function automationRepositoryFake(
     page: vi.fn(answers.page ?? fake.unexpected('page')),
     facets: vi.fn(answers.facets ?? fake.unexpected('facets')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    findManyByIdForSystem: vi.fn(
+      answers.findManyByIdForSystem ?? fake.unexpected('findManyByIdForSystem'),
+    ),
     findOneByIdForSystem: vi.fn(
       answers.findOneByIdForSystem ?? fake.unexpected('findOneByIdForSystem'),
     ),

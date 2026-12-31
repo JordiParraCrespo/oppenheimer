@@ -10,6 +10,7 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
@@ -513,6 +514,11 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     pending.skip('paused', later);
     await runs.save(pending, 'correlation');
     const stored = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+    // The run-limit sweep's read, by many ids at once: whole, and only those there are.
+    const several = await automations.findManyByIdForSystem([automation.id, randomUUID()]);
+    expect(several.map(({ id, triggers }) => [id, triggers.length])).toEqual([
+      [automation.id, stored.triggers.length],
+    ]);
     stored.pause('user', later);
     await automations.save(stored, stored.version);
     expect(await stampsOf(automation.id)).toMatchObject({
@@ -544,23 +550,31 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   });
 
   describe("a host's slots", () => {
-    const pendingRun = async (automation: AutomationEntity): Promise<string> => {
+    const pendingRun = async (
+      automation: AutomationEntity,
+      besides: string | null = null,
+    ): Promise<string> => {
       await run(automation, 0, 'pending');
       const [row]: { id: string }[] = await dataSource.query(
-        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1 AND "outcome" = 'pending'`,
-        [automation.id],
+        `SELECT "id" FROM "automation_run"
+          WHERE "automationId" = $1 AND "outcome" = 'pending' AND "id" IS DISTINCT FROM $2`,
+        [automation.id, besides],
       );
       return row.id;
     };
-    const claim = async (automation: AutomationEntity, runId: string, liveSince = DAY) => {
+    const claim = async (
+      automation: AutomationEntity,
+      runId: string,
+      liveSince = DAY,
+      host: string | null = hostId,
+    ) => {
       const now = new Date();
       return runs.claimSlot({
         runId,
         automationId: automation.id,
         revisionId: automation.revision.id,
-        hostId,
+        hostId: host,
         liveRunsPerHost: 2,
-        overlap: 'allow',
         liveSince: new Date(now.getTime() - liveSince),
         claimFloor: new Date(now.getTime() - HOUR),
         now,
@@ -583,7 +597,114 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(refused.automation, refused.runId)).toBe(false);
     });
 
-    // What breaks this: the count, taken under the host's lock before every
+    /**
+     * Two runs of one automation claimed at once: each run's row is held until
+     * Postgres has both claims waiting, so whatever each one counted, it counted
+     * before the other was written.
+     */
+    const claimTogether = async (
+      claims: { automation: AutomationEntity; runId: string; host?: string | null }[],
+    ): Promise<boolean[]> => {
+      const holder = dataSource.createQueryRunner();
+      await holder.startTransaction();
+      let answers: Promise<boolean>[] = [];
+      try {
+        await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = ANY($1) FOR UPDATE`, [
+          claims.map(({ runId }) => runId),
+        ]);
+        answers = claims.map(({ automation, runId, host }) => claim(automation, runId, DAY, host));
+        await expect
+          .poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 })
+          .toBe(claims.length);
+      } finally {
+        await holder.rollbackTransaction();
+        await holder.release();
+      }
+      return Promise.all(answers);
+    };
+
+    // What breaks this: a claim that weighs only the host's places, so two runs of
+    // an automation set to wait for the one before start side by side.
+    it('gives one of two runs of an automation its slot, though the host has room for both', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      const first = await pendingRun(automation);
+      const second = await pendingRun(automation, first);
+
+      const answers = await claimTogether([
+        { automation, runId: first },
+        { automation, runId: second },
+      ]);
+
+      expect([...answers].sort()).toEqual([false, true]);
+      const [refused] = [first, second].filter((_, index) => !answers[index]);
+      expect(await claim(automation, refused)).toBe(false);
+      // A claim that never became a session gives the slot back once it is stale.
+      await dataSource.query(
+        `UPDATE "automation_run" SET "claimedAt" = now() - interval '2 hours'
+          WHERE "automationId" = $1 AND "claimedAt" IS NOT NULL`,
+        [automation.id],
+      );
+      expect(await claim(automation, refused)).toBe(true);
+    });
+
+    // What breaks this: a lock of each automation alone, which lets two of them
+    // count the host's places at once and both take the last.
+    it('gives the host’s last place to one of several automations that ask at once', async () => {
+      const claims: { automation: AutomationEntity; runId: string }[] = [];
+      for (let n = 0; n < 3; n += 1) {
+        const automation = await createAutomation([hourly(0)]);
+        claims.push({ automation, runId: await pendingRun(automation) });
+      }
+
+      const answers = await claimTogether(claims);
+
+      expect([...answers].sort()).toEqual([false, true, true]);
+    });
+
+    // What breaks this: a lock of the host alone, when an edit moved the automation
+    // between the two runs reading it.
+    it('gives one of two runs its slot when each would start in another place', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      const first = await pendingRun(automation);
+      const second = await pendingRun(automation, first);
+
+      const answers = await claimTogether([
+        { automation, runId: first, host: hostId },
+        { automation, runId: second, host: null },
+      ]);
+
+      expect([...answers].sort()).toEqual([false, true]);
+    });
+
+    // What breaks this: one lock for every dispatch, so an automation whose claim
+    // hangs holds up every other one on every other host.
+    it('lets an automation on another host claim while one automation’s claim holds its locks', async () => {
+      const held = await createAutomation([hourly(0)]);
+      const heldRun = await pendingRun(held);
+      const other = await createAutomation([hourly(0)]);
+      const otherRun = await pendingRun(other);
+      const holder = dataSource.createQueryRunner();
+      await holder.startTransaction();
+      const waiting: Promise<boolean>[] = [];
+      try {
+        // The held automation's claim takes its locks, then stops at its run's row.
+        await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [heldRun]);
+        waiting.push(claim(held, heldRun));
+        await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(1);
+
+        expect(await claim(other, otherRun, DAY, randomUUID())).toBe(true);
+        // On the host of the one held, it waits its turn, and finds both places taken.
+        const next = await createAutomation([hourly(0)]);
+        waiting.push(claim(next, await pendingRun(next)));
+        await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(2);
+      } finally {
+        await holder.rollbackTransaction();
+        await holder.release();
+      }
+      expect(await Promise.all(waiting)).toEqual([true, false]);
+    });
+
+    // What breaks this: the count, taken under the automation's lock and its host's before every
     // dispatch, reading every run ever kept; or a run dispatched since the
     // claims' floor missed because the live window is the shorter one.
     it('counts from the live and claimed runs’ own indexes, whichever window is longer', async () => {
@@ -1558,7 +1679,6 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId: automation.revision.id,
           hostId: host,
           liveRunsPerHost: 1,
-          overlap: 'skip',
           liveSince: new Date(now.getTime() - DAY),
           claimFloor: new Date(now.getTime() - DAY),
           now,
@@ -1585,7 +1705,6 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId,
           hostId,
           liveRunsPerHost: 2,
-          overlap: 'skip',
           liveSince: new Date(now.getTime() - DAY),
           claimFloor: new Date(at.getTime() - HOUR),
           now: at,
@@ -1675,18 +1794,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         try {
           await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [id]);
           jobs = [job(before), job(edited)];
-          await expect
-            .poll(
-              async () => {
-                const [{ waiting }]: { waiting: string }[] = await dataSource.query(
-                  `SELECT count(*) AS "waiting" FROM pg_stat_activity
-                  WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-                );
-                return Number(waiting);
-              },
-              { timeout: 10_000 },
-            )
-            .toBe(2);
+          await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(2);
         } finally {
           await holder.rollbackTransaction();
           await holder.release();
@@ -1808,7 +1916,6 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           revisionId: edited.revision.id,
           hostId: edited.revision.kind === 'session' ? edited.revision.hostId : null,
           liveRunsPerHost: 2,
-          overlap: 'skip',
           liveSince: new Date(now.getTime() - DAY),
           claimFloor: new Date(now.getTime() - HOUR),
           now,

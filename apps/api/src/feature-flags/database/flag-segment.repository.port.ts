@@ -1,20 +1,23 @@
-import type { RepositoryPort } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { FlagSegmentEntity } from '../domain/flag-segment.entity';
 
-export interface FlagSegmentRepositoryPort extends RepositoryPort<FlagSegmentEntity> {
+export interface FlagSegmentRepositoryPort {
   /** With `manager`, reads on that transaction (see `FeatureFlagRepositoryPort.serialized`). */
   findOneByKey(key: string, manager?: EntityManager): Promise<Option<FlagSegmentEntity>>;
   /** See `FeatureFlagRepositoryPort.findAll`. */
   findAll(manager?: EntityManager): Promise<FlagSegmentEntity[]>;
   /** One page of the segments by key, and how many there are in all. */
   findPage(page: ListPageRequest): Promise<ListPage<FlagSegmentEntity>>;
-  /** With `manager`, writes and stages the aggregate's events on that transaction. */
-  save(entity: FlagSegmentEntity, manager?: EntityManager): Promise<FlagSegmentEntity>;
-  /** With `manager`, deletes and stages the aggregate's events on that transaction. */
-  delete(entity: FlagSegmentEntity, manager?: EntityManager): Promise<boolean>;
+  /**
+   * Writes the whole row and stages its events on `manager`, the transaction
+   * `FeatureFlagRepositoryPort.serialized` hands over: the segment was read
+   * under the same lock, so the copy is the row as it is.
+   */
+  save(entity: FlagSegmentEntity, manager: EntityManager): Promise<FlagSegmentEntity>;
+  /** Deletes the row and stages its events on `manager`, as `save` writes. */
+  delete(entity: FlagSegmentEntity, manager: EntityManager): Promise<boolean>;
   /** See `FeatureFlagRepositoryPort.fingerprint`. */
   fingerprint(): Promise<string>;
 }

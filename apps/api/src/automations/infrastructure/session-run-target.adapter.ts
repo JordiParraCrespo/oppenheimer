@@ -33,6 +33,7 @@ import {
   overlapGuard,
 } from '../domain/runs/fire-guard.policy';
 import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/runs/run-launch.policy';
+import { runLimitCutoff } from '../domain/runs/run-limit.policy';
 import { type RunRefusal, runRefusalOf } from '../domain/runs/run-refusal.policy';
 
 /**
@@ -125,7 +126,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     // The host whose slots and disk the session takes; none in the cloud.
     const hostId = hostHeldBy(sessionTargetOf(automation).revision);
     // A run live past the run limit is being stopped; it holds no place.
-    const liveSince = Time.fromDate(now).subtract(Duration.seconds(limits.maxRunSeconds)).toDate();
+    const liveSince = runLimitCutoff(limits.maxRunSeconds, now);
     const [otherLive, liveOnHost, freeDisk] = await Promise.all([
       this.runs.countLiveForAutomation(automation.id, run.id, liveSince),
       hostId ? this.runs.countLiveOnHost(hostId, run.id, liveSince) : 0,
@@ -147,7 +148,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     // The counts above are a moment old, and the queue dispatches four runs at
     // once: every one of them read the same counts and every one passed, so a
     // cap of one live run per automation launched four. The slot is taken here
-    // instead, under the host's lock and against counts read inside it, and the
+    // instead, under a lock and against counts read inside it, and the
     // run counts as live from that moment — so the workers that lose the race
     // see it and wait their turn.
     const claimed = await this.runs.claimSlot({
@@ -156,7 +157,6 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
       revisionId: automation.revision.id,
       hostId,
       liveRunsPerHost: limits.liveRunsPerHost,
-      overlap: limits.overlap,
       liveSince,
       // A claim is only honoured while it is fresher than the run limit, so a
       // process that died between claiming and launching frees its slot.

@@ -1,16 +1,16 @@
 import { Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Clock } from '@oppenheimer/backend-core';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import {
   GithubAppNotConfiguredError,
   GithubWebhookSignatureInvalidError,
 } from '../../application/github-errors.factory';
+import type { PullRequestTouchesPort } from '../../application/pull-requests/pull-request-touches.port';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { PullRequestTouchedDomainEvent } from '../../domain/events/pull-request-touched.domain-event';
-import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
+import { GITHUB_INSTALLATION_REPOSITORY, PULL_REQUEST_TOUCHES } from '../../github.di-tokens';
 import { pullRequestTouchOf } from '../../infrastructure/github-pull-touch.util';
 import {
   installationStatusChange,
@@ -41,7 +41,8 @@ export class HandleGithubWebhookCommandHandler
     private readonly installations: GithubInstallationRepositoryPort,
     private readonly configService: ConfigService,
     private readonly commandBus: CommandBus,
-    private readonly events: EventEmitter2,
+    @Inject(PULL_REQUEST_TOUCHES)
+    private readonly touches: PullRequestTouchesPort,
     private readonly clock: Clock,
   ) {}
 
@@ -60,12 +61,11 @@ export class HandleGithubWebhookCommandHandler
       if (!body) return;
       await this.handToHub(command, body);
       // A hint for the stored queue, which reads GitHub again: a listener's
-      // failure is the emitter's to log, never the delivery's.
+      // failure is the outbox's to deliver again, never the delivery's.
       const touch = pullRequestTouchOf(command.event, body);
       if (touch) {
         const aggregateId = String(touch.githubRepoId);
-        const touched = new PullRequestTouchedDomainEvent({ aggregateId, ...touch });
-        await this.events.emitAsync(PullRequestTouchedDomainEvent.name, touched);
+        await this.touches.announce(new PullRequestTouchedDomainEvent({ aggregateId, ...touch }));
       }
       return;
     }

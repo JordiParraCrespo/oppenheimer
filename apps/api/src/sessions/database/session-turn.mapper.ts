@@ -1,3 +1,4 @@
+import { storableJson } from '@oppenheimer/backend-core';
 import { SafeMath } from '@oppenheimer/math';
 import {
   type SessionTurnFold,
@@ -55,6 +56,18 @@ export class SessionTurnMapper {
     record.cacheReadTokens = turn.cacheReadTokens === null ? null : String(turn.cacheReadTokens);
     record.cacheWriteTokens = turn.cacheWriteTokens === null ? null : String(turn.cacheWriteTokens);
     return record;
+  }
+
+  /**
+   * The turns as the upsert's `jsonb_to_recordset` reads them. Made storable
+   * first: a prompt or a result cut in the middle of an emoji holds half of one,
+   * which `jsonb` refuses.
+   */
+  static toRecordset(session: WorkSessionEntity, turns: readonly SessionTurnFold[]): string {
+    return JSON.stringify(
+      // Spread: `storableJson` goes into plain objects only, and a row is a class's.
+      storableJson(turns.map((turn) => ({ ...SessionTurnMapper.toPersistence(session, turn) }))),
+    );
   }
 
   /** A stored turn as the fold reads it. Values outside the unions read as their safest member. */

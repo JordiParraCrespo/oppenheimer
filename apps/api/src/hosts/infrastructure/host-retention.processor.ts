@@ -12,9 +12,10 @@ import { HOST_METADATA_REPOSITORY } from '../hosts.di-tokens';
 const SCHEDULER_ID = 'host-retention-daily';
 
 /**
- * Deletes what a host's metadata does not keep: networks unseen for
- * `retention.hostNetworkDays` (never a host's current one) and timeline entries
- * past `retention.hostTimelineDays`, in batches through their own index.
+ * Deletes what a host's metadata does not keep, in batches: networks unseen for
+ * `retention.hostNetworkDays` (never a host's current one), the same addresses
+ * where a timeline entry still names them (the entry stays, without the address),
+ * and timeline entries past `retention.hostTimelineDays`.
  *
  * A BullMQ job scheduler, not a timer per process: one entry in Redis, so however
  * many replicas run, the purge runs once a day. Upserting it at boot is idempotent.
@@ -43,7 +44,7 @@ export class HostRetentionProcessor extends WorkerHost implements OnApplicationB
     );
   }
 
-  async process(): Promise<{ networks: number; timeline: number }> {
+  async process(): Promise<{ networks: number; addresses: number; timeline: number }> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
     const now = this.clock.now();
     // An IP address is personal data: where a laptop has been is kept only so
@@ -54,11 +55,15 @@ export class HostRetentionProcessor extends WorkerHost implements OnApplicationB
       (limit) => this.metadata.deleteNetworksUnseenSince(networkCutoff, limit),
       retention,
     );
+    const addresses = await purgeInBatches(
+      (limit) => this.metadata.clearTimelineAddressesUnseenSince(networkCutoff, limit),
+      retention,
+    );
     const timeline = await purgeInBatches(
       (limit) => this.metadata.deleteTimelineBefore(timelineCutoff, limit),
       retention,
     );
-    this.logger.log({ message: 'host retention ran', networks, timeline });
-    return { networks, timeline };
+    this.logger.log({ message: 'host retention ran', networks, addresses, timeline });
+    return { networks, addresses, timeline };
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PullRequestTouchedDomainEvent } from '../../../github/domain/events/pull-request-touched.domain-event';
 import {
   pullRequestRepositoryFake,
   pullRequestSyncJobsFake,
@@ -33,7 +34,19 @@ const touch = {
   updatedAt: null,
 };
 
+/** Where `@OnEvent` records its listeners; `@nestjs/event-emitter` does not export the key. */
+const EVENT_LISTENER_METADATA = 'EVENT_LISTENER_METADATA';
+
 describe('a webhook about a watched repository', () => {
+  it('lets a failure reach the outbox relay, which retries the delivery', () => {
+    expect(
+      Reflect.getMetadata(
+        EVENT_LISTENER_METADATA,
+        PullRequestTouchedDomainEventHandler.prototype.handle,
+      ),
+    ).toEqual([{ event: PullRequestTouchedDomainEvent.name, options: { suppressErrors: false } }]);
+  });
+
   it('closes the pull request in every workspace watching it, guarded by GitHub’s time', async () => {
     const subject = setup(['org-a', 'org-b']);
 
@@ -79,6 +92,40 @@ describe('a webhook about a watched repository', () => {
     ]);
   });
 
+  it('throws a workspace’s failure to read its pull requests, for a redelivery', async () => {
+    const subject = setup(['org-a']);
+    subject.pulls.numbersAtHeadForSystem.mockRejectedValueOnce(new Error('the read timed out'));
+
+    await expect(
+      subject.handler.handle({ ...touch, kind: 'head', numbers: [], headSha: 'abc' }),
+    ).rejects.toThrow('the read timed out');
+  });
+
+  it('closes nothing without a close and its time: it reads the pull request again', async () => {
+    const subject = setup(['org-a']);
+
+    await subject.handler.handle({ ...touch, kind: 'closed', moved: 'pull' });
+    await subject.handler.handle({
+      ...touch,
+      kind: 'changed',
+      moved: 'pull',
+      updatedAt: '2026-12-19T10:00:00Z',
+    });
+
+    expect(subject.pulls.close).not.toHaveBeenCalled();
+    expect(subject.jobs.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the numbers it was given when a status names no commit, or it was no status', async () => {
+    const subject = setup(['org-a']);
+
+    await subject.handler.handle({ ...touch, kind: 'head' });
+    await subject.handler.handle({ ...touch, kind: 'changed', moved: 'pull', headSha: 'abc' });
+
+    expect(subject.pulls.numbersAtHeadForSystem).not.toHaveBeenCalled();
+    expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([7, 7]);
+  });
+
   it('reads the pull requests a status’s commit heads', async () => {
     const subject = setup(['org-a']);
 
@@ -86,6 +133,27 @@ describe('a webhook about a watched repository', () => {
 
     expect(subject.pulls.numbersAtHeadForSystem).toHaveBeenCalledWith('org-a', 42, 'abc');
     expect(subject.jobs.refresh.mock.calls.map((call) => call[2])).toEqual([8, 9]);
+  });
+
+  // Regression: the first failure ended the delivery, so the pull requests and
+  // workspaces after it waited for the next reconcile.
+  it('tries every pull request of every workspace, then throws the first failure for a redelivery', async () => {
+    const subject = setup(['org-a', 'org-b', 'org-c']);
+    subject.jobs.refresh.mockRejectedValueOnce(new Error('redis went away'));
+    subject.pulls.numbersAtHeadForSystem
+      .mockResolvedValueOnce([8, 9])
+      .mockRejectedValueOnce(new Error('the read timed out'));
+
+    await expect(
+      subject.handler.handle({ ...touch, kind: 'head', numbers: [], headSha: 'abc' }),
+    ).rejects.toThrow('redis went away');
+
+    expect(subject.jobs.refresh.mock.calls.map(([org, , number]) => [org, number])).toEqual([
+      ['org-a', 8],
+      ['org-a', 9],
+      ['org-c', 8],
+      ['org-c', 9],
+    ]);
   });
 
   it('touches nothing when no workspace watches the repository', async () => {

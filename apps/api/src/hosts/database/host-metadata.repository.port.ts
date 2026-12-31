@@ -1,4 +1,5 @@
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { Option } from 'oxide.ts';
 import type {
   HostInventory,
   HostNetwork,
@@ -63,7 +64,8 @@ export interface HostMetadataRepositoryPort {
   /**
    * One narrow upsert per heartbeat, for a host that is still paired, in one
    * statement. Values not reported keep what is on file. `false` when the host
-   * is unpaired or unknown, and then nothing was written.
+   * is unpaired or unknown, and then no presence was written. A report that opens a
+   * link first dates the network the host was on by its last heartbeat before it.
    */
   recordVitalsIfPaired(hostId: string, report: VitalsReport, at: Date): Promise<boolean>;
   /**
@@ -77,18 +79,25 @@ export interface HostMetadataRepositoryPort {
    * and append `network_changed` when that moved the host. `eventsFor` names
    * the domain events a move owes — the new-network notice — and they are
    * staged on the outbox in the same transaction, so a move and its email
-   * commit together or not at all.
+   * commit together or not at all. `None`, and nothing written, once the host is
+   * unpaired: a network made current then would never leave with retention.
    */
   recordNetwork(
     hostId: string,
     observation: NetworkObservation,
     at: Date,
     eventsFor?: (movedFrom: HostNetwork, network: HostNetwork) => DomainEvent[],
-  ): Promise<RecordedNetwork>;
+  ): Promise<Option<RecordedNetwork>>;
   /** A host's timeline, newest first, keyset-paginated. */
   findTimeline(hostId: string, before: TimelineCursor | null, limit: number): Promise<TimelinePage>;
   /** Retention, one batch per call: networks unseen since `cutoff` and current for no host. */
   deleteNetworksUnseenSince(cutoff: Date, batch: number): Promise<number>;
+  /**
+   * Retention, one batch per call: the addresses in timeline entries that their host
+   * was last seen on before `cutoff`. The entries stay, with the place and the
+   * operator; answers how many entries changed.
+   */
+  clearTimelineAddressesUnseenSince(cutoff: Date, batch: number): Promise<number>;
   /** Retention, one batch per call: timeline entries that occurred before `cutoff`. */
   deleteTimelineBefore(cutoff: Date, batch: number): Promise<number>;
 }

@@ -64,19 +64,19 @@ export class LinkWhatsappCommandHandler
   ): Promise<WhatsappAccountEntity> {
     const held = await this.heldBy(scope, hostId, label);
     if (held) return held;
-    const own = await this.accounts.findAllOwn(scope);
-    if (own.length >= WHATSAPP_ACCOUNTS_MAX) {
-      throw new WhatsappAccountLimitReachedError({
-        detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
-      });
-    }
     const account = WhatsappAccountEntity.link({
       organizationId,
       userId: scope.userId,
       hostId,
       label: label ?? '',
     });
-    if (await this.accounts.insert(account)) return account;
+    const outcome = await this.accounts.insert(account, WHATSAPP_ACCOUNTS_MAX);
+    if (outcome === 'inserted') return account;
+    if (outcome === 'limit_reached') {
+      throw new WhatsappAccountLimitReachedError({
+        detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
+      });
+    }
     // Another link of this host landed first: this one is answered as if it came after.
     const first = await this.heldBy(scope, hostId, label);
     if (!first) throw new WhatsappAccountNotFoundError({ extensions: { hostId } });

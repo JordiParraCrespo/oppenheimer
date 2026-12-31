@@ -20,6 +20,7 @@ export function apiTokenRepositoryFake(
     touchLastUsedAt: vi.fn(answers.touchLastUsedAt ?? fake.unexpected('touchLastUsedAt')),
     revokeIssuedBefore: vi.fn(answers.revokeIssuedBefore ?? fake.unexpected('revokeIssuedBefore')),
     revokePinnedTo: vi.fn(answers.revokePinnedTo ?? fake.unexpected('revokePinnedTo')),
+    revokeAllPinnedTo: vi.fn(answers.revokeAllPinnedTo ?? fake.unexpected('revokeAllPinnedTo')),
     revoke: vi.fn(answers.revoke ?? fake.unexpected('revoke')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findPageForUser: vi.fn(answers.findPageForUser ?? fake.unexpected('findPageForUser')),

@@ -49,9 +49,11 @@ import { takesSteer } from '../domain/turns/bot-steer.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
+  chatState,
   insertBot,
   insertOrganization,
   insertUser,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 
@@ -118,13 +120,15 @@ describe('bot ledger (integration)', () => {
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
       new BotMessageMapper(),
+      messageWrites,
+      chatState,
     );
     approvals = new BotApprovalRepository(
       dataSource.getRepository(BotApprovalOrmEntity),
       new BotApprovalMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     questions = new BotQuestionRepository(
@@ -132,20 +136,20 @@ describe('bot ledger (integration)', () => {
       new BotQuestionMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     forms = new BotFormRepository(
       dataSource.getRepository(BotFormOrmEntity),
       new BotFormMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     goals = new BotGoalRepository(
       dataSource.getRepository(BotGoalOrmEntity),
       dataSource,
       new BotGoalMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     usage = new BotUsageRepository(dataSource.getRepository(BotModelCallOrmEntity));
     ledger = new BotLedgerRepository(dataSource.getRepository(BotUsageOrmEntity));

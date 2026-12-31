@@ -10,7 +10,10 @@ import { parseEnv, positiveInt } from './env';
  * Defaulted, all of it, so nothing here can fail a boot.
  */
 const schema = z.object({
-  /** An IP address is personal data: where a laptop has been is kept this long past its last use. */
+  /**
+   * An IP address is personal data: where a laptop has been is kept this long past its last
+   * use, and then taken out of the host's timeline too.
+   */
   hostNetworkDays: positiveInt(90),
   /** The host timeline is kept long enough to answer "what changed this season". */
   hostTimelineDays: positiveInt(180),

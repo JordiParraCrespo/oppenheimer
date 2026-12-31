@@ -128,6 +128,9 @@ export class CapabilitiesModule implements OnApplicationBootstrap {
     // One line, first thing after boot, answering "what can this deployment
     // do" — so a self-hoster learns a provider is off from the log, not from
     // a dead button or an opaque provider-side error.
-    this.logger.log(`Deployment capabilities: ${this.capabilities.describe()}`);
+    this.logger.log({
+      message: 'Deployment capabilities',
+      capabilities: this.capabilities.describe(),
+    });
   }
 }

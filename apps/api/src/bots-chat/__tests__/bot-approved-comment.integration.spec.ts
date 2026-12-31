@@ -30,7 +30,6 @@ import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
-import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
@@ -50,6 +49,7 @@ import {
   insertBot,
   insertOrganization,
   insertUser,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
@@ -124,7 +124,7 @@ describe('an approved GitHub comment (integration)', () => {
       new BotApprovalMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     github = createServer((request, response) => {
