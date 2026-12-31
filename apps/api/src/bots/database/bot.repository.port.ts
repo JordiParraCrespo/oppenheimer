@@ -103,6 +103,8 @@ export interface BotRepositoryPort {
   findOneByIdempotencyKey(scope: AccessScope, key: string): Promise<Option<BotEntity>>;
   /** Every bot name in the workspace, to number a new one. */
   namesIn(scope: AccessScope): Promise<string[]>;
+  /** Every bot of the workspace by id, with its name and nothing else of it. */
+  namesById(scope: AccessScope): Promise<ReadonlyMap<string, string>>;
   /**
    * The bot, last in its group, with its first documents and their first
    * revisions; `taken`, writing nothing, when its idempotency key already made one.
@@ -130,3 +132,6 @@ export interface BotRepositoryPort {
    */
   delete(bot: BotEntity): Promise<'deleted' | { boundTo: BotDeleteBinding }>;
 }
+
+/** What another module may read of the bots to name them: names, never a bot. */
+export type BotNameReader = Pick<BotRepositoryPort, 'namesById'>;

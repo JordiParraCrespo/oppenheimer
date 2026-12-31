@@ -5,8 +5,8 @@ import { ROLES } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import { missingSystemRole } from '../../../roles/application/missing-system-role.factory';
-import type { RoleRepositoryPort } from '../../../roles/database/role.repository.port';
-import { ROLE_REPOSITORY } from '../../../roles/roles.di-tokens';
+import type { RoleByNameReader } from '../../../roles/database/role.repository.port';
+import { ROLE_BY_NAME_READER } from '../../../roles/roles.di-tokens';
 import type { PersonalWorkspaceRepositoryPort } from '../../database/personal-workspace.repository.port';
 import { PersonalWorkspaceEntity } from '../../domain/personal-workspace.entity';
 import { PERSONAL_WORKSPACE_REPOSITORY } from '../../organizations.di-tokens';
@@ -30,8 +30,8 @@ export class ProvisionPersonalWorkspaceCommandHandler
   constructor(
     @Inject(PERSONAL_WORKSPACE_REPOSITORY)
     private readonly workspaces: PersonalWorkspaceRepositoryPort,
-    @Inject(ROLE_REPOSITORY)
-    private readonly roles: RoleRepositoryPort,
+    @Inject(ROLE_BY_NAME_READER)
+    private readonly roles: RoleByNameReader,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
   ) {}

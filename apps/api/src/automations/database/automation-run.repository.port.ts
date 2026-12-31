@@ -194,3 +194,9 @@ export interface AutomationRunRepositoryPort {
 
   deleteBefore(cutoff: Date, batch: number): Promise<number>;
 }
+
+/** What Analytics reads of the runs: counts, never a run. */
+export type AutomationRunCountReader = Pick<AutomationRunRepositoryPort, 'countsByDay'>;
+
+/** What the workspace feed reads of the runs: the one a session was started for. */
+export type SessionRunReader = Pick<AutomationRunRepositoryPort, 'findOneBySessionForSystem'>;

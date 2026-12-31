@@ -1,4 +1,6 @@
 export const BOT_REPOSITORY = Symbol('BOT_REPOSITORY');
+/** The workspace's bots by name, for a page that shows them (`BotNameReader`). */
+export const BOT_NAME_READER = Symbol('BOT_NAME_READER');
 export const BOT_GROUP_REPOSITORY = Symbol('BOT_GROUP_REPOSITORY');
 export const BOT_DOCUMENT_REPOSITORY = Symbol('BOT_DOCUMENT_REPOSITORY');
 export const BOT_MEMORY_FACT_REPOSITORY = Symbol('BOT_MEMORY_FACT_REPOSITORY');

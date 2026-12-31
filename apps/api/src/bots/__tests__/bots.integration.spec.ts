@@ -972,6 +972,8 @@ describe('bots (integration)', () => {
     const theirs = await create('Theirs', { organization: other });
     expect((await bots.findOneById(scope(), theirs.id)).isNone()).toBe(true);
     expect(await bots.findAll(scope())).toEqual([]);
+    expect([...(await bots.namesById(scope()))]).toEqual([]);
+    expect([...(await bots.namesById(scopeOf(other)))]).toEqual([[theirs.id, 'Theirs']]);
     expect(await documents.findAll(scope(), theirs.id)).toEqual([]);
     expect((await documents.findRevisions(scope(), theirs.id, 'soul', 50)).items).toEqual([]);
     expect(await memory.findAll(scope(), theirs.id)).toEqual([]);
