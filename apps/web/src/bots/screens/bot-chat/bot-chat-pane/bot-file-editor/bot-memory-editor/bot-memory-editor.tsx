@@ -48,7 +48,7 @@ export function BotMemoryEditor({
         file="memory"
         pane={pane}
         state={care.doing ?? saved}
-        canSave={memory.dirty && !memory.tooLong && memory.settling === null}
+        canSave={memory.canSave}
         saving={memory.saving}
         onSave={() => memory.save(null)}
       >

@@ -64,6 +64,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const draft = drawn(kept);
   const rows = memoryRows(facts, draft, [...settled, ...draft.placed]);
   const dirty = isUnsaved(draft, facts);
+  const tooLong = isTooLong(rows);
   const outdated = refusal === null ? [] : outdatedLines(draft, facts);
   const refused = refusal === facts ? dirty : outdated.length > 0;
   // It ends with the last line in question, taken back or answered.
@@ -147,7 +148,8 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     undo: steps.undo,
     redo: steps.redo,
     dirty,
-    tooLong: isTooLong(rows),
+    tooLong,
+    canSave: dirty && !tooLong && settling === null,
     saving,
     /** `typing` is the line the caret is in: a space at its end is on the way to a word. */
     save: (typing: string | null) => {
