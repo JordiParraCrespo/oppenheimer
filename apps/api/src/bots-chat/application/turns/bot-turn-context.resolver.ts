@@ -148,8 +148,11 @@ export class BotTurnContextResolver {
     if (!(await this.channels.answerable(turn))) return null;
     if (await this.hold.held(turn, now)) return null;
     const { prompt, images, command, message } = await this.opening.resolve(turn);
+    const credentialRead = this.access.credential(turn.organizationId, turn.provider, now);
+    // Awaited after the bot: with neither there, the turn fails for the bot that is gone.
+    credentialRead.catch(() => undefined);
     const bot = await this.access.bot(turn.organizationId, turn.botId);
-    const credential = await this.access.credential(turn.organizationId, turn.provider, now);
+    const credential = await credentialRead;
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
     // In its home the bot has Claude Code's own tools and ours, through the
