@@ -287,7 +287,7 @@ describe('GmailGateway', () => {
   // What breaks it: a mail Gmail may have taken read as one that never went, and sent again.
   it.each([
     ['no answer came', () => Promise.reject(new TypeError('terminated')), true],
-    ['Gmail failed on it', () => Promise.resolve(json(503, {})), true],
+    ['Gmail failed on it', () => Promise.resolve(json(500, {})), true],
     ['Gmail refused it', () => Promise.resolve(json(400, {})), false],
   ])('says whether a send may have gone when %s', async (_, answer, mayHaveGone) => {
     const sends = [
