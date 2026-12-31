@@ -1,4 +1,3 @@
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import {
@@ -15,8 +14,8 @@ import {
  * Who answers which chats of a number, as Settings and a bot's page set it:
  * the list (merged and paged in the database, `whatsapp-chat-routes.integration.spec.ts`)
  * never routes the owner's own chat or the number's; a change allows, rebinds
- * or stops answering exactly the chats it names, and never past the number's
- * limit.
+ * or stops answering exactly the chats it names. The number's limit is counted
+ * by the write (`whatsapp.integration.spec.ts`).
  */
 const OWNER = '34600999888@s.whatsapp.net';
 const NUMBER = '34611000000@s.whatsapp.net';
@@ -142,54 +141,47 @@ describe('whatsappRouteChanges', () => {
   // Breaks if a bulk "Answer with Juno" leaves a chat on its old bot, allows
   // nothing new, or rewrites a chat already as asked.
   it('allows the chats not allowed yet, rebinds the others, and leaves alone what is already so', () => {
-    const changes = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'bot', 'juno', 1);
+    const changes = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'bot', 'juno');
     if ('kind' in changes) throw new Error(changes.kind);
     expect(changes.insert.map((g) => [g.chatId, g.chatKind, g.chatName, g.botId])).toEqual([
       [MARTA, 'direct', 'Marta', 'juno'],
     ]);
     expect(changes.save.map((g) => [g.chatId, g.botId])).toEqual([[FAMILY, 'juno']]);
 
-    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', 'shop', 1);
+    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', 'shop');
     expect(same).toEqual({ insert: [], save: [], delete: [] });
   });
 
   // Breaks if "Not answered" leaves the chat allowed, or "Default bot" keeps
   // the old bot.
   it('stops answering a chat by removing its grant, and hands one to the default by clearing its bot', () => {
-    const none = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'none', null, 1);
+    const none = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'none', null);
     if ('kind' in none) throw new Error(none.kind);
     expect(none.delete.map((g) => g.chatId)).toEqual([FAMILY]);
     expect(none.insert).toEqual([]);
 
-    const fallback = whatsappRouteChanges(account, rows(), [FAMILY], 'default', null, 1);
+    const fallback = whatsappRouteChanges(account, rows(), [FAMILY], 'default', null);
     if ('kind' in fallback) throw new Error(fallback.kind);
     expect(fallback.save.map((g) => g.botId)).toEqual([null]);
   });
 
   // Breaks if a forged id allows a chat the number never saw, the owner's
-  // own chat becomes someone else's, or the limit is crossed in one go.
-  it('refuses a chat it does not list, the owner’s own, and going past the number’s limit', () => {
+  // own chat becomes someone else's.
+  it('refuses a chat it does not list, nor the owner’s own', () => {
     expect(
-      whatsappRouteChanges(account, rows(), ['34699000000@s.whatsapp.net'], 'default', null, 1),
+      whatsappRouteChanges(account, rows(), ['34699000000@s.whatsapp.net'], 'default', null),
     ).toEqual({
       kind: 'unknown',
       chatId: '34699000000@s.whatsapp.net',
     });
-    expect(whatsappRouteChanges(account, rows(), [OWNER], 'default', null, 1)).toEqual({
+    expect(whatsappRouteChanges(account, rows(), [OWNER], 'default', null)).toEqual({
       kind: 'not_routable',
       chatId: OWNER,
     });
     const owners = [{ ...row(OWNER, 'direct', 'Me'), isOwner: true }];
-    expect(whatsappRouteChanges(account, owners, [OWNER], 'default', null, 1)).toEqual({
+    expect(whatsappRouteChanges(account, owners, [OWNER], 'default', null)).toEqual({
       kind: 'not_routable',
       chatId: OWNER,
     });
-    const full = WHATSAPP_CHAT_GRANTS_MAX;
-    expect(whatsappRouteChanges(account, rows(), [MARTA], 'default', null, full)).toEqual({
-      kind: 'limit',
-    });
-    // One under the limit leaves room for one more.
-    const swap = whatsappRouteChanges(account, rows(), [MARTA], 'default', null, full - 1);
-    expect('kind' in swap).toBe(false);
   });
 });

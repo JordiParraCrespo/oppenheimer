@@ -20,6 +20,7 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf, soleBotsOf } from '../../bots/__tests__/bot-page.spec-support';
@@ -103,10 +104,11 @@ function fakeAccounts(rows: WhatsappAccountEntity[] = []) {
       const row = rows.find((item) => item.id === id && item.organizationId === organizationId);
       return row ? Some(row) : None;
     },
-    insert: vi.fn(async (account) => {
-      if (rows.some((row) => row.hostId === account.hostId)) return false;
+    insert: vi.fn(async (account, limit) => {
+      if (rows.some((row) => row.hostId === account.hostId)) return 'taken';
+      if (rows.length >= limit) return 'limit_reached';
       rows.push(account);
-      return true;
+      return 'inserted';
     }),
     save: vi.fn(async () => {}),
     saveRepair: vi.fn(async () => {}),
@@ -316,6 +318,29 @@ describe('LinkWhatsappCommandHandler', () => {
     const [, late] = await linkBoth(shared, [USER, 'someone-else']);
     expect(shared.repository.insert).toHaveBeenCalledTimes(2);
     expect(late).toMatchObject({ status: 'rejected', reason: { code: 'WHATSAPP_006' } });
+  });
+
+  it('refuses one more number than a person may link, pairing nothing', async () => {
+    const full = fakeAccounts(
+      Array.from({ length: WHATSAPP_ACCOUNTS_MAX }, (_, n) =>
+        WhatsappAccountEntity.link({
+          organizationId: ORG,
+          userId: USER,
+          hostId: `host-${n}`,
+          label: 'Spare',
+        }),
+      ),
+    );
+    const device = fakeDevice();
+    expect(
+      await codeOf(
+        new LinkWhatsappCommandHandler(hosts, device, full.repository).execute(
+          new LinkWhatsappCommand({ scope: scopeOf(), hostId: HOST }),
+        ),
+      ),
+    ).toBe('WHATSAPP_003');
+    expect(device.link).not.toHaveBeenCalled();
+    expect(full.rows).toHaveLength(WHATSAPP_ACCOUNTS_MAX);
   });
 
   it('refuses a host holding someone else’s number, an offline host and an older runner', async () => {

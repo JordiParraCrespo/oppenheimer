@@ -4,6 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WHATSAPP_OWNER_CODE_ATTEMPTS } from '../domain/whatsapp-owner-code.policy';
 import { WhatsappResource } from '../whatsapp.resource';
@@ -54,12 +55,26 @@ export class WhatsappAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(account: WhatsappAccountEntity): Promise<boolean> {
+  async insert(account: WhatsappAccountEntity, limit: number): Promise<CappedInsertOutcome> {
+    const { organizationId, userId, hostId } = account;
     try {
-      await this.repository.insert(this.mapper.toPersistence(account));
-      return true;
+      return await this.outbox.transaction(async (manager) => {
+        // One new number per person at a time: a second waits here, then counts the first.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          `whatsapp_account:${organizationId}:${userId}`,
+        ]);
+        const repository = manager.getRepository(WhatsappAccountOrmEntity);
+        // Before the count: a host the person has just filled is no refusal for being full.
+        // allow(unscoped-read): a host holds one number, whoever's; the answer says that it is taken, not by whom.
+        if (await repository.existsBy({ hostId })) return 'taken';
+        const held = await repository.countBy({ organizationId, userId });
+        if (held >= limit) return 'limit_reached';
+        await repository.insert(this.mapper.toPersistence(account));
+        return 'inserted';
+      });
     } catch (error) {
-      if (uniqueViolationOf(error) === 'UQ_whatsapp_account_host') return false;
+      // Someone else's, who holds another lock, landed on the host first.
+      if (uniqueViolationOf(error) === 'UQ_whatsapp_account_host') return 'taken';
       throw error;
     }
   }
