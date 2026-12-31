@@ -312,21 +312,25 @@ type ApprovalChoice = Choice & {
   render?: useRender.ComponentProps<'button'>['render'];
 };
 
-function DecisionChoices({
-  choices,
-  onChoose,
-  picked,
-  disabled = false,
-}: {
+type DecisionChoicesProps = {
   choices: readonly ApprovalChoice[];
   onChoose: (index: number) => void;
   /** The row the person chose; none at -1. */
   picked?: number;
   /** No row takes a press; a link still goes where it goes. */
   disabled?: boolean;
-}) {
+};
+
+/** The rows of an `ApprovalPanel`, or of a `DecisionChoices`, whose `slot` they carry. */
+function ApprovalRows({
+  choices,
+  onChoose,
+  picked,
+  disabled = false,
+  slot,
+}: DecisionChoicesProps & { slot?: string }) {
   return (
-    <Choices slot="decision-choices">
+    <Choices slot={slot}>
       {choices.map(({ shortcut, render, ...choice }, i) => (
         <ChoiceRow
           // biome-ignore lint/suspicious/noArrayIndexKey: the choices are numbered by place.
@@ -340,6 +344,10 @@ function DecisionChoices({
       ))}
     </Choices>
   );
+}
+
+function DecisionChoices(props: DecisionChoicesProps) {
+  return <ApprovalRows {...props} slot="decision-choices" />;
 }
 
 function ApprovalPanel({
@@ -414,7 +422,7 @@ function ApprovalPanel({
         </p>
       ) : null}
       {detail}
-      <DecisionChoices choices={choices} onChoose={onChoose} picked={picked} disabled={disabled} />
+      <ApprovalRows choices={choices} onChoose={onChoose} picked={picked} disabled={disabled} />
     </DecisionCard>
   );
 }
