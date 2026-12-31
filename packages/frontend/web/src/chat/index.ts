@@ -1,4 +1,5 @@
 export { ChatCode } from './components/chat-code';
+export { ChatExploredTitle } from './components/chat-explored-title';
 export { ChatImageGallery } from './components/chat-image-gallery';
 export { ChatMailMessage } from './components/chat-mail-message';
 export { ChatMailSendNote } from './components/chat-mail-send-note';
@@ -6,6 +7,7 @@ export { ChatMessagePreview } from './components/chat-message-preview';
 export { ChatMessagesNavigator } from './components/chat-messages-navigator';
 export { type ChatPickerQuestion, ChatQuestionPicker } from './components/chat-question-picker';
 export { ChatQueuedRow } from './components/chat-queued-row';
+export { ChatSearchOutput } from './components/chat-search-output';
 export { ChatToolOutput } from './components/chat-tool-output';
 export { ChatUsage } from './components/chat-usage';
 export { ComposerEmojiBox } from './components/composer-emoji-box';
@@ -23,3 +25,4 @@ export { leadThenFollow, type SlashCommand } from './lib/command-menu';
 export { formatTokens } from './lib/format-tokens';
 export type { QuestionCardId } from './lib/question-draft';
 export { readAnswer, splitQuestion } from './lib/question-text';
+export { searchCountKey, webSearchWords } from './lib/web-search-words';

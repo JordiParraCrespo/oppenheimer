@@ -15,10 +15,9 @@ import { Skeleton } from './skeleton';
  * - `ChatHeader`: 48px: what leads (the sidebar toggle), the title at 14px medium and its `meta` (a branch as a mono
  *   pill, a role in muted ink), the run state, the view `tabs` (Chat ·
  *   View · Stats), then the actions (open in, terminal, diff, panels).
- * - `ChatFloatingHead` · `ChatFace`: a bot's chat has no bar: its 76px face
- *   (68px on a phone) stands centred over the messages, which scroll under
- *   it, its name and state on a pill across its foot, a round button in each
- *   corner.
+ * - `ChatFloatingHead` · `ChatFace`: a bot's chat has no bar: its 56px face
+ *   stands centred over the messages, which scroll under it, its name and
+ *   state on a pill across its foot, a round button in each corner.
  * - `ChatHeaderTag`: the 22px mono pill beside the title (a branch).
  * - `ChatTabStrip` · `ChatTab`: open things as tabs on the 28px rung, each with its
  *   mark and the dot of what it needs from the reader; the shown one lit on
@@ -106,7 +105,7 @@ function ChatFloatingHead({
 }
 
 /**
- * Who the chat is with, centred over it: the face (`avatar`, a 76px
+ * Who the chat is with, centred over it: the face (`avatar`, a 56px
  * `BotAvatar`), and across its foot a pill with the name and `status`, a dot
  * whose words are for a screen reader. Pressed, it opens what there is to know
  * and to change about the bot, so it is one button with `aria-expanded`.
@@ -147,7 +146,7 @@ function ChatFaceSkeleton() {
   return (
     <span aria-hidden data-slot="chat-face-skeleton" className="flex flex-col items-center">
       {/* A block stands in here: the face is one square picture. */}
-      <Skeleton shape="face" className="size-19 max-md:size-17" />
+      <Skeleton shape="face" className="size-14" />
       <span className="relative -mt-2.75 flex h-6.75 items-center rounded-pill bg-popover px-2.75 shadow-float">
         <Skeleton shape="sm" className="h-3 w-14" />
       </span>

@@ -8,8 +8,17 @@ import type {
   HostBrowserOutcome,
   HostBrowserPage,
 } from '../../../../../sessions/modules/host-access/application/host-browser.port';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  type HostOutcome,
+  hostFailure,
+  refusalIn,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_browser` call as its words are drawn from: the action and what it carries. */
 export interface BrowserCall {
@@ -187,6 +196,8 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
   },
 };
 
+export const browserRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, outcome);
+
 /** The page as the model reads it: where it is, what can be acted on, what it says. */
 function pageText(page: HostBrowserPage): string {
   const lines = [`Page: ${page.title || '(no title)'}`, `Address: ${page.url}`];
@@ -268,6 +279,14 @@ export function describeBrowser(
         .join(' ');
     }
   }
+}
+
+/** Why a submit is not known to have gone through, for the person's chat; null only when the page confirmed it. */
+export function submitFailure(outcome: HostBrowserOutcome, host: string): BotStepOutcome | null {
+  if (outcome.kind !== 'page') return hostFailure(outcome, host, browserRefusal(outcome));
+  return outcome.page.submitted === 'confirmed'
+    ? null
+    : failedBecause('Pressed, but the page did not confirm it; it may have gone through');
 }
 
 /**

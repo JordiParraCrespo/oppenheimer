@@ -11,6 +11,11 @@ import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-r
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
 import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  ASKED,
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
@@ -127,6 +132,7 @@ describe('defineBotTool, an asking tool', () => {
     expect(result.isError).toBeUndefined();
     expect(result.content).toContain('"Start deploy"');
     expect(result.content).toContain('End your turn now');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual(ASKED);
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -143,6 +149,11 @@ describe('defineBotTool, an asking tool', () => {
     const result = await call({ task: 'deploy' });
     expect(result.content).toContain('"Stop the old thing"');
     expect(result.content).toContain('only one can wait at a time');
+    // Drawn as asked, the person would look for a card that is not there.
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'Another card is still waiting for an answer',
+    });
     expect(run).not.toHaveBeenCalled();
   });
 

@@ -11,7 +11,13 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
 import { runSteps } from './run.mjs';
-import { auditEvalNeeded, classify, isTool, rootManifestChange } from './selection.mjs';
+import {
+  auditEvalNeeded,
+  classify,
+  isTool,
+  rootManifestChange,
+  toolTestsNeeded,
+} from './selection.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -21,6 +27,7 @@ const affected = (...packages) => ({
   scope: 'affected',
   packages,
   filters: packages.map((name) => `--filter=${name}`),
+  toolTests: false,
   auditEval: false,
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
@@ -28,7 +35,8 @@ const WHOLE = everything('@oppenheimer/api', '@oppenheimer/web');
 /** The plan of a branch that changes one file outside every package, by its path alone. */
 const planFor = (file, { manifest, ...options } = {}) => {
   const { global, lintOnly, owners } = classify([file], { manifest });
-  return plan({ ...(global.length > 0 ? WHOLE : affected(...owners)), lintOnly }, options);
+  const scope = global.length > 0 ? WHOLE : affected(...owners);
+  return plan({ ...scope, lintOnly, toolTests: toolTestsNeeded([file], global) }, options);
 };
 const names = (steps) => steps.map((s) => s.id);
 const step = (steps, id) => steps.find((s) => s.id === id);
@@ -449,6 +457,21 @@ test('every test that waits runs when a tool changes, or what a test of a tool i
         file,
       );
     }
+});
+
+// Regression: a branch that changed a workflow waited up to 17 minutes for the tests of tools, which read none.
+test('a full run leaves out the tests of the tools where nothing they read changed, and runs every other', () => {
+  for (const file of ['.github/workflows/deploy-dev.yml', 'scripts/ci/plan.mjs']) {
+    const run = new Set(names(planFor(file)));
+    assert.deepEqual(
+      names(plan(WHOLE)).filter((id) => !run.has(id)),
+      ['lint/Tests of the practices', 'lint/Tests prove', 'lint/Agent hooks'],
+      file,
+    );
+  }
+  for (const file of ['pnpm-lock.yaml', 'scripts/lib/check.mjs', 'biome.json', 'package.json']) {
+    assert.deepEqual(names(planFor(file)), names(plan(WHOLE)), file);
+  }
 });
 
 test("a change of an eval, or of a script that starts one, runs the tests of every eval and of this pipeline, while a tool's wait", () => {

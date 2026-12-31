@@ -35,6 +35,7 @@ test('draws a step a rate limit stopped as a wait with its time, not as failed',
       output: 'Archived: 10 changed.',
       isError: false,
       rateLimit: null,
+      outcome: null,
     },
     {
       ...step,
@@ -56,7 +57,7 @@ test('draws a step a rate limit stopped as a wait with its time, not as failed',
   await group.click();
   const limited = page.getByRole('listitem').filter({ hasText: /Gmail limit · until/ });
   await expect(limited).toBeVisible();
-  await expect(limited).toHaveAttribute('data-tone', 'default');
+  await expect(limited).not.toHaveAttribute('data-failed');
   await expect(page.getByRole('listitem').filter({ hasText: 'failed' })).toHaveCount(0);
 });
 

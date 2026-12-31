@@ -22,6 +22,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
   type UseQueryResult,
+  useIsMutating,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -256,6 +257,19 @@ export function useSuspenseBotAndHosts(id: string) {
   return { bot: bot.data, hosts: hosts.data, error: bot.error ?? hosts.error };
 }
 
+/**
+ * Both documents. With the connection down the read fails rather than waits:
+ * a Reload that only waited would count as done, and what was typed be given up
+ * for a file nobody has read. A read that never waits is not sent again on its
+ * own as the connection returns, so that is asked for.
+ */
+const documentsQuery = (app: ReturnType<typeof useConsumerApp>, id: string) => ({
+  queryKey: botsKeys.documentList(id),
+  queryFn: () => app.bots.findDocuments(id),
+  networkMode: 'always' as const,
+  refetchOnReconnect: true,
+});
+
 /** Both documents, soul first, for a reader that draws nothing while they load. */
 export function useBotDocuments<TData = BotDocumentEntity[]>(
   id: string,
@@ -263,8 +277,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 ) {
   const app = useConsumerApp();
   return useQuery<BotDocumentEntity[], Error, TData>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
     ...options,
   });
 }
@@ -273,8 +286,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 export function useSuspenseBotDocuments(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotDocumentEntity[], Error>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
   });
 }
 
@@ -318,7 +330,7 @@ export function useSuspenseBotDocumentsAndMemory(id: string) {
   const app = useConsumerApp();
   const [documents, memory] = useSuspenseQueries({
     queries: [
-      { queryKey: botsKeys.documentList(id), queryFn: () => app.bots.findDocuments(id) },
+      documentsQuery(app, id),
       { queryKey: botsKeys.memoryList(id), queryFn: () => app.bots.findMemory(id) },
     ],
   });
@@ -477,11 +489,18 @@ function settleGroups(
   );
 }
 
-/** A document the server answered with, written into the pair, and its history read again. */
+/**
+ * A document the server answered with, written into the pair, and its history
+ * read again. A read of the pair under way may have left before the save, so
+ * it is dropped, and the pair is read again for what it brought of the other.
+ */
 async function settleDocument(queryClient: QueryClient, id: string, saved: BotDocumentEntity) {
-  queryClient.setQueryData<BotDocumentEntity[]>(botsKeys.documentList(id), (rows) =>
+  const list = { queryKey: botsKeys.documentList(id), exact: true };
+  await queryClient.cancelQueries(list);
+  queryClient.setQueryData<BotDocumentEntity[]>(list.queryKey, (rows) =>
     rows?.map((row) => (row.name === saved.name ? saved : row)),
   );
+  void queryClient.invalidateQueries(list);
   await queryClient.invalidateQueries({ queryKey: botsKeys.revisions(id, saved.name) });
 }
 
@@ -669,12 +688,26 @@ export interface SaveBotDocumentVariables {
 /**
  * Save revision. A save over a revision somebody else saved since is refused
  * (`documentConflictRevision` reads the revision it is at), and the documents
- * are left as they are until the editor asks for them again.
+ * are left as they are until the editor asks for them again. With the
+ * connection down it fails at once and says so: waiting for it, a save would
+ * read as on its way, and again after a reload, with nothing sending it.
  */
 export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, input }) => app.bots.saveDocument(id, name, input),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
+
+/**
+ * {@link useSaveBotDocument} for one file, and whether a save sent through
+ * here is on its way: one begun by an editor that has closed since counts too.
+ */
+export function useBotDocumentSave(id: string, name: BotDocumentName) {
+  const mutationKey = botsKeys.documentSave(id, name);
+  const save = useSaveBotDocument({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  return { save, saving };
+}
 
 export interface RevertBotDocumentVariables {
   id: string;
@@ -682,15 +715,22 @@ export interface RevertBotDocumentVariables {
   revision: number;
 }
 
+/** Fails at once with the connection down, or it would land later over what was typed since. */
 export const useRevertBotDocument = mutation<BotDocumentEntity, RevertBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, revision }) => app.bots.revert(id, name, revision),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
 
-/** The editor's Reload after a conflict: the pair as it is now, and its histories. */
+/**
+ * The editor's Reload after a conflict: the pair as it is now, and its
+ * histories. With `throwOnError` it says when they could not be read, for a
+ * caller that gives something up for them.
+ */
 export function useReloadBotDocuments() {
   const queryClient = useQueryClient();
-  return (id: string) => queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) });
+  return (id: string, { throwOnError = false } = {}) =>
+    queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) }, { throwOnError });
 }
 
 export interface AddBotFactVariables {

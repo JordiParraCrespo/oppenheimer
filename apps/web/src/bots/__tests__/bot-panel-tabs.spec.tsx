@@ -1,5 +1,6 @@
 import {
   BotConversationEntity,
+  BotDocumentEntity,
   BotMemoryFactEntity,
   BotSkillEntity,
   HostEntity,
@@ -7,10 +8,11 @@ import {
 import { botEntity, botPermissionsEntity } from '@oppenheimer/frontend-consumer/testing';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
+import { fileDraftId, fileDrafts } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
 
 /**
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
@@ -56,6 +58,8 @@ let working: string[];
 let waitingOnYou: string[];
 let online: boolean;
 let findMemory: () => Promise<BotMemoryFactEntity[]>;
+let findSkills: () => Promise<BotSkillEntity[]>;
+let findDocuments: () => Promise<BotDocumentEntity[]>;
 let queryClient: QueryClient;
 
 const bots = {
@@ -76,7 +80,8 @@ const bots = {
       },
     ]),
   findMemory: () => findMemory(),
-  findSkills: async () => [skill('triage', null), skill('retired', NOW)],
+  findDocuments: () => findDocuments(),
+  findSkills: () => findSkills(),
 };
 const hosts = {
   findAll: async () => [new HostEntity('h1', 'mac', online, null, null, null, null, null, NOW)],
@@ -89,6 +94,7 @@ const app = kernelResolving((token) => {
 });
 
 const onClose = vi.fn();
+const onOpenFile = vi.fn();
 const open = ({ coversChat = false } = {}) =>
   render(
     <QueryClientProvider client={queryClient}>
@@ -99,6 +105,7 @@ const open = ({ coversChat = false } = {}) =>
           onDuplicate={() => undefined}
           onOpenFeed={() => undefined}
           onOpenSession={() => undefined}
+          onOpenFile={onOpenFile}
           onClose={onClose}
         />
       </OppenheimerProvider>
@@ -112,6 +119,13 @@ beforeEach(() => {
   working = [];
   waitingOnYou = [];
   online = true;
+  fileDrafts.write(fileDraftId('bot-1', 'soul'), '');
+  fileDrafts.write(fileDraftId('bot-1', 'instructions'), '');
+  findSkills = async () => [skill('triage', null), skill('retired', NOW)];
+  findDocuments = async () => [
+    new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', NOW),
+    new BotDocumentEntity('instructions', '', 1, 'bot', NOW),
+  ];
   findMemory = async () => [
     new BotMemoryFactEntity(
       'f1',
@@ -131,6 +145,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
   onClose.mockClear();
+  onOpenFile.mockClear();
 });
 
 describe('BotActivityPanel', () => {
@@ -158,9 +173,9 @@ describe('BotActivityPanel', () => {
     const body = document.querySelector('[data-slot="activity-panel-body"]');
     expect(body).not.toBeNull();
     expect(body?.contains(screen.getByRole('heading', { name: 'Juno' }))).toBe(false);
-    expect(
-      body?.contains(screen.getByRole('button', { name: 'bots.chat.panel.tabs.memory' })),
-    ).toBe(false);
+    expect(body?.contains(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }))).toBe(
+      false,
+    );
   });
 
   it('opens the settings and asks before a delete, from its menu', async () => {
@@ -225,30 +240,92 @@ describe('BotActivityPanel', () => {
     );
   });
 
-  it.each([
-    ['permissions', 'bots.settings.permissions.groups.mail'],
-    ['memory', 'Prefers squash merges'],
-    ['skills', '/triage'],
-  ])('draws %s and the way to change it', async (tab, row) => {
+  it('draws the permissions and the way to change them', async () => {
     open();
-    openTab(tab);
-    expect(await screen.findByText(row)).toBeTruthy();
-    expect(linksTo(`/bots/bot-1/settings/${tab}`)).toBe(true);
+    openTab('permissions');
+    expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/permissions')).toBe(true);
+  });
+
+  it('lists the files: a press opens one beside the chat, the memory its own page', async () => {
+    open();
+    openTab('files');
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('soul');
+    fireEvent.click(screen.getByRole('button', { name: /INSTRUCTIONS\.md/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('instructions');
+    expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(linksTo('/bots/bot-1/settings/skills')).toBe(true);
+    expect(await screen.findByText('/triage')).toBeTruthy();
     expect(screen.queryByText('/retired')).toBeNull();
   });
 
-  it('says a tab could not be read, never that it is empty', async () => {
+  // What breaks this: a draft kept on the device that nobody is reminded of.
+  it.each([
+    ['soul', 'bots.chat.file.instructionsNote'],
+    ['instructions', 'bots.settings.profile.keepsakes.soulCaption'],
+  ] as const)('says that the %s has changes nobody saved, and only it', async (file, other) => {
+    act(() => fileDrafts.write(fileDraftId('bot-1', file), '7\nHalf a line'));
+    open();
+    openTab('files');
+    expect(await screen.findAllByText('bots.settings.instructions.unsaved')).toHaveLength(1);
+    expect(screen.getByText(other)).toBeTruthy();
+  });
+
+  it('keeps the way to the memory while the files, or the facts, are read', async () => {
+    findDocuments = () => new Promise(() => {});
+    open();
+    openTab('files');
+    expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
+    cleanup();
+    queryClient.clear();
+    findMemory = () => new Promise(() => {});
+    open();
+    openTab('files');
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+  });
+
+  it('says that the facts could not be read again, beside the ones it has', async () => {
+    open();
+    openTab('files');
+    await screen.findByText('bots.settings.profile.keepsakes.memoryCaption');
     findMemory = async () => {
       throw Object.assign(new Error('down'), { status: 500 });
     };
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
+    expect(screen.getByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
+  });
+
+  // One read that fails must not take the files that were read with it.
+  it('opens the files though the memory and the skills could not be read', async () => {
+    findMemory = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    findSkills = findMemory as never;
     open();
-    openTab('memory');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'bots.settings.memory.loadFailed',
-    );
-    expect(screen.queryByText('bots.chat.panel.noFacts')).toBeNull();
-    openTab('skills');
-    expect(await screen.findByText('/triage')).toBeTruthy();
+    openTab('files');
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('soul');
+    expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(await screen.findByText('bots.settings.skills.loadFailed')).toBeTruthy();
+    findMemory = async () => [];
+    fireEvent.click(screen.getAllByRole('button', { name: 'common.retry' })[0] as HTMLElement);
+    expect(await screen.findByText('bots.settings.profile.keepsakes.blank')).toBeTruthy();
+  });
+
+  it('says the files could not be read, never that there are none', async () => {
+    findDocuments = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    open();
+    openTab('files');
+    expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.file.loadFailed');
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    openTab('permissions');
+    expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

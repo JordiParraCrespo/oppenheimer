@@ -29,7 +29,6 @@ export {
 } from './chat/chat-latest';
 export {
   commandPurposeOf,
-  firstLine,
   modelName,
   pathParts,
   planParts,
@@ -94,6 +93,8 @@ export type {
 export {
   type SubagentRowState,
   subagentActivityOf,
+  subagentAnswerOf,
+  subagentFailed,
   subagentOutcomeOf,
   subagentSpanOf,
   subagentStateOf,

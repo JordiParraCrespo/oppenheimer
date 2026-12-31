@@ -12,7 +12,6 @@ import {
   authorTag,
   describeActivity,
   describeConversation,
-  firstLine,
   type PullRequestActivityView,
   type PullRequestCommentView,
 } from '../application/github/bot-pull-request-conversation.policy';
@@ -182,12 +181,5 @@ describe('a pull request’s conversation', () => {
         `Line comments: could not be read. ${FAILED}`,
       ],
     );
-  });
-});
-
-describe('the words a commit is named by', () => {
-  it('takes a text’s first line', () => {
-    expect(firstLine('Fix login\n\nLong story')).toBe('Fix login');
-    expect(firstLine('')).toBe('');
   });
 });

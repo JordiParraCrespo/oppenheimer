@@ -85,6 +85,7 @@ export class BotMessageResponseMapper
       mailDraft: step.mailDraft,
       visual: step.visual,
       rateLimit: rateLimitRecordOf(step.rateLimit),
+      outcome: step.outcome,
     }));
     dto.event = entity.event ? toEventResponse(entity.event) : null;
     dto.reaction = entity.reaction;

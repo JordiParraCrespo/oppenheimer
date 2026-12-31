@@ -30,9 +30,11 @@ import { approvedCommandIdOf } from './approved-command-id.policy';
 import {
   type BrowserCall,
   browserCallProblem,
+  browserRefusal,
   browserSummary,
   describeBrowser,
   describeSubmit,
+  submitFailure,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
 import { toHostBrowserRequest } from './bot-browser-request.factory';
@@ -170,7 +172,12 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const host = await this.hosts.name(context, hostId);
         const content = describeBrowser(outcome, host, image !== undefined, input.action);
         return {
-          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...hostAnswer(
+            content,
+            outcome,
+            { id: hostId, name: host },
+            { refusal: browserRefusal(outcome) },
+          ),
           ...(image ? { modelImages: [{ mimeType: 'image/jpeg', data: image }] } : {}),
         };
       },
@@ -223,10 +230,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
         const host = await this.hosts.name(context, hostId);
-        return hostAnswer(describeSubmit(outcome, host, call), outcome, {
-          id: hostId,
-          name: host,
-        });
+        return {
+          ...hostAnswer(describeSubmit(outcome, host, call), outcome, { id: hostId, name: host }),
+          outcome: submitFailure(outcome, host),
+        };
       },
     });
   }

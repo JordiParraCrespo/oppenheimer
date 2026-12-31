@@ -7,6 +7,10 @@ import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
@@ -72,6 +76,7 @@ describe('use_computer', () => {
     expect(result.images).toEqual([{ mimeType: 'image/jpeg', data: 'c2NyZWVu' }]);
     expect(result.content).toContain('1280 by 800');
     expect(result.content).not.toContain('c2NyZWVu');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
   // One card per host, not per click: "always" on it must cover the next step.
@@ -169,5 +174,15 @@ describe('use_computer', () => {
     const { content } = await call({ action: 'screenshot' });
     expect(content).toContain('x past 1440');
     expect(content.indexOf('Take a screenshot')).toBeGreaterThan(content.indexOf('x past 1440'));
+  });
+
+  // A step that failed on the way may have clicked: never "refused".
+  it.each([
+    ['COMPUTER_002', /^studio refused: (?!raw)/],
+    ['COMPUTER_004', /^It may have been done, but studio failed: raw$/],
+  ])('says for the chat what %s came to', async (code, reason) => {
+    const { call } = setup({ permission: 'full' }, { kind: 'failed', code, detail: 'raw' });
+    const { data } = await call({ action: 'click', x: 1, y: 1 });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(reason);
   });
 });

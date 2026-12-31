@@ -88,7 +88,7 @@ export {
   RingChart,
   WeekBars,
 } from './components/charts';
-export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';
+export type { ProposedPlanLabels } from './components/chat-cards';
 export {
   AnsweredQuestions,
   BotExchange,
@@ -102,8 +102,6 @@ export {
   ProposedFileLine,
   ProposedPlanCard,
   QuestionsPill,
-  SubagentRow,
-  SubagentRunCard,
 } from './components/chat-cards';
 export type { ChatComposerLabels } from './components/chat-composer';
 export { ChatComposer } from './components/chat-composer';
@@ -180,9 +178,9 @@ export {
   FloatingChip,
   TranscriptDivider,
 } from './components/chat-status';
-export type { TraceOutputLabels } from './components/chat-trace';
 export {
   Trace,
+  TraceCommand,
   TraceGroup,
   TraceLive,
   TraceNote,
@@ -212,11 +210,7 @@ export {
 export type { ToolCallOutputLabels } from './components/chat-work';
 export {
   AgentActivity,
-  ReasoningRow,
-  ToolCallGroup,
-  ToolCallLive,
   ToolCallOutput,
-  ToolCallRow,
   ToolCallTail,
 } from './components/chat-work';
 export { Checkbox } from './components/checkbox';
@@ -370,6 +364,14 @@ export {
   FigureTableRow,
   FigureTableRowSkeleton,
 } from './components/figure-table';
+export {
+  FileEditor,
+  FileEditorBar,
+  FileEditorNote,
+  FileEditorPaper,
+  FileEditorState,
+  FileEditorToolbar,
+} from './components/file-editor';
 export { FileIcon } from './components/file-icon';
 export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
 export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';

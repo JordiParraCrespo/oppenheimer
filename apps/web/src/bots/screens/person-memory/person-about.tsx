@@ -5,9 +5,7 @@ import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-w
 import { PERSON_ABOUT_MAX } from '@oppenheimer/shared/schemas/bot';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-const SAVE_SHORTCUT =
-  typeof navigator !== 'undefined' && /^Mac/.test(navigator.platform) ? '⌘S' : 'Ctrl S';
+import { shortcutLabel } from '../../lib/shortcut-label';
 
 /**
  * What the person writes about themselves for their bots: a box seeded with
@@ -62,7 +60,7 @@ export function PersonAbout() {
       <div className="flex items-center gap-2">
         <span aria-live="polite" className="flex flex-1 items-center gap-2 text-sm text-fg-subtle">
           {savedLine()}
-          {dirty ? <Kbd className="max-sm:hidden">{SAVE_SHORTCUT}</Kbd> : null}
+          {dirty ? <Kbd className="max-sm:hidden">{shortcutLabel('S')}</Kbd> : null}
         </span>
         {dirty ? (
           <Button

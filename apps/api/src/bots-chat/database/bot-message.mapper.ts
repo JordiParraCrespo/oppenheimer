@@ -36,6 +36,7 @@ export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, Bot
       mailDraft: step.mailDraft,
       visual: step.visual,
       rateLimit: rateLimitRecordOf(step.rateLimit),
+      outcome: step.outcome,
     }));
     record.position = entity.position;
     record.event = entity.event ? { ...entity.event } : null;

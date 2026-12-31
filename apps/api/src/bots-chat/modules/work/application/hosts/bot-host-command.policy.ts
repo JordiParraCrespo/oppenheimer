@@ -1,6 +1,12 @@
+import { commandLine } from '@oppenheimer/shared/text';
 import type { HostExecOutcome } from '../../../../../sessions/modules/host-access/application/host-exec.port';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { hostFailure, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
 
 /**
  * What each of the runner's refusals means, said plainly, so the bot does
@@ -33,14 +39,9 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice: string }>> = 
 /** How much of the command line a Needs input card shows. */
 const SUMMARY_MAX = 200;
 
-/** An argument as a shell would need it written, so the card reads as one line. */
-function quoted(arg: string): string {
-  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
-}
-
 /** The Needs input card's line for a `run_command` call: "Run `python3 report.py` on build-02". */
 export function hostCommandSummary(argv: readonly string[], host: string, cwd?: string): string {
-  const line = cut(argv.map(quoted).join(' '), SUMMARY_MAX);
+  const line = cut(commandLine(argv), SUMMARY_MAX);
   return `Run \`${line}\` on ${host}${cwd ? ` in ${cut(cwd, SUMMARY_MAX)}` : ''}`;
 }
 
@@ -85,6 +86,18 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
       });
     }
   }
+}
+
+/** Why a command did not do its work, for the person's chat; null when it ended well. */
+export function hostCommandFailure(outcome: HostExecOutcome, host: string): BotStepOutcome | null {
+  if (outcome.kind === 'failed') {
+    return hostFailure(outcome, host, refusalIn(REFUSALS, outcome));
+  }
+  if (outcome.kind !== 'ran') return hostFailure(outcome, host);
+  const { timedOut, exitCode } = outcome.run;
+  if (timedOut) return failedBecause('Stopped at its time limit');
+  if (exitCode === null) return failedBecause('Ended by a signal');
+  return exitCode === 0 ? null : failedBecause(`Exit code ${exitCode}`);
 }
 
 function stream(name: 'stdout' | 'stderr', text: string, truncated?: boolean): string {

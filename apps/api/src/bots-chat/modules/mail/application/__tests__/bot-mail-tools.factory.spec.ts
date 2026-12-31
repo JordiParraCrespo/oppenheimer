@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../../../mail/domain/mail.errors';
@@ -17,6 +18,10 @@ import { BotShownImagesResolver } from '../../../../application/messages/bot-sho
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
 
@@ -92,12 +97,13 @@ function setup(answer: (query: unknown) => unknown) {
     return answer(query);
   });
   const queryBus = queryBusFake(execute);
+  const attachments = { insert: vi.fn() };
   const tools = new BotMailToolsFactory(
     queryBus,
     new BotMailAccountsResolver(queryBus),
     new BotShownImagesResolver(
       new BotAttachmentStorePolicy(
-        botAttachmentRepositoryFake({ insert: vi.fn() }),
+        botAttachmentRepositoryFake(attachments),
         botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
       ),
     ),
@@ -107,7 +113,7 @@ function setup(answer: (query: unknown) => unknown) {
     if (!found) throw new Error(`no ${name}`);
     return found.bind(context());
   };
-  return { execute, tool };
+  return { execute, tool, attachments };
 }
 
 const signal = new AbortController().signal;
@@ -182,8 +188,46 @@ describe('BotMailToolsFactory', () => {
 
     expect(first.content).toContain('<email>\nTotal due: 1,250.00 EUR\n</email>');
     expect(past.content).toMatch(/^Refused: this turn has already opened/);
+    expect(stepOutcomeOfData(past.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
+      'attachments one turn may open',
+    );
     expect(
       execute.mock.calls.filter(([query]) => query instanceof ReadMailAttachmentQuery),
     ).toHaveLength(MAIL_ATTACHMENTS_PER_TURN);
+  });
+
+  it('says for the chat why an attachment was not opened', async () => {
+    const { tool } = setup(() => ({
+      filename: 'old.doc',
+      mimeType: 'application/msword',
+      sizeBytes: 2048,
+      reading: { kind: 'unreadable', reason: 'This format cannot be read.' },
+      bytes: Buffer.from(''),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const { content, data } = await tool('read_mail_attachment').run(input, { signal });
+    expect(content).toContain('not opened');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'This format cannot be read.',
+    );
+  });
+
+  it.each([
+    [BOT_IMAGE_MAX_BYTES + 1, 'The image is too large to show', 0],
+    [BOT_IMAGE_MAX_BYTES, undefined, 1],
+  ])('shows an image of %i bytes, or says why not', async (size, reason, shown) => {
+    const { tool, attachments } = setup(() => ({
+      filename: 'plan.png',
+      mimeType: 'image/png',
+      sizeBytes: size,
+      reading: { kind: 'image', mimeType: 'image/png' },
+      bytes: Buffer.alloc(size),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const { data, content } = await tool('read_mail_attachment').run(input, { signal });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    // The bot reads its own words for it, never the person's line.
+    expect(content).not.toContain('The image is too large to show');
+    expect(attachments.insert).toHaveBeenCalledTimes(shown);
   });
 });

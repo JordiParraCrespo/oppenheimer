@@ -19,6 +19,7 @@ import type {
   BotSection,
   BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
+import { BOT_DOCUMENT_MAX } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
 
@@ -298,6 +299,11 @@ export interface SaveBotDocumentInput {
   content: string;
   baseRevision: number;
   note?: string;
+}
+
+/** How many characters a document has past what can be saved; 0 while it fits. */
+export function documentOverBy(content: string): number {
+  return Math.max(0, content.length - BOT_DOCUMENT_MAX);
 }
 
 /** The code the API answers a save over a newer revision with. */

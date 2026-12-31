@@ -3,7 +3,8 @@ import type { BotToolStep } from '@oppenheimer/frontend-consumer';
 import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { ThinkingOrb } from 'thinking-orbs';
-import { liveLabel, liveOrb } from '../../lib/tool-activity';
+import { liveLabel } from '../../lib/tool-activity';
+import { BotTraceStepLive } from '../bot-activity/bot-trace-step-live';
 import { BotTurnClock } from '../bot-turn-clock';
 import { BotSubagentsLive } from './bot-subagents-live';
 
@@ -14,10 +15,9 @@ import { BotSubagentsLive } from './bot-subagents-live';
  * the turn's thinking word ("Pondering") before its first word or call, what
  * the running call is doing ("Searching the web for …"), Writing while its
  * words stream; its clock
- * beside it once it has started. When the running call is a `delegate`, its
- * children hang under the line as they work, and the line counts the ones
- * done. The orb solves while the turn works, and searches while the running
- * call only looks around (`liveOrb`).
+ * beside it once it has started. A running call is the line it will settle
+ * into, a spinner for its glyph; a `delegate`'s children hang under it as they
+ * work, and the line counts the ones done. Between calls the orb turns.
  */
 export function BotTurnLive({
   queued,
@@ -57,22 +57,17 @@ export function BotTurnLive({
     !queued && waitingOn
       ? t(`bots.chat.turn.retrying.${waitingOn}`, { provider })
       : t(label.key, label.values);
-  return (
-    <>
+  const clock = since && !queued ? <BotTurnClock since={since} /> : undefined;
+  if (subagents?.length) return <BotSubagentsLive summary={text} clock={clock} runs={subagents} />;
+  if (!step || queued || waitingOn) {
+    return (
       <TraceLive
-        glyph={
-          <ThinkingOrb
-            aria-hidden
-            className="shrink-0"
-            size={20}
-            state={queued ? 'solving' : liveOrb(step)}
-          />
-        }
-        elapsed={since && !queued ? <BotTurnClock since={since} /> : undefined}
+        glyph={<ThinkingOrb aria-hidden className="shrink-0" size={20} state="solving" />}
+        elapsed={clock}
       >
         {text}
       </TraceLive>
-      {subagents?.length ? <BotSubagentsLive runs={subagents} /> : null}
-    </>
-  );
+    );
+  }
+  return <BotTraceStepLive step={step} words={text} clock={clock} />;
 }

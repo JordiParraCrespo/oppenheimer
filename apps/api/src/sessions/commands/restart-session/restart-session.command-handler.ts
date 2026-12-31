@@ -65,10 +65,9 @@ export class RestartSessionCommandHandler
         payload: { requestedBy: 'api' },
       },
     ]);
-    const { hints } =
-      session.state === 'starting'
-        ? await this.launch(session)
-        : await this.dispatch.restart(session, await this.launches.build(session));
+    const { hints } = session.restartLaunches
+      ? await this.launch(session)
+      : await this.dispatch.restart(session, await this.launches.build(session));
     return { sessionId: session.id, hints };
   }
 

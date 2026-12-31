@@ -27,6 +27,14 @@ import {
   ActivityPanelSection,
   ActivityPanelText,
 } from '@oppenheimer/design-system-web/activity-panel';
+import {
+  FileEditor,
+  FileEditorBar,
+  FileEditorNote,
+  FileEditorPaper,
+  FileEditorState,
+  FileEditorToolbar,
+} from '@oppenheimer/design-system-web/file-editor';
 import { RoutineCard } from '@oppenheimer/design-system-web/routine-card';
 import type { MascotMood } from '@oppenheimer/design-system-web/mascot';
 import { PillTab, PillTabs } from '@oppenheimer/design-system-web/pill-tabs';
@@ -541,10 +549,42 @@ export function EmployeesSection() {
       </Spec>
 
       <Spec
+        id="fileeditor"
+        title="FileEditor"
+        meta="file-editor.tsx"
+        desc="One file open beside what it is about: a bot's SOUL.md beside its chat. The bar names the file and holds what is done with it, the toolbar styles the text, and only the paper scrolls. A FileEditorNote says what the file is for and is not part of it. On a phone the toolbar scrolls sideways and the state is read out only."
+        code={`<FileEditor aria-label="SOUL.md"><FileEditorBar>SOUL.md<FileEditorState>Saved · revision 7</FileEditorState>…</FileEditorBar><FileEditorToolbar aria-label="Text style">…</FileEditorToolbar><FileEditorPaper><FileEditorNote icon={<InfoIcon />} title="About this file">…</FileEditorNote>…</FileEditorPaper></FileEditor>`}
+      >
+        <div className="flex h-90 w-full max-w-150 overflow-hidden rounded-lg border border-border-subtle">
+          <FileEditor aria-label="SOUL.md">
+            <FileEditorBar>
+              <span className="px-2.5 font-medium text-body">SOUL.md</span>
+              <FileEditorState>Saved · revision 7</FileEditorState>
+              <Button disabled>Save</Button>
+            </FileEditorBar>
+            <FileEditorToolbar aria-label="Text style">
+              <IconButton variant="quiet" aria-label="Heading 1">
+                H1
+              </IconButton>
+              <IconButton variant="quiet" aria-label="Heading 2">
+                H2
+              </IconButton>
+            </FileEditorToolbar>
+            <FileEditorPaper>
+              <FileEditorNote icon={<EyeIcon />} title="About this file">
+                Who Juno is and how it speaks. This note is not part of the file.
+              </FileEditorNote>
+              <p className="text-body">You are Juno. You look after the wallet app.</p>
+            </FileEditorPaper>
+          </FileEditor>
+        </div>
+      </Spec>
+
+      <Spec
         id="activitypanel"
         title="ActivityPanel · ActivityFeed"
         meta="activity-panel.tsx"
-        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, which stay, then an ActivityPanelBody that scrolls: sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines); a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, which stay, then an ActivityPanelBody that scrolls: sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines, and a chevron where `opens` asks for it); a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
         code={`<ActivityPanel><ActivityPanelHead … /><ActivityPanelBody><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />}>2 updates, after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanelBody></ActivityPanel>`}
       >
         <div className="flex flex-wrap items-start gap-6">

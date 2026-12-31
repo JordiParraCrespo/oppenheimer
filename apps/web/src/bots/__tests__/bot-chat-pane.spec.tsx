@@ -1,4 +1,5 @@
 import { SidebarProvider } from '@oppenheimer/design-system-web';
+import { BotDocumentEntity } from '@oppenheimer/frontend-consumer';
 import {
   botConversation,
   botEntity,
@@ -64,6 +65,9 @@ const bots = {
     ),
   findFollowUps: async () => ({ followUps: [], total: 0 }),
   findRoutines: async () => ({ items: [], total: 0, page: 1, limit: 3, pages: 1 }),
+  findDocuments: () => findDocuments(),
+  findMemory: async () => [],
+  findSkills: async () => [],
   duplicate,
 };
 const app = kernelResolving((token) => {
@@ -72,6 +76,7 @@ const app = kernelResolving((token) => {
   return { findAll: async () => [], findById: async () => sessionEntity() };
 });
 
+let findDocuments: () => Promise<BotDocumentEntity[]>;
 let width: number;
 let queryClient: QueryClient;
 const open = async () => {
@@ -97,6 +102,10 @@ const openFeed = async () =>
 
 beforeEach(() => {
   width = 1440;
+  findDocuments = async () => [
+    new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', AT),
+    new BotDocumentEntity('instructions', '# Job', 2, 'user', AT),
+  ];
   localStorage.clear();
   vi.stubGlobal('matchMedia', (query: string) => {
     const [, bound, size, unit] = /(min|max)-width: ([\d.]+)(rem|px)/.exec(query) ?? [];
@@ -145,6 +154,67 @@ describe('BotChat', () => {
     const rows = document.querySelectorAll<HTMLElement>('button[data-slot="activity-panel-row"]');
     for (const row of rows) if (!screen.queryByRole('region')) fireEvent.click(row);
     toggleIn(await screen.findByRole('region', { name: 'session-1' }));
+  });
+
+  it('opens a file beside the chat, gives it the chat’s room when asked, and back', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
+    const row = await screen.findByRole('button', { name: /keepsakes\.soul/ });
+    row.focus();
+    fireEvent.click(row);
+    const editor = await screen.findByRole('region', { name: 'SOUL.md' });
+    const inEditor = (name: string) => within(editor).findByRole('button', { name });
+    // A file dropped on the editor, or a `y` pressed beside it, is not the chat's.
+    expect(dropsOn()).toBe('box');
+    const chat = screen.getByRole('main').closest('.invisible');
+    expect(chat).toBeNull();
+    fireEvent.click(await inEditor('bots.chat.file.hideChat'));
+    expect(screen.getByRole('main').closest('.invisible')).not.toBeNull();
+    fireEvent.click(await inEditor('bots.chat.file.showChat'));
+    expect(screen.getByRole('main').closest('.invisible')).toBeNull();
+    fireEvent.click(await inEditor('bots.chat.file.close'));
+    expect(screen.queryByRole('region', { name: 'SOUL.md' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('opens another file from the open one’s name', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
+    const soul = await screen.findByRole('region', { name: 'SOUL.md' });
+    fireEvent.click(await within(soul).findByRole('button', { name: 'SOUL.md' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'INSTRUCTIONS.md' }));
+    expect(await screen.findByRole('textbox', { name: 'INSTRUCTIONS.md' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'SOUL.md' })).toBeNull();
+  });
+
+  // What breaks this: a phone, where the file covers the chat, with no way back.
+  it('keeps the way out and to the sidebar on a file that could not be read', async () => {
+    width = 1024;
+    await open();
+    fireEvent.click(face());
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
+    const editor = await screen.findByRole('region', { name: 'SOUL.md' });
+    await within(editor).findByRole('textbox');
+    expect(within(editor).getByRole('button', { name: 'nav.toggleSidebar' })).toBeTruthy();
+    fireEvent.click(within(editor).getByRole('button', { name: 'bots.chat.file.close' }));
+
+    findDocuments = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    const row = screen.getByRole('button', { name: /keepsakes\.soul/ });
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey.includes('documents'),
+    });
+    fireEvent.click(row);
+    const failed = await screen.findByRole('region', { name: 'SOUL.md' });
+    expect((await within(failed).findByRole('alert')).textContent).toContain(
+      'bots.chat.file.loadFailed',
+    );
+    expect(within(failed).getByRole('button', { name: 'nav.toggleSidebar' })).toBeTruthy();
+    fireEvent.click(within(failed).getByRole('button', { name: 'bots.chat.file.close' }));
+    expect(screen.queryByRole('region', { name: 'SOUL.md' })).toBeNull();
   });
 
   it('opens the panel from the face, never the feed that stood in its place', async () => {

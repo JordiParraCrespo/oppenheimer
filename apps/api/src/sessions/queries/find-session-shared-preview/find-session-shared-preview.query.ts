@@ -5,7 +5,8 @@ import type { SessionSharedFile } from '@oppenheimer/shared';
 /**
  * What a bot's `show_session_file` reads: the file as the session keeps it
  * and its JPEG preview from the host, or why there is none. Each reason is an
- * answer the tool words for the model, not a failure.
+ * answer, not an error: the tool words it for the model, and the person's chat
+ * draws the call as failed, with why.
  */
 export type SessionSharedPreviewRead =
   | { kind: 'preview'; file: SessionSharedFile; mediaType: 'image/jpeg'; data: string }

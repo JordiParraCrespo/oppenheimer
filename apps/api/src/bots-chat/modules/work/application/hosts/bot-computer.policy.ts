@@ -2,6 +2,7 @@ import type { ComputerAction } from '@oppenheimer/shared/protocol';
 import type { HostComputerOutcome } from '../../../../../sessions/modules/host-access/application/host-computer.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_computer` call as its words are drawn from: the action and what it carries. */
 export interface ComputerCall {
@@ -41,6 +42,8 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     advice: promptText('computer/tools.refusals-computer-005-advice'),
   },
 };
+
+export const computerRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, outcome);
 
 /**
  * Any other failure may come after the action (the capture failed), so it is

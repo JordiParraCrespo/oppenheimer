@@ -51,8 +51,8 @@ export function BotChatBody({
   /**
    * What of the screen is the bot's, for a dropped image, Escape and an
    * approval's keys: the whole `pane` on its own page, its `box` and cards
-   * alone beside a session, where the rest is the session's, and under a
-   * panel that covers it.
+   * alone beside a session or a file, where the rest is theirs, and under
+   * a panel that covers it.
    */
   dropsOn: 'pane' | 'box';
   /** What floats over the top of the messages: the bot's face (`ChatFloatingHead`). */

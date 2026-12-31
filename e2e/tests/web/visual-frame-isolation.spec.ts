@@ -52,6 +52,7 @@ async function botWithHtml(html: string) {
       allowedBy: null,
       mailDraft: null,
       rateLimit: null,
+      outcome: null,
       visual: { title: 'Probe', blocks: [{ type: 'html', html }] },
     },
   ]);

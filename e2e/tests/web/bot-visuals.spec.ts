@@ -29,6 +29,7 @@ test('draws the visual a bot showed as a card in its chat', async ({ page }) => 
       allowedBy: null,
       mailDraft: null,
       rateLimit: null,
+      outcome: null,
       visual: {
         title: 'Release health',
         blocks: [
