@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { pickUp } from '../../support/drag';
 import { provisionedUser, signInAs } from '../../support/web';
 
 /**
@@ -48,8 +49,7 @@ test('Ungrouped dragged above a group stays there across a reload', async ({ pag
     .filter({ hasText: 'Ungrouped' })
     .getByRole('button')
     .first();
-  await ungrouped.focus();
-  await page.keyboard.press('Space');
+  await pickUp(page, ungrouped, 'Ungrouped');
   await expect(page.locator('[data-dragging]')).toHaveCount(1);
   await page.keyboard.press('ArrowUp');
   await expect(page.getByText(/Ungrouped is over Beta/)).toBeAttached();
