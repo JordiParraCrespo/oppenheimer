@@ -4,9 +4,9 @@ import {
   type ScheduleFrequency,
   type TriggerFilter,
 } from '@oppenheimer/shared/automations';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps, ScheduleTriggerConfig } from '../domain/automation.types';
-import { asRecord, oneOf } from '../infrastructure/stored-json.util';
 import type { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
 
 /** A stored trigger's track, or null for one saved before tracking or no longer valid. */
@@ -22,7 +22,7 @@ export function storedTrack(value: unknown): GmailTrackDto | null {
  */
 export class AutomationTriggerMapper {
   static toDomain(record: AutomationTriggerOrmEntity): AutomationTriggerProps {
-    const config = asRecord(record.config);
+    const config = recordOf(record.config);
     if (record.source === 'schedule') {
       const schedule: ScheduleTriggerConfig = {
         frequency: oneOf<ScheduleFrequency>(SCHEDULE_FREQUENCIES, config.frequency) ?? 'daily',
@@ -54,7 +54,7 @@ export class AutomationTriggerMapper {
         nextFireAt: null,
       };
     }
-    const filter = asRecord(config.filter);
+    const filter = recordOf(config.filter);
     const stored: TriggerFilter =
       filter.op === 'equals' && typeof filter.value === 'string'
         ? { op: 'equals', value: filter.value }

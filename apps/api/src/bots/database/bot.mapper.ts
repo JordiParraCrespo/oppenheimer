@@ -12,12 +12,13 @@ import {
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 import { BotEntity } from '../domain/bot.entity';
 import { BotOrmEntity } from './bot.orm-entity';
 
 /** A stored channel the catalog still has; one it dropped reads as the Inbox alone. */
 function urgentChannelOf(stored: string | null): BotUrgentChannel | null {
-  return BOT_URGENT_CHANNELS.find((channel) => channel === stored) ?? null;
+  return oneOf(BOT_URGENT_CHANNELS, stored);
 }
 
 /** A stored runtime, or `oppenheimer` for one this build does not know. */

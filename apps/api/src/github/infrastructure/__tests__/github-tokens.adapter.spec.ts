@@ -81,6 +81,19 @@ describe('asking GitHub about a token', () => {
     });
   });
 
+  // What breaks this: one bucket for every token, so one person's limit stops everybody who connects one.
+  it('pauses a token GitHub limited, and not another one', async () => {
+    const { adapter, calls } = build([
+      { status: 429, body: {}, headers: { 'retry-after': '30' } },
+      USER,
+      { body: [] },
+    ]);
+    await expect(adapter.inspect('github_pat_one')).rejects.toMatchObject({ code: 'GITHUB_015' });
+    await expect(adapter.inspect('github_pat_one')).rejects.toMatchObject({ code: 'GITHUB_015' });
+    expect(calls).toHaveLength(1);
+    await expect(adapter.inspect('github_pat_two')).resolves.toMatchObject({ login: 'ana-dev' });
+  });
+
   it('sends the token only as a bearer credential, never in a URL', async () => {
     const { adapter, calls } = build([USER, { body: [] }]);
 

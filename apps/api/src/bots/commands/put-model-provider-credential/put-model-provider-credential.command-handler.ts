@@ -2,15 +2,12 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_CATALOG } from '@oppenheimer/shared';
+import { lastFourOf, MODEL_PROVIDER_CATALOG } from '@oppenheimer/shared';
 import { BotChatgptSignInOnlyError } from '../../application/bot-errors.factory';
 import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import {
-  keyHintOf,
-  ModelProviderCredentialEntity,
-} from '../../domain/model-access/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../domain/model-access/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { PutModelProviderCredentialCommand } from './put-model-provider-credential.command';
 
@@ -47,7 +44,7 @@ export class PutModelProviderCredentialCommandHandler
       organizationId: scope.organizationId,
       provider: known,
       sealedKey: this.sealer.seal(apiKey),
-      keyHint: keyHintOf(apiKey),
+      keyHint: lastFourOf(apiKey),
       updatedByUserId: scope.userId,
     });
     await this.credentials.put(credential);

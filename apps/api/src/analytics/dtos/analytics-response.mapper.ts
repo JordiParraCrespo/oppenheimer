@@ -92,6 +92,22 @@ const cents = (value: string | null) => (value === null ? null : toCents(value))
 
 const seconds = (value: number | null) => (value === null ? null : Math.round(value));
 
+/** What each row of a breakdown is called: its session's name or its task's title; null for any other group. */
+function rowNames(
+  sources: Pick<BreakdownSourcesForResponse, 'group' | 'labels' | 'taskTitles'>,
+): (id: string) => string | null {
+  switch (sources.group) {
+    case 'sessions': {
+      const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
+      return (id) => names.get(id) ?? '';
+    }
+    case 'tasks':
+      return (id) => sources.taskTitles.get(id) ?? '';
+    default:
+      return () => null;
+  }
+}
+
 /** Analytics' measured rows, as the response the Analytics screen draws. */
 @Injectable()
 export class AnalyticsResponseMapper {
@@ -141,13 +157,7 @@ export class AnalyticsResponseMapper {
   /** One page of the breakdown; a row's name is its session's or its task's. */
   toBreakdownResponse(sources: BreakdownSourcesForResponse): AnalyticsBreakdownResponseDto {
     const { page } = sources;
-    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
-    const nameOf = (id: string) =>
-      sources.group === 'sessions'
-        ? (names.get(id) ?? '')
-        : sources.group === 'tasks'
-          ? (sources.taskTitles.get(id) ?? '')
-          : null;
+    const nameOf = rowNames(sources);
     return Object.assign(new AnalyticsBreakdownResponseDto(), {
       data: page.rows.map((row) =>
         Object.assign(new AnalyticsBreakdownRowDto(), this.toTotals(row), {
@@ -222,13 +232,7 @@ export class AnalyticsResponseMapper {
     sources: SessionBreakdownSourcesForResponse,
   ): SessionAnalyticsBreakdownResponseDto {
     const { page } = sources;
-    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
-    const nameOf = (id: string) =>
-      sources.group === 'sessions'
-        ? (names.get(id) ?? '')
-        : sources.group === 'tasks'
-          ? (sources.taskTitles.get(id) ?? '')
-          : null;
+    const nameOf = rowNames(sources);
     return Object.assign(new SessionAnalyticsBreakdownResponseDto(), {
       data: page.rows.map((row) =>
         Object.assign(new SessionAnalyticsBreakdownRowDto(), this.toFigures(row), {

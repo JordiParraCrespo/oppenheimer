@@ -5,6 +5,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import type { BotAttachmentRepositoryPort } from '../../../../database/bot-attachment.repository.port';
@@ -68,8 +69,10 @@ function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   const [definition, showImage] = new BotWebToolsFactory(
     web,
     new BotShownImagesResolver(
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake(files),
+      new BotAttachmentStorePolicy(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake(files),
+      ),
     ),
   ).definitions();
   return { web, attachments, files, definition, showImage };

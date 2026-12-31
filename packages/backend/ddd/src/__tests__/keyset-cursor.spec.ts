@@ -68,6 +68,15 @@ describe('keysetCursorOf', () => {
       ).toBe('`cursor` is not a cursor this list issued for this status');
     }
   });
+
+  // Regression: a NUL in a text key reaches the query, and Postgres answers with an error, a 500.
+  it('refuses a key with a NUL, also for a list that names no check', () => {
+    const byName = keysetCursorOf(['*'] as const, 'status');
+    const cursor = byName.encode('*', { key: 'a\0b', id: ID });
+    expect(refusal(() => byName.decode(cursor, '*')).message).toBe(
+      '`cursor` is not a cursor this list issued for this status',
+    );
+  });
 });
 
 describe('listCursorOf', () => {

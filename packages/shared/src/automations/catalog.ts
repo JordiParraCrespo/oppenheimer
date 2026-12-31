@@ -139,6 +139,7 @@ export type SlackEventType = (typeof SLACK_EVENT_TYPES)[number];
  * The app's account id comes first, so a channel two bots are in is two
  * subjects, each watched only by its own bot's routines.
  */
+// allow(repeated-function): a routine's stored subject is not a chat id or a permission's name, though all are two words and a colon today.
 export function slackSubjectRef(accountId: string, channel: string): string {
   return `${accountId}:${channel}`;
 }

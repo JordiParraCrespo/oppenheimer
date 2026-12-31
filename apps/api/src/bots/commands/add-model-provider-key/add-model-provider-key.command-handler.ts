@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_CATALOG, MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
+import { lastFourOf, MODEL_PROVIDER_CATALOG, MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import {
   BotChatgptSignInOnlyError,
   BotProviderKeysFullError,
@@ -10,10 +10,7 @@ import {
 import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import {
-  keyHintOf,
-  ModelProviderCredentialEntity,
-} from '../../domain/model-access/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../domain/model-access/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { AddModelProviderKeyCommand } from './add-model-provider-key.command';
 
@@ -47,7 +44,7 @@ export class AddModelProviderKeyCommandHandler
       organizationId: scope.organizationId,
       provider: known,
       sealedKey: this.sealer.seal(apiKey),
-      keyHint: keyHintOf(apiKey),
+      keyHint: lastFourOf(apiKey),
       updatedByUserId: scope.userId,
     });
     if ((await this.credentials.add(credential)) === 'full') {

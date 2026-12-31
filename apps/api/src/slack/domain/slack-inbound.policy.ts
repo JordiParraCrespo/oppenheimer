@@ -4,6 +4,7 @@ import {
   BOT_MESSAGE_IMAGES_MAX,
   isLateChannelMessage,
 } from '@oppenheimer/shared';
+import { parsedRecordOf, recordOf } from '@oppenheimer/shared/json';
 
 /**
  * The part of a Slack event callback (`type: 'event_callback'`) the app acts
@@ -253,12 +254,7 @@ export function isLateSlackMessage(ts: string, now: Date): boolean {
 
 /** An events request's body as JSON; anything that is not an object reads as empty. */
 export function slackPayloadOf(body: Buffer): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(body.toString('utf8'));
-    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
+  return parsedRecordOf(body.toString('utf8'));
 }
 
 /** Slack's `url_verification`, answered with its challenge, cut to 200 characters. */
@@ -295,8 +291,4 @@ export function slackUserName(user: unknown): string | null {
 function isPrintable(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
   return code >= 0x20 && code !== 0x7f;
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

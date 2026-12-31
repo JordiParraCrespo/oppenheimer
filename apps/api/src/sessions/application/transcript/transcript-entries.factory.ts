@@ -3,14 +3,7 @@ import type {
   SessionTranscriptPart,
   SessionTranscriptRole,
 } from '@oppenheimer/shared';
-
-type Loose = Record<string, unknown>;
-
-function recordOf(value: unknown): Loose {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Loose)
-    : {};
-}
+import { recordOf } from '@oppenheimer/shared/json';
 
 function textOf(value: unknown): string | null {
   return typeof value === 'string' ? value : null;

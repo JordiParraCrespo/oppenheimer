@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { mailTokenKeyOf } from '../config/mail.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
 import { QueueModule } from '../queue/queue.module';
 import { GmailCallResolver } from './application/gmail-call.resolver';
@@ -157,7 +157,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(MAIL_TOKEN_SEALER, {
       configKey: 'mail.tokenKey',
       envName: 'MAIL_TOKEN_KEY',
-      keyOf: mailTokenKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: ATTACHMENT_READER, useClass: DocumentAttachmentReaderAdapter },
   ],

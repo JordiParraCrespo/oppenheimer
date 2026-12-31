@@ -658,3 +658,20 @@ describe('gmailUnitsOf', () => {
     expect(gmailUnitsOf('POST', 'watch')).toBe(10);
   });
 });
+
+describe('GmailGateway and who consented', () => {
+  // What breaks this: a grant with no account, which the connect refuses, so nobody can connect Gmail.
+  it('answers the account the ID token of the exchange names', async () => {
+    const idToken = `header.${Buffer.from(JSON.stringify({ sub: '1098', email: 'ana@example.test' })).toString('base64url')}.signature`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json(200, { access_token: 'ya29.token', refresh_token: '1//ana', id_token: idToken }),
+      ),
+    );
+    await expect(new GmailGateway(config).exchange('code')).resolves.toMatchObject({
+      refreshToken: '1//ana',
+      account: { subject: '1098', email: 'ana@example.test' },
+    });
+  });
+});

@@ -1,15 +1,6 @@
+import { parsedRecordOf } from '@oppenheimer/shared/json';
 import type { ChatgptLoginFlow } from '../../domain/model-access/chatgpt-login.policy';
 import type { ChatgptTokens } from '../../infrastructure/chatgpt-auth.port';
-
-/** The fields of a JSON object, or none. */
-function recordOf(text: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 function stringsOf<K extends string>(
   record: Record<string, unknown>,
@@ -39,7 +30,7 @@ export function chatgptSecretOf(tokens: ChatgptTokens): string {
 
 /** The tokens a ChatGPT credential's opened secret holds; null for one that is not that shape. */
 export function chatgptTokensOf(secret: string): ChatgptTokens | null {
-  const record = recordOf(secret);
+  const record = parsedRecordOf(secret);
   const strings = stringsOf(record, ['accessToken', 'refreshToken', 'accountId'] as const);
   if (!strings || typeof record.expiresAt !== 'number') return null;
   return { ...strings, expiresAt: new Date(record.expiresAt) };
@@ -58,7 +49,7 @@ export function loginFlowText(flow: ChatgptLoginFlow): string {
 
 /** The sign-in an opened `flowId` holds; null for text that is not one. */
 export function loginFlowOf(text: string): ChatgptLoginFlow | null {
-  const record = recordOf(text);
+  const record = parsedRecordOf(text);
   const strings = stringsOf(record, ['deviceAuthId', 'userCode', 'organizationId'] as const);
   const { expiresAt, intervalSeconds } = record;
   if (!strings || typeof expiresAt !== 'number') return null;

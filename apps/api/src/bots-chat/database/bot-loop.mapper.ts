@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { knownScopes } from '@oppenheimer/shared';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { BotLoopOrmEntity } from './bot-loop.orm-entity';
-
-function scopesOf(stored: readonly string[]): Scope[] {
-  return stored.filter((scope): scope is Scope => (SCOPES as readonly string[]).includes(scope));
-}
 
 @Injectable()
 export class BotLoopMapper {
@@ -39,7 +35,7 @@ export class BotLoopMapper {
         runs: record.runs,
         nextRunAt: record.nextRunAt,
         expiresAt: record.expiresAt,
-        credentialScopes: record.credentialScopes ? scopesOf(record.credentialScopes) : null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         timeZone: record.timeZone,
       },
     });

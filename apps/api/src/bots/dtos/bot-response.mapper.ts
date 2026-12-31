@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
 import { BotEntity } from '../domain/bot.entity';
 import { BotResponseDto } from './bot.response.dto';
-import { BotPageResponseDto, botListMetaOf } from './bot-page.response.dto';
+import { BotPageResponseDto } from './bot-page.response.dto';
 
 @Injectable()
 export class BotResponseMapper implements ResponseMapper<BotEntity, BotResponseDto> {
@@ -14,7 +15,7 @@ export class BotResponseMapper implements ResponseMapper<BotEntity, BotResponseD
   ): BotPageResponseDto {
     const dto = new BotPageResponseDto();
     dto.data = found.items.map((row) => this.toResponse(row));
-    dto.meta = botListMetaOf(found.total, page, limit);
+    dto.meta = toPageMeta({ count: found.total, page, limit });
     return dto;
   }
 

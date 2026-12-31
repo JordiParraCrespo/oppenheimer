@@ -1,17 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter } from '@oppenheimer/backend-core';
+import { secretBucket, UpstreamLimiter } from '@oppenheimer/backend-core';
 import { TRANSCRIPTION_MODELS, voiceModelFor } from '@oppenheimer/shared';
 import {
   VoiceRateLimitedError,
   VoiceSynthesisRateLimitedError,
 } from '../application/voice-errors.factory';
-import {
-  exchangeSpeech,
-  exchangeSynthesis,
-  speechForm,
-  workspaceKeyBucket,
-} from './speech-request.util';
+import { exchangeSpeech, exchangeSynthesis, speechForm } from './speech-request.util';
 import type { VoiceClip } from './speech-to-text.port';
 import type { ElevenlabsSpeechPort, SynthesisVoiceChoice } from './workspace-speech.port';
 
@@ -65,7 +60,7 @@ export class ElevenlabsSpeechGateway implements ElevenlabsSpeechPort {
     return exchangeSpeech(this.hearing, {
       url: `${BASE_URL}/speech-to-text`,
       headers: { accept: 'application/json', 'xi-api-key': apiKey },
-      bucket: workspaceKeyBucket(apiKey),
+      bucket: secretBucket('key', apiKey),
       form: speechForm(clip, { model_id: model, language_code: clip.language }),
       who: "ElevenLabs' speech-to-text",
     });
@@ -84,7 +79,7 @@ export class ElevenlabsSpeechGateway implements ElevenlabsSpeechPort {
         'xi-api-key': apiKey,
       },
       body: JSON.stringify({ text, model_id: model }),
-      bucket: workspaceKeyBucket(apiKey),
+      bucket: secretBucket('key', apiKey),
       who: "ElevenLabs' text-to-speech",
     });
   }

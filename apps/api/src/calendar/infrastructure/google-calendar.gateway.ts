@@ -1,7 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { GoogleOAuthClient, googleBucketsOf, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  accountOfIdToken,
+  GoogleOAuthClient,
+  googleBucketsOf,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import { addCalendarDays } from '@oppenheimer/shared/time';
 import { CalendarGoogleRateLimitedError } from '../application/calendar-errors.factory';
 import {
@@ -15,7 +20,6 @@ import {
   type ProviderEventsRead,
 } from './calendar-provider.port';
 import { googleEventsToProvider } from './google-calendar-event.util';
-import { accountOfIdToken } from './google-id-token.util';
 
 /** A page is 2 500 events at most; a month of anyone's calendar fits in one or two. */
 const PAGE_SIZE = 2500;

@@ -1,5 +1,6 @@
 export {
   addCalendarDays,
+  calendarDayIn,
   calendarDaysBetween,
   calendarDaysCovered,
   lastCalendarDaysOf,

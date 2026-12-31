@@ -47,13 +47,9 @@ export interface SlackIdentity {
 export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
 
 /** A `link` code as stored: never the code itself. */
+// allow(repeated-function): the stored hashes are of Slack's codes alone, and a change of them here leaves Telegram's as they are.
 export function hashSlackOwnerCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
-}
-
-/** The last characters of a bot token, shown to tell two apart. */
-export function slackTokenHintOf(token: string): string {
-  return token.slice(-4);
 }
 
 /**

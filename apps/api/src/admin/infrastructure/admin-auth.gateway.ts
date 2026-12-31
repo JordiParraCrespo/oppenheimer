@@ -7,9 +7,10 @@ import type {
   ListUsersQuery,
   PlatformRole,
 } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
-import { asRecord, betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
+import { betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
 import type {
   AdminSessionResponseDto,
@@ -281,6 +282,6 @@ export class AdminAuthGateway implements AdminAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    if (!asRecord(result).success) throw new AdminNotAllowedError();
+    if (!recordOf(result).success) throw new AdminNotAllowedError();
   }
 }

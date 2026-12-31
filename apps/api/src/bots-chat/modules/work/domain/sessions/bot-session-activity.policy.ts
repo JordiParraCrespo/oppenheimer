@@ -1,4 +1,5 @@
 import { fileSharedPayloadSchema } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import { hiddenOf } from '../../../../../sessions/domain/session-state.policy';
 import { sharedFileLine } from '../../../../domain/messages/bot-shared-file.policy';
 import { cut, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
@@ -101,7 +102,7 @@ function describeEntry(entry: SessionActivityEntry, lastObserved: string | null)
 /** "from bot <id>" when the API recorded it; nothing when a host wrote the entry. */
 function senderOf(entry: SessionActivityEntry): string {
   if (entry.source !== 'api') return '';
-  const sender = asRecord(asRecord(entry.payload).sender);
+  const sender = recordOf(recordOf(entry.payload).sender);
   return sender.kind === 'bot' && typeof sender.botId === 'string'
     ? ` from bot ${sender.botId}`
     : '';
@@ -115,22 +116,18 @@ function sharedFileActivity(payload: unknown): string {
 }
 
 function decisionLine(payload: unknown): string {
-  const decision = asRecord(asRecord(payload).decision);
+  const decision = recordOf(recordOf(payload).decision);
   if (decision.kind === 'permission') {
     return `agent asks permission: ${cut(String(decision.title ?? ''), ACTIVITY_TEXT_MAX)}`;
   }
   if (decision.kind === 'question') {
-    const first = asRecord(Array.isArray(decision.questions) ? decision.questions[0] : null);
+    const first = recordOf(Array.isArray(decision.questions) ? decision.questions[0] : null);
     return `agent asks: ${cut(String(first.question ?? ''), ACTIVITY_TEXT_MAX)}`;
   }
   return 'the agent no longer waits on a decision';
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-}
-
 function textField(payload: unknown, name: string): string | null {
-  const value = asRecord(payload)[name];
+  const value = recordOf(payload)[name];
   return typeof value === 'string' && value.trim() ? value : null;
 }

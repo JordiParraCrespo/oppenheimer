@@ -1145,7 +1145,8 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and the practice's ledger |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
-| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
+| copied code, from ten lines up | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
+| a function written again, under its name or another | the practice `repeated-function` | its ledger, or `// allow(repeated-function): <why>` above each of the two |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |

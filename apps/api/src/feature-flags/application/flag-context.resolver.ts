@@ -1,4 +1,5 @@
 import type { FlagEvaluationContext, FlagPlatform } from '@oppenheimer/shared/feature-flags';
+import { textOf } from '@oppenheimer/shared/json';
 import { tenantOrganizationIdOf } from '../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../auth/domain/scope-context.types';
 
@@ -6,10 +7,6 @@ import type { ScopedRequest } from '../../auth/domain/scope-context.types';
 export interface ClientReportedContext {
   platform?: FlagPlatform;
   appVersion?: string;
-}
-
-function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value !== '' ? value : null;
 }
 
 /**
@@ -27,9 +24,9 @@ export function flagContextOf(
 ): FlagEvaluationContext {
   const user = request.user ?? null;
   return {
-    userId: stringOf(user?.id),
-    email: stringOf(user?.email),
-    platformRole: stringOf(user?.role),
+    userId: textOf(user?.id),
+    email: textOf(user?.email),
+    platformRole: textOf(user?.role),
     organizationId: tenantOrganizationIdOf(request),
     platform: reported.platform ?? null,
     appVersion: reported.appVersion ?? null,

@@ -13,8 +13,3 @@ export class BotPageResponseDto extends createZodDto(botPageResponseSchema) {}
 
 /** One page of the bot groups, in sidebar order. */
 export class BotGroupPageResponseDto extends createZodDto(botGroupPageResponseSchema) {}
-
-/** The meta of a page `page` of `limit` rows out of `total`. */
-export function botListMetaOf(total: number, page: number, limit: number): BotListMetaDto {
-  return { total, page, limit, totalPages: Math.ceil(total / limit) };
-}

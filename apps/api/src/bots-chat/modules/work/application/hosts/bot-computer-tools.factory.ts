@@ -20,9 +20,9 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
 import {
   computerCallProblem,
-  computerCommandIdOf,
   computerRefusal,
   computerSummary,
   describeComputer,
@@ -140,7 +140,9 @@ export class BotComputerToolsFactory implements BotToolArea {
           new UseHostComputerCommand({
             scope: context.owner,
             hostId,
-            ...(context.approvalId ? { commandId: computerCommandIdOf(context.approvalId) } : {}),
+            ...(context.approvalId
+              ? { commandId: approvedCommandIdOf('computer.act', context.approvalId) }
+              : {}),
             request: toHostComputerRequest(input),
           }),
         );

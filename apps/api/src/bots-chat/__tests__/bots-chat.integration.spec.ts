@@ -37,6 +37,7 @@ import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-k
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
+import { BotAttachmentStorePolicy } from '../application/messages/bot-attachment-store.policy';
 import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
 import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
 import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.policy';
@@ -1928,7 +1929,7 @@ describe('bots chat (integration)', () => {
         messages,
         attachments,
         files,
-        new BotOpeningMediaResolver(messages, attachments, files, []),
+        new BotOpeningMediaResolver(messages, new BotAttachmentStorePolicy(attachments, files), []),
       ),
       botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
       botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),

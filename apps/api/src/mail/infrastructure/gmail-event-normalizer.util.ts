@@ -4,6 +4,7 @@ import type {
   InboundDelivery,
 } from '../../inbound-events/domain/external-event.types';
 import { EXTERNAL_CONTEXT_BODY_MAX } from '../../inbound-events/domain/external-event.types';
+import { gmailMessageLink } from '../domain/gmail-link.policy';
 import type { GmailMessageSummary } from './gmail-provider.port';
 
 /** What the poll hands the hub as one delivery: the new mail of one account, since one history mark. */
@@ -82,7 +83,7 @@ export function normalizeGmailDelivery(delivery: InboundDelivery): ExternalEvent
       body: message.snippet.slice(0, EXTERNAL_CONTEXT_BODY_MAX),
       from: message.from,
       threadId: message.threadId,
-      url: messageUrl(payload.accountEmail, message.id),
+      url: gmailMessageLink(payload.accountEmail, message.id),
     },
     occurredAt: new Date(message.date),
     schemaVersion: 1,
@@ -192,7 +193,7 @@ export function normalizeGmailTrackDelivery(delivery: InboundDelivery): External
         body: codePoints(lines.join('\n'), EXTERNAL_CONTEXT_BODY_MAX),
         changed: payload.changes.length + payload.more,
         catchUp: payload.catchUp,
-        url: messageUrl(payload.accountEmail, first.messageId),
+        url: gmailMessageLink(payload.accountEmail, first.messageId),
       },
       // When it was read: a catch-up's mail can be days old and is still news now.
       occurredAt: delivery.receivedAt,
@@ -237,10 +238,6 @@ function changeOf(input: unknown): GmailTrackedChange | null {
     from: text('from'),
     date: text('date'),
   };
-}
-
-function messageUrl(accountEmail: string, messageId: string): string {
-  return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#all/${encodeURIComponent(messageId)}`;
 }
 
 /** At most `max` code points, never half of one. */

@@ -6,8 +6,8 @@ import { createBotEngine } from '@oppenheimer/backend-agents';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { BOT_HOME_BUNDLE_MAX_BYTES } from '@oppenheimer/shared/protocol';
-import { botsProviderKeyOf } from '../config/bots.config';
 import { mountRawBodyParser } from '../config/raw-body-parser';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
@@ -329,7 +329,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(PROVIDER_KEY_SEALER, {
       configKey: 'bots.providerKey',
       envName: 'BOTS_PROVIDER_KEY',
-      keyOf: botsProviderKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: CHATGPT_AUTH, useClass: OpenAiChatgptAuthAdapter },
     TurnCredentialsResolver,

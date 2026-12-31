@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@oppenheimer/shared';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted, startOf } from '../../../domain/tools/bot-tool-text.policy';
 import type { PageHeading, PageRead } from './web-page-text.policy';
@@ -156,8 +157,4 @@ function excerpt(text: string, start: number, end: number): string {
     .replace(/^[\uDC00-\uDFFF]/, '')
     .replace(/[\uD800-\uDBFF]$/, '');
   return `${start > 0 ? '…' : ''}${slice.trim()}${end < text.length ? '…' : ''}`;
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

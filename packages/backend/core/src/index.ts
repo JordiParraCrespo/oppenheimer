@@ -1,4 +1,9 @@
-export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd/domain';
+export {
+  describeError,
+  type LogTextSource,
+  loggedError,
+  loggedStack,
+} from '@oppenheimer/backend-ddd/domain';
 export type { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 export { ClockModule } from './clock/clock.module';
 export {
@@ -20,7 +25,6 @@ export {
   type AppErrorOptions,
   type ErrorDefinition,
 } from './errors/app.error';
-export { describeError } from './errors/describe-error';
 export { type CatalogRaiser, namedCatalogErrors } from './errors/named-catalog-errors';
 export {
   type AppErrorSource,
@@ -54,7 +58,9 @@ export {
 export { MetricsModule, type MetricsModuleOptions } from './metrics/metrics.module';
 export { RequestContextMiddleware } from './middleware/request-context.middleware';
 export { SanitizePipe } from './pipes/sanitize.pipe';
+export { ifMatchVersion } from './requests/if-match-version';
 export { requestMemo } from './requests/request-memo';
+export { isUploadTooLarge } from './requests/upload-too-large';
 export { NDJSON_CONTENT_TYPE, ndjsonLines } from './responses/ndjson';
 export { type PageMeta, toPageMeta } from './responses/page-meta';
 export {
@@ -64,6 +70,7 @@ export {
 export { Clock, FakeClock, systemClock } from './time/clock';
 export { Duration } from './time/duration';
 export { Time } from './time/time';
+export { accountOfIdToken } from './upstream/google/google-id-token';
 export {
   type GoogleAccessToken,
   type GoogleAnswer,
@@ -76,6 +83,7 @@ export {
   type GoogleQuota,
   googleBucketsOf,
 } from './upstream/google/google-quota';
+export { secretBucket } from './upstream/secret-bucket';
 export { untilAborted } from './upstream/until-aborted';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
 export {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
@@ -78,6 +79,18 @@ function setup(
   );
   return { resolver, credentials, auth, cache };
 }
+
+describe('ChatgptCredentialResolver.connect', () => {
+  // What breaks this: the end of a live token stored and shown as the hint.
+  it('stores the sign-in sealed, with the end of its account id', async () => {
+    const tokens = tokensExpiringIn(Duration.hours(1).toMilliseconds());
+    const { resolver, credentials } = setup([], async () => tokens);
+    await resolver.connect(organizationId, randomUUID(), tokens);
+    const [[kept]] = vi.mocked(credentials.put).mock.calls;
+    expect(chatgptTokensOf(sealer.open(kept.sealedKey))).toEqual(tokens);
+    expect(kept.keyHint).toBe('nt-a');
+  });
+});
 
 describe('ChatgptCredentialResolver.turnCredential', () => {
   it('uses a token with time left as it is stored, without refreshing', async () => {

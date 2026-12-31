@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import type { ErrorReportContext } from '@oppenheimer/backend-error-reporting';
+import { textOf } from '@oppenheimer/shared/json';
 import type { ProblemDetails } from '../errors/problem-details';
 
 /** What the router and the auth guards leave on a request, as far as a report reads it. */
@@ -31,11 +32,7 @@ export function errorReportOf(
       'error.code': code,
     },
     fingerprint: code ? ['app-error', code] : undefined,
-    userId: idOf(request?.user?.id),
-    workspaceId: idOf(request?.session?.activeOrganizationId),
+    userId: textOf(request?.user?.id) ?? undefined,
+    workspaceId: textOf(request?.session?.activeOrganizationId) ?? undefined,
   };
-}
-
-function idOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
 }

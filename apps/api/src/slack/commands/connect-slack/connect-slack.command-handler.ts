@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { lastFourOf } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import {
   SlackAppTakenError,
@@ -8,7 +9,7 @@ import {
   SlackNotConfiguredError,
 } from '../../application/slack-errors.factory';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import { SlackAccountEntity, slackTokenHintOf } from '../../domain/slack-account.entity';
+import { SlackAccountEntity } from '../../domain/slack-account.entity';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../../infrastructure/slack-web-api.port';
 import { SLACK_ACCOUNT_REPOSITORY, SLACK_SEALER, SLACK_WEB_API } from '../../slack.di-tokens';
@@ -48,7 +49,7 @@ export class ConnectSlackCommandHandler
       identity,
       sealedBotToken: this.sealer.seal(botToken),
       sealedSigningSecret: this.sealer.seal(signingSecret),
-      tokenHint: slackTokenHintOf(botToken),
+      tokenHint: lastFourOf(botToken),
     };
     const found = await this.accounts.findOwnByBot(scope, botId);
     const account = found.isSome()

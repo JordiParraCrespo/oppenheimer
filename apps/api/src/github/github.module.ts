@@ -4,7 +4,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { githubUserTokenKeyOf } from '../config/github.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { UsersModule } from '../users/user.module';
@@ -175,7 +175,7 @@ const adapters: Provider[] = [
   configKeySealer(USER_TOKEN_SEALER, {
     configKey: 'githubApp.userTokenKey',
     envName: 'GITHUB_USER_TOKEN_KEY',
-    keyOf: githubUserTokenKeyOf,
+    keyOf: sealingKeyBytes,
   }),
   { provide: GITHUB_PULLS, useClass: GithubPullsAdapter },
   { provide: PULL_REQUEST_DIRECTORY, useClass: PullRequestDirectoryResolver },
