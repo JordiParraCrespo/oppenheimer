@@ -35,13 +35,15 @@ function running(parent?: WorkSessionEntity, worktree = false): WorkSessionEntit
         }
       : {}),
   });
-  entity.recordEvent({
-    seq: 1,
-    kind: 'session.requested',
-    payload: { agent: 'claude-code', launch: { permission: 'full' } },
-    occurredAt: new Date(),
-  });
-  entity.recordEvent({ seq: 2, kind: 'session.started', payload: {}, occurredAt: new Date() });
+  entity.recordEvents([
+    {
+      seq: 1,
+      kind: 'session.requested',
+      payload: { agent: 'claude-code', launch: { permission: 'full' } },
+      occurredAt: new Date(),
+    },
+  ]);
+  entity.recordEvents([{ seq: 2, kind: 'session.started', payload: {}, occurredAt: new Date() }]);
   return entity;
 }
 

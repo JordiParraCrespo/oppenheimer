@@ -42,12 +42,14 @@ function cloudSession(agent: 'claude-code' | 'codex' = 'claude-code'): WorkSessi
     agent,
     place: 'cloud',
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.STARTED,
-    payload: { agentSessionId: CLOUD_ID, checkouts: [] },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STARTED,
+      payload: { agentSessionId: CLOUD_ID, checkouts: [] },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 
