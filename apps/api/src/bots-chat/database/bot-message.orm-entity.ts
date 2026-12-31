@@ -78,7 +78,8 @@ export class BotMessageOrmEntity {
 
   /**
    * When a steer was said (`1798721934891-AddBotMessageSaidAt`), its `createdAt` being where
-   * the turn that took it placed it; null for a message never moved, said at its `createdAt`.
+   * the turn that took it placed it; null for a message never moved, said at its `createdAt`,
+   * and for one moved before this column, whose time is not known.
    */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   saidAt!: Date | null;

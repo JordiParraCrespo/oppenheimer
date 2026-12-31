@@ -136,13 +136,13 @@ const saidAt = (message: string) => `coalesce(${message}."saidAt", ${message}."c
 
 /**
  * When a goal was asked for, as SQL over `bot_goal goal` and its `bot_turn origin`:
- * when that turn was queued, or the last of the person's messages in it before
- * it set the goal was said.
+ * when that turn was queued, or the last of the person's messages it had read
+ * when it set the goal was said. A steer it took after is no part of the ask.
  */
 const GOAL_ASKED_AT = `greatest(origin."createdAt",
   (SELECT max(${saidAt('asked')}) FROM bot_message asked
     WHERE asked."organizationId" = goal."organizationId" AND asked."turnId" = goal."originTurnId"
-      AND asked.role = 'user' AND ${saidAt('asked')} <= goal."createdAt"))`;
+      AND asked.role = 'user' AND asked."createdAt" <= goal."createdAt"))`;
 
 /** The turn that calls a tool about `goal`; `None` when either is gone. */
 async function findCallerWithin(

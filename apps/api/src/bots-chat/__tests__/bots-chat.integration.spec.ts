@@ -4173,9 +4173,10 @@ describe('bots chat (integration)', () => {
       await queue('Your goal is to ship it', { steer: true });
       const newer = await queue('No, drop that');
       await turns.takeSteers(working, () => true);
+      // Said before the goal is set, read after it.
+      await queue('Use staging', { steer: true });
       const goal = goalFor(bot, working.id, 'Ship it');
       await goals.set(goal);
-      await queue('Use staging', { steer: true });
       await turns.takeSteers(working, () => true);
 
       const may = async (turn: BotTurnEntity) =>
@@ -4206,14 +4207,17 @@ describe('bots chat (integration)', () => {
       const working = await runningTurn(bot);
       const yours = sent(bot, '/goal Ship it');
       const goal = goalFor(bot, yours.turn.id, 'Ship it');
-      let own: ReturnType<typeof goals.set> | undefined;
+      const writes: Promise<unknown>[] = [];
+      const waiting = (count: number) =>
+        vi.waitFor(async () => expect(await sessionsWaitingForALock(dataSource)).toBe(count));
       await dataSource.transaction(async (manager) => {
         await manager.query(`SELECT 1 FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
-        own = goals.set(goalFor(bot, working.id, 'Triage the bugs'));
-        await vi.waitFor(async () => expect(await sessionsWaitingForALock(dataSource)).toBe(1));
+        writes.push(turns.enqueueWithGoal(yours.turn, yours.message, goal, null));
+        await waiting(1);
+        writes.push(goals.set(goalFor(bot, working.id, 'Triage the bugs')));
+        await waiting(2);
       });
-      await own;
-      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+      expect((await Promise.all(writes))[1]).toBe('newer');
       expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
     });
 
