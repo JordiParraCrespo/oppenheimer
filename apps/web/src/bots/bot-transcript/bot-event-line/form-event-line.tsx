@@ -1,4 +1,4 @@
-import { AnsweredQuestions, TranscriptDivider } from '@oppenheimer/design-system-web';
+import { AnsweredQuestions, TraceEvent } from '@oppenheimer/design-system-web';
 import { ClipboardCheck, X } from '@oppenheimer/design-system-web/icons';
 import type { BotFormEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -13,11 +13,10 @@ export function FormEventLine({ event }: { event: BotFormEvent }) {
   const submitted = event.outcome === 'submitted';
   return (
     <>
-      <TranscriptDivider icon={submitted ? <ClipboardCheck /> : <X />}>
-        <span className="max-w-xl truncate" title={event.title}>
-          {t(`bots.chat.form.${event.outcome}`, { title: event.title })}
-        </span>
-      </TranscriptDivider>
+      <TraceEvent
+        icon={submitted ? <ClipboardCheck /> : <X />}
+        title={t(`bots.chat.form.${event.outcome}`, { title: event.title })}
+      />
       {event.values.length > 0 ? (
         <AnsweredQuestions
           items={event.values.map(({ label, value }) => ({

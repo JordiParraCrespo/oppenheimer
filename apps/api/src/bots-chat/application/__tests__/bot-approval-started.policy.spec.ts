@@ -68,6 +68,7 @@ describe('BotApprovalStartedPolicy', () => {
     expect(shape?.request.tools.map((tool) => tool.name)).toEqual(['archive_mail']);
     await expect(shape?.request.tools[0]?.run({}, { signal })).resolves.toEqual({
       content: APPROVAL_STARTED_REFUSAL,
+      data: { stepOutcome: expect.stringContaining('approvalRunning') },
       isError: true,
     });
   });

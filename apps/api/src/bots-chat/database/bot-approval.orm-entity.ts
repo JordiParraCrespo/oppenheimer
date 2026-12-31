@@ -14,6 +14,7 @@ import {
   BOT_APPROVAL_REVIEW_NOTE_MAX,
   BOT_APPROVAL_SUMMARY_MAX,
 } from '../domain/approvals/bot-approval.entity';
+import type { BotStepCause } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * One call of an asking tool waiting for the bot's owner
@@ -73,7 +74,7 @@ export class BotApprovalOrmEntity {
   @Column({ type: 'varchar', length: BOT_APPROVAL_RESULT_MAX, nullable: true })
   result!: string | null;
 
-  /** The session the call started, wrote to or answered when it ran on the yes; null when it reached none. */
+  /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   @Column({ type: 'uuid', nullable: true })
   sessionId!: string | null;
 
@@ -98,6 +99,9 @@ export class BotApprovalOrmEntity {
 
   @Column({ type: 'varchar', length: BOT_APPROVAL_REVIEW_NOTE_MAX, nullable: true })
   reviewNote!: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  reviewCause!: BotStepCause | null;
 
   @Column({ type: 'varchar', length: 8, nullable: true })
   reach!: string | null;

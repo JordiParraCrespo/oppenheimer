@@ -463,7 +463,7 @@ describe('BotsRepository', () => {
     expect(conversation.sentTexts).toEqual(['Ship it', 'Run the tests']);
   });
 
-  it('keeps the session an approved call started, and which of its lines it is, for the chat to draw', async () => {
+  it('keeps the session an approved call started, which of its lines it is and why it failed, for the chat to draw', async () => {
     sdk.findBotConversation.mockResolvedValue(
       ok({
         messages: [
@@ -484,6 +484,7 @@ describe('BotsRepository', () => {
               sessionId: 's-1',
               approvalId: 'a-1',
               stage: 'finished',
+              reason: 'Exit code 1',
             },
             createdAt: '2026-10-15T09:00:01.000Z',
           },
@@ -498,6 +499,7 @@ describe('BotsRepository', () => {
       sessionId: 's-1',
       approvalId: 'a-1',
       stage: 'finished',
+      reason: 'Exit code 1',
     });
   });
 

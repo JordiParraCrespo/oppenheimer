@@ -22,6 +22,7 @@ import { FindSessionsQuery } from '../../../../../sessions/queries/find-sessions
 import { SearchSessionsQuery } from '../../../../../sessions/queries/search-sessions/search-sessions.query';
 import { projectOf } from '../../../../__tests__/bot-entities.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../../../__tests__/coded-reason.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -262,7 +263,12 @@ describe('BotHostToolsFactory', () => {
     const result = await call('get_session', {
       session_id: '33333333-3333-4333-8333-333333333333',
     });
-    expect(result).toEqual({
+    // The model reads it whole; the chat says the code in the reader's language.
+    expect(codedCause(result.data)).toEqual({
+      code: 'catalogError',
+      values: { error: 'SESSIONS_001' },
+    });
+    expect(result).toMatchObject({
       content: 'SESSIONS_001: Session not found. No session with that id',
       isError: true,
     });
@@ -642,12 +648,12 @@ describe('BotHostToolsFactory', () => {
 
     // What breaks this: a conversation nobody could read drawn as read.
     it.each([
-      ['host_offline', 'Its host is offline'],
-      ['timed_out', 'Its host did not answer in time'],
-      ['host_refused', 'Its host could not read it'],
+      ['host_offline', 'The session’s host is offline'],
+      ['timed_out', 'The session’s host did not answer in time'],
+      ['host_refused', 'The session’s host could not read it'],
       ['cloud_vendor', 'Its conversation is in its vendor’s cloud', 'unsupported'],
       ['agent_keeps_none', 'Its agent keeps no conversation to read', 'unsupported'],
-      ['runner_too_old', 'The runner on its host is too old for this', 'unsupported'],
+      ['runner_too_old', 'The runner on the session’s host is too old for this', 'unsupported'],
     ])(
       'says for the chat that %s kept it from reading',
       async (reason, said, status = 'unavailable') => {
@@ -658,7 +664,7 @@ describe('BotHostToolsFactory', () => {
         });
         // The bot reads its own words for it, never the person's line.
         expect(content).not.toContain(said);
-        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
           kind: 'failed',
           reason: said,
         });

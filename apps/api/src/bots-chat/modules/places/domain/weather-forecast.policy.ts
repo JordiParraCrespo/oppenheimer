@@ -1,5 +1,6 @@
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { type BotStepCause, causeOf } from '../../../domain/messages/bot-step-cause.policy';
 
 /**
  * What `weather_forecast` decides once a provider has answered: which of the
@@ -129,16 +130,14 @@ export type WeatherWindowAnswer =
 export type WeatherForecastAnswer = WeatherWindowAnswer | { kind: 'failed'; reason: string };
 
 /** Why there is no forecast for the window, on the call's line in the person's chat; null when there is one. */
-export function noForecastReason(answer: WeatherForecastAnswer): string | null {
+export function noForecastReason(answer: WeatherForecastAnswer): BotStepCause | string | null {
   switch (answer.kind) {
     case 'failed':
       return answer.reason;
     case 'stale':
-      return 'The latest forecast is too old to use';
+      return causeOf('forecastStale');
     case 'outside':
-      return answer.coverage
-        ? 'The forecast does not reach that time'
-        : 'The forecast held no hourly values';
+      return causeOf(answer.coverage ? 'forecastOutside' : 'forecastEmpty');
     case 'window':
       return null;
   }

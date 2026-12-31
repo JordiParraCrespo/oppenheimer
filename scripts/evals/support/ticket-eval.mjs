@@ -1,41 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { check } from '@oppenheimer/evals-sdk';
-import { arg, evalCommand, flag } from '@oppenheimer/evals-sdk/node';
-import { askAgent, CODING_TOOLS } from './agent.mjs';
+import { arg, flag } from '@oppenheimer/evals-sdk/node';
+import { AgentEval } from './agent-eval.mjs';
 import { log } from './run.mjs';
 import { Worktree } from './worktree.mjs';
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
-const DEFAULT_TIMEOUT_MINUTES = 30;
 const PATCH = '.patch';
-const FLAGS = {
-  ref: 'string',
-  model: 'string',
-  timeout: 'string',
-  patch: 'string',
-  reference: 'boolean',
-  control: 'boolean',
-  keep: 'boolean',
-};
-
-/** What `make` makes, made at the first call. When that fails, every call fails with it, at once. */
-function once(make) {
-  let made;
-  return () => {
-    made ??= attempt(make);
-    if (made.error) throw made.error;
-    return made.value;
-  };
-}
-
-function attempt(make) {
-  try {
-    return { value: make() };
-  } catch (error) {
-    return { error };
-  }
-}
 
 /**
  * An eval that gives an agent a ticket in a worktree and checks the code it leaves. The tickets are
@@ -47,15 +18,16 @@ function attempt(make) {
  *                                            each fails a check, and each check fails under one;
  *                                            `--case` takes a ticket, or a control by its file's name
  *   run.mjs --patch <file> --case <ticket>   a saved diff
- *   options: --ref <commit>, --model <id>, --timeout <minutes>, --keep (leave the worktree)
+ *
+ * The options are in `agent-eval.mjs`.
  */
-export class TicketEval {
+export class TicketEval extends AgentEval {
   /** The packages whose dependencies have to be built. */
   packages = [];
-  tools = CODING_TOOLS;
+  flags = { patch: 'string', reference: 'boolean', control: 'boolean' };
 
   constructor(dir) {
-    this.dir = dir;
+    super(dir);
     const { tasks, preamble, patchRef } = JSON.parse(readFileSync(join(dir, 'tasks.json'), 'utf8'));
     /** `ticket` keeps its name where a control has an id of its own. */
     this.tasks = tasks.map((task) => ({ ...task, ticket: task.id }));
@@ -67,26 +39,8 @@ export class TicketEval {
     throw new Error(`${this.constructor.name} says nothing of what it checks.`);
   }
 
-  /** What a ticket's line says beside how many runs were right. */
-  summary(runs) {
-    const checks = runs.flatMap((run) => run.checks);
-    return `${checks.filter(({ answer }) => answer === 'right').length}/${checks.length} checks`;
-  }
-
-  async start() {
-    try {
-      await this.#run(this.#mode());
-    } catch (error) {
-      console.error(error);
-      process.exitCode = 2;
-    } finally {
-      if (this.worktree) this.#putAway(this.worktree);
-    }
-  }
-
-  #putAway(worktree) {
-    if (flag('keep')) log(`kept ${worktree.root}`);
-    else worktree.remove();
+  checkOut(commit) {
+    return new Worktree({ commit, packages: this.packages });
   }
 
   #mode() {
@@ -101,8 +55,7 @@ export class TicketEval {
       };
     if (flag('control'))
       return { name: 'control', ref: this.patchRef, cases: this.#controls(), isControl: true };
-    const model = arg('model') ?? DEFAULT_MODEL;
-    return { name: 'agent', cases: this.tasks, model };
+    return { name: 'agent', cases: this.tasks, model: this.model };
   }
 
   #withPatches(patchesOf) {
@@ -127,37 +80,26 @@ export class TicketEval {
     );
   }
 
-  async #run({ name, cases, model, isControl = false, ref: startsAt = 'HEAD' }) {
+  async run() {
+    const { name, cases, model, isControl = false, ref: startsAt = 'HEAD' } = this.#mode();
     const ref = arg('ref') ?? startsAt;
-    const timeoutMinutes = Number(arg('timeout') ?? DEFAULT_TIMEOUT_MINUTES);
-    const setUp = once(() => {
-      this.worktree = new Worktree({ ref, packages: this.packages });
-    });
     /** Each check that a control was held to, and whether one failed it. */
     const isCaught = new Map();
-    await evalCommand({
-      dir: this.dir,
-      about: { mode: name, ref, ...(model && { model }) },
-      flags: FLAGS,
+    await this.command({
+      mode: name,
+      ref,
+      about: { ...(model && { model }) },
       cases,
       isCalled: ({ id, ticket }, called) => called === id || called === ticket,
-      variants: { [name]: null },
-      runs: 1,
-      // They share the worktree.
-      parallel: 1,
       turn: async (ticket) => {
         log(`▶ ${ticket.id} (${model ?? name})`);
-        setUp();
-        this.worktree.reset();
-        for (const patch of ticket.patches ?? []) this.worktree.apply(patch);
-        const prompt = `${ticket.prompt}\n\n${this.preamble}`;
-        const agent =
-          model &&
-          askAgent(this.worktree.root, prompt, { model, tools: this.tools, timeoutMinutes });
-        return { ...(agent && { agent }), ...this.worktree.change() };
+        const worktree = await this.cleanCheckout();
+        for (const patch of ticket.patches ?? []) worktree.apply(patch);
+        const agent = model && this.ask(`${ticket.prompt}\n\n${this.preamble}`);
+        return { ...(agent && { agent }), ...worktree.change() };
       },
       grade: ({ files }, ticket) => {
-        const checks = this.checks(this.worktree, ticket, files);
+        const checks = this.checks(this.checkout, ticket, files);
         if (!isControl) return checks;
         for (const { name: held, answer } of checks)
           isCaught.set(held, isCaught.get(held) || answer === 'wrong');
@@ -167,8 +109,7 @@ export class TicketEval {
           { ...check('fails a check', failed.length > 0), why: why.join('\n') || 'none did' },
         ];
       },
-      ...(!isControl && { summary: (runs) => this.summary(runs) }),
-      show: ({ agent }) => (agent ? `${agent.seconds}s $${(agent.costUsd ?? 0).toFixed(2)}` : ''),
+      ...(isControl && { summary: undefined }),
     });
     if (isControl && !arg('case')) this.#reportUncaught(isCaught);
   }

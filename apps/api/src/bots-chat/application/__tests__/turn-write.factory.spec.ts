@@ -90,7 +90,11 @@ describe('TurnWriteFactory', () => {
 
     expect(messages.saveSteps).toHaveBeenCalledTimes(2);
     const [line] = vi.mocked(messages.saveSteps).mock.calls[1];
-    expect(line.steps[0]).toMatchObject({ callId: 'c1', isError: true });
+    expect(line.steps[0]).toMatchObject({
+      callId: 'c1',
+      isError: true,
+      outcome: { cause: { code: 'resultNotSaved' } },
+    });
     expect(line.steps[0].output).toContain('could not be saved');
     expect(line.steps[0].output).toContain('unsupported Unicode escape sequence');
     expect(stream.publish).toHaveBeenLastCalledWith(line.botId, {

@@ -14,6 +14,7 @@ import {
   type BotPermissions,
   toolDecision,
 } from '../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { BOT_BUILT_IN_SKILLS } from '../../domain/skills/bot-skill.policy';
 import {
   BotSkillNudge,
@@ -54,8 +55,12 @@ import {
   type BotToolFix,
   type BotToolResult,
   inChannel,
+  noPlace,
   ownersOwnTurn,
   raisedCard,
+  toEngineResult,
+  toolError,
+  toolTurnedOff,
 } from './bot-tool.factory';
 import { BotToolAreaRegistry } from './bot-tool-area.registry';
 import type { BotToolCatalog } from './bot-tool-catalog.port';
@@ -274,8 +279,10 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       return {
         ...tool,
         deferrable: !loaded.has(definition.name),
-        run: async (input, options) =>
-          (await refusalFor(definition, held)) ?? tool.run(input, options),
+        run: async (input, options) => {
+          const refusal = await refusalFor(definition, held);
+          return refusal ? toEngineResult(refusal) : tool.run(input, options);
+        },
       };
     });
   }
@@ -302,43 +309,35 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     const current = currentToolCall(call);
     const definition = this.definitions(null).find((candidate) => candidate.name === current.tool);
     if (!definition)
-      return {
-        content: promptText('core/tools-toolbox.run-approved-content-run-longer-tool', {
+      return toolError(
+        promptText('core/tools-toolbox.run-approved-content-run-longer-tool', {
           tool: current.tool,
         }),
-        isError: true,
-      };
+        causeOf('toolGone', { tool: current.tool }),
+      );
     // Where the call stands: the tool's, or the place's for a tool kept apart per place.
     const traits = definition.traitsFor(current.input);
     if (!traits) {
-      return {
-        content: promptText('core/tools-toolbox.no-place', { tool: current.tool }),
-        isError: true,
-      };
+      return noPlace(current.tool);
     }
     // Turned Off while the card waited: the owner's latest word stands.
     if (toolDecision(standing.permissions, traits, standing.preset) === 'off') {
-      return {
-        content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
-          tool: traits.name,
-        }),
-        isError: true,
-      };
+      return toolTurnedOff(traits.name);
     }
     if (granted !== null && !expandScopes(granted).has(definition.scope)) {
-      return {
-        content: promptText('core/tools-toolbox.approved-not-covered-by-credential', {
+      return toolError(
+        promptText('core/tools-toolbox.approved-not-covered-by-credential', {
           scope: definition.scope,
         }),
-        isError: true,
-      };
+        causeOf('credentialLacksScope', { scope: definition.scope }),
+      );
     }
     // Kept to the owner's own turns, so a token's yes does not reach it either.
     if (granted !== null && definition.ownerOnlyOn !== null) {
-      return {
-        content: promptText('core/tools-toolbox.approved-not-by-owner', { tool: definition.name }),
-        isError: true,
-      };
+      return toolError(
+        promptText('core/tools-toolbox.approved-not-by-owner', { tool: definition.name }),
+        causeOf('needsOwner'),
+      );
     }
     return (
       (await refusalFor(definition, held)) ?? definition.runApproved(current.input, context, signal)
@@ -458,7 +457,10 @@ export type HeldScopes = () => Promise<ReadonlySet<Scope>>;
 async function refusalFor(
   definition: BotToolDefinition,
   held: HeldScopes,
-): Promise<{ content: string; isError: true } | null> {
+): Promise<ReturnType<typeof toolError> | null> {
   if ((await held()).has(definition.scope)) return null;
-  return { content: ownerLacksPermission(definition.name, definition.scope), isError: true };
+  return toolError(
+    ownerLacksPermission(definition.name, definition.scope),
+    causeOf('ownerLacksScope', { scope: definition.scope }),
+  );
 }

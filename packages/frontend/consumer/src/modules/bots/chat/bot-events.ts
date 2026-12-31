@@ -9,7 +9,7 @@ export type RoutineEvent = Extract<NonNullable<BotMessageEntity['event']>, { kin
 
 /**
  * Whether a routine's activity needs its owner, which is the only kind the
- * chat shows, as a notice: a run that did not happen, or a pause they did
+ * chat shows, as a line in the chat with why: a run that did not happen, or a pause they did
  * not make.
  */
 export function routineNeedsOwner(event: RoutineEvent): boolean {

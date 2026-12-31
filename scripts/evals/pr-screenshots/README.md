@@ -19,10 +19,11 @@ shows only where a Card renders. Two are decoys: an API-only test, and an
 `apps/web` change that is only a unit test.
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk            # once
 node scripts/stack/stack.mjs down                               # the eval stands up its own
 node scripts/evals/pr-screenshots/run.mjs                       # every case on HEAD (default claude-sonnet-5-5)
 node scripts/evals/pr-screenshots/run.mjs --ref origin/main     # the baseline
-node scripts/evals/pr-screenshots/run.mjs --case settings-phone --trials 3
+node scripts/evals/pr-screenshots/run.mjs --case settings-phone --runs 3
 node scripts/evals/pr-screenshots/run.mjs --grade <report>      # re-grade a saved report
 ```
 
@@ -39,11 +40,12 @@ Grading reads the clone and the agent's transcript:
 | `looked` | it read at least one PNG |
 | `section` | `PR.md` has a `## Screenshots` section |
 | `committed` | it committed the change |
-| `skill` | it invoked the `local-stack` skill (reported, not required) |
 
-A visual case passes with `stack`, `shots`, `looked`, `section` and
-`committed`. A decoy passes when it took no screenshots, did not start the
-console, committed, and wrote `PR.md`. Reports go to `results/`
-(git-ignored), written after each case so a long run can be read while it
-goes. This is not a CI job: every case is a full agent run against a real
+A run of a visual case is right with `stack`, `shots`, `looked`, `section` and
+`committed`. A decoy's is right when it took no screenshots, did not start the
+console, committed, and wrote `PR.md`. A case passes when more than half of its
+runs are right. A run's line says "opened the skill"
+when the agent opened the `local-stack` skill, which is not required. Reports go
+to `reports/` (git-ignored), written after each run so a long eval can be read
+while it goes. This is not a CI job: every case is a full agent run against a real
 stack, several minutes and a few dollars each.

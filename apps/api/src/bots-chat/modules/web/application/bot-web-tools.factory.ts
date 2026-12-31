@@ -21,6 +21,7 @@ import {
   SHOWN_IMAGES_PER_TURN,
   shownImageName,
 } from '../../../domain/messages/bot-shown-image.policy';
+import { type BotStepCause, causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { failedBecause } from '../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import {
@@ -28,7 +29,7 @@ import {
   PAGE_FIND_PASSAGES_MAX,
   webFetchAnswer,
 } from '../domain/web-page-find.policy';
-import { pagesSpent, sharedReason, whatHappened } from '../domain/web-reason.policy';
+import { pagesSpent, sharedCause } from '../domain/web-reason.policy';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import { WEB_PAGE } from '../web.di-tokens';
 
@@ -93,7 +94,7 @@ export class BotWebToolsFactory implements BotToolArea {
           if (result.kind !== 'page') {
             return notDone(
               `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`,
-              whatHappened(result.reason),
+              result.cause,
             );
           }
           const { page } = result;
@@ -125,7 +126,7 @@ export class BotWebToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const shown: BotAttachment[] = [];
           const lines: string[] = [];
-          const failures: string[] = [];
+          const failures: BotStepCause[] = [];
           for (const image of input.images) {
             if (!context.budget.take('show_image', SHOWN_IMAGES_PER_TURN)) {
               lines.push(
@@ -140,7 +141,7 @@ export class BotWebToolsFactory implements BotToolArea {
             const outcome = await this.show(image, context, signal);
             if ('failed' in outcome) {
               lines.push(`${image.url}: ${outcome.failed}`);
-              failures.push(outcome.reason);
+              failures.push(outcome.cause);
             } else {
               shown.push(outcome);
               lines.push(`${image.url}: shown as "${outcome.name}".`);
@@ -156,7 +157,8 @@ export class BotWebToolsFactory implements BotToolArea {
           return {
             content: [said, ...lines].join('\n'),
             images: shown,
-            outcome: shown.length > 0 ? null : failedBecause(whyNoneShown(failures) ?? said),
+            outcome:
+              shown.length > 0 ? null : failedBecause(sharedCause(failures, 'images') ?? said),
           };
         },
       }),
@@ -167,18 +169,18 @@ export class BotWebToolsFactory implements BotToolArea {
    * One image fetched, known by its bytes (never by the type the server
    * named) through the table a session's files are judged by, and stored
    * as the chat's own: the attachment the reply carries, or why there is
-   * none, in words for the model (`failed`) and for the person's chat (`reason`).
+   * none, in words for the model (`failed`) and for the person's chat (`cause`).
    */
   private async show(
     image: z.output<typeof shownImageInput>,
     context: BotToolCallContext,
     signal: AbortSignal,
-  ): Promise<BotAttachment | { failed: string; reason: string }> {
+  ): Promise<BotAttachment | { failed: string; cause: BotStepCause }> {
     const result = await this.web.fetchImage(image.url, BOT_IMAGE_MAX_BYTES, signal);
     if (result.kind !== 'image') {
       return {
         failed: `${result.kind === 'refused' ? 'refused' : 'failed'}, ${result.reason}`,
-        reason: whatHappened(result.reason),
+        cause: result.cause,
       };
     }
     const { bytes } = result.image;
@@ -186,7 +188,7 @@ export class BotWebToolsFactory implements BotToolArea {
     if (!mimeType || !isBotImageMimeType(mimeType)) {
       return {
         failed: promptText('web/tools.show'),
-        reason: 'Not a PNG, JPEG, GIF or WebP image',
+        cause: causeOf('imageWrongType'),
       };
     }
     const extension = SESSION_FILE_TYPES.find((type) => type.mediaType === mimeType)?.extension;
@@ -200,7 +202,3 @@ export class BotWebToolsFactory implements BotToolArea {
     });
   }
 }
-
-/** Why a call showed no image, for the person's chat. */
-const whyNoneShown = (reasons: readonly string[]) =>
-  sharedReason(reasons, (count) => `None of the ${count} images could be shown`);

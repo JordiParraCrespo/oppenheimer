@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 /**
- * The transcript as a reader scans it, top to bottom: the dividers, your
+ * The transcript as a reader scans it, top to bottom: the days, what woke the bot, your
  * messages, each turn by how it stands, and in it its trace lines, what it
  * said (`▍` where the write head is), what it is doing now and why it failed.
  */
@@ -62,6 +62,7 @@ function outline(root: HTMLElement): string[] {
   const parts = root.querySelectorAll(
     [
       '[data-slot="transcript-divider"]',
+      '[data-slot="trace-event"]',
       '[data-slot="chat-user-message"]',
       '[data-slot="bot-turn"]',
       '[data-slot="trace-step"][role="listitem"]',
@@ -75,6 +76,8 @@ function outline(root: HTMLElement): string[] {
     switch (part.getAttribute('data-slot')) {
       case 'transcript-divider':
         return [`── ${words(part)} ──`];
+      case 'trace-event':
+        return [`· ${words(part)}`];
       case 'chat-user-message':
         return [`you: ${words(part.firstElementChild)}`];
       case 'bot-turn':
@@ -110,7 +113,7 @@ describe('a settled week, replayed', () => {
       'bot (completed)',
       '  common.chat.tools.explored common.chat.explored.read pull request',
       '  “Release 2.4 Dark mode in Settings A steadier sign-in”',
-      '── bots.chat.event.approved{"summary":"Run the release checklist"} bots.chat.openSession ──',
+      '· bots.chat.event.approved{"summary":"Run the release checklist"} bots.chat.openSession',
       'bot (completed)',
       '  Start session Run the checklist',
       '  “The checklist is running in its own session.”',
@@ -119,7 +122,7 @@ describe('a settled week, replayed', () => {
       'bot (completed)',
       '  common.chat.tools.group.agents{"count":3} common.chat.tools.failedCount{"count":1}',
       '  “Two are green; #820 could not be read.”',
-      '── Calendar: the release review moved to 16:00 ──',
+      '· Calendar: the release review moved to 16:00',
       'you: Publish them to the blog',
       'bot (failed)',
       '  ! bots.chat.failure.credential{"provider":"Anthropic"} 401 invalid x-api-key bots.chat.openProviders',
@@ -165,11 +168,11 @@ describe('a settled week, replayed', () => {
     expect(screen.getByText(/bots\.chat\.activity\.subagent\.failed/)).toBeTruthy();
   });
 
-  it('shows an event this build cannot read as a divider of its first line, not as nothing', async () => {
+  it('shows an event this build cannot read as a line of its first words, not as nothing', async () => {
     await replayBotChat(releaseWeek);
 
     const line = screen.getByText('Calendar: the release review moved to 16:00');
-    expect(line.closest('[role="separator"]')).not.toBeNull();
+    expect(line.closest('[data-slot="trace-event"]')).not.toBeNull();
     expect(screen.queryByText(/It was at 14:00/)).toBeNull();
   });
 
@@ -361,7 +364,7 @@ describe('a turn recorded while it ran, replayed', () => {
     ]);
     // The line stays the chat's last, under the event that queued the next turn, not above it.
     expect(outline(chat.container).slice(-3)).toEqual([
-      '── bots.chat.event.approved{"summary":"Run the release checklist"} ──',
+      '· bots.chat.event.approved{"summary":"Run the release checklist"}',
       'bot (queued)',
       '  … bots.chat.turn.musing.pondering{} 12s',
     ]);

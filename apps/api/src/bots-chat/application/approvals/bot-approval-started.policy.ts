@@ -4,7 +4,9 @@ import type { BotMessageEvent } from '@oppenheimer/shared';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import { approvalStartedBy } from '../../domain/approvals/bot-approval.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { toEngineResult, toolError } from '../tools/bot-tool.factory';
 
 /**
  * Model round trips in the turn a yes opens: one to say the bot is on it,
@@ -52,7 +54,8 @@ export class BotApprovalStartedPolicy {
         ...request,
         tools: request.tools.map((tool) => ({
           ...tool,
-          run: async () => ({ content: APPROVAL_STARTED_REFUSAL, isError: true }),
+          run: async () =>
+            toEngineResult(toolError(APPROVAL_STARTED_REFUSAL, causeOf('approvalRunning'))),
         })),
         maxSteps: APPROVAL_STARTED_MAX_STEPS,
       },

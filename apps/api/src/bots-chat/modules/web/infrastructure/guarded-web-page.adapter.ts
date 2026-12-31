@@ -4,11 +4,13 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { Duration, untilAborted } from '@oppenheimer/backend-core';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 import { readPage } from '../domain/web-page-text.policy';
+import type { WebMiss } from '../domain/web-reason.policy';
 import { structuredDataOf } from './product-structured-data.util';
-import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
+import type { WebImageResult, WebPageMiss, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
 const MAX_REDIRECTS = 5;
@@ -48,12 +50,18 @@ export class GuardedWebPageAdapter implements WebPagePort {
     if (result.kind !== 'response') return result;
     const { response } = result;
     if (response.status < 200 || response.status >= 300) {
-      return { kind: 'failed', reason: `The address answered ${response.status}.` };
+      const status = String(response.status);
+      return {
+        kind: 'failed',
+        reason: promptText('web/tools.fetch-image-answered', { status }),
+        cause: causeOf('addressAnswered', { status }),
+      };
     }
     if (response.truncated) {
       return {
         kind: 'refused',
         reason: promptText('web/tools.fetch-image-reason', { maxBytes: String(maxBytes) }),
+        cause: causeOf('imageTooLarge'),
       };
     }
     return { kind: 'image', image: { url: result.url.toString(), bytes: response.body } };
@@ -65,20 +73,21 @@ export class GuardedWebPageAdapter implements WebPagePort {
     accept: string,
     maxBytes: number,
     signal: AbortSignal,
-  ): Promise<
-    | { kind: 'response'; url: URL; response: Response }
-    | { kind: 'refused' | 'failed'; reason: string }
-  > {
+  ): Promise<{ kind: 'response'; url: URL; response: Response } | WebPageMiss> {
     let current: URL;
     try {
       current = new URL(url);
     } catch {
-      return { kind: 'refused', reason: 'That is not a valid URL.' };
+      return {
+        kind: 'refused',
+        reason: promptText('web/tools.refused-not-a-url'),
+        cause: causeOf('urlInvalid'),
+      };
     }
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const refusal = refuseUrl(current);
-      if (refusal) return { kind: 'refused', reason: refusal };
+      if (refusal) return { kind: 'refused', ...refusal };
       let pinned: Awaited<ReturnType<GuardedWebPageAdapter['resolve']>>;
       try {
         pinned = await untilAborted(
@@ -86,14 +95,14 @@ export class GuardedWebPageAdapter implements WebPagePort {
           deadline,
         );
       } catch {
-        return { kind: 'failed', reason: describeNetworkError(null, deadline) };
+        return { kind: 'failed', ...networkMiss(null, deadline) };
       }
-      if ('reason' in pinned) return { kind: 'refused', reason: pinned.reason };
+      if ('reason' in pinned) return { kind: 'refused', ...pinned };
       let response: Response;
       try {
         response = await this.get(current, pinned, { accept, maxBytes }, deadline);
       } catch (error) {
-        return { kind: 'failed', reason: describeNetworkError(error, deadline) };
+        return { kind: 'failed', ...networkMiss(error, deadline) };
       }
       if (response.status >= 300 && response.status < 400 && response.location) {
         current = new URL(response.location, current);
@@ -101,22 +110,31 @@ export class GuardedWebPageAdapter implements WebPagePort {
       }
       return { kind: 'response', url: current, response };
     }
-    return { kind: 'failed', reason: `More than ${MAX_REDIRECTS} redirects.` };
+    const max = String(MAX_REDIRECTS);
+    return {
+      kind: 'failed',
+      reason: promptText('web/tools.too-many-redirects', { max }),
+      cause: causeOf('tooManyRedirects', { max }),
+    };
   }
 
   /** The address to connect to, every one the name resolves to having been checked. */
-  private async resolve(
-    host: string,
-  ): Promise<{ address: string; family: number } | { reason: string }> {
+  private async resolve(host: string): Promise<{ address: string; family: number } | WebMiss> {
     if (isIP(host)) return { address: host, family: isIP(host) };
     let addresses: { address: string; family: number }[];
     try {
       addresses = await lookup(host, { all: true, verbatim: true });
     } catch {
-      return { reason: promptText('web/tools.resolve-reason-name-does-resolve', { host }) };
+      return {
+        reason: promptText('web/tools.resolve-reason-name-does-resolve', { host }),
+        cause: causeOf('nameUnresolved', { host }),
+      };
     }
     if (addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
-      return { reason: promptText('web/tools.resolve-reason-address-public-internet') };
+      return {
+        reason: promptText('web/tools.resolve-reason-address-public-internet'),
+        cause: causeOf('addressPrivate'),
+      };
     }
     return addresses[0];
   }
@@ -153,9 +171,14 @@ export class GuardedWebPageAdapter implements WebPagePort {
   }
 
   private page(url: URL, response: Response): WebPageResult {
-    const contentType = (response.contentType ?? 'unknown').split(';')[0].trim();
+    const type = (response.contentType ?? '').split(';')[0].trim();
+    const contentType = type || 'unknown';
     if (!TEXT_TYPES.test(contentType)) {
-      return { kind: 'refused', reason: promptText('web/tools.page-reason', { contentType }) };
+      return {
+        kind: 'refused',
+        reason: promptText('web/tools.page-reason', { contentType }),
+        cause: type ? causeOf('pageNotText', { type }) : causeOf('pageNoType'),
+      };
     }
     const body = response.body.toString('utf8');
     return {
@@ -209,9 +232,19 @@ function readBody(incoming: IncomingMessage, maxBytes: number): Promise<Response
   });
 }
 
-function describeNetworkError(error: unknown, signal: AbortSignal): string {
-  if (signal.aborted)
-    return `No answer within ${Duration.milliseconds(FETCH_TIMEOUT_MS).toSeconds()} seconds.`;
+function networkMiss(error: unknown, signal: AbortSignal): WebMiss {
+  if (signal.aborted) {
+    const seconds = String(Duration.milliseconds(FETCH_TIMEOUT_MS).toSeconds());
+    return {
+      reason: promptText('web/tools.no-answer', { seconds }),
+      cause: causeOf('webNoAnswer', { seconds }),
+    };
+  }
   const code = (error as { code?: string }).code;
-  return code ? `The connection failed (${code}).` : 'The connection failed.';
+  return code
+    ? {
+        reason: promptText('web/tools.connection-failed-code', { code }),
+        cause: causeOf('connectionFailedCode', { code }),
+      }
+    : { reason: promptText('web/tools.connection-failed'), cause: causeOf('connectionFailed') };
 }

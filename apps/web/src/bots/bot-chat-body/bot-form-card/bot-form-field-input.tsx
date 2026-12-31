@@ -3,6 +3,9 @@ import type { BotFormField } from '@oppenheimer/shared/schemas/bot';
 import type { ControllerRenderProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+/** The side padding that starts what is typed under the field's label (`FormPanelField`). */
+const UNDER_LABEL = 'px-2.25';
+
 /** The control a form field's kind takes, written into the form as it is typed or picked. */
 export function BotFormFieldInput({
   field,
@@ -35,6 +38,7 @@ export function BotFormFieldInput({
         searchPlaceholder={t('bots.chat.form.choose')}
         emptyText={() => t('bots.chat.form.choose')}
         disabled={disabled}
+        className={UNDER_LABEL}
       />
     );
   }
@@ -46,6 +50,7 @@ export function BotFormFieldInput({
     ref: input.ref,
     disabled,
     autoFocus,
+    className: UNDER_LABEL,
     placeholder: field.placeholder ?? undefined,
     'aria-invalid': invalid,
     'aria-required': field.required,

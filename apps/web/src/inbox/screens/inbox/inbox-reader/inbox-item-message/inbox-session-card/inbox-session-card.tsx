@@ -43,16 +43,16 @@ export function InboxSessionCard({
   const { session } = item;
   const { decision } = session;
 
+  const sessionLink = <Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />;
   const open = (variant: 'primary' | 'secondary') => (
-    <Button
-      variant={variant}
-      render={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}
-    >
+    <Button variant={variant} render={sessionLink}>
       {t('inbox.session.open')}
     </Button>
   );
   const alert = answer.error ? (
     <ErrorAlert
+      // A permission's boxes stand out from its words, and so does this one.
+      className={decision?.kind === 'permission' ? '-mx-2.5' : undefined}
       error={answer.error}
       fallback={t('inbox.session.answerFailed')}
       onDismiss={answer.reset}
@@ -81,7 +81,13 @@ export function InboxSessionCard({
           <span className="font-mono">{session.scopeLabel}</span>
         ) : null}
       </InboxMessageFacts>
-      <InboxSessionAnswer decision={decision} answer={answer} alert={alert} open={open} />
+      <InboxSessionAnswer
+        sessionLink={sessionLink}
+        decision={decision}
+        answer={answer}
+        alert={alert}
+        open={open}
+      />
     </InboxMessage>
   );
 }

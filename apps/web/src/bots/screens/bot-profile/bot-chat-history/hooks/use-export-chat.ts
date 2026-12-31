@@ -1,6 +1,7 @@
 import { useExportBotConversation } from '@oppenheimer/frontend-consumer/react';
 import { formatDateTime, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { chatCauseFormat } from '../../../../lib/cause-text';
 import {
   type ChatExportWords,
   chatExportChunk,
@@ -37,6 +38,7 @@ export function useExportChat(botId: string, botName: string) {
       const words: ChatExportWords = {
         botName,
         formatTime: (date) => formatDateTime(date, locale),
+        formatDay: chatCauseFormat(locale).day,
         t,
       };
       read.mutate({

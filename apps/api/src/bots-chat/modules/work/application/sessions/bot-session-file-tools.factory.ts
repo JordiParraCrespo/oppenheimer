@@ -21,6 +21,7 @@ import {
   IMAGES_SPENT,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
 
@@ -116,13 +117,13 @@ export class BotSessionFileToolsFactory implements BotToolArea {
 type NotShown = Exclude<SessionSharedPreviewRead, { kind: 'preview' }>;
 
 /** Why no image was shown, for the person's chat. */
-const NOT_SHOWN: Record<NotShown['kind'], string> = {
-  unknown_file: 'The session lists no such file',
-  no_preview: 'The file is not an image that can be shown',
-  host_offline: 'The session’s host is offline',
-  not_supported: 'The runner on the session’s host is too old for this',
-  timed_out: 'The session’s host did not answer in time',
-  gone: 'The host could not give the file',
+const NOT_SHOWN: Record<NotShown['kind'], BotStepCause> = {
+  unknown_file: causeOf('fileUnknown'),
+  no_preview: causeOf('fileNotImage'),
+  host_offline: causeOf('sessionHostOffline'),
+  not_supported: causeOf('sessionHostTooOld'),
+  timed_out: causeOf('sessionHostQuiet'),
+  gone: causeOf('fileNotGiven'),
 };
 
 const notShown = (read: NotShown, fileId: string): BotToolAnswer =>

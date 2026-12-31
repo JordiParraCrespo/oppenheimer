@@ -141,6 +141,22 @@ describe('BotApprovalCard', () => {
     expect(row('stop').textContent).toContain('bots.chat.approval.stopHint Scout');
   });
 
+  it('draws no note for a call that says it all itself', async () => {
+    waiting = cardOf('a-1', 'Start Claude Code');
+    await open();
+    expect(document.querySelector('[data-slot="alert"]')).toBeNull();
+  });
+
+  it('says why it asks by its code, in the reader’s language, over the words stored with it', async () => {
+    waiting = cardOf('a-1', 'Allow git on mac-mini', {
+      reviewNote: 'mac-mini refused: this program is not on the host’s allowlist',
+      reviewCause: { code: 'hostRefused', values: { host: 'mac-mini' } },
+    });
+    await open();
+    expect(screen.getByText('bots.chat.cause.hostRefused')).toBeTruthy();
+    expect(screen.queryByText(/refused:/)).toBeNull();
+  });
+
   it('offers to always allow the tool on what the call acts on, and says why a rule paused it', async () => {
     waiting = cardOf('a-1', 'Comment on acme/docs#4', {
       ...COMMENT,
