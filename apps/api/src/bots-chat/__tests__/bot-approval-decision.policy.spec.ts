@@ -9,6 +9,7 @@ import {
   type BotPermissions,
   NO_PERMISSIONS,
 } from '../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * The order an asking call's checks run in, as one decision table: escalate,
@@ -115,12 +116,12 @@ describe('decideApproval', () => {
 
   it('stops at the first verdict that settles, never asking the reviewer after an ask rule', async () => {
     const said = answering({
-      rules: { effect: 'ask', note: 'Paused by your rule' },
+      rules: { effect: 'ask', because: causeOf('rulesUnchecked') },
       auto: { effect: 'allow', line: 'Auto-approved: x' },
     });
     expect(await decideApproval(review(['rules', 'auto'], 'ask'), said)).toEqual({
       kind: 'ask',
-      note: 'Paused by your rule',
+      because: causeOf('rulesUnchecked'),
     });
     expect(said).toHaveBeenCalledTimes(1);
   });
@@ -140,7 +141,7 @@ describe('decideApproval', () => {
     const none = answering({ rules: { effect: 'none' } });
     expect(await decideApproval(review(['rules'], 'ask'), none)).toEqual({
       kind: 'ask',
-      note: null,
+      because: null,
     });
     expect(await decideApproval(review(['rules'], 'run'), none)).toEqual({
       kind: 'run',

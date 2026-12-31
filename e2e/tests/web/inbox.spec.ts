@@ -35,14 +35,14 @@ test('the Inbox: clear, an approval comes in, and Done', async ({ page }) => {
   const row = page.getByRole('link', { name: /Approve Ops · sessions_start/ });
   await expect(row).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Ops wants to run sessions_start' }),
+    page.getByRole('heading', {
+      name: 'Start a session on acme/app to fix the flaky login test.',
+    }),
   ).toBeVisible();
   const message = page.locator('[data-slot="inbox-message"]');
-  await expect(
-    message.getByText('Start a session on acme/app to fix the flaky login test.'),
-  ).toBeVisible();
-  const answers = message.locator('[data-slot="inbox-message-actions"]').getByRole('button');
-  await expect(answers).toHaveText(['Approve', 'Deny']);
+  await expect(message.getByText('Ops wants to run sessions_start')).toBeVisible();
+  const answers = message.locator('[data-slot="decision-choices"]').getByRole('button');
+  await expect(answers).toHaveText(['1Approve', '2Deny']);
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
 
   // A bot that waits on its approval has Done too, and the dock says Done

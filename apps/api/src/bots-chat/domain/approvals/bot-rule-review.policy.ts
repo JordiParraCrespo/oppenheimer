@@ -95,11 +95,3 @@ export function ruleVerdict(answer: string, rules: BotPermissions['rules']): Bot
 export function ruleAllowedLine(text: string): string {
   return `Auto-approved by your rule “${text}”`;
 }
-
-/** A call a rule made ask, as its card says it. */
-export function rulePausedNote(text: string): string {
-  return `Paused by your rule “${text}”`;
-}
-
-/** A call whose review failed: it asks, and its card says why. */
-export const RULES_UNCHECKED_NOTE = 'Your rules could not be checked just now, so this asks.';

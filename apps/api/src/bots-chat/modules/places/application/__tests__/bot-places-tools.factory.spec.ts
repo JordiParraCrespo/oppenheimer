@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { turnCredentialsFake } from '../../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../../bots/application/model-access/turn-credentials.port';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -220,9 +221,7 @@ describe('places_search', () => {
     }
     const over = await turn.run({ query: 'Correos' }, { signal });
     expect(over.content).toContain('the limit');
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
-      'searches one turn may make',
-    );
+    expect(codedReason(over.data)).toContain('searches one turn may make');
     expect(places.search).toHaveBeenCalledTimes(PLACE_SEARCHES_PER_TURN);
   });
 
@@ -231,14 +230,10 @@ describe('places_search', () => {
     const { content, data } = await search.bind(context()).run({ query: 'Correos' }, { signal });
     expect(content).toContain('This workspace has no Google Places key');
     expect(content).toContain('Settings → Model providers');
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'No Google Places key is set',
-    );
+    expect(codedReason(data)).toBe('No Google Places key is set');
     const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
     expect(details.content).toContain('This workspace has no Google Places key');
-    expect(stepOutcomeOfData(details.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'No Google Places key is set',
-    );
+    expect(codedReason(details.data)).toBe('No Google Places key is set');
     expect(credentials.has).toHaveBeenCalledWith('org-1', 'google_places');
     expect(credentials.forTurn).not.toHaveBeenCalled();
     expect(places.search).not.toHaveBeenCalled();
@@ -269,9 +264,7 @@ describe('places_search', () => {
     expect(content).toContain('They come back on 2027-01-01.');
     expect(content).toContain('web search');
     expect(places.search).not.toHaveBeenCalled();
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'The free searches for 2026-12 are used up until 2027-01-01',
-    );
+    expect(codedReason(data)).toBe('The month’s free searches are used up until 2027-01-01');
   });
 
   // The month turns at midnight in California, which is still the last day of the month in Honolulu.
@@ -292,9 +285,11 @@ describe('places_search', () => {
       .run({ query: 'Correos' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('Failed: Google Places answered 500.');
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Google Places answered 500',
-    );
+    // Google's own words: no code, and said as they came.
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'Google Places answered 500',
+    });
   });
 });
 
@@ -473,8 +468,8 @@ describe('place_details', () => {
     expect(content).toContain('lookups with hours for 2026-12 are used up (1000 a month');
     expect(content).toContain('hours set to false still gives the address');
     expect(places.details).not.toHaveBeenCalled();
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'The free lookups with hours for 2026-12 are used up until 2027-01-01',
+    expect(codedReason(data)).toBe(
+      'The month’s free lookups with hours are used up until 2027-01-01',
     );
   });
 
@@ -484,9 +479,7 @@ describe('place_details', () => {
     const { data } = await lookup
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'The free lookups for 2026-12 are used up until 2027-01-01',
-    );
+    expect(codedReason(data)).toBe('The month’s free lookups are used up until 2027-01-01');
   });
 
   it('asks Google for no hours when the turn needs none', async () => {
@@ -513,9 +506,7 @@ describe('place_details', () => {
       .bind(context())
       .run({ placeId: 'ChIJnothing' }, { signal });
     expect(content).toContain('knows no place with the ID ChIJnothing');
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Google knows no such place',
-    );
+    expect(codedReason(data)).toBe('Google knows no such place');
   });
 
   it('refuses a date that is not one', async () => {
@@ -535,9 +526,7 @@ describe('place_details', () => {
     }
     const over = await turn.run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(over.content).toContain('the limit');
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
-      'places one turn may look up',
-    );
+    expect(codedReason(over.data)).toContain('places one turn may look up');
     expect(places.details).toHaveBeenCalledTimes(PLACE_LOOKUPS_PER_TURN);
   });
 
@@ -549,8 +538,10 @@ describe('place_details', () => {
       .run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('Failed: Google Places answered 500.');
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'Google Places answered 500',
-    );
+    // Google's own words: no code, and said as they came.
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'Google Places answered 500',
+    });
   });
 });

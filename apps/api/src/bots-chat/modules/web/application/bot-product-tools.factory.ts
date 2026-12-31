@@ -7,6 +7,7 @@ import {
   defineBotTool,
   notDone,
 } from '../../../application/tools/bot-tool.factory';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
 import { productListingsOf } from '../domain/bot-product-listing.factory';
@@ -18,7 +19,7 @@ import {
   verifyPage,
   whyNoneRead,
 } from '../domain/bot-product-lookup.policy';
-import { pagesSpent, whatHappened } from '../domain/web-reason.policy';
+import { pagesSpent } from '../domain/web-reason.policy';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import { WEB_PAGE } from '../web.di-tokens';
 import { WEB_FETCHES_PER_TURN } from './bot-web-tools.factory';
@@ -92,7 +93,7 @@ export class BotProductToolsFactory implements BotToolArea {
                 markets: marketList(),
                 country: input.country,
               }),
-              `Prices in ${input.country} are not covered`,
+              causeOf('pricesNotCovered', { country: input.country }),
             );
           }
           const query = {
@@ -110,7 +111,7 @@ export class BotProductToolsFactory implements BotToolArea {
                   failed: promptText('web/tools-product-lookup.refused-turn-has', {
                     webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
                   }),
-                  reason: pagesSpent(WEB_FETCHES_PER_TURN),
+                  cause: pagesSpent(WEB_FETCHES_PER_TURN),
                 },
               });
               continue;
@@ -121,7 +122,7 @@ export class BotProductToolsFactory implements BotToolArea {
                 url,
                 verdict: {
                   failed: `${result.kind}: ${result.reason}`,
-                  reason: whatHappened(result.reason),
+                  cause: result.cause,
                 },
               });
               continue;
@@ -132,7 +133,7 @@ export class BotProductToolsFactory implements BotToolArea {
                 url,
                 verdict: {
                   failed: `the page answered ${page.status}.`,
-                  reason: `The page answered ${page.status}.`,
+                  cause: causeOf('pageAnswered', { status: String(page.status) }),
                 },
               });
               continue;

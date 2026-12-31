@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import {
   CircleAlert,
   CircleCheck,
@@ -28,23 +28,19 @@ const PULL_REQUEST_ICONS = {
 
 /**
  * A pull request the bot follows that woke it: "Pull request #128 of
- * acme/app: checks failed", in red when a check failed. Drawn from what
+ * acme/app: checks failed", its glyph red when a check failed. Drawn from what
  * GitHub's metadata said, never anyone's words.
  */
 export function PullRequestEventLine({ event }: { event: BotPullRequestEvent }) {
   const { t } = useTranslation();
-  const line = t(PULL_REQUEST_KEYS[event.event], {
-    number: event.number,
-    repository: event.repository,
-  });
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={PULL_REQUEST_ICONS[event.event]}
       tone={event.event === 'check_failed' ? 'danger' : 'default'}
-    >
-      <span className="max-w-xl truncate" title={line}>
-        {line}
-      </span>
-    </TranscriptDivider>
+      title={t(PULL_REQUEST_KEYS[event.event], {
+        number: event.number,
+        repository: event.repository,
+      })}
+    />
   );
 }

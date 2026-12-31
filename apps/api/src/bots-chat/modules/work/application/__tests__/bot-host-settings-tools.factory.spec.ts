@@ -116,6 +116,9 @@ describe('set_host_settings', () => {
     ],
   ])('says for the chat why nothing was confirmed: %j', async (outcome, reason) => {
     const { data } = await setup('full', outcome).call({ browser: 'on' });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({ kind: 'failed', reason });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+      kind: 'failed',
+      reason,
+    });
   });
 });

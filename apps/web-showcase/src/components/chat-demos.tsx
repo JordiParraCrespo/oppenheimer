@@ -6,9 +6,6 @@ import { AgentMark } from '@oppenheimer/design-system-web/agent-mark';
 import { Button } from '@oppenheimer/design-system-web/button';
 import {
   AnsweredQuestions,
-  BotExchange,
-  BotExchangeFoldTurn,
-  BotExchangeTurn,
   ChangedFileRow,
   ChangedFilesCard,
   ContextCard,
@@ -99,7 +96,7 @@ import {
   StreamingCaret,
   TurnHeader,
 } from '@oppenheimer/design-system-web/chat-transcript';
-import { Trace, TraceCommand, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep } from '@oppenheimer/design-system-web/chat-trace';
+import { Trace, TraceCommand, TraceEvent, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep } from '@oppenheimer/design-system-web/chat-trace';
 import { AgentActivity, ToolCallOutput, ToolCallTail } from '@oppenheimer/design-system-web/chat-work';
 import { CodeBlock } from '@oppenheimer/design-system-web/code-block';
 import { DiffStat } from '@oppenheimer/design-system-web/diff-stat';
@@ -108,10 +105,10 @@ import { IconButton } from '@oppenheimer/design-system-web/icon-button';
 import {
   ActivityIcon,
   AlertCircleIcon,
-  ArrowRightIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
   BotIcon,
+  BotMessageSquareIcon,
   BrainIcon,
   BoxesIcon,
   CheckCircleIcon,
@@ -143,7 +140,6 @@ import {
   SquareIcon,
   TerminalIcon,
   UsersIcon,
-  WorkflowIcon,
   WrenchIcon,
   XIcon,
 } from '@oppenheimer/design-system-web/icons';
@@ -545,35 +541,43 @@ function ChatCardsBody() {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <BotExchange>
-          <BotExchangeTurn
-            direction="out"
-            time="10:42"
-            lead={
-              <>
-                Sent to <strong>Plan Bot</strong>
-              </>
-            }
-          >
-            Is the cancel path on this week’s milestone, or can it wait for 0.9?
-          </BotExchangeTurn>
-          <BotExchangeFoldTurn direction="in" reply lead="Plan Bot replied">
-            It is on Friday’s milestone, as the second of three tasks. Ship it this week.
-          </BotExchangeFoldTurn>
-        </BotExchange>
-        <BotExchange>
-          <BotExchangeTurn
-            direction="in"
-            time="09:15"
-            lead={
-              <>
-                From <strong>Quota Bot</strong>
-              </>
-            }
-          >
-            acme-web is at 91% of its monthly runner minutes.
-          </BotExchangeTurn>
-        </BotExchange>
+        <TraceEvent
+          icon={<BotMessageSquareIcon />}
+          title={
+            <>
+              From <strong>Quota Bot</strong>
+            </>
+          }
+          defaultOpen
+        >
+          <TraceNote>acme-web is at 91% of its monthly runner minutes.</TraceNote>
+        </TraceEvent>
+        <TraceEvent
+          icon={<BotMessageSquareIcon />}
+          title={
+            <>
+              <strong>Plan Bot</strong> replied
+            </>
+          }
+        >
+          <TraceNote>It is on Friday’s milestone, as the second of three tasks. Ship it this week.</TraceNote>
+        </TraceEvent>
+        <TraceEvent
+          icon={<CheckCircleIcon />}
+          title="You approved: Start Claude Code on build-02"
+          action={
+            <Button variant="ghost" size="xs">
+              Open session
+              <ExternalLinkIcon />
+            </Button>
+          }
+        />
+        <TraceEvent
+          icon={<AlertCircleIcon />}
+          tone="danger"
+          title="It failed: Start Claude Code on build-02"
+          detail="The host is offline."
+        />
       </div>
       <ProposedInstructions />
       <div className="flex flex-col gap-2">
@@ -653,36 +657,7 @@ function ProposedInstructions() {
 function ChatStatusBody() {
   return (
     <div className="flex w-full max-w-184 flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <TranscriptDivider icon={<WorkflowIcon />}>
-          Context handoff <span>Claude Sonnet 4.5</span>
-          <ArrowRightIcon />
-          <span className="text-fg">
-            GPT-5 Codex <span className="text-fg-subtle">High</span>
-          </span>
-        </TranscriptDivider>
-        <TranscriptDivider icon={<AlertCircleIcon />} tone="danger">
-          Handoff failed <span>Claude Sonnet 4.5</span>
-          <ArrowRightIcon />
-          <span className="line-through">Gemini 2.5 Pro</span>
-        </TranscriptDivider>
-        <TranscriptDivider icon={<GitBranchIcon />}>
-          <a href="#chatstatus" className="text-operate text-link">
-            Continued from chat
-          </a>
-        </TranscriptDivider>
-        <TranscriptDivider
-          icon={<CheckCircleIcon />}
-          action={
-            <Button variant="ghost" size="xs">
-              <ExternalLinkIcon />
-              Open session
-            </Button>
-          }
-        >
-          You approved: Start Claude Code on build-02
-        </TranscriptDivider>
-      </div>
+      <TranscriptDivider>Yesterday</TranscriptDivider>
       <ChatErrorBanner
         title="Turn failed"
         onDismiss={() => {}}
@@ -1301,7 +1276,7 @@ export function ChatSection() {
         id="chatcards"
         title="Cards"
         meta="chat-cards.tsx"
-        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
+        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. TraceEvent is what woke a bot or was decided while it waited, one quiet line on the left: its glyph takes the tone, why goes under the words, and what another bot said folds under them. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
         code={`<ChangedFilesCard title="3 files changed" additions={80} deletions={12} actions={…}><ChangedFileRow path="runner/step.ts" additions={42} deletions={8} /></ChangedFilesCard>`}
       >
         <ChatCardsDemo />
@@ -1311,7 +1286,7 @@ export function ChatSection() {
         id="chatstatus"
         title="Dividers and status"
         meta="chat-status.tsx"
-        desc="Boundaries and status. TranscriptDivider marks where who answers, or where the thread came from, changes; its action is a control after the label (Open session after an approval that started one). ChatErrorBanner is a failed turn: the error clamped to three lines with Show details and actions that name what they do. ChatNotice is one line about the run in its tone: a limit near or hit, a provider reconnecting. FloatingChip floats over the transcript while what it points to is scrolled away; its notice form is a quiet wash."
+        desc="Boundaries and status. TranscriptDivider marks where a new day starts, its date between two hairlines. ChatErrorBanner is a failed turn: the error clamped to three lines with Show details and actions that name what they do. ChatNotice is one line about the run in its tone: a limit near or hit, a provider reconnecting. FloatingChip floats over the transcript while what it points to is scrolled away; its notice form is a quiet wash."
         code={`<ChatErrorBanner title="Turn failed" actions={<ChatErrorAction variant="danger">Continue task</ChatErrorAction>} onDismiss={…}>{error}</ChatErrorBanner>`}
       >
         <ChatStatusDemo />

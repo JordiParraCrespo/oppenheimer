@@ -4,6 +4,7 @@ import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../../../mail/domain/mail.errors';
+import type { AttachmentUnread } from '../../../../../mail/infrastructure/attachment-reader.port';
 import type { GmailSearchPage } from '../../../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { ReadMailAttachmentQuery } from '../../../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
@@ -13,16 +14,14 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
-import {
-  STEP_OUTCOME_DATA_KEY,
-  stepOutcomeOfData,
-} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import { unreadCause } from '../bot-mail-text.policy';
 import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
 
 /**
@@ -190,8 +189,8 @@ describe('BotMailToolsFactory', () => {
 
     expect(first.content).toContain('<email>\nTotal due: 1,250.00 EUR\n</email>');
     expect(past.content).toMatch(/^Refused: this turn has already opened/);
-    expect(stepOutcomeOfData(past.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
-      'attachments one turn may open',
+    expect(codedReason(past.data)).toBe(
+      `Over the ${MAIL_ATTACHMENTS_PER_TURN} attachments one turn may open`,
     );
     expect(
       execute.mock.calls.filter(([query]) => query instanceof ReadMailAttachmentQuery),
@@ -203,15 +202,27 @@ describe('BotMailToolsFactory', () => {
       filename: 'old.doc',
       mimeType: 'application/msword',
       sizeBytes: 2048,
-      reading: { kind: 'unreadable', reason: 'This format cannot be read.' },
+      reading: {
+        kind: 'unreadable',
+        reason: 'Files of type application/msword are not opened; only its name is known.',
+        why: 'type',
+        type: 'application/msword',
+      },
       bytes: Buffer.from(''),
     }));
     const input = { account: 'Work', message_id: 'm1', part_id: '1' };
     const { content, data } = await tool('read_mail_attachment').run(input, { signal });
     expect(content).toContain('not opened');
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'This format cannot be read.',
-    );
+    expect(codedReason(data)).toBe('Files of type application/msword are not opened.');
+  });
+
+  // What breaks this: a scanned invoice told as damaged.
+  it.each<[AttachmentUnread['why'], string]>([
+    ['scan', 'attachmentScan'],
+    ['damaged', 'attachmentDamaged'],
+    ['untyped', 'attachmentNoType'],
+  ])('tells an attachment that is %s apart', (why, code) => {
+    expect(unreadCause({ why } as AttachmentUnread).code).toBe(code);
   });
 
   it.each([
@@ -227,7 +238,7 @@ describe('BotMailToolsFactory', () => {
     }));
     const input = { account: 'Work', message_id: 'm1', part_id: '1' };
     const { data, content } = await tool('read_mail_attachment').run(input, { signal });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    expect(codedReason(data)).toBe(reason);
     // The bot reads its own words for it, never the person's line.
     expect(content).not.toContain('The image is too large to show');
     expect(attachments.insert).toHaveBeenCalledTimes(shown);

@@ -4,6 +4,7 @@ import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import { BOT_APPROVAL_REACHES, type BotApprovalStatus, knownScopes } from '@oppenheimer/shared';
 import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { causeOfRecord } from '../domain/messages/bot-step-cause.policy';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
 
 @Injectable()
@@ -28,7 +29,8 @@ export class BotApprovalMapper
     record.subjectLabel = entity.subject?.label ?? null;
     record.sharesOutside = entity.sharesOutside;
     record.perCallOnly = entity.perCallOnly;
-    record.reviewNote = entity.reviewNote;
+    record.reviewNote = entity.reviewNote === null ? null : storableText(entity.reviewNote);
+    record.reviewCause = entity.reviewCause && storableJson(entity.reviewCause);
     record.reach = entity.reach;
     record.decidedByUserId = entity.decidedByUserId;
     record.decidedWithScopes = entity.decidedWithScopes ? [...entity.decidedWithScopes] : null;
@@ -60,6 +62,7 @@ export class BotApprovalMapper
         sharesOutside: record.sharesOutside ?? false,
         perCallOnly: record.perCallOnly ?? false,
         reviewNote: record.reviewNote ?? null,
+        reviewCause: causeOfRecord(record.reviewCause),
         reach: oneOf(BOT_APPROVAL_REACHES, record.reach),
         decidedByUserId: record.decidedByUserId,
         decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,

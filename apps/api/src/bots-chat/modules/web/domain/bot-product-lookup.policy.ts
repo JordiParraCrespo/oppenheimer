@@ -1,7 +1,8 @@
 import { minorUnits, roundHalfUp, sumExact, toFixedExact } from '@oppenheimer/shared/decimal';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import type { BotStepCause } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
-import { sharedReason } from './web-reason.policy';
+import { sharedCause } from './web-reason.policy';
 
 /**
  * `product_lookup`'s rules: which listing on a retailer's page is the exact
@@ -299,21 +300,21 @@ export interface PageVerdict {
 
 /**
  * One page asked about: what it came to, or why it was not read, in words for
- * the model (`failed`) and for the person's chat (`reason`).
+ * the model (`failed`) and for the person's chat (`cause`).
  */
 export interface PageOutcome {
   url: string;
-  verdict: PageVerdict | { failed: string; reason: string };
+  verdict: PageVerdict | { failed: string; cause: BotStepCause };
 }
 
 /**
- * Why a lookup read no page at all, for the person's chat: the pages' reason
+ * Why a lookup read no page at all, for the person's chat: the pages' cause
  * when they share one; null when it read a page.
  */
-export function whyNoneRead(pages: readonly PageOutcome[]): string | null {
-  const reasons = pages.flatMap(({ verdict }) => ('failed' in verdict ? [verdict.reason] : []));
-  if (reasons.length < pages.length) return null;
-  return sharedReason(reasons, (count) => `None of the ${count} pages was read`);
+export function whyNoneRead(pages: readonly PageOutcome[]): BotStepCause | null {
+  const causes = pages.flatMap(({ verdict }) => ('failed' in verdict ? [verdict.cause] : []));
+  if (causes.length < pages.length) return null;
+  return sharedCause(causes, 'pages');
 }
 
 /**

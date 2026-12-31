@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import {
   ArrowRight,
   CalendarClock,
@@ -51,24 +51,20 @@ const COLUMN_KEYS = {
 
 /**
  * A task on a project or milestone the bot follows that woke it: "“Ship the
- * docs” moved from Not started to In progress", in red when it was blocked.
+ * docs” moved from Not started to In progress", its glyph red when it was blocked.
  * Drawn from what Plan logged.
  */
 export function TaskEventLine({ event }: { event: BotTaskEvent }) {
   const { t } = useTranslation();
-  const line = t(TASK_KEYS[event.event], {
-    title: event.title,
-    from: event.from ? t(COLUMN_KEYS[event.from]) : '',
-    to: event.to ? t(COLUMN_KEYS[event.to]) : '',
-  });
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={TASK_ICONS[event.event]}
       tone={event.event === 'blocked' ? 'danger' : 'default'}
-    >
-      <span className="max-w-xl truncate" title={line}>
-        {line}
-      </span>
-    </TranscriptDivider>
+      title={t(TASK_KEYS[event.event], {
+        title: event.title,
+        from: event.from ? t(COLUMN_KEYS[event.from]) : '',
+        to: event.to ? t(COLUMN_KEYS[event.to]) : '',
+      })}
+    />
   );
 }

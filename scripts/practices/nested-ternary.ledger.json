@@ -15,7 +15,7 @@
   "apps/api/src/bots-chat/application/messages/bot-artifact-tools.factory.ts": 1,
   "apps/api/src/bots-chat/application/peers/bot-creation.policy.ts": 1,
   "apps/api/src/bots-chat/application/tools/bot-self-tools.factory.ts": 1,
-  "apps/api/src/bots-chat/application/turns/bot-subagent-runner.factory.ts": 2,
+  "apps/api/src/bots-chat/application/turns/bot-subagent-runner.factory.ts": 1,
   "apps/api/src/bots-chat/application/turns/turn-activity.policy.ts": 1,
   "apps/api/src/bots-chat/commands/deliver-bot-answer/__tests__/deliver-bot-answer.command-handler.spec.ts": 1,
   "apps/api/src/bots-chat/domain/channels/bot-channel-turn.policy.ts": 1,

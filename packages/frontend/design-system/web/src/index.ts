@@ -91,9 +91,6 @@ export {
 export type { ProposedPlanLabels } from './components/chat-cards';
 export {
   AnsweredQuestions,
-  BotExchange,
-  BotExchangeFoldTurn,
-  BotExchangeTurn,
   ChangedFileRow,
   ChangedFilesCard,
   ContextCard,
@@ -129,6 +126,9 @@ export {
   ApprovalCommand,
   ApprovalFile,
   ApprovalPanel,
+  DecisionChoices,
+  FormPanel,
+  FormPanelField,
   optionLetter,
   QuestionOwnAnswer,
   QuestionPanel,
@@ -181,6 +181,7 @@ export {
 export {
   Trace,
   TraceCommand,
+  TraceEvent,
   TraceGroup,
   TraceLive,
   TraceNote,
@@ -397,7 +398,6 @@ export {
   InboxMessage,
   InboxMessageActions,
   InboxMessageBody,
-  InboxMessageChoices,
   InboxMessageFacts,
   InboxPosition,
   InboxQuestion,

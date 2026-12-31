@@ -8,6 +8,10 @@ Only http and https pages can be fetched, not {{protocol}}. Give the page's http
 
 A URL with a user name or password is refused. Give the same address without them, or ask the person for a public one.
 
+<!-- fragment: refused-not-a-url -->
+
+That is not a valid URL.
+
 <!-- fragment: refused-not-public -->
 
 That address is not on the public internet. Find the page with web search, or ask the person for a public address.
@@ -96,6 +100,26 @@ Shown to the person under your reply: {{shownCount}} of {{imagesCount}}.
 <!-- fragment: show -->
 
 refused, that is not a PNG, JPEG, GIF or WebP image. Find that picture's own PNG, JPEG, GIF or WebP address, or give the page instead.
+
+<!-- fragment: no-answer -->
+
+No answer within {{seconds}} seconds.
+
+<!-- fragment: connection-failed -->
+
+The connection failed.
+
+<!-- fragment: connection-failed-code -->
+
+The connection failed ({{code}}).
+
+<!-- fragment: too-many-redirects -->
+
+More than {{max}} redirects.
+
+<!-- fragment: fetch-image-answered -->
+
+The address answered {{status}}.
 
 <!-- fragment: fetch-image-reason -->
 

@@ -4,10 +4,13 @@ import {
   approvalFinishedWords,
   approvalResolved,
   approvalStartedWords,
+  approvedCallFailure,
   deniedWords,
   stoppedLine,
 } from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
+import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
@@ -69,6 +72,17 @@ describe('BotApprovalEntity', () => {
     approval.clearEvents();
     expect(() => approval.deny('user-1', NOW)).toThrow(INVALID);
     expect(approval.domainEvents).toEqual([]);
+  });
+
+  // What breaks this: a card that says why it asks in English alone, or in a
+  // code alone, which an older client cannot say.
+  it('keeps why it asks as a code and in words, and neither when the call says it all', () => {
+    const because = causeOf('hostRefused', { host: 'mac-mini', because: causeOf('EXEC_002') });
+    expect(pending(undefined, { because })).toMatchObject({
+      reviewCause: because,
+      reviewNote: 'mac-mini refused: this program is not on the host’s allowlist',
+    });
+    expect(pending()).toMatchObject({ reviewCause: null, reviewNote: null });
   });
 
   it('starts pending, undecided, with a summary cut to fit the card', () => {
@@ -149,13 +163,15 @@ describe('the words that open an approval’s turns', () => {
     const approval = pending();
     approval.approve('user-1', NOW);
     approval.recordResult('Started session s-1.', false);
-    expect(approvalFinishedWords(approval, 'Ana')).toBe(
+    expect(approvalFinishedWords(approval, 'Ana', { isError: false })).toBe(
       'Ana approved a call, and it finished: Start Claude Code on build-02\nIt ran: Started session s-1.',
     );
     const failed = pending();
     failed.approve('user-1', NOW);
     failed.recordResult('Host offline.', true);
-    expect(approvalFinishedWords(failed, 'Ana')).toContain('It ran and failed: Host offline.');
+    expect(approvalFinishedWords(failed, 'Ana', { isError: true })).toContain(
+      'It ran and failed: Host offline.',
+    );
   });
 
   it('says who denied it, with their note, and names nobody when the name is unknown', () => {
@@ -164,6 +180,44 @@ describe('the words that open an approval’s turns', () => {
     expect(deniedWords(approval, ' ')).toBe(
       'The person denied: Start Claude Code on build-02\nTheir note: Use staging',
     );
+  });
+});
+
+describe('approvedCallFailure', () => {
+  // What breaks this: "Done: Run pnpm test" over a command that ended with exit code 1.
+  it('is the reason of a call that answered and did not do its work', () => {
+    expect(
+      approvedCallFailure({
+        content: 'It ran.\nExit code 1',
+        isError: false,
+        outcome: failedBecause('Exit code 1'),
+      }),
+    ).toEqual({ kind: 'failed', reason: 'Exit code 1' });
+  });
+
+  it('is the first line of a call that errored', () => {
+    expect(
+      approvedCallFailure({ content: 'SESSIONS_010: Host offline.\nTry later', isError: true }),
+    ).toEqual({ kind: 'failed', reason: 'SESSIONS_010: Host offline.' });
+  });
+
+  // What breaks this: "Done" over a call Gmail stopped, or the advice to the model shown as the reason.
+  it('names the system that limited the call and until when, whether it errored or stopped partway', () => {
+    const rateLimit = { system: 'Gmail', resetAt: NOW };
+    for (const isError of [true, false]) {
+      expect(
+        approvedCallFailure({ content: 'MAIL_008: wait, do not retry', isError, rateLimit }),
+      ).toEqual({
+        kind: 'failed',
+        reason: 'Gmail is limiting requests until 10:00 UTC, so some of it may not be done.',
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until: NOW.toISOString() } },
+      });
+    }
+  });
+
+  it('is null for a call that did its work, or put another on a card', () => {
+    expect(approvedCallFailure({ content: 'Sent', isError: false })).toBeNull();
+    expect(approvedCallFailure({ content: 'Asked', isError: false, outcome: ASKED })).toBeNull();
   });
 });
 
@@ -177,7 +231,15 @@ describe('approvalEventOf', () => {
     expect(approvalEventOf(approval)).toMatchObject({ outcome: 'approved', sessionId: SESSION });
   });
 
-  it('carries no session for a call that started none, a failed call or a denied one', () => {
+  // What breaks this: "it may have done it" about a terminal, and no way to the terminal.
+  it('keeps the session of a call that may have reached it and was not confirmed', () => {
+    const unsure = pending();
+    unsure.approve('user-1', NOW);
+    unsure.recordResult('The host did not answer in time; it may have done it.', true, SESSION);
+    expect(approvalEventOf(unsure)).toMatchObject({ outcome: 'failed', sessionId: SESSION });
+  });
+
+  it('carries no session for a call that reached none, or a denied one', () => {
     const quiet = pending();
     quiet.approve('user-1', NOW);
     quiet.recordResult(`Started session ${SESSION} on host h-1.`, false);
@@ -185,7 +247,7 @@ describe('approvalEventOf', () => {
 
     const failed = pending();
     failed.approve('user-1', NOW);
-    failed.recordResult('SESSIONS_010: Host offline.', true, SESSION);
+    failed.recordResult('SESSIONS_010: Host offline.', true);
     expect(approvalEventOf(failed)).toMatchObject({ outcome: 'failed', sessionId: null });
 
     const denied = pending();

@@ -1,16 +1,32 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Duration, systemClock } from '@oppenheimer/backend-core';
+import { AppError, type AppErrorOptions, Duration, systemClock } from '@oppenheimer/backend-core';
+import {
+  ArgumentInvalidException,
+  ArgumentNotProvidedException,
+  ArgumentOutOfRangeException,
+  NotFoundException,
+  VersionConflictException,
+} from '@oppenheimer/backend-ddd';
 import { z } from 'zod';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { AutomationErrors } from '../../../automations/domain/automations.errors';
+import { BotErrors } from '../../../bots/domain/bots.errors';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
+import { SessionErrors } from '../../../sessions/domain/sessions.errors';
+import { TaskErrors } from '../../../tasks/domain/tasks.errors';
+import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
+import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../__tests__/coded-reason.spec-support';
 import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
+import { AutoReviewIncompleteError } from '../../domain/approvals/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
 import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
   ASKED,
   STEP_OUTCOME_DATA_KEY,
@@ -22,6 +38,8 @@ import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import {
   type BotToolCallContext,
   type BotToolContext,
+  BotToolRefusal,
+  BotToolUnconfirmed,
   defineBotTool,
   describeToolFailure,
 } from '../tools/bot-tool.factory';
@@ -113,6 +131,76 @@ describe('defineBotTool, a read-only tool', () => {
   });
 });
 
+/**
+ * An error under a step. What breaks this: a send its host never answered,
+ * which may have gone, told in the words of its code alone ("try again").
+ */
+describe('defineBotTool, a call that throws', () => {
+  const unsent = (options: AppErrorOptions) => new AppError(TelegramErrors.SEND_FAILED, options);
+  it.each<[string, Error, string | null]>([
+    [
+      'of our catalog, whatever it adds',
+      new AppError(TaskErrors.NOT_FOUND, { detail: 'No task 7' }),
+      'catalogError',
+    ],
+    [
+      'that says the message may still have gone',
+      unsent({ detail: 'The message may still have gone.' }),
+      'sendUnconfirmed',
+    ],
+    [
+      'with a host’s own words',
+      unsent({ detail: 'chat not found', extensions: { upstreamCode: 'TG_009' } }),
+      null,
+    ],
+    ['with a system’s own words', unsent({ upstreamMessage: 'chat not found' }), null],
+    [
+      'of a WhatsApp send that may have gone',
+      new AppError(WhatsappErrors.SEND_FAILED, { detail: 'It may still have gone.' }),
+      'sendUnconfirmed',
+    ],
+    ...[
+      TaskErrors.VERSION_CONFLICT,
+      TaskErrors.STALE_POSITION,
+      BotErrors.DOCUMENT_CONFLICT,
+      BotErrors.MEMORY_CONFLICT,
+      AutomationErrors.VERSION_CONFLICT,
+    ].map((definition): [string, Error, string] => [
+      `of something that changed since (${definition.code})`,
+      new AppError(definition),
+      'changedMeanwhile',
+    ]),
+    ['of a stale write', new VersionConflictException('stale'), 'changedMeanwhile'],
+    ['of nothing found', new NotFoundException('none'), 'notFound'],
+    ['of a wrong argument', new ArgumentInvalidException('no'), 'inputInvalid'],
+    ['of a missing argument', new ArgumentNotProvidedException('no'), 'inputInvalid'],
+    ['of an argument out of range', new ArgumentOutOfRangeException('no'), 'inputInvalid'],
+    [
+      'of a session whose host is offline, never as a file not sent',
+      new AppError(SessionErrors.HOST_OFFLINE, { detail: 'The prompt was not sent.' }),
+      'sessionHostOffline',
+    ],
+    [
+      'of a session that is stopped, never as a file it cannot take',
+      new AppError(SessionErrors.NOT_RUNNING),
+      'sessionStopped',
+    ],
+    ['that nobody foresaw', new Error('boom'), 'unexpected'],
+    ['a tool refused with', new BotToolRefusal('Say where.'), null],
+    [
+      'of a write nothing confirmed',
+      new BotToolUnconfirmed('Not confirmed.'),
+      'commentUnconfirmed',
+    ],
+  ])('gives a code to an error %s, or leaves its words: %#', async (_, error, code) => {
+    const { run, call } = setup();
+    run.mockRejectedValueOnce(error);
+    const result = await call({ task: 'deploy' }, { permission: 'full' });
+    expect(result.isError).toBe(true);
+    expect(codedCause(result.data)?.code ?? null).toBe(code);
+  });
+});
+
 describe('defineBotTool, an asking tool', () => {
   it('raises a card for a valid call under Ask for approval, runs nothing, and tells the model to end its turn', async () => {
     const { run, approvals, call } = setup();
@@ -127,7 +215,7 @@ describe('defineBotTool, an asking tool', () => {
       subject: { kind: 'host', key: 'b2', label: 'host b2' },
       sharesOutside: false,
       perCallOnly: false,
-      reviewNote: null,
+      because: null,
     });
     expect(result.isError).toBeUndefined();
     expect(result.content).toContain('"Start deploy"');
@@ -141,6 +229,9 @@ describe('defineBotTool, an asking tool', () => {
     const result = await call({ task: '' });
     expect(result).toMatchObject({ isError: true });
     expect(result.content).toContain('Invalid input');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.cause?.code).toBe(
+      'inputInvalid',
+    );
     expect(approvals.request).not.toHaveBeenCalled();
   });
 
@@ -150,9 +241,10 @@ describe('defineBotTool, an asking tool', () => {
     expect(result.content).toContain('"Stop the old thing"');
     expect(result.content).toContain('only one can wait at a time');
     // Drawn as asked, the person would look for a card that is not there.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
       kind: 'failed',
       reason: 'Another card is still waiting for an answer',
+      cause: { code: 'cardWaiting', values: {} },
     });
     expect(run).not.toHaveBeenCalled();
   });
@@ -347,7 +439,7 @@ describe('defineBotTool, the owner’s rules', () => {
     );
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewNote: 'Paused by your rule “Ask before prod”' }),
+      expect.objectContaining({ because: causeOf('rulePaused', { rule: 'Ask before prod' }) }),
     );
   });
 
@@ -362,9 +454,9 @@ describe('defineBotTool, the owner’s rules', () => {
       { permission: 'full', permissions: permissionsOf([], [askProd]), reviewer: broken },
     );
     expect(run).not.toHaveBeenCalled();
-    expect(approvals.request.mock.calls.map(([request]) => request.reviewNote)).toEqual([
-      'Your rules could not be checked just now, so this asks.',
-      'Your rules could not be checked just now, so this asks.',
+    expect(approvals.request.mock.calls.map(([request]) => request.because)).toEqual([
+      causeOf('rulesUnchecked'),
+      causeOf('rulesUnchecked'),
     ]);
   });
 
@@ -429,7 +521,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({
-        reviewNote: 'Auto left this to you: Nothing you said asks for this.',
+        because: causeOf('autoLeft', { reason: 'Nothing you said asks for this.' }),
       }),
     );
   });
@@ -451,6 +543,18 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(result).toMatchObject({ isError: true });
   });
 
+  it('says on the card that the call was too long to review whole, not that the review failed', async () => {
+    const { run, approvals, call } = setup();
+    const long = reviewer(async () => {
+      throw new AutoReviewIncompleteError();
+    });
+    await call({ task: 'deploy' }, { permission: 'auto', autoReviewer: long });
+    expect(run).not.toHaveBeenCalled();
+    expect(approvals.request).toHaveBeenCalledWith(
+      expect.objectContaining({ because: causeOf('autoTooLong') }),
+    );
+  });
+
   it('raises the card when the review fails, never running the call unreviewed', async () => {
     const { run, approvals, call } = setup();
     const broken = reviewer(async () => {
@@ -460,7 +564,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({
-        reviewNote: 'Auto could not review this just now, so it asks.',
+        because: causeOf('autoUnchecked'),
       }),
     );
   });
@@ -519,7 +623,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(auto.review).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewNote: 'Paused by your rule “Ask before prod”' }),
+      expect.objectContaining({ because: causeOf('rulePaused', { rule: 'Ask before prod' }) }),
     );
   });
 

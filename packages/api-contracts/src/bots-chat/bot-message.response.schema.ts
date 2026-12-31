@@ -20,10 +20,28 @@ import {
   PULL_REQUEST_WAKE_EVENTS,
   TASK_STATUSES,
 } from '@oppenheimer/shared';
+import { BOT_STEP_CAUSES } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 import { botAttachmentResponseSchema } from './bot-attachment.response.schema.js';
 import { botTurnResponseSchema } from './bot-turn.response.schema.js';
+
+const causeCodeSchema = z.object({
+  code: z.enum(BOT_STEP_CAUSES).meta({ description: 'Which cause.' }),
+  values: z.record(z.string(), z.string()).meta({
+    description:
+      'What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).',
+  }),
+});
+
+/** Why a call did not do its work, or waits for its owner, as a code a client says in its own language. */
+export const botStepCauseResponseSchema = causeCodeSchema
+  .extend({
+    because: causeCodeSchema.optional().meta({
+      description: 'The cause behind it, when it has one: what a host refused with.',
+    }),
+  })
+  .meta({ id: 'BotStepCauseResponseDto' });
 
 /** One subagent a `delegate` call ran. */
 export const botSubagentRunResponseSchema = z
@@ -31,7 +49,15 @@ export const botSubagentRunResponseSchema = z
     task: z.string().meta({ description: 'The task the bot gave it.' }),
     status: z.enum(BOT_SUBAGENT_STATUSES),
     result: z.string().meta({
-      description: 'Its answer, cut short; on a failure, why. Empty when it said nothing.',
+      description:
+        'Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'Why it did not finish, as a code; absent when it did, when only `result` says it, and on older runs.',
+    }),
+    written: z.string().optional().meta({
+      description: 'With `cause`: what it had written, without why. Empty when it wrote nothing.',
     }),
     toolCalls: z.array(z.string()).meta({ description: 'The tools it called, in order.' }),
     inputTokens: z.number(),
@@ -58,15 +84,19 @@ export const botToolStepRateLimitResponseSchema = z
   })
   .meta({ id: 'BotToolStepRateLimitResponseDto' });
 
-/** What became of a call that answered without an error and still did not do its work, or may not have. */
+/** What became of a call that did not do its work, or may not have. */
 export const botToolStepOutcomeResponseSchema = z
   .object({
     kind: z.enum(BOT_STEP_OUTCOMES).meta({
       description:
-        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
+        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
     }),
     reason: z.string().nullable().meta({
       description: 'Why it failed, on one line ("Exit code 1"); null when it was asked for.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'The same as a code; absent when only the words say it (a system’s own), and on older steps.',
     }),
   })
   .meta({ id: 'BotToolStepOutcomeResponseDto' });
@@ -111,7 +141,7 @@ export const botToolStepResponseSchema = z
     }),
     outcome: botToolStepOutcomeResponseSchema.nullable().meta({
       description:
-        'What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say.',
+        'What became of a call that did not do its work, or may not have; null when it did, while it runs, when only the output says why (`isError` with no code), and when `rateLimit` says what stopped it.',
     }),
   })
   .meta({ id: 'BotToolStepResponseDto' });
@@ -135,11 +165,19 @@ export const botApprovalEventResponseSchema = z
     summary: z.string().meta({ description: "The card's line: what the call does, in words." }),
     sessionId: uuidSchema.nullable().meta({
       description:
-        'The session the approved call started, wrote to or answered; null for any other call, and until it has run.',
+        'The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed; null for any other call, and until it has run.',
     }),
     approvalId: uuidSchema.optional().meta({
       description:
         'The card it decided, as the stream’s `approval_resolved` named it; absent on older lines.',
+    }),
+    reason: z.string().optional().meta({
+      description:
+        'Why an approved call did not do its work, on one line; absent when it did, and on older lines.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older lines.',
     }),
     stage: z.enum(BOT_APPROVAL_EVENT_STAGES).optional().meta({
       description:

@@ -29,6 +29,7 @@ import {
   toolLimit,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../../domain/tools/bot-tool-text.policy';
@@ -40,6 +41,7 @@ import {
   fenceMail,
   formatSize,
   MAIL_UNTRUSTED_NOTE,
+  unreadCause,
 } from './bot-mail-text.policy';
 
 /** Results one search call asks each account for. */
@@ -289,7 +291,7 @@ export class BotMailToolsFactory implements BotToolArea {
             promptText('mail/tools.read-mail-attachment-refused-turn-has', {
               mailAttachmentsPerTurn: String(MAIL_ATTACHMENTS_PER_TURN),
             }),
-            `Over the ${MAIL_ATTACHMENTS_PER_TURN} attachments one turn may open`,
+            causeOf('attachmentsSpent', { max: String(MAIL_ATTACHMENTS_PER_TURN) }),
           );
         }
         const connection = await this.accounts.one(context.owner, input.account);
@@ -303,7 +305,7 @@ export class BotMailToolsFactory implements BotToolArea {
         );
         const named = `"${file.filename}" (${file.mimeType}, ${formatSize(file.sizeBytes)})`;
         if (file.reading.kind === 'unreadable') {
-          return notDone(`${named}: not opened. ${file.reading.reason}`, file.reading.reason);
+          return notDone(`${named}: not opened. ${file.reading.reason}`, unreadCause(file.reading));
         }
         if (file.reading.kind === 'image') return this.showImage(file, file.reading, context);
         return [
@@ -332,7 +334,7 @@ export class BotMailToolsFactory implements BotToolArea {
           formatSize: formatSize(file.bytes.length),
           formatSize2: formatSize(BOT_IMAGE_MAX_BYTES),
         }),
-        'The image is too large to show',
+        causeOf('imageTooLarge'),
       );
     }
     const shown = await this.shownImages.store({

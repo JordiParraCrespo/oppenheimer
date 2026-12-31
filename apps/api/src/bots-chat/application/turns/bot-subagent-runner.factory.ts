@@ -6,15 +6,13 @@ import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/back
 import { Clock, Time } from '@oppenheimer/backend-core';
 import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_STREAM } from '../../bots-chat.di-tokens';
-import { cut } from '../../domain/tools/bot-tool-text.policy';
 import {
   composeSubagentPrompt,
   composeSubagentTask,
   SUBAGENT_CONCURRENCY,
   SUBAGENT_MAX_STEPS,
-  SUBAGENT_RESULT_MAX,
   SUBAGENT_TIME_LIMIT_MS,
-  subagentFailure,
+  subagentEnd,
   subagentStatusOf,
   toQueuedSubagentProgress,
 } from '../../domain/turns/bot-subagent.policy';
@@ -109,12 +107,14 @@ export class BotSubagentRunnerFactory {
       cacheWrite: 0,
     };
     // A child still waiting for a slot when the turn is stopped never starts.
-    if (turn.aborted) return progress.ended(ended(task, 'cancelled', null, tally));
+    if (turn.aborted)
+      return progress.ended(ended(task, 'cancelled', { error: null, started: false }, tally));
     progress.started(this.clock.now());
     const clock = AbortSignal.timeout(SUBAGENT_TIME_LIMIT_MS);
     const signal = AbortSignal.any([turn, clock]);
     let reason: 'completed' | 'cancelled' | 'max_steps' | 'failed' = 'failed';
     let error: string | null = null;
+    let started = true;
     let scratchDir: string | undefined;
     try {
       scratchDir = await mkdtemp(join(tmpdir(), 'bot-subagent-'));
@@ -143,12 +143,14 @@ export class BotSubagentRunnerFactory {
         }
       }
     } catch {
-      error = 'It could not start.';
+      started = false;
     } finally {
       if (scratchDir) await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
     }
     const stopped = turn.aborted ? 'turn' : clock.aborted ? 'time_limit' : null;
-    return progress.ended(ended(task, subagentStatusOf(reason, stopped), error, tally));
+    return progress.ended(
+      ended(task, subagentStatusOf(reason, stopped), { error, started }, tally),
+    );
   }
 }
 
@@ -213,23 +215,17 @@ interface Tally {
   cacheWrite: number;
 }
 
-/**
- * A child's run: its answer, or, for one that did not complete, why, then
- * what it had written by then.
- */
+/** A child's run: what it answered or, for one that did not complete, why and what it had written (`subagentEnd`). */
 function ended(
   task: string,
   status: BotSubagentRun['status'],
-  error: string | null,
+  failure: { error: string | null; started: boolean },
   tally: Tally,
 ): BotSubagentRun {
-  const said = tally.texts.join('\n\n').trim();
-  const why = status === 'completed' ? '' : subagentFailure(status, error);
-  const result = !why ? said : said ? `${why}\n\nWhat it had written:\n${said}` : why;
   return {
     task,
     status,
-    result: cut(result, SUBAGENT_RESULT_MAX),
+    ...subagentEnd(status, tally.texts.join('\n\n').trim(), failure),
     toolCalls: tally.toolCalls,
     inputTokens: tally.input,
     outputTokens: tally.output,

@@ -1,4 +1,5 @@
 import type { SessionTranscriptEntry, SessionTranscriptPage } from '@oppenheimer/shared';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
@@ -82,13 +83,13 @@ const REASON_PHRASES = {
 } as const satisfies Record<NonNullable<SessionTranscriptPage['reason']>, string>;
 
 /** The same, for the person's chat. */
-const UNREAD: Record<NonNullable<SessionTranscriptPage['reason']>, string> = {
-  cloud_vendor: 'Its conversation is in its vendor’s cloud',
-  agent_keeps_none: 'Its agent keeps no conversation to read',
-  runner_too_old: 'The runner on its host is too old for this',
-  host_offline: 'Its host is offline',
-  timed_out: 'Its host did not answer in time',
-  host_refused: 'Its host could not read it',
+const UNREAD: Record<NonNullable<SessionTranscriptPage['reason']>, BotStepCause> = {
+  cloud_vendor: causeOf('cloudVendor'),
+  agent_keeps_none: causeOf('agentKeepsNone'),
+  runner_too_old: causeOf('sessionHostTooOld'),
+  host_offline: causeOf('sessionHostOffline'),
+  timed_out: causeOf('sessionHostQuiet'),
+  host_refused: causeOf('sessionHostUnread'),
 };
 
 /** Why a page holds no conversation, on the step's line; null for one that was read. */

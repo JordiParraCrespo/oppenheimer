@@ -1,19 +1,25 @@
 import { commandLine } from '@oppenheimer/shared/text';
 import type { HostExecOutcome } from '../../../../../sessions/modules/host-access/application/host-exec.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
   failedBecause,
 } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
-import { hostFailure, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
+import {
+  type HostRefusals,
+  hostFailure,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /**
  * What each of the runner's refusals means, said plainly, so the bot does
  * not guess (EXEC_001 read as "not on the list" sends the person to the
  * wrong fix), and the next step for it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice: string }> = {
   EXEC_001: {
     meaning: promptText('sessions/tools-host-command.refusals-exec-001'),
     advice: promptText('sessions/tools-host-command.refusals-exec-001-advice'),
@@ -76,7 +82,7 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
         host,
       });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       return promptText('sessions/tools-host-command.host-refused', {
         host,
         code: outcome.code,
@@ -95,9 +101,9 @@ export function hostCommandFailure(outcome: HostExecOutcome, host: string): BotS
   }
   if (outcome.kind !== 'ran') return hostFailure(outcome, host);
   const { timedOut, exitCode } = outcome.run;
-  if (timedOut) return failedBecause('Stopped at its time limit');
-  if (exitCode === null) return failedBecause('Ended by a signal');
-  return exitCode === 0 ? null : failedBecause(`Exit code ${exitCode}`);
+  if (timedOut) return failedBecause(causeOf('timeLimit'));
+  if (exitCode === null) return failedBecause(causeOf('signal'));
+  return exitCode === 0 ? null : failedBecause(causeOf('exitCode', { exit: String(exitCode) }));
 }
 
 function stream(name: 'stdout' | 'stderr', text: string, truncated?: boolean): string {

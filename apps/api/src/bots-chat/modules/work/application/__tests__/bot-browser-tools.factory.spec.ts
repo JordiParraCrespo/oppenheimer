@@ -5,12 +5,10 @@ import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-su
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
-import {
-  STEP_OUTCOME_DATA_KEY,
-  stepOutcomeOfData,
-} from '../../../../domain/messages/bot-step-outcome.policy';
+import { causeWords } from '../../../../domain/messages/bot-step-cause.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
@@ -253,7 +251,7 @@ describe('use_browser', () => {
   ])('says for the chat what %s came to', async (code, reason) => {
     const { call } = setup({}, { kind: 'failed', code, detail: 'raw' });
     const { data } = await call({ action: 'open', url: 'https://shop.example' });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(reason);
+    expect(codedReason(data)).toMatch(reason);
   });
 });
 
@@ -355,7 +353,8 @@ describe('submit_in_browser', () => {
   ])('reports %s as unconfirmed, never as done, and not to retry', async (_, answer, reason) => {
     const result = await approved(answer).run();
     const { content } = result;
-    expect(result.outcome).toEqual({ kind: 'failed', reason });
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason });
+    expect(result.outcome?.cause && causeWords(result.outcome.cause)).toBe(reason);
     expect(content).toContain('unknown');
     expect(content).toContain('Do not submit again');
     expect(content).not.toContain('Submitted once');

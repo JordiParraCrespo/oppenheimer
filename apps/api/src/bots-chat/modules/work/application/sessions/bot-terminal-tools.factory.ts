@@ -21,7 +21,6 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
-import { failedBecause } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
 import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
@@ -239,10 +238,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
     const refusal = terminalRefusal(outcome);
     if (host) return hostAnswer(content, outcome, host, { refusal });
     // No host to name: it has none and was refused here, or it cannot be read any more.
-    return {
-      content,
-      outcome: refusal ? failedBecause(refusal) : hostFailure(outcome, 'The session’s host'),
-    };
+    return { content, outcome: hostFailure(outcome, null, refusal) };
   }
 
   private drive(

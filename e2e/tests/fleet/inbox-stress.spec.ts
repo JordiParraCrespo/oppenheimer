@@ -204,8 +204,10 @@ async function openRow(page: Page, sessionId: string) {
 async function answerPermission(page: Page, plan: Planned) {
   const scenario = plan.scenario as PermissionScenario;
   const card = await openRow(page, plan.id);
-  const choices = card.locator('[data-slot="inbox-message-choices"]').getByRole('button');
-  await expect(choices).toHaveText(permissionLabels(scenario));
+  const choices = card.locator('[data-slot="decision-choices"]').getByRole('button');
+  await expect(choices).toHaveText(
+    permissionLabels(scenario).map((label, index) => `${index + 1}${label}`),
+  );
   await choices.nth(scenario.answer).click();
 }
 
@@ -504,15 +506,15 @@ test('the Inbox holds under thirty sessions, ten bots and two readers', async ({
       if (plan.kind === 'permission') {
         const scenario = plan.scenario as PermissionScenario;
         await expect(card.getByRole('heading', { name: scenario.title })).toBeVisible();
-        await expect(
-          card.locator('[data-slot="inbox-message-choices"]').getByRole('button'),
-        ).toHaveText(permissionLabels(scenario));
+        await expect(card.locator('[data-slot="decision-choices"]').getByRole('button')).toHaveText(
+          permissionLabels(scenario).map((label, index) => `${index + 1}${label}`),
+        );
       } else if (plan.kind === 'question') {
         await expect(card.locator('[data-slot="inbox-question"]')).toHaveCount(
           (plan.scenario as QuestionScenario).questions.length,
         );
       } else {
-        await expect(card.locator('[data-slot="inbox-message-choices"]')).toHaveCount(0);
+        await expect(card.locator('[data-slot="decision-choices"]')).toHaveCount(0);
         await expect(card.getByRole('link', { name: 'Open session' })).toBeVisible();
         await expect(card.getByRole('heading')).toContainText(
           plan.kind === 'failed' ? 'failed' : 'is waiting on you',
@@ -633,7 +635,7 @@ test('the Inbox holds under thirty sessions, ten bots and two readers', async ({
     await Promise.all(
       cards.map((card) =>
         card
-          .locator('[data-slot="inbox-message-choices"]')
+          .locator('[data-slot="decision-choices"]')
           .getByRole('button')
           .nth(scenario.answer)
           .click(),

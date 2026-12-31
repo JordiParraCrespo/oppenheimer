@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 import { BOT_FORM_REPOSITORY, BOT_STREAM } from '../../bots-chat.di-tokens';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { askedForm, formNotAsked, waitingForForm } from '../../domain/questions/bot-form.policy';
 import { formSpecProblem } from '../../domain/questions/bot-form-values.policy';
@@ -133,10 +134,10 @@ export class BotFormToolsFactory implements BotToolArea {
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
             const problem = `${issue?.path.join('.') ?? 'form'}: ${issue?.message ?? ''}`;
-            return notDone(formNotAsked(problem), problem);
+            return notDone(formNotAsked(problem), causeOf('formInvalid'));
           }
           const problem = formSpecProblem(parsed.data);
-          if (problem) return notDone(formNotAsked(problem), problem);
+          if (problem) return notDone(formNotAsked(problem), causeOf('formInvalid'));
           const form = BotFormEntity.ask({
             organizationId: context.organizationId,
             botId: context.botId,
