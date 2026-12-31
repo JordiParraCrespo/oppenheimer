@@ -661,8 +661,8 @@ describe('bots (integration)', () => {
     });
   });
 
-  // What breaks this: the row locks gone, so an edit that lands between the read and the write is lost.
-  it('makes an edit of a fact it is saving wait, and never passes the cap beside an insert', async () => {
+  // What breaks this: the row locks gone, so a save decides on words that an edit under way is changing.
+  it('waits for an edit of a fact it is saving, and never passes the cap beside an insert', async () => {
     const bot = await create('Ana');
     const fact = (content: string) =>
       BotMemoryFactEntity.createNew({
@@ -673,17 +673,21 @@ describe('bots (integration)', () => {
       });
     const first = fact('one');
     await memory.insert(first, 10);
-    const order: string[] = [];
-    let other: Promise<unknown> = Promise.resolve();
-    await memory.saveTogether(bot, [first.id], 10, ([kept]) => {
-      first.edit({ content: 'elsewhere' }, { kind: 'bot' });
-      other = memory.save(first).then(() => order.push('edit'));
-      kept.edit({ content: 'uno' }, userActor(userId));
-      return { added: [], edited: [kept], removed: [] };
+    const read: string[] = [];
+    let saving: Promise<unknown> = Promise.resolve();
+    await dataSource.transaction(async (manager) => {
+      await manager.query(`UPDATE bot_memory_fact SET content = 'elsewhere' WHERE id = $1`, [
+        first.id,
+      ]);
+      saving = memory.saveTogether(bot, [first.id], 10, ([kept]) => {
+        read.push(kept.content);
+        return { added: [], edited: [], removed: [] };
+      });
+      // Long enough for a save that does not wait to have read the old words.
+      await manager.query('SELECT pg_sleep(0.3)');
     });
-    order.push('save');
-    await other;
-    expect(order).toEqual(['save', 'edit']);
+    await saving;
+    expect(read).toEqual(['elsewhere']);
 
     const outcomes = await Promise.all([
       memory.insert(fact('two'), 2),
