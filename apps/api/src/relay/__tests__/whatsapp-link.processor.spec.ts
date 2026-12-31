@@ -1,9 +1,8 @@
-import { Duration, FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import type { WhatsappInbound, WhatsappMessagesMessage } from '@oppenheimer/shared/protocol';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   WHATSAPP_CHATS_FRAMES_PER_MINUTE,
   WHATSAPP_INTAKE_PER_MINUTE,
@@ -33,7 +32,16 @@ function frame(count: number, from = 0): WhatsappMessagesMessage {
   return { type: 'whatsapp.messages', messages };
 }
 
-const START = Time.fromDate(new Date('2026-11-08T10:00:00Z'));
+/** The monotonic clock, moved by hand: how long passed, whatever time the host says it is. */
+function monotonicClock() {
+  let at = 5_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => at);
+  return {
+    advance: (ms: number) => {
+      at += ms;
+    },
+  };
+}
 
 function harness() {
   const release: Array<() => void> = [];
@@ -44,12 +52,14 @@ function harness() {
       ),
   );
   const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
-  const clock = new FakeClock(START);
-  const processor = new WhatsappLinkProcessor(commandBusFake(execute), clock);
+  const clock = monotonicClock();
+  const processor = new WhatsappLinkProcessor(commandBusFake(execute));
   return { clock, execute, link, processor, release };
 }
 
 describe('WhatsappLinkProcessor', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('stores one frame at a time, in order, and acks each once stored', async () => {
     const { execute, link, processor, release } = harness();
     const first = processor.onMessages(link, frame(1, 0));
@@ -87,7 +97,7 @@ describe('WhatsappLinkProcessor', () => {
       return Promise.resolve((command.messages ?? []).map((m) => m.key));
     });
     const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
-    const processor = new WhatsappLinkProcessor(commandBusFake(execute), systemClock);
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const moved = processor.onIdentities(link, {
       type: 'whatsapp.identities',
       changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-29T00:00:00Z' }],
@@ -121,11 +131,11 @@ describe('WhatsappLinkProcessor', () => {
       release.shift()?.();
       await stored;
     }
-    clock.advance(Duration.seconds(1));
+    clock.advance(59_999);
     await processor.onMessages(link, frame(1, 9_000));
     expect(execute).toHaveBeenCalledTimes(full);
 
-    clock.advance(Duration.minutes(1));
+    clock.advance(1);
     const later = processor.onMessages(link, frame(1, 9_001));
     await vi.waitFor(() => expect(release.length).toBe(1));
     release.shift()?.();
@@ -138,8 +148,8 @@ describe('WhatsappLinkProcessor', () => {
   it('records a chat list frame by frame, up to the minute’s allowance', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
     const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
-    const clock = new FakeClock(START);
-    const processor = new WhatsappLinkProcessor(commandBusFake(execute), clock);
+    const clock = monotonicClock();
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const list = {
       type: 'whatsapp.chats' as const,
       chats: [
@@ -148,13 +158,38 @@ describe('WhatsappLinkProcessor', () => {
     };
     for (let index = 0; index <= WHATSAPP_CHATS_FRAMES_PER_MINUTE; index += 1) {
       await processor.onChats(link, list);
-      clock.advance(Duration.milliseconds(1));
+      clock.advance(1);
     }
     expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE);
     expect(execute.mock.calls[0]?.[0]).toMatchObject({ hostId: 'host-1', chats: list.chats });
 
-    clock.advance(Duration.minutes(1));
+    clock.advance(60_000);
     await processor.onChats(link, list);
     expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE + 1);
+  });
+
+  // Breaks if a runner that keeps reporting its identity list can make the
+  // database write without bound, or a move is never recorded again after a burst.
+  it('records an identity list up to the minute’s allowance, apart from the chat lists', async () => {
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
+    const clock = monotonicClock();
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
+    const list = {
+      type: 'whatsapp.identities' as const,
+      changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-29T00:00:00Z' }],
+    };
+    for (let index = 0; index <= WHATSAPP_CHATS_FRAMES_PER_MINUTE; index += 1) {
+      await processor.onIdentities(link, list);
+    }
+    expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE);
+    expect(execute.mock.calls[0]?.[0]).toMatchObject({ hostId: 'host-1', changes: list.changes });
+
+    await processor.onChats(link, { type: 'whatsapp.chats', chats: [] });
+    expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE + 1);
+
+    clock.advance(60_000);
+    await processor.onIdentities(link, list);
+    expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE + 2);
   });
 });

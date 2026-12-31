@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Clock, type Time } from '@oppenheimer/backend-core';
 import type {
   WhatsappChatsMessage,
   WhatsappIdentitiesMessage,
@@ -38,8 +37,8 @@ export const WHATSAPP_CHATS_FRAMES_PER_MINUTE = 30;
 interface LinkIntake {
   tail: Promise<void>;
   waiting: number;
-  /** When each message of the last minute was taken, oldest first. */
-  taken: Time[];
+  /** When each message of the last minute was taken, on the monotonic clock, oldest first. */
+  taken: number[];
 }
 
 /**
@@ -59,13 +58,10 @@ interface LinkIntake {
 export class WhatsappLinkProcessor {
   private readonly logger = new Logger(WhatsappLinkProcessor.name);
   private readonly intakes = new WeakMap<RunnerLink, LinkIntake>();
-  private readonly chatFrames = new WeakMap<RunnerLink, Time[]>();
-  private readonly identityFrames = new WeakMap<RunnerLink, Time[]>();
+  private readonly chatFrames = new WeakMap<RunnerLink, number[]>();
+  private readonly identityFrames = new WeakMap<RunnerLink, number[]>();
 
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly clock: Clock,
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   async onState(link: RunnerLink, message: WhatsappStateMessage): Promise<void> {
     await this.commandBus.execute(
@@ -75,7 +71,7 @@ export class WhatsappLinkProcessor {
 
   /** The chats a host's device can be reached in, one frame at a time, bounded per minute. */
   async onChats(link: RunnerLink, message: WhatsappChatsMessage): Promise<void> {
-    const now = this.clock.now();
+    const now = performance.now();
     const taken = withinMinute(this.chatFrames.get(link) ?? [], now);
     if (taken.length >= WHATSAPP_CHATS_FRAMES_PER_MINUTE) {
       this.logger.warn({
@@ -101,7 +97,7 @@ export class WhatsappLinkProcessor {
    * what waited) must find them held, never classified before the move is in.
    */
   onIdentities(link: RunnerLink, message: WhatsappIdentitiesMessage): Promise<void> {
-    const now = this.clock.now();
+    const now = performance.now();
     const taken = withinMinute(this.identityFrames.get(link) ?? [], now);
     if (taken.length >= WHATSAPP_CHATS_FRAMES_PER_MINUTE) {
       this.logger.warn({
@@ -153,7 +149,7 @@ export class WhatsappLinkProcessor {
 
   /** Takes the frame's messages from the minute's allowance, or none of them. */
   private admit(intake: LinkIntake, message: WhatsappMessagesMessage): boolean {
-    const now = this.clock.now();
+    const now = performance.now();
     intake.taken = withinMinute(intake.taken, now);
     if (intake.taken.length + message.messages.length > WHATSAPP_INTAKE_PER_MINUTE) return false;
     for (const _ of message.messages) intake.taken.push(now);

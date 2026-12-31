@@ -410,8 +410,7 @@ class BrowserAttachment implements AttachmentSink {
   private recheckTimer: NodeJS.Timeout | null = null;
   private rechecking = false;
   private attached = false;
-  /** When the scrollback ask now in flight was sent; null while none is. */
-  /** On the monotonic clock; null when no ask is in flight. */
+  /** When the scrollback ask now in flight was sent, on the monotonic clock; null while none is. */
   private historyAskedAt: number | null = null;
   /** When each chat image ask still waited on was sent, oldest first. */
   private chatImagesAskedAt: number[] = [];

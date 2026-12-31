@@ -408,6 +408,26 @@ describe('preview proxy', () => {
     expect(closed).toBe(true);
   });
 
+  // What breaks this: a verdict remembered past its interval, which goes on
+  // serving someone who was taken off the workspace.
+  it('refuses a request past the interval once its reader is no longer allowed', async () => {
+    gateway.reauthorizeIntervalMs = 60_000;
+    const start = performance.now();
+    const passed = vi.spyOn(performance, 'now').mockReturnValue(start);
+    try {
+      const cookie = await enter();
+      expect((await ask(apiPort, previewHost, '/', { cookie })).status).toBe(200);
+      const served = seen.length;
+
+      allowed = false;
+      passed.mockReturnValue(start + 60_000);
+      expect((await ask(apiPort, previewHost, '/', { cookie })).status).toBe(401);
+      expect(seen).toHaveLength(served);
+    } finally {
+      passed.mockRestore();
+    }
+  });
+
   // What breaks this: piping the app's answer without ending the browser's when
   // it is cut, which leaves the page loading forever; or a lost link read as the
   // app hanging up, which passes half a file off as whole.
