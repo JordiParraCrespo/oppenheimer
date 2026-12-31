@@ -1,4 +1,4 @@
-import { Controller, Delete, Inject, UseGuards, Version } from '@nestjs/common';
+import { Controller, Delete, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
@@ -8,9 +8,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
 import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
-import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
-import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
+import { GetProfileQuery, type ProfileView } from '../../queries/get-profile/get-profile.query';
 import { DeleteAvatarCommand } from './delete-avatar.command';
 
 @ApiTags('Profile')
@@ -23,8 +21,6 @@ export class DeleteAvatarHttpController {
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly mapper: ProfileResponseMapper,
-    @Inject(AVATAR_STORAGE)
-    private readonly avatars: AvatarStoragePort,
   ) {}
 
   @Delete('avatar')
@@ -44,7 +40,9 @@ export class DeleteAvatarHttpController {
   })
   async deleteAvatar(@CurrentUser('id') userId: string): Promise<ProfileResponseDto> {
     await this.commandBus.execute(new DeleteAvatarCommand({ userId }));
-    const user = await this.queryBus.execute(new GetProfileQuery(userId));
-    return this.mapper.toProfileResponse(user, await this.avatars.resolveUrl(user.avatarUrl));
+    const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
+      new GetProfileQuery(userId),
+    );
+    return this.mapper.toProfileResponse(profile);
   }
 }

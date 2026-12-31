@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 
 /**
  * A bot's message to one chat of one of its owner's numbers, as its tool
@@ -10,7 +11,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 export class SendWhatsappMessageCommand extends CommandBase {
   readonly scope: AccessScope;
   readonly accountId: string;
-  readonly chat: { chatId: string; chatKind: 'direct' | 'group'; chatName: string | null };
+  readonly chat: { chatId: string; chatKind: WhatsappChatKind; chatName: string | null };
   readonly text: string;
   readonly botId: string;
   /** The spoken `text`: Ogg/Opus audio and how long it runs. */

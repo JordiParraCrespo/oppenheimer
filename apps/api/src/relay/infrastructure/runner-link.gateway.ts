@@ -584,7 +584,7 @@ export class RunnerLinkGateway {
 
   /** `TRUST_PROXY`: how many reverse-proxy hops to believe in `X-Forwarded-For`. */
   private get trustedProxyHops(): number {
-    return this.configService.get<number>('app.trustProxy') ?? 0;
+    return this.configService.getOrThrow<number>('app.trustProxy');
   }
 
   /** The fingerprint registration handed every host, which the runner pins. */

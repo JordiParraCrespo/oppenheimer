@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import {
+  TELEGRAM_CHAT_KINDS,
+  TELEGRAM_TOKEN_MAX_CHARS,
+  TELEGRAM_TOKEN_PATTERN,
+} from '../schemas/telegram.schema.js';
 import { wireInstant } from './formats.js';
-import { commandIdSchema } from './primitives.js';
+import { REASON_MAX_CHARS } from './free-text.js';
+import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
 
 /**
  * Telegram on the link: the messages behind the `telegram` capability. A runner
@@ -56,10 +62,7 @@ export const telegramLinkSchema = z.object({
   type: z.literal('telegram.link'),
   commandId: commandIdSchema,
   /** The bot's token, `123456789:AA…`. Never stored or logged by the control plane. */
-  token: z
-    .string()
-    .regex(/^\d{1,20}:[A-Za-z0-9_-]{20,128}$/)
-    .max(160),
+  token: z.string().regex(TELEGRAM_TOKEN_PATTERN).max(TELEGRAM_TOKEN_MAX_CHARS),
 });
 
 export type TelegramLinkMessage = z.infer<typeof telegramLinkSchema>;
@@ -90,7 +93,7 @@ export const telegramStateSchema = z.object({
   /** The bot's name, as @BotFather has it. */
   name: displayName().optional(),
   /** Why the bot is `revoked` or `unlinked`, in the runner's words. */
-  reason: z.string().max(200).optional(),
+  reason: z.string().max(REASON_MAX_CHARS).optional(),
 });
 
 export type TelegramStateMessage = z.infer<typeof telegramStateSchema>;
@@ -113,12 +116,12 @@ export type TelegramMediaKind = (typeof TELEGRAM_MEDIA_KINDS)[number];
 /** One message the bot received, as the runner turns a Bot API update into the shape the control plane keeps. */
 export const telegramInboundSchema = z.object({
   /** The runner's outbox key for it, which `telegram.ack` names. */
-  key: z.string().min(1).max(256),
+  key: z.string().min(1).max(OUTBOX_KEY_MAX_CHARS),
   /** Telegram's message id, unique within its chat. */
   id: z.string().regex(/^\d{1,20}$/),
   chatId: telegramId(),
   /** `private` is `direct`; `group` and `supergroup` are `group`. Channel posts are dropped. */
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(TELEGRAM_CHAT_KINDS),
   /** The group's title, or the other person's name in a direct chat. */
   chatName: displayName().optional(),
   senderId: telegramId(),
@@ -152,7 +155,10 @@ export type TelegramMessagesMessage = z.infer<typeof telegramMessagesSchema>;
 /** The control plane stored these messages; the runner forgets them. */
 export const telegramAckSchema = z.object({
   type: z.literal('telegram.ack'),
-  keys: z.array(z.string().min(1).max(256)).min(1).max(TELEGRAM_BATCH_MAX_MESSAGES),
+  keys: z
+    .array(z.string().min(1).max(OUTBOX_KEY_MAX_CHARS))
+    .min(1)
+    .max(TELEGRAM_BATCH_MAX_MESSAGES),
 });
 
 export type TelegramAckMessage = z.infer<typeof telegramAckSchema>;

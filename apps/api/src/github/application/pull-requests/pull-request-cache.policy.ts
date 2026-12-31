@@ -1,11 +1,11 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, Duration } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import { GithubErrors } from '../../domain/github.errors';
 import type {
   GithubCredential,
   GithubOpenPullRequest,
   GithubPullRequestSummary,
-  GithubRefusal,
 } from '../../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,

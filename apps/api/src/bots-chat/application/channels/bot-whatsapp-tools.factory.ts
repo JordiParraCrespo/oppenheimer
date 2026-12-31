@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { rfc3339InstantSchema, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
+import {
+  rfc3339InstantSchema,
+  WHATSAPP_CHAT_KINDS,
+  WHATSAPP_RETENTION_DAYS,
+} from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
 import {
@@ -68,7 +72,7 @@ const plannedSend = z.object({
   accountId: z.string(),
   accountLabel: z.string(),
   chatId: z.string(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   chatName: z.string().nullable(),
   isNew: z.boolean(),
 });

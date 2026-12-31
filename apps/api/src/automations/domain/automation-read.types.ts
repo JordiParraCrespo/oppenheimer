@@ -8,6 +8,7 @@ import type {
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
+import type { AutomationRunTargetKind } from './automation.types';
 import type { RoutineTurnTrace } from './routines/routine-run-report.policy';
 import type { RoutineWebhookView } from './routines/routine-webhook.types';
 import type { RunCauseSummary } from './runs/automation-run.entity';
@@ -101,7 +102,7 @@ export interface AutomationListing {
  * search over the automation's name and its project's.
  */
 export interface AutomationListFilter {
-  runTarget: 'session' | 'bot';
+  runTarget: AutomationRunTargetKind;
   projectId?: string;
   botId?: string;
   status: AutomationListStatus;

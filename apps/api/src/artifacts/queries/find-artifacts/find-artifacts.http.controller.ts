@@ -2,6 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { ARTIFACTS_PER_WORKSPACE_MAX } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -31,10 +32,9 @@ export class FindArtifactsHttpController {
   @RequireFlag('artifacts')
   @ApiOperation({
     summary: 'List artifacts',
-    description:
-      'The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.',
+    description: `The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most ${ARTIFACTS_PER_WORKSPACE_MAX}, so this is all of them.`,
   })
-  // Bounded: publishing refuses past ARTIFACTS_PER_WORKSPACE_MAX (200)
+  // Bounded: publishing refuses past ARTIFACTS_PER_WORKSPACE_MAX
   @ApiResponse({ status: 200, type: ArtifactSummaryResponseDto, isArray: true })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(@Req() request: ScopedRequest): Promise<ArtifactSummaryResponseDto[]> {

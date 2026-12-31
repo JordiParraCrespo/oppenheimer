@@ -1,3 +1,5 @@
+import { MAX_PROJECT_REPOSITORIES } from '@oppenheimer/shared';
+
 /**
  * What makes a project's repository list one a project can hold. An empty
  * list is one: a project may hold no repository.
@@ -6,9 +8,6 @@
  * refuses a list with a problem, and the handlers ask first so the caller gets the
  * problem document that names it rather than a generic invalid argument.
  */
-
-/** Kept equal to the shared schema's `MAX_PROJECT_REPOSITORIES`. */
-export const MAX_PROJECT_REPOSITORIES = 20;
 
 /** One repository a project holds. `githubRepoId` is the string a bigint travels as. */
 export interface ProjectRepositoryProps {

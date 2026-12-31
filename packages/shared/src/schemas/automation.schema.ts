@@ -9,6 +9,7 @@ import {
   GITHUB_EVENT_TYPES,
   GMAIL_EVENT_TYPES,
   RUN_WINDOWS,
+  type RunWindow,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MAX_DAY_OF_MONTH,
   SLACK_EVENT_TYPES,
@@ -27,6 +28,7 @@ import {
   githubRepoIdSchema,
   gitRefSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
 } from './primitives.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
@@ -46,8 +48,13 @@ import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.
 export const MAX_AUTOMATION_TRIGGERS = 10;
 /** How many of the project's repositories an automation may work in. */
 export const MAX_AUTOMATION_REPOSITORIES = 20;
+/** The highest hourly cap on its own runs that an automation takes. */
+export const AUTOMATION_RUNS_PER_HOUR_MAX = 1_000;
 
-export const timeZoneSchema = z.string().min(1).max(64).refine(isValidTimeZone);
+/** The longest name of a time zone; the IANA database's own take half of it at most. */
+export const TIME_ZONE_MAX = 64;
+
+export const timeZoneSchema = z.string().min(1).max(TIME_ZONE_MAX).refine(isValidTimeZone);
 
 const hourSchema = z.number().int().min(0).max(23);
 const minuteSchema = z.number().int().min(0).max(59);
@@ -214,7 +221,7 @@ export type TriggerInputDto = z.infer<typeof triggerInputSchema>;
  * field must not make.
  */
 export const automationLaunchSchema = z.object({
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   permission: z.enum(AUTOMATION_PERMISSIONS).default('auto'),
   effort: z.enum(SESSION_EFFORTS).optional(),
 });
@@ -273,7 +280,7 @@ const automationFields = z.object({
   /** What a firing does while a run of this automation is still live. Null inherits the workspace's. */
   overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
   /** This automation's own hourly cap, under the workspace's. Null inherits. */
-  maxRunsPerHour: z.number().int().min(1).max(1000).nullable().optional(),
+  maxRunsPerHour: z.number().int().min(1).max(AUTOMATION_RUNS_PER_HOUR_MAX).nullable().optional(),
 });
 
 /**
@@ -402,6 +409,15 @@ export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
 
+/** The days the history chart reads when a reader names none. */
+export const RUN_HISTORY_DEFAULT_DAYS = 30;
+
+/** The window the runs list reads when a reader names none. */
+export const RUN_WINDOW_DEFAULT = '30d' satisfies RunWindow;
+
+/** The most runs one page of the Runs tab holds. */
+export const RUNS_LIMIT_MAX = 100;
+
 /**
  * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
  * the last must still be a four-digit year, and `Date.UTC` reads years below
@@ -452,7 +468,7 @@ export const listAutomationRunsQuerySchema = z
     automationId: uuidSchema.optional(),
     projectId: uuidSchema.optional(),
     status: statusListSchema.optional(),
-    window: z.enum(RUN_WINDOWS).default('30d'),
+    window: z.enum(RUN_WINDOWS).default(RUN_WINDOW_DEFAULT),
     /**
      * Calendar days in `timeZone`, both included: the console's period picker.
      * Given together, they win over `window`.
@@ -462,7 +478,7 @@ export const listAutomationRunsQuerySchema = z
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
     page: paginationSchema.shape.page,
-    limit: z.coerce.number<number>().int().min(1).max(100).default(10),
+    limit: z.coerce.number<number>().int().min(1).max(RUNS_LIMIT_MAX).default(10),
   })
   .superRefine(checkPickedDays);
 
@@ -476,7 +492,12 @@ export const runHistoryQuerySchema = z
   .object({
     automationId: uuidSchema.optional(),
     projectId: uuidSchema.optional(),
-    days: z.coerce.number<number>().int().min(1).max(90).default(30),
+    days: z.coerce
+      .number<number>()
+      .int()
+      .min(1)
+      .max(RUN_RANGE_MAX_DAYS)
+      .default(RUN_HISTORY_DEFAULT_DAYS),
     /**
      * Calendar days in `timezone`, both included: the period the runs list
      * picked. Given together, they win over `days`.

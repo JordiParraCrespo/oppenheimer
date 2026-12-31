@@ -2,15 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { storableJson, storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import {
-  BOT_FORM_STATUSES,
   type BotFormSpec,
-  type BotFormStatus,
   type BotFormValues,
   botFormSpecSchema,
   botFormValueSchema,
   knownScopes,
 } from '@oppenheimer/shared';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { formStatusOf } from '../domain/questions/bot-form.policy';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
 
 function copySpec(spec: BotFormSpec): BotFormSpec {
@@ -41,11 +40,6 @@ function asSpec(raw: unknown, summary: string): BotFormSpec {
       },
     ],
   };
-}
-
-/** The stored status, narrowed once; an unknown one reads as expired, never as waiting. */
-function asStatus(raw: string): BotFormStatus {
-  return BOT_FORM_STATUSES.find((known) => known === raw) ?? 'expired';
 }
 
 /** The stored values, narrowed once; a value that does not read as one is dropped. */
@@ -89,7 +83,7 @@ export class BotFormMapper implements PersistenceMapper<BotFormEntity, BotFormOr
         botId: record.botId,
         turnId: record.turnId,
         spec: asSpec(record.spec, record.summary),
-        status: asStatus(record.status),
+        status: formStatusOf(record.status),
         values: asValues(record.values),
         note: record.note,
         decidedByUserId: record.decidedByUserId,

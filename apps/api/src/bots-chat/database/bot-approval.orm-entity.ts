@@ -1,5 +1,9 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_NOTE_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_APPROVAL_NOTE_MAX,
+  BOT_APPROVAL_REACHES,
+  BOT_APPROVAL_STATUSES,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -33,10 +37,7 @@ import type { BotStepCause } from '../domain/messages/bot-step-cause.policy';
 @Index('IDX_bot_approval_session', ['organizationId', 'sessionId'], {
   where: '"sessionId" IS NOT NULL',
 })
-@Check(
-  'CHK_bot_approval_status',
-  `"status" IN ('pending', 'approved', 'denied', 'expired', 'failed')`,
-)
+@Check('CHK_bot_approval_status', `"status" IN (${sqlList(BOT_APPROVAL_STATUSES)})`)
 @Check('CHK_bot_approval_tool', `char_length("tool") > 0`)
 @Check('CHK_bot_approval_summary', `char_length("summary") > 0`)
 @Check('CHK_bot_approval_decided', `("status" = 'pending') = ("decidedAt" IS NULL)`)
@@ -44,7 +45,7 @@ import type { BotStepCause } from '../domain/messages/bot-step-cause.policy';
   'CHK_bot_approval_subject',
   `num_nonnulls("subjectKind", "subjectKey", "subjectLabel") IN (0, 3)`,
 )
-@Check('CHK_bot_approval_reach', `"reach" IS NULL OR "reach" IN ('once', 'tool', 'subject')`)
+@Check('CHK_bot_approval_reach', `"reach" IS NULL OR "reach" IN (${sqlList(BOT_APPROVAL_REACHES)})`)
 export class BotApprovalOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

@@ -22,29 +22,26 @@ export const sessionAnalyticsTotalsSchema = z
     workingSeconds: z.number().nullable().optional().meta({
       description: 'Seconds the agents were working; null when no agent reported a state.',
     }),
-    blockedSeconds: z
-      .number()
-      .nullable()
-      .optional()
-      .meta({ description: 'Seconds the agents were blocked on you: a question or a permission.' }),
-    idleSeconds: z
-      .number()
-      .nullable()
-      .optional()
-      .meta({ description: 'Seconds the agents sat at their prompt, idle or done.' }),
+    blockedSeconds: z.number().nullable().optional().meta({
+      description:
+        'Seconds the agents were blocked on you: a question or a permission. Null when no agent reported a state.',
+    }),
+    idleSeconds: z.number().nullable().optional().meta({
+      description:
+        'Seconds the agents sat at their prompt, idle or done. Null when no agent reported a state.',
+    }),
     answers: z.number().meta({
       description: 'Waits that began in the range and ended with the agent working again.',
     }),
-    answerMedianSeconds: z
-      .number()
-      .nullable()
-      .optional()
-      .meta({ description: 'Median seconds from an agent becoming blocked to it working again.' }),
+    answerMedianSeconds: z.number().nullable().optional().meta({
+      description:
+        'Median seconds from an agent becoming blocked to it working again. Null when no wait was answered.',
+    }),
     answerP75Seconds: z
       .number()
       .nullable()
       .optional()
-      .meta({ description: 'The 75th percentile of the same.' }),
+      .meta({ description: 'The 75th percentile of the same. Null when no wait was answered.' }),
     sessionsPerTask: z.number().nullable().optional().meta({
       description:
         'Sessions per task, over the tasks holding any of these sessions; null when none does.',
@@ -59,8 +56,14 @@ export const sessionAnalyticsTotalsSchema = z
 
 export const sessionWaitingDaySchema = z
   .object({
-    medianSeconds: z.number().nullable().optional(),
-    p75Seconds: z.number().nullable().optional(),
+    medianSeconds: z.number().nullable().optional().meta({
+      description: 'Median seconds the day’s waits took to be answered; null on a day with none.',
+    }),
+    p75Seconds: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The 75th percentile of the same; null on a day with none.' }),
     answers: z.number().meta({ description: 'Answered waits that began that day.' }),
   })
   .meta({ id: 'SessionWaitingDayDto' });

@@ -1,3 +1,4 @@
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 import type { BotMessageEntity, BotPendingMedia } from '../messages/bot-message.entity';
 import { fenceUntrusted } from '../tools/bot-tool-text.policy';
 import type { BotTurnEntity } from '../turns/bot-turn.entity';
@@ -96,13 +97,13 @@ export const WHATSAPP_CONTACT_TURNS_PER_HOUR = 20;
  */
 export const WHATSAPP_GROUP_TURNS_PER_HOUR = 120;
 
-const TURNS_PER_HOUR: Record<'direct' | 'group', number> = {
+const TURNS_PER_HOUR: Record<WhatsappChatKind, number> = {
   direct: WHATSAPP_CONTACT_TURNS_PER_HOUR,
   group: WHATSAPP_GROUP_TURNS_PER_HOUR,
 };
 
 /** The most turns a contact's chat of this kind is sent in an hour. */
-export function whatsappTurnsPerHour(chatKind: 'direct' | 'group'): number {
+export function whatsappTurnsPerHour(chatKind: WhatsappChatKind): number {
   return TURNS_PER_HOUR[chatKind];
 }
 
@@ -111,7 +112,7 @@ export interface BotWhatsappContactMessage {
   conversationId: string;
   whatsappAccountId: string;
   messageRowId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   senderName: string | null;
   /** Who wrote it, as their phone number (`+34600111222`), or their JID when it is no number. */

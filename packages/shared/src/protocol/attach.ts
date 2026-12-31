@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { chatCommandSchema } from './chat-command.js';
 import { chatImageRefSchema } from './chat-image.js';
-import { DEVICE_CHOICES_MAX, deviceChoiceSchema, deviceSwipeDurationSchema } from './devices.js';
+import {
+  DEVICE_CHOICES_MAX,
+  DEVICE_NAME_MAX_CHARS,
+  DEVICE_SERIAL_MAX_CHARS,
+  DEVICE_TEXT_MAX_CHARS,
+  deviceChoiceSchema,
+  deviceSwipeDurationSchema,
+} from './devices.js';
+import { wireStreamId } from './formats.js';
+import { DETAIL_MAX_CHARS, REASON_MAX_CHARS } from './free-text.js';
 import { attachTicketHintSchema } from './hint.js';
 import {
   ATTACHMENT_HISTORY_MAX_BYTES,
@@ -14,7 +23,14 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
-import { catalogCodeSchema } from './primitives.js';
+import {
+  catalogCodeSchema,
+  HOST_ID_MAX_CHARS,
+  ICE_SERVER_URL_MAX_CHARS,
+  ICE_SERVERS_MAX,
+  SDP_MAX_CHARS,
+  TERMINAL_CELLS_MAX,
+} from './primitives.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two
@@ -29,8 +45,8 @@ import { catalogCodeSchema } from './primitives.js';
 /** The viewport, sent once on open (before the attach is dispatched) and on every change. */
 export const attachResizeSchema = z.object({
   type: z.literal('resize'),
-  cols: z.number().int().min(1).max(10_000),
-  rows: z.number().int().min(1).max(10_000),
+  cols: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
+  rows: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
   /**
    * This browser can ask for a chat's older turns (`chat.older`), so its
    * host may send the conversation tail first. Read off the resize that
@@ -49,7 +65,7 @@ export const attachResizeSchema = z.object({
    * reconnect. Read off the resize that starts the attach, and relayed as
    * `session.attach`'s `inputStream`.
    */
-  inputStream: z.uuid().optional(),
+  inputStream: wireStreamId().optional(),
 });
 
 /** Bytes the terminal consumed, relayed to the runner as `attachment.credit`. */
@@ -64,10 +80,7 @@ export const attachCreditSchema = z.object({
  */
 export const attachDirectOfferSchema = z.object({
   type: z.literal('direct.offer'),
-  sdp: z
-    .string()
-    .min(1)
-    .max(16 * 1024),
+  sdp: z.string().min(1).max(SDP_MAX_CHARS),
 });
 
 /**
@@ -96,7 +109,7 @@ export const attachDeviceInputSchema = z.object({
   toY: devicePoint().optional(),
   durationMs: deviceSwipeDurationSchema().optional(),
   momentum: z.boolean().optional(),
-  text: z.string().min(1).max(1000).optional(),
+  text: z.string().min(1).max(DEVICE_TEXT_MAX_CHARS).optional(),
   key: z.enum(DEVICE_KEYS).optional(),
   button: z.enum(DEVICE_BUTTONS).optional(),
 });
@@ -109,7 +122,7 @@ export type AttachDeviceInput = Omit<z.infer<typeof attachDeviceInputSchema>, 't
  */
 export const attachDeviceSelectSchema = z.object({
   type: z.literal('device.select'),
-  serial: z.string().min(1).max(200),
+  serial: z.string().min(1).max(DEVICE_SERIAL_MAX_CHARS),
 });
 
 /**
@@ -178,13 +191,13 @@ export const attachAttachedSchema = z.object({
    */
   direct: z
     .object({
-      iceServers: z.array(z.string().min(1).max(256)).max(8),
+      iceServers: z.array(z.string().min(1).max(ICE_SERVER_URL_MAX_CHARS)).max(ICE_SERVERS_MAX),
       /**
        * The host the channel will reach, which is what the browser pins the
        * host's key under (`31`). Without it the browser takes no direct
        * path: it cannot tell a new host from a changed key.
        */
-      hostId: z.string().min(1).max(64).optional(),
+      hostId: z.string().min(1).max(HOST_ID_MAX_CHARS).optional(),
     })
     .optional(),
   /**
@@ -204,16 +217,13 @@ export const attachAttachedSchema = z.object({
 /** The runner's answer to `direct.offer`. */
 export const attachDirectAnswerSchema = z.object({
   type: z.literal('direct.answer'),
-  sdp: z
-    .string()
-    .min(1)
-    .max(16 * 1024),
+  sdp: z.string().min(1).max(SDP_MAX_CHARS),
 });
 
 /** No direct path for this attachment; it stays on this socket. */
 export const attachDirectUnavailableSchema = z.object({
   type: z.literal('direct.unavailable'),
-  reason: z.string().max(200),
+  reason: z.string().max(REASON_MAX_CHARS),
 });
 
 /** A hint, in the attach ticket's vocabulary — `host_offline` is the one that matters here. */
@@ -225,7 +235,7 @@ export const attachHintSchema = attachTicketHintSchema.extend({
 export const attachRefusedSchema = z.object({
   type: z.literal('refused'),
   code: catalogCodeSchema,
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(DETAIL_MAX_CHARS).optional(),
 });
 
 /**
@@ -299,8 +309,8 @@ export const attachInputReceivedSchema = z.object({
  */
 export const attachDeviceSchema = z.object({
   type: z.literal('device'),
-  serial: z.string().min(1).max(200),
-  name: z.string().min(1).max(200),
+  serial: z.string().min(1).max(DEVICE_SERIAL_MAX_CHARS),
+  name: z.string().min(1).max(DEVICE_NAME_MAX_CHARS),
   platform: z.enum(['android', 'ios']),
   devices: z.array(deviceChoiceSchema).max(DEVICE_CHOICES_MAX).optional(),
 });

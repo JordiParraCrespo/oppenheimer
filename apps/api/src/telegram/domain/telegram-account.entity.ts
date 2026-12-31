@@ -4,7 +4,11 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { TELEGRAM_LABEL_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
+import {
+  TELEGRAM_LABEL_MAX,
+  TELEGRAM_OWNER_LINK_TTL_MINUTES,
+  type TelegramAccountStatus,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { type TelegramTokenRefusal, telegramTokenRefusal } from './telegram-token.policy';
 
@@ -23,7 +27,11 @@ export interface TelegramAccountProps {
   username: string | null;
   /** The Telegram bot's name, as @BotFather has it. */
   displayName: string | null;
-  /** Why it is revoked or unlinked, in the runner's words. */
+  /**
+   * Why it is revoked or unlinked, or why a bot that stays connected did not
+   * take its new token. Null while it connects, while nothing is wrong, and
+   * when the host gave no reason.
+   */
   statusReason: string | null;
   /**
    * The Oppenheimer bot that answers the owner here; null while none does.
@@ -37,7 +45,9 @@ export interface TelegramAccountProps {
 }
 
 /** How long a `start` link records the owner. */
-export const TELEGRAM_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
+export const TELEGRAM_OWNER_LINK_TTL_MS = Duration.minutes(
+  TELEGRAM_OWNER_LINK_TTL_MINUTES,
+).toMilliseconds();
 
 /** A `start` link's code as stored: never the code itself. */
 // allow(repeated-function): the stored hashes are of Telegram's codes alone, and a change of them here leaves Slack's as they are.

@@ -2,6 +2,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { RepositoryWalkResolver } from '../../application/repository-walk.resolver';
@@ -9,7 +10,6 @@ import { storedPullRequestOf } from '../../application/stored-pull-request.facto
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
 import {
-  type GithubRefusalCode,
   IDLE_WALK,
   isGoneRefusal,
   nextReconcileAt,
@@ -98,7 +98,7 @@ export class ReconcilePullRequestsCommandHandler
   private async refused(
     organizationId: string,
     githubRepoId: number,
-    refusal: GithubRefusalCode,
+    refusal: GithubRefusal,
     walk: RepositoryWalk,
   ): Promise<ReconcileResult> {
     const now = this.clock.now().toDate();

@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BOT_PROVIDER_CATALOG, botDefaultModel } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
-import { BOT_LOOKUP, MODEL_PROVIDER_CREDENTIAL_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
+import { BOT_LOOKUP, MODEL_PROVIDER_KEY_READER } from '../../../bots/bots.di-tokens';
+import type { ModelProviderKeyReader } from '../../../bots/database/model-provider-credential.repository.port';
 import { BotPeerImagesResolver } from '../../application/peers/bot-peer-images.resolver';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
@@ -40,8 +40,8 @@ export class SendBotPeerMessageCommandHandler
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
-    @Inject(MODEL_PROVIDER_CREDENTIAL_REPOSITORY)
-    private readonly credentials: ModelProviderCredentialRepositoryPort,
+    @Inject(MODEL_PROVIDER_KEY_READER)
+    private readonly keys: ModelProviderKeyReader,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly images: BotPeerImagesResolver,
@@ -58,7 +58,7 @@ export class SendBotPeerMessageCommandHandler
       this.lookup.bot(owner, fromBotId),
       this.lookup.bot(owner, toBotId),
     ]);
-    if ((await this.credentials.findOne(owner, target.provider)).isNone()) {
+    if (!(await this.keys.hasKey(owner, target.provider))) {
       return refused(PEER_REFUSALS.noKey(target.name, BOT_PROVIDER_CATALOG[target.provider].label));
     }
     if (!asking.requestedByUserId) return refused(PEER_REFUSALS.noAccount);

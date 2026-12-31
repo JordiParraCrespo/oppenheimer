@@ -56,9 +56,9 @@ no import shows, and a practice holds each: that a use case runs no statement
 its answer, and nothing else of `application/` (`controller-skips-the-bus`). A mapper
 builds it, and has no port. Where an answer needs one, a factory in `application/`
 builds it: `SessionResponseFactory`, which the import rule
-`application-knows-no-interface` lets through by name. Four controllers of `profile`
-ask the avatar storage themselves. `controllers-inject-no-port` names those four,
-until `GetProfileQuery` answers with the avatar's link.
+`application-knows-no-interface` lets through by name. A link that a
+storage signs is the query's to ask for: `GetProfileQuery` answers the account and its
+avatar's link. `controllers-inject-no-port` refuses a DI token in any controller.
 
 ## The module contract
 

@@ -16,7 +16,7 @@ no "Now" column has not changed since "After".
 
 Since then `pnpm check:practices` reads more than these commands count: a response
 written out as a literal, a double cast or written by hand in any spec, a length of
-time spelled out in digits. What it found is in its ledgers
+time spelled out in digits. What is left of it is in its ledgers
 ([what they are](./CONTRIBUTING.md#18-what-is-enforced-and-what-is-not)), so a zero
 below is a zero of what was counted here.
 
@@ -170,7 +170,7 @@ What each one left behind:
 
 | Assignment | Pull request | Left behind |
 | --- | --- | --- |
-| REF-061 response DTOs | #1462 | nothing in the structure check's ledger; 29 responses written out as literals, in the ledger of `hand-built-response` |
+| REF-061 response DTOs | #1462 | nothing: the 29 responses still written out as literals went later, and the practice `hand-built-response` refuses new ones, with no ledger |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
@@ -184,7 +184,7 @@ What each one left behind:
 | REF-072 transport | #1475 | Resend, S3 and SMTP have no deadline of ours |
 | REF-073 hot reads and writes | #1468 | the shared `writeVersioned` has one caller and the base's `saveIf` none; the writes that put old values back are gone but for three settings rows ([which write to use](./CONTRIBUTING.md#4-insert-and-update-boundaries)) |
 | REF-074 cleanup | #1471 | public exports with no caller, kept because removing one changes a contract |
-| REF-075 module boundaries | #1473 | the kernel's cycles; some modules still take another's whole repository port |
+| REF-075 module boundaries | #1473 | the kernel's cycles. The modules that took another's whole repository port ask a narrow one now, and the practice `whole-repository-for-a-fact` has no ledger |
 
 ## The listeners' retry decisions
 

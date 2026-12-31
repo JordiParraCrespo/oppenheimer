@@ -1,8 +1,9 @@
 import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
+import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -49,7 +50,7 @@ export class FindUsersHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Items per page (default: 20, max: 100)',
+    description: `Items per page (default: ${PAGINATION.DEFAULT_LIMIT}, max: ${PAGINATION.MAX_LIMIT})`,
   })
   @ApiQuery({
     name: 'role',
@@ -70,9 +71,6 @@ export class FindUsersHttpController {
       new FindUsersQuery(query),
     );
 
-    return {
-      data: result.data.map((user) => this.mapper.toResponse(user)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toPageResponse(result);
   }
 }

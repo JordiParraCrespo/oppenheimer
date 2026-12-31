@@ -9,7 +9,13 @@
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
 import { BOT_GOAL_IDLE_TURNS, type BotTurnFailure } from '@oppenheimer/shared';
-import { BotGoalEntity, type BotGoalProps } from '../domain/follow-ups/bot-goal.entity';
+import {
+  BOT_GOAL_CLAIM_MAX,
+  BOT_GOAL_PAUSE_NOTE_MAX,
+  BOT_GOAL_WAITING_FOR_MAX,
+  BotGoalEntity,
+  type BotGoalProps,
+} from '../domain/follow-ups/bot-goal.entity';
 import {
   type EndedTurn,
   goalContinuationTurn,
@@ -487,5 +493,28 @@ describe('mayActOnGoal', () => {
   ])('%s', (_name, id, sourceKey, queuedAt, toldAt, may) => {
     const caller = { id, sourceKey, queuedAt, toldAt, goalAskedAt: askedAt };
     expect(mayActOnGoal(set, caller)).toBe(may);
+  });
+});
+
+describe('what a goal keeps of the words it is given', () => {
+  // What breaks this: a long claim, note or system name refused by its column, losing the turn's end.
+  it('keeps a claim within its column, and one of its own when the bot says nothing', () => {
+    const claimed = goal();
+    claimed.claimMet(` ${'a'.repeat(BOT_GOAL_CLAIM_MAX + 1)}`);
+    expect(claimed.claim).toBe('a'.repeat(BOT_GOAL_CLAIM_MAX));
+    claimed.claimMet('  ');
+    expect(claimed.claim).toBe('The bot said the goal is met.');
+  });
+
+  it('keeps the note of a pause and the system it waits for within theirs', () => {
+    const now = new Date('2026-12-01T09:00:00.000Z');
+    const held = goal();
+    held.hold({ system: 's'.repeat(BOT_GOAL_WAITING_FOR_MAX + 1), resetAt: now });
+    expect(held.waiting?.system).toBe('s'.repeat(BOT_GOAL_WAITING_FOR_MAX));
+    held.pause('stopped', 'n'.repeat(BOT_GOAL_PAUSE_NOTE_MAX + 1), now);
+    expect(held.paused?.note).toBe('n'.repeat(BOT_GOAL_PAUSE_NOTE_MAX));
+    const unsaid = goal();
+    unsaid.pause('stopped', '  ', now);
+    expect(unsaid.paused?.note).toBeNull();
   });
 });

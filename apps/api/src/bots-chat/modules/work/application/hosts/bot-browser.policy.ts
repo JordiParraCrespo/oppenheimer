@@ -14,7 +14,11 @@ import {
   failedBecause,
 } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  cut,
+  fenceUntrusted,
+  WORDS_ON_CARD_MAX,
+} from '../../../../domain/tools/bot-tool-text.policy';
 import {
   type HostOutcome,
   type HostRefusals,
@@ -69,7 +73,7 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     whole: (call) => Boolean(call.url),
     carries: ['url'],
     missing: 'open needs url.',
-    says: (call) => `Open ${cut(call.url ?? '', 200)} in`,
+    says: (call) => `Open ${cut(call.url ?? '', WORDS_ON_CARD_MAX)} in`,
   },
   read: { whole: always, carries: [], missing: '', says: () => 'Read the page in' },
   screenshot: { whole: always, carries: [], missing: '', says: () => 'Look at the page in' },
@@ -84,7 +88,7 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     carries: ['ref', 'snapshot', 'text'],
     missing: 'type needs text.',
     says: (call) =>
-      `Type \`${cut(call.text ?? '', 200)}\`${call.ref ? ` into ${call.ref}` : ''} in`,
+      `Type \`${cut(call.text ?? '', WORDS_ON_CARD_MAX)}\`${call.ref ? ` into ${call.ref}` : ''} in`,
   },
   key: {
     whole: (call) => Boolean(call.keys?.length),
@@ -120,10 +124,10 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     says: () => 'Submit in',
     card: (call, host) =>
       promptText('browser/tools.card-submit', {
-        label: cut(call.label ?? '', 200),
+        label: cut(call.label ?? '', WORDS_ON_CARD_MAX),
         host,
-        details: (call.details ?? []).map((detail) => cut(detail, 200)).join(' · '),
-        confirm: cut(call.confirm ?? '', 200),
+        details: (call.details ?? []).map((detail) => cut(detail, WORDS_ON_CARD_MAX)).join(' · '),
+        confirm: cut(call.confirm ?? '', WORDS_ON_CARD_MAX),
       }),
   },
 };
@@ -301,8 +305,8 @@ export function describeSubmit(
   host: string,
   call: BrowserCall,
 ): string {
-  const label = cut(call.label ?? '', 200);
-  const confirm = cut(call.confirm ?? '', 200);
+  const label = cut(call.label ?? '', WORDS_ON_CARD_MAX);
+  const confirm = cut(call.confirm ?? '', WORDS_ON_CARD_MAX);
   switch (outcome.kind) {
     case 'page': {
       const said =

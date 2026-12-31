@@ -2,8 +2,13 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
-import { PAGINATION } from '@oppenheimer/shared';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import {
+  PAGINATION,
+  RUN_RANGE_MAX_DAYS,
+  RUN_WINDOW_DEFAULT,
+  RUNS_LIMIT_MAX,
+} from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -51,7 +56,12 @@ export class FindAutomationRunsHttpController {
     type: String,
     description: `Comma-separated, any of ${AUTOMATION_RUN_STATUSES.join(', ')}. Default: every status but skipped and expired`,
   })
-  @ApiQuery({ name: 'window', required: false, enum: RUN_WINDOWS, description: 'Default `30d`' })
+  @ApiQuery({
+    name: 'window',
+    required: false,
+    enum: RUN_WINDOWS,
+    description: `Default \`${RUN_WINDOW_DEFAULT}\``,
+  })
   @ApiQuery({
     name: 'from',
     required: false,
@@ -62,7 +72,7 @@ export class FindAutomationRunsHttpController {
     name: 'to',
     required: false,
     type: String,
-    description: 'Last day, included; at most 90 days after `from`',
+    description: `Last day, included; at most ${RUN_RANGE_MAX_DAYS} days after \`from\``,
   })
   @ApiQuery({
     name: 'timeZone',
@@ -80,7 +90,7 @@ export class FindAutomationRunsHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Default 10, at most 100',
+    description: `Default 10, at most ${RUNS_LIMIT_MAX}`,
   })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })
   @ApiProblemResponse({
@@ -96,10 +106,6 @@ export class FindAutomationRunsHttpController {
     const page = await this.queryBus.execute<FindAutomationRunsQuery, RunPage>(
       new FindAutomationRunsQuery({ scope, filters: query }),
     );
-    return {
-      data: page.items.map((run) => this.mapper.toResponse(run)),
-      meta: toPageMeta({ count: page.total, page: query.page, limit: query.limit }),
-      counts: page.counts,
-    };
+    return this.mapper.toPageResponse(page, { page: query.page, limit: query.limit });
   }
 }

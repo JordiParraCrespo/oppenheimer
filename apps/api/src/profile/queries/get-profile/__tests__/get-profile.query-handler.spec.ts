@@ -5,6 +5,7 @@ import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
 import { Email } from '../../../../users/domain/value-objects/email.value-object';
+import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborators.spec-support';
 import { GetProfileQuery } from '../get-profile.query';
 import { GetProfileQueryHandler } from '../get-profile.query-handler';
 
@@ -17,7 +18,7 @@ const USER = UserEntity.create({
     phone: null,
     jobTitle: null,
     username: null,
-    avatarUrl: null,
+    avatarUrl: 'avatars/user-uuid/a.png',
     role: 'user',
     isActive: true,
     emailVerified: true,
@@ -32,11 +33,17 @@ describe('GetProfileQueryHandler', () => {
 
   beforeEach(() => {
     repo = { findOneById: vi.fn().mockResolvedValue(Some(USER)) };
-    handler = new GetProfileQueryHandler(userRepositoryFake(repo));
+    handler = new GetProfileQueryHandler(
+      userRepositoryFake(repo),
+      avatarStorageAdapterFake({ resolveUrl: async (stored) => `https://cdn.test/${stored}` }),
+    );
   });
 
-  it('reads the caller’s own user record', async () => {
-    await expect(handler.execute(new GetProfileQuery('user-uuid'))).resolves.toBe(USER);
+  it('reads the caller’s own user record, with its picture as a URL to load', async () => {
+    await expect(handler.execute(new GetProfileQuery('user-uuid'))).resolves.toEqual({
+      user: USER,
+      avatarUrl: 'https://cdn.test/avatars/user-uuid/a.png',
+    });
     expect(repo.findOneById).toHaveBeenCalledWith('user-uuid');
   });
 

@@ -1,5 +1,10 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { FlagCondition } from '@oppenheimer/shared/feature-flags';
+import {
+  FLAG_DESCRIPTION_MAX,
+  FLAG_KEY_MAX,
+  FLAG_SEGMENT_NAME_MAX,
+  type FlagCondition,
+} from '@oppenheimer/shared/feature-flags';
 import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 @Entity('feature_flag_segment')
@@ -8,13 +13,13 @@ export class FlagSegmentOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: FLAG_KEY_MAX })
   key!: string;
 
-  @Column({ type: 'varchar', length: 100 })
+  @Column({ type: 'varchar', length: FLAG_SEGMENT_NAME_MAX })
   name!: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'varchar', length: FLAG_DESCRIPTION_MAX, nullable: true })
   description!: string | null;
 
   @Column({ type: 'jsonb', default: () => "'[]'" })

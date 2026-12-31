@@ -34,6 +34,8 @@ const CONFIG: Record<string, string> = {
   'githubApp.clientId': 'Iv1.abc',
   'githubApp.clientSecret': 'shhh',
   'githubApp.slug': 'oppenheimer-sessions',
+  'githubApp.apiBaseUrl': 'https://api.github.com',
+  'githubApp.oauthBaseUrl': 'https://github.com',
 };
 
 function configWith(values: Record<string, string> = CONFIG): ConfigService {

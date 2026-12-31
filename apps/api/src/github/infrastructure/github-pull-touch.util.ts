@@ -1,4 +1,8 @@
 import { recordOf, textOf } from '@oppenheimer/shared/json';
+import type {
+  PullRequestMove,
+  PullRequestTouchKind,
+} from '../domain/events/pull-request-touched.domain-event';
 
 /**
  * What a webhook delivery says moved on a repository's pull requests, for the
@@ -22,11 +26,11 @@ import { recordOf, textOf } from '@oppenheimer/shared/json';
  */
 export interface PullRequestTouch {
   githubRepoId: number;
-  kind: 'closed' | 'changed' | 'head';
+  kind: PullRequestTouchKind;
   /** The pull requests it names: the one that closed, or the ones that changed. */
   numbers: number[];
   /** What moved on them, for how long the read that follows waits; null for `closed` and `head`. */
-  moved: 'pull' | 'review' | 'checks' | null;
+  moved: PullRequestMove | null;
   /** The commit a status names, for `head`. */
   headSha: string | null;
   /** GitHub's `updated_at` on the pull request that closed, for `closed`. */
@@ -51,7 +55,7 @@ export function pullRequestTouchOf(eventName: string, payload: Json): PullReques
   const githubRepoId = positive(recordOf(payload.repository).id);
   if (githubRepoId === null) return null;
   const touch = { githubRepoId, numbers: [], moved: null, headSha: null, updatedAt: null };
-  const changed = (numbers: number[], moved: 'pull' | 'review' | 'checks'): PullRequestTouch => ({
+  const changed = (numbers: number[], moved: PullRequestMove): PullRequestTouch => ({
     ...touch,
     kind: 'changed',
     numbers,

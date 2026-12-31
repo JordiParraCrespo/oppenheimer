@@ -54,10 +54,6 @@ export class PreviewTriggerHttpController {
     const preview = await this.queryBus.execute<PreviewTriggerQuery, TriggerPreview>(
       new PreviewTriggerQuery({ scope, input: body }),
     );
-    return {
-      count: preview.count,
-      days: preview.days,
-      matches: preview.matches.map((event) => this.mapper.toPreviewMatch(event)),
-    };
+    return this.mapper.toPreviewResponse(preview);
   }
 }

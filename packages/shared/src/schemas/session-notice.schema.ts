@@ -15,13 +15,16 @@ export const AGENT_NOTIFIED_EVENT_KIND = 'agent.notified';
 /** The runner's own bound on a notice, in bytes; a line, not a report. */
 export const SESSION_NOTICE_TEXT_MAX = 500;
 
+/** The id the runner gives what an agent asked of it: a notice, a wake. */
+export const runnerEventIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
 /** What the runner logs. */
 export const agentNotifiedPayloadSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[A-Za-z0-9_-]+$/),
+  id: runnerEventIdSchema,
   text: z.string().min(1).max(SESSION_NOTICE_TEXT_MAX),
 });
 

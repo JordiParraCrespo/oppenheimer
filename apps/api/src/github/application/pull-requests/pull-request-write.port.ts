@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { MergeMethod } from '@oppenheimer/shared';
 import type { InstallationPullRequestAddress, ReviewSubmission } from './pull-request-access.port';
 
 /**
@@ -30,7 +31,7 @@ export interface PullRequestWritePort {
     scope: AccessScope,
     userId: string,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     expectedHead?: string,
   ): Promise<void>;
   /** Asks GitHub to merge it, in the caller's name, once what it requires passes; false when GitHub will not. */
@@ -38,6 +39,6 @@ export interface PullRequestWritePort {
     scope: AccessScope,
     userId: string,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
   ): Promise<boolean>;
 }

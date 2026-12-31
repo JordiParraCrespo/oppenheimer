@@ -14,11 +14,12 @@ import {
   levels,
 } from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
-import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
+import { timeZoneSchema } from './automation.schema.js';
 import type { BotStepCause } from './bot-step-cause.schema.js';
-import { listPageSchema } from './pagination.schema.js';
+import { listPageSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
+import { MODEL_ID_MAX } from './primitives.js';
 import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
@@ -629,7 +630,7 @@ export const updateBotSchema = z.object({
   /** Who answers the bot. A change of provider resets the model to that provider's default. */
   provider: botProviderSchema.optional(),
   /** A model id the provider's catalog lists; `null` is the provider's default. */
-  model: z.string().min(1).max(128).nullable().optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).nullable().optional(),
   /** Recorded only when the model offers it; otherwise the CLI's own default. */
   effort: z.enum(SESSION_EFFORTS).nullable().optional(),
   permission: botPermissionSchema.optional(),
@@ -681,7 +682,7 @@ export const findBotDocumentRevisionsSchema = z.object({
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
     .default(BOT_REVISIONS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
 
@@ -758,6 +759,8 @@ export type SaveBotMemoryDto = z.infer<typeof saveBotMemorySchema>;
  */
 export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
+/** How a turn ended. */
+export type BotTurnEndedStatus = Exclude<BotTurnStatus, 'queued' | 'running'>;
 
 /** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
 export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
@@ -1287,7 +1290,7 @@ export const findBotFollowUpsSchema = z.object({
     .min(1)
     .max(BOT_FOLLOW_UPS_PAGE_MAX)
     .default(BOT_FOLLOW_UPS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotFollowUpsDto = z.infer<typeof findBotFollowUpsSchema>;
 
@@ -1699,7 +1702,7 @@ export const sendBotMessageSchema = z
      * The sender's IANA time zone, from their browser. The turn tells the bot
      * the time there, so "tomorrow at 9" means the sender's 9. UTC when absent.
      */
-    timeZone: z.string().min(1).max(64).refine(isValidTimeZone).optional(),
+    timeZone: timeZoneSchema.optional(),
     /**
      * Steer the turn under way (Codex's `turn/steer`): the running turn takes
      * the message at its next tool call, rather than it waiting for its own
@@ -2183,7 +2186,7 @@ export const findBotApprovalsSchema = z.object({
     .min(1)
     .max(BOT_APPROVALS_PAGE_MAX)
     .default(BOT_APPROVALS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
 
@@ -2349,7 +2352,7 @@ export const findPersonFactsSchema = z.object({
     .min(1)
     .max(PERSON_FACTS_PAGE_MAX)
     .default(PERSON_FACTS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindPersonFactsDto = z.infer<typeof findPersonFactsSchema>;
 

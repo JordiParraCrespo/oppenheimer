@@ -39,7 +39,7 @@
   "apps/api/src/bots-chat/modules/work/domain/sessions/bot-session-wait.policy.ts": 4,
   "apps/api/src/bots-chat/modules/work/domain/subscriptions/bot-task-wake.policy.ts": 1,
   "apps/api/src/bots/domain/bot-launch.policy.ts": 2,
-  "apps/api/src/bots/domain/skills/bot-skill-package.policy.ts": 2,
+  "apps/api/src/bots/domain/skills/bot-skill-package.policy.ts": 1,
   "apps/api/src/github/infrastructure/github-open-pulls.util.ts": 1,
   "apps/api/src/github/infrastructure/github-pull-rules.util.ts": 2,
   "apps/api/src/github/infrastructure/github-webhook.util.ts": 1,

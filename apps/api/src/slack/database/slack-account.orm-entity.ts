@@ -1,5 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { SlackAccountStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { SLACK_ACCOUNT_STATUSES, type SlackAccountStatus } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -9,6 +9,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  SLACK_BOT_NAME_MAX,
+  SLACK_STATUS_REASON_MAX,
+  SLACK_TEAM_NAME_MAX,
+} from '../domain/slack-account.entity';
 
 /**
  * A bot's own Slack app (`1795193700000-AddSlack`): one per bot, its bot token
@@ -25,7 +30,7 @@ import {
   'CHK_slack_account_owner_link',
   `("ownerLinkCodeHash" IS NULL) = ("ownerLinkExpiresAt" IS NULL)`,
 )
-@Check('CHK_slack_account_status', `"status" IN ('connected', 'revoked')`)
+@Check('CHK_slack_account_status', `"status" IN (${sqlList(SLACK_ACCOUNT_STATUSES)})`)
 export class SlackAccountOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -42,19 +47,19 @@ export class SlackAccountOrmEntity {
   @Column({ type: 'varchar', length: 16, default: 'connected' })
   status!: SlackAccountStatus;
 
-  @Column({ type: 'varchar', length: 200, nullable: true })
+  @Column({ type: 'varchar', length: SLACK_STATUS_REASON_MAX, nullable: true })
   statusReason!: string | null;
 
   @Column({ type: 'varchar', length: 32 })
   teamId!: string;
 
-  @Column({ type: 'varchar', length: 200 })
+  @Column({ type: 'varchar', length: SLACK_TEAM_NAME_MAX })
   teamName!: string;
 
   @Column({ type: 'varchar', length: 32 })
   botUserId!: string;
 
-  @Column({ type: 'varchar', length: 200 })
+  @Column({ type: 'varchar', length: SLACK_BOT_NAME_MAX })
   botName!: string;
 
   @Column({ type: 'bytea' })

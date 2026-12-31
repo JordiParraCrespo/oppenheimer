@@ -38,7 +38,7 @@ export function receivedDraftOf(
 /** What a bot sent, as the host answered it, kept beside what the Telegram bot received. */
 export function sentDraftOf(props: {
   account: TelegramAccountEntity;
-  chat: { chatId: string; chatKind: 'direct' | 'group'; chatName: string | null };
+  chat: TelegramChatTarget;
   text: string;
   replyToId: string | null;
   sent: { id: string; sentAt: Date };

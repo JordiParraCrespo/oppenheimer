@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  BOT_ENGINE_END_REASONS,
   BOT_ENGINE_FAILURES,
   BotEngine,
   type BotEngineEvent,
@@ -24,7 +25,7 @@ export const INNER_BOT_ENGINE = Symbol('INNER_BOT_ENGINE');
  * How a run ended, as its `done` said, or `incomplete` when the stream stopped
  * without one (the caller stopped reading, or the engine broke its contract).
  */
-const RUN_REASONS = ['completed', 'cancelled', 'max_steps', 'failed', 'incomplete'] as const;
+const RUN_REASONS = [...BOT_ENGINE_END_REASONS, 'incomplete'] as const;
 /**
  * A `turn` is a bot's chat turn or a subagent's; a `completion` is one tool-less
  * round trip for a bot (a summary, a goal's verdict: `BotEngine.complete`).

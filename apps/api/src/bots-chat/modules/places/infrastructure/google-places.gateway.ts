@@ -222,9 +222,7 @@ export class GooglePlacesGateway implements PlacesPort {
   }
 
   private get baseUrl(): string {
-    return (
-      this.configService.get<string>('bots.googlePlacesUrl') ?? 'https://places.googleapis.com'
-    ).replace(/\/+$/, '');
+    return this.configService.getOrThrow<string>('bots.googlePlacesUrl').replace(/\/+$/, '');
   }
 }
 

@@ -71,6 +71,9 @@ export interface AttachmentSink {
   credit?(bytes: number): void;
 }
 
+/** Whether a host can be asked for what a capability covers now: its link is up, and its runner names the capability. */
+export type LinkReach = 'online' | 'offline' | 'unsupported';
+
 /** What the runner says about an attachment's direct path. */
 export type AttachmentSignal =
   | AttachmentDirectAnswerMessage

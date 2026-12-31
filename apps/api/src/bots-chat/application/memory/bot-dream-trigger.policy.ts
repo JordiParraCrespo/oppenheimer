@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock, loggedError } from '@oppenheimer/backend-core';
 import { BOT_DREAM_INTERVAL_MS } from '@oppenheimer/shared';
-import { BOT_REPOSITORY, BOT_SKILL_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_SKILL_REPOSITORY, BOT_TURN_READER } from '../../../bots/bots.di-tokens';
+import type { BotTurnReader } from '../../../bots/database/bot.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import { BOT_MEMORY_DREAM_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMemoryDreamRepositoryPort } from '../../database/bot-memory-dream.repository.port';
@@ -27,7 +27,7 @@ export class BotDreamTriggerPolicy {
   private readonly logger = new Logger(BotDreamTriggerPolicy.name);
 
   constructor(
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_TURN_READER) private readonly bots: BotTurnReader,
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
     private readonly clock: Clock,

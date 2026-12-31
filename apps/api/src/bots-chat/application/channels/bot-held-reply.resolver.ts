@@ -125,6 +125,6 @@ export class BotHeldReplyResolver {
   }
 
   private get consoleOrigin(): string {
-    return this.config.get<string>('app.frontendUrl') ?? 'http://localhost:3000';
+    return this.config.getOrThrow<string>('app.frontendUrl');
   }
 }

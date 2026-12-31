@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.policy';
 
 /**
  * The owner wrote to their Telegram bot, and `botId` answers there: a turn for
@@ -15,7 +16,7 @@ export class WakeOnTelegramCommand extends CommandBase {
   readonly messageId: string;
   /** The id of the owner's last `/new` at or before it, '0' for none. */
   readonly conversationStartsAt: string;
-  readonly command: 'message' | 'new' | 'stop';
+  readonly command: BotChannelCommand;
   readonly text: string;
   /** The words of the earlier message it replies to, or null (`channelTurn`). */
   readonly repliesTo: string | null;

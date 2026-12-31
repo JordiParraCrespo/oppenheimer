@@ -367,11 +367,12 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     refused: {
       'src/profile/queries/find-sessions/find-sessions.http.controller.ts':
         'src/profile/profile.di-tokens.ts',
+      // The four of `profile` that asked the avatar storage were let through once.
+      'src/profile/queries/get-profile/get-profile.http.controller.ts':
+        'src/profile/profile.di-tokens.ts',
       'src/mail/probes/mail.probe.controller.ts': { type: 'src/slack/slack.di-tokens.ts' },
     },
     allowed: {
-      'src/profile/queries/get-profile/get-profile.http.controller.ts':
-        'src/profile/profile.di-tokens.ts',
       'src/mail/queries/find-mail/find-mail.query-handler.ts': 'src/mail/mail.di-tokens.ts',
     },
   },

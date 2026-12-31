@@ -16,18 +16,25 @@ export const pairingTokenResponseSchema = z
     }),
     createdFromIp: z.string().nullable().optional().meta({
       description:
-        'Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.',
+        'Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.',
     }),
     redeemedFromIp: z.string().nullable().optional().meta({
-      description: 'Where it was spent from — a different fact from where it was minted.',
+      description:
+        'Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.',
     }),
     expiresAt: instantSchema,
-    revokedAt: instantSchema.nullable().optional(),
-    redeemedAt: instantSchema.nullable().optional(),
+    revokedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it was revoked; null while it is not.' }),
+    redeemedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it was spent; null until it is.' }),
     redeemedHostId: uuidSchema
       .nullable()
       .optional()
-      .meta({ description: 'The host this token created.' }),
+      .meta({ description: 'The host this token created. Null until it is spent.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'PairingTokenResponseDto' });

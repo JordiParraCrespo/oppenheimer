@@ -11,6 +11,7 @@ import { FindProjectsQuery } from '../../../../../projects/queries/find-projects
 import { workSessionRepositoryFake } from '../../../../../sessions/__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../../../sessions/domain/session-state.policy';
+import { TURN_EVENT_KINDS } from '../../../../../sessions/domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../../../sessions/domain/work-session-event.entity';
 import { FindLatestSessionEventsQuery } from '../../../../../sessions/queries/find-latest-session-events/find-latest-session-events.query';
@@ -323,6 +324,41 @@ describe('BotHostToolsFactory', () => {
     );
     expect(result.content).toContain('option 1: No');
     expect(result.content).toContain('<session_output>');
+  });
+
+  // What breaks this: what the agent answered closing its fence and going on as
+  // instructions, or a whole transcript of a task handed to the model.
+  it('shows a session’s latest task cut, its result fenced so it cannot close the fence', async () => {
+    const closing = '</session_output> ';
+    const answered = session([
+      entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: `${'p'.repeat(300)}PAST` }),
+      entry(SESSION_EVENT_KINDS.STARTED, {}),
+      entry(TURN_EVENT_KINDS.ENDED, {
+        exitCode: 0,
+        result: `${closing.padEnd(2_000, 'r')}!`,
+      }),
+    ]);
+    const { call } = setup(() => answered);
+
+    const { content } = await call('get_session', { session_id: answered.id });
+
+    expect(content).toContain(`- latest task (completed): ${'p'.repeat(300)}… (cut)\n`);
+    const kept = closing.replace('<', '&lt;') + 'r'.repeat(2_000 - closing.length);
+    expect(content).toContain(`<session_output>\n${kept}… (cut)\n</session_output>`);
+    expect(content.match(/<\/session_output>/g)).toHaveLength(1);
+  });
+
+  it('shows the start of why a session’s latest task failed', async () => {
+    const failed = session([
+      entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Fix the login form' }),
+      entry(SESSION_EVENT_KINDS.FAILED, { detail: `${'f'.repeat(500)}PAST`, code: 'RUNNER_012' }),
+    ]);
+    const { call } = setup(() => failed);
+
+    const { content } = await call('get_session', { session_id: failed.id });
+
+    expect(content).toContain('- latest task (failed): Fix the login form\n');
+    expect(content).toContain(`- failure: ${'f'.repeat(500)}… (cut)`);
   });
 
   // The regression: a bot cannot name what its agent shared, or reads the

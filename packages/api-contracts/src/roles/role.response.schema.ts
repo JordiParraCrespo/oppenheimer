@@ -6,7 +6,10 @@ export const roleResponseSchema = z
   .object({
     id: z.string(),
     name: z.string(),
-    description: z.string().nullable(),
+    description: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the role is for; null when nobody wrote it.' }),
     isSystem: z.boolean().meta({ description: 'System roles cannot be deleted or renamed.' }),
     organizationId: z.string().nullable().optional().meta({
       description:

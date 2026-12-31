@@ -1,4 +1,11 @@
-import type { BotAnsweredQuestion, BotMessageEvent, BotQuestion } from '@oppenheimer/shared';
+import {
+  BOT_QUESTION_STATUSES,
+  type BotAnsweredQuestion,
+  type BotMessageEvent,
+  type BotQuestion,
+  type BotQuestionStatus,
+} from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { fenceUntrusted } from '../tools/bot-tool-text.policy';
@@ -103,4 +110,9 @@ export function questionTurn(
     position: 0,
   });
   return { turn, opening };
+}
+
+/** The status of a stored card of questions; one this build does not know is expired, never waiting. */
+export function questionStatusOf(stored: string): BotQuestionStatus {
+  return oneOf(BOT_QUESTION_STATUSES, stored) ?? 'expired';
 }

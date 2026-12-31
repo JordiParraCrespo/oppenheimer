@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOT_COMPUTER_JOB_STATES } from '../protocol/bot-turn.js';
+import { BOT_COMPUTER_JOB_STATES, BOT_HOME_PATH_MAX_CHARS } from '../protocol/bot-turn.js';
 import { offsetInstantSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -67,7 +67,7 @@ export type BotComputerResponse = z.infer<typeof botComputerResponseSchema>;
 
 /** `GET /bots/{id}/computer/file?path=`: a path of the home, `/`-separated. */
 export const findBotComputerFileQuerySchema = z.object({
-  path: z.string().min(1).max(1_024),
+  path: z.string().min(1).max(BOT_HOME_PATH_MAX_CHARS),
 });
 
 export type FindBotComputerFileQueryDto = z.infer<typeof findBotComputerFileQuerySchema>;

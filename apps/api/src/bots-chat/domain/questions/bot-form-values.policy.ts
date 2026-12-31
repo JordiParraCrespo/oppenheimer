@@ -17,6 +17,7 @@ import {
  */
 
 /** A plain address check: something, an `@`, a domain with a dot. */
+// allow(repeated-pattern): what a form's answer is, not what an account signs in with; `Email` may grow stricter without a bot's form refusing an address
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Whether `YYYY-MM-DD` names a day the calendar has (no 31 February). */

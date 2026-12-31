@@ -17,12 +17,16 @@ export const profileResponseSchema = z
     }),
     firstName: z.string(),
     lastName: z.string(),
-    phone: z.string().nullable(),
-    jobTitle: z.string().nullable(),
+    phone: z.string().nullable().meta({ description: 'Null when none is set.' }),
+    jobTitle: z.string().nullable().meta({ description: 'Null when none is set.' }),
     username: z.string().nullable().meta({
-      description: 'The handle session logs and commit trailers carry; unique across accounts.',
+      description:
+        'The handle session logs and commit trailers carry; unique across accounts. Null until one is chosen.',
     }),
-    avatarUrl: z.string().nullable(),
+    avatarUrl: z
+      .string()
+      .nullable()
+      .meta({ description: 'Where the picture is; null when there is none.' }),
     role: z.string(),
     emailVerified: z.boolean(),
     twoFactorEnabled: z.boolean().meta({

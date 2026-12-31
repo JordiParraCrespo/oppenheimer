@@ -58,7 +58,7 @@ export class BotQuestionDecisionResolver {
       await this.questions.findOne(scope, bot.id, decider.questionId),
       BotsChatQuestionNotFoundError,
     );
-    if (question.status !== 'pending') throw new BotsChatQuestionDecidedError();
+    if (!question.isPending) throw new BotsChatQuestionDecidedError();
     apply(question);
     const found = await this.turns.findOne(scope, bot.id, question.turnId);
     const asked = found.isSome() ? found.unwrap() : null;

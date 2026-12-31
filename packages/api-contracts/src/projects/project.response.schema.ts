@@ -43,7 +43,7 @@ export const projectResponseSchema = z
     repositories: z.array(projectRepositoryResponseSchema),
     defaultHostId: uuidSchema.nullable().optional().meta({
       description:
-        'The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it.',
+        'The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it. Null when none is set.',
     }),
     // A string where the document lists the catalog: a stored agent outlives the
     // catalog entry it was picked from.
@@ -53,7 +53,8 @@ export const projectResponseSchema = z
       .nullable()
       .optional()
       .meta({
-        description: 'The agent a new session is offered, from the coding-agent catalog.',
+        description:
+          'The agent a new session is offered, from the coding-agent catalog. Null when none is set.',
         example: 'claude-code',
       }),
     isUnassigned: z.boolean().meta({

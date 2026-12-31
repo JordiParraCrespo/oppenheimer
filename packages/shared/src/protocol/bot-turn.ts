@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { CLAUDE_LEVELS } from '../agents/effort-levels.js';
+import { MODEL_ID_MAX } from '../schemas/primitives.js';
+import { absoluteUrlSchema } from '../schemas/scalars.js';
 import { Duration } from '../time/index.js';
 import { wireInstant, wireUuid } from './formats.js';
 import { commandIdSchema } from './primitives.js';
@@ -40,6 +42,21 @@ export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 160_000;
 /** How long a turn may run on the host before the runner ends it, in seconds. */
 export const BOT_TURN_MAX_SECONDS = Duration.hours(4).toSeconds();
 
+/**
+ * A bot's own folder's name: lowercase letters, digits and dashes. A function,
+ * not one schema: a schema two messages share is emitted as an unnamed
+ * definition, which the Go generator would name `Schema0`.
+ */
+export const botHomeSlug = () =>
+  z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+/** The longest path inside a home, relative to it. */
+export const BOT_HOME_PATH_MAX_CHARS = 1_024;
+
 /** Claude Code's conversation id, a UUID it chose on the turn that started it. */
 const conversationIdSchema = wireUuid();
 
@@ -60,21 +77,17 @@ export const botTurnSchema = z.object({
   type: z.literal('bot.turn'),
   commandId: commandIdSchema,
   /** The bot's own folder's name, as `host.exec` names it. */
-  home: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9-]*$/),
+  home: botHomeSlug(),
   conversation: conversationIdSchema.optional(),
   message: z.string().min(1).max(BOT_TURN_MESSAGE_MAX_CHARS),
   systemPrompt: z.string().max(BOT_TURN_SYSTEM_PROMPT_MAX_CHARS).optional(),
-  model: z.string().min(1).max(128),
+  model: z.string().min(1).max(MODEL_ID_MAX),
   effort: z.enum(CLAUDE_LEVELS).optional(),
   credential: z
     .object({
       apiKey: z.string().min(1).max(512),
       /** An Anthropic-compatible endpoint, for GLM. */
-      baseUrl: z.url().max(512).optional(),
+      baseUrl: absoluteUrlSchema.max(512).optional(),
       /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
       bearer: z.boolean().optional(),
       /**
@@ -220,11 +233,7 @@ export type BotHomeBackupMessage = z.infer<typeof botHomeBackupSchema>;
 export const botHomeWriteSchema = z.object({
   type: z.literal('bot.home.write'),
   commandId: commandIdSchema,
-  home: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9-]*$/),
+  home: botHomeSlug(),
   /** The bot whose home it is, named in the backup that follows. */
   bot: wireUuid(),
   file: z.enum(BOT_HOME_SETTINGS_FILES),
@@ -248,23 +257,16 @@ export type BotHomeWrittenMessage = z.infer<typeof botHomeWrittenSchema>;
 /** The most entries `bot.computer.view` lists, depth first by path. */
 export const BOT_COMPUTER_ENTRIES_MAX = 2_000;
 
+/** The longest name, command and reason for its end that a job is reported with. */
+export const BOT_JOB_NAME_MAX_CHARS = 64;
+export const BOT_JOB_COMMAND_MAX_CHARS = 1_000;
+export const BOT_JOB_REASON_MAX_CHARS = 500;
+
 /** The most jobs it lists, newest first. */
 export const BOT_COMPUTER_JOBS_MAX = 50;
 
 /** The most of a file `bot.computer.file` carries (its start), or of a job's log (its end). */
 export const BOT_COMPUTER_FILE_MAX_CHARS = 64_000;
-
-/**
- * A home's folder name. A function, not one schema: a schema two messages
- * share is emitted as an unnamed definition, which the Go generator would
- * name `Schema0`.
- */
-const botHomeSlug = () =>
-  z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /**
  * What the Computer tab shows of a bot's home: its files and folders (but
@@ -297,7 +299,7 @@ export const botComputerViewSchema = z.object({
     .array(
       z.object({
         /** Relative to the home, `/`-separated; a folder's ends in `/`. */
-        path: z.string().min(1).max(1_024),
+        path: z.string().min(1).max(BOT_HOME_PATH_MAX_CHARS),
         bytes: z.number().int().min(0),
         modifiedAt: wireInstant(),
       }),
@@ -309,13 +311,13 @@ export const botComputerViewSchema = z.object({
     .array(
       z.object({
         id: z.string().regex(/^j[0-9a-f]{12}$/),
-        name: z.string().min(1).max(64),
-        command: z.string().max(1_000),
+        name: z.string().min(1).max(BOT_JOB_NAME_MAX_CHARS),
+        command: z.string().max(BOT_JOB_COMMAND_MAX_CHARS),
         state: z.enum(BOT_COMPUTER_JOB_STATES),
         startedAt: wireInstant(),
         endedAt: wireInstant().nullable(),
         exitCode: z.number().int().nullable(),
-        reason: z.string().max(500),
+        reason: z.string().max(BOT_JOB_REASON_MAX_CHARS),
       }),
     )
     .max(BOT_COMPUTER_JOBS_MAX),
@@ -333,15 +335,13 @@ export const botComputerReadSchema = z
     type: z.literal('bot.computer.read'),
     commandId: commandIdSchema,
     home: botHomeSlug(),
-    path: z.string().min(1).max(1_024).optional(),
+    path: z.string().min(1).max(BOT_HOME_PATH_MAX_CHARS).optional(),
     job: z
       .string()
       .regex(/^j[0-9a-f]{12}$/)
       .optional(),
   })
-  .refine((m) => (m.path === undefined) !== (m.job === undefined), {
-    message: 'name a path or a job, not both',
-  });
+  .refine((m) => (m.path === undefined) !== (m.job === undefined));
 
 export type BotComputerReadMessage = z.infer<typeof botComputerReadSchema>;
 
@@ -377,14 +377,14 @@ export const botJobEndedSchema = z.object({
   turn: wireUuid().nullable(),
   job: z.object({
     id: z.string().regex(/^j[0-9a-f]{12}$/),
-    name: z.string().min(1).max(64),
-    command: z.string().max(1_000),
+    name: z.string().min(1).max(BOT_JOB_NAME_MAX_CHARS),
+    command: z.string().max(BOT_JOB_COMMAND_MAX_CHARS),
     state: z.enum(BOT_JOB_STATES),
     /** Null when it never exited on its own (lost, ended for its time). */
     exitCode: z.number().int().nullable(),
     durationMs: z.number().int().min(0),
     /** Why it ended other than by its own exit; empty when it did. */
-    reason: z.string().max(500),
+    reason: z.string().max(BOT_JOB_REASON_MAX_CHARS),
     /** The paths moved into place, relative to the home. */
     published: z.array(z.string().min(1).max(512)).max(20),
     logTail: z.string().max(BOT_JOB_LOG_TAIL_MAX_CHARS),
@@ -395,6 +395,9 @@ export type BotJobEndedMessage = z.infer<typeof botJobEndedSchema>;
 
 /** The most tools a turn lists. */
 export const BOT_TOOLS_MAX = 400;
+
+/** The longest name of one tool. */
+export const BOT_TOOL_NAME_MAX_CHARS = 64;
 
 /** The longest description of one tool. */
 export const BOT_TOOL_DESCRIPTION_MAX_CHARS = 16_000;
@@ -445,7 +448,7 @@ export const botToolListedSchema = z.object({
         name: z
           .string()
           .min(1)
-          .max(64)
+          .max(BOT_TOOL_NAME_MAX_CHARS)
           .regex(/^[a-z][a-z0-9_]*$/),
         description: z.string().max(BOT_TOOL_DESCRIPTION_MAX_CHARS),
         /** The input's JSON Schema, as JSON text. */
@@ -469,7 +472,7 @@ export const botToolCallSchema = z.object({
   type: z.literal('bot.tool.call'),
   commandId: commandIdSchema,
   requestId: wireUuid(),
-  name: z.string().min(1).max(64),
+  name: z.string().min(1).max(BOT_TOOL_NAME_MAX_CHARS),
   /** The call's input, as JSON text of an object. */
   arguments: z.string().max(BOT_TOOL_JSON_MAX_CHARS),
   /** Claude Code's id for the tool use, so the chat ties the call's data to its step. */

@@ -21,6 +21,7 @@ import type { CloudAgentRepositoryListing } from '../../application/cloud-agent-
 import { CloudAgentVendorProblemResponses } from '../../decorators/cloud-agent-problem-responses.decorator';
 import { CloudAgentRepositoryPageResponseDto } from '../../dtos/cloud-agent-model.response.dto';
 import { CloudAgentRepositoryResponseMapper } from '../../dtos/cloud-agent-repository-response.mapper';
+import { CURSOR_REPOSITORIES_TTL_MINUTES } from '../../infrastructure/cursor-cloud-agents.port';
 import { FindCloudAgentRepositoriesPageQuery } from './find-cloud-agent-repositories-page.query';
 import { FindCloudAgentRepositoriesPageRequest } from './find-cloud-agent-repositories-page.request.dto';
 
@@ -42,8 +43,7 @@ export class FindCloudAgentRepositoriesPageHttpController {
   @RequireScopes('cloud-agents:read')
   @ApiOperation({
     summary: 'The repositories a vendor can reach for the caller, a page at a time',
-    description:
-      'By URL. Asked of the vendor on the caller’s key and kept whole for ten minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.',
+    description: `By URL. Asked of the vendor on the caller’s key and kept whole for ${CURSOR_REPOSITORIES_TTL_MINUTES} minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.`,
   })
   @ApiParam({ name: 'provider', enum: ['cursor'] })
   @ApiQuery({

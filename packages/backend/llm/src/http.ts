@@ -8,6 +8,9 @@ import type { ProviderPause } from './rate-limit';
  */
 const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
 
+/** How much of what a provider said an error repeats. */
+const REFUSAL_DETAIL_MAX_CHARS = 300;
+
 /**
  * One JSON POST with a deadline, and every way it can fail turned into an
  * {@link LlmError}.
@@ -93,12 +96,16 @@ async function exchange(
       // cancellation, not an HTTP failure a caller might retry on status.
       if (signals.some(({ aborted }) => aborted)) throw failureFrom(provider, error, options);
     }
-    const limited = options.pause?.refusal(provider, response, detail.slice(0, 300));
+    const limited = options.pause?.refusal(
+      provider,
+      response,
+      detail.slice(0, REFUSAL_DETAIL_MAX_CHARS),
+    );
     if (limited) throw limited;
     throw new LlmError(
       'http',
       provider,
-      `${provider} answered ${response.status}${detail ? `: ${detail.slice(0, 300)}` : ''}`,
+      `${provider} answered ${response.status}${detail ? `: ${detail.slice(0, REFUSAL_DETAIL_MAX_CHARS)}` : ''}`,
       response.status,
     );
   }

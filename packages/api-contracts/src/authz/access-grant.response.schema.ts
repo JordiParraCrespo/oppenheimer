@@ -15,7 +15,10 @@ export const accessGrantResponseSchema = z
       .optional()
       .meta({ description: 'Null grants every resource of that type within the organization.' }),
     grantedBy: uuidSchema,
-    expiresAt: instantSchema.nullable().optional(),
+    expiresAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it stops counting; null for a grant that never expires.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'AccessGrantResponseDto' });

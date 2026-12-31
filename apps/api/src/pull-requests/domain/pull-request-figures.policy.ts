@@ -1,4 +1,4 @@
-import type { PullRequestLane } from '@oppenheimer/shared';
+import { PULL_REQUEST_LANES, type PullRequestLane } from '@oppenheimer/shared';
 import {
   type AnalyticsBucket,
   type AnalyticsWindow,
@@ -10,9 +10,6 @@ import {
   periodOf,
 } from './pull-request-analytics.policy';
 import type { MergeBlocker } from './pull-request-merge.policy';
-
-/** The lanes in the order the mix lists them. */
-const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
 
 /** A count in the period on screen and in the one before it. */
 export interface PeriodFigure {
@@ -86,7 +83,7 @@ export function laneMixOf(
   pulls: readonly { lane: PullRequestLane | null; mergedAt: string | null }[],
   window: AnalyticsWindow,
 ): ({ lane: PullRequestLane } & PeriodFigure)[] {
-  return LANES.map((lane) => ({
+  return PULL_REQUEST_LANES.map((lane) => ({
     lane,
     ...periodFigureOf(
       pulls.filter((pull) => pull.lane === lane).map((pull) => pull.mergedAt),

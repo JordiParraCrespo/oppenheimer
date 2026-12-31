@@ -1,3 +1,4 @@
+import type { TelegramChatKind } from '@oppenheimer/shared';
 import type { TelegramMediaKind } from '@oppenheimer/shared/protocol';
 
 /**
@@ -13,7 +14,7 @@ export interface TelegramMessage {
   /** Telegram's message id, unique within its chat. */
   externalId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: TelegramChatKind;
   chatName: string | null;
   senderId: string;
   senderName: string | null;
@@ -35,7 +36,7 @@ export type TelegramMessageDraft = Omit<TelegramMessage, 'id'>;
 export interface TelegramChat {
   accountId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: TelegramChatKind;
   chatName: string | null;
   /**
    * In a direct chat, the other person's newest `@username` (without the
@@ -49,6 +50,6 @@ export interface TelegramChat {
 /** Where a message goes: a chat the Telegram bot already has a message in. */
 export interface TelegramChatTarget {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: TelegramChatKind;
   chatName: string | null;
 }

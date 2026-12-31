@@ -54,6 +54,8 @@ function githubHolding(
     'githubApp.privateKey': privateKey,
     'githubApp.clientId': 'Iv1.abc',
     'githubApp.clientSecret': 'shhh',
+    'githubApp.apiBaseUrl': 'https://api.github.com',
+    'githubApp.oauthBaseUrl': 'https://github.com',
   });
   const http = new GithubHttp(config, impl);
   return {

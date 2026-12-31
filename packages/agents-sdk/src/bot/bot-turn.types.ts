@@ -250,7 +250,7 @@ export type BotEngineEvent =
     }
   | {
       type: 'done';
-      reason: 'completed' | 'cancelled' | 'max_steps' | 'failed';
+      reason: (typeof BOT_ENGINE_END_REASONS)[number];
       error?: string;
       /** Set on a `failed` end: what kind of failure it was, so the chat can say whether a retry helps. */
       failure?: BotEngineFailure;
@@ -261,6 +261,9 @@ export type BotEngineEvent =
        */
       rateLimit?: { resetAt: Date | null };
     };
+
+/** How a turn's `done` says it ended: finished, stopped by its signal, out of the model calls it was given, or failed. */
+export const BOT_ENGINE_END_REASONS = ['completed', 'cancelled', 'max_steps', 'failed'] as const;
 
 /**
  * Why a turn failed, as far as the engine can tell from the provider's

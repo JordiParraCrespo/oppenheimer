@@ -57,6 +57,7 @@ const AFTER_TIME = [
   'rootCauseOf',
   'secretBucket',
   'untilAborted',
+  'unmappedIpAddress',
 ];
 
 describe('the package surface', () => {

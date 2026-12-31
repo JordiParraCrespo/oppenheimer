@@ -13,8 +13,14 @@ import { listPageMetaSchema, pageSchema } from '../common/index.js';
 export const userSessionResponseSchema = z
   .object({
     id: z.string(),
-    ipAddress: z.string().nullable(),
-    userAgent: z.string().nullable(),
+    ipAddress: z
+      .string()
+      .nullable()
+      .meta({ description: 'The address the sign-in came from; null when none was recorded.' }),
+    userAgent: z
+      .string()
+      .nullable()
+      .meta({ description: 'The browser or app that signed in; null when none was recorded.' }),
     current: z.boolean().meta({ description: 'True for the session this request was made with.' }),
     createdAt: instantSchema,
     updatedAt: instantSchema.meta({ description: 'Last time the session was seen.' }),

@@ -19,8 +19,11 @@ export const botComputerJobSchema = z
     command: z.string().meta({ description: 'The command line it runs, as the bot gave it.' }),
     state: z.enum(BOT_COMPUTER_JOB_STATES),
     startedAt: instantSchema,
-    endedAt: instantSchema.nullable(),
-    exitCode: z.number().nullable(),
+    endedAt: instantSchema.nullable().meta({ description: 'When it ended; null while it runs.' }),
+    exitCode: z.number().nullable().meta({
+      description:
+        'The exit code; null while it runs, and when its host has none, as for a lost job.',
+    }),
     reason: z
       .string()
       .meta({ description: 'Why it ended the way it did, when the host said; else empty.' }),
@@ -33,7 +36,9 @@ export const botComputerResponseSchema = z
       description:
         '`not_on_host`: the bot’s turns do not run on a host. `not_laid_out`: its home is made on its first turn there. `host_offline`, `not_supported` (a runner from before this read): the host could not be asked. Only `listed` carries entries and jobs.',
     }),
-    hostId: uuidSchema.nullable().meta({ description: 'The home host.' }),
+    hostId: uuidSchema
+      .nullable()
+      .meta({ description: 'The home host. Null when the bot has none.' }),
     entries: z.array(botComputerEntrySchema),
     truncated: z
       .boolean()

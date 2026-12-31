@@ -103,7 +103,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
 
   onApplicationBootstrap(): void {
     if (!this.base) return;
-    const port = this.config.get<number>('relay.previewPort') ?? 3011;
+    const port = this.config.getOrThrow<number>('relay.previewPort');
     this.server = this.createServer();
     // A port already taken leaves previews off rather than taking the API down.
     this.server.on('error', (error) => {
@@ -389,7 +389,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private get consoleOrigin(): string {
-    return new URL(this.config.get<string>('app.frontendUrl') ?? 'http://localhost:3000').origin;
+    return new URL(this.config.getOrThrow<string>('app.frontendUrl')).origin;
   }
 
   /** Whether the browser keeps a `Secure` cookie here: https, or a `localhost` name. */
@@ -403,7 +403,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private get cookieKey(): Buffer {
-    return previewCookieKey(this.config.get<string>('app.betterAuthSecret') ?? '');
+    return previewCookieKey(this.config.getOrThrow<string>('app.betterAuthSecret'));
   }
 }
 

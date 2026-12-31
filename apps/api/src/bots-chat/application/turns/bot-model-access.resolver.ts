@@ -6,8 +6,8 @@ import type {
   TurnCredential,
   TurnCredentialsPort,
 } from '../../../bots/application/model-access/turn-credentials.port';
-import { BOT_REPOSITORY, TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_TURN_READER, TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
+import type { BotTurnReader } from '../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotsChatNotFoundError } from '../bots-chat-errors.factory';
@@ -30,7 +30,7 @@ export type BotModelTarget = Pick<
 @Injectable()
 export class BotModelAccessResolver implements BotFinderPort {
   constructor(
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_TURN_READER) private readonly bots: BotTurnReader,
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
   ) {}
 

@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@oppenheimer/shared';
 import type { GithubEventType } from '@oppenheimer/shared/automations';
 import { recordOf, textOf } from '@oppenheimer/shared/json';
 import {
@@ -111,8 +112,7 @@ export function isOwnAppActor(sender: Json, options: GithubNormalizerOptions): b
 export function mentions(body: unknown, handle: string): boolean {
   const text = textOf(body);
   if (!text || !handle) return false;
-  const escaped = handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\w/])@${escaped}(?![\\w-])`, 'i').test(text);
+  return new RegExp(`(^|[^\\w/])@${escapeRegExp(handle)}(?![\\w-])`, 'i').test(text);
 }
 
 export function normalizeGithubDelivery(

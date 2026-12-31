@@ -16,10 +16,22 @@ export const flagChangeResponseSchema = z
     subjectType: z.enum(['flag', 'segment']),
     subjectKey: z.string(),
     action: z.enum(FLAG_CHANGE_ACTIONS),
-    actorId: z.string().nullable(),
-    comment: z.string().nullable().meta({ description: 'Why, in the author’s words.' }),
-    before: z.record(z.string(), z.unknown()).nullable(),
-    after: z.record(z.string(), z.unknown()).nullable(),
+    actorId: z
+      .string()
+      .nullable()
+      .meta({ description: 'The account that made the change; null when none was recorded.' }),
+    comment: z
+      .string()
+      .nullable()
+      .meta({ description: 'Why, in the author’s words. Null when none was given.' }),
+    before: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .meta({ description: 'What it held before; null for a segment just created.' }),
+    after: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .meta({ description: 'What it held after; null for a segment just deleted.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'FlagChangeResponseDto' });

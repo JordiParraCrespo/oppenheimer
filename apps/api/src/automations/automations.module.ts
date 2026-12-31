@@ -33,9 +33,11 @@ import { AutomationWatchedSubjects } from './application/triggers/automation-wat
 import { BranchSessionBotsResolver } from './application/triggers/branch-session-bots.resolver';
 import {
   AUTOMATION_REPOSITORY,
+  AUTOMATION_RUN_COUNT_READER,
   AUTOMATION_RUN_REPOSITORY,
   AUTOMATION_SETTINGS_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
+  SESSION_RUN_READER,
   WEBHOOK_SECRET_SEALER,
 } from './automations.di-tokens';
 import { AutomationResource } from './automations.resource';
@@ -241,6 +243,8 @@ const queryHandlers: Provider[] = [
     ...InboundEventsModule.contributeWatchedSubjects(AutomationWatchedSubjects),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: AUTOMATION_RUN_REPOSITORY, useClass: AutomationRunRepository },
+    { provide: AUTOMATION_RUN_COUNT_READER, useExisting: AUTOMATION_RUN_REPOSITORY },
+    { provide: SESSION_RUN_READER, useExisting: AUTOMATION_RUN_REPOSITORY },
     { provide: AUTOMATION_SETTINGS_REPOSITORY, useClass: AutomationSettingsRepository },
     { provide: AUTOMATION_WEBHOOK_REPOSITORY, useClass: AutomationWebhookRepository },
     // A routine runs on its bot's provider, whose keys are sealed under this
@@ -253,7 +257,7 @@ const queryHandlers: Provider[] = [
   ],
   // The run a session was started for, so the workspace feed can say that run
   // moved; the registry, for the targets other modules contribute.
-  exports: [AUTOMATION_RUN_REPOSITORY, AutomationRunTargetRegistry],
+  exports: [AUTOMATION_RUN_COUNT_READER, SESSION_RUN_READER, AutomationRunTargetRegistry],
 })
 export class AutomationsModule implements NestModule {
   constructor(

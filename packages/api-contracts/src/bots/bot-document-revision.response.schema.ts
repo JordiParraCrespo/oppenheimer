@@ -12,7 +12,10 @@ export const botDocumentRevisionResponseSchema = z
       .meta({ description: 'Revision 1 is the one the bot was created with.', example: 2 }),
     content: z.string(),
     author: z.enum(BOT_AUTHORS),
-    authorUserId: uuidSchema.nullable(),
+    authorUserId: uuidSchema.nullable().meta({
+      description:
+        'The person who wrote it; null when the bot did, and once that account is deleted.',
+    }),
     note: z.string().meta({ description: 'What the writer said about the change; may be empty.' }),
     revertedFrom: z
       .number()

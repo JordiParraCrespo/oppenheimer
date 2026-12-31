@@ -181,6 +181,7 @@ async function boot(): Promise<World> {
     'hosts.controlPlaneUrl': origin,
     'hosts.signingKeyFingerprint': CP_FINGERPRINT,
     'app.frontendUrl': 'http://localhost:3000',
+    'app.trustProxy': 0,
   });
 
   const batches: RunnerEventBatch[] = [];

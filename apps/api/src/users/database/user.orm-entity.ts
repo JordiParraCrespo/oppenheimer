@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { Role } from '@oppenheimer/shared';
+import { type Role, USERNAME_MAX_LENGTH } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -58,7 +58,7 @@ export class UserOrmEntity {
    * above). The application's alone: Better Auth does not know the column, so
    * sign-up leaves it `null`.
    */
-  @Column({ type: 'varchar', length: 39, nullable: true })
+  @Column({ type: 'varchar', length: USERNAME_MAX_LENGTH, nullable: true })
   username!: string | null;
 
   @Column({ type: 'varchar', default: 'user' })

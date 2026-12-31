@@ -4,7 +4,11 @@ import { Clock } from '@oppenheimer/backend-core';
 import type { SessionMuteRepositoryPort } from '../database/session-mute.repository.port';
 import type { SessionListPage } from '../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
-import type { SessionPageMetaDto, SessionResponseDto } from '../dtos/session.response.dto';
+import type {
+  PaginatedSessionsResponseDto,
+  SentSessionPromptResponseDto,
+  SessionResponseDto,
+} from '../dtos/session.response.dto';
 import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper';
 import { SESSION_MUTE_REPOSITORY, SESSION_UNATTENDED_AFTER_MINUTES } from '../sessions.di-tokens';
 
@@ -61,7 +65,19 @@ export class SessionResponseFactory {
     });
   }
 
-  toPageMeta(page: SessionListPage): SessionPageMetaDto {
-    return this.mapper.toPageMeta(page);
+  async toPageResponse(
+    reader: Pick<AccessScope, 'userId'>,
+    page: SessionListPage,
+  ): Promise<PaginatedSessionsResponseDto> {
+    return this.mapper.toPageResponse(await this.toResponses(reader, page.data), page);
+  }
+
+  /** The session a prompt was just typed into, with the prompt's place in its log. */
+  async toSentPrompt(
+    reader: Pick<AccessScope, 'userId'>,
+    session: WorkSessionEntity,
+    seq: number,
+  ): Promise<SentSessionPromptResponseDto> {
+    return this.mapper.toSentPrompt(await this.toResponse(reader, session), seq);
   }
 }

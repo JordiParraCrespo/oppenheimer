@@ -7,7 +7,6 @@ import {
 } from '../../application/bots-chat-errors.factory';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { ReactToBotMessageCommand } from './react-to-bot-message.command';
 
 /**
@@ -16,26 +15,21 @@ import { ReactToBotMessageCommand } from './react-to-bot-message.command';
  */
 @CommandHandler(ReactToBotMessageCommand)
 export class ReactToBotMessageCommandHandler
-  implements ICommandHandler<ReactToBotMessageCommand, BotMessageEntity>
+  implements ICommandHandler<ReactToBotMessageCommand, string>
 {
   constructor(
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
   ) {}
 
-  async execute({
-    scope,
-    botId,
-    messageId,
-    emoji,
-  }: ReactToBotMessageCommand): Promise<BotMessageEntity> {
+  async execute({ scope, botId, messageId, emoji }: ReactToBotMessageCommand): Promise<string> {
     const message = requireFound(
       await this.messages.findOne(scope, botId, messageId),
       BotsChatMessageNotFoundError,
     );
     if (!message.reactable) throw new BotsChatMessageNotReactableError();
-    if (message.reaction === emoji) return message;
+    if (message.reaction === emoji) return message.id;
     message.react(emoji);
     await this.messages.saveReaction(message);
-    return message;
+    return message.id;
   }
 }

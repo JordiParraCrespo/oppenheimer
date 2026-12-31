@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { CredentialsTokenMessage } from '@oppenheimer/shared/protocol';
+import { CATALOG_CODE_MAX, type CredentialsTokenMessage } from '@oppenheimer/shared/protocol';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
@@ -103,5 +103,7 @@ export class CredentialsProcessor {
 
 function codeOf(error: unknown): string | null {
   const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && code.length > 0 && code.length <= 32 ? code : null;
+  return typeof code === 'string' && code.length > 0 && code.length <= CATALOG_CODE_MAX
+    ? code
+    : null;
 }

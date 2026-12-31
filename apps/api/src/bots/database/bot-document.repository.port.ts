@@ -43,3 +43,6 @@ export interface BotDocumentRepositoryPort {
     revision: number,
   ): Promise<Option<BotDocumentRevision>>;
 }
+
+/** What the chat reads of a bot's documents when the worker runs its turn. */
+export type BotDocumentReader = Pick<BotDocumentRepositoryPort, 'findAllForTurn'>;

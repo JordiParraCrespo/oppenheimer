@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { RUN_HISTORY_DEFAULT_DAYS, RUN_RANGE_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -11,6 +12,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { RunHistory } from '../../domain/automation-read.types';
 import { RunHistoryResponseDto } from '../../dtos/automation-run.response.dto';
+import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
 import { FindRunHistoryQuery } from './find-run-history.query';
 import { FindRunHistoryRequest } from './find-run-history.request.dto';
 
@@ -21,7 +23,10 @@ import { FindRunHistoryRequest } from './find-run-history.request.dto';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('automation-runs')
 export class FindRunHistoryHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: AutomationRunResponseMapper,
+  ) {}
 
   @Get('history')
   @Version('1')
@@ -39,13 +44,17 @@ export class FindRunHistoryHttpController {
     description: 'One automation’s runs',
   })
   @ApiQuery({ name: 'projectId', required: false, type: String, description: 'One project’s runs' })
-  @ApiQuery({ name: 'days', required: false, type: Number, description: 'Default 30' })
+  @ApiQuery({
+    name: 'days',
+    required: false,
+    type: Number,
+    description: `Default ${RUN_HISTORY_DEFAULT_DAYS}`,
+  })
   @ApiQuery({
     name: 'from',
     required: false,
     type: String,
-    description:
-      'First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most',
+    description: `First day (\`YYYY-MM-DD\` in \`timezone\`), with \`to\`; together they win over \`days\`, ${RUN_RANGE_MAX_DAYS} days at most`,
   })
   @ApiQuery({
     name: 'to',
@@ -73,8 +82,6 @@ export class FindRunHistoryHttpController {
     const history = await this.queryBus.execute<FindRunHistoryQuery, RunHistory>(
       new FindRunHistoryQuery({ scope, filters: query }),
     );
-    const succeeded = history.days.reduce((sum, day) => sum + day.succeeded, 0);
-    const failed = history.days.reduce((sum, day) => sum + day.failed, 0);
-    return { ...history, succeeded, failed, total: succeeded + failed };
+    return this.mapper.toHistoryResponse(history);
   }
 }

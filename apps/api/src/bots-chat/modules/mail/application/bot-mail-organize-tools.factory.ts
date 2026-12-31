@@ -28,6 +28,7 @@ import {
 import { BOT_MAIL_ACCOUNTS } from '../../../bots-chat.di-tokens';
 import { describeAccount } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { organizesTooMany } from '../domain/mail-organize.policy';
 import { describeLabel, labelChangeOf, organizeAnswer, targetCount } from './bot-mail-text.policy';
 
 const account = z
@@ -393,7 +394,7 @@ function assertTargets(call: Targets): void {
     throw new BotToolRefusal(
       promptText('mail/tools-organize.assert-targets-name-threads-messages'),
     );
-  if (count > MAIL_ORGANIZE_MAX) {
+  if (organizesTooMany(count)) {
     throw new BotToolRefusal(
       promptText('mail/tools-organize.assert-targets-once-one-call', {
         count: String(count),

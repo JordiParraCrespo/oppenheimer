@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
+import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
 import type { TaskColumnPage, TaskListPage } from '../database/task.repository.port';
 import type { TaskEntity } from '../domain/task.entity';
 import { encodeTaskColumnCursor, encodeTaskListCursor } from '../domain/task-column-cursor.policy';
 import {
+  type StartTaskSessionResponseDto,
   type TaskColumnPageResponseDto,
   type TaskListPageResponseDto,
   TaskResponseDto,
@@ -43,6 +45,14 @@ export class TaskResponseMapper implements ResponseMapper<TaskEntity, TaskRespon
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
+  }
+
+  /** A task whose work was just started, with the session it runs in. */
+  toStartedResponse(
+    task: TaskEntity,
+    { sessionId, hints }: Pick<SessionCommandResult, 'sessionId' | 'hints'>,
+  ): StartTaskSessionResponseDto {
+    return { task: this.toResponse(task), sessionId, hints };
   }
 
   /** One page of a column, with the cursor for the next issued for that column. */

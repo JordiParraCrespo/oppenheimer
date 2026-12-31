@@ -3,6 +3,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
@@ -44,7 +45,7 @@ export class DuplicateAutomationCommandHandler
       organizationId: original.organizationId,
       projectId: target.projectId,
       ownerUserId: scope.userId,
-      name: `${original.name} copy`.slice(0, 200),
+      name: `${original.name} copy`.slice(0, FIELD_BOUNDS.displayName.max),
       revision: { ...revision, createdByUserId: scope.userId },
       triggers: original.triggers.map((trigger) => ({ ...trigger, id: randomUUID() })),
       active: !original.isPaused,

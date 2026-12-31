@@ -82,11 +82,6 @@ export class MintPairingTokenHttpController {
       }),
     );
 
-    return {
-      ...this.mapper.toResponse(minted.token),
-      installCommand: minted.installCommand,
-      installScriptSha256: minted.installScriptSha256,
-      agentPrompt: minted.agentPrompt,
-    };
+    return this.mapper.toMintedResponse(minted);
   }
 }

@@ -11,6 +11,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { SLACK_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -42,8 +43,7 @@ export class OpenSlackOwnerLinkHttpController {
   // tools and memory, so no API token or OAuth grant may name it.
   @ApiOperation({
     summary: 'Make a one-time code that records the owner',
-    description:
-      'Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ten minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.',
+    description: `Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ${SLACK_OWNER_LINK_TTL_MINUTES} minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Slack app.' })
   @ApiResponse({ status: 201, type: SlackOwnerLinkResponseDto })

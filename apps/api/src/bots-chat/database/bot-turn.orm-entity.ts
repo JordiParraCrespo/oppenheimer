@@ -1,5 +1,14 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_TURN_FAILURES, type BotTurnFailure } from '@oppenheimer/shared';
+import {
+  BOT_PROVIDERS,
+  BOT_TURN_FAILURES,
+  BOT_TURN_LANES,
+  BOT_TURN_ORIGINS,
+  BOT_TURN_STATUSES,
+  type BotTurnFailure,
+  MODEL_ID_MAX,
+  TIME_ZONE_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -40,18 +49,9 @@ export interface BotTurnPlanLimitsRecord {
 @Index('IDX_bot_turn_requested_by', ['requestedByUserId'], {
   where: '"requestedByUserId" IS NOT NULL',
 })
-@Check(
-  'CHK_bot_turn_status',
-  `"status" IN ('queued', 'running', 'completed', 'cancelled', 'failed')`,
-)
-@Check(
-  'CHK_bot_turn_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
-)
-@Check(
-  'CHK_bot_turn_origin',
-  `"origin" IN ('message', 'approval', 'question', 'routine', 'subscription', 'goal', 'loop', 'telegram', 'whatsapp', 'slack', 'github', 'check_back')`,
-)
+@Check('CHK_bot_turn_status', `"status" IN (${sqlList(BOT_TURN_STATUSES)})`)
+@Check('CHK_bot_turn_provider', `"provider" IN (${sqlList(BOT_PROVIDERS)})`)
+@Check('CHK_bot_turn_origin', `"origin" IN (${sqlList(BOT_TURN_ORIGINS)})`)
 @Check('CHK_bot_turn_failure', `"failure" IS NULL OR "failure" IN (${sqlList(BOT_TURN_FAILURES)})`)
 @Check('CHK_bot_turn_tokens', `"inputTokens" >= 0 AND "outputTokens" >= 0`)
 @Check('CHK_bot_turn_cache_tokens', `"cacheReadTokens" >= 0 AND "cacheWriteTokens" >= 0`)
@@ -59,7 +59,7 @@ export interface BotTurnPlanLimitsRecord {
   'CHK_bot_turn_context',
   `("contextTokens" IS NULL OR "contextTokens" >= 0) AND ("contextWindow" IS NULL OR "contextWindow" > 0)`,
 )
-@Check('CHK_bot_turn_lane', `"lane" IN ('owner', 'bots', 'background')`)
+@Check('CHK_bot_turn_lane', `"lane" IN (${sqlList(BOT_TURN_LANES)})`)
 @Check('CHK_bot_turn_chain_depth', `"chainDepth" >= 0`)
 @Index('IDX_bot_turn_chain', ['organizationId', 'chainId'], { where: '"chainId" IS NOT NULL' })
 @Index('UQ_bot_turn_held_for', ['organizationId', 'heldForTurnId'], {
@@ -107,14 +107,14 @@ export class BotTurnOrmEntity {
   @Column({ type: 'varchar', length: 16 })
   provider!: string;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: MODEL_ID_MAX })
   model!: string;
 
   @Column({ type: 'varchar', length: 16, nullable: true })
   effort!: string | null;
 
   /** The sender's IANA time zone; null means UTC. */
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: TIME_ZONE_MAX, nullable: true })
   timeZone!: string | null;
 
   /** The sending credential's scopes; null for a browser session. A retired one is dropped when it is read. */

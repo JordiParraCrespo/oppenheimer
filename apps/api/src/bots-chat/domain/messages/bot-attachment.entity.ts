@@ -50,6 +50,11 @@ export function isBotImageMimeType(mimeType: string): mimeType is BotImageMimeTy
   return (BOT_IMAGE_MIME_TYPES as readonly string[]).includes(mimeType);
 }
 
+/** Whether an image is more bytes than a bot's chat takes. */
+export function isImageTooLarge(sizeBytes: number): boolean {
+  return sizeBytes > BOT_IMAGE_MAX_BYTES;
+}
+
 /**
  * A file's name as it is kept: its last path segment, without control
  * characters, cut to `BOT_ATTACHMENT_NAME_MAX` characters, never inside one (a
@@ -133,7 +138,7 @@ export class BotAttachmentEntity extends AggregateRoot<BotAttachmentProps> {
     if (!Number.isInteger(props.sizeBytes) || props.sizeBytes <= 0) {
       throw new ArgumentInvalidException('An attachment has bytes');
     }
-    if (props.sizeBytes > BOT_IMAGE_MAX_BYTES) {
+    if (isImageTooLarge(props.sizeBytes)) {
       throw new ArgumentInvalidException('An attachment is at most BOT_IMAGE_MAX_BYTES');
     }
   }

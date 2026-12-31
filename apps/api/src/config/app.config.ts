@@ -16,6 +16,9 @@ export function resolveLogFile(value: string | undefined): string | undefined {
   return isAbsolute(value) ? value : resolve(findWorkspaceRoot() ?? process.cwd(), value);
 }
 
+/** A shorter secret could be guessed, and everything signed with it forged. */
+const AUTH_SECRET_MIN_CHARS = 32;
+
 const schema = z
   .object({
     port: z.coerce.number().default(3001),
@@ -55,11 +58,14 @@ const schema = z
     // can be forged by whoever knows it, so production refuses the value
     // `.env.example` ships and anything short enough to guess.
     if (config.nodeEnv !== 'production') return;
-    if (config.betterAuthSecret.length < 32 || /change-me/i.test(config.betterAuthSecret)) {
+    if (
+      config.betterAuthSecret.length < AUTH_SECRET_MIN_CHARS ||
+      /change-me/i.test(config.betterAuthSecret)
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['betterAuthSecret'],
-        message: 'must be at least 32 random characters in production (openssl rand -base64 32)',
+        message: `must be at least ${AUTH_SECRET_MIN_CHARS} random characters in production (openssl rand -base64 32)`,
       });
     }
   });

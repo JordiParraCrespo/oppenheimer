@@ -21,6 +21,7 @@ import {
 import { SearchTelegramMessagesQuery } from '../../../telegram/queries/search-telegram-messages/search-telegram-messages.query';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
+import { BOT_CONTACT_CHATS } from '../../domain/turns/bot-turn.entity';
 import {
   type BotToolArea,
   type BotToolDefinition,
@@ -64,7 +65,7 @@ const plannedSend = z.object({
   accountId: z.string(),
   accountLabel: z.string(),
   chatId: z.string(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(BOT_CONTACT_CHATS),
   chatName: z.string().nullable(),
 });
 type PlannedSend = z.infer<typeof plannedSend>;

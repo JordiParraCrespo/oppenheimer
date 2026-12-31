@@ -18,6 +18,7 @@ import { ApiTokenRepository } from './database/api-token.repository';
 import { ApiTokenMapper } from './database/api-tokens.mapper';
 import { OrganizationMembershipRepository } from './database/organization-membership.repository';
 import { ApiTokenResponseMapper } from './dtos/api-tokens-response.mapper';
+import { CurrentCredentialResponseMapper } from './dtos/current-credential-response.mapper';
 import { FindApiTokenByIdQueryHandler } from './queries/find-api-token-by-id/find-api-token-by-id.query-handler';
 import { FindApiTokensHttpController } from './queries/find-api-tokens/find-api-tokens.http.controller';
 import { FindApiTokensQueryHandler } from './queries/find-api-tokens/find-api-tokens.query-handler';
@@ -75,6 +76,7 @@ const repositories: Provider[] = [
     ...repositories,
     ApiTokenMapper,
     ApiTokenResponseMapper,
+    CurrentCredentialResponseMapper,
     ...AuthModule.contributeCredentials([ApiTokenCredentialResolver]),
     // Revoking a token has to reach the session cached for it; the kernel
     // publishes the port, this module knows when to call it.

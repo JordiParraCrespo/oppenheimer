@@ -28,6 +28,9 @@ export const LIST_PAGE_DEFAULT = 50;
  */
 export const LIST_CURSOR_MAX = 2048;
 
+/** The longest `cursor` of the lists that keep theirs shorter than {@link LIST_CURSOR_MAX}. */
+export const SHORT_LIST_CURSOR_MAX = 512;
+
 /** What a keyset list is asked for: how many rows, and the previous page's `meta.nextCursor`. */
 export const listPageSchema = z.object({
   limit: z.coerce

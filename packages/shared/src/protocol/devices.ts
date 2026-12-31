@@ -28,6 +28,14 @@ export const deviceAttachSchema = z.object({
 
 export type DeviceAttachMessage = z.infer<typeof deviceAttachSchema>;
 
+/** The longest id a host has for a device: an adb serial, a simulator UDID. */
+export const DEVICE_SERIAL_MAX_CHARS = 200;
+
+export const DEVICE_NAME_MAX_CHARS = 200;
+
+/** The most text one `text` input types. */
+export const DEVICE_TEXT_MAX_CHARS = 1000;
+
 /** The most devices a `device.info` lists: a host offers a handful. */
 export const DEVICE_CHOICES_MAX = 32;
 
@@ -36,8 +44,8 @@ export const DEVICE_CHOICES_MAX = 32;
  * other session holds (the session's own is free to it).
  */
 export const deviceChoiceSchema = z.object({
-  serial: z.string().min(1).max(200),
-  name: z.string().min(1).max(200),
+  serial: z.string().min(1).max(DEVICE_SERIAL_MAX_CHARS),
+  name: z.string().min(1).max(DEVICE_NAME_MAX_CHARS),
   platform: z.enum(['android', 'ios']),
   free: z.boolean(),
 });
@@ -53,9 +61,9 @@ export const deviceInfoSchema = z.object({
   type: z.literal('device.info'),
   attachmentId: attachmentIdSchema,
   /** The host's id for it: an adb serial, a simulator UDID. */
-  serial: z.string().min(1).max(200),
+  serial: z.string().min(1).max(DEVICE_SERIAL_MAX_CHARS),
   /** What the pane's header calls it ("Android emulator"). */
-  name: z.string().min(1).max(200),
+  name: z.string().min(1).max(DEVICE_NAME_MAX_CHARS),
   platform: z.enum(['android', 'ios']),
   /** Every device the host offers now, the session's own included. */
   devices: z.array(deviceChoiceSchema).max(DEVICE_CHOICES_MAX).optional(),
@@ -95,7 +103,7 @@ export const deviceInputSchema = z.object({
   toY: devicePoint().optional(),
   durationMs: deviceSwipeDurationSchema().optional(),
   momentum: z.boolean().optional(),
-  text: z.string().min(1).max(1000).optional(),
+  text: z.string().min(1).max(DEVICE_TEXT_MAX_CHARS).optional(),
   key: z.enum(DEVICE_KEYS).optional(),
   button: z.enum(DEVICE_BUTTONS).optional(),
 });
@@ -113,7 +121,7 @@ export type DeviceInputMessage = z.infer<typeof deviceInputSchema>;
 export const deviceSelectSchema = z.object({
   type: z.literal('device.select'),
   attachmentId: attachmentIdSchema,
-  serial: z.string().min(1).max(200),
+  serial: z.string().min(1).max(DEVICE_SERIAL_MAX_CHARS),
 });
 
 export type DeviceSelectMessage = z.infer<typeof deviceSelectSchema>;

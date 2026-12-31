@@ -219,6 +219,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     'hosts.signingKeyFingerprint':
       options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
     'app.frontendUrl': 'http://localhost:3000',
+    'app.trustProxy': 0,
     'relay.iceServers': ['stun:stun.example.com:3478'],
   });
 
@@ -726,7 +727,7 @@ describe('runner link', () => {
           credentialOwnerFake(),
         ),
         new SessionSpawnProcessor(sessionSpawnFake()),
-        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT }),
+        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT, 'app.trustProxy': 0 }),
         new InProcessLinkReplies(),
         new WhatsappLinkProcessor(commandBusFake()),
         new TelegramLinkProcessor(commandBusFake()),

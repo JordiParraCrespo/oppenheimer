@@ -1,4 +1,5 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import {
   GithubPullRequestNotFoundError,
   GithubRateLimitedError,
@@ -15,7 +16,6 @@ import type {
   GithubOpenPullRequest,
   GithubPart,
   GithubPullRequestReview,
-  GithubRefusal,
 } from './github-pulls.port';
 
 /** A page of open pull requests: fifty keeps one answer well inside GitHub's ten seconds. */

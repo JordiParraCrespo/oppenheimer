@@ -190,12 +190,17 @@ export function answerNeedsPerson(
   return isDestructiveDecision(decision);
 }
 
+/** How much of what a permission is about its lines show, in characters. */
+const DECISION_DETAIL_MAX = 500;
+/** How much of what an option says of itself its line shows, in characters. */
+const OPTION_DESCRIPTION_MAX = 120;
+
 /** The pending decision of a session, as lines a bot reads before answering it. */
 export function describeDecision(decision: SessionDecision): string[] {
   if (decision.kind === 'permission') {
     return [
       promptText('sessions/tools.describe-decision', { id: decision.id, title: decision.title }),
-      ...(decision.detail ? [`  about: ${cut(decision.detail, 500)}`] : []),
+      ...(decision.detail ? [`  about: ${cut(decision.detail, DECISION_DETAIL_MAX)}`] : []),
       ...decision.options.map((option, index) => `  option ${index}: ${option.label}`),
     ];
   }
@@ -205,7 +210,7 @@ export function describeDecision(decision: SessionDecision): string[] {
       `  question ${index}${question.multiSelect ? ' (several may be picked)' : ''}: ${question.question}`,
       ...question.options.map(
         (option, pick) =>
-          `    pick ${pick}: ${option.label}${option.description ? ` (${cut(option.description, 120)})` : ''}`,
+          `    pick ${pick}: ${option.label}${option.description ? ` (${cut(option.description, OPTION_DESCRIPTION_MAX)})` : ''}`,
       ),
     ]),
   ];

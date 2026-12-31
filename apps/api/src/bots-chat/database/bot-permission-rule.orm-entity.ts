@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_PERMISSION_RULE_EFFECTS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,7 +19,7 @@ import {
 @Index('IDX_bot_permission_rule_created_by', ['createdByUserId'], {
   where: `"createdByUserId" IS NOT NULL`,
 })
-@Check('CHK_bot_permission_rule_effect', `"effect" IN ('allow', 'ask')`)
+@Check('CHK_bot_permission_rule_effect', `"effect" IN (${sqlList(BOT_PERMISSION_RULE_EFFECTS)})`)
 @Check('CHK_bot_permission_rule_text', `char_length("text") > 0`)
 export class BotPermissionRuleOrmEntity {
   @PrimaryGeneratedColumn('uuid')

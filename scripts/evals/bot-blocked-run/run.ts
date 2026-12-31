@@ -208,14 +208,16 @@ function cloudStandIn(
         origin: 'bot',
       });
       const fails = hostName(hostId) === failsOn;
-      session.recordEvent({
-        seq: 1,
-        kind: fails ? SESSION_EVENT_KINDS.FAILED : SESSION_EVENT_KINDS.STARTED,
-        payload: fails
-          ? { reason: 'agent_failed' }
-          : { agentSessionId: 'session_01Eval', checkouts: [] },
-        occurredAt: new Date(),
-      });
+      session.recordEvents([
+        {
+          seq: 1,
+          kind: fails ? SESSION_EVENT_KINDS.FAILED : SESSION_EVENT_KINDS.STARTED,
+          payload: fails
+            ? { reason: 'agent_failed' }
+            : { agentSessionId: 'session_01Eval', checkouts: [] },
+          occurredAt: new Date(),
+        },
+      ]);
       const plan = { kind: 'host', agent: 'claude-code', hostId } as CloudSessionPlan;
       return { content: cloudStartAnswer(plan, 'c10d0000-0000-4000-8000-000000000001', session) };
     },

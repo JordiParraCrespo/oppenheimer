@@ -15,15 +15,13 @@ const EVENT = {
   os: 'macos',
 };
 
-function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
+function handler(options: { owner?: boolean } = {}) {
   const users = userRepositoryFake({
     findOneById: async () => (options.owner === false ? None : Some(storedUser('user-1'))),
   });
   const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
-  const frontendUrl =
-    'frontendUrl' in options ? options.frontendUrl : 'https://app.oppenheimer.dev';
-  const config = new ConfigService({ 'app.frontendUrl': frontendUrl });
-  return { subject: new HostRegisteredDomainEventHandler(users, queue, config), queue, users };
+  const config = new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' });
+  return { subject: new HostRegisteredDomainEventHandler(users, queue, config), queue };
 }
 
 describe('HostRegisteredDomainEventHandler', () => {
@@ -56,14 +54,5 @@ describe('HostRegisteredDomainEventHandler', () => {
     const { subject, queue } = handler({ owner: false });
     await subject.handle(EVENT);
     expect(queue.add).not.toHaveBeenCalled();
-  });
-
-  it('fails closed without a frontend URL: no job whose button goes nowhere', async () => {
-    for (const frontendUrl of [undefined, '']) {
-      const { subject, queue, users } = handler({ frontendUrl });
-      await subject.handle(EVENT);
-      expect(queue.add).not.toHaveBeenCalled();
-      expect(users.findOneById).not.toHaveBeenCalled();
-    }
   });
 });

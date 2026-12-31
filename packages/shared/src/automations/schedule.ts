@@ -155,8 +155,11 @@ function dayQualifies(rule: ScheduleRule, wall: WallTime): boolean {
   }
 }
 
+/** A calendar day, `YYYY-MM-DD`, with its year, month and day as the groups; whether it exists is not asked. */
+export const CALENDAR_DAY_PARTS_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 function parseDate(value: string | undefined): Pick<WallTime, 'year' | 'month' | 'day'> | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  const match = CALENDAR_DAY_PARTS_PATTERN.exec(value ?? '');
   if (!match) return null;
   return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
 }

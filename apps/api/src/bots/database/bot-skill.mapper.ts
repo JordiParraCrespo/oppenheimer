@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import { BOT_AUTHORS } from '@oppenheimer/shared';
+import { storedAuthorOf } from '../domain/bot.types';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
@@ -36,7 +36,7 @@ export class BotSkillMapper implements PersistenceMapper<BotSkillEntity, BotSkil
         body: record.body,
         userInvocable: record.userInvocable,
         modelInvocable: record.modelInvocable,
-        source: BOT_AUTHORS.find((known) => known === record.source) ?? 'user',
+        source: storedAuthorOf(record.source),
         pinned: record.pinned,
         archivedAt: record.archivedAt,
         lastUsedAt: record.lastUsedAt,

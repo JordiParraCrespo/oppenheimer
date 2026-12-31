@@ -1,4 +1,5 @@
 import type { BotAttachment } from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 import { toAttachment } from './bot-message-media.policy';
 import { causeOf } from './bot-step-cause.policy';
 
@@ -10,6 +11,9 @@ import { causeOf } from './bot-step-cause.policy';
 
 /** Images one turn may show, over all its `show_image` calls. */
 export const SHOWN_IMAGES_PER_TURN = 8;
+
+/** How much of a file's name an image shown from it is kept under, in UTF-16 units. */
+const SHOWN_IMAGE_NAME_MAX = 200;
 
 /** Why an image past them was not shown, for the person's chat. */
 export const IMAGES_SPENT = causeOf('imagesSpent', { max: String(SHOWN_IMAGES_PER_TURN) });
@@ -30,6 +34,15 @@ export function shownImageName(url: string, caption: string | undefined): string
   } catch {
     return 'image';
   }
+}
+
+/**
+ * The name an image shown from a file is kept under: the start of the file's
+ * own, never half a character (`jsonb` refuses half an emoji, and the turn
+ * with it), or `image` when the file has none.
+ */
+export function shownFileImageName(filename: string): string {
+  return startOf(filename, SHOWN_IMAGE_NAME_MAX) || 'image';
 }
 
 /**

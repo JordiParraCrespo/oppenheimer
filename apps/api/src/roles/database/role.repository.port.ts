@@ -36,3 +36,6 @@ export interface RoleRepositoryPort extends Omit<RepositoryPort<RoleEntity>, 'sa
   findGlobal(): Promise<RoleEntity[]>;
   findRoles(params: FindRolesParams): Promise<Paginated<RoleEntity>>;
 }
+
+/** What a module that grants a system role reads of the roles: one, by its name. */
+export type RoleByNameReader = Pick<RoleRepositoryPort, 'findOneByName'>;

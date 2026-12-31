@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_AUTHORS, BOT_MEMORY_SCOPES, BOT_MEMORY_TIERS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -20,9 +21,9 @@ export const positionByDate = (date: string) => `EXTRACT(epoch FROM ${date})`;
 @Entity('bot_memory_fact')
 @Index('IDX_bot_memory_fact_bot', ['organizationId', 'botId', 'createdAt', 'id'])
 @Check('CHK_bot_memory_fact_content', `char_length(btrim("content")) > 0`)
-@Check('CHK_bot_memory_fact_source', `"source" IN ('user', 'bot')`)
-@Check('CHK_bot_memory_fact_tier', `"tier" IN ('profile', 'log')`)
-@Check('CHK_bot_memory_fact_scope', `"scope" IN ('bot', 'person')`)
+@Check('CHK_bot_memory_fact_source', `"source" IN (${sqlList(BOT_AUTHORS)})`)
+@Check('CHK_bot_memory_fact_tier', `"tier" IN (${sqlList(BOT_MEMORY_TIERS)})`)
+@Check('CHK_bot_memory_fact_scope', `"scope" IN (${sqlList(BOT_MEMORY_SCOPES)})`)
 @Index('IDX_bot_memory_fact_person', ['organizationId', 'botId', 'createdAt', 'id'], {
   where: `"scope" = 'person'`,
 })

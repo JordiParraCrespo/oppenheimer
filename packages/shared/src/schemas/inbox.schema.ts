@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { offsetInstantSchema } from './scalars.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
+import { absoluteUrlSchema, offsetInstantSchema } from './scalars.js';
 
 /**
  * The Inbox: one place for what needs you. Its items are not stored, they are
@@ -133,7 +134,7 @@ export const createInboxReportSchema = z.object({
     .string()
     .trim()
     .max(INBOX_REPORT_LINK_MAX)
-    .url()
+    .check(absoluteUrlSchema)
     .refine((value) => /^https?:\/\//i.test(value))
     .optional(),
 });
@@ -160,7 +161,7 @@ export const findInboxReportsSchema = z.object({
     .min(1)
     .max(INBOX_REPORTS_PAGE_MAX)
     .default(INBOX_REPORTS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindInboxReportsDto = z.infer<typeof findInboxReportsSchema>;
 

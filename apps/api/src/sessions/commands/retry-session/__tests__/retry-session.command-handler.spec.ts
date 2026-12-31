@@ -40,19 +40,23 @@ function session(failed: boolean) {
     slug: 'bold-thistle-rnr3rj',
     agent: 'claude-code',
   });
-  work.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.REQUESTED,
-    payload: {},
-    occurredAt: new Date(),
-  });
-  if (failed) {
-    work.recordEvent({
-      seq: 2,
-      kind: SESSION_EVENT_KINDS.FAILED,
-      payload: { code: 'SESS_019' },
+  work.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.REQUESTED,
+      payload: {},
       occurredAt: new Date(),
-    });
+    },
+  ]);
+  if (failed) {
+    work.recordEvents([
+      {
+        seq: 2,
+        kind: SESSION_EVENT_KINDS.FAILED,
+        payload: { code: 'SESS_019' },
+        occurredAt: new Date(),
+      },
+    ]);
   }
   return work;
 }
@@ -148,14 +152,18 @@ describe('RetrySessionCommandHandler', () => {
       place: 'cloud',
     });
     const at = new Date();
-    work.recordEvent({ seq: 1, kind: SESSION_EVENT_KINDS.REQUESTED, payload: {}, occurredAt: at });
-    work.recordEvent({
-      seq: 2,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'task_e_123' },
-      occurredAt: at,
-    });
-    work.recordEvent({ seq: 3, kind: SESSION_EVENT_KINDS.FAILED, payload: {}, occurredAt: at });
+    work.recordEvents([
+      { seq: 1, kind: SESSION_EVENT_KINDS.REQUESTED, payload: {}, occurredAt: at },
+    ]);
+    work.recordEvents([
+      {
+        seq: 2,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'task_e_123' },
+        occurredAt: at,
+      },
+    ]);
+    work.recordEvents([{ seq: 3, kind: SESSION_EVENT_KINDS.FAILED, payload: {}, occurredAt: at }]);
     expect(work.cloudSessionId).toBe('task_e_123');
 
     return expect(handler.execute(given(work)))

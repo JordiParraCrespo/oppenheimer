@@ -1,5 +1,6 @@
 import type { PullRequestSnapshot } from '../../github/application/pull-requests/pull-request-access.port';
 import {
+  checkStateOf,
   latestVerdicts,
   type MergeBlocker,
   type MergeFacts,
@@ -15,7 +16,7 @@ export function mergeFactsOf(snapshot: PullRequestSnapshot): MergeFacts {
     state: pull.state,
     mergeable: pull.mergeable,
     mergeableState: pull.mergeableState,
-    checks: snapshot.checks.value?.state ?? 'unavailable',
+    checks: checkStateOf(snapshot.checks.value),
     verdicts: latestVerdicts(snapshot.reviews.value ?? [], pull.authorLogin),
   };
 }

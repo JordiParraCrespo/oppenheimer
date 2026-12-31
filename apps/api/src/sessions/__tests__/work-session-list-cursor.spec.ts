@@ -76,7 +76,13 @@ describe('the session list cursor', () => {
   it('answers the counts in page mode only, and the next cursor in both', () => {
     const next = { sort: 'recent' as const, key: 'k', id: ID };
     expect(
-      mapper.toPageMeta({ data: [], limit: 20, total: 41, page: 1, nextCursor: next }),
+      mapper.toPageResponse([], {
+        data: [],
+        limit: 20,
+        total: 41,
+        page: 1,
+        nextCursor: next,
+      }).meta,
     ).toEqual({
       limit: 20,
       total: 41,
@@ -84,7 +90,7 @@ describe('the session list cursor', () => {
       totalPages: 3,
       nextCursor: encodeSessionListCursor(next),
     });
-    expect(mapper.toPageMeta({ data: [], limit: 20, nextCursor: null })).toEqual({
+    expect(mapper.toPageResponse([], { data: [], limit: 20, nextCursor: null }).meta).toEqual({
       limit: 20,
       nextCursor: null,
     });

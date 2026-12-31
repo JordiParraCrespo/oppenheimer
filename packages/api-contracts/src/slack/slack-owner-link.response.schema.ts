@@ -1,3 +1,4 @@
+import { SLACK_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { absoluteUrlSchema, instantSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 
@@ -12,7 +13,7 @@ export const slackOwnerLinkResponseSchema = z
       example: 'https://slack.com/app_redirect?channel=U0123ABCD&team=T0123ABCD',
     }),
     expiresAt: instantSchema.meta({
-      description: 'When the code stops working: ten minutes after it was made.',
+      description: `When the code stops working: ${SLACK_OWNER_LINK_TTL_MINUTES} minutes after it was made.`,
     }),
   })
   .meta({ id: 'SlackOwnerLinkResponseDto' });

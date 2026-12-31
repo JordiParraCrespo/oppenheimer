@@ -2884,7 +2884,7 @@ export const findCloudAgentModels = <ThrowOnError extends boolean = false>(optio
 /**
  * The repositories a vendor can reach for the caller
  *
- * Asked of the vendor on the caller’s key and kept for ten minutes: Cursor allows one listing a minute. GitHub repositories only.
+ * Asked of the vendor on the caller’s key and kept for 10 minutes: Cursor allows one listing a minute. GitHub repositories only.
  */
 export const findCloudAgentRepositories = <ThrowOnError extends boolean = false>(options: Options<FindCloudAgentRepositoriesData, ThrowOnError>): RequestResult<FindCloudAgentRepositoriesResponses, FindCloudAgentRepositoriesErrors, ThrowOnError> => (options.client ?? client).get<FindCloudAgentRepositoriesResponses, FindCloudAgentRepositoriesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2895,7 +2895,7 @@ export const findCloudAgentRepositories = <ThrowOnError extends boolean = false>
 /**
  * The repositories a vendor can reach for the caller, a page at a time
  *
- * By URL. Asked of the vendor on the caller’s key and kept whole for ten minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.
+ * By URL. Asked of the vendor on the caller’s key and kept whole for 10 minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.
  */
 export const findCloudAgentRepositoriesPage = <ThrowOnError extends boolean = false>(options: Options<FindCloudAgentRepositoriesPageData, ThrowOnError>): RequestResult<FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesPageErrors, ThrowOnError> => (options.client ?? client).get<FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3326,7 +3326,7 @@ export const issueRoutineWebhook = <ThrowOnError extends boolean = false>(option
 /**
  * Post to a routine’s webhook
  *
- * Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` under its signing secret, within five minutes of now.
+ * Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` under its signing secret, within 5 minutes of now.
  */
 export const receiveRoutineWebhook = <ThrowOnError extends boolean = false>(options: Options<ReceiveRoutineWebhookData, ThrowOnError>): RequestResult<ReceiveRoutineWebhookResponses, ReceiveRoutineWebhookErrors, ThrowOnError> => (options.client ?? client).post<ReceiveRoutineWebhookResponses, ReceiveRoutineWebhookErrors, ThrowOnError>({ url: '/api/v1/routine-webhooks/{token}', ...options });
 
@@ -4490,7 +4490,7 @@ export const updateWhatsappAccount = <ThrowOnError extends boolean = false>(opti
 /**
  * Name your own number, and get a code on it
  *
- * The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within ten minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.
+ * The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within 10 minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.
  */
 export const requestWhatsappOwner = <ThrowOnError extends boolean = false>(options: Options<RequestWhatsappOwnerData, ThrowOnError>): RequestResult<RequestWhatsappOwnerResponses, RequestWhatsappOwnerErrors, ThrowOnError> => (options.client ?? client).post<RequestWhatsappOwnerResponses, RequestWhatsappOwnerErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4505,7 +4505,7 @@ export const requestWhatsappOwner = <ThrowOnError extends boolean = false>(optio
 /**
  * Confirm your own number with the code it received
  *
- * Enters the six-digit code the linked number sent to the caller’s own number. The right code, within ten minutes, makes that number the owner: the only one this number answers, in its own chat. Five wrong codes lock it until a new one is asked for.
+ * Enters the six-digit code the linked number sent to the caller’s own number. The right code, within 10 minutes, makes that number the owner: the only one this number answers, in its own chat. 5 wrong codes lock it until a new one is asked for.
  */
 export const confirmWhatsappOwner = <ThrowOnError extends boolean = false>(options: Options<ConfirmWhatsappOwnerData, ThrowOnError>): RequestResult<ConfirmWhatsappOwnerResponses, ConfirmWhatsappOwnerErrors, ThrowOnError> => (options.client ?? client).post<ConfirmWhatsappOwnerResponses, ConfirmWhatsappOwnerErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4635,7 +4635,7 @@ export const linkTelegram = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Make a one-time link that records the owner
  *
- * Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within ten minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.
+ * Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within 10 minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.
  */
 export const openTelegramOwnerLink = <ThrowOnError extends boolean = false>(options: Options<OpenTelegramOwnerLinkData, ThrowOnError>): RequestResult<OpenTelegramOwnerLinkResponses, OpenTelegramOwnerLinkErrors, ThrowOnError> => (options.client ?? client).post<OpenTelegramOwnerLinkResponses, OpenTelegramOwnerLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4720,7 +4720,7 @@ export const findSlackAppSetup = <ThrowOnError extends boolean = false>(options:
 /**
  * Make a one-time code that records the owner
  *
- * Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ten minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.
+ * Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within 10 minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.
  */
 export const openSlackOwnerLink = <ThrowOnError extends boolean = false>(options: Options<OpenSlackOwnerLinkData, ThrowOnError>): RequestResult<OpenSlackOwnerLinkResponses, OpenSlackOwnerLinkErrors, ThrowOnError> => (options.client ?? client).post<OpenSlackOwnerLinkResponses, OpenSlackOwnerLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

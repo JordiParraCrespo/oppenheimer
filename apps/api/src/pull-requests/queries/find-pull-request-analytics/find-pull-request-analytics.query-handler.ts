@@ -47,10 +47,11 @@ export class FindPullRequestAnalyticsQueryHandler
   }: FindPullRequestAnalyticsQuery): Promise<PullRequestAnalyticsResponseDto> {
     const now = this.clock.now().toDate();
     const window = analyticsWindow(range, now, timeZone);
-    const empty = (project: PullRequestAnalyticsProjectDto | null) => ({
-      ...this.mapper.toEmptyAnalytics({ range, window, now, project }),
-      ...this.keptMapper.toResponse(this.kept.empty()),
-    });
+    const empty = (project: PullRequestAnalyticsProjectDto | null) =>
+      this.mapper.toResponse(
+        this.mapper.toEmptyAnalytics({ range, window, now, project }),
+        this.keptMapper.toResponse(this.kept.empty()),
+      );
     // Looked up before anything else, so a project the caller cannot see is
     // refused the same way whatever they watch.
     const held = projectId === null ? null : await this.projects.githubRepoIdsOf(scope, projectId);
@@ -111,9 +112,7 @@ export class FindPullRequestAnalyticsQueryHandler
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
       project,
     });
-    return {
-      ...live,
-      ...this.keptMapper.toResponse(this.kept.answer(kept, repositories, closed.counted)),
-    };
+    const answer = this.kept.answer(kept, repositories, closed.counted);
+    return this.mapper.toResponse(live, this.keptMapper.toResponse(answer));
   }
 }

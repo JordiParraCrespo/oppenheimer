@@ -124,6 +124,33 @@ describe('show_session_file', () => {
     expect(JSON.parse(result.data?.[SHOWN_IMAGES_DATA_KEY] ?? '[]')).toHaveLength(1);
   });
 
+  it('keeps the preview under a long name cut before the emoji its limit falls in', async () => {
+    const { tool, attachments } = setup({
+      kind: 'preview',
+      file: file({ name: `${'a'.repeat(199)}📷.png` }),
+      mediaType: 'image/jpeg',
+      data: JPEG,
+    });
+    await tool.bind(context()).run({ session_id: SESSION, file_id: 'x1' }, { signal });
+    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'a'.repeat(199) }),
+    );
+  });
+
+  // The regression: an attachment kept under no name, when the host sent none.
+  it('keeps the preview of a file with no name as `image`', async () => {
+    const { tool, attachments } = setup({
+      kind: 'preview',
+      file: file({ name: '' }),
+      mediaType: 'image/jpeg',
+      data: JPEG,
+    });
+    await tool.bind(context()).run({ session_id: SESSION, file_id: 'x1' }, { signal });
+    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'image' }),
+    );
+  });
+
   // The regression: a text file or an unknown id answered as if it were
   // shown, or as an error the bot cannot act on, with an orphan stored.
   it.each<[string, SessionSharedPreviewRead, string, string]>([

@@ -116,6 +116,9 @@ export const WHATSAPP_KNOWN_CHATS_MAX = 5_000;
  */
 export const WHATSAPP_KNOWN_CHAT_STALE_DAYS = 7;
 
+/** The longest address a chat or a person has on WhatsApp, its JID (`34600111222@s.whatsapp.net`, `1203…@g.us`). */
+export const WHATSAPP_JID_MAX = 128;
+
 /** The most chats one change of who answers names. */
 export const WHATSAPP_ROUTE_CHATS_MAX = 200;
 
@@ -133,7 +136,7 @@ export type WhatsappChatRoute = (typeof WHATSAPP_CHAT_ROUTES)[number];
  */
 export const routeWhatsappChatsSchema = z
   .object({
-    chatIds: z.array(z.string().min(3).max(128)).min(1).max(WHATSAPP_ROUTE_CHATS_MAX),
+    chatIds: z.array(z.string().min(3).max(WHATSAPP_JID_MAX)).min(1).max(WHATSAPP_ROUTE_CHATS_MAX),
     route: z.enum(WHATSAPP_CHAT_ROUTES),
     botId: uuidSchema.optional(),
   })
