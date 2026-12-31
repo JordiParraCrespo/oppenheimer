@@ -139,5 +139,9 @@ it('has each run in the report before the next one ends, so one that is stopped 
     grade: () => [{ name: 'answer', answer: 'right' }],
   });
   expect(process.exitCode).toBe(0);
-  expect(reportNow()).toMatchObject({ verdict: 'pass', results: [{}, { turn: 'did two' }] });
+  expect(reportNow()).toMatchObject({
+    verdict: 'pass',
+    runs: 1,
+    results: [{}, { turn: 'did two' }],
+  });
 });
