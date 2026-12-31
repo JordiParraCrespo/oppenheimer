@@ -9,7 +9,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { Some } from 'oxide.ts';
+import { None, Some } from 'oxide.ts';
 import {
   botGoalRepositoryFake,
   botTurnRepositoryFake,
@@ -17,6 +17,7 @@ import {
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
+import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { goalSourceKey } from '../../domain/follow-ups/bot-goal.policy';
@@ -66,6 +67,7 @@ function minuteBefore(goal: BotGoalEntity): Date {
 function setup(
   stored: BotGoalEntity | null = null,
   turn = calling(null, stored ? minuteAfter(stored) : CALL_AT),
+  findForRun: BotTurnRepositoryPort['findForRun'] = async () => Some(turn),
 ) {
   const goals = {
     findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
@@ -79,7 +81,7 @@ function setup(
   };
   const factory = new BotGoalToolsFactory(
     botGoalRepositoryFake(goals),
-    botTurnRepositoryFake({ findForRun: async () => Some(turn) }),
+    botTurnRepositoryFake({ findForRun }),
     botGoalResolverFake(goalsOf),
     CALL_CLOCK,
   );
@@ -183,6 +185,13 @@ describe('BotGoalToolsFactory', () => {
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goals.claim).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('paused');
+  });
+
+  it('leaves the goal alone for a turn cleared with its chat', async () => {
+    const { goalsOf, call } = setup(open(), undefined, async () => None);
+    const result = await call('end_goal', { outcome: 'met', reason: 'Done' });
+    expect(result).toMatchObject({ isError: false, content: 'You have no goal to end.' });
+    expect(goalsOf.end).not.toHaveBeenCalled();
   });
 
   // What breaks this: a turn of the goal the person just replaced, still

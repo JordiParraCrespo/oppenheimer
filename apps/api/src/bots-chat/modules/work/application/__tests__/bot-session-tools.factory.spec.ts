@@ -1240,6 +1240,15 @@ describe('BotSessionToolsFactory', () => {
       expect(started.watches.follow).toHaveBeenCalledTimes(3);
     });
 
+    it('asks no host its name for the entries that run on none', async () => {
+      const { queryBus, approvals, call } = setup('auto');
+      await call('sessions_start', {
+        sessions: batch(2).map((entry) => ({ ...entry, agent: 'cursor' })),
+      });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(queryBus.execute).not.toHaveBeenCalledWith(expect.any(FindHostQuery));
+    });
+
     it('refuses the whole call before any card when one entry cannot start, naming it', async () => {
       const { commandBus, approvals, call } = setup('auto');
       const sessions = batch(3);
