@@ -11,6 +11,9 @@ import { maySteer } from '../turns/bot-steer.policy';
 import { type BotContactChat, BotTurnEntity } from '../turns/bot-turn.entity';
 import { peelReplyMarks } from './bot-reply-mark.policy';
 
+/** The kinds of conversation held outside every channel: the console's own chat with a bot. */
+export const OFF_CHANNEL_CONVERSATION_KINDS = ['console'] as const;
+
 /** What a channel turn takes from the bot it wakes: everything but where it runs. */
 export type ChannelTurnProps = Omit<
   Parameters<typeof BotTurnEntity.queue>[0],

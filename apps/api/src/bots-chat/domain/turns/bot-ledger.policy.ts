@@ -1,5 +1,6 @@
 import type {
   BotDecisionKind,
+  BotDecisionOutcome,
   BotGoalActivity,
   BotGoalEnding,
   BotLedgerOrigin,
@@ -103,6 +104,15 @@ export function turnLedgerEntry(turn: LedgerTurn, now: Date): TurnLedgerEntry {
     cacheWriteTokens: turn.cacheWriteTokens,
   };
 }
+
+/** A card in one of these has no outcome yet, so the ledger holds no decision for it. */
+export const UNDECIDED_CARD_STATUSES = ['pending'] as const;
+
+/** The outcomes nobody chose: such a card was asked but never decided, so it has no time to decide. */
+export const UNCHOSEN_DECISION_OUTCOMES: readonly BotDecisionOutcome[] = ['expired', 'cleared'];
+
+/** The outcomes of a call its owner approved: one that then failed was approved all the same. */
+export const APPROVED_DECISION_OUTCOMES: readonly BotDecisionOutcome[] = ['approved', 'failed'];
 
 /**
  * The tool each kind of card stands for: an approval names the call that

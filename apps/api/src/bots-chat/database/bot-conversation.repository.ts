@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { BOT_ACTIVE_TURN_STATUSES } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
 import {
   type ChannelConversationStart,
   channelConversationFor,
+  OFF_CHANNEL_CONVERSATION_KINDS,
 } from '../domain/channels/bot-channel-turn.policy';
 import { type BotConversationChatRecord, BotConversationMapper } from './bot-conversation.mapper';
 import type {
@@ -76,15 +79,16 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
   async findChannelChat(
     organizationId: string,
     conversationId: string,
-  ): Promise<BotChannelChat | null> {
+  ): Promise<Option<BotChannelChat>> {
     // PK_bot_conversation.
     const [row]: BotConversationChatRecord[] = await this.dataSource.query(
       `SELECT "organizationId", "botId", kind, "telegramAccountId", "whatsappAccountId", "slackAccountId", "chatId"
          FROM bot_conversation
-        WHERE "organizationId" = $1 AND id = $2 AND kind <> 'console'`,
-      [organizationId, conversationId],
+        WHERE "organizationId" = $1 AND id = $2 AND kind <> ALL($3)`,
+      [organizationId, conversationId, OFF_CHANNEL_CONVERSATION_KINDS],
     );
-    return row ? this.mapper.toChannelChat(row) : null;
+    const chat = row ? this.mapper.toChannelChat(row) : null;
+    return chat ? Some(chat) : None;
   }
 
   async deleteWithin(manager: EntityManager, organizationId: string, botId: string): Promise<void> {
@@ -116,12 +120,12 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     // messages with them (FK_bot_turn_conversation, FK_bot_message_conversation).
     await manager.query(
       `DELETE FROM bot_conversation c
-        WHERE c."organizationId" = $1 AND c."botId" = $2 AND c.kind <> 'console'
+        WHERE c."organizationId" = $1 AND c."botId" = $2 AND c.kind <> ALL($3)
           AND NOT EXISTS (
             SELECT 1 FROM bot_turn t
              WHERE t."organizationId" = c."organizationId" AND t."conversationId" = c.id
-               AND t.status IN ('queued', 'running'))`,
-      params,
+               AND t.status = ANY($4))`,
+      [...params, OFF_CHANNEL_CONVERSATION_KINDS, BOT_ACTIVE_TURN_STATUSES],
     );
     // The console chat's: its conversation's id is the bot's.
     await manager.query(
