@@ -25,6 +25,7 @@ export function whatsappSentOrThrow(outcome: WhatsappSendOutcome): { id: string;
     case 'timed_out':
       throw new WhatsappSendFailedError({
         detail: 'The host did not answer in time; the message may still have gone.',
+        reported: false,
       });
     case 'failed':
       if (outcome.code === 'WA_002') throw new WhatsappNotConnectedError();

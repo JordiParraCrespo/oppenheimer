@@ -120,6 +120,13 @@ describe('BotComputerResolver', () => {
     await expect(resolver.look(scope, bot.id)).rejects.toMatchObject({
       code: 'BOTS_056',
       extensions: { reason: 'timed_out' },
+      reported: false,
+    });
+    // The host answered and the read failed: that may be the runner's bug.
+    homes.look.mockResolvedValueOnce({ kind: 'failed', code: 'RUNNER_500' });
+    await expect(resolver.look(scope, bot.id)).rejects.toMatchObject({
+      code: 'BOTS_056',
+      reported: true,
     });
   });
 
@@ -137,6 +144,7 @@ describe('BotComputerResolver', () => {
     await expect(resolver.read(scope, bot.id, { job: 'j0123456789ab' })).rejects.toMatchObject({
       code: 'BOTS_056',
       extensions: { reason: 'host_offline' },
+      reported: false,
     });
   });
 });

@@ -80,10 +80,12 @@ export class BotComputerResolver {
     return { hostId: bot.homeHostId, name };
   }
 
+  /** An offline or slow host is its owner's to fix, so it is not reported; the rest may be ours. */
   private unreadable(reason: string, detail: string | undefined): AppError {
     return new BotHomeNotReadableError({
       detail: detail || reason,
       extensions: { reason },
+      ...(reason === 'host_offline' || reason === 'timed_out' ? { reported: false } : {}),
     });
   }
 }
