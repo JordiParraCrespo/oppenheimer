@@ -39,6 +39,8 @@ import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-held-reply.resolver';
@@ -113,9 +115,9 @@ const ACK_MAX = 280;
 const FALLBACK = 'Done, with nothing to say here.';
 const TOOLS = ['list_hosts', 'sessions_list', 'get_session', 'sessions_read'];
 const IDS = {
-  organizationId: 'a0000000-0000-4000-8000-000000000001',
-  botId: 'b0000000-0000-4000-8000-000000000001',
-  userId: 'c0000000-0000-4000-8000-000000000001',
+  organizationId: testId<OrganizationId>('a0000000-0000-4000-8000-000000000001'),
+  botId: testId<BotId>('b0000000-0000-4000-8000-000000000001'),
+  userId: testId<UserId>('c0000000-0000-4000-8000-000000000001'),
   conversationId: 'd0000000-0000-4000-8000-000000000001',
   accountId: 'e0000000-0000-4000-8000-000000000001',
   messageRowId: 'f0000000-0000-4000-8000-000000000001',

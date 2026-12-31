@@ -1,4 +1,3 @@
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * The hub's event reaches the automations as a command that carries the
  * event's correlation id, so the run it fires, and the dispatch job staged
@@ -7,6 +6,7 @@ import { testId } from '../../__tests__/ids.spec-support';
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ExternalEventReceivedDomainEvent } from '../../inbound-events/domain/events/external-event-received.domain-event';
 import { ExternalEventReceivedDomainEventHandler } from '../application/event-handlers/external-event-received.domain-event-handler';

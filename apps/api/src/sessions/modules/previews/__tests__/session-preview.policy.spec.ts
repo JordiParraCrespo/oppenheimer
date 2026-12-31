@@ -1,10 +1,10 @@
-import { SESSION_PREVIEW_PATH_MAX, type SessionId } from '@oppenheimer/shared';
 /**
  * The preview origin of a session's port: one per session and port, read back
  * from a request's Host, and never a host or a path that leads off the
  * deployment's preview domain. The proxy that serves them is the relay's
  * (`relay/__tests__/preview-proxy.spec.ts`).
  */
+import { SESSION_PREVIEW_PATH_MAX, type SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import {

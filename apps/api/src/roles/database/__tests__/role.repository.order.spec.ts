@@ -1,6 +1,3 @@
-import type { OrganizationId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
-
 /**
  * Proves that walking `findRoles` page by page reads every role exactly once,
  * when two roles share a name. Names are unique only within one scope
@@ -15,8 +12,10 @@ import { testId } from '../../../__tests__/ids.spec-support';
  * integration suite's.
  */
 
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { FindOperator } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleOrmEntity } from '../role.orm-entity';

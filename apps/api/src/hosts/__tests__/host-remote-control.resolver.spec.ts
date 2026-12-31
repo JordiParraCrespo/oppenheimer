@@ -1,5 +1,3 @@
-import type { HostId } from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * What the account's "Show sessions in the Claude app" sends to which host:
  * the owner's value at a hello, every paired host on a change. The link
@@ -7,8 +5,10 @@ import { testId } from '../../__tests__/ids.spec-support';
  * and the runner's side is `link_settings_test.go`.
  */
 
+import type { HostId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { claudeRemoteControlLookupFake } from '../../profile/__tests__/profile-ports.spec-support';
 import { HostRemoteControlResolver } from '../application/settings/host-remote-control.resolver';
 import type { HostSettingsPort } from '../application/settings/host-settings.port';

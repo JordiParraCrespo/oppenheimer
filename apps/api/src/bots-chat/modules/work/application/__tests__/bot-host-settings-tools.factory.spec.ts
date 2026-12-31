@@ -1,6 +1,3 @@
-import type { HostId } from '@oppenheimer/shared';
-import { testId } from '../../../../../__tests__/ids.spec-support';
-
 /**
  * `set_host_settings`: a bot turns a host's switches on when the person asks,
  * instead of telling them to type `runner browser on`. Proves what the card
@@ -10,7 +7,9 @@ import { testId } from '../../../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { SetHostSettingsCommand } from '../../../../../sessions/modules/host-access/commands/set-host-settings/set-host-settings.command';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';

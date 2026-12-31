@@ -28,6 +28,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
@@ -74,7 +76,7 @@ const MAX_TURNS = 10;
 const MAX_ATTEMPTS = 6;
 /** The tools that only read: a run that called only these, then gave up, never acted. */
 const READS = ['sessions_list', 'get_session', 'sessions_read'];
-const SESSION_ID = '5e55e000-0000-4000-8000-0000000000bb';
+const SESSION_ID = testId<SessionId>('5e55e000-0000-4000-8000-0000000000bb');
 const OFFERED = [
   'sessions_list',
   'get_session',

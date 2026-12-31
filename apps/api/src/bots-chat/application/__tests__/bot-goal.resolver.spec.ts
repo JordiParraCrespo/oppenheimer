@@ -1,4 +1,3 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * Every end, pause and continuation of a goal. What breaks this: an end or a
  * pause that leaves the goal's continuation waiting, so the bot carries on with
@@ -8,6 +7,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botGoalRepositoryFake,
   botStreamFake,

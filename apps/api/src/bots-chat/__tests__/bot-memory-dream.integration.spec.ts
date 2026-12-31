@@ -1,11 +1,3 @@
-import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import {
-  BOT_MEMORY_FACTS_MAX,
-  type BotId,
-  type OrganizationId,
-  type UserId,
-} from '@oppenheimer/shared';
-
 /**
  * A bot's dream against real Postgres: the
  * write that swaps the facts it read for the ones it wrote, and its undo.
@@ -19,6 +11,13 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';

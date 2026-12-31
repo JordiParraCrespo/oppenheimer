@@ -1,6 +1,3 @@
-import type { SessionId } from '@oppenheimer/shared';
-import { testId } from '../../../../../__tests__/ids.spec-support';
-
 /**
  * The tools a bot follows sessions with: a watch stored for the turn that
  * asked, with its scopes and zone, as the owner may read the session; none of
@@ -11,6 +8,8 @@ import { testId } from '../../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';

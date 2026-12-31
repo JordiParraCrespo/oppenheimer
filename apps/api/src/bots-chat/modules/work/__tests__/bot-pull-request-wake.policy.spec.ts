@@ -1,4 +1,3 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A bot following a pull request, as rules:
  * what a pull request subscription may hold, when an event wakes the bot and
@@ -7,6 +6,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * of these is `wake-on-pull-request.command-handler.spec.ts`; the stored
  * row's checks are the integration suite's.
  */
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestWakePrompt } from '../../../domain/turns/bot-wake-prompt.policy';
 import {
   pullRequestWakeFor,

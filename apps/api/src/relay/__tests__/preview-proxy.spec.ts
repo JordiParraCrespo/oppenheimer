@@ -1,6 +1,3 @@
-import type { HostId, SessionId } from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
-
 /**
  * Sessions' previews through the relay, end to end inside one process: the
  * preview proxy's own HTTP server, a runner link
@@ -19,10 +16,12 @@ import { connect, type Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';

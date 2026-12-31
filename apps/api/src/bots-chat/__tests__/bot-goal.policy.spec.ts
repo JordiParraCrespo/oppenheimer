@@ -1,12 +1,3 @@
-import {
-  BOT_GOAL_IDLE_TURNS,
-  type BotId,
-  type BotTurnFailure,
-  type OrganizationId,
-  type UserId,
-} from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
-
 /**
  * What a turn's end means for a bot's goal, and the
  * goal's own bounds, since goals have no limit of continuations.
@@ -17,6 +8,15 @@ import { testId } from '../../__tests__/ids.spec-support';
  * limit it was promised; a continuation keyed so that an end delivered twice
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
+import {
+  BOT_GOAL_IDLE_TURNS,
+  type BotId,
+  type BotTurnFailure,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
+
 import {
   BOT_GOAL_CLAIM_MAX,
   BOT_GOAL_PAUSE_NOTE_MAX,

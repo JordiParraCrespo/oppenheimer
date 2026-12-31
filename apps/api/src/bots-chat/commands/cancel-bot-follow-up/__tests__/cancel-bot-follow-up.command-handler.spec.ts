@@ -1,4 +1,3 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * The owner stops a follow-up while something else keeps writing its row. What
  * breaks this: a cancel that lost every try answered as done, or as a 500 that
@@ -7,6 +6,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {

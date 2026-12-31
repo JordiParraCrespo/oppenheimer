@@ -1,6 +1,3 @@
-import type { HostId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
-
 /**
  * Asking a host's runner for a voice note or an image over its link: the
  * frame goes only to a runner that names `whatsapp.voice` (an image, only to
@@ -11,8 +8,10 @@ import { testId } from '../../../__tests__/ids.spec-support';
  * `transcribe-whatsapp-voice-note` handler's spec.
  */
 
+import type { HostId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   linkRegistryFake,
   linkRepliesFake,

@@ -1,9 +1,9 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /** A bot pacing its own loop, and the runs a loop leaves waiting when it ends. */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botStreamFake,

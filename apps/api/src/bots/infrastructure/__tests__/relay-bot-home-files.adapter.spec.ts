@@ -1,12 +1,12 @@
-import type { BotId, HostId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
-
 /**
  * The link half of a Settings write into a bot's home, and of the Computer
  * tab's look and read: which runner is sent them, and what each answer means
  * to the handler. What the runner writes and lists is `bot_home_test.go` and
  * `bot_computer_test.go`.
  */
+import type { BotId, HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {

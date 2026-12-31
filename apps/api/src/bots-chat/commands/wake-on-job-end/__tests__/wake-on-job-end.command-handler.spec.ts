@@ -1,6 +1,3 @@
-import type { BotId, HostId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
-
 /**
  * The wake of a job a bot started on its host: one background turn, keyed by
  * the job, in the conversation and with the scopes and zone of the turn that
@@ -9,8 +6,10 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import type { BotJobEndedMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';

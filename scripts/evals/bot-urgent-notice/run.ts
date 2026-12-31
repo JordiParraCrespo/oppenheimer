@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
 import { routineOpening } from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
@@ -128,7 +129,7 @@ function answer(item: Case): Promise<Turn> {
     lastContext: null,
   });
   const opening = routineOpening({
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
     runId: 'run-1',
     name: data.routine.name,
     instructions: data.routine.instructions,

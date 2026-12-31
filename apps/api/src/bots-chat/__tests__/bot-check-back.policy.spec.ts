@@ -1,6 +1,3 @@
-import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
-
 /**
  * `check_back`'s looks as rules: the backoff, what a look's turn is keyed on
  * and opens with, and what it is asked. When a follow-up's looks are due is
@@ -8,6 +5,9 @@ import { testId } from '../../__tests__/ids.spec-support';
  * `bot-check-back-tools.factory.spec.ts`; the wake is
  * `wake-on-follow-up.command-handler.spec.ts`.
  */
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
+
 import {
   checkBackChainOf,
   checkBackDelayMinutes,

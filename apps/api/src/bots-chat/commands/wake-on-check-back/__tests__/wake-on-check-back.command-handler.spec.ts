@@ -1,4 +1,3 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * The wake of a look a bot asked for with `check_back`: the bot and its owner
  * resolved again, one turn queued keyed by the chain and step with the scopes
@@ -7,6 +6,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';

@@ -1,4 +1,3 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `play_effect`. What breaks this: an effect the console cannot play
  * reaching the chat (the step would land and nothing would show), or a turn
@@ -9,6 +8,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { CHAT_EFFECTS } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { EFFECTS_PER_TURN } from '../../domain/messages/bot-effect.policy';

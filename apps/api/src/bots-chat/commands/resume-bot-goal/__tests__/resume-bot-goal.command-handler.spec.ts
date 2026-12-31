@@ -1,5 +1,3 @@
-import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * The owner resumes a bot's paused goal. What breaks
  * this: a resume that queues nothing, or queues a turn for a goal that is
@@ -9,7 +7,9 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';

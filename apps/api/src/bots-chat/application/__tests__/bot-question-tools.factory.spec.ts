@@ -1,4 +1,3 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `ask_user`. What breaks this: questions stored as an
  * approval, which a yes would try to run; a second card raised while one
@@ -7,6 +6,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botQuestionRepositoryFake,
   botStreamFake,

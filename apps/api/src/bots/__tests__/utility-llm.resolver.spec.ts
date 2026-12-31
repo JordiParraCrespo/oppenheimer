@@ -1,4 +1,3 @@
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * What a workspace's titles and briefs run on, from its choice. What breaks
  * if this regresses: a workspace that chose `off` has its prompts sent to the
@@ -11,6 +10,7 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { type LlmCompletion, LlmService } from '@oppenheimer/backend-llm';
 import { botDefaultModel, type UtilityModelSettings } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
 import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/model-access/utility-llm.resolver';

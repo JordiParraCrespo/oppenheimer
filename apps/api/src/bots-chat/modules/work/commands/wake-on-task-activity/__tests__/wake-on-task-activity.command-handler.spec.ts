@@ -1,4 +1,3 @@
-import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * A change to a task on a project or milestone a bot follows wakes it. What
  * breaks this: the bot woken by its own move; a change delivered twice counted
@@ -11,6 +10,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';

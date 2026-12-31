@@ -1,4 +1,3 @@
-import { testId } from '../../../../../__tests__/ids.spec-support';
 /**
  * `notify`. What breaks this: a notice stored under the bot's last id, so the
  * Inbox's mark on the last one hides the next; an empty or over-long line
@@ -9,6 +8,7 @@ import { testId } from '../../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';

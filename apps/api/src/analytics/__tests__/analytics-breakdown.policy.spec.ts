@@ -1,10 +1,10 @@
-import type { ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
 /**
  * The breakdown's order and paging: every session that counted lands on
  * exactly one page, past the 500 the overview once cut its list at, and a
  * page past the end answers the last one. The reads behind it are the
  * sessions module's integration suite.
  */
+import type { ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
 import {

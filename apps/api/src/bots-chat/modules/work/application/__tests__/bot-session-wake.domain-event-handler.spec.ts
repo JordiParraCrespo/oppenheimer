@@ -1,10 +1,10 @@
-import { testId } from '../../../../../__tests__/ids.spec-support';
 /**
  * Where a session's news reaches the bots that follow it: a task reaching a
  * state that wakes, or the session closing, asks every subscription to that
  * session to wake; a task merely starting or working asks none. What each wake
  * then does is `wake-subscribed-bot.command-handler.spec.ts`.
  */
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
 import { WakeOnAgentNoticeCommand } from '../../commands/wake-on-agent-notice/wake-on-agent-notice.command';

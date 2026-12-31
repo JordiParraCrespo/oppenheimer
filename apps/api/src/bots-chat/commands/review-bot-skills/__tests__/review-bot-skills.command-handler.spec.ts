@@ -1,4 +1,3 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * What a skill review writes. What breaks this: the reviewer's answer
  * written over a skill the person changed while the model was answering, or
@@ -10,6 +9,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { CreateBotSkillCommand } from '../../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';

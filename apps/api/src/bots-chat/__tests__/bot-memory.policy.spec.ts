@@ -1,4 +1,3 @@
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * Which facts a turn keeps in mind. What breaks this: a
  * `log` fact left out of every prompt, so a bot that saves as it goes never
@@ -8,6 +7,7 @@ import { testId } from '../../__tests__/ids.spec-support';
  * bot not told there is more to `recall`. How the log is dated and where it
  * is said is `bot-turn-context.policy.spec.ts`.
  */
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   describeKept,
   memoryInMind,

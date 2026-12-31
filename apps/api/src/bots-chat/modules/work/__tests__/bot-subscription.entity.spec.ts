@@ -1,10 +1,10 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A bot's subscription as an aggregate: what
  * a new one may hold, and what recording a wake changes. When it wakes is
  * `bot-subscription.policy.spec.ts`; the stored row's checks are the
  * integration suite's.
  */
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });

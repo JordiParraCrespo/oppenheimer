@@ -1,4 +1,3 @@
-import { testId } from '../../../../../__tests__/ids.spec-support';
 /**
  * The tools a bot follows pull requests with: a watch is stored only for a
  * repository the owner's usable installations let them read, read as the owner,
@@ -8,6 +7,7 @@ import { testId } from '../../../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   listed,

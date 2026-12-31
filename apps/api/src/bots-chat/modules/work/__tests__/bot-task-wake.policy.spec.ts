@@ -1,6 +1,3 @@
-import { BOT_TASK_WAKE_DEFAULT, type BotId, type UserId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
-
 /**
  * A bot following a project or a milestone,
  * as rules: what such a subscription may hold, which changes wake the bot,
@@ -8,6 +5,9 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * title fenced, the columns, never the notes. The stored row's checks are
  * the integration suite's.
  */
+import { BOT_TASK_WAKE_DEFAULT, type BotId, type UserId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,

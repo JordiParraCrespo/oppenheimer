@@ -1,4 +1,3 @@
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A follow-up's due job against the row as it is: a look claims its count
  * and stages the next job before its turn is queued, a job delivered twice
@@ -12,6 +11,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';

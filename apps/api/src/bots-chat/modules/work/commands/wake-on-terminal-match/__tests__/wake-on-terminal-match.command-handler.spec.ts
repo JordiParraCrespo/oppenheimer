@@ -1,4 +1,3 @@
-import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * A session's terminal printed what a bot watches it for, and the bot is
  * woken. What breaks this: the matched text
@@ -10,6 +9,7 @@ import { testId } from '../../../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';

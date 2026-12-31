@@ -1,6 +1,3 @@
-import type { HostId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
-
 /**
  * What a host's hello reconciles against the rows: a launch sent again, a lost
  * pane recorded stopped, an owed close sent again and the watches resent, and
@@ -9,7 +6,9 @@ import { testId } from '../../../__tests__/ids.spec-support';
  */
 
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { None } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';

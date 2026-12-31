@@ -1,4 +1,3 @@
-import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * An event on a pull request a bot follows wakes it. What breaks this: an event
  * delivered twice queuing two turns or counting twice against the wake limit; a
@@ -10,6 +9,7 @@ import { testId } from '../../../../../../__tests__/ids.spec-support';
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';

@@ -1,4 +1,3 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The bot's goal tools. What breaks this: a continuation
  * offered `set_goal`, which would let a goal renew itself forever; a goal
@@ -11,6 +10,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';

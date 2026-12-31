@@ -1,4 +1,3 @@
-import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * A session's agent sends a line (`runner sessions notify`) and the bots that
  * follow it hear it. What breaks
@@ -12,6 +11,7 @@ import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';

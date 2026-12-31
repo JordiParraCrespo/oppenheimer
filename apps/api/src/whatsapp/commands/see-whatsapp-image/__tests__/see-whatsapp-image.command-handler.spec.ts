@@ -1,6 +1,3 @@
-import type { OrganizationId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
-
 /**
  * Fetching an image a linked number received, for a bot to see: the host is
  * asked for the stored message's image by its chat and WhatsApp id, and every
@@ -8,8 +5,10 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * reader that sends it to the turn is `bot-opening-media.resolver.spec.ts`.
  */
 
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   whatsappAccountRepositoryFake,
   whatsappDeviceFake,

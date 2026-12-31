@@ -1,4 +1,3 @@
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * The launch spec carries the session's creator as its git author, read through
  * the users module's port; the relay dispatch spec covers the frame.
@@ -6,6 +5,7 @@ import { testId } from '../../__tests__/ids.spec-support';
 
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../users/database/user.repository.port';

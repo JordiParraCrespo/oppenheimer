@@ -12,6 +12,8 @@
 import { randomUUID } from 'node:crypto';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { systemClock } from '@oppenheimer/backend-core';
+import type { BotId, HostId, ProjectId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../apps/api/src/__tests__/ids.spec-support';
 import type {
   BotToolContext,
   BotToolDefinition,
@@ -50,7 +52,7 @@ const { AppError } = fromApi(
 ) as typeof import('@oppenheimer/backend-core');
 
 export interface HostSpec {
-  id: string;
+  id: HostId;
   name: string;
   online: boolean;
   runningSessions?: number;
@@ -59,7 +61,7 @@ export interface HostSpec {
 }
 
 export interface ProjectSpec {
-  id: string;
+  id: ProjectId;
   name: string;
 }
 
@@ -83,7 +85,7 @@ export interface LogSpec {
 }
 
 export interface SessionSpec {
-  id: string;
+  id: SessionId;
   name: string;
   host: string;
   project: string;
@@ -92,7 +94,7 @@ export interface SessionSpec {
   /** Who started it, as `get_session` says: the person (default) or a bot. */
   origin?: 'person' | 'bot';
   /** The bot that started a bot's session: the eval's own (`bot-1`, the default) or another. */
-  botId?: string;
+  botId?: BotId;
   log: LogSpec[];
   /**
    * What `sessions_read` reads: the agent's conversation, by role.
@@ -138,7 +140,7 @@ export interface Workspace {
   sessions: readonly WorkSessionEntity[];
 }
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 
 function entryOf(spec: LogSpec): { kind: string; payload: unknown } {
   if (spec.kind) return { kind: spec.kind, payload: spec.payload ?? {} };
@@ -171,16 +173,16 @@ function sessionOf(
   const project = spaceSpec.projects.find((candidate) => candidate.name === spec.project);
   if (!host || !project) throw new Error(`Session ${spec.name}: no host or project by that name.`);
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: project.id,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: host.id,
     // `<adjective>-<noun>-<6 base36>`, as the namer mints them; the case's id makes it unique.
     slug: `quiet-otter-${spec.id.replace(/-/g, '').slice(-6)}`,
     agent: (spec.agent ?? 'claude-code') as never,
     name: spec.name,
     ...(spec.origin ? { origin: spec.origin } : {}),
-    ...(spec.origin === 'bot' ? { botId: spec.botId ?? 'bot-1' } : {}),
+    ...(spec.origin === 'bot' ? { botId: spec.botId ?? testId('bot-1') } : {}),
   });
   // The entity's id is its own; the case's id is the one the model reads.
   (session as unknown as { _id: string })._id = spec.id;
@@ -438,8 +440,8 @@ export function workspace(spec: WorkspaceSpec): Workspace {
   const home = spec.hosts.find((host) => host.name === spec.home) ?? null;
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: home?.id ?? null,

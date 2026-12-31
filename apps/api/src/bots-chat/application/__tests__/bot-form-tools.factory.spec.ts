@@ -1,4 +1,3 @@
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `ask_form`. What breaks this: a form stored as an approval, which a yes
  * would try to run; a second card raised while one waits, of any kind,
@@ -8,6 +7,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedReason } from '../../__tests__/coded-reason.spec-support';

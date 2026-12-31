@@ -1,11 +1,11 @@
-import type { HostId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
-
 /**
  * The link half of a host's switches: which runner is sent what. What the
  * runner writes is `link_settings_test.go`; who sends the account's Remote
  * Control switch is the hosts module's resolver.
  */
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostSettingsSetSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';

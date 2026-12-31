@@ -1,6 +1,3 @@
-import { newId } from '@oppenheimer/backend-ddd';
-import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
-
 /**
  * Media a turn's opening message still has to read, read when the turn
  * starts: the reader for its kind answers the words, which replace the
@@ -14,6 +11,8 @@ import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
  */
 
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SeeWhatsappImageCommand } from '../../../whatsapp/commands/see-whatsapp-image/see-whatsapp-image.command';

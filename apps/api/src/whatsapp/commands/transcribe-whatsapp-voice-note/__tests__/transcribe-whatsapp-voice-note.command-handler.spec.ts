@@ -1,6 +1,3 @@
-import type { OrganizationId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
-
 /**
  * Hearing the owner's voice note: the host hands the audio over, it is decoded
  * to the WAV the voice module takes (the real decoder, over a real Ogg/Opus
@@ -8,6 +5,9 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * pass on rather than a throw. The wake that dispatches it is
  * `bot-whatsapp-wake.integration.spec.ts`.
  */
+
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import {

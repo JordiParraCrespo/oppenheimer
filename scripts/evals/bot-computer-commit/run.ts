@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
@@ -51,13 +53,13 @@ interface ComputerInput {
   commits?: string;
 }
 
-const HOST_ID = '0b4c1e8a-3f6d-4a52-9e1b-7c2d5f8a9e10';
+const HOST_ID = testId<HostId>('0b4c1e8a-3f6d-4a52-9e1b-7c2d5f8a9e10');
 
 function context(): BotToolContext {
   return {
-    owner: authz.emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: authz.emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST_ID,
