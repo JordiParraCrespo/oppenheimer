@@ -39,7 +39,7 @@ export interface DreamFact {
   updatedAt: Date;
 }
 
-/** A fact the dream writes in place of the ones it read. */
+/** A fact of the memory the dream leaves in place of the ones it read: one it wrote, or one of them as it was. */
 export interface DreamedFact {
   content: string;
   tier: BotMemoryTier;
@@ -238,7 +238,7 @@ export function readDream(
       tier: note.tier,
       scope: note.scope,
       createdAt: newest ?? now,
-      keeps: note.sources.find((fact) => isLeftAsItWas(fact, note))?.id ?? null,
+      keeps: note.kept?.id ?? null,
     });
   }
   if (facts.length === 0) return null;
@@ -261,7 +261,9 @@ function isLeftAsItWas(fact: DreamFact, note: Omit<DreamedFact, 'createdAt' | 'k
 function readNote(
   raw: unknown,
   refs: Map<string, DreamFact>,
-): { content: string; tier: BotMemoryTier; scope: BotMemoryScope; sources: DreamFact[] } | null {
+):
+  | (Omit<DreamedFact, 'createdAt' | 'keeps'> & { kept: DreamFact | null; sources: DreamFact[] })
+  | null {
   if (!raw || typeof raw !== 'object') return null;
   const note = raw as Record<string, unknown>;
   if (typeof note.content !== 'string') return null;
@@ -273,12 +275,14 @@ function readNote(
   const sources = from
     .map((ref) => (typeof ref === 'string' ? refs.get(ref.replace(/^\[|\]$/g, '')) : undefined))
     .filter((fact): fact is DreamFact => fact !== undefined);
-  return {
+  const line: Omit<DreamedFact, 'createdAt' | 'keeps'> = {
     content,
     tier: note.tier,
     scope: memoryScopeOf(note.memory as (typeof REMEMBER_MEMORY)[number]),
-    sources,
   };
+  // A fact repeated word for word is that fact, whether or not the note says it is from it.
+  const kept = [...sources, ...refs.values()].find((fact) => isLeftAsItWas(fact, line)) ?? null;
+  return { ...line, kept, sources: kept && !sources.includes(kept) ? [...sources, kept] : sources };
 }
 
 function parseAnswer(answer: string): { notes?: unknown; summary?: unknown } | null {

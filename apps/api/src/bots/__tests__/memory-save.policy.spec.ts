@@ -184,4 +184,17 @@ describe('memoryWritesOf', () => {
       ],
     });
   });
+
+  // What breaks this: a save whose answer was lost, sent again, that puts a line back over where it was moved since.
+  it('moves no line whose words are there already but were not read so', () => {
+    const fact = kept('Known.', { updatedAt: SINCE });
+    const again = {
+      id: fact.id,
+      content: fact.content,
+      tier: 'profile',
+      seenAt,
+      after: null,
+    } as const;
+    expect(memoryWritesOf(save({ changed: [again] }), [fact], by)).toMatchObject({ places: [] });
+  });
 });

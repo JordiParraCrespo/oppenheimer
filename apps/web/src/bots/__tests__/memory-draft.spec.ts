@@ -123,6 +123,19 @@ describe('the memory as a document', () => {
     expect(memorySave(moved, now).changed[0]).toMatchObject({ tier: 'log', after: 'c' });
   });
 
+  // What breaks this: a line that jumps when the answer of a save comes, away from where it was put back meanwhile.
+  it('keeps where a line was put back while the save that moved it was on its way', () => {
+    const away = movedLine(over(NO_DRAFT), 'b', 'log', null);
+    const sent = memorySave(away, facts);
+    const saved = [fact('b', 'Two', 'log', LATER)];
+    const back = draftAfterSave(movedLine(over(away), 'b', 'profile', 'a'), facts, saved, sent);
+    const now = [...saved, ...facts.filter(({ id }) => id !== 'b')];
+    expect(texts(back, now)).toEqual([['One', 'Two'], ['Three']]);
+    expect(memorySave(back, now).changed).toEqual([
+      { id: 'b', content: 'Two', tier: 'profile', seenAt: LATER, after: 'a' },
+    ]);
+  });
+
   it('moves a line to the other part, and there only once', () => {
     const moved = movedLine(over(NO_DRAFT), 'a', 'log', null);
     expect(texts(moved)).toEqual([['Two'], ['One', 'Three']]);

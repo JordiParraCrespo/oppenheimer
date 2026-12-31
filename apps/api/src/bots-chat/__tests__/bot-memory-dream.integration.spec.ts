@@ -224,13 +224,17 @@ describe('BotMemoryDreamRepository (integration)', () => {
       facts: [
         { ...line, content: 'Old, in other words', createdAt: day },
         { ...line, content: 'As old', createdAt: day },
-        { ...line, content: 'Low', keeps: low.id },
+        { ...line, content: 'Low', keeps: low.id, createdAt: day },
       ],
     };
     await remember(ada, 'Mine', userActor(userId));
     expect(await dreams.apply(dream, BOT_MEMORY_FACTS_MAX)).toBe('applied');
     expect(await lines()).toEqual(['Low', 'Mine', 'Old, in other words', 'As old']);
-    expect((await document())[0]).toMatchObject({ id: low.id, updatedAt: before[0].updatedAt });
+    expect((await document())[0]).toMatchObject({
+      id: low.id,
+      createdAt: day,
+      updatedAt: before[0].updatedAt,
+    });
 
     await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
     expect(await lines()).toEqual(['Low', 'Mine', 'High']);
@@ -239,6 +243,12 @@ describe('BotMemoryDreamRepository (integration)', () => {
   it('undoes a dream from before facts had a place, each where its date puts it', async () => {
     const ada = await createBot();
     for (const content of ['one', 'two', 'three']) await remember(ada, content);
+    // Facts of one instant, as an earlier dream dates two it drew from one.
+    await dataSource.query('UPDATE bot_memory_fact SET "createdAt" = $2 WHERE "botId" = $1', [
+      ada.id,
+      new Date('2026-10-20T00:00:00Z'),
+    ]);
+    const before = (await memory.findAll(ownerScope(), ada.id)).map((fact) => fact.id);
     expect(await dreams.apply(dreamOf(ada, await ownFacts(ada)), BOT_MEMORY_FACTS_MAX)).toBe(
       'applied',
     );
@@ -251,7 +261,12 @@ describe('BotMemoryDreamRepository (integration)', () => {
     );
     await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
     const { items } = await memory.findPageForBot(ownerScope(), ada.id, 'placed', { limit: 50 });
-    expect(items.map((fact) => fact.content)).toEqual(['three', 'two', 'one']);
+    expect(items.map((fact) => fact.id)).toEqual(before);
+    const places: { position: string }[] = await dataSource.query(
+      'SELECT DISTINCT position FROM bot_memory_fact WHERE "botId" = $1',
+      [ada.id],
+    );
+    expect(places).toHaveLength(3);
   });
 
   it('writes nothing when the bot saved after the dream read its memory', async () => {

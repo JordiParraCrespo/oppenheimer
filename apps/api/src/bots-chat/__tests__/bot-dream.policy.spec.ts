@@ -167,7 +167,7 @@ describe('readDream', () => {
     expect(keeps({ ...same, content: 'Staging is a devbox.' })).toBeNull();
     expect(keeps({ ...same, tier: 'profile' })).toBeNull();
     expect(keeps({ ...same, memory: 'general' })).toBeNull();
-    expect(keeps({ ...same, from: [] })).toBeNull();
+    expect(keeps({ ...same, from: [] })).toBe('a');
   });
 
   it('leaves out bad notes and exact repeats, and dates a new note now', () => {

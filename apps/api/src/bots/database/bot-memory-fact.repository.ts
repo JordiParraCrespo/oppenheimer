@@ -280,8 +280,8 @@ export class BotMemoryFactRepository
       // A microsecond apart, the first of them newest: read newest first, they
       // keep the order they were written in.
       await manager.query(
-        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at
+        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at, ${positionByDate('made.at')}
            FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[]) WITH ORDINALITY
                 AS line(id, content, source, tier, scope, nth),
                 LATERAL (SELECT now() - line.nth * interval '1 microsecond' AS at) made`,

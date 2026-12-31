@@ -44,11 +44,11 @@ export class BotMemoryDreamOrmEntity {
   @Column({ type: 'varchar', length: BOT_DREAM_NOTE_MAX, nullable: true })
   note!: string | null;
 
-  /** The facts the dream replaced, whole rows, read only by an undo. */
+  /** The facts the dream read, those it left as they were too, whole rows, read only by an undo. */
   @Column({ type: 'jsonb', nullable: true })
   snapshot!: unknown[] | null;
 
-  /** The facts the dream wrote, which an undo deletes. */
+  /** The facts the dream wrote or left as they were, which an undo deletes before it puts those it read back. */
   @Column({ type: 'uuid', array: true, nullable: true })
   outputFactIds!: string[] | null;
 

@@ -25,6 +25,7 @@ import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
+  useAddBotFact,
   useBotDocumentSave,
   useBotMemorySave,
   useDeleteBotFact,
@@ -176,6 +177,25 @@ describe('a fact about the person', () => {
     );
     expect(own.stale('bot-2')).toBe(false);
   });
+});
+
+// What breaks this: a new fact drawn last, and a line then typed under it stored on top with it.
+it('has a fact that was just added on top, as the API reads it', async () => {
+  const fact = (id: string) =>
+    new BotMemoryFactEntity(id, id, 'user', 'profile', 'bot', 'bot-1', at, at);
+  const app = fakeKernel({ [TOKENS.BotsRepository]: { addFact: async () => fact('new') } });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(botsKeys.memoryList('bot-1'), [fact('a'), fact('b')]);
+  const { result } = renderHook(() => useAddBotFact(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    ),
+  });
+  await act(() => result.current.mutateAsync({ id: 'bot-1', content: 'new' }));
+  const facts = queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1'));
+  expect(facts?.map(({ id }) => id)).toEqual(['new', 'a', 'b']);
 });
 
 describe('the memory saved as one document', () => {

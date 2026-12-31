@@ -251,12 +251,35 @@ export function draftAfterSave(
     draft,
     asSent.map(({ id }) => id),
   );
-  // Their places are the facts' own now, but for a line moved again since.
-  const stored = new Set(
-    written.filter(({ id, tier }) => lineIn(draft, before, id)?.tier === tier).map(({ id }) => id),
+  return rebasedDraft(
+    { ...left, placed: placesAfterSave(draft, before, sent) },
+    before,
+    saved,
+    settled,
+    typing,
   );
-  const placed = left.placed.filter(({ id }) => !stored.has(id));
-  return rebasedDraft({ ...left, placed }, before, saved, settled, typing);
+}
+
+/** The places a save has not stored: those of other lines, and where a line of `sent` was moved since. */
+function placesAfterSave(
+  draft: MemoryDraft,
+  before: readonly BotMemoryFactEntity[],
+  sent: SaveBotMemoryDto,
+): MemoryDraft['placed'] {
+  const written = new Map([...sent.changed, ...sent.added].map((line) => [line.id, line]));
+  const stands = new Map<string, MemoryDraft['placed'][number] & { tier: BotMemoryTier }>();
+  for (const rows of Object.values(memoryRows(before, draft))) {
+    let after: string | null = null;
+    for (const { id, tier } of rows) {
+      stands.set(id, { id, after, tier });
+      after = id;
+    }
+  }
+  const moved = [...written.values()].flatMap(({ id, tier }) => {
+    const now = stands.get(id);
+    return now && now.tier !== tier ? [{ id, after: now.after }] : [];
+  });
+  return [...draft.placed.filter(({ id }) => !written.has(id)), ...moved];
 }
 
 const readsAs = (line: MemoryLine | null, sent: MemoryLine) =>
