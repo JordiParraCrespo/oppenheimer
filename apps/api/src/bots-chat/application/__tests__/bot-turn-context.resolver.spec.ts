@@ -138,6 +138,8 @@ function setup(
     findBot?: BotRepositoryPort['findForTurn'];
     /** The provider's credential as it is read; a key by default. */
     credentialOf?: TurnCredentialsPort['forTurn'];
+    /** What the read of the owner waits on; nothing by default. */
+    ownerRead?: Promise<void>;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -185,6 +187,9 @@ function setup(
         userId === 'owner-1' ? Option(conversation.lastTimeZone) : Some('Asia/Tokyo'),
     }),
   );
+  const summaries = botConversationSummaryRepositoryFake({
+    findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
+  });
   const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
   const resolver = new BotTurnContextResolver(
     access,
@@ -205,11 +210,12 @@ function setup(
     watched(
       botMessageRepositoryFake({ findHistory: conversation.findHistory ?? (async () => []) }),
     ),
-    botConversationSummaryRepositoryFake({
-      findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
-    }),
+    summaries,
     botOwnerScopeResolverFake({
-      resolve: async () => (conversation.ownerLeft ? null : owner),
+      resolve: async () => {
+        await conversation.ownerRead;
+        return conversation.ownerLeft ? null : owner;
+      },
     }),
     { hostsOf: vi.fn(hostsOf) },
     turns,
@@ -296,6 +302,7 @@ function setup(
   return {
     shape,
     resolver,
+    summaries,
     markUsed,
     hostConversations,
     conversations,
@@ -767,6 +774,20 @@ describe('BotTurnContextResolver', () => {
 
     const { resolve: keyless } = setup(async () => [], { credentialOf });
     await expect(keyless()).rejects.toMatchObject({ code: 'BOTS_013' });
+  });
+
+  // What breaks this: the two reads put back one after the other, which adds
+  // the slower one to the start of every turn.
+  it('reads the summary while the owner is still being read', async () => {
+    let finishOwner = (): void => undefined;
+    const ownerRead = new Promise<void>((resolve) => {
+      finishOwner = resolve;
+    });
+    const { resolve, summaries } = setup(async () => [], { ownerRead });
+    const resolved = resolve();
+    await vi.waitFor(() => expect(summaries.findForBot).toHaveBeenCalledWith('org-1', 'bot-1'));
+    finishOwner();
+    expect(await resolved).not.toBeNull();
   });
 
   it('sends the summary first, then the messages after its cutoff, read from there', async () => {
