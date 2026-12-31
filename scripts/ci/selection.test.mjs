@@ -17,6 +17,7 @@ import {
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
+  selectionIn,
   toolTestsNeeded,
 } from './selection.mjs';
 
@@ -280,6 +281,24 @@ test('the tests of the tools are needed for a tool, and for what they may read o
   assert.equal(needed('scripts/ci/run.mjs'), true);
   // Whoever adds a folder to `scripts/` has not said yet that no tool reads it.
   assert.equal(needed('scripts/new/tool.mjs'), true);
+});
+
+// A name that one side misspells would read as "run it", and every branch would wait again.
+test('what the selection left out reaches the plan, and what it did not say is run', () => {
+  const written =
+    'scope=affected\npackages=["@oppenheimer/web"]\nfilters=--filter=@oppenheimer/web\n';
+  const said = {
+    scope: 'affected',
+    packages: ['@oppenheimer/web'],
+    filters: ['--filter=@oppenheimer/web'],
+    lintOnly: [],
+    consoleFiles: null,
+  };
+  const all = { apiSuites: true, toolTests: true, go: true, auditEval: true };
+  assert.deepEqual(selectionIn(written), { ...said, ...all });
+  const none = 'api_suites=false\ntool_tests=false\ngo=false\naudit_eval=false\n';
+  const leftOut = { apiSuites: false, toolTests: false, go: false, auditEval: false };
+  assert.deepEqual(selectionIn(`${written}${none}`), { ...said, ...leftOut });
 });
 
 test("a package's own file is left to Turborepo", () => {

@@ -9,8 +9,8 @@
  * main), or a change to something no package owns but every job relies on
  * (the workflow itself, the lockfile, the Docker context), runs everything —
  * the safety net that keeps a selection mistake on a branch from reaching
- * main. Such a change leaves out one thing: the tests of our own tools, when
- * they read none of the files (`tool_tests`).
+ * main. Such a change still leaves out what reads none of the files: the tests
+ * of our own tools (`tool_tests`) and the frontend audit eval (`audit_eval`).
  *
  * Outputs, written to $GITHUB_OUTPUT (and printed when run by hand):
  *
@@ -204,6 +204,7 @@ const summary = [
   `**Packages (${packages.length}):** ${packages.join(', ') || 'none'}`,
   `**Images:** ${images.join(', ') || 'none'}`,
   ...(apiSuites ? [] : ['**API suites:** skipped; nothing that they check has changed']),
+  ...(toolTests ? [] : ['**Tests of our tools:** skipped; nothing that they read has changed']),
 ].join('\n\n');
 console.log(summary);
 

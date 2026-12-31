@@ -59,14 +59,13 @@ const TOOL_PATHS = [
 /** What ordinary work changes in those folders. The checks that run every time read it. */
 const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
 
-/** Whether the tests of the tools have to run when this file changes. */
+/** Whether this file is one of our tools, or is there for their tests alone. */
 export const isTool = (file) =>
   !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
 
 /**
- * Of what forces a full run (`GLOBAL_PATHS`), the files that no test of a tool reads, starts or is
- * configured by. A file in neither list runs those tests, so forgetting one here costs time and no
- * proof.
+ * Of what forces a full run (`GLOBAL_PATHS`), the files that decide the result of no test of a tool.
+ * Whatever else forces one runs those tests, so a path that is missing here costs time and no proof.
  */
 const NOT_READ_BY_TOOLS = [
   /^\.github\//,
@@ -324,4 +323,25 @@ const GO_INPUTS = [
 /** Whether the Go job has anything to say about the changed files. */
 export function goNeeded(changed) {
   return changed.some((file) => GO_INPUTS.some((re) => re.test(file)));
+}
+
+/** The outputs that `affected.mjs` wrote, a `name=value` on each line, as `plan.mjs` takes them. */
+export function selectionIn(written) {
+  const outputs = Object.fromEntries(
+    written
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+  );
+  return {
+    scope: outputs.scope,
+    packages: JSON.parse(outputs.packages),
+    filters: outputs.filters ? outputs.filters.split(' ') : [],
+    lintOnly: JSON.parse(outputs.lint_only ?? '[]'),
+    apiSuites: outputs.api_suites !== 'false',
+    toolTests: outputs.tool_tests !== 'false',
+    go: outputs.go !== 'false',
+    auditEval: outputs.audit_eval !== 'false',
+    consoleFiles: JSON.parse(outputs.console_files ?? 'null'),
+  };
 }

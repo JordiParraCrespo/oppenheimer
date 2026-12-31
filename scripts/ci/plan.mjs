@@ -184,7 +184,7 @@ export function plan(
   // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
   // With them, the tests of our tools that read the repository: any branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
-  // They take minutes, and only a change of what they read breaks them.
+  // The other tests of our tools take minutes, and only a change of what they read breaks them.
   if (toolTests) {
     // The practices one by one, the review step and the list of sentences that may be out of date.
     add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });

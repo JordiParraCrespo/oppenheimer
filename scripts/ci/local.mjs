@@ -13,7 +13,7 @@
  *                (`.agents/hooks/push-ready.mjs`). Not with `--dirty`, and not on GitHub
  *   lint         the checks that read the checkout: linters, types, structure, the written
  *                rules. The plan lists them, and says which run only for a change of what they
- *                read, as the tests of our own tools do. A full run has them all
+ *                read, as the tests of our own tools do. `--all` has them all
  *   evals        the frontend audit eval's fixtures (`--all`, or the eval or a check it runs changed)
  *   go           vet, golangci-lint, tests, the runner for every target; on a full run, the
  *                known vulnerabilities
@@ -59,6 +59,7 @@ import { fileURLToPath } from 'node:url';
 import { readCommandLine } from '../../.agents/hooks/command-line.mjs';
 import { plan, SKIPPABLE, teardown } from './plan.mjs';
 import { rowOf, runSteps } from './run.mjs';
+import { selectionIn } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, '.ci-local');
@@ -165,24 +166,9 @@ function selection() {
     env,
     stdio: 'inherit',
   });
-  const outputs = Object.fromEntries(
-    readFileSync(output, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
-  );
+  const written = readFileSync(output, 'utf8');
   rmSync(dir, { recursive: true, force: true });
-  return {
-    scope: outputs.scope,
-    packages: JSON.parse(outputs.packages),
-    filters: outputs.filters ? outputs.filters.split(' ') : [],
-    lintOnly: JSON.parse(outputs.lint_only ?? '[]'),
-    apiSuites: outputs.api_suites !== 'false',
-    toolTests: outputs.tool_tests !== 'false',
-    go: outputs.go !== 'false',
-    auditEval: outputs.audit_eval !== 'false',
-    consoleFiles: JSON.parse(outputs.console_files ?? 'null'),
-  };
+  return selectionIn(written);
 }
 
 // run

@@ -21,50 +21,53 @@ const write = (path, text) => {
   writeFileSync(join(root, path), text);
 };
 
-const affected = (args = [], output = '') =>
-  run(process.execPath, [AFFECTED, '--base', 'main', ...args], {
+const affected = (args = ['--base', 'main'], output = '') =>
+  run(process.execPath, [AFFECTED, ...args], {
     PATH: [join(root, 'node_modules/.bin'), process.env.PATH].join(delimiter),
+    GITHUB_BASE_REF: '',
     GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: '',
   });
 
 /** What `affected.mjs` hands to `local.mjs` about the tests of our tools. */
-const toolTests = () => {
+const toolTests = (args) => {
   const output = join(root, 'node_modules/output');
   writeFileSync(output, '');
-  affected([], output);
+  affected(args, output);
   return /^tool_tests=(.*)$/m.exec(readFileSync(output, 'utf8'))[1];
 };
 
 const TURBO = '#!/bin/sh\necho \'{"packages":{"items":[]}}\'\n';
 
+write('node_modules/.bin/pnpm', TURBO);
+chmodSync(join(root, 'node_modules/.bin/pnpm'), 0o755);
+write('.gitignore', 'node_modules\n');
+write('scripts/ci/plan.mjs', 'one\ntwo\nthree\n');
+write('docs/README.md', 'The documents.\n');
+git('init', '--quiet', '--initial-branch=main');
+git('add', '.');
+git('commit', '--quiet', '--message=init');
+
 // Regression: git names a moved file by its new path alone, and nothing that reads the old one ran.
 test('a file that moved counts at the path that it left', () => {
-  write('node_modules/.bin/pnpm', TURBO);
-  chmodSync(join(root, 'node_modules/.bin/pnpm'), 0o755);
-  write('.gitignore', 'node_modules\n');
-  write('scripts/ci/plan.mjs', 'one\ntwo\nthree\n');
-  write('docs/README.md', 'The documents.\n');
-  git('init', '--quiet', '--initial-branch=main');
-  git('add', '.');
-  git('commit', '--quiet', '--message=init');
   git('checkout', '--quiet', '-b', 'feat');
 
   const everything =
     /\*\*Scope:\*\* all \(a change outside every package: scripts\/ci\/plan\.mjs\)/;
   git('mv', 'scripts/ci/plan.mjs', 'docs/plan.mjs');
-  assert.match(affected(['--dirty']), everything);
+  assert.match(affected(['--base', 'main', '--dirty']), everything);
   git('commit', '--quiet', '--message=move');
   assert.match(affected(), everything);
 });
 
 // Regression: a branch that changed a workflow waited for the tests of tools that read none.
-test('the tests of the tools are left out for a workflow, and not for a script that they load', () => {
+test('the tests of the tools are left out for a workflow, and neither for a script that they load nor without a base', () => {
   git('checkout', '--quiet', '-b', 'workflow', 'main');
   write('.github/workflows/ci.yml', 'name: CI\n');
   git('add', '.');
   git('commit', '--quiet', '--message=workflow');
   assert.equal(toolTests(), 'false');
+  assert.equal(toolTests([]), 'true', 'the scheduled run on main');
   write('scripts/lib/check.mjs', 'one\n');
   git('add', '.');
   git('commit', '--quiet', '--message=check');
