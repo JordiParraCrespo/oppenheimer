@@ -1,11 +1,12 @@
 import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/notify-telegram-owner.command';
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
-import { TELEGRAM_LATE_LINE } from '../domain/telegram-inbound.policy';
+import { TELEGRAM_LATE_LINE, TELEGRAM_STRANGER_LINE } from '../domain/telegram-inbound.policy';
 import { telegramReplyResolverFake } from './telegram-collaborators.spec-support';
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
@@ -28,6 +29,7 @@ import type { TelegramMessageRepositoryPort } from '../database/telegram-message
 import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-wrote.domain-event';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
+import { receivedDraftOf } from '../domain/telegram-message-draft.factory';
 
 /**
  * The rules the module's handlers hold: one Telegram bot per host, the token
@@ -73,10 +75,11 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
     saveOwner: vi.fn(async () => true),
     saveAnswering: vi.fn(async () => {}),
     saveOwnerLink: vi.fn(async () => {}),
-    insert: vi.fn(async (account) => {
-      if (rows.some((row) => row.hostId === account.hostId)) return false;
+    insert: vi.fn(async (account, limit) => {
+      if (rows.some((row) => row.hostId === account.hostId)) return 'taken';
+      if (rows.length >= limit) return 'limit_reached';
       rows.push(account);
-      return true;
+      return 'inserted';
     }),
     save: vi.fn(async () => {}),
     saveReconnect: vi.fn(async () => {}),
@@ -111,8 +114,8 @@ function fakeMessages(
     search: vi.fn(async () => []),
     claimBotSend: vi.fn(async () => ({ outcome: 'claimed' as const, claimId: 'claim-1' })),
     releaseBotSend: vi.fn(async () => {}),
-    wroteInChatSince: vi.fn(async () => false),
-    findByExternalId: vi.fn(async () => null),
+    chatsWrittenInSince: vi.fn(async () => new Set<string>()),
+    findByExternalIds: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -134,6 +137,18 @@ function fakeAnswers(
 }
 
 const hosts: HostAccessPort = { assertUsable: vi.fn(async () => ({ probedTools: null })) };
+
+const inbound = {
+  key: '123456789/42',
+  id: '42',
+  chatId: '123456789',
+  chatKind: 'direct' as const,
+  senderId: '123456789',
+  senderName: 'Marta',
+  senderUsername: 'martav',
+  text: 'Is the build green?',
+  sentAt: new Date().toISOString(),
+};
 
 const TOKEN = '7012345678:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
 
@@ -284,6 +299,25 @@ describe('LinkTelegramCommandHandler', () => {
     expect(late).toMatchObject({ status: 'rejected', reason: { code: 'TELEGRAM_006' } });
   });
 
+  // What breaks this: a fourth bot connected, or a full person kept from giving
+  // the bot they already have a new token.
+  it('refuses one more bot than a person may connect, handing the host no token', async () => {
+    const full = fakeAccounts(
+      Array.from({ length: TELEGRAM_ACCOUNTS_MAX }, (_, n) =>
+        TelegramAccountEntity.link({
+          organizationId: ORG,
+          userId: USER,
+          hostId: `host-${n}`,
+          label: 'Shop',
+        }),
+      ),
+    );
+    const device = fakeDevice();
+    expect(await codeOf(linkHandler(device, full.repository).execute(link()))).toBe('TELEGRAM_003');
+    expect(device.link).not.toHaveBeenCalled();
+    expect(full.rows).toHaveLength(TELEGRAM_ACCOUNTS_MAX);
+  });
+
   it('refuses a host holding someone else’s bot, an offline host and an older runner', async () => {
     const taken = fakeAccounts([account({ userId: 'someone-else' })]);
     expect(await codeOf(linkHandler(fakeDevice(), taken.repository).execute(link()))).toBe(
@@ -341,18 +375,6 @@ describe('RecordTelegramStateCommandHandler', () => {
 });
 
 describe('ReceiveTelegramMessagesCommandHandler', () => {
-  const inbound = {
-    key: '123456789/42',
-    id: '42',
-    chatId: '123456789',
-    chatKind: 'direct' as const,
-    senderId: '123456789',
-    senderName: 'Marta',
-    senderUsername: 'martav',
-    text: 'Is the build green?',
-    sentAt: new Date().toISOString(),
-  };
-
   it('keeps the messages for the Telegram bot on the host, prunes old ones, and acks every key', async () => {
     const messages = fakeMessages();
     const linked = account();
@@ -471,12 +493,15 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   // a bare line it reads as a correction of the request in flight, or quoting
   // a message of another chat.
   it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
+    const chatId = '123456789';
+    const stored: TelegramMessage = {
+      ...receivedDraftOf(account(), { ...inbound, id: '40' }),
+      id: 'message-40',
+    };
     const messages = fakeMessages({
-      findByExternalId: vi.fn(async (_ref, chatId: string, externalId: string) =>
-        chatId === '123456789' && externalId === '40'
-          ? ({ text: 'CI is red on main: 2 tests fail.' } as TelegramMessage)
-          : null,
-      ),
+      findByExternalIds: vi.fn(async () => [
+        { ...stored, text: 'CI is red on main: 2 tests fail.' },
+      ]),
     });
     const linked = account({ status: 'connected' });
     linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
@@ -510,6 +535,14 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       ['And now?', null],
       ['Is it flaky?', 'And now?'],
     ]);
+    // Asked once for them all, and not for the one that came in the batch.
+    expect(messages.findByExternalIds).toHaveBeenCalledExactlyOnceWith(
+      { organizationId: ORG, accountId: linked.id },
+      [
+        { chatId, externalId: '40' },
+        { chatId, externalId: '9' },
+      ],
+    );
   });
 
   // What breaks this: the owner's first message, sent with the /start that
@@ -549,6 +582,65 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       handler.execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [inbound] })),
     ).resolves.toEqual([inbound.key]);
     expect(messages.insertMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('the fixed lines a batch is owed', () => {
+  const from = (chatId: string, id: string) =>
+    receivedDraftOf(account(), {
+      ...inbound,
+      key: `${chatId}/${id}`,
+      id,
+      chatId,
+      senderId: chatId,
+    });
+
+  function answering(send: TelegramReplyResolver['send'], written: string[] = []) {
+    const messages = fakeMessages({ chatsWrittenInSince: vi.fn(async () => new Set(written)) });
+    const answers = new TelegramAnswerResolver(
+      fakeAccounts().repository,
+      messages,
+      telegramReplyResolverFake({ send }),
+    );
+    return { answers, messages };
+  }
+
+  // What breaks this: a stranger told once per message instead of once a day, or
+  // one stranger's line silencing another's.
+  it('tells each stranger once, and not one it wrote to in the last day', async () => {
+    const send = vi.fn(async () => 1);
+    const { answers, messages } = answering(send, ['777']);
+    const linked = account({ status: 'connected' });
+    const batch = [from('555', '1'), from('555', '2'), from('666', '3'), from('777', '4')];
+
+    await answers.answer(linked, batch, () => ({ kind: 'stranger' }));
+
+    expect(messages.chatsWrittenInSince).toHaveBeenCalledExactlyOnceWith(
+      { organizationId: ORG, accountId: linked.id },
+      ['555', '666', '777'],
+      expect.any(Date),
+    );
+    expect(send.mock.calls).toEqual(
+      ['555', '666'].map((chatId) => [
+        linked,
+        { chatId, chatName: null, replyToId: null },
+        TELEGRAM_STRANGER_LINE,
+        null,
+      ]),
+    );
+  });
+
+  // What breaks this: a line the host did not send counted as said, so the
+  // stranger's next message is met with silence.
+  it('tries again on the stranger’s next message when the host did not send the line', async () => {
+    const send = vi.fn(async () => 0);
+    const { answers } = answering(send);
+
+    await answers.answer(account(), [from('555', '1'), from('555', '2')], () => ({
+      kind: 'stranger',
+    }));
+
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 

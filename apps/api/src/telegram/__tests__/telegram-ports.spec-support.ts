@@ -29,7 +29,9 @@ export function telegramMessageRepositoryFake(
   const fake = fakeOf<TelegramMessageRepositoryPort>('TelegramMessageRepositoryPort');
   return fake.track({
     insertMany: vi.fn(answers.insertMany ?? fake.unexpected('insertMany')),
-    wroteInChatSince: vi.fn(answers.wroteInChatSince ?? fake.unexpected('wroteInChatSince')),
+    chatsWrittenInSince: vi.fn(
+      answers.chatsWrittenInSince ?? fake.unexpected('chatsWrittenInSince'),
+    ),
     recordBotSend: vi.fn(answers.recordBotSend ?? fake.unexpected('recordBotSend')),
     pruneBefore: vi.fn(answers.pruneBefore ?? fake.unexpected('pruneBefore')),
     pruneBeyond: vi.fn(answers.pruneBeyond ?? fake.unexpected('pruneBeyond')),
@@ -37,7 +39,7 @@ export function telegramMessageRepositoryFake(
     findChat: vi.fn(answers.findChat ?? fake.unexpected('findChat')),
     findInChat: vi.fn(answers.findInChat ?? fake.unexpected('findInChat')),
     search: vi.fn(answers.search ?? fake.unexpected('search')),
-    findByExternalId: vi.fn(answers.findByExternalId ?? fake.unexpected('findByExternalId')),
+    findByExternalIds: vi.fn(answers.findByExternalIds ?? fake.unexpected('findByExternalIds')),
     claimBotSend: vi.fn(answers.claimBotSend ?? fake.unexpected('claimBotSend')),
     releaseBotSend: vi.fn(answers.releaseBotSend ?? fake.unexpected('releaseBotSend')),
   });
