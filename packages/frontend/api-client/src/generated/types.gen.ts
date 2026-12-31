@@ -9781,7 +9781,7 @@ export type FindUserRolesPageData = {
 
 export type FindUserRolesPageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -10506,7 +10506,7 @@ export type ListOrganizationInvitationsPageData = {
 
 export type ListOrganizationInvitationsPageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor
+     * AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -10996,7 +10996,7 @@ export type ListWorkspacesPageData = {
 
 export type ListWorkspacesPageErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the limit is out of range, or this list issued no such cursor
+     * TENANT_001 / AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -11652,7 +11652,7 @@ export type AddGithubTokenErrors = {
      */
     409: ProblemDetailsDto;
     /**
-     * GITHUB_018 — GitHub did not accept the token
+     * GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again
      */
     422: ProblemDetailsDto;
     /**
@@ -11896,7 +11896,7 @@ export type CheckGithubTokenErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * GITHUB_018 — GitHub did not accept the token
+     * GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again
      */
     422: ProblemDetailsDto;
     /**
@@ -13205,7 +13205,7 @@ export type ListUserSessionsPageData = {
 
 export type ListUserSessionsPageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -14249,6 +14249,10 @@ export type FindSessionEventsData = {
 
 export type FindSessionEventsErrors = {
     /**
+     * VALIDATION_FAILED — `afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14294,6 +14298,8 @@ export type FindSessionTranscriptData = {
 
 export type FindSessionTranscriptErrors = {
     /**
+     * VALIDATION_FAILED — `cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code
+     *
      * SESSIONS_049 — Invalid cursor
      */
     400: ProblemDetailsDto;
@@ -18133,6 +18139,10 @@ export type FindAutomationsData = {
 
 export type FindAutomationsErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18231,6 +18241,10 @@ export type FindRoutinesData = {
 };
 
 export type FindRoutinesErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18593,6 +18607,10 @@ export type FindAutomationRunsData = {
 
 export type FindAutomationRunsErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, `from` and `to` are not a range it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18643,6 +18661,10 @@ export type FindRunHistoryData = {
 };
 
 export type FindRunHistoryErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, `days` is out of bounds, or `from` and `to` are not a range it takes
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20399,6 +20421,10 @@ export type SendBotMessageData = {
 
 export type SendBotMessageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, or too many images; a command the console runs itself, such as `/usage`; or a `/goal` or `/loop` longer than one may be. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20415,9 +20441,7 @@ export type SendBotMessageErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * BOTS_027 — The image can no longer be sent
-     *
-     * BOTS_013 — The bot's model provider has no key
+     * BOTS_013 / BOTS_027 — The bot's model provider has no key, or the image can no longer be sent
      */
     409: ProblemDetailsDto;
     /**

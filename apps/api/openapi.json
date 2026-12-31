@@ -2849,7 +2849,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4431,7 +4431,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "description": "AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5461,7 +5461,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the limit is out of range, or this list issued no such cursor",
+            "description": "TENANT_001 / AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6867,7 +6867,7 @@
             }
           },
           "422": {
-            "description": "GITHUB_018 — GitHub did not accept the token",
+            "description": "GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7334,7 +7334,7 @@
     },
     "/api/v1/github/tokens/{id}/check": {
       "post": {
-        "description": "Refreshes what the token opens and when it expires. A token GitHub now refuses is marked, stops being chosen to read, and the refusal is answered.",
+        "description": "Refreshes what the token opens and when it expires. A token GitHub now refuses, or one this server can no longer open, is marked, stops being chosen to read, and the refusal is answered.",
         "operationId": "checkGithubToken",
         "parameters": [
           {
@@ -7388,7 +7388,7 @@
             }
           },
           "422": {
-            "description": "GITHUB_018 — GitHub did not accept the token",
+            "description": "GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10162,7 +10162,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12559,6 +12559,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — `afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -12663,7 +12673,7 @@
             }
           },
           "400": {
-            "description": "SESSIONS_049 — Invalid cursor",
+            "description": "VALIDATION_FAILED — `cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code\n\nSESSIONS_049 — Invalid cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20955,6 +20965,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -21170,6 +21190,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoutinePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -21966,6 +21996,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A filter is not one it takes, `from` and `to` are not a range it takes, or `page` or `limit` is out of bounds",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -22077,6 +22117,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RunHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED — A filter is not one it takes, `days` is out of bounds, or `from` and `to` are not a range it takes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -26330,6 +26380,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, or too many images; a command the console runs itself, such as `/usage`; or a `/goal` or `/loop` longer than one may be. An id that is not a UUID is a 400 with no code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -26361,7 +26421,7 @@
             }
           },
           "409": {
-            "description": "BOTS_027 — The image can no longer be sent\n\nBOTS_013 — The bot's model provider has no key",
+            "description": "BOTS_013 / BOTS_027 — The bot's model provider has no key, or the image can no longer be sent",
             "content": {
               "application/problem+json": {
                 "schema": {
