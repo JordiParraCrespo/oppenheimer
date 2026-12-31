@@ -68,10 +68,13 @@ export class ModelError extends Error {
   }
 }
 
+/** A shorter key is no provider's, and taking it out would blank ordinary words. */
+const REDACTED_KEY_MIN_CHARS = 8;
+
 /** The provider's words, cut, on one line, with the key replaced wherever it was echoed. */
 export function providerDetail(text: unknown, apiKey: string): string {
   let detail = String(text).replace(/\s+/g, ' ').trim();
-  if (apiKey.length >= 8) detail = detail.split(apiKey).join('[redacted]');
+  if (apiKey.length >= REDACTED_KEY_MIN_CHARS) detail = detail.split(apiKey).join('[redacted]');
   const points = Array.from(detail);
   return points.length > DETAIL_MAX ? `${points.slice(0, DETAIL_MAX).join('')}…` : detail;
 }

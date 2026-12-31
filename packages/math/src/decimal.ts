@@ -155,9 +155,14 @@ function dividerFor({ scale, rounding }: RoundingOptions): typeof Decimal {
   return divider;
 }
 
+/** How much of a refused value an error quotes: enough to know it by, whatever was passed. */
+export const QUOTED_VALUE_MAX_CHARS = 64;
+
 function describe(value: unknown): string {
   if (typeof value === 'string') {
-    return JSON.stringify(value.length > 64 ? `${value.slice(0, 64)}…` : value);
+    return JSON.stringify(
+      value.length > QUOTED_VALUE_MAX_CHARS ? `${value.slice(0, QUOTED_VALUE_MAX_CHARS)}…` : value,
+    );
   }
   return typeof value === 'number' ? String(value) : typeof value;
 }
