@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SLACK_BOT_NAME_MAX, SLACK_TEAM_NAME_MAX } from '../../domain/slack-account.entity';
 import { SlackWebApiGateway } from '../slack-web-api.gateway';
 
 const ACCESS = { botToken: 'xoxb-secret', bucket: 'app:T1:U1' };
@@ -66,6 +67,23 @@ describe('a call Slack refuses for the app’s token', () => {
 });
 
 describe('connecting an app Slack has not named yet', () => {
+  // What breaks it: a name longer than its column, so an app that Slack knows cannot be connected.
+  it('cuts the names Slack gives to what their columns hold', async () => {
+    answering({
+      ok: true,
+      team_id: 'T1',
+      user_id: 'U1',
+      bot_id: 'B1',
+      team: 't'.repeat(201),
+      user: 'u'.repeat(201),
+    });
+    const { teamName, botName } = await gateway().identify('xoxb-long-names');
+    expect({ team: teamName.length, bot: botName.length }).toEqual({
+      team: SLACK_TEAM_NAME_MAX,
+      bot: SLACK_BOT_NAME_MAX,
+    });
+  });
+
   // What breaks this: one bucket for tokens that end alike, so one person's limit stops another's connect.
   it('pauses a token Slack limited, and not another one', async () => {
     const identity = { ok: true, team_id: 'T1', user_id: 'U1', bot_id: 'B1' };

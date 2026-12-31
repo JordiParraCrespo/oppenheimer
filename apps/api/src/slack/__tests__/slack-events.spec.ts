@@ -222,6 +222,18 @@ describe('a request to a bot’s Slack events address', () => {
     await expect(handler.execute(command)).resolves.toEqual({ challenge: 'c4allenge' });
   });
 
+  // What breaks it: anybody's body echoed back whole, since the challenge comes unsigned.
+  it('echoes no more than 200 characters of a challenge', async () => {
+    const { handler } = receiver([]);
+    const command = new ReceiveSlackEventCommand({
+      botId: BOT,
+      timestamp: '',
+      signature: '',
+      body: Buffer.from(JSON.stringify({ type: 'url_verification', challenge: 'c'.repeat(201) })),
+    });
+    await expect(handler.execute(command)).resolves.toEqual({ challenge: 'c'.repeat(200) });
+  });
+
   it('refuses an event signed with another secret, or signed too long ago, and wakes nothing', async () => {
     const { handler, published } = receiver([app()]);
     const mention = eventOf({
@@ -1187,6 +1199,13 @@ describe('a message in a channel a routine watches', () => {
       { author: 'B0SENTRY', threadTs: null },
       { author: 'U0ALICE', threadTs: '1790000000.000100' },
     ]);
+  });
+
+  // What breaks it: a reason longer than its column, so the revocation is never saved.
+  it('keeps why Slack refused the token up to the 200 characters its column holds', () => {
+    const account = app();
+    account.revoke('r'.repeat(201), clock.now().toDate());
+    expect(account.statusReason).toBe('r'.repeat(200));
   });
 
   it('hands nothing over for an app whose token Slack refused', async () => {

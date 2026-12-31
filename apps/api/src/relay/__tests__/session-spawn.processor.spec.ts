@@ -53,6 +53,15 @@ describe('what a session.spawn logs', () => {
     );
   });
 
+  // What breaks it: a detail over the wire's 500 characters, which the runner refuses whole.
+  it('cuts a refusal’s detail to what the message carries', async () => {
+    const send = await refusedWith(
+      new AppError(SessionErrors.TOO_MANY_CHILDREN, { detail: 'd'.repeat(501) }),
+    );
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ detail: 'd'.repeat(500) }));
+  });
+
   it('logs nothing for a refusal it answers with its catalog code', async () => {
     const send = await refusedWith(new AppError(SessionErrors.TOO_MANY_CHILDREN));
 

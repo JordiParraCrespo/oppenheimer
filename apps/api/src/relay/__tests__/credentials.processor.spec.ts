@@ -126,6 +126,17 @@ describe('CredentialsProcessor', () => {
       'GITHUB_003',
     ],
     ['GITHUB_002 when it carries none', new Error('socket hang up'), 'GITHUB_002'],
+    [
+      'GITHUB_002 when it carries an empty one',
+      Object.assign(new Error('refused'), { code: '' }),
+      'GITHUB_002',
+    ],
+    // The message's code holds 32 characters: a longer one is refused whole by the runner.
+    [
+      'GITHUB_002 when its code is longer than the message holds',
+      Object.assign(new Error('refused'), { code: 'C'.repeat(33) }),
+      'GITHUB_002',
+    ],
   ])('turns a refused mint into a command.failed with %s', async (_case, error, code) => {
     const h = harness(LIVE);
     vi.mocked(h.repositories.mintRepositoryToken).mockRejectedValueOnce(error);
