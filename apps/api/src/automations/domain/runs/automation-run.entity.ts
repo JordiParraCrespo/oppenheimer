@@ -12,6 +12,27 @@ import type {
 import type { RunDispatchRef } from '../automation.types';
 import { AutomationRunChangedDomainEvent } from '../events/automation-run-changed.domain-event';
 
+/** The outcomes the hourly caps count: a firing in the window that was not skipped or expired. */
+export const COUNTED_RUN_OUTCOMES = [
+  'pending',
+  'dispatched',
+] as const satisfies readonly AutomationRunOutcome[];
+
+/** The outcomes a refusal gives a run: it became nothing, and a session that did start overrules it. */
+const REFUSED_RUN_OUTCOMES = [
+  'skipped',
+  'expired',
+] as const satisfies readonly AutomationRunOutcome[];
+
+/**
+ * The outcomes a stored run may have for `next` to be written over it. Another
+ * job may have settled the run first, and that stands, except that a session
+ * that did start is recorded over a skip or an expiry.
+ */
+export function outcomesGivingWayTo(next: AutomationRunOutcome): AutomationRunOutcome[] {
+  return next === 'dispatched' ? ['pending', ...REFUSED_RUN_OUTCOMES] : ['pending'];
+}
+
 /**
  * Why a run happened, in words that outlive the event it came from: the
  * frames' "PR #124 opened by jordiparra", "Schedule", "Manual run". Copied when

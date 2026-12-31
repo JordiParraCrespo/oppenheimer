@@ -55,6 +55,11 @@ export class RunAutomationHttpController {
   })
   @ApiResponse({ status: 201, type: AutomationRunResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The run was deleted meanwhile',
+    code: 'AUTOMATIONS_008',
+  })
   async run(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) automationId: string,
