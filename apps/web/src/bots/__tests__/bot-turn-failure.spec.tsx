@@ -19,12 +19,6 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, params, ...rest }: { to: string; params: { botId: string } }) => (
-    <a href={to.replace('$botId', params.botId)} {...rest} />
-  ),
-}));
-
 afterEach(cleanup);
 
 const failed = (failure: FailureKind | null) =>
@@ -50,7 +44,7 @@ function draw(failure: FailureKind | null) {
   const onOpenProviders = vi.fn();
   render(
     <BotTurnFailure
-      botId="b1"
+      homeHostLink={<a href="/home-host" />}
       turn={failed(failure)}
       onRetry={onRetry}
       retrying={false}
@@ -84,7 +78,7 @@ describe('BotTurnFailure', () => {
     expect(screen.queryByRole('button', { name: 'bots.chat.retry' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'bots.chat.openProviders' })).toBeNull();
     const link = screen.getByRole('link', { name: 'bots.chat.openHomeHost' });
-    expect(link.getAttribute('href')).toBe('/bots/b1/settings/home-host');
+    expect(link.getAttribute('href')).toBe('/home-host');
     // A button's own attribute, which a link would carry as a wrong media type.
     expect(link.getAttribute('type')).toBeNull();
   });
@@ -124,7 +118,11 @@ describe('BotTurnFailure', () => {
         'interrupted',
       );
     const { container, rerender } = render(
-      <BotTurnFailure botId="b1" turn={turn('The turn was interrupted.')} retrying={false} />,
+      <BotTurnFailure
+        homeHostLink={<a href="/home-host" />}
+        turn={turn('The turn was interrupted.')}
+        retrying={false}
+      />,
     );
     expect(screen.queryByRole('button', { name: 'bots.chat.errorDetails' })).toBeNull();
 
@@ -133,7 +131,7 @@ describe('BotTurnFailure', () => {
     Object.defineProperty(box, 'clientHeight', { configurable: true, value: 60 });
     rerender(
       <BotTurnFailure
-        botId="b1"
+        homeHostLink={<a href="/home-host" />}
         turn={turn('A longer error\nover\nmany\nlines')}
         retrying={false}
       />,

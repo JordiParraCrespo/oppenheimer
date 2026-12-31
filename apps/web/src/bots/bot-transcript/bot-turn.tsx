@@ -1,6 +1,6 @@
 import { type ChatTurnBlock, replyText, turnPhase } from '@oppenheimer/frontend-consumer';
 import { type BotAttachment, type BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { turnTrail } from '../lib/turn-trail';
 import { SessionLine } from '../session-line/session-line';
@@ -32,7 +32,7 @@ import { BotTurnTrail } from './bot-turn-trail';
  * once, in `turnTrail` and `liveLineFor`.
  */
 export function BotTurn({
-  botId,
+  homeHostLink,
   block,
   live,
   current,
@@ -46,7 +46,8 @@ export function BotTurn({
   onReact,
   describeCommand,
 }: {
-  botId: string;
+  /** The link to the bot's Home host page, where a host that blocks it is changed. */
+  homeHostLink: ReactElement;
   block: ChatTurnBlock;
   live: string | undefined;
   /**
@@ -130,7 +131,7 @@ export function BotTurn({
         )}
         {turn && phase === 'failed' ? (
           <BotTurnFailure
-            botId={botId}
+            homeHostLink={homeHostLink}
             turn={turn}
             onRetry={onRetry}
             retrying={retrying}

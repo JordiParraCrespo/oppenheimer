@@ -99,10 +99,8 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
         const frame = await this.nextFrame(stream, link, deadline);
         if (frame.type === 'command.failed') {
           settled = true;
-          const refusal = frame.detail ?? `The host refused the turn (${frame.code}).`;
-          throw frame.code === SHELL_BLOCKED
-            ? new HostShellBlockedError(refusal)
-            : new Error(refusal);
+          const refusal = new Error(frame.detail ?? `The host refused the turn (${frame.code}).`);
+          throw frame.code === SHELL_BLOCKED ? new HostShellBlockedError(refusal.message) : refusal;
         }
         if (frame.type === 'bot.turn.ended') {
           settled = true;

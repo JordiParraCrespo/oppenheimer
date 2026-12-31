@@ -59,7 +59,7 @@ function draw(status: BotTurnStatus, answer: BotMessageEntity[], onRetry?: () =>
   render(
     <ToolCallsShownContext value={false}>
       <BotTurn
-        botId="b1"
+        homeHostLink={<a href="/home-host" />}
         block={block}
         live={undefined}
         current
@@ -127,7 +127,14 @@ describe('BotTurn with tool calls hidden', () => {
     };
     render(
       <ToolCallsShownContext value={false}>
-        <BotTurn botId="b1" block={block} live="Hello" current subagents={{}} images={() => null} />
+        <BotTurn
+          homeHostLink={<a href="/home-host" />}
+          block={block}
+          live="Hello"
+          current
+          subagents={{}}
+          images={() => null}
+        />
       </ToolCallsShownContext>,
     );
     expect(screen.queryByText(/bots\.chat\.turn\./)).toBeNull();
@@ -158,7 +165,7 @@ function drawShown(status: BotTurnStatus, answer: BotMessageEntity[]) {
   render(
     <ToolCallsShownContext value>
       <BotTurn
-        botId="b1"
+        homeHostLink={<a href="/home-host" />}
         block={block}
         live={undefined}
         current
