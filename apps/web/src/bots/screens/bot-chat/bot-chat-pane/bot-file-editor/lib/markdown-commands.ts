@@ -218,6 +218,21 @@ function pastStyle(state: EditorState, name: string): number | null {
 }
 
 /**
+ * How many spaces were typed at the end of a stretch between `sign`s, right
+ * before its closing one: with them there markdown reads no style at all, so
+ * they go past the sign as the style ends.
+ */
+function trailingSpaces(state: EditorState, sign: string): number {
+  const { head } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  const typed = /(?:^|[^*])(\*+)[^*\s](?:[^*]*[^*\s])?([ \t]+)$/.exec(
+    line.text.slice(0, head - line.from),
+  );
+  const [closing] = /^\**/.exec(line.text.slice(head - line.from)) ?? [''];
+  return typed?.[1] === sign && closing === sign ? (typed[2]?.length ?? 0) : 0;
+}
+
+/**
  * Bold or italic on the picked words, or on the one the caret is in; off where
  * all of them have it. At the end of a styled stretch, or in one with nothing
  * in it yet, it ends the style: what is typed next is plain.
@@ -226,10 +241,21 @@ export function toggleInline(style: InlineStyle): StateCommand {
   return ({ state, dispatch }) => {
     const { main } = state.selection;
     const sign = INLINE_SIGN[style];
-    if (main.empty) {
+    if (main.empty && !inTypedBlock(state, main.head)) {
       const past = pastStyle(state, INLINE_NODE[style]);
       if (past !== null) {
         dispatch(state.update({ selection: EditorSelection.cursor(past), scrollIntoView: true }));
+        return true;
+      }
+      const spaces = trailingSpaces(state, sign);
+      if (spaces > 0) {
+        const from = main.head - spaces;
+        const changes = [
+          { from, to: main.head },
+          { from: main.head + sign.length, insert: state.sliceDoc(from, main.head) },
+        ];
+        const selection = EditorSelection.cursor(main.head + sign.length);
+        dispatch(state.update({ changes, selection, userEvent: 'input.format' }));
         return true;
       }
       const around = /(\**)\|(\**)/.exec(

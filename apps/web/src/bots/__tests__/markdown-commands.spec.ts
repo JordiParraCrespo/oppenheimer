@@ -377,6 +377,14 @@ describe('the text styles', () => {
     expect(run('one **two**| and more', toggleInline('bold'))).toBe('one **two**| and more');
   });
 
+  // What breaks this: bold that never ends, and its signs doubled in the file.
+  it('ends a style after a space too, which goes past its signs', () => {
+    expect(run('see **two |**', toggleInline('bold'))).toBe('see **two** |');
+    expect(run('*two words  |* on', toggleInline('italic'))).toBe('*two words*  | on');
+    expect(run('a **b** c |', toggleInline('bold'))).toBe('a **b** c **|**');
+    expect(run('```\n**|**\n```', toggleInline('bold'))).toBe('```\n**|**\n```');
+  });
+
   it('takes a style off from the start of its words, and one with no words yet', () => {
     expect(run('one |**two** and', toggleInline('bold'))).toBe('one |two and');
     expect(run('a **|**', toggleInline('bold'))).toBe('a |');
