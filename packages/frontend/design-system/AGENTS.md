@@ -316,8 +316,7 @@ sentence still holds:
   grid's column, the console's `TerminalColumn`, scrolling the whole pane, so
   Terminal / Chat changes no colour and moves neither edge of the text). The
   person's turns are blue bubbles on the right (`--chat-own`), the agent's are unboxed prose
-  opened by a `TurnHeader` on its hairline; what the agent did (tool calls,
-  reasoning) is in muted ink so it never reads as the answer. Work in
+  opened by a `TurnHeader` on its hairline. Work in
   flight breathes (`animate-shimmer` for words; it paints through the text,
   so an image's empty tile takes `animate-pulse`) and a streaming reply has its caret
   (`animate-caret`), both behind `motion-safe:`. Panels on the composer
@@ -327,16 +326,23 @@ sentence still holds:
   inside it. In a bot's chat
   the request stands over the composer instead, so it can be answered in
   words, and an approval's rows carry their own keys (`shortcut`).
+- **What an agent did is one `Trace` in every chat**, a bot's and a
+  session's (`chat-trace.tsx`): a line per call at 13px in subtle ink, under
+  the reply, with one icon, one text size and one baseline. A command
+  (`TraceCommand`) and the facts after the words are the only mono, at 12px;
+  only the word that says it failed, and why, are red. Calls made together fold
+  into a `TraceGroup`; a running call is the same line with `live`; what a call
+  returned (`TraceOutput`) starts under its words, with no box. Never draw a
+  tool call another way in one of the chats.
 - **A bot's chat is the Bots frame and AI Elements.** It has no bar: the
   bot's face stands centred over the messages (`ChatFloatingHead`,
   `ChatFace`), which fade as they pass under it, and pressing it opens the
   panel. Your turns are 16px bubbles, their time and copy on hover; the bot's answer has no
-  header: a `Trace` line per tool call at 13px in subtle ink, under the reply, each
-  opening to its `TraceOutput` (numbered mono lines on the card) or a
-  `TraceNote`, failures in red, then the reply, its fenced code a
+  header: its `Trace`, then the reply, its fenced code a
   `ChatCodeBlock` (a `ChatJsonBlock`, opening on Raw with a `JsonTree`
   behind Tree, when it holds JSON), then a `MessageTrail` (copy, retry, model and tokens).
-  While it runs a `TraceLive` line says what it is doing, with its clock.
+  Between calls a `TraceLive` line says it waits, thinks, writes or tries its
+  provider again, with its clock.
   Between turns a `ChatMarker` notes a model switch and a
   `TranscriptDivider` a new day. Next steps are `ChatSuggestion` pills;
   the way back to the latest turn is `FloatingChip variant="round"`; the
@@ -344,8 +350,7 @@ sentence still holds:
   eight (send appears once there is something to send; Stop is a bare square
   before the mic; it has no other layout), which
   shares `Composer`'s send rules and send button (`internal/composer-send`)
-  rather than branching inside it. The trace lives in `chat-trace.tsx`,
-  apart from the agent's tool-call groups in `chat-work.tsx`.
+  rather than branching inside it.
 
 ## Conventions
 

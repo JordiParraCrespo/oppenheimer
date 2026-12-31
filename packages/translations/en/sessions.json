@@ -580,9 +580,6 @@
       "truncated": "Only the start of a long edit is shown: the host sends the chat the first lines of what was written.",
       "empty": "The chat did not carry what this change wrote."
     },
-    "failedCall": "failed",
-    "failed_one": "{{count}} failed",
-    "failed_other": "{{count}} failed",
     "files_one": "{{count}} file attached",
     "files_other": "{{count}} files attached",
     "tasks_one": "{{done}} of {{count}} task done",
@@ -602,52 +599,30 @@
       "unknown": "Background task ended"
     },
     "verb": {
-      "command": "Ran",
       "read": "Read",
       "edit": "Edited",
       "write": "Wrote",
       "search": "Searched",
-      "web": "Fetched",
-      "todo": "Updated tasks",
       "agent": "Ran a subagent",
-      "plan": "Proposed a plan",
-      "question": "Asked",
-      "mcp": "Called",
-      "other": "Used"
+      "question": "Asked"
     },
     "summary": {
-      "read_one": "read {{count}} file",
-      "read_other": "read {{count}} files",
-      "search_one": "searched {{count}} pattern",
-      "search_other": "searched {{count}} patterns",
-      "web_one": "fetched {{count}} page",
-      "web_other": "fetched {{count}} pages",
-      "edit_one": "edited {{count}} file",
-      "edit_other": "edited {{count}} files",
-      "write_one": "wrote {{count}} file",
-      "write_other": "wrote {{count}} files",
-      "command_one": "ran {{count}} command",
-      "command_other": "ran {{count}} commands",
-      "agent_one": "ran {{count}} subagent",
-      "agent_other": "ran {{count}} subagents",
-      "mcp_one": "called {{count}} tool",
-      "mcp_other": "called {{count}} tools",
-      "question_one": "asked {{count}} question",
-      "question_other": "asked {{count}} questions",
-      "other_one": "used {{count}} tool",
-      "other_other": "used {{count}} tools"
+      "read_one": "Read {{count}} file",
+      "read_other": "Read {{count}} files",
+      "search_one": "Searched {{count}} pattern",
+      "search_other": "Searched {{count}} patterns",
+      "edit_one": "Edited {{count}} file",
+      "edit_other": "Edited {{count}} files",
+      "write_one": "Wrote {{count}} file",
+      "write_other": "Wrote {{count}} files"
     },
     "verbLive": {
-      "command": "Running",
       "read": "Reading",
       "edit": "Editing",
       "write": "Writing",
       "search": "Searching",
-      "web": "Fetching",
       "agent": "Running a subagent",
-      "question": "Asking",
-      "mcp": "Calling",
-      "other": "Using"
+      "question": "Asking"
     },
     "thought": "Thought",
     "thoughtFor": "Thought for {{seconds}}s",
@@ -695,28 +670,17 @@
       "caution": "Look closely: this can delete or overwrite work",
       "truncated": "The rest of this change is longer than the chat shows"
     },
-    "explored": {
-      "title": "Explored"
-    },
-    "exploring": "Exploring",
     "file": {
       "onHost": "It stays on the host: too large for the chat, or not an image or text."
     },
     "subagents": {
-      "count_one": "{{count}} subagent",
-      "count_other": "{{count}} subagents",
-      "running": "{{count}} running",
-      "failed_one": "{{count}} failed",
-      "failed_other": "{{count}} failed",
       "untitled": "Subagent",
       "calls_one": "{{count}} call",
       "calls_other": "{{count}} calls",
       "tokens": "{{tokens}} tokens",
       "state": {
-        "running": "Running",
-        "completed": "Completed",
-        "failed": "Failed",
-        "stopped": "Stopped"
+        "failed": "failed",
+        "stopped": "stopped"
       }
     },
     "find": {

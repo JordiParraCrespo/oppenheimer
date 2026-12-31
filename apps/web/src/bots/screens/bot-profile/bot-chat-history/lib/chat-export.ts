@@ -1,12 +1,17 @@
 import {
   type BotMessageEntity,
   type BotToolStep,
+  firstLine,
+  stepFailure,
   type ToolAction,
   toolAction,
+  wasAsked,
 } from '@oppenheimer/frontend-consumer';
+import { webSearchWords } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
 import { routineEventText } from '../../../../lib/routine-event';
+import { askedWords } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
 import { questionEventText } from './question-event';
 
@@ -26,19 +31,38 @@ export interface ChatExportWords {
   t: TFunction;
 }
 
+/** The words and what they acted on, its first line only: each call is one item of the file's list. */
+function onOneLine(words: string, target: string | undefined): string {
+  return [words, firstLine(target ?? null)].filter(Boolean).join(' ');
+}
+
+function searchedFor(query: string | undefined, t: TFunction): string {
+  const { key, values } = webSearchWords(query, 'done');
+  return t(key, values);
+}
+
+/** What a call that is only on a card asked to do. */
+function askedOf(step: BotToolStep, action: ToolAction, t: TFunction): string {
+  const { key, values } = askedWords(step, action);
+  const target = action.kind === 'page' ? action.address : undefined;
+  return onOneLine(t(key, values), action.kind === 'command' ? action.command : target);
+}
+
 /** A call in the words the chat's trace has for its kind. */
 function saidOf(action: ToolAction, t: TFunction): string {
   switch (action.kind) {
     case 'search':
-      return action.query
-        ? t('bots.chat.activity.searchedFor', { query: action.query })
-        : t('bots.chat.activity.searched');
+      return searchedFor(action.query, t);
+    case 'page':
+      return onOneLine(t('common.chat.tools.done.page'), action.address);
+    case 'command':
+      return onOneLine(t('common.chat.tools.done.command'), action.command);
     case 'plan':
-      return t('bots.chat.activity.planned');
+      return t('common.chat.tools.done.plan');
     case 'delegate':
-      return t('bots.chat.activity.delegated', { count: action.tasks });
+      return t('common.chat.tools.group.agents', { count: action.tasks });
     case 'tool':
-      return action.target ? `${action.label} ${action.target}` : action.label;
+      return onOneLine(action.label, action.target);
   }
 }
 
@@ -53,7 +77,7 @@ function markOf(
       time: formatTime(step.rateLimit.resetAt),
     });
   }
-  return step.isError ? t('bots.chat.activity.stepFailed') : null;
+  return stepFailure(step) ? t('common.chat.tools.failed') : null;
 }
 
 /**
@@ -67,7 +91,9 @@ function stepLine(step: BotToolStep, words: Omit<ChatExportWords, 'botName'>): s
     (run) => `\n  - ${run.task} (${t(`bots.chat.activity.subagent.${run.status}`)})`,
   );
   const mark = markOf(step, words);
-  return `- ${saidOf(toolAction(step), t)}${mark ? ` (${mark})` : ''}${children.join('')}`;
+  const action = toolAction(step);
+  const said = wasAsked(step) ? askedOf(step, action, t) : saidOf(action, t);
+  return `- ${said}${mark ? ` (${mark})` : ''}${children.join('')}`;
 }
 
 /** Who said it: you, the bot, another bot that messaged or answered it, or Oppenheimer. */

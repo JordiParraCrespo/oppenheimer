@@ -50,6 +50,11 @@ import {
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import {
+  ASKED,
+  type BotStepOutcome,
+  STEP_OUTCOME_DATA_KEY,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { fitToolOutput } from '../../domain/tools/bot-tool-text.policy';
@@ -231,6 +236,8 @@ export interface BotToolAnswer {
   visual?: Visual;
   /** The limit that stopped the call partway, when one did (`bot-rate-limit.policy.ts`). */
   rateLimit?: BotRateLimit;
+  /** Why the call did not do its work, or may not have, though it answered: a refusal, a silent host, an exit code. */
+  outcome?: BotStepOutcome | null;
   /**
    * The call ends the turn with nothing for the person, as `nothing_to_report`
    * does (`QuietTurn`): a follow-up's check that found nothing they hear.
@@ -257,6 +264,8 @@ export interface BotToolResult {
   visual?: Visual;
   /** The limit the call met, before or partway through its work. */
   rateLimit?: BotRateLimit;
+  /** Why it did not do its work (`BotToolAnswer.outcome`). */
+  outcome?: BotStepOutcome;
   /** The call leaves the turn quiet (`BotToolAnswer.quiet`). */
   quiet?: boolean;
   /** Images for the model alone (`BotToolAnswer.modelImages`). */
@@ -522,6 +531,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.mailDraft ? { mailDraft: answer.mailDraft } : {}),
         ...(answer.visual ? { visual: answer.visual } : {}),
         ...(answer.rateLimit ? { rateLimit: answer.rateLimit } : {}),
+        ...(answer.outcome ? { outcome: answer.outcome } : {}),
         ...(answer.quiet ? { quiet: true } : {}),
         ...(answer.modelImages?.length ? { modelImages: answer.modelImages } : {}),
         ...(answer.fix ? { fix: answer.fix } : {}),
@@ -758,7 +768,7 @@ async function subjectOf<Input extends z.ZodType>(
 const CARDED = new WeakSet<BotEngineToolResult>();
 
 function carded(content: string): BotEngineToolResult {
-  const result = { content };
+  const result = { content, data: { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(ASKED) } };
   CARDED.add(result);
   return result;
 }
@@ -873,6 +883,7 @@ function toEngineResult(
     mailDraft,
     visual,
     rateLimit,
+    outcome,
     quiet,
     modelImages,
     ...rest
@@ -884,6 +895,7 @@ function toEngineResult(
     ...(mailDraft ? { [MAIL_DRAFT_DATA_KEY]: JSON.stringify(mailDraft) } : {}),
     ...(visual ? { [VISUAL_DATA_KEY]: JSON.stringify(visual) } : {}),
     ...(rateLimit ? { [RATE_LIMIT_DATA_KEY]: rateLimitData(rateLimit) } : {}),
+    ...(outcome ? { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(outcome) } : {}),
     ...(quiet ? { [QUIET_DATA_KEY]: 'true' } : {}),
   };
   return {

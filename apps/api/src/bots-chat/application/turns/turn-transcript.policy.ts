@@ -19,6 +19,10 @@ import {
   type BotToolStep,
 } from '../../domain/messages/bot-message.entity';
 import { SHOWN_IMAGES_DATA_KEY, toShownImages } from '../../domain/messages/bot-shown-image.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { toVisual, VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { withoutSkillNudge } from '../../domain/skills/bot-skill-learning.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
@@ -238,6 +242,7 @@ export class TurnTranscript {
       mailDraft: null,
       visual: null,
       rateLimit: null,
+      outcome: null,
     };
     if (this.activity) {
       this.activity.steps.push(step);
@@ -271,6 +276,7 @@ export class TurnTranscript {
     // every reader draws `isError` as a failure and `rateLimit` as a wait.
     step.isError = isError && limit === null;
     step.rateLimit = limit;
+    step.outcome = isError ? null : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
     step.sessionId = isError ? null : (data?.sessionId ?? null);
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;

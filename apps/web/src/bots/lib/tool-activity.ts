@@ -1,10 +1,11 @@
 import {
   type BotToolStep,
-  looksAround,
+  humaniseBotToolName,
   sharedKind,
   type ToolAction,
   toolAction,
 } from '@oppenheimer/frontend-consumer';
+import { webSearchWords } from '@oppenheimer/frontend-web';
 import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 
 /**
@@ -12,43 +13,45 @@ import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
  * while one runs, what it is doing now ("Searching the web for …").
  */
 
-/**
- * The words over calls made together, by kind: a run of one kind says what
- * it did ("Searched the web 3 times"); a kind with no entry, or a mix, says
- * "Used 4 tools".
- */
-const GROUP_SUMMARY = {
-  search: 'bots.chat.activity.groupSearched',
-} as const satisfies Partial<Record<ToolAction['kind'], string>>;
+/** The translation key for a group of calls' folded line, its `count` the number of calls: commands say so, anything else is tools used. */
+export const groupSummary = (actions: readonly ToolAction[]) =>
+  sharedKind(actions) === 'command'
+    ? ('common.chat.tools.group.command' as const)
+    : ('common.chat.tools.group.tools' as const);
 
-/** The translation key for a group of calls' folded line; its `count` is the number of calls. */
-export function groupSummary(
-  actions: readonly ToolAction[],
-): (typeof GROUP_SUMMARY)[keyof typeof GROUP_SUMMARY] | 'bots.chat.activity.group' {
-  const kind = sharedKind(actions);
-  return kind !== undefined && kind in GROUP_SUMMARY
-    ? GROUP_SUMMARY[kind as keyof typeof GROUP_SUMMARY]
-    : 'bots.chat.activity.group';
+/**
+ * What a call that is only on a card says, so it never reads as done: "Asked
+ * to run", with the command after it, or "Asked to use Send mail".
+ */
+export function askedWords(step: Pick<BotToolStep, 'name'>, action: ToolAction) {
+  if (action.kind === 'command' || action.kind === 'page') {
+    return { key: `bots.chat.activity.asked.${action.kind}`, values: {} } as const;
+  }
+  const name = humaniseBotToolName(step.name);
+  return { key: 'bots.chat.activity.asked.tool', values: { name } } as const;
 }
 
 /**
  * What a running call is doing, as the turn's live line says it: the
  * translation key for its kind and what the words take ("Searching the web
- * for …", "Running 3 subagents", "Using Get session"). A new kind's words
- * are a case here.
+ * for …", "Running 3 subagents", "Using Get session"). What a command or a
+ * page call acts on is drawn after the words (`target` in `STEP_VIEWS`). A new kind's
+ * words are a case here.
  */
 export function liveWords(action: ToolAction) {
   switch (action.kind) {
     case 'search':
-      return action.query
-        ? ({ key: 'bots.chat.activity.searchingFor', values: { query: action.query } } as const)
-        : ({ key: 'bots.chat.activity.searching', values: {} } as const);
+      return webSearchWords(action.query, 'live');
+    case 'page':
+      return { key: 'common.chat.tools.live.page', values: {} } as const;
+    case 'command':
+      return { key: 'common.chat.tools.live.command', values: {} } as const;
     case 'plan':
-      return { key: 'bots.chat.activity.planning', values: {} } as const;
+      return { key: 'common.chat.tools.live.plan', values: {} } as const;
     case 'delegate':
-      return { key: 'bots.chat.activity.delegating', values: { count: action.tasks } } as const;
+      return { key: 'common.chat.tools.live.agents', values: { count: action.tasks } } as const;
     case 'tool':
-      return { key: 'bots.chat.activity.using', values: { name: action.label } } as const;
+      return { key: 'common.chat.tools.live.tool', values: { name: action.label } } as const;
   }
 }
 
@@ -106,7 +109,7 @@ export function liveLabel({
   ).length;
   if (subagents && done > 0) {
     return {
-      key: 'bots.chat.activity.delegatingDone',
+      key: 'common.chat.tools.live.agentsDone',
       values: { count: subagents.length, done },
     } as const;
   }
@@ -114,24 +117,4 @@ export function liveLabel({
   return writing
     ? ({ key: 'bots.chat.turn.writing', values: {} } as const)
     : ({ key: `bots.chat.turn.musing.${musing(seed)}`, values: {} } as const);
-}
-
-/**
- * Which animation the live line's orb plays: the searching globe while the
- * running call only looks around (`looksAround`, the same calls an
- * "Explored" run folds), the solving one otherwise, waiting and writing included.
- */
-export function liveOrb(step: BotToolStep | undefined): 'searching' | 'solving' {
-  return step && looksAround(step) ? 'searching' : 'solving';
-}
-
-/** A call's output for reading: JSON indented, anything else as it came. */
-export function readableOutput(output: string): string {
-  const text = output.trim();
-  if (!text.startsWith('{') && !text.startsWith('[')) return output;
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return output;
-  }
 }

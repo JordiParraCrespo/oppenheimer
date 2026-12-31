@@ -50892,6 +50892,15 @@
             ],
             "nullable": true,
             "description": "The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it."
+          },
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotToolStepOutcomeResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say."
           }
         },
         "required": [
@@ -50905,7 +50914,8 @@
           "allowedBy",
           "mailDraft",
           "visual",
-          "rateLimit"
+          "rateLimit",
+          "outcome"
         ]
       },
       "BotSubagentRunResponseDto": {
@@ -50981,6 +50991,28 @@
         "required": [
           "system",
           "resetAt"
+        ]
+      },
+      "BotToolStepOutcomeResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "failed"
+            ],
+            "description": "`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, or nothing said whether it went through (a silent host, a page that did not confirm)."
+          },
+          "reason": {
+            "description": "Why it failed, on one line (\"Exit code 1\"); null when it was asked for.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
         ]
       },
       "BotApprovalEventResponseDto": {

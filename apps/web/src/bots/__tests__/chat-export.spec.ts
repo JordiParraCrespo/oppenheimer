@@ -43,6 +43,18 @@ function message(
   );
 }
 
+/** A call that answered without an error, whatever became of it. */
+const HOST_CALL = {
+  output: 'ok',
+  isError: false,
+  sessionId: null,
+  subagents: null,
+  allowedBy: null,
+  mailDraft: null,
+  visual: null,
+  rateLimit: null,
+} as const;
+
 describe('chatExportHeader and chatExportChunk', () => {
   it('open on the bot’s name, then give each message its author and time', () => {
     const file =
@@ -83,6 +95,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'b',
@@ -96,6 +109,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'c',
@@ -109,6 +123,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'd',
@@ -122,6 +137,35 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: { system: 'Gmail', resetAt: at(5) },
+            outcome: null,
+          },
+          {
+            ...HOST_CALL,
+            callId: 'e',
+            name: 'run_command',
+            input: { argv: ['sh', '-c', 'pnpm build\npnpm test'] },
+            outcome: { kind: 'failed', reason: 'Exit code 1' },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'f',
+            name: 'run_command',
+            input: { argv: ['git', 'push'] },
+            outcome: { kind: 'asked', reason: null },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'h',
+            name: 'web_fetch',
+            input: { url: 'https://bun.sh' },
+            outcome: { kind: 'asked', reason: null },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'g',
+            name: 'web_fetch',
+            input: { url: 'https://www.bun.sh/docs' },
+            outcome: null,
           },
         ],
       }),
@@ -132,10 +176,15 @@ describe('chatExportHeader and chatExportChunk', () => {
         '',
         '**Release Bot** · 10:03',
         '',
-        '- bots.chat.activity.searchedFor(bun vs node)',
-        '- bots.chat.activity.planned',
-        '- Read document soul (bots.chat.activity.stepFailed)',
+        '- common.chat.tools.done.searchFor(bun vs node)',
+        '- common.chat.tools.done.plan',
+        '- Read document soul (common.chat.tools.failed)',
         '- Archive mail (bots.chat.activity.stepLimited(Gmail,10:05))',
+        // A list item holds one line, so a command's second one is left out.
+        "- common.chat.tools.done.command sh -c 'pnpm build (common.chat.tools.failed)",
+        '- bots.chat.activity.asked.command git push',
+        '- bots.chat.activity.asked.page bun.sh',
+        '- common.chat.tools.done.page bun.sh/docs',
         '',
       ].join('\n'),
     );
@@ -166,6 +215,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
         ],
       }),
@@ -173,7 +223,7 @@ describe('chatExportHeader and chatExportChunk', () => {
     );
     expect(chunk).toContain(
       [
-        '- bots.chat.activity.delegated(2)',
+        '- common.chat.tools.group.agents(2)',
         '  - Check #12 (bots.chat.activity.subagent.completed)',
         '  - Check #13 (bots.chat.activity.subagent.timed_out)',
       ].join('\n'),

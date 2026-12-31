@@ -108,7 +108,7 @@ describe('a settled week, replayed', () => {
     expect(outline(chat.container)).toEqual([
       'you: Draft the release notes for 2.4',
       'bot (completed)',
-      '  bots.chat.activity.explored common.chat.explored.read pull request',
+      '  common.chat.tools.explored common.chat.explored.read pull request',
       '  “Release 2.4 Dark mode in Settings A steadier sign-in”',
       '── bots.chat.event.approved{"summary":"Run the release checklist"} bots.chat.openSession ──',
       'bot (completed)',
@@ -117,7 +117,7 @@ describe('a settled week, replayed', () => {
       '── Oct 29, 2026 ──',
       'you: Check the three open PRs in parallel',
       'bot (completed)',
-      '  bots.chat.activity.delegated{"count":3} bots.chat.activity.groupFailed{"count":1}',
+      '  common.chat.tools.group.agents{"count":3} common.chat.tools.failedCount{"count":1}',
       '  “Two are green; #820 could not be read.”',
       '── Calendar: the release review moved to 16:00 ──',
       'you: Publish them to the blog',
@@ -131,11 +131,11 @@ describe('a settled week, replayed', () => {
   it('folds reads made together into one Explored line, the same thing named once, that opens to each in the order they ran', async () => {
     const chat = await replayBotChat(releaseWeek);
 
-    const group = screen.getByRole('button', { name: /^bots\.chat\.activity\.explored/ });
+    const group = screen.getByRole('button', { name: /^common\.chat\.tools\.explored/ });
     expect(group.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(group);
     expect(outline(chat.container).slice(2, 5)).toEqual([
-      '  bots.chat.activity.explored common.chat.explored.read pull request',
+      '  common.chat.tools.explored common.chat.explored.read pull request',
       '    Read pull request',
       '    Read pull request',
     ]);
@@ -157,7 +157,7 @@ describe('a settled week, replayed', () => {
   it('opens a delegate call to the subagents it ran, the one that failed said so', async () => {
     await replayBotChat(releaseWeek);
 
-    fireEvent.click(screen.getByRole('button', { name: /bots\.chat\.activity\.delegated/ }));
+    fireEvent.click(screen.getByRole('button', { name: /common\.chat\.tools\.group\.agents/ }));
     expect(screen.getByText('Check #812')).toBeTruthy();
     expect(screen.getByText('Check #820')).toBeTruthy();
     expect(screen.getByText(/bots\.chat\.activity\.subagent\.failed/)).toBeTruthy();
@@ -197,6 +197,7 @@ it('draws no line where a turn compacted, and keeps the calls around it', async 
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   });
   const message = (id: string, role: string, content: string, extra: object = {}) => ({
     id,
@@ -309,7 +310,7 @@ describe('a turn recorded while it ran, replayed', () => {
       'you: Summarise last night’s incident',
       'bot (working)',
       '  “The deploy at 02:10 failed its health check.”',
-      '  bots.chat.activity.delegated{"count":2}',
+      '  common.chat.tools.group.agents{"count":2}',
       '  “It ran out of memory,▍”',
       '  … bots.chat.turn.writing{} 12s',
     ]);
@@ -372,7 +373,7 @@ describe('a turn recorded while it ran, replayed', () => {
       'you: Summarise last night’s incident',
       'bot (completed)',
       '  “The deploy at 02:10 failed its health check.”',
-      '  bots.chat.activity.delegated{"count":2}',
+      '  common.chat.tools.group.agents{"count":2}',
       '  “It ran out of memory, and was rolled back at 02:20.”',
     ]);
     expect(screen.getByRole('button', { name: 'bots.chat.copyReply' })).toBeTruthy();

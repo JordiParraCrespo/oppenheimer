@@ -126,6 +126,7 @@ function delegated(status: BotTurnStatus): BotConversationEntity {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   };
   return new BotConversationEntity(
     [new BotMessageEntity('m0', 't1', 'activity', '', [step], at)],

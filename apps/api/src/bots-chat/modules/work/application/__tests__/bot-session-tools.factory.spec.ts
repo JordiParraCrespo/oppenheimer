@@ -28,6 +28,10 @@ import {
   NO_PERMISSIONS,
   permissionsOf,
 } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { botSessionWatchResolverFake } from '../../__tests__/work-collaborators.spec-support';
 import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
@@ -1386,14 +1390,27 @@ describe('BotSessionToolsFactory', () => {
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: HOME });
   });
 
-  // What breaks this: an offline host's stop was answered "sent when it comes
-  // back", but the API sends again only owed launches and closes, never a stop.
+  // The API does send an owed stop again; the words the bot reads stay the
+  // careful ones, and the person's chat marks no failure.
   it('does not promise a stop to an offline host, and tells the bot to check and stop again', async () => {
     const { commandBus, call, session } = setup('full');
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const result = await call('stop_session', { session_id: session.id });
     expect(result.content).toContain('the stop did not reach it and is not sent again');
     expect(result.content).not.toContain('when it comes back');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+  });
+
+  // What breaks this: a restart that never reached its host drawn as done.
+  it('marks a restart its offline host never heard as failed for the chat', async () => {
+    const { commandBus, call, session } = setup('full');
+    session.recordEvents([
+      { seq: 5, kind: SESSION_EVENT_KINDS.STARTED, payload: {}, occurredAt: new Date() },
+      { seq: 6, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+    ]);
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('Its host is offline');
   });
 
   // What breaks this: a session stopped idle could be brought back only by the

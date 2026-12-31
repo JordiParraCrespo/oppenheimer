@@ -31,15 +31,6 @@ export function pathParts(path: string): { name: string; folder: string } {
     : { name: trimmed.slice(slash + 1), folder: trimmed.slice(0, slash) };
 }
 
-/** The first line of a failure, shown under its call without opening it. */
-export function firstLine(text: string | null): string | null {
-  const line = text
-    ?.split('\n')
-    .map((part) => part.trim())
-    .find(Boolean);
-  return line ?? null;
-}
-
 /** A command without its spaces: a screen that wraps one breaks a long path too, where it had none. */
 const squash = (text: string) => text.replace(/\s+/g, '');
 

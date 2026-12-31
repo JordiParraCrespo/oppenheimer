@@ -16,9 +16,11 @@ import {
 import { BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
 import { isBotImageMimeType } from '../../../domain/messages/bot-attachment.entity';
 import {
+  IMAGES_SPENT,
   SHOWN_IMAGES_PER_TURN,
   shownImageName,
 } from '../../../domain/messages/bot-shown-image.policy';
+import { failedBecause } from '../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import {
   PAGE_FIND_MAX,
@@ -78,13 +80,19 @@ export class BotWebToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           if (!context.budget.take('web_fetch', WEB_FETCHES_PER_TURN)) {
-            return promptText('web/tools.web-fetch-refused-turn-has', {
-              webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
-            });
+            return {
+              content: promptText('web/tools.web-fetch-refused-turn-has', {
+                webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
+              }),
+              outcome: failedBecause(`Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`),
+            };
           }
           const result = await this.web.fetch(input.url, signal);
           if (result.kind !== 'page') {
-            return `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`;
+            return {
+              content: `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`,
+              outcome: failedBecause(result.reason),
+            };
           }
           const { page } = result;
           return [
@@ -115,6 +123,7 @@ export class BotWebToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const shown: BotAttachment[] = [];
           const lines: string[] = [];
+          const failures: string[] = [];
           for (const image of input.images) {
             if (!context.budget.take('show_image', SHOWN_IMAGES_PER_TURN)) {
               lines.push(
@@ -123,11 +132,14 @@ export class BotWebToolsFactory implements BotToolArea {
                   shownImagesPerTurn: String(SHOWN_IMAGES_PER_TURN),
                 }),
               );
+              failures.push(IMAGES_SPENT);
               continue;
             }
             const outcome = await this.show(image, context, signal);
-            if (typeof outcome === 'string') lines.push(`${image.url}: ${outcome}`);
-            else {
+            if (typeof outcome === 'string') {
+              lines.push(`${image.url}: ${outcome}`);
+              failures.push(outcome);
+            } else {
               shown.push(outcome);
               lines.push(`${image.url}: shown as "${outcome.name}".`);
             }
@@ -139,7 +151,11 @@ export class BotWebToolsFactory implements BotToolArea {
                   imagesCount: String(input.images.length),
                 })
               : 'Nothing was shown.';
-          return { content: [said, ...lines].join('\n'), images: shown };
+          return {
+            content: [said, ...lines].join('\n'),
+            images: shown,
+            outcome: shown.length > 0 ? null : failedBecause(failures[0] ?? said),
+          };
         },
       }),
     ];

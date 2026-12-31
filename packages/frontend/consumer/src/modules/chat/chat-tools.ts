@@ -1,3 +1,4 @@
+import { commandLine } from '@oppenheimer/shared';
 import type { ChatItemTodo, ChatToolItemType } from '@oppenheimer/shared/schemas/chat-item';
 
 /**
@@ -56,7 +57,7 @@ export interface ChatToolClass {
   /**
    * The tool in words, for a call the chat has no verb for: a bot's tool as
    * a phrase ("Read document"), a coding agent's as the CLI names it, an MCP
-   * server's as `server · tool`.
+   * server's as `server · tool`, which a chat words with `humaniseToolName`.
    */
   label: string;
   /** What it acted on: a path, a command, a pattern, a URL, a query. */
@@ -70,6 +71,9 @@ const KINDS: Record<string, ChatToolKind> = {
   Bash: 'command',
   BashOutput: 'command',
   KillShell: 'command',
+  // A bot's command on a host, by the area-first name of #1352 and by the one the API gives it.
+  hosts_run: 'command',
+  run_command: 'command',
   Read: 'read',
   NotebookRead: 'read',
   Edit: 'edit',
@@ -84,6 +88,8 @@ const KINDS: Record<string, ChatToolKind> = {
   // The provider-run web search as the OpenAI engine names it.
   web_search: 'web',
   web_search_preview: 'web',
+  // A bot's tool that opens a page.
+  web_fetch: 'web',
   TodoWrite: 'todo',
   todo_write: 'todo',
   // Claude Code's task list, one task a call (`session-chat-tasks.ts` folds them).
@@ -101,7 +107,7 @@ const KINDS: Record<string, ChatToolKind> = {
   AskUserQuestion: 'question',
 };
 
-const PAGE_TOOLS: ReadonlySet<string> = new Set(['WebFetch']);
+const PAGE_TOOLS: ReadonlySet<string> = new Set(['WebFetch', 'web_fetch']);
 
 /** A web call that opens a page by its URL rather than searching for words. */
 function opensPage(name: string): boolean {
@@ -138,7 +144,7 @@ const ICONS: Record<ChatToolKind, ChatToolIcon> = {
   other: 'tool',
 };
 
-/** The glyph a kind of call wears, on its row and on a group of only that kind. */
+/** The glyph a kind of call wears; a chat decides which of its groups wear one too. */
 export function toolIcon(kind: ChatToolKind): ChatToolIcon {
   return ICONS[kind];
 }
@@ -164,6 +170,9 @@ const DEFAULT_TARGET_FIELDS = [
   'command',
   'skill',
 ];
+
+/** Where a coding agent's tool the table does not know names what it acted on: "WEB-214" for a connected app's issue. */
+const UNKNOWN_TARGET_FIELDS = [...DEFAULT_TARGET_FIELDS, 'id', 'identifier', 'issue_id'];
 
 const TARGET_MAX = 80;
 
@@ -299,6 +308,32 @@ export function fieldOf(
   return null;
 }
 
+/** The program and arguments a call ran (`argv`), as the line a person would type; none when it holds no such list. */
+function argvLine(input: Readonly<Record<string, unknown>>): string | null {
+  const { argv } = input;
+  if (!Array.isArray(argv)) return null;
+  const words = argv.filter((word): word is string => typeof word === 'string');
+  return words.length > 0 ? commandLine(words) : null;
+}
+
+/** What a call to a tool the table knows was pointed at: its kind's fields, a command by its `argv` when it has one. */
+function knownTarget(kind: ChatToolKind, input: Readonly<Record<string, unknown>>): string | null {
+  const argv = kind === 'command' ? argvLine(input) : null;
+  return argv ?? fieldOf(input, TARGET_FIELDS[kind] ?? DEFAULT_TARGET_FIELDS);
+}
+
+/** Whether a call searches the web for words, rather than opening a page. */
+export const isWebSearch = (call: Pick<ChatToolClass, 'kind' | 'opensPage'>): boolean =>
+  call.kind === 'web' && !call.opensPage;
+
+/**
+ * A page's address as a line reads it: without the protocol and `www.`,
+ * which say nothing of where it is.
+ */
+export function pageAddress(url: string): string {
+  return url.replace(/^(https?:\/\/)?(www\.)?/i, '').replace(/\/$/, '');
+}
+
 /** The first text a call was given, whichever field it is in. */
 function firstText(input: Readonly<Record<string, unknown>>): string | null {
   return Object.values(input).map(textOf).find(Boolean) ?? null;
@@ -325,7 +360,7 @@ const ORIGINS: Record<ChatToolOrigin, OriginPolicy> = {
   agent: {
     key: (name) => name,
     unknownKind: (name) => (name.startsWith('mcp__') ? 'mcp' : 'other'),
-    unknownTarget: (input) => fieldOf(input, DEFAULT_TARGET_FIELDS),
+    unknownTarget: (input) => fieldOf(input, UNKNOWN_TARGET_FIELDS),
     label: (name) => name.replace(/^mcp__/, '').replaceAll('__', ' · '),
   },
   bot: {
@@ -356,10 +391,7 @@ export function classifyTool(
     type: TYPES[kind],
     icon: ICONS[kind],
     label: policy.label(name),
-    target:
-      known === undefined
-        ? policy.unknownTarget(input)
-        : fieldOf(input, TARGET_FIELDS[known] ?? DEFAULT_TARGET_FIELDS),
+    target: known === undefined ? policy.unknownTarget(input) : knownTarget(known, input),
     opensPage: opensPage(key),
   };
 }

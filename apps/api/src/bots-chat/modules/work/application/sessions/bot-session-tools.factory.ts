@@ -25,6 +25,7 @@ import { SESSION_UNBLOCK_RULE } from '../../../../domain/turns/bot-wake-prompt.p
 import {
   type SessionActionVerb,
   sessionActionAnswer,
+  sessionActionFailure,
 } from '../../domain/sessions/bot-session-action.policy';
 import {
   answerNeedsPerson,
@@ -604,12 +605,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           StopSessionCommand | RestartSessionCommand | CloseSessionCommand,
           SessionCommandResult
         >(spec.command(input, context));
-        return sessionActionAnswer({
+        const action = {
           verb: spec.verb,
           sessionId: input.session_id,
           hints: result.hints,
           doneHere: spec.doneHere?.(session) ?? false,
-        });
+          startOwed: session.state === 'starting',
+        };
+        return { content: sessionActionAnswer(action), outcome: sessionActionFailure(action) };
       },
     });
   }

@@ -2,8 +2,13 @@ import type {
   HostSettingsChange,
   HostSettingsOutcome,
 } from '../../../../../hosts/application/settings/host-settings.port';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `set_host_settings` call as its words are drawn from. */
 export interface HostSettingsCall {
@@ -37,6 +42,18 @@ export function hostSettingsSummary(call: HostSettingsCall, host: string): strin
   if (call.exec_allow?.length) parts.push(`allow ${cut(call.exec_allow.join(', '), 200)}`);
   return `On ${host}: ${parts.join(', ')}`;
 }
+
+/**
+ * Why a change was not made, or not whole, for the person's chat; null when it
+ * was. The host's own words say what it had saved by then, or that nothing changed.
+ */
+export const hostSettingsFailure = (
+  outcome: HostSettingsOutcome,
+  host: string,
+): BotStepOutcome | null =>
+  outcome.kind === 'failed' && outcome.detail
+    ? failedBecause(`${host} failed: ${outcome.detail}`)
+    : hostFailure(outcome, host);
 
 /** What a `set_host_settings` call came to, in words the model reads. */
 export function describeHostSettings(outcome: HostSettingsOutcome, host: string): string {

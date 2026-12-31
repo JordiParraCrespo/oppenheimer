@@ -646,6 +646,7 @@ export type {
   BotTaskEventResponseDto,
   BotToolGrantDto,
   BotToolPermissionDto,
+  BotToolStepOutcomeResponseDto,
   BotToolStepRateLimitResponseDto,
   BotToolStepResponseDto,
   BotTurnPlanLimitsDto,

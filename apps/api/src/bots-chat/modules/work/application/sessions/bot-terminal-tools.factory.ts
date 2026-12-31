@@ -21,13 +21,15 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
+import { failedBecause } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
+import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
 import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
-import { describeTerminal, terminalTypeSummary } from './bot-terminal.policy';
+import { describeTerminal, terminalRefusal, terminalTypeSummary } from './bot-terminal.policy';
 import {
   DEFAULT_TERMINAL_WAIT_SECONDS,
   type TerminalToolInput,
@@ -217,16 +219,22 @@ export class BotTerminalToolsFactory implements BotToolArea {
     });
   }
 
-  /** A drive's answer, with the host's switch that would let it through when that is what refused it. */
+  /** A drive's answer, with why its host did not do it, and the switch that would let it through when that is what refused it. */
   private async answer(
     context: BotToolCallContext & { approvalId?: string },
     input: TerminalToolInput & { session_id: string },
   ): Promise<BotToolAnswer> {
     const outcome = await this.drive(context, input);
     const content = describeTerminal(outcome, input.session_id);
-    if (outcome.kind !== 'failed') return { content };
+    if (outcome.kind === 'screen') return { content };
     const host = await this.hosts.ofSession(context, input.session_id);
-    return host ? hostAnswer(content, outcome, host) : { content };
+    const refusal = terminalRefusal(outcome);
+    if (host) return hostAnswer(content, outcome, host, { refusal });
+    // A session with no host is refused here, by nobody's host.
+    return {
+      content,
+      outcome: refusal ? failedBecause(refusal) : hostFailure(outcome, 'The session’s host'),
+    };
   }
 
   private drive(

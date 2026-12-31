@@ -28,6 +28,7 @@ const step = (
   mailDraft: null,
   visual: null,
   rateLimit: null,
+  outcome: null,
 });
 
 describe('stepExplore', () => {
@@ -41,14 +42,22 @@ describe('stepExplore', () => {
     expect(stepExplore({ name, input: {} })).toMatchObject({ verb, label });
   });
 
+  it('names a fetch by what it was given when that names no site, and a local one by its host', () => {
+    expect(stepExplore({ name: 'web_fetch', input: { url: 'bun docs' } })?.label).toBe('bun docs');
+    const local = { name: 'web_fetch', input: { url: 'localhost:3000/x' } };
+    expect(stepExplore(local)?.label).toBe('localhost:3000/x');
+    const port = { name: 'web_fetch', input: { url: 'http://localhost:3000/x' } };
+    expect(stepExplore(port)?.label).toBe('localhost:3000');
+  });
+
   it('names a search by what it searched for and a fetch by its site', () => {
     expect(stepExplore({ name: 'web_search', input: { query: 'bun vs node' } })).toMatchObject({
       verb: 'search',
       label: '“bun vs node”',
     });
-    expect(stepExplore({ name: 'web_fetch', input: { url: 'https://bun.sh/docs' } })).toMatchObject(
-      { verb: 'read', label: 'bun.sh' },
-    );
+    expect(
+      stepExplore({ name: 'web_fetch', input: { url: 'https://www.bun.sh/docs' } }),
+    ).toMatchObject({ verb: 'read', label: 'bun.sh' });
   });
 
   it.each([
@@ -97,6 +106,31 @@ describe('traceRuns', () => {
     expect(run?.kind === 'explored' && run.parts).toEqual([
       { verb: 'read', targets: ['session', 'mail thread'] },
       { verb: 'search', targets: ['mail “invoice”', '“invoice”'] },
+    ]);
+  });
+
+  // What breaks this: a command waiting on a card counted in "Ran 3 commands".
+  it('puts a call that is only on a card in a run of its own', () => {
+    const asked = (id: string, name: string): BotToolStep => ({
+      ...step(id, name),
+      outcome: { kind: 'asked', reason: null },
+    });
+    const runs = traceRuns(
+      [
+        step('a', 'run_command'),
+        asked('b', 'run_command'),
+        step('c', 'run_command'),
+        step('d', 'get_session'),
+        asked('e', 'get_session'),
+      ],
+      false,
+    );
+    expect(runs.map((run) => [run.kind, run.steps.map(({ callId }) => callId)])).toEqual([
+      ['tools', ['a']],
+      ['tools', ['b']],
+      ['tools', ['c']],
+      ['explored', ['d']],
+      ['tools', ['e']],
     ]);
   });
 

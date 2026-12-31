@@ -3,6 +3,7 @@ import {
   clippedForCard,
   cut,
   fenceUntrusted,
+  firstLine,
   fitToolOutput,
 } from '../domain/tools/bot-tool-text.policy';
 
@@ -82,5 +83,12 @@ describe('a task on a card', () => {
   it('cuts the task to 200 characters, the mark among them', () => {
     expect(clippedForCard(`${'x'.repeat(200)}  `)).toBe('x'.repeat(200));
     expect(clippedForCard('x'.repeat(201))).toBe(`${'x'.repeat(199)}…`);
+  });
+});
+
+describe('firstLine', () => {
+  it('takes the first line that says something, trimmed', () => {
+    expect(firstLine('\n  Fix login \n\nLong story')).toBe('Fix login');
+    expect(firstLine(' \n ')).toBe('');
   });
 });

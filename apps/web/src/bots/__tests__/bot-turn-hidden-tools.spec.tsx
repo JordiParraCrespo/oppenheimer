@@ -48,6 +48,7 @@ const ranTools = new BotMessageEntity(
       mailDraft: null,
       visual: null,
       rateLimit: null,
+      outcome: null,
     },
   ],
   at,

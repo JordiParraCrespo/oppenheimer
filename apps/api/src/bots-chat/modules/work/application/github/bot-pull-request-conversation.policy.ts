@@ -4,7 +4,7 @@ import {
   describeToolFailure,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, firstLine, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
 import { COMMENT_MAX, latestOf, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
 /**
@@ -111,8 +111,4 @@ export function describeActivity(
     default:
       return `${at} commented: ${cut(item.body ?? '', COMMENT_MAX)}`;
   }
-}
-
-export function firstLine(text: string): string {
-  return text.split('\n', 1)[0] ?? '';
 }

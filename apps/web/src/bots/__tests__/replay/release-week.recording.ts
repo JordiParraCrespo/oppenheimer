@@ -39,6 +39,7 @@ const step = (callId: string, name: string, input: object, output: string | null
   mailDraft: null,
   visual: null,
   rateLimit: null,
+  outcome: null,
   ...extra,
 });
 

@@ -122,3 +122,6 @@ export function neutraliseTags(text: string, tags: readonly string[]): string {
   const names = tags.map((tag) => tag.replace(/[^A-Za-z0-9_]/g, '')).join('|');
   return text.replace(new RegExp(`<(\\s*/?\\s*(?:${names})\\b)`, 'gi'), '&lt;$1');
 }
+
+/** A text's first line that says something, trimmed. */
+export const firstLine = (text: string): string => text.trim().split('\n', 1)[0]?.trim() ?? '';
