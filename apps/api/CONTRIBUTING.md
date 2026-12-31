@@ -580,11 +580,14 @@ flowchart LR
   N["a bare Nest exception"] --> F
   F -->|"catalog entry"| P["problem+json with code, title, detail"]
   F -->|"bare exception"| Q["about:blank, no code"]
-  F -->|"5xx"| L["logged with its stack, reported"]
+  F -->|"5xx"| L["logged with its stack, reported<br/>unless reported: false"]
 ```
 
 - `message` becomes the `title` and never changes per request. What varies
   goes in `detail`; what a client branches on goes in `extensions`.
+- A `5xx` that a person's own host causes by being offline or slow carries
+  `reported: false`: it stays in the log and out of Sentry, where nobody could act
+  on it. When a code has other causes too, the throw says it instead.
 - A lookup that must find something uses
   `requireFound(found, ProjectNotFoundError, { detail })`.
 - A bare `NotFoundException` or `ForbiddenException` reaches the client with

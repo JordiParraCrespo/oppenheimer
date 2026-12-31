@@ -35,7 +35,9 @@ src/
   package's root also loads TypeORM; `src/__tests__/loads-no-persistence.spec.ts`
   fails on it.
 - **Report what someone acts on.** A 4xx, a retried job attempt, a provider's
-  rate limit or a refused key are not reports; the person or the next retry
+  rate limit, a refused key or a person's host that is offline or slow
+  (`reported: false` on its catalog entry, or on the throw when the code has
+  other causes) are not reports; the person or the next retry
   handles them. Group by cause (`fingerprint`) when one cause throws from many
   places.
 - **Never a secret or a conversation.** No message leaves (an exception's, the

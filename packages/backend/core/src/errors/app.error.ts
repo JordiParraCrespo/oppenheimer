@@ -25,6 +25,8 @@ export interface AppErrorOptions {
    * `upstreamRateLimited`; the filter reads this field and nothing else.
    */
   retryAfterSeconds?: number;
+  /** `false` when this occurrence of a reported code is not to be reported (`ErrorDefinition.reported`). */
+  reported?: false;
 }
 
 /**
@@ -47,6 +49,8 @@ export class AppError extends HttpException {
   public readonly extensions: Record<string, unknown>;
   /** Seconds until the request may succeed, sent as `Retry-After` when set. */
   public readonly retryAfterSeconds?: number;
+  /** Whether a `5xx` of this error is reported; it is logged either way. */
+  public readonly reported: boolean;
 
   constructor(error: ErrorDefinition, options: AppErrorOptions = {}) {
     super(
@@ -65,5 +69,6 @@ export class AppError extends HttpException {
     this.type = error.type;
     this.extensions = options.extensions ?? {};
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.reported = options.reported ?? error.reported ?? true;
   }
 }
