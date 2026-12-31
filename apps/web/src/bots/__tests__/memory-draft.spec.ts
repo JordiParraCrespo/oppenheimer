@@ -147,6 +147,34 @@ describe('the memory as a document', () => {
     expect(memorySave(both, now).added[0]?.after).toBe('b');
   });
 
+  // What breaks this: a line moved out and back during a save that jumps to where
+  // it was sent, with nothing left to save; or one that is unsaved for ever.
+  it('keeps a line that is elsewhere in the part it was sent in, for the next save to store', () => {
+    const draft = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, 'a');
+    const sent = memorySave(draft, facts);
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const now = [facts[0], ...saved, ...facts.slice(1)] as BotMemoryFactEntity[];
+    const away = movedLine(over(draft), 'n', 'log', null);
+    const left = draftAfterSave(movedLine(over(away), 'n', 'profile', 'b'), facts, saved, sent);
+    expect(texts(left, now)[0]).toEqual(['One', 'Two', 'New']);
+    expect(readMemoryDraft(keptMemoryDraft(left))).toEqual(left);
+    const second = memorySave(left, now);
+    expect(second.changed).toEqual([
+      { id: 'n', content: 'New', tier: 'profile', seenAt: LATER, after: 'b' },
+    ]);
+    const stored = [facts[0], facts[1], ...saved, facts[2]] as BotMemoryFactEntity[];
+    expect(isUnsaved(draftAfterSave(left, now, saved, second), stored)).toBe(false);
+  });
+
+  it('has nothing left to save once a line under an empty one is stored', () => {
+    const blank = addedLine(over(NO_DRAFT), 'e', { content: '', tier: 'profile' }, 'a');
+    const draft = addedLine(over(blank), 'n', { content: 'New', tier: 'profile' }, 'e');
+    const saved = [fact('n', 'New', 'profile', LATER)];
+    const left = draftAfterSave(draft, facts, saved, memorySave(draft, facts));
+    const now = [facts[0], ...saved, ...facts.slice(1)] as BotMemoryFactEntity[];
+    expect(isUnsaved(left, now)).toBe(false);
+  });
+
   it('moves a line to the other part, and there only once', () => {
     const moved = movedLine(over(NO_DRAFT), 'a', 'log', null);
     expect(texts(moved)).toEqual([['Two'], ['One', 'Three']]);
@@ -303,7 +331,8 @@ describe('the memory as a document', () => {
     const sent = addedLine(over(NO_DRAFT), 'n', { content: 'New', tier: 'profile' }, null);
     const typed = typedLine(over(sent), 'n', 'New and more');
     const saved = [fact('n', 'New', 'profile', LATER), ...facts];
-    expect(savesNothing(memorySave(rebasedDraft(sent, facts, saved, ['n']), saved))).toBe(true);
+    const answered = draftAfterSave(sent, facts, saved, memorySave(sent, facts));
+    expect(savesNothing(memorySave(answered, saved))).toBe(true);
     const spaced = typedLine(over(sent), 'n', 'New ');
     expect(rebasedDraft(spaced, facts, saved, ['n']).changed).toEqual({});
     expect(rebasedDraft(spaced, facts, saved, ['n'], 'n').changed.n?.content).toBe('New ');

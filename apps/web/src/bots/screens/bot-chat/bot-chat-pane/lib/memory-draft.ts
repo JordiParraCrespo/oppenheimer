@@ -58,8 +58,10 @@ export const NO_DRAFT: MemoryDraft = { changed: {}, added: {}, removed: {}, plac
 export const memoryDrafts = storedTexts('oppenheimer.bot-memory-draft.');
 
 export function keptMemoryDraft(draft: MemoryDraft): string {
-  const { changed, added, removed } = draft;
-  const empty = [changed, added, removed].every((lines) => Object.keys(lines).length === 0);
+  const { changed, added, removed, placed } = draft;
+  const empty =
+    placed.length === 0 &&
+    [changed, added, removed].every((lines) => Object.keys(lines).length === 0);
   return empty ? '' : JSON.stringify(draft);
 }
 
@@ -163,10 +165,11 @@ export function memoryRows(facts: readonly BotMemoryFactEntity[], draft: MemoryD
 }
 
 /**
- * What a save sends: the lines that differ from the facts, in the order they
- * are read in. One left empty forgets its fact. One whose fact is gone is sent
- * as it was, for the API to refuse and the person to answer. One the person
- * added or moved names the line it stands under, of those that stay.
+ * What a save sends: the lines that differ from the facts, or that were only
+ * put elsewhere, in the order they are read in. One left empty forgets its
+ * fact. One whose fact is gone is sent as it was, for the API to refuse and the
+ * person to answer. One the person added or moved names the line it stands
+ * under, of those that stay.
  */
 export function memorySave(
   draft: MemoryDraft,
@@ -179,7 +182,7 @@ export function memorySave(
     for (const { id, tier, fact, touched, ...row } of rows) {
       const content = row.content.trim();
       const seenAt = readAt(draft, id, fact);
-      if (!touched) {
+      if (!touched && !placed.has(id)) {
         after = id;
         continue;
       }
@@ -269,14 +272,24 @@ function placesAfterSave(
   before: readonly BotMemoryFactEntity[],
   sent: SaveBotMemoryDto,
 ): MemoryDraft['placed'] {
-  const sentTier = new Map([...sent.changed, ...sent.added].map(({ id, tier }) => [id, tier]));
+  const written = new Map([...sent.changed, ...sent.added].map((line) => [line.id, line]));
   const placed = new Set(draft.placed.map(({ id }) => id));
-  return Object.values(memoryRows(before, draft)).flatMap((rows) =>
-    rows.flatMap(({ id, tier }, index) => {
-      const isUnstored = sentTier.has(id) ? sentTier.get(id) !== tier : placed.has(id);
-      return isUnstored ? [{ id, after: rows[index - 1]?.id ?? null }] : [];
-    }),
-  );
+  const places: MemoryDraft['placed'] = [];
+  for (const rows of Object.values(memoryRows(before, draft))) {
+    let above: string | null = null;
+    let sentUnder: string | null = null;
+    for (const { id, tier, content } of rows) {
+      const line = written.get(id);
+      const isStored = line
+        ? line.tier === tier && (!placed.has(id) || line.after === sentUnder)
+        : !placed.has(id);
+      if (!isStored) places.push({ id, after: above });
+      above = id;
+      // An empty line is not sent, so no other was sent as under it.
+      if (content.trim()) sentUnder = id;
+    }
+  }
+  return places;
 }
 
 const readsAs = (line: MemoryLine | null, sent: MemoryLine) =>
@@ -332,7 +345,9 @@ export function readsAnew(
 
 /** Those lines given up for what the bot remembers now. */
 export function withoutLines(draft: MemoryDraft, ids: readonly string[]): MemoryDraft {
-  return ids.reduce(droppedLine, draft);
+  const given = new Set(ids);
+  const placed = draft.placed.filter(({ id }) => !given.has(id));
+  return { ...ids.reduce(droppedLine, draft), placed };
 }
 
 /** The document being edited: what is stored, and what the person made of it. */
