@@ -1,5 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_MESSAGE_ROLES } from '@oppenheimer/shared';
+import { BOT_MESSAGE_ROLES, BOT_REACTION_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -68,11 +68,11 @@ export class BotMessageOrmEntity {
   pendingMedia!: Record<string, unknown> | null;
 
   /** Your reaction, one emoji (`1795443646000-AddBotMessageReaction`); null for none. */
-  @Column({ type: 'varchar', length: 32, nullable: true })
+  @Column({ type: 'varchar', length: BOT_REACTION_MAX, nullable: true })
   reaction!: string | null;
 
   /** The bot's reaction to a message of yours (`1795446286144-AddBotMessageBotReaction`); null for none. */
-  @Column({ type: 'varchar', length: 32, nullable: true })
+  @Column({ type: 'varchar', length: BOT_REACTION_MAX, nullable: true })
   botReaction!: string | null;
 
   /**

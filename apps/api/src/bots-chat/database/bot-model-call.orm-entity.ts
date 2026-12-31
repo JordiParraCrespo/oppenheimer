@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_MODEL_CALL_PURPOSES, BOT_PROVIDERS, MODEL_ID_MAX } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -9,14 +10,8 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
  */
 @Entity('bot_model_call')
 @Index('IDX_bot_model_call_bot', ['organizationId', 'botId', 'createdAt'])
-@Check(
-  'CHK_bot_model_call_purpose',
-  `purpose IN ('goal_review', 'summary', 'rule_review', 'dream', 'suggestion', 'auto_review', 'skill_review', 'skill_curation')`,
-)
-@Check(
-  'CHK_bot_model_call_provider',
-  `provider IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
-)
+@Check('CHK_bot_model_call_purpose', `purpose IN (${sqlList(BOT_MODEL_CALL_PURPOSES)})`)
+@Check('CHK_bot_model_call_provider', `provider IN (${sqlList(BOT_PROVIDERS)})`)
 @Check(
   'CHK_bot_model_call_tokens',
   `"inputTokens" >= 0 AND "outputTokens" >= 0 AND "cacheReadTokens" >= 0 AND "cacheWriteTokens" >= 0`,
@@ -37,7 +32,7 @@ export class BotModelCallOrmEntity {
   @Column({ type: 'varchar', length: 16 })
   provider!: string;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: MODEL_ID_MAX })
   model!: string;
 
   @Column({ type: 'integer', default: 0 })

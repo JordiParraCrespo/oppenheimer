@@ -1,4 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_GOAL_OBJECTIVE_MAX,
+  BOT_GOAL_PAUSE_REASONS,
+  BOT_GOAL_TOKEN_BUDGET_MIN,
+  TIME_ZONE_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -25,12 +31,12 @@ import {
 )
 @Check(
   'CHK_bot_goal_tokens',
-  `"tokensUsed" >= 0 AND ("tokenBudget" IS NULL OR "tokenBudget" >= 50000)`,
+  `"tokensUsed" >= 0 AND ("tokenBudget" IS NULL OR "tokenBudget" >= ${BOT_GOAL_TOKEN_BUDGET_MIN})`,
 )
 @Check('CHK_bot_goal_idle_turns', `"idleTurns" >= 0`)
 @Check(
   'CHK_bot_goal_pause_reason',
-  `"pauseReason" IS NULL OR "pauseReason" IN ('blocked', 'usage_limit', 'no_progress', 'budget', 'stopped', 'failed')`,
+  `"pauseReason" IS NULL OR "pauseReason" IN (${sqlList(BOT_GOAL_PAUSE_REASONS)})`,
 )
 @Check('CHK_bot_goal_paused', `num_nonnulls("pausedAt", "pauseReason") IN (0, 2)`)
 @Check('CHK_bot_goal_waiting', `num_nonnulls("waitingFor", "waitingUntil") IN (0, 2)`)
@@ -52,7 +58,7 @@ export class BotGoalOrmEntity {
   @Column({ type: 'uuid' })
   originTurnId!: string;
 
-  @Column({ type: 'varchar', length: 2000 })
+  @Column({ type: 'varchar', length: BOT_GOAL_OBJECTIVE_MAX })
   objective!: string;
 
   /**
@@ -93,7 +99,7 @@ export class BotGoalOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   credentialScopes!: string[] | null;
 
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: TIME_ZONE_MAX, nullable: true })
   timeZone!: string | null;
 
   /** The system whose rate limit holds the goal's next decision; null when none does. */

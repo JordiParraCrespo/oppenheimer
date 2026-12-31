@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { PERSON_ABOUT_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -15,7 +16,7 @@ import {
  */
 @Entity('person_memory')
 @Index('IDX_person_memory_user', ['userId'])
-@Check('CHK_person_memory_about', `char_length("about") <= 4000`)
+@Check('CHK_person_memory_about', `char_length("about") <= ${PERSON_ABOUT_MAX}`)
 export class PersonMemoryOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   organizationId!: string;

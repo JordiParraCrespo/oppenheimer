@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { UTILITY_MODEL_CHOICES, UTILITY_MODEL_ID_MAX } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -7,10 +8,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
  * choices nullable, null being automatic.
  */
 @Entity('utility_model_settings')
-@Check(
-  'CHK_utility_model_settings_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek', 'off')`,
-)
+@Check('CHK_utility_model_settings_provider', `"provider" IN (${sqlList(UTILITY_MODEL_CHOICES)})`)
 export class UtilityModelSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   organizationId!: string;
@@ -18,7 +16,7 @@ export class UtilityModelSettingsOrmEntity {
   @Column({ type: 'varchar', length: 16, nullable: true })
   provider!: string | null;
 
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: UTILITY_MODEL_ID_MAX, nullable: true })
   model!: string | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
