@@ -6,6 +6,7 @@ import {
 
 export class Email extends ValueObject<string> {
   // Pragmatic RFC 5322-ish check — good enough to reject obvious garbage.
+  // allow(repeated-pattern): an account's address; what a bot's form takes for one may stay looser than this
   private static readonly EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   get value(): string {

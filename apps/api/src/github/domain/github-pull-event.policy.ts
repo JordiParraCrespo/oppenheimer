@@ -87,9 +87,12 @@ function checkName(value: unknown): string | null {
   return plain ? plain.slice(0, 60) : null;
 }
 
+/** `owner/name`, with the characters and the lengths GitHub allows. */
+export const GITHUB_REPOSITORY_NAME_PATTERN = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
 /** `owner/name` as GitHub allows one, or nothing. */
 export function githubRepositoryName(value: string | null): string | null {
-  return value && /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(value) ? value : null;
+  return value && GITHUB_REPOSITORY_NAME_PATTERN.test(value) ? value : null;
 }
 
 /**

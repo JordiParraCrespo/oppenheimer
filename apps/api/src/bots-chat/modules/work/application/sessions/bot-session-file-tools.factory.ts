@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { BotAttachment } from '@oppenheimer/shared';
+import { type BotAttachment, SHARED_FILE_ID_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import {
   FindSessionSharedPreviewQuery,
@@ -19,6 +19,7 @@ import { BOT_SHOWN_IMAGES } from '../../../../bots-chat.di-tokens';
 import { isShowableSharedFile } from '../../../../domain/messages/bot-shared-file.policy';
 import {
   IMAGES_SPENT,
+  SHOWN_IMAGE_NAME_MAX,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
@@ -58,7 +59,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
           file_id: z
             .string()
             .min(1)
-            .max(64)
+            .max(SHARED_FILE_ID_MAX)
             .describe(promptText('sessions/tools-file.show-session-file-file-id')),
         }),
         run: async (input, context) => {
@@ -108,7 +109,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
       bytes,
       mimeType: 'image/jpeg',
       extension: 'jpg',
-      name: cut(name, 200),
+      name: cut(name, SHOWN_IMAGE_NAME_MAX),
     });
   }
 }

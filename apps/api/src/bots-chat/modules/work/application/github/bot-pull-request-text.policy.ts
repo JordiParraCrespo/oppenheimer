@@ -8,6 +8,11 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
 import { BODY_MAX, TITLE_MAX, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
+/** How much of what broke a check, as an investigation found it, an answer shows. */
+const CI_ROOT_CAUSE_MAX = 200;
+/** How much of what a failing check says of itself an answer shows. */
+const CHECK_SUMMARY_MAX = 300;
+
 /**
  * A pull request as the model reads it: its line in a queue, and one read
  * whole with its checks, what was already found of them, and its files. The
@@ -152,7 +157,7 @@ function describeCiFindings(findings: PullRequestDetailView['ciFindings']): stri
   if (findings.length === 0) return [];
   const rows = findings.map(
     (finding) =>
-      `- ${finding.check}: ${finding.relation}, ${finding.flake}, ${finding.action} (${finding.confidence}). ${cut(finding.rootCause, 200)}`,
+      `- ${finding.check}: ${finding.relation}, ${finding.flake}, ${finding.action} (${finding.confidence}). ${cut(finding.rootCause, CI_ROOT_CAUSE_MAX)}`,
   );
   return [
     promptText('github/tools.describe-ci-findings', { untrustedNote: UNTRUSTED_NOTE }),
@@ -171,7 +176,9 @@ function describeFailingChecks(failing: PullRequestDetailView['checkCounts']['fa
     [
       `- ${check.name}${check.title ? `: ${check.title}` : ''}`,
       check.url ? `  log: ${check.url}` : null,
-      check.summary ? `  summary: ${cut(check.summary.replace(/\s+/g, ' '), 300)}` : null,
+      check.summary
+        ? `  summary: ${cut(check.summary.replace(/\s+/g, ' '), CHECK_SUMMARY_MAX)}`
+        : null,
     ]
       .filter(Boolean)
       .join('\n'),

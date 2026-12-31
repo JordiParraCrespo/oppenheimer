@@ -1,7 +1,7 @@
 import type { ComputerAction } from '@oppenheimer/shared/protocol';
 import type { HostComputerOutcome } from '../../../../../sessions/modules/host-access/application/host-computer.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, WORDS_ON_CARD_MAX } from '../../../../domain/tools/bot-tool-text.policy';
 import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_computer` call as its words are drawn from: the action and what it carries. */
@@ -105,7 +105,7 @@ export const COMPUTER_ACTION_SPECS: Readonly<Record<ComputerAction, ComputerActi
   type: {
     needs: ['text'],
     missing: 'type needs text.',
-    says: (call) => `Type \`${cut(call.text ?? '', 200)}\` on`,
+    says: (call) => `Type \`${cut(call.text ?? '', WORDS_ON_CARD_MAX)}\` on`,
   },
   key: {
     needs: ['keys'],
@@ -133,7 +133,7 @@ export function computerCallFields(call: ComputerCall): readonly Field[] {
 /** The Needs input card's line: "Click at (640, 412) on the screen of build-02", and what a committing step commits to. */
 export function computerSummary(call: ComputerCall, host: string): string {
   const step = `${COMPUTER_ACTION_SPECS[call.action].says(call)} the screen of ${host}`;
-  return call.commits ? `${step}: ${cut(call.commits, 200)}` : step;
+  return call.commits ? `${step}: ${cut(call.commits, WORDS_ON_CARD_MAX)}` : step;
 }
 
 /**

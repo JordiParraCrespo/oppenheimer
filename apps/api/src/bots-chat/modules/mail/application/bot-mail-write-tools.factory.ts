@@ -4,6 +4,9 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   type BotMailDraft,
+  MAIL_ATTACHMENTS_MAX,
+  MAIL_MESSAGE_ID_MAX,
+  MAIL_PART_ID_MAX,
   MAIL_PLAN_KINDS,
   MAIL_RECIPIENTS_MAX,
   MAIL_SCHEDULE_MAX_DAYS,
@@ -92,11 +95,14 @@ const message = z.object({
   attachments: z
     .array(
       z.union([
-        z.object({ message_id: z.string().min(1).max(100), part_id: z.string().min(1).max(50) }),
+        z.object({
+          message_id: z.string().min(1).max(MAIL_MESSAGE_ID_MAX),
+          part_id: z.string().min(1).max(MAIL_PART_ID_MAX),
+        }),
         z.object({ chat_image: z.string().uuid() }),
       ]),
     )
-    .max(25)
+    .max(MAIL_ATTACHMENTS_MAX)
     .default([])
     .describe(promptText('mail/tools-write.message-attachments')),
 });

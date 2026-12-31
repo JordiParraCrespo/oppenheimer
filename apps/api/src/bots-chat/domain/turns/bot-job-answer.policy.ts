@@ -27,6 +27,11 @@ export function jobAnswerObject(answer: string): Record<string, unknown> | null 
   return null;
 }
 
+/** What is inside `answer` when all of it is one fenced block, or nothing: a reader of JSON tries it after the whole. */
+export function fencedAnswer(answer: string): string | undefined {
+  return /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(answer.trim())?.[1];
+}
+
 /** Text a job writes, as Postgres keeps it: no NUL, which it refuses. */
 export function storableText(text: string): string {
   return text.replaceAll('\u0000', '');

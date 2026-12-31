@@ -12,6 +12,7 @@ import {
   BOT_PROVIDERS,
   BOTS_QUERY_MAX,
   botProvidersOf,
+  MODEL_ID_MAX,
   PAGINATION,
 } from '@oppenheimer/shared';
 import { SESSION_EFFORTS } from '@oppenheimer/shared/agents';
@@ -196,7 +197,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         model: z
           .string()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .nullable()
           .optional()
           .describe(promptText('bots/tools.create-bot-model')),
@@ -298,7 +299,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         model: z
           .string()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .nullable()
           .optional()
           .describe(promptText('bots/tools.update-bot-model')),

@@ -1,5 +1,8 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
+import {
+  CALENDAR_DAY_PARTS_PATTERN,
+  zonedWallTimeToInstant,
+} from '@oppenheimer/shared/automations';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import type {
   WeatherForecast,
@@ -33,7 +36,7 @@ interface Day {
 }
 
 function dayOf(date: string | undefined): Day | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
+  const match = CALENDAR_DAY_PARTS_PATTERN.exec(date ?? '');
   if (!match) return null;
   return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
 }

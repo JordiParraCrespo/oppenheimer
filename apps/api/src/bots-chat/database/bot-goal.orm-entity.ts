@@ -14,6 +14,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  BOT_GOAL_CLAIM_MAX,
+  BOT_GOAL_PAUSE_NOTE_MAX,
+  BOT_GOAL_WAITING_FOR_MAX,
+} from '../domain/follow-ups/bot-goal.entity';
 
 /**
  * A bot's goal (`1791004900000-AddBotGoals`, widened by
@@ -82,7 +87,7 @@ export class BotGoalOrmEntity {
   idleTurns!: number;
 
   /** The bot's words when it said the goal is met; null when it has not. */
-  @Column({ type: 'varchar', length: 1000, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_CLAIM_MAX, nullable: true })
   claim!: string | null;
 
   /** When it paused; null while it runs. Set with `pauseReason`, or null with it. */
@@ -92,7 +97,7 @@ export class BotGoalOrmEntity {
   @Column({ type: 'varchar', length: 16, nullable: true })
   pauseReason!: string | null;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_PAUSE_NOTE_MAX, nullable: true })
   pauseNote!: string | null;
 
   /** The setting turn's credential scopes; null for a browser session. */
@@ -103,7 +108,7 @@ export class BotGoalOrmEntity {
   timeZone!: string | null;
 
   /** The system whose rate limit holds the goal's next decision; null when none does. */
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_WAITING_FOR_MAX, nullable: true })
   waitingFor!: string | null;
 
   /** When the held decision runs; set with `waitingFor`, or null with it. */

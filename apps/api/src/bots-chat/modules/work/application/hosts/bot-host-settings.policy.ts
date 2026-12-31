@@ -8,7 +8,7 @@ import {
   failedBecause,
 } from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, WORDS_ON_CARD_MAX } from '../../../../domain/tools/bot-tool-text.policy';
 import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `set_host_settings` call as its words are drawn from. */
@@ -40,7 +40,8 @@ export function hostSettingsSummary(call: HostSettingsCall, host: string): strin
   if (call.browser) parts.push(`turn the browser for bots ${call.browser}`);
   if (call.computer) parts.push(`turn the screen for bots ${call.computer}`);
   if (call.exec_mode) parts.push(`set commands to ${call.exec_mode}`);
-  if (call.exec_allow?.length) parts.push(`allow ${cut(call.exec_allow.join(', '), 200)}`);
+  if (call.exec_allow?.length)
+    parts.push(`allow ${cut(call.exec_allow.join(', '), WORDS_ON_CARD_MAX)}`);
   return `On ${host}: ${parts.join(', ')}`;
 }
 

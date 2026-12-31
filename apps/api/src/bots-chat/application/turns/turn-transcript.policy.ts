@@ -443,10 +443,13 @@ export function failUnstoredCall(line: BotMessageEntity, callId: string, cause: 
   return true;
 }
 
+/** How much of an engine's own error the chat shows, in characters. */
+const ENGINE_FAILURE_MAX = 500;
+
 /** A turn's failure in words a person can act on: the catalog's for ours, the engine's otherwise. */
 export function failureReasonOf(error: unknown): string {
   if (error instanceof AppError) return error.message;
-  return error instanceof Error ? error.message.slice(0, 500) : 'The turn failed';
+  return error instanceof Error ? error.message.slice(0, ENGINE_FAILURE_MAX) : 'The turn failed';
 }
 
 /** How a turn that threw ended: its failure in words, and the kind it was. */
