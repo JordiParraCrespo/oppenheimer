@@ -26,6 +26,36 @@ export function errorOf(body: unknown): WireError | undefined {
   return undefined;
 }
 
+/**
+ * The codes OpenAI refuses a request itself with: its content is not allowed, or
+ * a picture in it cannot be read. They also end a stream it had opened with a
+ * 200, where no HTTP status says whose failure it was. The Responses API's error
+ * type lists all but `cyber_policy`, which the Codex CLI reads off ChatGPT's
+ * backend. `failed_to_download_image` is left out: it may pass on a retry.
+ */
+const REQUEST_REFUSALS: ReadonlySet<unknown> = new Set([
+  'invalid_prompt',
+  'cyber_policy',
+  'bio_policy',
+  'misalignment_policy_violation',
+  'image_content_policy_violation',
+  'invalid_image',
+  'invalid_image_format',
+  'invalid_base64_image',
+  'invalid_image_mode',
+  'image_too_large',
+  'image_too_small',
+  'image_parse_error',
+  'image_file_too_large',
+  'unsupported_image_media_type',
+  'empty_image_file',
+]);
+
+/** Whether an OpenAI error's `code` says it refused the request, so sending it again fails the same way. */
+export function isRequestRefusal(code: unknown): boolean {
+  return REQUEST_REFUSALS.has(code);
+}
+
 /** OpenAI's error codes, and Gemini's status words, as the list's kinds. */
 export function kindOfError(
   error: WireError | undefined,
@@ -61,11 +91,7 @@ export function kindOfError(
   ) {
     return { kind: 'overloaded' };
   }
-  if (
-    code === 'invalid_request_error' ||
-    code === 'invalid_prompt' ||
-    status === 'INVALID_ARGUMENT'
-  ) {
+  if (code === 'invalid_request_error' || isRequestRefusal(code) || status === 'INVALID_ARGUMENT') {
     return { kind: 'bad_request' };
   }
   return null;

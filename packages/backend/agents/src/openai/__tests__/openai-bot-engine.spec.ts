@@ -502,6 +502,7 @@ describe('OpenAiBotEngine', () => {
     [402, undefined, 'usage_limit'],
     [429, 'insufficient_quota', 'usage_limit'],
     [400, undefined, 'refused'],
+    [400, 'context_length_exceeded', 'context'],
     [404, 'model_not_found', 'refused'],
     [503, undefined, 'unavailable'],
     [418, undefined, 'other'],

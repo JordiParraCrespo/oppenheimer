@@ -626,6 +626,30 @@ describe('provider error bodies', () => {
     expect(error).toMatchObject({ kind: 'context_too_long' });
   });
 
+  // What breaks this: a code the list does not know reads as `overloaded`, which
+  // the turn sends again, though the same request is refused the same way.
+  it.each([
+    'cyber_policy',
+    'bio_policy',
+    'misalignment_policy_violation',
+    'image_content_policy_violation',
+    'image_too_large',
+    'invalid_prompt',
+  ])('reads a stream OpenAI failed with %s as bad_request, not to be sent again', async (code) => {
+    const failed = {
+      type: 'response.failed',
+      response: { status: 'failed', error: { code, message: 'This content was flagged.' } },
+    };
+    server.answer({ body: `event: response.failed\ndata: ${json(failed)}\n\n` });
+    const { done } = await collect(
+      createModelProvider({ provider: 'openai', apiKey: KEY, baseUrl }).stream(
+        REQUEST,
+        new AbortController().signal,
+      ),
+    );
+    expect(done.error).toMatchObject({ kind: 'bad_request', retryable: false });
+  });
+
   it('reads an in-stream error with a numeric code and no message as one of the list, not a crash', async () => {
     server.answer({ body: `data: ${json({ error: { code: 500, status: 'INTERNAL' } })}\n\n` });
     const { done } = await collect(

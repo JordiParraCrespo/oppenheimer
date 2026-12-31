@@ -86,6 +86,7 @@
   value failed
   value failureOf
   value guardTurn
+  value isRequestRefusal
   value messageParts
   value runTool
   value toAsync

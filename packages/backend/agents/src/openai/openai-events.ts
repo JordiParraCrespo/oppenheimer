@@ -1,3 +1,4 @@
+import { isRequestRefusal } from '@oppenheimer/agents-sdk/adapter';
 import type { BotEngineEvent, BotEngineFailure, BotPlanLimits } from '../bot-engine';
 import { describeError, failed, failureOf, resetFromHeaders, type ToolCallData } from '../turn';
 
@@ -198,8 +199,11 @@ export class OpenAiEventTranslator {
     } else {
       const failure = openAiFailureOf(error);
       // A spent quota is a 429 too, but waiting for Retry-After does not bring it back.
-      const rateLimit = failure === 'rate_limit' ? rateLimitOf(error) : null;
-      events.push(failed(describeError(error), failure, rateLimit ?? undefined));
+      events.push(
+        failure === 'rate_limit'
+          ? failed(describeError(error), failure, rateLimitOf(error) ?? { resetAt: null })
+          : failed(describeError(error), failure),
+      );
     }
     return events;
   }
@@ -214,8 +218,17 @@ export class OpenAiEventTranslator {
 function openAiFailureOf(error: unknown): BotEngineFailure {
   const { code, type } = (error ?? {}) as { code?: unknown; type?: unknown };
   if (PROVIDER_SIDE.has(code) || PROVIDER_SIDE.has(type)) return 'unavailable';
-  return failureOf(error);
+  if (isRequestRefusal(code)) return 'refused';
+  return FAILURE_OF_CODE.get(code) ?? failureOf(error);
 }
+
+/** The other failures an OpenAI error's `code` names, whether it came with a status or in the stream. */
+const FAILURE_OF_CODE: ReadonlyMap<unknown, BotEngineFailure> = new Map([
+  ['rate_limit_exceeded', 'rate_limit'],
+  ['slow_down', 'rate_limit'],
+  ['insufficient_quota', 'usage_limit'],
+  ['context_length_exceeded', 'context'],
+]);
 
 /**
  * The codes that say the failure was on the provider's side: the public

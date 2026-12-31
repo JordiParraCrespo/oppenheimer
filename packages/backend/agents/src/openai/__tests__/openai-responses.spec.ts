@@ -604,6 +604,61 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
     TURN_MS,
   );
 
+  // What breaks this: a failure OpenAI names after it opened the stream, whose
+  // error has a code and no HTTP status. It read as `other`: the chat offered to
+  // send a refused message again, a spent key did not hand over to the next, and
+  // each one was reported as ours to fix (OPPENHEIMER-API-4).
+  it.each([
+    ['cyber_policy', { failure: 'refused' }],
+    ['bio_policy', { failure: 'refused' }],
+    ['misalignment_policy_violation', { failure: 'refused' }],
+    ['image_content_policy_violation', { failure: 'refused' }],
+    ['image_too_large', { failure: 'refused' }],
+    ['invalid_prompt', { failure: 'refused' }],
+    ['insufficient_quota', { failure: 'usage_limit' }],
+    ['context_length_exceeded', { failure: 'context' }],
+    ['rate_limit_exceeded', { failure: 'rate_limit', rateLimit: { resetAt: null } }],
+    ['slow_down', { failure: 'rate_limit', rateLimit: { resetAt: null } }],
+  ])(
+    'reads a chatgpt stream the backend failed with %s by its code',
+    async (code, kind) => {
+      const flagged = 'This content was flagged (a placeholder of their words).';
+      local.replies = [
+        sse([
+          started,
+          {
+            type: 'response.failed',
+            response: { ...failedResponse, error: { code, message: flagged } },
+          },
+        ]),
+      ];
+      const events: BotEngineEvent[] = [];
+      for await (const event of new ChatgptBotEngine().run({
+        provider: 'chatgpt',
+        apiKey: KEY,
+        accountId: 'account-placeholder',
+        baseUrl: local.baseUrl,
+        model: 'model-placeholder',
+        systemPrompt: 'You are a bot.',
+        history: [],
+        message: 'Hi',
+        tools: [],
+        signal: AbortSignal.timeout(20_000),
+        scratchDir: '/unused',
+      })) {
+        events.push(event);
+      }
+
+      expect(events.at(-1)).toEqual({
+        type: 'done',
+        reason: 'failed',
+        error: flagged,
+        ...kind,
+      });
+    },
+    TURN_MS,
+  );
+
   it('fails a chatgpt turn that names no account, without calling the backend', async () => {
     const events: BotEngineEvent[] = [];
     for await (const event of new ChatgptBotEngine().run({

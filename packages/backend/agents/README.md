@@ -127,7 +127,9 @@ reverting the change needs no migration.
   `done.rateLimit = { resetAt }`: when it may be called again, or null when
   it did not say. The Claude engine reads the SDK's `rate_limit` error, a
   `429` status, a rejected rate-limit event (its reset) and Claude Code's own
-  retry wait; the OpenAI engine reads a `429` and its `Retry-After`.
+  retry wait; the OpenAI engine reads a `429` and its
+  `Retry-After`, or a stream failed with `rate_limit_exceeded` or `slow_down`,
+  which names no reset.
   `complete` throws it as `LlmRateLimitError` from `@oppenheimer/backend-llm`,
   the one rate-limit type both model stacks raise. This package depends on
   nothing in the workspace but that one and `@oppenheimer/agents-sdk`, so it cannot hold a shared pause itself

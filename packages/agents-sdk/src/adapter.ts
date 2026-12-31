@@ -17,3 +17,4 @@ export {
   type TurnSecrets,
   toAsync,
 } from './bot/turn-guard.js';
+export { isRequestRefusal } from './models/openai-errors.js';
