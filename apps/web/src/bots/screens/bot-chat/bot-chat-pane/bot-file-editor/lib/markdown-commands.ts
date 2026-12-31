@@ -210,9 +210,10 @@ function beforeSigns(state: EditorState, at: number): number {
 /**
  * Where what is typed next is out of `styles`, for a caret at the end of a
  * stretch that has one of them: past its signs. Null anywhere else, the middle
- * of a word whose end alone is plain included. Bold ends alone on words that
- * are italic too. Italic takes bold with it there: its sign alone would be half
- * of a hidden one, where the browser keeps no caret.
+ * of a word whose end alone is plain included. Where bold and italic end
+ * together the inner one ends alone, and the outer one takes it along: to stay
+ * in the inner one the caret would stand in half of a hidden sign, where the
+ * browser keeps none.
  */
 function pastStyles(state: EditorState, styles: readonly InlineStyle[]): number | null {
   const { head } = state.selection.main;
@@ -277,10 +278,16 @@ function withoutEmptyStyle(state: EditorState, sign: string): ChangeSpec | null 
   return { from: head - sign.length, to: head + sign.length };
 }
 
+/** The same for whichever of bold and italic is on there, both included. */
+function withoutEmptyStyles(state: EditorState): ChangeSpec | null {
+  const signs = [BOTH_SIGNS, ...Object.values(INLINE_SIGN)];
+  return signs.map((sign) => withoutEmptyStyle(state, sign)).find(Boolean) ?? null;
+}
+
 /**
  * Bold or italic on the picked words, or on the one the caret is in; off where
  * all of them have it. At the end of a styled stretch, or in one with nothing
- * in it yet, it ends the style: what is typed next is plain.
+ * in it yet, it ends that style: what is typed next is without it.
  */
 export function toggleInline(style: InlineStyle): StateCommand {
   return ({ state, dispatch }) => {
@@ -355,14 +362,21 @@ const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false
  * Enter as a person who sees formatted text means it: the next item in a list,
  * out of the list on an empty item, else a new paragraph, which in the file is
  * an empty line between the two. At the end of bold or italic words it ends
- * them first, or their closing signs would go down with the caret.
+ * them first, or their closing signs would go down with the caret; signs with
+ * nothing typed between them go.
  */
 export const newParagraph: StateCommand = (target) => {
   const { dispatch } = target;
   let { state } = target;
+  if (inTypedBlock(state, state.selection.main.head)) return false;
+  const emptied = state.selection.main.empty ? withoutEmptyStyles(state) : null;
+  if (emptied) {
+    const plain = state.update({ changes: emptied, userEvent: 'input.format' });
+    dispatch(plain);
+    state = plain.state;
+  }
   const { main } = state.selection;
   const line = state.doc.lineAt(main.head);
-  if (inTypedBlock(state, main.head)) return false;
   const { indent, sign } = openingOf(line);
   if (listed(sign) && main.empty && line.length === indent.length + sign.length) {
     dispatch(clearOpening(state, line));
@@ -407,8 +421,9 @@ function emptiedBy(state: EditorState, from: number, to: number) {
  * heading off, or joins the paragraph to the one above; under a block drawn as
  * typed it goes to that block's end, since words joined to it would become part
  * of it, and under a code fence so would all that follows, and from such a
- * block's start to the end of what is above; beside a bold word it
- * deletes a letter, never half of the signs that make it bold.
+ * block's start, past the one empty line over it, to the end of what is above;
+ * beside a bold word it deletes a letter, never half of the signs that make it
+ * bold.
  */
 export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;

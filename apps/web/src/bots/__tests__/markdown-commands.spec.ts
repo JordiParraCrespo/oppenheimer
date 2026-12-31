@@ -220,6 +220,24 @@ describe('beside a block drawn as typed', () => {
     expect(leftToTheEditor(`${fence}|`, deleteForward)).toBe(true);
     expect(leftToTheEditor(`${fence}\n\nt|wo`, deleteBackward)).toBe(true);
   });
+
+  // What breaks this: a code block whose empty lines and first line Backspace no longer edits.
+  it.each([
+    'one\n\n```|\na\n```',
+    'one\n\n    co|de',
+    '```\na\n|\nb\n```',
+    '```\na\n\n|b\n```',
+    'one\n\n\n|    code',
+    'one\n- a\n|  ```\n  c\n  ```',
+    'one\n|```\na\n```',
+    '|```\na\n```',
+  ])('leaves Backspace in %j to the editor', (marked) => {
+    expect(leftToTheEditor(marked, deleteBackward)).toBe(true);
+  });
+
+  it('answers Backspace itself where the caret goes over the empty line', () => {
+    expect(answer('one\n\n|    code', deleteBackward).answered).toBe(true);
+  });
 });
 
 describe('Delete over what is hidden', () => {
@@ -421,6 +439,22 @@ describe('the text styles', () => {
     expect(run('**Title |**', newParagraph)).toBe('**Title** \n\n|');
     expect(run('- ***Title|***', newParagraph)).toBe('- ***Title***\n- |');
     expect(run('**Ti|tle**', newParagraph)).toBe('**Ti\n\n|tle**');
+    expect(run('a **⟦b⟧** c', newParagraph)).not.toContain('b');
+  });
+
+  // What breaks this: Bold, then Enter with nothing typed, which left stars on two lines.
+  it('takes a style with no words yet off on Enter', () => {
+    expect(run('one\n\n**|**', newParagraph)).toBe(run('one\n\n|', newParagraph));
+    expect(run('a ***|***', newParagraph)).toBe('a \n\n|');
+    expect(run('- a\n- *|*', newParagraph)).toBe(run('- a\n- |', newParagraph));
+  });
+
+  // What breaks this: Ctrl+I handed on, where the editor's own key picks the words to type over.
+  it('answers the key itself where it ends a style', () => {
+    expect(answer('one *two|*', toggleInline('italic')).answered).toBe(true);
+    expect(answer('a *|*', toggleInline('italic')).answered).toBe(true);
+    expect(run('a ***b**|*', toggleInline('bold'))).toBe('a ***b**|*');
+    expect(run('x ***b|***y', toggleInline('bold'))).toBe('x *b|*y');
   });
 
   it('takes a style off from the start of its words, and one with no words yet', () => {
