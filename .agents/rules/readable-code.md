@@ -45,8 +45,9 @@ that breaks it: follow the rule, not the neighbour.
   `packages/shared/src/schemas/ids.ts`), so one kind cannot be passed for another.
   A string becomes one by its schema (`botIdSchema`), at a route or a column, or
   from `newId()`; one read back from what we stored, by a guard of
-  `auth/domain/stored-id.policy.ts`; in a spec, `testId('bot-1')`. Our other ids,
-  and an id another system gave, stay a `string`.
+  `auth/domain/stored-id.policy.ts`; one of Better Auth's, by `userIdOf` or
+  `organizationIdOf`; in a spec or an eval, `testId('bot-1')`. Our other ids, and
+  an id another system gave, stay a `string`.
 
 ## Files and functions
 

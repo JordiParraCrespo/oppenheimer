@@ -12,8 +12,9 @@ import { uuidSchema } from './scalars.js';
  * or a raw row declares it, and `newId()` (`@oppenheimer/backend-ddd/domain`)
  * makes a new one. A value the API stored itself is taken by a guard of
  * `auth/domain/stored-id.policy.ts` there, which asks only that it is not empty, so
- * that no old row is refused. Better Auth's rows go
- * through `userIdOf` and `organizationIdOf` (`auth/infrastructure`). No caller casts.
+ * that no old row is refused. What Better Auth types as text goes through
+ * `userIdOf`, `organizationIdOf` or `betterAuthFields`
+ * (`auth/infrastructure/better-auth.util.ts`). No caller casts.
  */
 
 /** An account (`user.id`). An id a chat app or a git host gave a person is not one. */

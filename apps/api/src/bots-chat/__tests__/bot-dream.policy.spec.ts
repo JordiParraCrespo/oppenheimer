@@ -1,12 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import {
-  BOT_DREAM_FACTS_MIN,
-  BOT_DREAM_INTERVAL_MS,
-  BOT_DREAM_WRITES_MIN,
-  BOT_MEMORY_FACTS_MAX,
-  type BotId,
-} from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * When a bot dreams, what the dreamer is sent, and how its answer is read. What
  * breaks this: a quiet bot paying for a dream, or one with "Learn
@@ -16,6 +7,15 @@ import { testId } from '../../__tests__/ids.spec-support';
  * being used; a merged log fact losing its day. The write itself, and its race
  * with a save, are the integration suite's.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import {
+  BOT_DREAM_FACTS_MIN,
+  BOT_DREAM_INTERVAL_MS,
+  BOT_DREAM_WRITES_MIN,
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   BOT_DREAM_NEW_MAX,
   composeDreamRequest,

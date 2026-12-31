@@ -1,4 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * What the skill curator may touch, and what of its answer is written. What
  * breaks this: a person's skill or a pinned one archived or merged; a skill
@@ -8,6 +7,7 @@ import { Duration, Time } from '@oppenheimer/backend-core';
  * merges than the cap. Whether the model merges the right skills is the
  * eval's (`scripts/evals/bot-skill-curation`).
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_SKILL_MERGES_MAX,
   BOT_SKILL_UNUSED_MS,

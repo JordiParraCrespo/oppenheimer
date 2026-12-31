@@ -1,6 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A run of a loop ended. What breaks this: a
  * loop going on after its run was stopped or failed for good; a self-paced
@@ -9,8 +6,10 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * on after it was read (the end is conditional). The decision table itself is
  * `bot-loop.policy.spec.ts`; this proves the handler acts on it.
  */
-
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botTurnRepositoryFake,

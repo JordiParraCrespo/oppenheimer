@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
@@ -56,9 +57,9 @@ interface Cases {
 }
 
 const CONTEXT = {
-  owner: { userId: 'owner-1', organizationId: 'org-1' },
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: { userId: testId<UserId>('owner-1'), organizationId: testId<OrganizationId>('org-1') },
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
   conversationId: 'conversation-1',
   turnId: 'turn-1',
   homeHostId: null,

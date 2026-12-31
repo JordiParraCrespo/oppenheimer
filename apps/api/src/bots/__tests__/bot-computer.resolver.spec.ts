@@ -1,6 +1,3 @@
-import { newId } from '@oppenheimer/backend-ddd';
-import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
-import { NOW } from './bot-clock.spec-support';
 /**
  * The Computer tab's reads of a bot's home: which bots are asked of a host at
  * all, what a host that cannot answer reads as, and which reads are refused
@@ -11,6 +8,8 @@ import { NOW } from './bot-clock.spec-support';
 
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
@@ -18,6 +17,7 @@ import { BotComputerResolver } from '../application/home/bot-computer.resolver';
 import type { BotHomeFilesPort } from '../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
+import { NOW } from './bot-clock.spec-support';
 import { botRepositoryFake } from './bots-ports.spec-support';
 
 const userId = newId<UserId>();

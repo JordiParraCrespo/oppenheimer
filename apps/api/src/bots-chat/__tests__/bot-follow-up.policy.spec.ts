@@ -1,12 +1,12 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import type { OrganizationId } from '@oppenheimer/shared';
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * A follow-up's rules: what two promises share, when each job is due and
  * what a due job does against the row, and which outcomes the person hears.
  * The row's transitions are `bot-follow-up.entity.spec.ts`; the wake that
  * runs a job is `wake-on-follow-up.command-handler.spec.ts`.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   BOT_FOLLOW_UP_EXPIRY_GRACE_MS,
   firstFollowUpJob,

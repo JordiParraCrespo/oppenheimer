@@ -1,9 +1,9 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import { testId } from '../../__tests__/ids.spec-support';
 /**
  * A follow-up's transitions: a look claimed, what a check found, and its
  * three ends. Which job does what is `bot-follow-up.policy.spec.ts`.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });

@@ -1,13 +1,12 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import type { AutomationId, BotId, OrganizationId } from '@oppenheimer/shared';
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The one writer of routine activity in a bot's chat: a routine's change and
  * a run that failed to start each become one line, written once however
  * often the outbox delivers the event, and announced on the bot's stream only
  * when it was written. What the line says is `bot-routine.policy.spec.ts`.
  */
-
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { AutomationId, BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { BotRoutineRef } from '../../../automations/domain/automation-read.types';
 import { FindBotRoutineRefQuery } from '../../../automations/queries/find-bot-routine-ref/find-bot-routine-ref.query';

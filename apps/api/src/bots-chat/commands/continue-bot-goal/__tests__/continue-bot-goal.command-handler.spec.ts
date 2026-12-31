@@ -1,6 +1,3 @@
-import { Duration, systemClock } from '@oppenheimer/backend-core';
-import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
-import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A turn of a goal ended, with no limit of continuations.
  * What breaks this: a goal ending on a failed or stopped
@@ -11,8 +8,10 @@ import { testId } from '../../../../__tests__/ids.spec-support';
  * answered being continued anyway; a goal going on for an owner who left
  * the workspace. Queuing the continuation itself is the resolver's spec.
  */
-
+import { Duration, systemClock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import {
   botGoalRepositoryFake,

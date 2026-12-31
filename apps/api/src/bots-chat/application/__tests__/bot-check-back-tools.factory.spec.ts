@@ -1,5 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
-import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The follow-up tools over their ports: `check_back` keeps a follow-up and
  * stages its first check only once it is stored, reuses one of the same
@@ -13,8 +11,10 @@ import { testId } from '../../../__tests__/ids.spec-support';
 
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
 import { None, Option } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botMessageRepositoryFake,
   botStreamFake,

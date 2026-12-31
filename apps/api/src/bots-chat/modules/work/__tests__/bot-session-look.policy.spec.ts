@@ -1,10 +1,10 @@
-import { Duration } from '@oppenheimer/backend-core';
 /**
  * The looks at a task a bot handed off: what counts as the session moving,
  * the backoff between looks, and the quiet clock. How a look becomes a wake
  * (or none) is `checkFor`'s table, in `bot-subscription.policy.spec.ts`; the
  * job that carries the looks is `check-stalled-session.command-handler.spec.ts`.
  */
+import { Duration } from '@oppenheimer/backend-core';
 import {
   activityMarkOf,
   BOT_LOOK_GAPS_MS,

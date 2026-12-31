@@ -7,8 +7,9 @@ import type { BotId, OrganizationId, ProjectId, SessionId, UserId } from '@oppen
  * uuid goes on to where it is read. What a client sends is parsed with the
  * kind's schema of `@oppenheimer/shared` instead.
  *
- * The bodies of Better Auth's own admin calls are read with `isUserId` too: the
- * plugin judges those, and a malformed id must meet its refusal, not skip ours.
+ * The bodies of Better Auth's own admin calls are read with `isUserId` too:
+ * Postgres takes spellings of a uuid that the schema refuses, and an id we did
+ * not recognise would get past the superadmin guard.
  */
 
 export function isUserId(value: unknown): value is UserId {
