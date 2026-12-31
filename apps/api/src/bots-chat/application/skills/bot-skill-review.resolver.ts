@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import {
@@ -57,6 +58,7 @@ export class BotSkillReviewResolver {
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_USAGE_REPOSITORY) private readonly usage: BotUsageRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async review(organizationId: string, botId: string, turnId: string): Promise<SkillReview | null> {
@@ -75,8 +77,9 @@ export class BotSkillReviewResolver {
       this.usage.lastCallAt(organizationId, botId, 'skill_review'),
     ]);
     const names = skills.map((skill) => skill.name);
-    if (!shouldReviewSkills(messages, turnId, names, lastReviewAt, new Date())) return null;
-    const target = await this.access.ownModel(organizationId, botId, new Date());
+    const now = this.clock.now().toDate();
+    if (!shouldReviewSkills(messages, turnId, names, lastReviewAt, now)) return null;
+    const target = await this.access.ownModel(organizationId, botId, now);
     if (!target) return null;
     const answer = await this.completions.complete(
       {

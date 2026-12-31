@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   PAGINATION,
   rfc3339InstantSchema,
@@ -135,6 +136,7 @@ export class BotHostToolsFactory implements BotToolArea {
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
     private readonly links: BotSessionLinkResolver,
+    private readonly clock: Clock,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -281,7 +283,7 @@ export class BotHostToolsFactory implements BotToolArea {
             }),
           );
         }
-        const now = new Date();
+        const now = this.clock.now().toDate();
         const plan = groupScanOf(input.group, GROUP_SCAN);
         const scanning = plan !== null && 'scan' in plan;
         const page = await this.queryBus.execute<
@@ -568,7 +570,7 @@ export class BotHostToolsFactory implements BotToolArea {
       projects,
       hosts,
       timeZone: context.timeZone,
-      now: new Date(),
+      now: this.clock.now().toDate(),
     });
   }
 

@@ -1,3 +1,5 @@
+import { useRender } from '@base-ui/react/use-render';
+import { ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -118,14 +120,17 @@ const ROW = 'flex w-full min-w-0 items-start gap-3 rounded-md px-1 py-2 text-lef
 /**
  * A row: its icon on a tile, its name, and under it `note` (what it is doing,
  * when it runs) and `detail` (its time, how often), each a line. With
- * `onClick` the whole row is a button that opens the thing.
+ * `onClick` the whole row is a button that opens the thing, and with `render`
+ * a link to it. `opens` draws the chevron that says there is more behind it.
  */
 function ActivityPanelRow({
   icon,
   detail,
   note,
   tone = 'default',
+  opens = false,
   onClick,
+  render,
   className,
   children,
   ...props
@@ -135,7 +140,9 @@ function ActivityPanelRow({
   note?: React.ReactNode;
   /** `danger` for a failure: the icon goes red. */
   tone?: 'default' | 'danger';
+  opens?: boolean;
   onClick?: () => void;
+  render?: useRender.RenderProp;
 }) {
   const body = (
     <>
@@ -154,20 +161,25 @@ function ActivityPanelRow({
         {note ? <span className="truncate text-[13px] text-fg-muted">{note}</span> : null}
         {detail ? <span className="truncate text-[12.5px] text-fg-subtle">{detail}</span> : null}
       </span>
+      {opens ? <ChevronRightIcon aria-hidden className="size-4.5 shrink-0 self-center text-fg-subtle" /> : null}
     </>
   );
+  const pressed = cn(
+    ROW,
+    'text-inherit no-underline outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring',
+    className,
+  );
+  const link = useRender({
+    render,
+    defaultTagName: 'a',
+    enabled: render !== undefined,
+    props: { className: pressed, children: body },
+    state: { slot: 'activity-panel-row' },
+  });
+  if (link) return link;
   if (onClick) {
     return (
-      <button
-        type="button"
-        data-slot="activity-panel-row"
-        onClick={onClick}
-        className={cn(
-          ROW,
-          'outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring',
-          className,
-        )}
-      >
+      <button type="button" data-slot="activity-panel-row" onClick={onClick} className={pressed}>
         {body}
       </button>
     );

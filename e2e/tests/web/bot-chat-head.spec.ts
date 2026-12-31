@@ -11,7 +11,8 @@ import { provisionedUser, signInAs } from '../../support/web';
  * or a copy that failed after the panel closed and said nothing.
  */
 test("a bot's face opens its panel, whose top stays while the list scrolls", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 560 });
+  // Tall enough for the list to scroll alone (520px), too short for its last row.
+  await page.setViewportSize({ width: 1440, height: 528 });
   const owner = await provisionedUser('bothead');
   await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
   const bot = (await (
@@ -28,11 +29,13 @@ test("a bot's face opens its panel, whose top stays while the list scrolls", asy
   const last = panel.getByRole('link', { name: 'See all routines' });
   await expect(face).toHaveAttribute('aria-expanded', 'true');
   await expect(last).not.toBeInViewport();
+  const name = panel.getByRole('heading', { name: 'Juno' });
+  const tab = panel.getByRole('button', { name: 'Permissions' });
+  const top = [await name.boundingBox(), await tab.boundingBox()];
   await panel.getByText('Morning digest').hover();
   await page.mouse.wheel(0, 2000);
-  await expect(last).toBeInViewport();
-  await expect(panel.getByRole('heading', { name: 'Juno' })).toBeInViewport();
-  await expect(panel.getByRole('button', { name: 'Permissions' })).toBeInViewport();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect([await name.boundingBox(), await tab.boundingBox()]).toEqual(top);
 
   await face.click();
   await expect(panel).toBeHidden();

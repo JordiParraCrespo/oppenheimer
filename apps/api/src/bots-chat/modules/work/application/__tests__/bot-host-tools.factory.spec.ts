@@ -21,6 +21,7 @@ import { FindSessionTranscriptQueryHandler } from '../../../../../sessions/queri
 import { FindSessionsQuery } from '../../../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../../../sessions/queries/search-sessions/search-sessions.query';
 import { projectOf } from '../../../../__tests__/bot-entities.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -57,6 +58,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -92,6 +94,7 @@ function setup(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
     links,
+    CALL_CLOCK,
   );
   const tool = (name: string) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -902,7 +905,7 @@ describe('BotHostToolsFactory', () => {
     });
 
     it('is a read the toolbox may hand a delegate child, behind sessions:read', () => {
-      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links);
+      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links, CALL_CLOCK);
       const definition = factory.definitions().find((tool) => tool.name === 'sessions_list');
       expect(definition?.readOnly).toBe(true);
       expect(definition?.scope).toBe('sessions:read');
@@ -947,6 +950,7 @@ describe('BotHostToolsFactory', () => {
         queryBusFake(queryBus.execute),
         commandBusFake(vi.fn()),
         links,
+        CALL_CLOCK,
       );
       const bind = (name: string) => {
         const definition = factory.definitions().find((tool) => tool.name === name);

@@ -6,6 +6,7 @@ import type {
   HostExecRun,
 } from '../../../../../sessions/modules/host-access/application/host-exec.port';
 import { RunHostCommandCommand } from '../../../../../sessions/modules/host-access/commands/run-host-command/run-host-command.command';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -43,6 +44,7 @@ function setup(
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };

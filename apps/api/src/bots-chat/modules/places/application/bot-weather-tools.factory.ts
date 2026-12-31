@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import {
   type BotToolArea,
@@ -78,6 +78,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
     @Inject(WORLD_WEATHER_FORECAST)
     private readonly world: WeatherForecastPort<WorldWeatherPlace>,
     @Inject(WEATHER_LOCATOR) private readonly locator: WeatherLocatorPort,
+    private readonly clock: Clock,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -169,7 +170,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
               `Longer than ${windowMaxHours} hours`,
             );
           }
-          const now = new Date();
+          const now = this.clock.now().toDate();
           if (end <= now) {
             return notDone(
               promptText('weather/tools.refused-window-past', {

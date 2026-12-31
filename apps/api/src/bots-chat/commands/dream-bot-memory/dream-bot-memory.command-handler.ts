@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { BotDreamResolver } from '../../application/memory/bot-dream.resolver';
 import {
@@ -30,6 +31,7 @@ export class DreamBotMemoryCommandHandler implements ICommandHandler<DreamBotMem
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ organizationId, botId, force }: DreamBotMemoryCommand): Promise<void> {
@@ -57,7 +59,7 @@ export class DreamBotMemoryCommandHandler implements ICommandHandler<DreamBotMem
       factsBefore: dream.read.length,
       factsAfter: dream.facts.length,
       note: dream.note,
-      at: new Date(),
+      at: this.clock.now().toDate(),
     });
     if (await this.messages.insertOnce(line)) {
       await this.stream.publish(botId, { type: 'message', turnId: null, messageId: line.id });

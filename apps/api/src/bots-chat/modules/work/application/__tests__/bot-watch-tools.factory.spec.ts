@@ -7,7 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
@@ -20,6 +20,7 @@ import {
   sessionTurnOf,
   subscriptionOf,
 } from '../../../../__tests__/bot-entities.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -105,11 +106,12 @@ function setup(
     stallChecks,
     queryBusFake(queries.execute),
     commandBusFake(commands.execute),
+    CALL_CLOCK,
   );
   const factory = new BotWatchToolsFactory(
     resolver,
     repository,
-    new BotSessionWaitResolver(queryBusFake(queries.execute)),
+    new BotSessionWaitResolver(queryBusFake(queries.execute), systemClock),
   );
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {
@@ -124,6 +126,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['sessions:read', 'sessions:write'],
   };
   const call = (name: string, input: unknown) => {
@@ -261,7 +264,6 @@ describe('BotWatchToolsFactory', () => {
   // prompt) that the bot never hears of, since no state it waits on comes.
   it('owes the task it hands off a stall check a few minutes later', async () => {
     const { resolver, context, subscriptions, stallChecks } = setup();
-    const before = Date.now();
     await resolver.follow(context, SESSION, 'first_task');
     await resolver.follow(context, SESSION, { turn: 3 });
 
@@ -272,10 +274,10 @@ describe('BotWatchToolsFactory', () => {
       sessionId: SESSION,
       turn: 1,
       check: 1,
-      look: expect.objectContaining({ step: -1 }),
+      look: expect.objectContaining({ step: -1, since: CALL_AT.getTime() }),
     });
     expect(sent.turn).toBe(3);
-    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
   });
 
   // What breaks this: a bot that watches a session it did not start (the
@@ -283,12 +285,15 @@ describe('BotWatchToolsFactory', () => {
   // gone quiet half way sits unseen.
   it('owes a watched running task its looks, from the session as it is now', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 2) });
-    const before = Date.now();
     const result = await call('watch_session', { session_id: SESSION });
     const [[first, firstAt]] = stallChecks.schedule.mock.calls;
     expect(stallChecks.schedule).toHaveBeenCalledTimes(1);
-    expect(first).toMatchObject({ turn: 2, check: 1, look: { step: -1 } });
-    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(first).toMatchObject({
+      turn: 2,
+      check: 1,
+      look: { step: -1, since: CALL_AT.getTime() },
+    });
+    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
     expect(result.content).toContain('when something moved');
   });
 

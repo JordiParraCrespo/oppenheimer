@@ -14,6 +14,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import { BotOwnImagesResolver } from '../../../../application/messages/bot-own-images.resolver';
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
@@ -102,6 +103,7 @@ function setup(
     permission,
     permissions,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };

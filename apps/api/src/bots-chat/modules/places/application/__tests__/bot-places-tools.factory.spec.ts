@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { turnCredentialsFake } from '../../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../../bots/application/model-access/turn-credentials.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -21,6 +22,9 @@ import {
   PLACE_SEARCHES_PER_TURN,
 } from '../bot-places-tools.factory';
 
+const NOW = Time.fromDate(new Date('2026-12-07T09:00:00Z'));
+const clock = new FakeClock(NOW);
+
 /**
  * `places_search` and `place_details` as the model reads them, over Google
  * Places answers shaped as Google sends them (synthetic places). What breaks
@@ -42,6 +46,7 @@ const context = (): BotToolContext => ({
   permissions: NO_PERMISSIONS,
   credentialScopes: null,
   budget: new BotTurnBudget(),
+  clock: clock,
   approvals: { request: vi.fn() },
 });
 
@@ -134,18 +139,14 @@ function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configur
     places,
     turnCredentialsFake(credentials),
     usage,
+    clock,
   ).definitions();
   return { places, credentials, usage, search, lookup };
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
   // Monday 2026-12-07, 10:00 in Barcelona.
-  vi.setSystemTime(new Date('2026-12-07T09:00:00Z'));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  clock.set(NOW);
 });
 
 describe('places_search', () => {
@@ -247,7 +248,7 @@ describe('places_search', () => {
   it('calls Google on the workspace’s own key, never another workspace’s', async () => {
     const { places, credentials, search } = setup();
     await search.bind(context()).run({ query: 'Correos' }, { signal });
-    expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', expect.any(Date));
+    expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', NOW.toDate());
     expect(places.search.mock.calls[0]?.[0]).toBe(KEY);
   });
 

@@ -14,6 +14,7 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
@@ -32,7 +33,10 @@ const PROPS = {
   credentialScopes: ['bots:read' as const],
 };
 
-function loop(nextRunAt: Date, expiresAt = new Date(Date.now() + 86_400_000)): BotLoopEntity {
+function loop(
+  nextRunAt: Date,
+  expiresAt = new Date(CALL_AT.getTime() + 86_400_000),
+): BotLoopEntity {
   return BotLoopEntity.create({
     id: 'loop-1',
     props: {
@@ -65,6 +69,7 @@ function setup(stored: BotLoopEntity | null, owned = true) {
     botTurnRepositoryFake(turns),
     botStreamFake(stream),
     botLoopResolverFake(loopsOf),
+    CALL_CLOCK,
   );
   return { handler, turns, stream, loopsOf };
 }
@@ -74,7 +79,7 @@ const due = (at: Date, run = 1) =>
 
 describe('RunBotLoopCommandHandler', () => {
   it('queues the run as the owner, keyed by the loop and its count, with the next one due an interval on', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = new Date(CALL_AT.getTime() - 1_000);
     const { handler, turns, stream } = setup(loop(at));
     await handler.execute(due(at));
     const [turn, opening, , , times] = vi.mocked(turns.enqueueLoopRun).mock.calls[0];
@@ -90,7 +95,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('does nothing for a job that is not the next run any more, nor for a loop gone', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = new Date(CALL_AT.getTime() - 1_000);
     const moved = setup(loop(new Date(at.getTime() + 60_000)));
     await moved.handler.execute(due(at));
     await moved.handler.execute(due(at, 2));
@@ -102,7 +107,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('ends an expired loop with its line instead of running it', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = new Date(CALL_AT.getTime() - 1_000);
     const { handler, turns, loopsOf } = setup(loop(at, at));
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(
@@ -114,7 +119,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('stops the loop of an owner who can no longer act in the workspace', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = new Date(CALL_AT.getTime() - 1_000);
     const { handler, turns, loopsOf } = setup(loop(at), false);
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(

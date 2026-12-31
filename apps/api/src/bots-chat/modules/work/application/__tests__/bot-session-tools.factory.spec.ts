@@ -20,6 +20,7 @@ import { FindSessionQuery } from '../../../../../sessions/queries/find-session/f
 import { LinkTaskSessionCommand } from '../../../../../tasks/commands/link-task-session/link-task-session.command';
 import { FindTaskQuery } from '../../../../../tasks/queries/find-task/find-task.query';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { BOT_APPROVAL_RESULT_MAX } from '../../../../domain/approvals/bot-approval.entity';
@@ -72,6 +73,7 @@ const context = (
   permissions: NO_PERMISSIONS,
   approvals,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
 });
 
@@ -273,7 +275,7 @@ function setup(
       queryBusFake(queryBus.execute),
       commandBusFake(commandBus.execute),
       botSessionWatchResolverFake(watches),
-      new BotSessionWaitResolver(queryBusFake(queryBus.execute)),
+      new BotSessionWaitResolver(queryBusFake(queryBus.execute), CALL_CLOCK),
       new BotSessionLinkResolver(
         new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
       ),

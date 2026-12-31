@@ -159,7 +159,7 @@ export class BotMailToolsFactory implements BotToolArea {
                 .join('\n'),
             );
           } catch (error) {
-            sections.push(`${describeAccount(connection)}: ${describeToolFailure(error)}`);
+            sections.push(`${describeAccount(connection)}: ${describeToolFailure(error, context)}`);
           }
         }
         return [MAIL_UNTRUSTED_NOTE, ...sections].join('\n\n');

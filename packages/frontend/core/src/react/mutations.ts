@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type NetworkMode,
   type QueryClient,
   type QueryKey,
   type UseMutationOptions,
@@ -74,6 +75,8 @@ export interface MutationSpec<TApp, TData, TVariables> {
    * until it lands.
    */
   update?: (queryClient: QueryClient, data: TData, variables: TVariables) => unknown;
+  /** `'always'` for a write that fails at once with the connection down, rather than wait for it. */
+  networkMode?: NetworkMode;
 }
 
 /**
@@ -104,6 +107,7 @@ export function defineMutation<TApp>(useApp: () => TApp) {
       const app = useApp();
       const queryClient = useQueryClient();
       return useMutation({
+        networkMode: spec.networkMode,
         mutationFn: (variables: TVariables) => spec.run(app, variables),
         ...withCacheOnSuccess(options, (data, variables) => {
           for (const queryKey of spec.invalidates?.(data, variables) ?? []) {

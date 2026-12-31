@@ -364,6 +364,14 @@ export {
   FigureTableRow,
   FigureTableRowSkeleton,
 } from './components/figure-table';
+export {
+  FileEditor,
+  FileEditorBar,
+  FileEditorNote,
+  FileEditorPaper,
+  FileEditorState,
+  FileEditorToolbar,
+} from './components/file-editor';
 export { FileIcon } from './components/file-icon';
 export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
 export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';

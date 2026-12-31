@@ -4,6 +4,7 @@ import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fake
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -47,6 +48,7 @@ function setup(
     permission: 'full',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     seesImages: true,
     approvals: { request },

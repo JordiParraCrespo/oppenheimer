@@ -20,6 +20,7 @@ export {
   type ChatgptLoginState,
   type CreateBotSkillInput,
   documentConflictRevision,
+  documentOverBy,
   type IssuedBotRoutineWebhook,
   type PersonAbout,
   type PersonFactPage,

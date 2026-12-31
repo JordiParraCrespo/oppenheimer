@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import {
   type BotToolArea,
@@ -38,7 +39,10 @@ export class BotProductToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
   readonly group = 'web' as const;
 
-  constructor(@Inject(WEB_PAGE) private readonly web: WebPagePort) {}
+  constructor(
+    @Inject(WEB_PAGE) private readonly web: WebPagePort,
+    private readonly clock: Clock,
+  ) {}
 
   definitions(): readonly BotToolDefinition[] {
     return [
@@ -137,7 +141,12 @@ export class BotProductToolsFactory implements BotToolArea {
             const retailer = new URL(page.url).hostname.replace(/^www\./, '');
             pages.push({
               url: page.url,
-              verdict: verifyPage(query, listings, { url: page.url, retailer }, new Date()),
+              verdict: verifyPage(
+                query,
+                listings,
+                { url: page.url, retailer },
+                this.clock.now().toDate(),
+              ),
             });
           }
           const { summary, details } = lookupAnswer(query, pages, (time) =>

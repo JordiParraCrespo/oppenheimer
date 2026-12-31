@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -53,6 +53,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     private readonly dataSource: DataSource,
     private readonly outbox: OutboxService,
     private readonly mapper: BotMemoryDreamMapper,
+    private readonly clock: Clock,
   ) {}
 
   async findState(organizationId: string, botId: string): Promise<DreamState> {
@@ -183,7 +184,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
         reason: `bot ${botId}: a day since its skills were last tidied`,
         aggregateId: botId,
         correlationId,
-        availableAt: Time.now().add(Duration.milliseconds(timing.delayMs)).toDate(),
+        availableAt: this.clock.now().add(Duration.milliseconds(timing.delayMs)).toDate(),
       });
       return true;
     });

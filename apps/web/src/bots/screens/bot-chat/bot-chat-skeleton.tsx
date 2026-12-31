@@ -50,7 +50,7 @@ export function BotChatSkeleton({ tabs }: { tabs?: ReactNode }) {
       {tabs ? <PageBar title={tabs} tone="chrome" actions={wrench} /> : null}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1 overflow-hidden px-4 pt-31 md:pt-34 pb-4 sm:px-8">
+          <div className="relative min-h-0 flex-1 overflow-hidden px-4 pt-29 pb-4 sm:px-8">
             <ChatFloatingHead
               leading={tabs ? null : <SidebarToggle variant="floating" size="md" />}
               actions={tabs ? null : wrench}

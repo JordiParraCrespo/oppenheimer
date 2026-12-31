@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { SessionPlace } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
@@ -17,6 +17,7 @@ import {
 } from '../../../../../__tests__/bot-chat-ports.spec-support';
 import { sessionOf, sessionTurnOf } from '../../../../../__tests__/bot-entities.spec-support';
 import { botOwnerScopeResolverFake } from '../../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../../../__tests__/call-clock.spec-support';
 import { BotWakeTurnsResolver } from '../../../../../application/turns/bot-wake-turns.resolver';
 import { botSubscriptionRepositoryFake } from '../../../__tests__/work-ports.spec-support';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
@@ -89,6 +90,7 @@ function setup(options: {
   queued?: 'staged' | 'existing';
   check?: number;
   look?: LookState | null;
+  clock?: FakeClock;
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
   const subscriptions = watched(
@@ -122,6 +124,7 @@ function setup(options: {
       queryBusFake(queries.execute),
     ),
     checks,
+    options.clock ?? CALL_CLOCK,
   );
   const run = () =>
     handler.execute(
@@ -169,7 +172,7 @@ describe('CheckStalledSessionCommandHandler', () => {
       expect(first.subscriptions.recordWake).not.toHaveBeenCalled();
       const [next, at] = first.checks.schedule.mock.calls[0];
       expect(next).toMatchObject({ turn: 1, check: 2 });
-      expect(Math.round((at.getTime() - Date.now()) / 60_000)).toBe(10);
+      expect(Math.round((at.getTime() - CALL_AT.getTime()) / 60_000)).toBe(10);
 
       const later = setup({ read, check: next.check, look: next.look, queued: 'existing' });
       await later.run();
@@ -196,7 +199,7 @@ describe('CheckStalledSessionCommandHandler', () => {
   // What breaks this: a bot that hands work off and only hears back when it
   // ends, so an agent gone idle or off track sits unseen until the person asks.
   it('wakes the bot for a look at a task that moved, and stages the next look 10 minutes on', async () => {
-    const handedOffAt = Date.now() - 15 * 60_000;
+    const handedOffAt = CALL_AT.getTime() - 15 * 60_000;
     const look = { seen: 'before', since: handedOffAt, step: 0, handedOffAt };
     const { turns, checks, subscriptions, run } = setup({
       read: session('in_progress', true),
@@ -213,20 +216,14 @@ describe('CheckStalledSessionCommandHandler', () => {
     const [next, at] = checks.schedule.mock.calls[0];
     expect(next).toMatchObject({ subscriptionId: 'sub-1', turn: 1, check: 3 });
     expect(next.look).toMatchObject({ step: 0, handedOffAt });
-    expect(at.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
+    expect(at.getTime() - CALL_AT.getTime()).toBeGreaterThan(9 * 60_000);
     expect(subscriptions.recordWake).not.toHaveBeenCalled();
   });
 
   describe('how long the task has run', () => {
     const NOW = Date.parse('2026-12-23T12:00:00.000Z');
 
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+    const clock = new FakeClock(Time.fromEpochMilliseconds(NOW));
 
     // What breaks this: the minutes floored, read in another unit, a hand-off
     // at the epoch taken for none, or a clock set back since the hand-off
@@ -243,6 +240,7 @@ describe('CheckStalledSessionCommandHandler', () => {
         read: session('in_progress', true),
         check: 2,
         look,
+        clock,
       });
       await run();
       expect(turns.enqueueOnce.mock.calls[0][1].content).toContain(
@@ -258,7 +256,7 @@ describe('CheckStalledSessionCommandHandler', () => {
   // What breaks this: two chains of looks on one task (a second follow, a
   // watch) each waking the bot for the same change.
   it('keys a look by what it saw, so two chains wake the bot once for one change', async () => {
-    const at = Date.now() - 15 * 60_000;
+    const at = CALL_AT.getTime() - 15 * 60_000;
     const keys: string[] = [];
     for (const check of [2, 5]) {
       const look = { seen: 'before', since: at, step: 0, handedOffAt: at };
@@ -273,21 +271,21 @@ describe('CheckStalledSessionCommandHandler', () => {
   // moved (#1342: no look without new activity, zero tokens).
   it('runs no turn when nothing moved, and looks again a gap further on', async () => {
     const read = session('in_progress', true);
-    const now = Date.now();
+    const now = CALL_AT.getTime();
     const look = { seen: activityMarkOf(read), since: now, step: 1, handedOffAt: now };
     const { turns, checks, run } = setup({ read, check: 3, look });
     await run();
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
     const [next, at] = checks.schedule.mock.calls[0];
     expect(next.look).toMatchObject({ step: 2, since: now });
-    expect(Math.round((at.getTime() - Date.now()) / 60_000)).toBe(40);
+    expect(Math.round((at.getTime() - CALL_AT.getTime()) / 60_000)).toBe(40);
   });
 
   // What breaks this: looks forever on a session left quiet, or a person
   // never told it went quiet.
   it('wakes the bot once after a day with nothing new, and looks no more', async () => {
     const read = session('in_progress', true);
-    const dayAgo = Date.now() - 24 * 60 * 60_000;
+    const dayAgo = CALL_AT.getTime() - 24 * 60 * 60_000;
     const look = { seen: activityMarkOf(read), since: dayAgo, step: 3, handedOffAt: dayAgo };
     const { turns, checks, run } = setup({ read, check: 20, look });
     await run();

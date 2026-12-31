@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
 import {
@@ -42,10 +43,11 @@ export class BotDreamResolver {
     @Inject(BOT_CONVERSATION_SUMMARY_REPOSITORY)
     private readonly summaries: BotConversationSummaryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async dream(organizationId: string, botId: string, force: boolean): Promise<DreamWrite | null> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const bot = await this.access.findBot(organizationId, botId);
     if (!bot) return null;
     // The trigger claimed the day's slot when it staged this job, so a retry
@@ -79,7 +81,7 @@ export class BotDreamResolver {
       { organizationId, botId, purpose: 'dream' },
     );
     const ownLeft = keep.filter((fact) => fact.botId === botId).length;
-    const plan = readDream(answer, refs, ownLeft, new Date());
+    const plan = readDream(answer, refs, ownLeft, now);
     if (!plan) {
       this.logger.warn({ message: "A bot's dream answered nothing usable", botId });
       return null;

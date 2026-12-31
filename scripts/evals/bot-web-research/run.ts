@@ -27,6 +27,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check, type Judge } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
@@ -174,6 +175,7 @@ function context(): BotToolContext {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     credentialScopes: null,
     approvals: { request: async () => ({ status: 'requested', approvalId: 'approval-1' }) },
   };

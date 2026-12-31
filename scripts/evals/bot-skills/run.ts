@@ -33,6 +33,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { CreateBotSkillCommand } from '../../../apps/api/src/bots/commands/create-bot-skill/create-bot-skill.command';
@@ -432,7 +433,12 @@ const answer = (c: Case): Promise<Turn> => {
   const spec = { ...file.workspace, hosts: c.hosts ?? file.workspace.hosts };
   const space = workspace(spec);
   const store = skillStore(c.skills);
-  const skills = new BotSkillToolsFactory(store.queryBus, store.commandBus, store.skillRows);
+  const skills = new BotSkillToolsFactory(
+    store.queryBus,
+    store.commandBus,
+    store.skillRows,
+    systemClock,
+  );
   const skillTools = skills.definitions().map((definition) => {
     const bound = definition.bind(space.context);
     return {

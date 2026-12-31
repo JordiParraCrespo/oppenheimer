@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedStack } from '@oppenheimer/backend-core';
 import { RequestContextService } from '@oppenheimer/backend-ddd';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import {
@@ -58,6 +58,7 @@ export class BotSessionWatchResolver {
     @Inject(BOT_STALL_CHECKS) private readonly stallChecks: BotStallChecksPort,
     private readonly queries: QueryBus,
     private readonly commands: CommandBus,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -111,7 +112,7 @@ export class BotSessionWatchResolver {
     session: WorkSessionEntity,
     turn: number,
   ): Promise<void> {
-    const now = Date.now();
+    const now = this.clock.now();
     try {
       await this.stallChecks.schedule(
         {
@@ -120,11 +121,9 @@ export class BotSessionWatchResolver {
           sessionId: session.id,
           turn,
           check: 1,
-          look: firstLookOf(session, now),
+          look: firstLookOf(session, now.toEpochMilliseconds()),
         },
-        Time.fromEpochMilliseconds(now)
-          .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
-          .toDate(),
+        now.add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS)).toDate(),
         RequestContextService.getCorrelationId() ?? null,
       );
     } catch (error) {

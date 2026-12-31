@@ -1,5 +1,8 @@
 import type { GithubListRead } from '../../../../../github/infrastructure/github-app.port';
-import { describeToolFailure } from '../../../../application/tools/bot-tool.factory';
+import {
+  type BotToolCallContext,
+  describeToolFailure,
+} from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
 import { BODY_MAX, TITLE_MAX, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
@@ -177,9 +180,10 @@ function describeFailingChecks(failing: PullRequestDetailView['checkCounts']['fa
 
 export function describeFiles(
   files: PromiseSettledResult<GithubListRead<PullRequestFileView>>,
+  context: BotToolCallContext,
 ): string[] {
   if (files.status === 'rejected') {
-    return [`Files: could not be read. ${describeToolFailure(files.reason)}`];
+    return [`Files: could not be read. ${describeToolFailure(files.reason, context)}`];
   }
   const { items, stoppedShort } = files.value;
   if (items.length === 0) return ['Files: none changed.'];

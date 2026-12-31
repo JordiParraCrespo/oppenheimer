@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { Clock } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
@@ -25,7 +26,10 @@ import { type SummaryRefusal, summaryOutcome } from '../domain/memory/bot-summar
 export class BotSummariesProcessor extends WorkerHost {
   private readonly logger = new Logger(BotSummariesProcessor.name);
 
-  constructor(private readonly commandBus: CommandBus) {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -41,7 +45,7 @@ export class BotSummariesProcessor extends WorkerHost {
     try {
       await this.commandBus.execute(new SummarizeBotConversationCommand({ organizationId, botId }));
     } catch (error) {
-      const outcome = summaryOutcome(refusalOf(error), new Date());
+      const outcome = summaryOutcome(refusalOf(error), this.clock.now().toDate());
       switch (outcome.kind) {
         case 'retry':
           throw error;

@@ -18,6 +18,7 @@ import { FindSessionQuery } from '../../../../../sessions/queries/find-session/f
 import { FindSessionsQuery } from '../../../../../sessions/queries/find-sessions/find-sessions.query';
 import { projectOf, sessionOf } from '../../../../__tests__/bot-entities.spec-support';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -51,6 +52,7 @@ const contextOf = (permission: BotToolContext['permission']): BotToolContext => 
   permission,
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: {
     request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'approval-1' })),

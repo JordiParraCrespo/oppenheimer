@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -352,6 +353,7 @@ describe('bot summary boundary (integration)', () => {
       messages,
       completions,
       access,
+      systemClock,
     );
     const fold = () =>
       handler.execute(new SummarizeBotConversationCommand({ organizationId, botId: bot.id }));

@@ -3,6 +3,7 @@ import type { BotTurnOrigin, Scope } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { botToolboxOver } from '../../../../__tests__/bot-toolbox.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { raisedCard } from '../../../../application/tools/bot-tool.factory';
 import {
@@ -69,6 +70,7 @@ function setup(
     permission: options.permission ?? 'auto',
     permissions: options.permissions ?? ALLOWED,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     origin: options.origin ?? 'message',
     lane: 'owner',
     credentialScopes: granted,

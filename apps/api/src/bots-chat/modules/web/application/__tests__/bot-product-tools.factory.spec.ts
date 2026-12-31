@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { type Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -63,11 +65,12 @@ const context = (budget = new BotTurnBudget()): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget,
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
-function setup() {
+function setup(clock: Clock = CALL_CLOCK) {
   const web = {
     fetch: vi.fn<WebPagePort['fetch']>(async (url): Promise<WebPageResult> => {
       const html = PAGES[url];
@@ -89,7 +92,7 @@ function setup() {
     }),
     fetchImage: vi.fn<WebPagePort['fetchImage']>(),
   };
-  const [lookup] = new BotProductToolsFactory(web).definitions();
+  const [lookup] = new BotProductToolsFactory(web, clock).definitions();
   const run = async (input: Record<string, unknown>, turn = context()) =>
     (await lookup.bind(turn).run(input, { signal: new AbortController().signal })).content;
   return { web, run, lookup };
@@ -322,21 +325,16 @@ describe('BotProductToolsFactory', () => {
   });
 
   it('holds a date-only price validity to the end of that day in Spain, never later, and refuses a date not on the calendar', async () => {
-    vi.useFakeTimers({ now: new Date('2026-11-29T22:30:00Z'), toFake: ['Date'] });
-    try {
-      const { run } = setup();
-      const content = await run({
-        model: 'Galaxy S24',
-        variant: {},
-        country: 'ES',
-        urls: ['https://moviles.example/validity'],
-      });
-      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-11-29.');
-      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-02-30.');
-      expect(content).toContain('- 219.00 EUR item price');
-    } finally {
-      vi.useRealTimers();
-    }
+    const { run } = setup(new FakeClock(Time.fromDate(new Date('2026-11-29T22:30:00Z'))));
+    const content = await run({
+      model: 'Galaxy S24',
+      variant: {},
+      country: 'ES',
+      urls: ['https://moviles.example/validity'],
+    });
+    expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-11-29.');
+    expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-02-30.');
+    expect(content).toContain('- 219.00 EUR item price');
   });
 
   it('takes a size after the model for the variant it is, and a brand written as text', async () => {

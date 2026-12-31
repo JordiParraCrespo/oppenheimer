@@ -13,6 +13,7 @@ import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-b
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
@@ -51,6 +52,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -674,7 +676,7 @@ describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
       queryBusFake(vi.fn()),
       commandBusFake(commandBus.execute),
     );
-    const own: BotToolContext = { ...context, budget: new BotTurnBudget() };
+    const own: BotToolContext = { ...context, budget: new BotTurnBudget(), clock: CALL_CLOCK };
     const call = (name: string, input: unknown) => {
       const found = factory.definitions().find((definition) => definition.name === name);
       if (!found) throw new Error(`no tool ${name}`);

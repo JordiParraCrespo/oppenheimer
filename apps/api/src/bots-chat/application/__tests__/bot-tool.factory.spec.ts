@@ -1,10 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
@@ -82,6 +83,7 @@ function setup(
     permission: 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals,
     ...extra,
@@ -195,6 +197,7 @@ describe('defineBotTool, an asking tool', () => {
         timeZone: 'UTC',
         permission: 'auto',
         budget: new BotTurnBudget(),
+        clock: CALL_CLOCK,
         credentialScopes: null,
         approvalId: 'approval-1',
         ...watch(approvedWriteFake()),
@@ -226,6 +229,7 @@ describe('defineBotTool, a call that starts a session', () => {
     permission: 'full' as const,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
 
@@ -600,6 +604,7 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
         permission: 'full',
         permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
+        clock: CALL_CLOCK,
         credentialScopes: null,
         approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
       })
@@ -648,9 +653,20 @@ describe('describeToolFailure', () => {
       detail: 'GitHub answered this request with an error.',
       upstreamMessage: 'Validation Failed: line must be part of the diff',
     });
-    expect(describeToolFailure(refused)).toBe(
+    expect(describeToolFailure(refused, { clock: CALL_CLOCK })).toBe(
       `GITHUB_009: ${GithubErrors.UPSTREAM_FAILED.message}. Validation Failed: line must be part of the diff`,
     );
     expect(JSON.stringify(refused.getResponse())).not.toContain('Validation Failed');
+  });
+
+  // What breaks this: a wait counted from another clock than the call's.
+  it('says how long to wait for a system that limits us, counted from the call', () => {
+    const limited = new AppError(GithubErrors.UPSTREAM_FAILED, {
+      extensions: {
+        upstream: 'GitHub',
+        resetAt: CALL_CLOCK.now().add(Duration.seconds(90)).toDate().toISOString(),
+      },
+    });
+    expect(describeToolFailure(limited, { clock: CALL_CLOCK })).toContain('in about 90 s');
   });
 });

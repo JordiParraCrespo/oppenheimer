@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type {
@@ -131,6 +132,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
     @Inject(PLACES) private readonly places: PlacesPort,
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
     @Inject(PLACES_USAGE_REPOSITORY) private readonly usage: PlacesUsageRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -143,8 +145,9 @@ export class BotPlacesToolsFactory implements BotToolArea {
     organizationId: string,
     sku: PlacesSku,
     timeZone: string,
+    now: Date,
   ): Promise<BotToolAnswer | null> {
-    const billing = placesBillingMonthOf(new Date());
+    const billing = placesBillingMonthOf(now);
     const free = PLACES_FREE_CALLS[sku];
     if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
     const resetsOn = localDateOf(billing.resetsAt, timeZone);
@@ -159,9 +162,9 @@ export class BotPlacesToolsFactory implements BotToolArea {
    * The workspace's Google Places key (Settings → Model providers), opened for
    * one call, or null when it has none: the tools then say so and spend nothing.
    */
-  private async keyOf(organizationId: string): Promise<TurnCredential | null> {
+  private async keyOf(organizationId: string, now: Date): Promise<TurnCredential | null> {
     if (!(await this.credentials.has(organizationId, 'google_places'))) return null;
-    return this.credentials.forTurn(organizationId, 'google_places', new Date());
+    return this.credentials.forTurn(organizationId, 'google_places', now);
   }
 
   definitions(): readonly BotToolDefinition[] {
@@ -185,7 +188,8 @@ export class BotPlacesToolsFactory implements BotToolArea {
           languageCode,
         }),
         run: async (input, context, signal) => {
-          const access = await this.keyOf(context.organizationId);
+          const askedAt = this.clock.now().toDate();
+          const access = await this.keyOf(context.organizationId, askedAt);
           if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('places_search', PLACE_SEARCHES_PER_TURN)) {
             return notDone(
@@ -199,6 +203,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
             context.organizationId,
             placesSkuOf({ kind: 'search' }),
             context.timeZone,
+            askedAt,
           );
           if (refused) return refused;
           const { search, line } = searchOf(input);
@@ -245,7 +250,8 @@ export class BotPlacesToolsFactory implements BotToolArea {
           languageCode,
         }),
         run: async (input, context, signal) => {
-          const access = await this.keyOf(context.organizationId);
+          const askedAt = this.clock.now().toDate();
+          const access = await this.keyOf(context.organizationId, askedAt);
           if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('place_details', PLACE_LOOKUPS_PER_TURN)) {
             return notDone(
@@ -259,6 +265,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
             context.organizationId,
             placesSkuOf({ kind: 'details', hours: input.hours }),
             context.timeZone,
+            askedAt,
           );
           if (refused) return refused;
           let place: PlaceDetails | null;
@@ -280,7 +287,8 @@ export class BotPlacesToolsFactory implements BotToolArea {
               promptText('web/tools-places.not-found', { placeId: input.placeId }),
               'Google knows no such place',
             );
-          const now = new Date();
+          // After Google's answer: when the hours were read is what the person is told.
+          const now = this.clock.now().toDate();
           const date = input.date ?? placeToday(now, place.utcOffsetMinutes, context.timeZone);
           const today = placeToday(now, place.utcOffsetMinutes, context.timeZone);
           return detailsText(place, {

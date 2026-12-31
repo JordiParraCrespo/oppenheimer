@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
@@ -110,6 +111,7 @@ function hostTools(item: Case): { tools: EvalTool[]; asked: string[] } {
     credentialScopes: null,
     seesImages: true,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     approvals: {
       request: async (call) => {
         const waiting = asked.at(0);

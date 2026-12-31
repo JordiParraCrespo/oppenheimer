@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../../sessions/queries/find-session/find-session.query';
 import type { BotToolCallContext } from '../../../../application/tools/bot-tool.factory';
@@ -21,7 +21,10 @@ import { cloudLinkOf } from './bot-cloud-session.policy';
  */
 @Injectable()
 export class BotSessionWaitResolver {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
+  ) {}
 
   async wait(
     context: BotToolCallContext,
@@ -29,17 +32,18 @@ export class BotSessionWaitResolver {
     seconds: number,
     signal: AbortSignal,
   ): Promise<string> {
-    const started = Time.now();
+    const started = this.clock.now();
     const deadline = started.add(Duration.seconds(seconds));
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       );
       const outcome = sessionWaitOutcome(waitViewOf(session));
-      const waited = Math.round(Time.now().since(started).toSeconds());
+      const now = this.clock.now();
+      const waited = Math.round(now.since(started).toSeconds());
       if (
         outcome.settled ||
-        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
+        now.add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
       ) {
         return sessionWaitAnswer(sessionId, outcome, waited);
       }
@@ -61,7 +65,7 @@ export class BotSessionWaitResolver {
     seconds: number,
     signal: AbortSignal,
   ): Promise<WorkSessionEntity> {
-    const deadline = Time.now().add(Duration.seconds(seconds));
+    const deadline = this.clock.now().add(Duration.seconds(seconds));
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
@@ -70,7 +74,7 @@ export class BotSessionWaitResolver {
         cloudLinkOf(session) !== null || session.state === 'failed' || session.isResolved;
       if (
         settled ||
-        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
+        this.clock.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
       )
         return session;
       await pause(BOT_SESSION_WAIT_POLL_MS, signal);

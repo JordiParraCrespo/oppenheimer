@@ -1150,7 +1150,7 @@ function ChatChromeBody() {
           actions={<ChatFaceSkeleton />}
         >
           <ChatFace
-            avatar={<BotAvatar option={{ initials: 'JU' }} size={76} face={{ color: 'mint' }} />}
+            avatar={<BotAvatar option={{ initials: 'JU' }} size={56} face={{ color: 'mint' }} />}
             status={
               <StatusDot state="completed" density="compact">
                 <span className="sr-only">Connected</span>

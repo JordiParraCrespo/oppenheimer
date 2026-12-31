@@ -6,6 +6,7 @@ import {
   botUsageRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotCompletionResolver } from '../../../application/turns/bot-completion.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotConversationSummaryRepositoryPort } from '../../../database/bot-conversation-summary.repository.port';
@@ -92,19 +93,21 @@ function setup(
       botUsageRepositoryFake({ recordCall: async () => undefined }),
     ),
     botModelAccessResolverFake(access),
+    CALL_CLOCK,
   );
   const run = () =>
     handler.execute(
       new SummarizeBotConversationCommand({ organizationId: 'org-1', botId: 'bot-1' }),
     );
-  return { run, summaries, messages, requests, complete };
+  return { run, summaries, messages, requests, complete, access };
 }
 
 describe('SummarizeBotConversationCommandHandler', () => {
   it('writes a first summary of the oldest messages with the bot’s model, key and no tools', async () => {
     const uncovered = long();
-    const { run, summaries, requests } = setup({ uncovered });
+    const { run, summaries, requests, access } = setup({ uncovered });
     await run();
+    expect(access.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       provider: 'glm',

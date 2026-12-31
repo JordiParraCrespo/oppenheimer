@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   BOT_SKILL_NUDGE_AFTER_STEPS,
@@ -62,6 +63,7 @@ const context: BotToolContext = {
   permission: 'full',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };

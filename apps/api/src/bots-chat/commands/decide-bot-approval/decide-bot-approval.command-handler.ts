@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { decideApproval } from '../../application/approvals/bot-approval-decision.policy';
@@ -37,6 +37,7 @@ export class DecideBotApprovalCommandHandler
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DecideBotApprovalCommand): Promise<string> {
@@ -55,7 +56,7 @@ export class DecideBotApprovalCommandHandler
     }
     const found = await this.turns.findOne(scope, bot.id, approval.turnId);
     const asked = found.isSome() ? found.unwrap() : null;
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const { effects, cancelAsking } = decideApproval(
       approval,
       decision,

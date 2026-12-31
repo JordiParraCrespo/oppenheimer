@@ -1,6 +1,7 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ClockModule } from '@oppenheimer/backend-core';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { TURN_CREDENTIALS } from '../../../../bots/bots.di-tokens';
 import { BotToolAreaRegistry } from '../../../application/tools/bot-tool-area.registry';
@@ -25,6 +26,7 @@ import { placesUsageRepositoryFake } from './places-ports.spec-support';
 describe('PlacesModule', () => {
   it('asks AEMET about Spain and one worldwide source about the rest, and names its tools', async () => {
     const app = await Test.createTestingModule({
+      imports: [ClockModule],
       providers: [
         ...Reflect.getMetadata(MODULE_METADATA.PROVIDERS, PlacesModule),
         BotToolAreaRegistry,

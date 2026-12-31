@@ -6,6 +6,7 @@ import {
   botMessageRepositoryFake,
   botStreamFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { type StoredDream, undoLineId } from '../../../domain/memory/bot-dream.policy';
 import { UndoBotMemoryDreamCommand } from '../undo-bot-memory-dream.command';
 import { UndoBotMemoryDreamCommandHandler } from '../undo-bot-memory-dream.command-handler';
@@ -22,7 +23,7 @@ const undone = {
   id: DREAM,
   factsBefore: 12,
   factsAfter: 5,
-  undoneAt: new Date('2026-12-01T10:00:00Z'),
+  undoneAt: new Date('2026-12-01T09:00:00Z'),
 } as StoredDream;
 
 function setup(dream: StoredDream | null, inserted = true) {
@@ -34,6 +35,7 @@ function setup(dream: StoredDream | null, inserted = true) {
     botMemoryDreamRepositoryFake({ undo: async () => dream }),
     messages,
     stream,
+    CALL_CLOCK,
   );
   const run = () => handler.execute(new UndoBotMemoryDreamCommand({ scope, botId: bot.id }));
   return { lookup, messages, stream, run };
@@ -59,6 +61,16 @@ describe('UndoBotMemoryDreamCommandHandler', () => {
       turnId: null,
       messageId: line.id,
     });
+  });
+
+  it('dates the line by the undo, or by now for one stored with no instant', async () => {
+    const dated = setup(undone);
+    await dated.run();
+    expect(dated.messages.insertOnce.mock.calls[0][0].createdAt).toEqual(undone.undoneAt);
+
+    const undated = setup({ ...undone, undoneAt: null });
+    await undated.run();
+    expect(undated.messages.insertOnce.mock.calls[0][0].createdAt).toEqual(CALL_AT);
   });
 
   it('announces nothing when the chat already has the line', async () => {

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotEngine, BotEngineEvent, BotSteering } from '@oppenheimer/backend-agents';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import type {
   TurnCredential,
@@ -59,6 +59,7 @@ export class BotTurnKeyFailoverResolver {
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
     private readonly context: BotTurnContextResolver,
     private readonly steering: BotSteeringFactory,
+    private readonly clock: Clock,
   ) {}
 
   async run(turn: BotTurnEntity, first: ResolvedBotTurn, io: BotTurnRunIo): Promise<BotTurnRun> {
@@ -67,13 +68,9 @@ export class BotTurnKeyFailoverResolver {
       const run = await this.attempt(turn, shape, io, attempt < MODEL_PROVIDER_KEYS_MAX);
       const { organizationId, provider } = turn;
       if (run.refusedForCredit) {
-        const next = await this.credentials.spent(
-          organizationId,
-          provider,
-          shape.credential,
-          new Date(),
-        );
-        const again = next && run.heldBack ? await this.context.resolve(turn, new Date()) : null;
+        const now = this.clock.now().toDate();
+        const next = await this.credentials.spent(organizationId, provider, shape.credential, now);
+        const again = next && run.heldBack ? await this.context.resolve(turn, now) : null;
         if (again) {
           this.logger.log({
             message: 'A bot turn moved to its provider’s next key',

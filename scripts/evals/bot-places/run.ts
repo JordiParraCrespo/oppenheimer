@@ -29,6 +29,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/model-access/turn-credentials.port';
@@ -217,12 +218,13 @@ function context(): BotToolContext {
     permissions: NO_PERMISSIONS,
     credentialScopes: null,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     approvals: { request: async () => ({ kind: 'refused' }) as never },
   };
 }
 
 function placesTools(port: PlacesPort): EvalTool[] {
-  const bound = new BotPlacesToolsFactory(port, CREDENTIALS, USAGE)
+  const bound = new BotPlacesToolsFactory(port, CREDENTIALS, USAGE, systemClock)
     .definitions()
     .map((d) => d.bind(context()));
   return bound.map((tool) => ({

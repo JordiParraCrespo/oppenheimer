@@ -8,6 +8,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
@@ -49,6 +50,7 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const [askForm] = factory.definitions();

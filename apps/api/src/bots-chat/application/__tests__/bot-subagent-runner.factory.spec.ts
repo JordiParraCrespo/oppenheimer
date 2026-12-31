@@ -1,7 +1,9 @@
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
+import { type Clock, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { BotStreamEvent } from '@oppenheimer/shared';
 import { botEngineFake } from '../../../__tests__/platform-fakes.spec-support';
 import { botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { SUBAGENT_CONCURRENCY } from '../../domain/turns/bot-subagent.policy';
 import { BotSubagentRunnerFactory } from '../turns/bot-subagent-runner.factory';
 
@@ -17,7 +19,7 @@ const TURN = { botId: 'bot-1', turnId: 'turn-1' };
 
 type Script = (request: BotTurnRequest) => AsyncIterable<BotEngineEvent>;
 
-function setup(script: Script) {
+function setup(script: Script, clock: Clock = CALL_CLOCK) {
   const requests: BotTurnRequest[] = [];
   const engine = botEngineFake({
     run: (request: BotTurnRequest) => {
@@ -31,7 +33,7 @@ function setup(script: Script) {
       published.push(event);
     },
   });
-  return { requests, published, factory: new BotSubagentRunnerFactory(engine, stream) };
+  return { requests, published, factory: new BotSubagentRunnerFactory(engine, stream, clock) };
 }
 
 /** A child that calls a tool, writes `text`, and ends as told. */
@@ -223,12 +225,12 @@ describe('BotSubagentRunnerFactory', () => {
     async function timed(startMs: number, elapsedMs: number, stepMs: number) {
       let monotonic = startMs;
       vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
-      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+      const clock = new FakeClock(Time.fromEpochMilliseconds(NOW));
       const { published, factory } = setup(async function* () {
         monotonic += elapsedMs;
-        vi.setSystemTime(NOW + stepMs);
+        clock.advance(Duration.milliseconds(stepMs));
         yield { type: 'done', reason: 'completed' };
-      });
+      }, clock);
       const [run] = await factory
         .create(MODEL, 'Oppie', [], TURN)
         .run([{ task: 'alpha' }], new AbortController().signal, 'call-9');
@@ -237,7 +239,6 @@ describe('BotSubagentRunnerFactory', () => {
     }
 
     afterEach(() => {
-      vi.useRealTimers();
       vi.restoreAllMocks();
     });
 
