@@ -55,9 +55,6 @@ export class AllowWhatsappChatCommandHandler
 
     const existing = await this.grants.findByChat(of, target.chatId);
     if (existing.isSome()) return this.update(existing.unwrap(), target.chatName, botId);
-    if ((await this.grants.count(of)) >= WHATSAPP_CHAT_GRANTS_MAX) {
-      throw new WhatsappGrantLimitReachedError();
-    }
     const grant = WhatsappChatGrantEntity.allow({
       ...of,
       chatId: target.chatId,
@@ -66,7 +63,9 @@ export class AllowWhatsappChatCommandHandler
       botId: botId ?? null,
       grantedByBotId: command.grantedByBotId,
     });
-    if ((await this.grants.insert(grant)) === 'inserted') return grant.id;
+    const outcome = await this.grants.insert(grant, WHATSAPP_CHAT_GRANTS_MAX);
+    if (outcome === 'inserted') return grant.id;
+    if (outcome === 'limit_reached') throw new WhatsappGrantLimitReachedError();
     // Allowed at the same moment by another call: that one stands, with this bot.
     const raced = await this.grants.findByChat(of, target.chatId);
     if (raced.isNone()) throw new WhatsappGrantNotFoundError();

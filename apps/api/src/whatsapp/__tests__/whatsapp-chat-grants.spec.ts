@@ -85,8 +85,8 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
       const row = rows.find((item) => item.chatId === chatId);
       return row ? Some(row) : None;
     },
-    count: async () => existing + rows.length,
-    insert: vi.fn(async (grant) => {
+    insert: vi.fn(async (grant, limit) => {
+      if (existing + rows.length >= limit) return 'limit_reached' as const;
       rows.push(grant);
       return 'inserted' as const;
     }),
@@ -94,7 +94,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
     delete: vi.fn(async (grant) => {
       rows.splice(rows.indexOf(grant), 1);
     }),
-    route: vi.fn(async () => {}),
+    route: vi.fn(async () => 'routed' as const),
   };
   const queryBus = queryBusFake(vi.fn(async () => ({})));
   const resolver = new WhatsappChatResolver(accounts, messages);
@@ -184,8 +184,9 @@ describe('AllowWhatsappChatCommandHandler', () => {
   });
 
   it('stops at the most chats a number allows', async () => {
-    const { allow } = harness(number({ confirmed: true }), WHATSAPP_CHAT_GRANTS_MAX);
+    const { allow, rows } = harness(number({ confirmed: true }), WHATSAPP_CHAT_GRANTS_MAX);
     expect(await codeOf(allow('Family'))).toBe('WHATSAPP_018');
+    expect(rows).toHaveLength(0);
   });
 
   // What breaks this: someone else allowing chats on a number that is not theirs.

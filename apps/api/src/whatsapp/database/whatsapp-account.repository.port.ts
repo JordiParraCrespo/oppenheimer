@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 
 /**
@@ -16,8 +17,12 @@ export interface WhatsappAccountRepositoryPort {
   findByHostForSystem(hostId: string): Promise<Option<WhatsappAccountEntity>>;
   /** A number by its id, whoever's: for a reply its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<WhatsappAccountEntity>>;
-  /** Inserts a new one, or answers `false`, changing nothing, when its host already holds one. */
-  insert(account: WhatsappAccountEntity): Promise<boolean>;
+  /**
+   * Adds one while the person holds fewer than `limit` in the workspace, on a
+   * host that holds none. A person's are added one at a time, so two at once
+   * never both take the last place. `taken` when the host holds one already.
+   */
+  insert(account: WhatsappAccountEntity, limit: number): Promise<CappedInsertOutcome>;
   /**
    * Writes what the host reported (`report`), and the owner's forgetting when
    * a report of another paired number forgot them. Never the label, the default

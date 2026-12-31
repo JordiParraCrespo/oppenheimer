@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
 
 /**
@@ -11,7 +12,13 @@ export interface CalendarConnectionRepositoryPort {
   findAllOwn(scope: AccessScope): Promise<CalendarConnectionEntity[]>;
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<CalendarConnectionEntity>>;
-  insert(connection: CalendarConnectionEntity): Promise<void>;
+  /**
+   * Adds an account while the person holds fewer than `limit` in the workspace.
+   * Their accounts are added one at a time, so two at once never both take the
+   * last place, nor one colour. `taken` when one they hold by then is this
+   * account, or has its colour.
+   */
+  insert(connection: CalendarConnectionEntity, limit: number): Promise<CappedInsertOutcome>;
   /** Writes a reconnect: the new grant, its account and the status, nothing else. */
   saveGrant(connection: CalendarConnectionEntity): Promise<void>;
   /**

@@ -1,8 +1,4 @@
-import {
-  WHATSAPP_CHAT_GRANTS_MAX,
-  type WhatsappChatHealth,
-  type WhatsappChatRoute,
-} from '@oppenheimer/shared';
+import type { WhatsappChatHealth, WhatsappChatRoute } from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import type { WhatsappKnownChat } from './whatsapp-message.types';
 import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.policy';
@@ -146,16 +142,15 @@ export interface WhatsappRouteChanges {
 /** Why a change of who answers was refused, for the handler to say. */
 export type WhatsappRouteRefusal =
   | { kind: 'unknown'; chatId: string }
-  | { kind: 'not_routable'; chatId: string }
-  | { kind: 'limit' };
+  | { kind: 'not_routable'; chatId: string };
 
 /**
  * Who answers `chatIds` from now on, as grants to write: `none` removes each
  * chat's grant (its messages are only kept); `default` and `bot` allow each
  * chat not allowed yet and set every one's bot (null: the number's default).
  * Only chats Settings lists may be named (`rows`: those of `chatIds` it
- * lists); the number, which allows `allowed` chats now, never allows more
- * than `WHATSAPP_CHAT_GRANTS_MAX`. A chat already as asked writes nothing.
+ * lists). A chat already as asked writes nothing. How many a number may allow
+ * is counted by the write (`WhatsappChatGrantRepositoryPort.route`).
  */
 export function whatsappRouteChanges(
   account: WhatsappRouteAccount,
@@ -163,7 +158,6 @@ export function whatsappRouteChanges(
   chatIds: readonly string[],
   route: WhatsappChatRoute,
   botId: string | null,
-  allowed: number,
 ): WhatsappRouteChanges | WhatsappRouteRefusal {
   const rowOf = new Map(rows.map((row) => [row.chatId, row]));
   const changes: WhatsappRouteChanges = { insert: [], save: [], delete: [] };
@@ -197,9 +191,6 @@ export function whatsappRouteChanges(
         grantedByBotId: null,
       }),
     );
-  }
-  if (allowed - changes.delete.length + changes.insert.length > WHATSAPP_CHAT_GRANTS_MAX) {
-    return { kind: 'limit' };
   }
   return changes;
 }

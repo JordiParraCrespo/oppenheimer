@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import type { WhatsappChatsBy, WhatsappChatTab } from '@oppenheimer/shared';
+import {
+  WHATSAPP_ACCOUNTS_MAX,
+  type WhatsappChatsBy,
+  type WhatsappChatTab,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
@@ -102,7 +106,7 @@ describe('whatsapp chats list (integration)', () => {
       dataSource.getRepository(WhatsappAccountOrmEntity),
       new WhatsappAccountMapper(),
       new OutboxService(dataSource),
-    ).insert(account);
+    ).insert(account, WHATSAPP_ACCOUNTS_MAX);
     await dataSource.query(
       `UPDATE whatsapp_account SET phone = $2, "ownerPhone" = $3, "answeringBotId" = $4 WHERE id = $1`,
       [account.id, NUMBER, OWNER, botA],

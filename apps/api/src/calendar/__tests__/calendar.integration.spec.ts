@@ -1,9 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { ConnectGoogleCalendarCommand } from '../commands/connect-google-calendar/connect-google-calendar.command';
 import { ConnectGoogleCalendarCommandHandler } from '../commands/connect-google-calendar/connect-google-calendar.command-handler';
+import { RecordGoogleCalendarFindingsCommand } from '../commands/record-google-calendar-findings/record-google-calendar-findings.command';
+import { RecordGoogleCalendarFindingsCommandHandler } from '../commands/record-google-calendar-findings/record-google-calendar-findings.command-handler';
 import { RemoveGoogleCalendarConnectionCommand } from '../commands/remove-google-calendar-connection/remove-google-calendar-connection.command';
 import { RemoveGoogleCalendarConnectionCommandHandler } from '../commands/remove-google-calendar-connection/remove-google-calendar-connection.command-handler';
 import { CalendarConnectionMapper } from '../database/calendar-connection.mapper';
@@ -137,6 +140,8 @@ describe('calendar (integration)', () => {
    * (`sealer` seals by prefixing, so the token is the account's subject).
    */
   let nextGrant: CalendarGrant;
+  /** The grant of a code of its own, for connects that run at once. */
+  const grants = new Map<string, CalendarGrant>();
   let calendars: Map<string, () => Promise<ProviderEventsRead>>;
   const range = { from: '2026-10-01', to: '2026-10-31', timeZone: 'UTC' };
   const sealer: TokenSealerPort = tokenSealerFake({
@@ -147,7 +152,7 @@ describe('calendar (integration)', () => {
   const provider = {
     isConfigured: () => true,
     authorizationUrl: () => 'https://accounts.example.test',
-    exchange: async () => nextGrant,
+    exchange: async (code: string) => grants.get(code) ?? nextGrant,
     listEvents: async (grant: CalendarReadGrant) =>
       (
         calendars.get(grant.refreshToken) ??
@@ -166,9 +171,24 @@ describe('calendar (integration)', () => {
     return finishConnecting(user);
   }
 
-  const finishConnecting = (user = userId) =>
+  /** Connects an account for each subject, all at the same moment. */
+  function connectAtOnce(subjects: string[]) {
+    return Promise.allSettled(
+      subjects.map((subject, n) => {
+        const code = `code-${n}`;
+        grants.set(code, {
+          refreshToken: subject,
+          account: { subject, email: `${subject}@example.com` },
+          scopes: ['openid', 'email', GOOGLE_CALENDAR_SCOPE],
+        });
+        return finishConnecting(userId, code);
+      }),
+    );
+  }
+
+  const finishConnecting = (user = userId, code = 'c') =>
     new ConnectGoogleCalendarCommandHandler(provider, sealer, connections, states).execute(
-      new ConnectGoogleCalendarCommand({ scope: scopeOf(user), input: { code: 'c', state: 's' } }),
+      new ConnectGoogleCalendarCommand({ scope: scopeOf(user), input: { code, state: 's' } }),
     );
 
   const readGoogle = () =>
@@ -249,6 +269,9 @@ describe('calendar (integration)', () => {
     calendars.set('sub-home', async () => weeklySync('home'));
 
     const read = await readGoogle();
+    await new RecordGoogleCalendarFindingsCommandHandler(connections).execute(
+      new RecordGoogleCalendarFindingsCommand({ findings: read.findings }),
+    );
 
     expect(read.accounts).toEqual([
       { id: work, status: 'revoked', stoppedShort: false },
@@ -275,22 +298,73 @@ describe('calendar (integration)', () => {
     expect(own.map((c) => c.colorIndex)).toEqual([0, 1, 2, 3, 4]);
   });
 
+  // What breaks this: accounts counted, or a colour picked, before the write, so
+  // connects that run together pass the five or share a colour.
+  it('gives five places and five colours to seven accounts connected at once', async () => {
+    const landed = await connectAtOnce(Array.from({ length: 7 }, (_, n) => `sub-${n}`));
+
+    const refused = landed.filter((one) => one.status === 'rejected');
+    expect(refused.map(({ reason }) => reason.code)).toEqual(['CALENDAR_011', 'CALENDAR_011']);
+    const own = await connections.findAllOwn(scopeOf(userId));
+    expect(own.map((c) => c.colorIndex).sort()).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  // What breaks this: the write trusting the count and the colour of the read
+  // before it. Google Calendars added with a free colour still pass the limit.
+  it('refuses by what is held at the write, not by the colour alone', async () => {
+    const calendar = (accountSubject: string, colorIndex: number, owner = userId) =>
+      CalendarConnectionEntity.connect({
+        organizationId,
+        userId: owner,
+        accountEmail: `${accountSubject}@example.com`,
+        accountSubject,
+        colorIndex,
+        refreshTokenSealed: randomBytes(48),
+        scopes: [GOOGLE_CALENDAR_SCOPE],
+      });
+    expect(await connections.insert(calendar('sub-a', 0), 2)).toBe('inserted');
+    expect(await connections.insert(calendar('sub-a', 1), 2)).toBe('taken');
+    expect(await connections.insert(calendar('sub-b', 0), 2)).toBe('taken');
+    expect(await connections.insert(calendar('sub-b', 1), 2)).toBe('inserted');
+    expect(await connections.insert(calendar('sub-c', 2), 2)).toBe('limit_reached');
+    // Another person of the workspace holds none of these.
+    const other = await insertUser();
+    expect(await connections.insert(calendar('sub-a', 0, other), 1)).toBe('inserted');
+    // Nor does the person in another workspace.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [organizationId, `other-${organizationId.slice(0, 8)}`],
+    );
+    expect(await connections.insert(calendar('sub-a', 0), 1)).toBe('inserted');
+  });
+
+  it('keeps one row of an account connected twice at once, and answers both with it', async () => {
+    const landed = await connectAtOnce(['sub-twice', 'sub-twice']);
+
+    const own = await connections.findAllOwn(scopeOf(userId));
+    expect(own).toHaveLength(1);
+    expect(landed).toEqual(
+      own.flatMap(({ id }) => [id, id].map((value) => ({ status: 'fulfilled', value }))),
+    );
+  });
+
   it('refuses a second row with no subject for the same person, by the index', async () => {
-    const legacy = (email: string) =>
+    const legacy = (email: string, colorIndex: number) =>
       CalendarConnectionEntity.connect({
         organizationId,
         userId,
         accountEmail: email,
         accountSubject: null,
-        colorIndex: 0,
+        colorIndex,
         refreshTokenSealed: randomBytes(48),
         scopes: [GOOGLE_CALENDAR_SCOPE],
       });
-    await connections.insert(legacy('ana@example.com'));
+    await connections.insert(legacy('ana@example.com', 0), GOOGLE_CALENDAR_ACCOUNTS_MAX);
 
-    await expect(connections.insert(legacy('ana.work@example.com'))).rejects.toThrow(
-      /UQ_calendar_connection_user_unkeyed/,
-    );
+    await expect(
+      connections.insert(legacy('ana.work@example.com', 1), GOOGLE_CALENDAR_ACCOUNTS_MAX),
+    ).rejects.toThrow(/UQ_calendar_connection_user_unkeyed/);
     // The same account connected again keys the row it already has.
     await connectAccount('sub-ana', 'ana@example.com');
     const own = await connections.findAllOwn(scopeOf(userId));

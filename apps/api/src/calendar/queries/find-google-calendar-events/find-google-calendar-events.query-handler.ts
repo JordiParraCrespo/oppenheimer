@@ -12,6 +12,7 @@ import {
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
+import type { CalendarAccountFinding } from '../../domain/calendar-account-finding.types';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
 import { dropDuplicateEvents } from '../../domain/calendar-event-dedupe.policy';
 import { isReadableRange } from '../../domain/calendar-range.policy';
@@ -21,12 +22,10 @@ import {
   type CalendarProviderPort,
 } from '../../infrastructure/calendar-provider.port';
 import type { TokenSealerPort } from '../../infrastructure/token-sealer.port';
-import { FindGoogleCalendarEventsQuery } from './find-google-calendar-events.query';
-
-export interface GoogleCalendarEventsRead {
-  events: ConnectionCalendarEvent[];
-  accounts: { id: string; status: GoogleCalendarAccountReadStatus; stoppedShort: boolean }[];
-}
+import {
+  FindGoogleCalendarEventsQuery,
+  type GoogleCalendarEventsRead,
+} from './find-google-calendar-events.query';
 
 interface AccountRead {
   id: string;
@@ -34,14 +33,16 @@ interface AccountRead {
   events: ConnectionCalendarEvent[];
   stoppedShort?: boolean;
   limited?: AppError; // Google's quota problem: the answer when every account hit it
+  finding?: CalendarAccountFinding;
 }
 
 /**
  * Every Google account of the caller's for a range of days, read in parallel
  * and never stored; a meeting two accounts hold is drawn once. A failing
- * account marks only itself: a dropped or unsealable grant marks its row
- * revoked, anything else is `error`. Only a quota that stopped every account
- * answers `CALENDAR_010`, so the console waits as asked.
+ * account marks only itself: a dropped or unsealable grant is `revoked`,
+ * anything else is `error`. It writes nothing: what it learned of an account
+ * is in `findings`. Only a quota that stopped every account is `limited`
+ * (`CALENDAR_010`), so the console waits as asked.
  */
 @QueryHandler(FindGoogleCalendarEventsQuery)
 export class FindGoogleCalendarEventsQueryHandler
@@ -71,7 +72,6 @@ export class FindGoogleCalendarEventsQueryHandler
 
     const reached = reads.filter((read) => read.status !== 'revoked');
     const limited = reached.flatMap((read) => (read.limited ? [read.limited] : []));
-    if (reached.length > 0 && limited.length === reached.length) throw limited[0];
 
     return {
       events: dropDuplicateEvents(
@@ -79,6 +79,8 @@ export class FindGoogleCalendarEventsQueryHandler
         ({ event }) => event.dedupeKey,
       ),
       accounts: reads.map(({ id, status, stoppedShort = false }) => ({ id, status, stoppedShort })),
+      findings: reads.flatMap((read) => (read.finding ? [read.finding] : [])),
+      limited: limited.length === reached.length ? (limited[0] ?? null) : null,
     };
   }
 
@@ -93,24 +95,21 @@ export class FindGoogleCalendarEventsQueryHandler
       refreshToken = this.sealer.open(connection.refreshTokenSealed);
     } catch {
       // Sealed under a key since replaced: only a new grant reads it again.
-      await this.connections.markRevoked(connection);
-      return { id, status: 'revoked', events: [] };
+      return { id, status: 'revoked', events: [], finding: { kind: 'revoked', connection } };
     }
     try {
       const read = await this.provider.listEvents({ connectionId: id, refreshToken }, range);
-      if (connection.accountSubject === null && read.account) {
-        await this.connections.fillSubject(connection, read.account.subject).catch(() => undefined);
-      }
+      const accountSubject = connection.accountSubject === null && read.account?.subject;
       return {
         id,
         status: 'ok',
         events: read.events.map((event) => ({ connectionId: id, event })),
         stoppedShort: read.stoppedShort,
+        finding: accountSubject ? { kind: 'identified', connection, accountSubject } : undefined,
       };
     } catch (error) {
       if (error instanceof CalendarGrantRevokedError) {
-        await this.connections.markRevoked(connection);
-        return { id, status: 'revoked', events: [] };
+        return { id, status: 'revoked', events: [], finding: { kind: 'revoked', connection } };
       }
       const limited = error instanceof AppError ? error : undefined;
       return { id, status: 'error', events: [], limited };

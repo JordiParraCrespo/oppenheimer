@@ -3,6 +3,7 @@ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { WhatsappDevicePort } from '../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
+import type { WhatsappChatRouteRepositoryPort } from '../database/whatsapp-chat-route.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 
 /**
@@ -71,11 +72,22 @@ export function whatsappChatGrantRepositoryFake(
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     findById: vi.fn(answers.findById ?? fake.unexpected('findById')),
     findByChat: vi.fn(answers.findByChat ?? fake.unexpected('findByChat')),
-    count: vi.fn(answers.count ?? fake.unexpected('count')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     route: vi.fn(answers.route ?? fake.unexpected('route')),
+  });
+}
+
+export type WhatsappChatRouteRepositoryFake = PortFake<WhatsappChatRouteRepositoryPort>;
+
+export function whatsappChatRouteRepositoryFake(
+  answers: Partial<WhatsappChatRouteRepositoryPort> = {},
+): WhatsappChatRouteRepositoryFake {
+  const fake = fakeOf<WhatsappChatRouteRepositoryPort>('WhatsappChatRouteRepositoryPort');
+  return fake.track({
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
+    findByIds: vi.fn(answers.findByIds ?? fake.unexpected('findByIds')),
   });
 }
 

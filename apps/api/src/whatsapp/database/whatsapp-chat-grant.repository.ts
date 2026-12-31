@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { None, type Option, Some } from 'oxide.ts';
-import { In, Repository } from 'typeorm';
+import { type EntityManager, In, Not, Repository } from 'typeorm';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappRouteChanges } from '../domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
@@ -46,22 +47,17 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  count(of: WhatsappGrantsOf): Promise<number> {
-    return this.repository.countBy({
-      organizationId: of.organizationId,
-      accountId: of.accountId,
+  async insert(grant: WhatsappChatGrantEntity, limit: number): Promise<CappedInsertOutcome> {
+    const { organizationId, accountId, chatId } = grant;
+    return this.repository.manager.transaction(async (manager) => {
+      await lockNewGrants(manager, grant);
+      const repository = manager.getRepository(WhatsappChatGrantOrmEntity);
+      if (await repository.existsBy({ organizationId, accountId, chatId })) return 'taken';
+      const allowed = await repository.countBy({ organizationId, accountId });
+      if (allowed >= limit) return 'limit_reached';
+      await repository.insert(this.mapper.toPersistence(grant));
+      return 'inserted';
     });
-  }
-
-  async insert(grant: WhatsappChatGrantEntity): Promise<'inserted' | 'taken'> {
-    const result = await this.repository
-      .createQueryBuilder()
-      .insert()
-      .values(this.mapper.toPersistence(grant))
-      .orIgnore()
-      .returning(['id'])
-      .execute();
-    return (result.raw as unknown[]).length === 1 ? 'inserted' : 'taken';
   }
 
   async save(
@@ -82,12 +78,26 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
     });
   }
 
-  async route(of: WhatsappGrantsOf, changes: WhatsappRouteChanges): Promise<void> {
+  async route(
+    of: WhatsappGrantsOf,
+    changes: WhatsappRouteChanges,
+    limit: number,
+  ): Promise<'routed' | 'limit_reached'> {
     const { delete: removed, save: saved, insert: added } = changes;
-    if (removed.length + saved.length + added.length === 0) return;
+    if (removed.length + saved.length + added.length === 0) return 'routed';
     // At most WHATSAPP_ROUTE_CHATS_MAX rows in all.
-    await this.repository.manager.transaction(async (manager) => {
+    return this.repository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(WhatsappChatGrantOrmEntity);
+      if (added.length > 0) {
+        await lockNewGrants(manager, of);
+        // Neither what it removes nor a chat allowed meanwhile, which `added` holds already.
+        const others = await repository.countBy({
+          organizationId: of.organizationId,
+          accountId: of.accountId,
+          chatId: Not(In([...removed, ...added].map((grant) => grant.chatId))),
+        });
+        if (others + added.length > limit) return 'limit_reached';
+      }
       // By chat, so two changes of the same chats wait for each other instead
       // of deadlocking on rows taken in two orders (UQ_whatsapp_chat_grant_chat).
       await manager.query(
@@ -133,6 +143,14 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
           .orUpdate(['botId', 'updatedAt'], ['accountId', 'chatId'])
           .execute();
       }
+      return 'routed';
     });
   }
+}
+
+/** One write that adds to a number's grants at a time: a second waits here, then counts the first's. */
+async function lockNewGrants(manager: EntityManager, of: WhatsappGrantsOf): Promise<void> {
+  await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+    `whatsapp_chat_grant:${of.organizationId}:${of.accountId}`,
+  ]);
 }

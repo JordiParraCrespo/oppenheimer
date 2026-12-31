@@ -1,12 +1,24 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
+import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 
 /**
  * The slack module's ports as typed fakes: fresh per call, every method listed,
  * and a method no answer was given for throws (`port-fake.spec-support.ts`).
  */
+
+export type SlackSealerFake = PortFake<SlackSealerPort>;
+
+export function slackSealerFake(answers: Partial<SlackSealerPort> = {}): SlackSealerFake {
+  const fake = fakeOf<SlackSealerPort>('SlackSealerPort');
+  return fake.track({
+    isConfigured: vi.fn(answers.isConfigured ?? fake.unexpected('isConfigured')),
+    seal: vi.fn(answers.seal ?? fake.unexpected('seal')),
+    open: vi.fn(answers.open ?? fake.unexpected('open')),
+  });
+}
 
 export type SlackAccountRepositoryFake = PortFake<SlackAccountRepositoryPort>;
 

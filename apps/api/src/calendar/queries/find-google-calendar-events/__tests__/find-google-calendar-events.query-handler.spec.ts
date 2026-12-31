@@ -66,14 +66,11 @@ const meeting = (id: string) => ({
 function build(
   rows: CalendarConnectionEntity[],
   answer: (email: string) => Promise<ProviderEventsRead>,
+  open: TokenSealerPort['open'] = (sealed) => sealed.toString(),
 ) {
-  const connections: Pick<
-    CalendarConnectionRepositoryPort,
-    'findAllOwn' | 'markRevoked' | 'fillSubject'
-  > = {
+  // Any write would throw: a read writes nothing.
+  const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn'> = {
     findAllOwn: vi.fn(async () => rows),
-    markRevoked: vi.fn(async () => undefined),
-    fillSubject: vi.fn(async () => undefined),
   };
   const provider: Pick<CalendarProviderPort, 'isConfigured' | 'listEvents'> = {
     isConfigured: () => true,
@@ -81,7 +78,7 @@ function build(
   };
   const sealer: Pick<TokenSealerPort, 'isConfigured' | 'open'> = {
     isConfigured: () => true,
-    open: (sealed: Buffer) => sealed.toString(),
+    open,
   };
   const handler = new FindGoogleCalendarEventsQueryHandler(
     calendarProviderFake(provider),
@@ -89,17 +86,16 @@ function build(
     calendarConnectionRepositoryFake(connections),
   );
   return {
-    connections,
     provider,
     read: () => handler.execute(new FindGoogleCalendarEventsQuery({ scope, range })),
   };
 }
 
 describe('FindGoogleCalendarEventsQueryHandler', () => {
-  it('leaves the other accounts’ events when one is revoked, and marks only that row', async () => {
+  it('leaves the other accounts’ events when one is revoked, and finds only that one gone', async () => {
     const work = account('work');
     const home = account('home');
-    const { connections, read } = build([work, home], async (email) => {
+    const { read } = build([work, home], async (email) => {
       if (email === 'work') throw new CalendarGrantRevokedError('invalid_grant');
       return { events: [meeting('dentist')], account: null, stoppedShort: false };
     });
@@ -111,7 +107,7 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
       { id: home.id, status: 'ok', stoppedShort: false },
     ]);
     expect(result.events).toEqual([{ connectionId: home.id, event: meeting('dentist') }]);
-    expect(connections.markRevoked).toHaveBeenCalledExactlyOnceWith(work);
+    expect(result.findings).toEqual([{ kind: 'revoked', connection: work }]);
   });
 
   it('draws a meeting both accounts hold once, from the oldest account, and an error marks only its account', async () => {
@@ -167,27 +163,49 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     await expect(read()).resolves.toEqual({
       events: [],
       accounts: [{ id: gone.id, status: 'revoked', stoppedShort: false }],
+      findings: [],
+      limited: null,
     });
     expect(provider.listEvents).not.toHaveBeenCalled();
   });
 
-  it('keys a row kept without a subject from the ID token a refresh returns', async () => {
+  it('finds an account revoked when its token was sealed under a key since replaced', async () => {
+    const work = account('work');
+    const { read, provider } = build(
+      [work],
+      async () => ({ events: [], account: null, stoppedShort: false }),
+      () => {
+        throw new Error('bad decrypt');
+      },
+    );
+
+    await expect(read()).resolves.toMatchObject({
+      accounts: [{ id: work.id, status: 'revoked' }],
+      findings: [{ kind: 'revoked', connection: work }],
+    });
+    expect(provider.listEvents).not.toHaveBeenCalled();
+  });
+
+  it('finds which account a row kept without a subject is, from the ID token a refresh returns', async () => {
     const legacy = account('legacy', null);
-    const { connections, read } = build([legacy], async () => ({
+    const keyed = account('keyed');
+    const { read } = build([legacy, keyed], async () => ({
       events: [],
       stoppedShort: false,
       account: { subject: 'sub-legacy', email: 'legacy' },
     }));
 
-    await read();
+    const { findings } = await read();
 
-    expect(connections.fillSubject).toHaveBeenCalledExactlyOnceWith(legacy, 'sub-legacy');
+    expect(findings).toEqual([
+      { kind: 'identified', connection: legacy, accountSubject: 'sub-legacy' },
+    ]);
   });
 
-  it('answers CALENDAR_010 only when Google’s quota stopped every account it asked', async () => {
+  it('is limited (CALENDAR_010) only when Google’s quota stopped every account it asked', async () => {
     const limited = () => Promise.reject(new AppError(CalendarErrors.GOOGLE_RATE_LIMITED));
-    await expect(build([account('a'), account('b')], limited).read()).rejects.toMatchObject({
-      code: 'CALENDAR_010',
+    await expect(build([account('a'), account('b')], limited).read()).resolves.toMatchObject({
+      limited: { code: 'CALENDAR_010' },
     });
 
     const some = build([account('a'), account('b')], (email) =>
@@ -197,6 +215,7 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     );
     await expect(some.read()).resolves.toMatchObject({
       accounts: [{ status: 'error' }, { status: 'ok' }],
+      limited: null,
     });
   });
 });
