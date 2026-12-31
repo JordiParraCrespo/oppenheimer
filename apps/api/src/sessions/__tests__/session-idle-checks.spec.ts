@@ -1,10 +1,11 @@
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
   SessionInteractionResolver,
-  TERMINAL_INTERACTION_WINDOW_MS,
-  TERMINAL_SUBMIT_WINDOW_MS,
+  TERMINAL_INTERACTION_WINDOW,
+  TERMINAL_SUBMIT_WINDOW,
 } from '../application/activity/session-interaction.resolver';
 import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
 import { SessionIdleCheckScheduledDomainEventHandler } from '../application/event-handlers/session-idle-check-scheduled.domain-event-handler';
@@ -19,8 +20,8 @@ import { workSessionRepositoryFake } from './session-repository.spec-support';
 import { sessionIdleChecksFake } from './sessions-ports.spec-support';
 
 function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]> = []) {
-  const now = Date.now();
-  const at = (mins: number) => new Date(now - mins * 60_000);
+  const now = Time.now();
+  const at = (mins: number) => now.subtract(Duration.minutes(mins)).toDate();
   const session = WorkSessionEntity.request({
     organizationId: 'org-1',
     projectId: 'proj-1',
@@ -43,6 +44,11 @@ function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]>
   return session;
 }
 
+/** When `session` has been quiet for `minutes`. */
+function quietFor(session: WorkSessionEntity, minutes: number): Time {
+  return Time.fromDate(session.lastActivityAt ?? new Date(0)).add(Duration.minutes(minutes));
+}
+
 /** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
 const AFTER = 10;
 
@@ -63,7 +69,12 @@ describe('CheckSessionIdleCommandHandler', () => {
       schedule: async () => undefined,
       announce: async () => undefined,
     });
-    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, afterMinutes);
+    const handler = new CheckSessionIdleCommandHandler(
+      sessions,
+      idleChecks,
+      afterMinutes,
+      systemClock,
+    );
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
         sessionId: session?.id ?? 'none',
@@ -92,7 +103,11 @@ describe('CheckSessionIdleCommandHandler', () => {
 
   it('drops stale checks whose activity epoch has already advanced', async () => {
     const session = liveSession(40, [
-      [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, new Date(Date.now() - 5 * 60_000)],
+      [
+        SESSION_EVENT_KINDS.INTERACTED,
+        { source: 'terminal' },
+        Time.now().subtract(Duration.minutes(5)).toDate(),
+      ],
     ]);
     const { fired, idleChecks } = await runCheck(session);
 
@@ -118,9 +133,7 @@ describe('CheckSessionIdleCommandHandler', () => {
       organizationId: session.organizationId,
       activitySeq: 2,
     });
-    expect(retryAt.getTime()).toBeGreaterThan(
-      (session.lastActivityAt?.getTime() ?? 0) + AFTER * 60_000,
-    );
+    expect(retryAt.getTime()).toBeGreaterThan(quietFor(session, AFTER).toEpochMilliseconds());
   });
 
   // Regression: a check staged under a lower threshold was treated as clock skew,
@@ -134,9 +147,9 @@ describe('CheckSessionIdleCommandHandler', () => {
     expect(fired).toBe(false);
     expect(idleChecks.announce).not.toHaveBeenCalled();
     const [, retryAt] = idleChecks.schedule.mock.calls[0];
-    const dueAt = (session.lastActivityAt?.getTime() ?? 0) + 30 * 60_000;
-    expect(retryAt.getTime()).toBeGreaterThan(dueAt);
-    expect(retryAt.getTime()).toBeLessThanOrEqual(dueAt + 2_000);
+    const late = Time.fromDate(retryAt).since(quietFor(session, 30)).toSeconds();
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThanOrEqual(2);
   });
 
   it('drops checks without rescheduling when the session is missing or stopped', async () => {
@@ -228,7 +241,7 @@ describe('SessionInteractionResolver', () => {
     return {
       session,
       appendEventsIf: sessions.appendEventsIf,
-      resolver: new SessionInteractionResolver(sessions),
+      resolver: new SessionInteractionResolver(sessions, systemClock),
     };
   }
 
@@ -239,11 +252,11 @@ describe('SessionInteractionResolver', () => {
     await resolver.recordTerminalInput(session.id, false);
     expect(appendEventsIf).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(TERMINAL_SUBMIT_WINDOW_MS);
+    vi.advanceTimersByTime(TERMINAL_SUBMIT_WINDOW.toMilliseconds());
     await resolver.recordTerminalInput(session.id, true);
     expect(appendEventsIf).toHaveBeenCalledTimes(2);
 
-    vi.advanceTimersByTime(TERMINAL_INTERACTION_WINDOW_MS - 1_000);
+    vi.advanceTimersByTime(TERMINAL_INTERACTION_WINDOW.minus(Duration.seconds(1)).toMilliseconds());
     await resolver.recordTerminalInput(session.id, false);
     expect(appendEventsIf).toHaveBeenCalledTimes(2);
 

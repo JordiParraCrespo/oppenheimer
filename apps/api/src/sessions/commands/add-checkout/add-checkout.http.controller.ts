@@ -71,6 +71,16 @@ export class AddCheckoutHttpController {
     description: 'A running session keeps the repositories it was created with',
     code: 'SESSIONS_010',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The session’s project was deleted',
+    code: 'PROJECTS_001',
+  })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The session’s project is archived',
+    code: 'SESSIONS_006',
+  })
   async add(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

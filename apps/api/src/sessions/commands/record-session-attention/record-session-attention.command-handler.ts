@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { SessionNotFoundError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionAttentionRepositoryPort } from '../../database/session-attention.repository.port';
@@ -21,11 +22,12 @@ export class RecordSessionAttentionCommandHandler
     private readonly loader: SessionLoaderResolver,
     @Inject(SESSION_ATTENTION_REPOSITORY)
     private readonly attention: SessionAttentionRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RecordSessionAttentionCommand): Promise<void> {
     const session = await this.loader.find(command.scope, command.sessionId);
-    const buckets = attentionBuckets(command.buckets, new Date());
+    const buckets = attentionBuckets(command.buckets, this.clock.now().toDate());
     const recorded = await this.attention.record(
       {
         organizationId: session.organizationId,

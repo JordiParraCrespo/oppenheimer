@@ -1,8 +1,8 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import { Duration } from '@oppenheimer/shared/time';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /** The threshold the previous release hard-coded, which its replicas still apply. */
-const PREVIOUS_RELEASE_UNATTENDED_AFTER_MS = Duration.minutes(30).toMilliseconds();
+const PREVIOUS_RELEASE_UNATTENDED_AFTER = Duration.minutes(30);
 
 /**
  * Raised when a committed write puts a live session into a quiet period whose
@@ -29,8 +29,8 @@ export class SessionIdleCheckScheduledDomainEvent extends DomainEvent {
     this.organizationId = props.organizationId;
     this.activitySeq = props.activitySeq;
     this.quietSince = props.quietSince;
-    this.dueAt = new Date(
-      Date.parse(props.quietSince) + PREVIOUS_RELEASE_UNATTENDED_AFTER_MS,
-    ).toISOString();
+    this.dueAt = Time.fromDate(new Date(props.quietSince))
+      .add(PREVIOUS_RELEASE_UNATTENDED_AFTER)
+      .toISOString();
   }
 }

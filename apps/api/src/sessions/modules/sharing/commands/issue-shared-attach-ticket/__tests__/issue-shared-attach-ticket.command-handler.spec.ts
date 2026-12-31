@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
@@ -47,6 +48,7 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   beforeEach(() => {
     work = session();
     share = SessionShareEntity.share({
+      now: new Date(),
       organizationId: 'org-1',
       sessionId: work.id,
       sharedByUserId: 'u-owner',
@@ -56,7 +58,7 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
     sessions = workSessionRepositoryFake({ findOneByIdForMachine: async () => Some(work) });
     cache = memoryCacheFake();
     handler = new IssueSharedAttachTicketCommandHandler(
-      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions)),
+      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions), systemClock),
       new AttachTicketFactory(cache),
     );
   });
@@ -94,6 +96,7 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
 
   it('mints nothing for someone a people share does not name', async () => {
     share = SessionShareEntity.share({
+      now: new Date(),
       organizationId: 'org-1',
       sessionId: work.id,
       sharedByUserId: 'u-owner',

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
 import type {
   HostSessionRow,
@@ -60,6 +61,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
     private readonly launches: SessionLaunchSpecFactory,
     @Inject(SESSION_TERMINAL_WATCH_REPOSITORY)
     private readonly watches: SessionTerminalWatchRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async reconcile(
@@ -138,16 +140,16 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
     const stopped = await this.sessions.findStoppedToSettleForMachine(hostId, heldSessionIds);
     if (stopped.length === 0) return;
     const held = new Set(heldSessionIds);
-    const now = new Date();
+    const now = this.clock.now().toDate();
     for (const session of stopped) {
       const owed = session.stopOwedSince;
       if (owed) {
         if (held.has(session.id)) {
-          if (past(owed, STOP_OVERDUE_MS, now)) await this.stopAgain(session, owed);
+          if (past(owed, STOP_OVERDUE, now)) await this.stopAgain(session, owed);
         } else if (absenceMeansStopped(session, owed, now)) {
           await this.confirmStopped(session);
         }
-      } else if (session.stoppedAt && past(session.stoppedAt, STOP_OVERDUE_MS, now)) {
+      } else if (session.stoppedAt && past(session.stoppedAt, STOP_OVERDUE, now)) {
         await this.recordRunning(session, session.stoppedAt);
       }
     }
@@ -294,13 +296,13 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
 }
 
 /** Two heartbeats: the one after a stop may have been written before the host acted on it. */
-const STOP_OVERDUE_MS = 30_000;
+const STOP_OVERDUE = Duration.seconds(30);
 
 /** Past any build of a session, for one whose agent was never seen. */
-const BUILD_OVER_MS = 60 * 60_000;
+const BUILD_OVER = Duration.hours(1);
 
-function past(since: Date, ms: number, now: Date): boolean {
-  return now.getTime() - since.getTime() >= ms;
+function past(since: Date, wait: Duration, now: Date): boolean {
+  return Time.fromDate(now).since(Time.fromDate(since)).compareTo(wait) >= 0;
 }
 
 /** Its agent was seen once, so its host has finished building it. */
@@ -318,5 +320,5 @@ function seenAtWork(session: WorkSessionEntity): boolean {
 function absenceMeansStopped(session: WorkSessionEntity, owed: Date, now: Date): boolean {
   if (session.state === 'starting') return false;
   const built = seenAtWork(session) || session.state === 'failed';
-  return past(owed, built ? STOP_OVERDUE_MS : BUILD_OVER_MS, now);
+  return past(owed, built ? STOP_OVERDUE : BUILD_OVER, now);
 }

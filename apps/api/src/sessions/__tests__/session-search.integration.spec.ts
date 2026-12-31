@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -73,6 +74,7 @@ describe('sessions: searching names and logs (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 

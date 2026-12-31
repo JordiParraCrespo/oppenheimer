@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { sessionGroup } from '../domain/session-group.policy';
 import {
@@ -19,7 +20,8 @@ import {
  */
 
 const NOW = new Date('2026-09-19T12:00:00Z');
-const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+const secondsAgo = (seconds: number) =>
+  Time.fromDate(NOW).subtract(Duration.seconds(seconds)).toDate();
 
 let seq = 0;
 function entry(kind: string, payload: unknown, at: Date): SessionLogEntry {

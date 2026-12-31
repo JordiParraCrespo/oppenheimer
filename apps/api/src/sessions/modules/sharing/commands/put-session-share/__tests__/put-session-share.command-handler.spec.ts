@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
@@ -31,7 +31,12 @@ function harness(work: WorkSessionEntity | null = storedSession('s1')) {
   const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const shares = sessionShareRepositoryFake({ upsert: async (share) => share });
   return {
-    handler: new PutSessionShareCommandHandler(new SessionLoaderResolver(sessions), hosts, shares),
+    handler: new PutSessionShareCommandHandler(
+      new SessionLoaderResolver(sessions),
+      hosts,
+      shares,
+      systemClock,
+    ),
     hosts,
     shares,
   };

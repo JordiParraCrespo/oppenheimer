@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { BROWSER_REPLY_LEASE_SECONDS } from '@oppenheimer/shared';
 import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import type {
@@ -30,19 +30,20 @@ export class ClaimCloudRepliesCommandHandler
   constructor(
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ClaimCloudRepliesCommand): Promise<BrowserCloudReply[]> {
     const organizationId = command.scope.organizationId;
     if (!organizationId) throw new SessionNoActiveOrganizationError();
-    const until = Time.now().add(Duration.seconds(command.waitSeconds));
+    const until = this.clock.now().add(Duration.seconds(command.waitSeconds));
     for (;;) {
       const replies = await this.chat.claimRepliesForBrowser(
         organizationId,
         command.userId,
         BROWSER_REPLY_LEASE_SECONDS,
       );
-      const left = until.since(Time.now()).toMilliseconds();
+      const left = until.since(this.clock.now()).toMilliseconds();
       if (replies.length > 0 || left <= 0) return replies;
       await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_MS, left)));
     }

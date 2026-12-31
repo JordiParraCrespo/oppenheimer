@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock, Time } from '@oppenheimer/backend-core';
 import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -144,6 +145,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 
@@ -559,7 +561,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
           );
         },
       );
-      expect(Math.abs(updated.updatedAt.getTime() - Date.now())).toBeLessThan(60_000);
+      const off = Time.fromDate(updated.updatedAt).since(Time.now());
+      expect(Math.abs(off.toMinutes())).toBeLessThan(1);
     });
   });
 
@@ -2092,7 +2095,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       });
       // The vendor's report folded like a runner's: open, and working.
       expect(read.state).toBe('open');
-      expect(read.group()).toBe('working');
+      expect(read.group(new Date())).toBe('working');
 
       const listed = await repository.findAllPaginated(scope(), { page: 1, limit: 20 });
       expect(listed.data.find((row) => row.id === work.id)?.cloudRun?.status).toBe('running');
@@ -2147,7 +2150,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(kinds.filter((kind) => kind === SESSION_EVENT_KINDS.STARTED)).toHaveLength(1);
       expect(kinds.filter((kind) => kind === SESSION_EVENT_KINDS.AGENT_OBSERVED)).toHaveLength(1);
       const read = (await repository.findOneById(scope(), work.id)).unwrap();
-      expect(read.group()).toBe('idle');
+      expect(read.group(new Date())).toBe('idle');
     });
 
     it('goes with its session’s workspace', async () => {
