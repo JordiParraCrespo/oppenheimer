@@ -114,6 +114,17 @@ describe('BotFormCard', () => {
     expect(api.submitForm).toHaveBeenCalledOnce();
   });
 
+  it('drops a refused decline once the form is sent after all', async () => {
+    api.dismissForm.mockRejectedValue(REFUSED);
+    api.submitForm.mockReturnValue(new Promise(() => {}));
+    open();
+    fireEvent.change(await city(), { target: { value: 'Lugo' } });
+    press('bots.chat.form.dismiss');
+    await screen.findByText('bots.chat.form.dismissFailed');
+    press('bots.chat.form.submit');
+    await waitFor(() => expect(screen.queryByText('bots.chat.form.dismissFailed')).toBeNull());
+  });
+
   // What breaks this: a slow send that reads as nothing pressed, or a decline sent over it.
   it.each([
     ['submitForm', 'bots.chat.form.submit', 'bots.chat.form.dismiss'],

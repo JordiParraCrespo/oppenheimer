@@ -43,11 +43,9 @@ export function InboxSessionCard({
   const { session } = item;
   const { decision } = session;
 
+  const sessionLink = <Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />;
   const open = (variant: 'primary' | 'secondary') => (
-    <Button
-      variant={variant}
-      render={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}
-    >
+    <Button variant={variant} render={sessionLink}>
       {t('inbox.session.open')}
     </Button>
   );
@@ -82,7 +80,7 @@ export function InboxSessionCard({
         ) : null}
       </InboxMessageFacts>
       <InboxSessionAnswer
-        sessionLink={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}
+        sessionLink={sessionLink}
         decision={decision}
         answer={answer}
         alert={alert}

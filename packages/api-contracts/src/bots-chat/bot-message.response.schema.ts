@@ -135,7 +135,7 @@ export const botApprovalEventResponseSchema = z
     summary: z.string().meta({ description: "The card's line: what the call does, in words." }),
     sessionId: uuidSchema.nullable().meta({
       description:
-        'The session the approved call started, wrote to or answered; null for any other call, and until it has run.',
+        'The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed; null for any other call, and until it has run.',
     }),
     approvalId: uuidSchema.optional().meta({
       description:

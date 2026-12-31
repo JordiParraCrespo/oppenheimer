@@ -11,7 +11,7 @@ import { toAnswers } from './lib/inbox-answer';
  * of its options, a questionnaire one question at a time, and with neither,
  * Open session alone. Each decision's own picks start afresh (keyed by its
  * id). `alert` is a refused answer, `open` the Open session
- * link, which a permission has as its last row.
+ * button, and `sessionLink` the same link as a permission's last row.
  */
 export function InboxSessionAnswer({
   sessionLink,

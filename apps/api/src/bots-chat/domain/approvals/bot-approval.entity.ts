@@ -43,7 +43,7 @@ export interface BotApprovalProps {
   status: BotApprovalStatus;
   /** The tool's answer once it ran on a yes; null before, and for a no. */
   result: string | null;
-  /** The session the call started, wrote to or answered when it ran on the yes; null when it reached none. */
+  /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   sessionId: string | null;
   /** The person's note with a no. */
   note: string | null;

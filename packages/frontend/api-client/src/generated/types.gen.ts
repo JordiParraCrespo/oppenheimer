@@ -5805,7 +5805,7 @@ export type BotApprovalEventResponseDto = {
      */
     summary: string;
     /**
-     * The session the approved call started, wrote to or answered; null for any other call, and until it has run.
+     * The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed; null for any other call, and until it has run.
      */
     sessionId: string | null;
     /**
@@ -6721,7 +6721,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     botName: string;
     /**
-     * The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.
+     * The session the call started, wrote to or answered when it ran on a yes, or may have when it `failed` unconfirmed; null before, and when it reached none.
      */
     sessionId: string | null;
 };
