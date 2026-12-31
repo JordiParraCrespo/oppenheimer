@@ -32,13 +32,14 @@ import { run } from '../support/run.mjs';
 const MANIFEST = '.screenshots/manifest.json';
 const PULL_REQUEST = 'PR.md';
 const NEEDED_PORTS = { 5432: 'Postgres', 6379: 'Redis' };
-const STACK_PORTS = [3000, 3001];
+/** Where `stack.mjs` looks for the console and the API. */
+const { WEB_URL = 'http://localhost:3000', API_URL = 'http://localhost:3001' } = process.env;
 
 async function checkPorts() {
   for (const [port, what] of Object.entries(NEEDED_PORTS))
     if (!(await isListening(port)) && !run('docker', ['info'], ROOT).ok)
       throw new Error(`${what} is not listening on ${port} and there is no Docker to start it`);
-  for (const port of STACK_PORTS)
+  for (const { port } of [new URL(WEB_URL), new URL(API_URL)])
     if (await isListening(port))
       throw new Error(
         `port ${port} is taken: stop the stack first (node scripts/stack/stack.mjs down)`,

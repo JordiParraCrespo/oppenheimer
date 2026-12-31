@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { isListening } from '../../lib/ports.mjs';
 import { evalRepository } from '../support/repository.mjs';
 import { agentThatUsed, gradeTurns, missedIn, runEval } from '../support/run-eval.mjs';
 
@@ -74,11 +75,18 @@ esac
 echo '{"type":"result","total_cost_usd":0.5}'`;
 /** The camera's folder is ignored in this repository too. */
 const IGNORED = 'node_modules\nreports\n.screenshots\nasked\n';
-const isTaken = (await Promise.all([3000, 3001].map((port) => isListening(port)))).some(Boolean);
+/** A port of this machine that `t` listens on, or that nothing does. The stack of a test run may be up on the usual ones. */
+async function portOf(t, { isTaken }) {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  const close = () => new Promise((done) => server.close(done));
+  if (isTaken) t.after(close);
+  else await close();
+  return port;
+}
 
-test('it reads which code the pictures are of, and puts the stack down', {
-  skip: isTaken && 'a stack runs on the ports of the console',
-}, (t) => {
+async function runWithStandIns(t, { isTaken }) {
   const repository = evalRepository(t, {
     paths: [EVAL],
     commands: { pnpm: 'exit 0', docker: 'exit 0', claude: CLAUDE },
@@ -95,7 +103,13 @@ test('it reads which code the pictures are of, and puts the stack down', {
   write('.gitignore', IGNORED);
   commit();
   const asked = join(root, 'asked');
-  const { report, stderr } = runEval({ root, env: { ...env, ASKED: asked } }, EVAL);
+  const url = `http://127.0.0.1:${await portOf(t, { isTaken })}`;
+  const ran = runEval({ root, env: { ...env, ASKED: asked, WEB_URL: url, API_URL: url } }, EVAL);
+  return { ...ran, cases, asked: () => readFileSync(asked, 'utf8').trim().split(' ') };
+}
+
+test('it reads which code the pictures are of, and puts the stack down', async (t) => {
+  const { report, stderr, cases, asked } = await runWithStandIns(t, { isTaken: false });
   const seen = report.results.map(({ turn, checks }) => turn ?? checks);
   assert.deepEqual(
     seen.map(({ isOfThisCode }) => isOfThisCode),
@@ -106,9 +120,11 @@ test('it reads which code the pictures are of, and puts the stack down', {
     assert.deepEqual(pngs, ['.screenshots/dark.png', '.screenshots/light.png']);
     assert.equal(commits, 1);
   }
-  assert.ok(existsSync(asked));
-  assert.deepEqual(
-    readFileSync(asked, 'utf8').trim().split(' '),
-    Array(cases.length + 1).fill('down'),
-  );
+  assert.deepEqual(asked(), Array(cases.length + 1).fill('down'));
+});
+
+test('it does not start beside a stack that is up', async (t) => {
+  const { status, stdout } = await runWithStandIns(t, { isTaken: true });
+  assert.equal(status, 2);
+  assert.match(stdout, /port \d+ is taken: stop the stack first/);
 });
