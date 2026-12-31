@@ -64,7 +64,8 @@ export const expectedVersionSchema = z.number().int().min(1);
 export { calendarDateSchema };
 
 /** A time of day, `HH:MM`, 24-hour. */
-export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const TIME_OF_DAY_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const timeOfDaySchema = z.string().regex(TIME_OF_DAY_PATTERN);
 
 const taskTitleSchema = z.string().trim().min(1).max(TASK_TITLE_MAX);
 const taskNotesSchema = z.string().max(TASK_NOTES_MAX);
