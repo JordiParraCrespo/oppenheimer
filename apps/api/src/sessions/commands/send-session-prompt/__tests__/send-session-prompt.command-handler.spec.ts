@@ -204,6 +204,23 @@ describe('SendSessionPromptCommandHandler', () => {
     expect(holds({ ...session.fold, lastEventAt: new Date() }, justSent)).toBe(false);
   });
 
+  // What breaks this: a rule that reads only the state and what the agent was
+  // seen doing. A stop leaves the first `open` and forgets the second.
+  it('types nothing into a session stopped between the read and the claim', async () => {
+    const session = sessionAt('idle');
+    const { handler, sessions, dispatch } = harness(session);
+    const stopped = sessionAt('idle');
+    stopped.recordEvents([
+      { seq: 3, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+    ]);
+    sessions.appendEventsIf.mockImplementation(async (_session, _events, holds) =>
+      holds(stopped.fold, stopped.latestTurn) ? appended(session) : null,
+    );
+    await expect(handler.execute(prompt(session))).rejects.toMatchObject({ code: 'SESSIONS_036' });
+    expect(sessions.appendEvents).not.toHaveBeenCalled();
+    expect(dispatch.typeKeys).not.toHaveBeenCalled();
+  });
+
   it('refuses a stopped session with SESSIONS_014', async () => {
     const session = sessionAt('idle');
     session.recordEvents([
