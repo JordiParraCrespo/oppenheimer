@@ -19,4 +19,4 @@ is left as it is. A bot's turn passes over such a key for the provider's next on
 fails with `BOTS_013`. A routine's run on a Slack message that was already waiting
 when the key was replaced is skipped and its routine paused as one that lost its access,
 instead of being tried again as a fault; no later message starts one until the app is
-connected again.
+connected again, and a paused routine is also turned back on by its owner.
