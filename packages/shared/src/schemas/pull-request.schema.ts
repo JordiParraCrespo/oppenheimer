@@ -58,6 +58,8 @@ export const PULL_REQUEST_ANALYTICS_RANGES = ['today', 'week', 'month', 'quarter
 export type PullRequestAnalyticsRange = (typeof PULL_REQUEST_ANALYTICS_RANGES)[number];
 
 export const REVIEW_COMMENT_MAX = 65_000;
+/** The longest path of a file that a review's comment names. */
+export const REVIEW_COMMENT_PATH_MAX = 4_096;
 
 /** The pull requests a page of `GET /pulls` lists unless it asks for another number. */
 export const PULL_REQUESTS_PAGE_SIZE = 25;
@@ -95,7 +97,7 @@ const commentBodySchema = z.string().trim().min(1).max(REVIEW_COMMENT_MAX);
 
 /** A comment on one line of the diff: the side is GitHub's (`RIGHT` is the new file). */
 export const reviewLineCommentSchema = z.object({
-  path: z.string().min(1).max(4096),
+  path: z.string().min(1).max(REVIEW_COMMENT_PATH_MAX),
   line: z.number().int().positive(),
   side: z.enum(['LEFT', 'RIGHT']).default('RIGHT'),
   body: commentBodySchema,

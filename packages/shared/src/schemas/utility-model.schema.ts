@@ -11,6 +11,8 @@ import { BOT_PROVIDER_CATALOG, BOT_PROVIDERS, type BotProvider } from './bot.sch
 export const UTILITY_MODEL_OFF = 'off' as const;
 export const UTILITY_MODEL_CHOICES = [...BOT_PROVIDERS, UTILITY_MODEL_OFF] as const;
 export type UtilityModelChoice = (typeof UTILITY_MODEL_CHOICES)[number];
+/** The longest model id the choice holds; those offered are the catalog's own. */
+export const UTILITY_MODEL_ID_MAX = 64;
 
 /**
  * `PUT /v1/utility-model`: the workspace's choice, replaced whole. A
@@ -23,7 +25,7 @@ export type UtilityModelChoice = (typeof UTILITY_MODEL_CHOICES)[number];
 export const utilityModelSettingsSchema = z
   .object({
     provider: z.enum(UTILITY_MODEL_CHOICES).nullable(),
-    model: z.string().min(1).max(64).nullable(),
+    model: z.string().min(1).max(UTILITY_MODEL_ID_MAX).nullable(),
   })
   .superRefine((value, context) => {
     if (value.model === null) return;
