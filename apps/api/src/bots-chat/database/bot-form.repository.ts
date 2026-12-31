@@ -14,7 +14,7 @@ import { BotFormMapper } from './bot-form.mapper';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
 import type { BotFormRepositoryPort } from './bot-form.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
 
@@ -37,7 +37,7 @@ export class BotFormRepository
     private readonly mapper: BotFormMapper,
     private readonly outbox: OutboxService,
     private readonly turns: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }

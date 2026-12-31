@@ -53,7 +53,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
 | B-23 | Old code works an instant or a length out by hand, in 39 places in production and many more in specs, 14 rules or calls leave the instant to the clock, and the reads in the ledger of `clock-not-injected` ask the system for the time instead of the injected `Clock` (`api-tokens`, `automations`, `bots-chat`, `github`, `hosts`, `inbox` and `projects` are moved). A new one is refused | the ledgers of the practices `raw-time`, `clock-in-domain` and `clock-not-injected` | P3, measured |
 | B-24 | Three waits inside one process keep their deadline on the wall clock, now through the injected `Clock`: a session wait, a cloud start's wait and a turn on a host. A machine whose clock is set forward ends them early. Measure them with `performance.now()`, as [CONTRIBUTING.md, section 10](./CONTRIBUTING.md) says | `bots-chat/modules/work/application/sessions/bot-session-wait.resolver.ts`, `bots-chat/infrastructure/relay-bot-turn.adapter.ts` | P3, read |
-| B-25 | `end_goal` acts on the goal the bot has now, whichever turn calls it: a turn of a goal that the person just replaced can pause or end the new one. Loops refuse this with `mayActOnLoop` | `bots-chat/application/follow-ups/bot-goal-tools.factory.ts` | P2, read |
 | B-26 | A memory dream that the provider refuses for good (no credit, a refused key) goes back to the queue eight times; the summary worker ends it at once (`summaryOutcome`) | `bots-chat/infrastructure/bot-dreams.processor.ts` | P3, read |
 
 ## Closed
@@ -85,6 +84,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | A one-time schedule took days that do not exist | #1563 |
 | A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-22 is what is left |
 | A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-23 is what is left |
+| B-25 · A turn of a goal the person had replaced could pause or end the new one | `mayActOnGoal`, as loops have `mayActOnLoop` |
 
 ## Tracked elsewhere
 

@@ -39,13 +39,15 @@ function setup(
     usable?: boolean;
     state?: 'open' | 'merged' | 'closed';
     following?: BotSubscriptionEntity[];
+    /** The bot follows as many as it may: the write finds no room. */
+    full?: boolean;
     /** The listing ended before its last repository. */
     stoppedShort?: boolean;
   } = {},
 ) {
   const subscriptions = {
-    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(
-      async (subscription) => subscription,
+    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(async (subscription) =>
+      options.full ? 'full' : subscription,
     ),
     findForBot: vi.fn<BotSubscriptionRepositoryPort['findForBot']>(
       async () => options.following ?? [],
@@ -192,19 +194,16 @@ describe('BotPullRequestWatchToolsFactory', () => {
     expect(subscriptions.subscribe).not.toHaveBeenCalled();
   });
 
-  it('shares the per-bot limit with sessions, but lets a followed pull request be watched again', async () => {
-    const full = Array.from({ length: BOT_SUBSCRIPTIONS_PER_BOT }, (_, i) => followed(i + 1));
-    const refused = setup({ following: full.map((s, i) => (i === 0 ? followed(999, '7') : s)) });
-    const result = await refused.call('watch_pull_request', {
-      repository: 'acme-labs/app',
-      number: 128,
-    });
+  // The repository counts sessions and pull requests together, and takes one watched already.
+  it('hands the write the per-bot limit, and says so when there is no room', async () => {
+    const { subscriptions, call } = setup({ full: true });
+    const result = await call('watch_pull_request', { repository: 'acme-labs/app', number: 128 });
     expect(result.isError).toBe(true);
-    expect(refused.subscriptions.subscribe).not.toHaveBeenCalled();
-
-    const again = setup({ following: [...full.slice(1), followed(128)] });
-    await again.call('watch_pull_request', { repository: 'acme-labs/app', number: 128 });
-    expect(again.subscriptions.subscribe).toHaveBeenCalledOnce();
+    expect(result.content).toContain(String(BOT_SUBSCRIPTIONS_PER_BOT));
+    expect(subscriptions.subscribe).toHaveBeenCalledWith(
+      expect.any(BotSubscriptionEntity),
+      BOT_SUBSCRIPTIONS_PER_BOT,
+    );
   });
 
   it('unwatches only a pull request the bot follows, named as it watched it', async () => {

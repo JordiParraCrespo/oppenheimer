@@ -24,6 +24,7 @@ import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-r
 import { BotMemoryFactMapper } from '../../bots/database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
+import { BotMemoryRewriteRepository } from '../../bots/database/bot-memory-rewrite.repository';
 import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { type BotActor, userActor } from '../../bots/domain/bot.types';
@@ -33,6 +34,8 @@ import { BotMemoryDreamMapper } from '../database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from '../database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from '../database/bot-memory-dream.repository';
 import type { DreamWrite } from '../database/bot-memory-dream.repository.port';
+import { BotMemoryDreamClearRepository } from '../database/bot-memory-dream-clear.repository';
+import { chatState, memoryClears } from './bot-rows.spec-support';
 
 describe('BotMemoryDreamRepository (integration)', () => {
   let dataSource: DataSource;
@@ -71,11 +74,14 @@ describe('BotMemoryDreamRepository (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     dreams = new BotMemoryDreamRepository(
       dataSource,
       new OutboxService(dataSource),
       new BotMemoryDreamMapper(),
+      new BotMemoryRewriteRepository(),
+      chatState,
       systemClock,
     );
   }, 180000);
@@ -251,6 +257,29 @@ describe('BotMemoryDreamRepository (integration)', () => {
 
     expect(await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX)).toBeNull();
     expect(await contents(ada)).toEqual([]);
+  });
+
+  it('clears and rewrites only the memory it is asked to, whatever ids it is handed', async () => {
+    const [ada, grace] = [await createBot(), await createBot()];
+    await remember(grace, 'one');
+    expect(await dreams.apply(dreamOf(grace, await ownFacts(grace)), BOT_MEMORY_FACTS_MAX)).toBe(
+      'applied',
+    );
+    await memory.clear(ada);
+    expect((await dreams.findState(organizationId, grace.id)).latest).not.toBeNull();
+
+    const [kept] = await ownFacts(grace);
+    const rewrites = new BotMemoryRewriteRepository();
+    for (const other of [
+      { organizationId, botId: ada.id },
+      { organizationId: randomUUID(), botId: grace.id },
+    ]) {
+      await new BotMemoryDreamClearRepository().clearWithin(dataSource.manager, other);
+      await rewrites.takeBackWithin(dataSource.manager, other, [kept.id]);
+      await rewrites.swapWithin(dataSource.manager, other, [kept.id], []);
+    }
+    expect((await dreams.findState(organizationId, grace.id)).latest).not.toBeNull();
+    expect(await contents(grace)).toEqual(['Ana prefers squash merges.']);
   });
 
   it('answers missing for a bot that is gone; a Tidy now is pending until its job settles', async () => {

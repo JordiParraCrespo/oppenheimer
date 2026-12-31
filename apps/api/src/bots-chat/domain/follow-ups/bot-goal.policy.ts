@@ -13,7 +13,7 @@ import {
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BotTurnEntity, isTurnLimitFailure } from '../turns/bot-turn.entity';
-import { BotGoalEntity, goalKeyPrefix } from './bot-goal.entity';
+import { BotGoalEntity, GOAL_KEY_PREFIX, goalKeyPrefix } from './bot-goal.entity';
 import type { BotGoalVerdict } from './bot-goal-review.policy';
 
 /**
@@ -118,6 +118,21 @@ export function isGoalTurn(
   return (
     turn.id === goal.originTurnId || Boolean(turn.sourceKey?.startsWith(goalKeyPrefix(goal.id)))
   );
+}
+
+/**
+ * Whether a turn's tool call may act on the goal the bot has now: one of its
+ * turns, or a turn queued after it was set (the person asking in a message).
+ * A turn of a goal this one replaced, still working when it was replaced, may
+ * not: what it decides is about the goal it was run for.
+ */
+export function mayActOnGoal(
+  goal: Pick<BotGoalEntity, 'id' | 'originTurnId' | 'createdAt'>,
+  turn: Pick<EndedTurn, 'id' | 'sourceKey'> & { createdAt: Date },
+): boolean {
+  if (isGoalTurn(goal, turn)) return true;
+  if (turn.sourceKey?.startsWith(GOAL_KEY_PREFIX)) return false;
+  return turn.createdAt.getTime() >= goal.createdAt.getTime();
 }
 
 /**

@@ -348,7 +348,7 @@ function ownToolNames(): ReadonlySet<string> {
     new BotSelfToolsFactory(none, none),
     new BotSkillToolsFactory(none, none, none, none),
     new BotGuideToolsFactory(none),
-    new BotGoalToolsFactory(none, none, none),
+    new BotGoalToolsFactory(none, none, none, none),
     new BotLoopToolsFactory(none, none, none, none),
     new BotQuestionToolsFactory(none, none),
     new BotNoticeToolsFactory(none, none),

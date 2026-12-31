@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
+import { DataSource, In, Repository, type SelectQueryBuilder } from 'typeorm';
+import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import { BotResource } from '../../bots/bots.resource';
+import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
@@ -15,14 +17,14 @@ import {
   TurnGoneError,
   UnstorableStepsError,
 } from './bot-message.repository.port';
+import {
+  BotMessageWriteRepository,
+  ensureConsoleWithin,
+  MESSAGE_COLUMNS,
+  MESSAGE_VALUES,
+  messageParameters,
+} from './bot-message-write.repository';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
-
-/** How much of a message the sidebar's line keeps. */
-const PREVIEW_MAX = 200;
-
-/** The sidebar's line of a message's words (`content`, an SQL expression): one line, cut. */
-const previewOf = (content: string) =>
-  `left(btrim(regexp_replace(${content}, '\\s+', ' ', 'g')), ${PREVIEW_MAX})`;
 
 @Injectable()
 export class BotMessageRepository
@@ -37,6 +39,8 @@ export class BotMessageRepository
     protected readonly repository: Repository<BotMessageOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotMessageMapper,
+    private readonly writes: BotMessageWriteRepository,
+    @Inject(BOT_CHAT_STATE_REPOSITORY) private readonly chatState: BotChatStateRepositoryPort,
   ) {
     super();
   }
@@ -44,7 +48,7 @@ export class BotMessageRepository
   async insert(message: BotMessageEntity): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
-        await insertMessageWithin(manager, this.mapper, message);
+        await this.writes.insertWithin(manager, message);
         // The images a bot showed; yours are claimed by the send, by its own rule.
         if (message.role === 'assistant') await claimShownWithin(manager, message);
       });
@@ -163,22 +167,8 @@ export class BotMessageRepository
           WHERE "organizationId" = $1 AND "turnId" = $2 AND role = 'assistant' AND id = ANY($3::uuid[])`,
         [turn.organizationId, turn.id, messageIds],
       );
-      // The sidebar's line, as insertMessageWithin keeps it: the newest words left.
-      await manager.query(
-        `UPDATE bot SET ("lastMessageAt", "lastMessagePreview") = (
-           SELECT message."createdAt", ${previewOf('message.content')}
-             FROM bot_message message
-            WHERE message."organizationId" = $1 AND message."botId" = $2
-              AND message.role IN ('user', 'assistant') AND message.content <> ''
-            ORDER BY message."createdAt" DESC, message.position DESC
-            LIMIT 1),
-          "lastReplyAt" = (
-           SELECT max(message."createdAt") FROM bot_message message
-            WHERE message."organizationId" = $1 AND message."botId" = $2
-              AND message.role = 'assistant' AND message.content <> '')
-          WHERE "organizationId" = $1 AND id = $2`,
-        [turn.organizationId, turn.botId],
-      );
+      // The sidebar's line: the newest words left.
+      await this.chatState.refreshWordsWithin(manager, turn);
     });
   }
 
@@ -456,76 +446,4 @@ export function isDataException(error: unknown): boolean {
 /** A message whose turn is gone. */
 function isTurnGone(error: unknown): boolean {
   return foreignKeyViolationOf(error) === 'FK_bot_message_turn';
-}
-
-/** What a message is written as, by every writer of `bot_message`, in this order. */
-const MESSAGE_COLUMNS = `id, "organizationId", "botId", "turnId", "role", "content", "steps", "position", "event", "attachments", "conversationId", "pendingMedia"`;
-const MESSAGE_VALUES =
-  '$1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10::jsonb, $11, $12::jsonb';
-
-function messageParameters(record: BotMessageOrmEntity): unknown[] {
-  return [
-    record.id,
-    record.organizationId,
-    record.botId,
-    record.turnId,
-    record.role,
-    record.content,
-    JSON.stringify(record.steps),
-    record.position,
-    record.event ? JSON.stringify(record.event) : null,
-    JSON.stringify(record.attachments),
-    record.conversationId,
-    record.pendingMedia ? JSON.stringify(record.pendingMedia) : null,
-  ];
-}
-
-/**
- * A message, and when it is yours or the bot's text, the bot's last message
- * for the sidebar; in the caller's transaction.
- */
-export async function insertMessageWithin(
-  manager: EntityManager,
-  mapper: BotMessageMapper,
-  message: BotMessageEntity,
-): Promise<void> {
-  const record = mapper.toPersistence(message);
-  // A turn's line needs no look: its turn already references the conversation.
-  if (message.turnId === null) await ensureConsoleWithin(manager, message);
-  await manager.query(
-    `INSERT INTO bot_message (${MESSAGE_COLUMNS}) VALUES (${MESSAGE_VALUES})`,
-    messageParameters(record),
-  );
-  // The sidebar's line is a conversation's words: an activity line, an event
-  // or the images a bot showed are none, and leave the bot's last words there.
-  if (message.role === 'activity' || message.role === 'event') return;
-  if (message.role === 'assistant' && !message.content) return;
-  // A reply also moves `lastReplyAt`, the sidebar's blue dot; your own words never do.
-  await manager.query(
-    `UPDATE bot SET "lastMessageAt" = now(), "lastMessagePreview" = ${previewOf('$3::text')},
-       "lastReplyAt" = CASE WHEN $4 = 'assistant' THEN now() ELSE "lastReplyAt" END
-      WHERE "organizationId" = $1 AND id = $2`,
-    [message.organizationId, message.botId, record.content, message.role],
-  );
-}
-
-/**
- * The bot's console chat as a `bot_conversation` row, made the first time
- * anything is written to it (the migration made it for every bot that
- * existed); a bot deleted since gets none. Nothing for a channel's
- * conversation, which is made before its first turn.
- */
-export async function ensureConsoleWithin(
-  manager: EntityManager,
-  owner: { organizationId: string; botId: string; conversationId: string },
-): Promise<void> {
-  if (owner.conversationId !== owner.botId) return;
-  // PK_bot_conversation.
-  await manager.query(
-    `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-     SELECT $2, $1, $2, 'console'
-      WHERE EXISTS (SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2)
-     ON CONFLICT (id) DO NOTHING`,
-    [owner.organizationId, owner.botId],
-  );
 }

@@ -79,6 +79,22 @@ describe('composeAutoReview', () => {
     ).toThrow(AutoReviewIncompleteError);
   });
 
+  it('refuses a call that cannot be written down, keeping why', () => {
+    const input: Record<string, unknown> = {};
+    input.self = input;
+    let raised: unknown;
+    try {
+      composeAutoReview(
+        { tool: 'run_command', summary: 'Run echo', input },
+        { instructions: '', ownerMessages: ['Run echo hi'] },
+      );
+    } catch (error) {
+      raised = error;
+    }
+    expect(raised).toBeInstanceOf(AutoReviewIncompleteError);
+    expect(raised).toHaveProperty('cause', expect.any(TypeError));
+  });
+
   it('says so when no words of the owner’s are in the turn', () => {
     const message = composeAutoReview(
       { tool: 'sessions_start', summary: 'Start', input: {} },

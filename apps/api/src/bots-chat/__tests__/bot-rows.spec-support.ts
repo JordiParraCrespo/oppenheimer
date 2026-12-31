@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
+import { BotMemoryClearRegistry } from '../../bots/application/bot-memory-clear.registry';
 import type { BotRepository } from '../../bots/database/bot.repository';
+import { BotChatStateRepository } from '../../bots/database/bot-chat-state.repository';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
 import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
@@ -10,7 +12,9 @@ import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotLoopMapper } from '../database/bot-loop.mapper';
+import { BotMemoryDreamClearRepository } from '../database/bot-memory-dream-clear.repository';
 import { BotMessageMapper } from '../database/bot-message.mapper';
+import { BotMessageWriteRepository } from '../database/bot-message-write.repository';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
@@ -100,6 +104,24 @@ export function sentTurn(
   return { turn, message };
 }
 
+/** What the chat writes on a bot's row: the bots module's own, as `BotsModule` binds it. */
+export const chatState = new BotChatStateRepository();
+
+/** What stores a new message, as every repository that owes one is given it. */
+export const messageWrites = new BotMessageWriteRepository(new BotMessageMapper(), chatState);
+
+/** What goes with a cleared memory, as `BotsChatModule` contributes it. */
+export function memoryClears(): BotMemoryClearRegistry {
+  const clears = new BotMemoryClearRegistry();
+  clears.registerAll([new BotMemoryDreamClearRepository()]);
+  return clears;
+}
+
+/** The conversations' repository over `dataSource`. */
+export function botConversationRepository(dataSource: DataSource): BotConversationRepository {
+  return new BotConversationRepository(dataSource, new BotConversationMapper(), chatState);
+}
+
 /** The turns' repository over `dataSource`, with the mappers and conversations it reads through. */
 export function botTurnRepository(
   dataSource: DataSource,
@@ -109,8 +131,8 @@ export function botTurnRepository(
     dataSource.getRepository(BotTurnOrmEntity),
     outbox,
     new BotTurnMapper(),
-    new BotMessageMapper(),
-    new BotConversationRepository(dataSource, new BotConversationMapper()),
+    messageWrites,
+    botConversationRepository(dataSource),
     new BotGoalMapper(),
     new BotLoopMapper(),
     systemClock,

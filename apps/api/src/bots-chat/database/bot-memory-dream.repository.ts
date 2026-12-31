@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
+import {
+  BOT_CHAT_STATE_REPOSITORY,
+  BOT_MEMORY_REWRITE_REPOSITORY,
+} from '../../bots/bots.di-tokens';
+import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
+import type { BotMemoryRewriteRepositoryPort } from '../../bots/database/bot-memory-rewrite.repository.port';
 import type { DreamState, StoredDream } from '../domain/memory/bot-dream.policy';
 import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
 import type { BotMemoryDreamOrmEntity } from './bot-memory-dream.orm-entity';
@@ -17,10 +23,6 @@ import type {
 export const DREAM_BOT_MEMORY_JOB = 'dream-bot-memory';
 /** The skill curator's job, on the same queue: the dream's second half. */
 export const CURATE_BOT_SKILLS_JOB = 'curate-bot-skills';
-
-/** The bot's last curation is `$3` milliseconds old, or it never had one. */
-const CURATION_DUE = `("skillsCuratedAt" IS NULL
-  OR "skillsCuratedAt" <= now() - make_interval(secs => $3::double precision / 1000))`;
 
 /** How long a Tidy now reads as under way without its job settling it: a lost job does not hold the row. */
 const PENDING_FOR = '10 minutes';
@@ -37,7 +39,7 @@ type DreamRow = Pick<
   | 'note'
   | 'createdAt'
   | 'undoneAt'
-> & { outputFactIds?: string[] };
+> & { outputFactIds?: string[]; snapshot?: unknown[] };
 
 /**
  * A bot's latest dream and the rewrite it stands for. Every write locks the
@@ -53,6 +55,9 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     private readonly dataSource: DataSource,
     private readonly outbox: OutboxService,
     private readonly mapper: BotMemoryDreamMapper,
+    @Inject(BOT_MEMORY_REWRITE_REPOSITORY)
+    private readonly facts: BotMemoryRewriteRepositoryPort,
+    @Inject(BOT_CHAT_STATE_REPOSITORY) private readonly chatState: BotChatStateRepositoryPort,
     private readonly clock: Clock,
   ) {}
 
@@ -99,9 +104,11 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       if (!sameFacts(own, dream.read)) return 'changed' as const;
       if (current.length - own.length + dream.facts.length > max) return 'changed' as const;
       const readIds = dream.read.map((fact) => fact.id);
-      const outputIds = dream.facts.map(() => randomUUID());
+      const outputs = dream.facts.map((fact) => ({ ...fact, id: randomUUID() }));
+      const outputIds = outputs.map((fact) => fact.id);
+      // The record reads the facts it replaces as they stand, so it goes before the swap.
       await this.recordDream(manager, dream, readIds, outputIds);
-      await this.swapFacts(manager, dream, readIds, outputIds);
+      await this.facts.swapWithin(manager, dream, readIds, outputs);
       return 'applied' as const;
     });
   }
@@ -110,14 +117,15 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     return this.outbox.transaction(async (manager) => {
       if (!(await this.lockBot(manager, organizationId, botId))) return null;
       const [row]: DreamRow[] = await manager.query(
-        `SELECT ${DREAM_COLUMNS}, "outputFactIds" FROM bot_memory_dream
+        `SELECT ${DREAM_COLUMNS}, "outputFactIds", snapshot FROM bot_memory_dream
           WHERE "organizationId" = $1 AND "botId" = $2 AND id IS NOT NULL AND "undoneAt" IS NULL`,
         [organizationId, botId],
       );
       if (!row) return null;
-      await this.takeBackOutputs(manager, organizationId, botId, row.outputFactIds ?? []);
-      await this.restoreSnapshot(manager, organizationId, botId);
-      await this.trimToCap(manager, organizationId, botId, max);
+      const bot = { organizationId, botId };
+      await this.facts.takeBackWithin(manager, bot, row.outputFactIds ?? []);
+      await this.facts.restoreWithin(manager, bot, row.snapshot ?? []);
+      await this.facts.trimWithin(manager, bot, max);
       const [[undone]]: [DreamRow[], number] = await manager.query(
         `UPDATE bot_memory_dream SET "undoneAt" = now(), "updatedAt" = now()
           WHERE "organizationId" = $1 AND "botId" = $2
@@ -151,13 +159,12 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     });
   }
 
-  async isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean> {
-    // UQ_bot_organization_id.
-    const due: unknown[] = await this.dataSource.query(
-      `SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2 AND ${CURATION_DUE}`,
-      [organizationId, botId, intervalMs],
+  isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean> {
+    return this.chatState.isCurationDue(
+      this.dataSource.manager,
+      { organizationId, botId },
+      intervalMs,
     );
-    return due.length > 0;
   }
 
   async stageCuration(
@@ -169,14 +176,10 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     return this.outbox.transaction(async (manager) => {
       // The curator's day, claimed in one conditional write on the bot: of
       // two turns ending at once, one stages it.
-      const [claimed]: [unknown[], number] = await manager.query(
-        `UPDATE bot SET "skillsCuratedAt" = now()
-          WHERE "organizationId" = $1 AND id = $2
-            AND ${CURATION_DUE}
-         RETURNING 1`,
-        [organizationId, botId, timing.intervalMs],
-      );
-      if (claimed.length === 0) return false;
+      const bot = { organizationId, botId };
+      if (!(await this.chatState.claimCurationWithin(manager, bot, timing.intervalMs))) {
+        return false;
+      }
       await this.outbox.stageJob(manager, {
         queue: QUEUE_NAMES.BOT_DREAMS,
         jobName: CURATE_BOT_SKILLS_JOB,
@@ -285,84 +288,6 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
         readIds,
         outputIds,
       ],
-    );
-  }
-
-  /** These ids out, these rows in: the facts the dream read for the ones it wrote. */
-  private async swapFacts(
-    manager: EntityManager,
-    dream: DreamWrite,
-    readIds: readonly string[],
-    outputIds: readonly string[],
-  ): Promise<void> {
-    await manager.query(
-      `DELETE FROM bot_memory_fact
-        WHERE "organizationId" = $1 AND "botId" = $2 AND id = ANY($3::uuid[])`,
-      [dream.organizationId, dream.botId, readIds],
-    );
-    await manager.query(
-      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-       SELECT n.id, $1, $2, n.content, 'bot', n.tier, n.scope, n."createdAt", now()
-         FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::timestamptz[])
-           AS n(id, content, tier, scope, "createdAt")`,
-      [
-        dream.organizationId,
-        dream.botId,
-        outputIds,
-        dream.facts.map((fact) => fact.content),
-        dream.facts.map((fact) => fact.tier),
-        dream.facts.map((fact) => fact.scope),
-        dream.facts.map((fact) => fact.createdAt.toISOString()),
-      ],
-    );
-  }
-
-  /** What the dream wrote, but not a fact of it the owner has edited since: that is theirs. */
-  private async takeBackOutputs(
-    manager: EntityManager,
-    organizationId: string,
-    botId: string,
-    outputIds: readonly string[],
-  ): Promise<void> {
-    await manager.query(
-      `DELETE FROM bot_memory_fact
-        WHERE "organizationId" = $1 AND "botId" = $2 AND id = ANY($3::uuid[]) AND source = 'bot'`,
-      [organizationId, botId, outputIds],
-    );
-  }
-
-  /** The facts the dream replaced, back with their own ids and dates. */
-  private async restoreSnapshot(
-    manager: EntityManager,
-    organizationId: string,
-    botId: string,
-  ): Promise<void> {
-    await manager.query(
-      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-       SELECT (e->>'id')::uuid, $1, $2, e->>'content', e->>'source', e->>'tier', e->>'scope',
-              (e->>'createdAt')::timestamptz, (e->>'updatedAt')::timestamptz
-         FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) e
-        WHERE d."organizationId" = $1 AND d."botId" = $2
-       ON CONFLICT (id) DO NOTHING`,
-      [organizationId, botId],
-    );
-  }
-
-  /** Past the cap, the bot's own oldest log facts make room; the person's never do. */
-  private async trimToCap(
-    manager: EntityManager,
-    organizationId: string,
-    botId: string,
-    max: number,
-  ): Promise<void> {
-    await manager.query(
-      `DELETE FROM bot_memory_fact WHERE id IN (
-         SELECT id FROM bot_memory_fact
-          WHERE "organizationId" = $1 AND "botId" = $2 AND tier = 'log' AND source = 'bot'
-          ORDER BY "createdAt", id
-          LIMIT greatest((SELECT count(*) FROM bot_memory_fact
-                           WHERE "organizationId" = $1 AND "botId" = $2) - $3, 0))`,
-      [organizationId, botId, max],
     );
   }
 

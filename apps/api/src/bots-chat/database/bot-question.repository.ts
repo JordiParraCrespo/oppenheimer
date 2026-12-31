@@ -11,7 +11,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import type { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import { recordDecisionWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotQuestionMapper } from './bot-question.mapper';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
 import type { BotQuestionRepositoryPort } from './bot-question.repository.port';
@@ -37,7 +37,7 @@ export class BotQuestionRepository
     private readonly mapper: BotQuestionMapper,
     private readonly outbox: OutboxService,
     private readonly turns: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }

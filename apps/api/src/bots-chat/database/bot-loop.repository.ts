@@ -11,8 +11,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotLoopMapper } from './bot-loop.mapper';
 import { BotLoopOrmEntity } from './bot-loop.orm-entity';
 import type { BotLoopRepositoryPort } from './bot-loop.repository.port';
-import { BotMessageMapper } from './bot-message.mapper';
-import { insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 
 /** The job that runs a loop's next run when it is due; its payload is `{ loopId, run, at }`. */
 export const RUN_BOT_LOOP_JOB = 'run-bot-loop';
@@ -30,7 +29,7 @@ export class BotLoopRepository
     protected readonly repository: Repository<BotLoopOrmEntity>,
     private readonly outbox: OutboxService,
     private readonly mapper: BotLoopMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }
@@ -82,7 +81,7 @@ export class BotLoopRepository
       }
       const result = await query.execute();
       if (result.affected !== 1) return false;
-      if (line) await insertMessageWithin(manager, this.messages, line);
+      if (line) await this.messages.insertWithin(manager, line);
       return true;
     });
   }

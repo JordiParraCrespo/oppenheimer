@@ -51,10 +51,18 @@ export class BotPlanWatchResolver {
         promptText('plan/tools-watch.watch', { scope: watch.scope, id: watch.id }),
       );
     }
-    await this.assertRoom(context, watch);
+    // The limit is one for everything a bot follows.
     const subscription = await this.subscriptions.subscribe(
       BotSubscriptionEntity.subscribeToPlan(toPlanWatchProps(context, watch, purpose)),
+      BOT_SUBSCRIPTIONS_PER_BOT,
     );
+    if (subscription === 'full') {
+      throw new BotToolRefusal(
+        promptText('plan/tools-watch.assert-room', {
+          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+        }),
+      );
+    }
     return { subscription, name };
   }
 
@@ -86,25 +94,5 @@ export class BotPlanWatchResolver {
       if (error instanceof AppError && error.code === notFound.code) return null;
       throw error;
     });
-  }
-
-  /** The limit is one for everything a bot follows; watching one again is not a new one. */
-  private async assertRoom(context: BotToolCallContext, watch: PlanWatch): Promise<void> {
-    const existing = await this.subscriptions.findForBot(
-      context.organizationId,
-      context.botId,
-      BOT_SUBSCRIPTIONS_PER_BOT,
-    );
-    const already = existing.some(
-      (subscription) =>
-        subscription.resourceKind === watch.scope && subscription.resourceId === watch.id,
-    );
-    if (!already && existing.length >= BOT_SUBSCRIPTIONS_PER_BOT) {
-      throw new BotToolRefusal(
-        promptText('plan/tools-watch.assert-room', {
-          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
-        }),
-      );
-    }
   }
 }

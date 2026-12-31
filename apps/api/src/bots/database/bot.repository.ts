@@ -187,16 +187,16 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     const { creator, skills = [], copyOf } = options;
     const outcome = await this.writing(async (manager) => {
       await manager.getRepository(BotOrmEntity).insert(this.mapper.toPersistence(bot));
-      for (const document of documents) {
+      if (documents.length > 0) {
         await manager
           .getRepository(BotDocumentOrmEntity)
-          .insert(this.documents.toPersistence(document));
-        const revision = document.pendingRevision;
-        if (revision) {
-          await manager
-            .getRepository(BotDocumentRevisionOrmEntity)
-            .insert(this.documents.revisionToRecord(revision));
-        }
+          .insert(documents.map((document) => this.documents.toPersistence(document)));
+      }
+      const revisions = documents.flatMap((document) => document.pendingRevision ?? []);
+      if (revisions.length > 0) {
+        await manager
+          .getRepository(BotDocumentRevisionOrmEntity)
+          .insert(revisions.map((revision) => this.documents.revisionToRecord(revision)));
       }
       if (skills.length > 0) {
         // At most BOT_SKILLS_MAX rows.

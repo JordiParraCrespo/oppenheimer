@@ -12,8 +12,7 @@ import { BotGoalMapper } from './bot-goal.mapper';
 import { BotGoalOrmEntity } from './bot-goal.orm-entity';
 import type { BotGoalRepositoryPort, GoalTurnSpend } from './bot-goal.repository.port';
 import { endGoalWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 
 @Injectable()
 export class BotGoalRepository
@@ -28,7 +27,7 @@ export class BotGoalRepository
     protected readonly repository: Repository<BotGoalOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotGoalMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }
@@ -58,7 +57,7 @@ export class BotGoalRepository
         })
         .execute();
       if (result.affected !== 1) return false;
-      await insertMessageWithin(manager, this.messages, line);
+      await this.messages.insertWithin(manager, line);
       goal.markPersisted();
       return true;
     });
@@ -104,7 +103,7 @@ export class BotGoalRepository
   end(goal: BotGoalEntity, ending: BotGoalEnding, line: BotMessageEntity | null): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
       if (!(await endGoalWithin(manager, goal, ending))) return false;
-      if (line) await insertMessageWithin(manager, this.messages, line);
+      if (line) await this.messages.insertWithin(manager, line);
       return true;
     });
   }
