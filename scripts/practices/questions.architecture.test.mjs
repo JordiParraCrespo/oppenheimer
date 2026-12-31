@@ -120,7 +120,7 @@ const ASKED = {
       ...kindsOf('http.controller'),
       BOT_TOOLS,
       'apps/mcp/src/tools/hosts.tools.ts',
-      'packages/shared/src/scopes/catalog.ts',
+      'packages/shared/src/scopes/hosts.scopes.ts',
     ],
   ],
   'next-vendor-is-one-class': [

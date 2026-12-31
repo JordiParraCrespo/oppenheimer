@@ -29,9 +29,11 @@ and must not be broken:
 
 ## The catalog is the single source of truth
 
-`packages/shared/src/scopes/catalog.ts` defines the permission groups, each
-with a Read and an Edit level. **Add a resource there and nowhere else** — the
-API guard and the web permission picker both read from it.
+`packages/shared/src/scopes/catalog.ts` lists the permission groups, each with a
+Read and an Edit level, in the order they are shown. A group is written in the file
+of the API module whose routes ask for it, `scopes/<module>.scopes.ts` beside it.
+**Add a resource there and nowhere else** — the API guard and the web permission
+picker both read from it.
 
 - `write` implies `read` on the same resource (`expandScopes`). Never grant both
   explicitly; grant `write`.

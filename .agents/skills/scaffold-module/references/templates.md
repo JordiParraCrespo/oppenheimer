@@ -65,7 +65,7 @@ bookmarks/
 Not shown, because they are not the module's code: the migration
 (`pnpm migration:new bookmarks CreateBookmark`, designed with
 `/design-database`), the `bookmarks` group in
-`packages/shared/src/scopes/catalog.ts`, `renameBookmarkSchema` in
+`packages/shared/src/scopes/bookmarks.scopes.ts`, listed in `catalog.ts` there, `renameBookmarkSchema` in
 `packages/shared/src/schemas/`, the two rows in
 `apps/api/src/__tests__/route-scopes.inventory.json`, the error rows in
 `apps/docs/docs/errors.md` with their messages in every locale, and
