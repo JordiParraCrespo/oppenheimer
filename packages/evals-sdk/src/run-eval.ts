@@ -31,6 +31,8 @@ export interface EvalSpec<C extends { id: string }, V, T, N extends string = str
   turn(item: C, variant: V, index: number): Promise<T>;
   /** Reads what it did. `index` is which of the case's runs it was, from 0, for a grade that needs its siblings' runs. */
   grade(turn: T, item: C, variant: V, index: number): Check[] | Promise<Check[]>;
+  /** Called with each run as it ends, in the order they end. */
+  onRun?(run: Run<T>): void;
 }
 
 const unsure = (name: string, error: unknown): Check => ({
@@ -60,7 +62,7 @@ export async function runEval<C extends { id: string }, V, T, N extends string>(
       Array.from({ length: spec.runs }, (_, index) => ({ item, variant, index })),
     ),
   );
-  const runs = await pool(jobs, spec.parallel ?? 4, async ({ item, variant, index }) => {
+  const runOne = async ({ item, variant, index }: (typeof jobs)[number]): Promise<Run<T>> => {
     const about = { caseId: item.id, variant, index };
     let turn: T;
     try {
@@ -76,6 +78,11 @@ export async function runEval<C extends { id: string }, V, T, N extends string>(
       checks = [unsure('grade', error)];
     }
     return { ...about, turn, checks, answer: answerOf(checks) };
+  };
+  const runs = await pool(jobs, spec.parallel ?? 4, async (job) => {
+    const run = await runOne(job);
+    spec.onRun?.(run);
+    return run;
   });
   return { caseIds, variants, runs };
 }

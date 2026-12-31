@@ -114,7 +114,7 @@ write(REPO, {
 });
 git(REPO, 'add', '.');
 git(REPO, 'commit', '-qm', 'before the eval');
-for (const folder of ['.agents/hooks', 'scripts/practices/support'])
+for (const folder of ['.agents/hooks', 'scripts/lib', 'scripts/practices/support'])
   cpSync(join(OURS, folder), join(REPO, folder), { recursive: true });
 for (const name of readdirSync(join(OURS, EVAL)).filter((file) => /\.(mjs|json)$/.test(file)))
   cpSync(join(OURS, EVAL, name), join(REPO, EVAL, name));
