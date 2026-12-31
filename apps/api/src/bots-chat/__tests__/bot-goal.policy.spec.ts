@@ -21,6 +21,7 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
+  isSteerOlderThanGoal,
   mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { heldBy } from '../domain/turns/bot-rate-limit.policy';
@@ -457,20 +458,37 @@ describe('mayActOnGoal', () => {
   const later = new Date('2026-12-02T10:00:00.001Z');
   const earlier = new Date('2026-12-02T09:59:59.999Z');
   const set = goal();
+  const mine = `goal:${set.id}:1`;
+  const other = 'goal:goal-0:1';
 
   it.each([
-    ['the turn that set it', { id: 'turn-0', sourceKey: null, heardAt: askedAt }, true],
-    ['its continuation', { id: 'a', sourceKey: `goal:${set.id}:1`, heardAt: earlier }, true],
-    ['a turn that heard from the person since', { id: 'a', sourceKey: null, heardAt: later }, true],
-    ['a turn asked before it', { id: 'a', sourceKey: null, heardAt: earlier }, false],
-    ['a turn asked as it was', { id: 'a', sourceKey: null, heardAt: askedAt }, false],
-    ['another goal’s turn', { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: earlier }, false],
-    [
-      'another goal’s turn that heard from the person since',
-      { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: later },
-      true,
-    ],
-  ])('%s', (_name, caller, may) => {
-    expect(mayActOnGoal(set, { ...caller, goalAskedAt: askedAt })).toBe(may);
+    ['the turn that set it', 'turn-0', null, askedAt, null, true],
+    ['its continuation', 'a', mine, earlier, null, true],
+    ['a turn asked since', 'a', null, later, null, true],
+    ['a turn asked before it that the person told more since', 'a', null, earlier, later, true],
+    ['a turn asked before it, and told nothing since', 'a', null, earlier, earlier, false],
+    ['a turn asked as it was', 'a', null, askedAt, askedAt, false],
+    ['another goal’s turn, queued since by that goal', 'a', other, later, null, false],
+    ['another goal’s turn the person told more since', 'a', other, earlier, later, true],
+  ])('%s', (_name, id, sourceKey, queuedAt, toldAt, may) => {
+    const caller = { id, sourceKey, queuedAt, toldAt, goalAskedAt: askedAt };
+    expect(mayActOnGoal(set, caller)).toBe(may);
+  });
+});
+
+// What breaks this: "drop this goal", steered in just before a `/goal`, taken
+// after it and ending the goal the person asked for last.
+describe('isSteerOlderThanGoal', () => {
+  const askedAt = new Date('2026-12-02T10:00:00.000Z');
+  const set = { originTurnId: 'turn-0', askedAt };
+  const at = (createdAt: string) => ({ createdAt: new Date(createdAt) });
+
+  it.each([
+    ['a steer sent before it', set, 'turn-1', '2026-12-02T09:59:59.999Z', true],
+    ['a steer sent since', set, 'turn-1', '2026-12-02T10:00:00.001Z', false],
+    ['a steer into the turn that set it', set, 'turn-0', '2026-12-02T09:59:59.999Z', false],
+    ['a bot with no goal', null, 'turn-1', '2026-12-02T09:59:59.999Z', false],
+  ])('%s', (_name, asked, running, sentAt, older) => {
+    expect(isSteerOlderThanGoal(asked, { id: running }, at(sentAt))).toBe(older);
   });
 });

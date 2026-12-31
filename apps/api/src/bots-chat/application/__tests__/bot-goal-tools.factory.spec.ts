@@ -45,7 +45,8 @@ function calling(continues: string | null, heard: 'since' | 'before'): GoalCalle
   return {
     id: 'turn-1',
     sourceKey: continues && goalSourceKey(continues, 1),
-    heardAt: Time.fromDate(CALL_AT).add(minute).toDate(),
+    queuedAt: Time.fromDate(CALL_AT).add(minute).toDate(),
+    toldAt: null,
     goalAskedAt: CALL_AT,
   };
 }
@@ -55,8 +56,10 @@ function setup(
   caller: GoalCaller | null = calling(null, 'since'),
 ) {
   const goals = {
-    findCaller: async () => (caller ? Some(caller) : None),
-    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
+    findCaller: async (_goal, turnId) => (caller?.id === turnId ? Some(caller) : None),
+    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async (_organizationId, botId) =>
+      botId === 'bot-1' ? stored : null,
+    ),
     pause: vi.fn<BotGoalRepositoryPort['pause']>(async () => true),
     claim: vi.fn<BotGoalRepositoryPort['claim']>(async () => true),
   } satisfies Partial<BotGoalRepositoryPort>;
@@ -180,6 +183,11 @@ describe('BotGoalToolsFactory', () => {
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goals.claim).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('paused');
+  });
+
+  it('says there is no goal to end when the bot has none', async () => {
+    const result = await setup(null).call('end_goal', { outcome: 'met', reason: 'Done' });
+    expect(result).toMatchObject({ isError: false, content: 'You have no goal to end.' });
   });
 
   it('leaves the goal alone for a turn cleared with its chat', async () => {

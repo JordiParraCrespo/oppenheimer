@@ -21,6 +21,7 @@ import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
 import { sendsAsItGoes } from '../domain/channels/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import { isSteerOlderThanGoal } from '../domain/follow-ups/bot-goal.policy';
 import {
   HEARTBEAT_QUIET_ORIGINS,
   type HeartbeatView,
@@ -43,6 +44,7 @@ import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
 import { BotGoalMapper } from './bot-goal.mapper';
 import {
   claimContinuationWithin,
+  findAskedGoalWithin,
   holdGoalWithin,
   owesGoalWithin,
   setGoalWithin,
@@ -684,7 +686,10 @@ export class BotTurnRepository
         .addOrderBy('turn.id', 'ASC')
         .getMany();
       const taken: BotSteerTaken[] = [];
-      const waiting = records.map((record) => this.mapper.toDomain(record)).filter(takes);
+      const goal = await findAskedGoalWithin(manager, running);
+      const waiting = records
+        .map((record) => this.mapper.toDomain(record))
+        .filter((steer) => takes(steer) && !isSteerOlderThanGoal(goal, running, steer));
       for (const steer of waiting) {
         const moved = await moveSteerWithin(manager, running, steer);
         if (moved) taken.push(moved);

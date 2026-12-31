@@ -4115,6 +4115,39 @@ describe('bots chat (integration)', () => {
       expect(await goals.set(goalFor(bot, waiting.turn.id, 'Nothing'))).toBe('newer');
     });
 
+    // What breaks this: the steer dated as of its take, so what was said about the
+    // old goal counts as said after the new one.
+    it('leaves a steer sent before a /goal to run as its own turn, and takes one sent since', async () => {
+      const bot = await create('Steered');
+      const working = await runningTurn(bot);
+      const before = sent(bot, 'Drop this goal', { steer: true });
+      await turns.enqueue(before.turn, before.message, null);
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+      const since = sent(bot, 'And tell me when it is out', { steer: true });
+      await turns.enqueue(since.turn, since.message, null);
+
+      const taken = await turns.takeSteers(working, () => true);
+      expect(taken.map((steer) => steer.turnId)).toEqual([since.turn.id]);
+      const left = (await goals.findCaller(goal, before.turn.id)).unwrap();
+      expect(mayActOnGoal(goal, left)).toBe(false);
+    });
+
+    it('dates a goal by the message that asked its turn for it', async () => {
+      const bot = await create('Dated');
+      const working = await runningTurn(bot);
+      const waiting = sent(bot, 'Drop this goal');
+      await turns.enqueue(waiting.turn, waiting.message, null);
+      const asks = sent(bot, 'Your goal is to ship it', { steer: true });
+      await turns.enqueue(asks.turn, asks.message, null);
+      await turns.takeSteers(working, (steer) => steer.id === asks.turn.id);
+      const goal = goalFor(bot, working.id, 'Ship it');
+      await goals.set(goal);
+      const caller = (await goals.findCaller(goal, waiting.turn.id)).unwrap();
+      expect(mayActOnGoal(goal, caller)).toBe(false);
+    });
+
     it('answers a goal tool’s turn only within its workspace', async () => {
       const bot = await create('Caller');
       const turn = await runningTurn(bot);

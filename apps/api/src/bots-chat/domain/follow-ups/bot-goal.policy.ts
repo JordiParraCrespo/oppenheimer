@@ -13,7 +13,7 @@ import {
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BotTurnEntity, isTurnLimitFailure } from '../turns/bot-turn.entity';
-import { BotGoalEntity, goalKeyPrefix } from './bot-goal.entity';
+import { BotGoalEntity, GOAL_KEY_PREFIX, goalKeyPrefix } from './bot-goal.entity';
 import type { BotGoalVerdict } from './bot-goal-review.policy';
 
 /**
@@ -120,13 +120,13 @@ export function isGoalTurn(
   );
 }
 
-/** The turn a goal tool is called from. */
+/** The turn a goal tool is called from, and when it and the goal were asked for. */
 export interface GoalCaller {
   id: string;
   sourceKey: string | null;
-  /** When it was queued, or took the newest of the person's messages while it worked, if later. */
-  heardAt: Date;
-  /** When the turn that set the goal was queued. */
+  queuedAt: Date;
+  /** The newest of the person's messages in it, a steer's as of when it was taken; null when it has none. */
+  toldAt: Date | null;
   goalAskedAt: Date;
 }
 
@@ -136,15 +136,38 @@ export interface GoalCaller {
  * asked for. Compared with when the goal was asked for, not when it was stored:
  * a "stop" sent while the bot works out its own goal is about that goal, and a
  * message that was already waiting when the person typed `/goal` is not, however
- * late its turn begins. A steer counts from when the turn took it, seconds after
- * it was sent: when it was sent is not kept.
+ * late its turn begins. A continuation of a goal this one replaced was queued by
+ * the old goal, so only what the person told it since counts.
  */
 export function mayActOnGoal(
   goal: Pick<BotGoalEntity, 'id' | 'originTurnId'>,
   caller: GoalCaller,
 ): boolean {
   if (isGoalTurn(goal, caller)) return true;
-  return caller.heardAt.getTime() > caller.goalAskedAt.getTime();
+  const isContinuation = caller.sourceKey?.startsWith(GOAL_KEY_PREFIX) ?? false;
+  return (
+    (!isContinuation && caller.queuedAt > caller.goalAskedAt) ||
+    (caller.toldAt !== null && caller.toldAt > caller.goalAskedAt)
+  );
+}
+
+/** The goal a bot has, as a waiting steer is weighed against it. */
+export interface AskedGoal {
+  originTurnId: string;
+  askedAt: Date;
+}
+
+/**
+ * Whether a waiting steer is older than the goal the bot has now, which
+ * another turn set. It stays queued and runs as its own turn: taken, it would
+ * count as said just now, and a message about the goal before could end this one.
+ */
+export function isSteerOlderThanGoal(
+  goal: AskedGoal | null,
+  running: { id: string },
+  steer: { createdAt: Date },
+): boolean {
+  return goal !== null && goal.originTurnId !== running.id && steer.createdAt <= goal.askedAt;
 }
 
 /**

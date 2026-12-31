@@ -11,11 +11,13 @@ import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner
 import { z } from 'zod';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/claude-accounts/host-claude-accounts.port';
 import type { HostPresencePort } from '../application/presence/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
+import { HostMetadataRepository } from '../database/host-metadata.repository';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
 import {
@@ -822,6 +824,45 @@ describe('Hosts & pairing (integration)', () => {
         1,
       );
       expect(await kinds()).not.toContain('network_changed');
+    });
+
+    // What breaks this: an unpair that takes the network's row before the presence's,
+    // against a link that opens and takes them the other way round.
+    it('clears the network of a host whose link is opening, with no deadlock', async () => {
+      const minted = await mintPairingToken('Unpaired');
+      const registered = await register(minted.secret, hostKey());
+      const id = registered.body?.hostId as string;
+      await presence.observe(id, { facts: FACTS });
+      const observation = {
+        ip: '198.51.100.77',
+        countryCode: null,
+        region: null,
+        city: null,
+        asn: null,
+        asnOrg: null,
+      };
+      await metadata.recordNetwork(id, observation, new Date(Date.now() - 60_000));
+
+      let cleared: Promise<void> | undefined;
+      await dataSource.transaction(async (link) => {
+        await link.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [id]);
+        cleared = dataSource.transaction((unpair) =>
+          app.get(HostMetadataRepository).clearCurrentNetwork(unpair, id),
+        );
+        await expect.poll(() => sessionsWaitingForALock(dataSource)).toBe(1);
+        await link.query(`UPDATE "host_network" SET "updatedAt" = now() WHERE "hostId" = $1`, [id]);
+      });
+      await cleared;
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
+      // Only that host's: this one is still on its network.
+      expect(
+        await rows(
+          `SELECT 1 FROM "host_presence" WHERE "hostId" = $1 AND "currentNetworkId" IS NOT NULL`,
+          [hostId],
+        ),
+      ).toHaveLength(1);
     });
 
     describe('an address in the timeline', () => {
