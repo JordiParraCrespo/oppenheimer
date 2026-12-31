@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { artifactRepositoryFake } from '../../../../artifacts/__tests__/artifacts-ports.spec-support';
 import { automationRunRepositoryFake } from '../../../../automations/__tests__/automations-ports.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
-import type { BotLedgerReader } from '../../../../bots-chat/database/bot-ledger.repository.port';
+import type {
+  BotLedgerReader,
+  BotUsageHour,
+} from '../../../../bots-chat/database/bot-ledger.repository.port';
 import { BotAnalyticsResponseMapper } from '../../../dtos/bot-analytics-response.mapper';
 import { FindBotAnalyticsQuery } from '../find-bot-analytics.query';
 import { FindBotAnalyticsQueryHandler } from '../find-bot-analytics.query-handler';
@@ -23,15 +26,33 @@ const NO_CARDS = {
   p75DecideMs: null,
 };
 
+const turnsOf = (botId: string, turns: number): BotUsageHour => ({
+  botId,
+  hourStart: Date.parse('2026-12-05T09:00:00Z'),
+  day: '2026-12-05',
+  origin: 'message',
+  status: 'completed',
+  failure: null,
+  provider: 'anthropic',
+  model: 'claude-sonnet-4',
+  turns,
+  messages: turns,
+  activeMs: 1000,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+});
+
 describe('FindBotAnalyticsQueryHandler', () => {
   it('answers the range, its days, and each bot by the name the workspace gives it', async () => {
-    const toolTotals = vi.fn<BotLedgerReader['toolTotals']>(async () => [
-      { botId: 'ada', tool: 'run_command', calls: 4, errors: 1 },
-      { botId: 'deleted', tool: 'run_command', calls: 1, errors: 0 },
+    const usageByHour = vi.fn<BotLedgerReader['usageByHour']>(async () => [
+      turnsOf('ada', 2),
+      turnsOf('deleted', 1),
     ]);
     const ledger: BotLedgerReader = {
-      usageByHour: async () => [],
-      toolTotals,
+      usageByHour,
+      toolTotals: async () => [],
       toolsByDay: async () => [],
       turnTimes: async () => [],
       decisions: async () => [],
@@ -55,10 +76,10 @@ describe('FindBotAnalyticsQueryHandler', () => {
       bots: 1,
       totals: { artifactsKept: 3 },
     });
-    expect(answer.rows.map((row) => [row.botId, row.name, row.toolCalls])).toEqual([
-      ['ada', 'Ada', 4],
+    expect(answer.rows.map((row) => [row.botId, row.name, row.turns])).toEqual([
+      ['ada', 'Ada', 2],
       ['deleted', null, 1],
     ]);
-    expect(toolTotals).toHaveBeenCalledWith({ organizationId: 'org-1', ...RANGE });
+    expect(usageByHour).toHaveBeenCalledWith({ organizationId: 'org-1', ...RANGE });
   });
 });
