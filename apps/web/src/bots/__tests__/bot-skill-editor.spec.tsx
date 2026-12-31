@@ -246,6 +246,14 @@ describe('a skill as a file', () => {
     expect(text()).toContain('Mine.');
   });
 
+  it('says that it was deleted when archiving finds it gone', async () => {
+    await open();
+    rows = [];
+    refuses = new AppError({ code: 'BOTS_038', message: 'Not found' }, { status: 404 });
+    await pick('menuitem', /archive/);
+    expect(await screen.findByText('bots.chat.file.skill.gone')).toBeTruthy();
+  });
+
   // What breaks this: a Reload that only waited, or failed, taken for the file as it is now.
   it.each(['down', 'offline'])('keeps what was typed when Reload finds the API %s', async (how) => {
     await open();

@@ -3,6 +3,7 @@
 import { AppError } from '@oppenheimer/frontend-core';
 import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
+  type QueryClient,
   type UseMutationOptions,
   useIsMutating,
   useMutation,
@@ -77,6 +78,12 @@ export interface DeleteBotSkillVariables {
   skillId: string;
 }
 
+/** A skill that was deleted elsewhere: its list is read again, and says so wherever it is open. */
+function readAgainWhenGone(queryClient: QueryClient, id: string, error: Error) {
+  if (error instanceof AppError && error.status === 404)
+    void queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) });
+}
+
 /** A write to a bot's skills, settled by reading its list again. With the connection down it fails at once. */
 function useSkillWrite<TData, TVariables extends { id: string }>(
   write: (variables: TVariables) => Promise<TData>,
@@ -89,6 +96,10 @@ function useSkillWrite<TData, TVariables extends { id: string }>(
     ...withCacheOnSuccess(options, (_data, { id }) =>
       queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) }),
     ),
+    onError: (error, variables, result, context) => {
+      readAgainWhenGone(queryClient, variables.id, error);
+      return options?.onError?.(error, variables, result, context);
+    },
   });
 }
 
@@ -153,11 +164,7 @@ export function useBotSkillSave(id: string, skillId: string | null) {
       );
       void queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) });
     },
-    // Deleted elsewhere: the list says so where the file is open.
-    onError: (error) => {
-      if (error instanceof AppError && error.status === 404)
-        void queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) });
-    },
+    onError: (error) => readAgainWhenGone(queryClient, id, error),
   });
   const saving = useIsMutating({ mutationKey }) > 0;
   return { save, saving };

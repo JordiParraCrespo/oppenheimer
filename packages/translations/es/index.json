@@ -2742,7 +2742,7 @@
           "delete": "Borrar…",
           "archived": {
             "title": "Archivada",
-            "body": "{{name}} no usa esta habilidad."
+            "body": "{{name}} no usa esta habilidad. Las primeras líneas son su nombre y para qué sirve. Esta nota no forma parte del archivo."
           },
           "gone": "Esta habilidad se ha borrado. {{name}} ya no la tiene.",
           "goneWithDraft": "Esta habilidad se ha borrado, así que tus cambios no se pueden guardar en ella. Copia el texto si quieres conservarlo.",

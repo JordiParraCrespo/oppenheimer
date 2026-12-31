@@ -2665,7 +2665,7 @@
           "delete": "Delete…",
           "archived": {
             "title": "Archived",
-            "body": "{{name}} does not use this skill."
+            "body": "{{name}} does not use this skill. The first lines are its name and what it is for. This note is not part of the file."
           },
           "gone": "This skill was deleted. {{name}} no longer has it.",
           "goneWithDraft": "This skill was deleted, so your changes cannot be saved to it. Copy your text if you want to keep it.",

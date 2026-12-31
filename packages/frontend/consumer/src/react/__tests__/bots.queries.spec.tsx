@@ -23,7 +23,7 @@ import {
 } from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
-import { useBotSkillSave, useUpdateBotSkill } from '../bot-skills.queries';
+import { useBotSkillSave, useSuspenseBotSkills, useUpdateBotSkill } from '../bot-skills.queries';
 import { botsKeys } from '../bots.keys';
 import {
   useAddBotFact,
@@ -349,6 +349,19 @@ describe('a bot’s files, saved and reverted', () => {
     act(() => onlineManager.setOnline(true));
     await waitFor(() => expect(result.current.data[0]?.content).toBe('New'));
     expect(result.current.error).toBeNull();
+  });
+
+  it('reads the skills again as the connection returns, after a read that failed without it', async () => {
+    const findSkills = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]);
+    const { queryClient, wrapper } = setupFiles({ findSkills });
+    queryClient.setQueryData(botsKeys.skillList('bot-1'), []);
+    const { result } = renderHook(() => useSuspenseBotSkills('bot-1'), { wrapper });
+    onlineManager.setOnline(false);
+    await act(() => queryClient.invalidateQueries({ queryKey: botsKeys.skillList('bot-1') }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.error).toBeNull());
   });
 
   // What breaks this: a write that waits, said to be on its way, and sent later over newer words.
