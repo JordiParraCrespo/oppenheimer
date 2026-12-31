@@ -4098,9 +4098,9 @@ describe('bots chat (integration)', () => {
     it('answers a goal tool’s turn with when it began, whatever another workspace asks', async () => {
       const bot = await create('Caller');
       const turn = await runningTurn(bot);
-      const caller = await goals.findCaller(bot.organizationId, turn.id);
+      const caller = (await goals.findCaller(bot.organizationId, turn.id)).unwrap();
       expect(caller).toEqual({ id: turn.id, sourceKey: null, heardAt: turn.startedAt });
-      expect(await goals.findCaller(randomUUID(), turn.id)).toBeNull();
+      expect((await goals.findCaller(randomUUID(), turn.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a /goal's turn queued in one transaction and its goal

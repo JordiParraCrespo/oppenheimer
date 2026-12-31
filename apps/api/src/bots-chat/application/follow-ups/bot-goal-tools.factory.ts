@@ -104,11 +104,12 @@ export class BotGoalToolsFactory implements BotToolArea {
           .describe(promptText('goals/tools.end-goal-reason')),
       }),
       run: async (input, context) => {
-        const [goal, caller] = await Promise.all([
+        const [goal, found] = await Promise.all([
           this.goals.findForBot(context.organizationId, context.botId),
           this.goals.findCaller(context.organizationId, context.turnId),
         ]);
-        if (!goal || !caller) return 'You have no goal to end.';
+        if (!goal || found.isNone()) return 'You have no goal to end.';
+        const caller = found.unwrap();
         if (!mayActOnGoal(goal, caller)) {
           return promptText('goals/tools.end-goal-goal-changed-meanwhile');
         }

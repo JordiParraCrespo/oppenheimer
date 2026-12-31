@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotGoalEnding } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
@@ -42,7 +43,7 @@ export class BotGoalRepository
     return record ? this.mapper.toDomain(record) : null;
   }
 
-  findCaller(organizationId: string, turnId: string): Promise<GoalCaller | null> {
+  findCaller(organizationId: string, turnId: string): Promise<Option<GoalCaller>> {
     return findCallerWithin(this.dataSource.manager, organizationId, turnId);
   }
 
@@ -51,7 +52,10 @@ export class BotGoalRepository
       const previous = await lockGoalWithin(manager, goal);
       if (previous) {
         const caller = await findCallerWithin(manager, goal.organizationId, goal.originTurnId);
-        if (!caller || !mayActOnGoal(this.mapper.toDomain(previous), caller)) return 'newer';
+        const mayReplace = caller.mapOr(false, (turn) =>
+          mayActOnGoal(this.mapper.toDomain(previous), turn),
+        );
+        if (!mayReplace) return 'newer';
       }
       return replaceGoalWithin(manager, this.mapper, goal, previous);
     });
@@ -129,7 +133,7 @@ async function findCallerWithin(
   manager: EntityManager,
   organizationId: string,
   turnId: string,
-): Promise<GoalCaller | null> {
+): Promise<Option<GoalCaller>> {
   // PK_bot_turn; IDX_bot_message_turn.
   const [caller]: GoalCaller[] = await manager.query(
     `SELECT turn.id, turn."sourceKey",
@@ -141,7 +145,7 @@ async function findCallerWithin(
       WHERE turn."organizationId" = $1 AND turn.id = $2`,
     [organizationId, turnId],
   );
-  return caller ?? null;
+  return caller ? Some(caller) : None;
 }
 
 /** The bot's goal, its row locked until the transaction ends, so what replaces it is decided on the goal there is. */

@@ -1,4 +1,5 @@
 import type { BotGoalEnding } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import type { GoalCaller } from '../domain/follow-ups/bot-goal.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
@@ -6,8 +7,8 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 export interface BotGoalRepositoryPort {
   /** The bot's goal, if it has one. */
   findForBot(organizationId: string, botId: string): Promise<BotGoalEntity | null>;
-  /** The turn a goal tool is called from, with when it last heard from the person; null when it is gone. */
-  findCaller(organizationId: string, turnId: string): Promise<GoalCaller | null>;
+  /** The turn a goal tool is called from, with when it last heard from the person; `None` when it is gone. */
+  findCaller(organizationId: string, turnId: string): Promise<Option<GoalCaller>>;
   /**
    * Sets the goal a turn's `set_goal` asks for (its `originTurnId`) in place of
    * the one the bot had; answers the one replaced. `newer`, and nothing
