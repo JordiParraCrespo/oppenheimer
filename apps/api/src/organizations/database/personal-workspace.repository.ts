@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { foreignKeyViolationOf, OutboxService } from '@oppenheimer/backend-ddd';
 import { In } from 'typeorm';
 import { SESSION_SELECTION } from '../../auth/auth.di-tokens';
 import type { SessionSelectionRepositoryPort } from '../../auth/database/session-selection.repository.port';
@@ -12,6 +12,12 @@ import { MemberOrmEntity } from './member.orm-entity';
 import { OrganizationOrmEntity } from './organization.orm-entity';
 import { toPersonalWorkspaceRecords } from './personal-workspace.mapper';
 import type { PersonalWorkspaceRepositoryPort } from './personal-workspace.repository.port';
+
+/** What refuses a delete: a session keeps its organization, and its project. */
+const SESSION_FOREIGN_KEYS: readonly (string | null)[] = [
+  'FK_work_session_organization',
+  'FK_work_session_project',
+];
 
 /**
  * The role grant and the sessions' selection go through their owners' ports
@@ -49,6 +55,16 @@ export class PersonalWorkspaceRepository implements PersonalWorkspaceRepositoryP
         erased.map(({ id }) => new OrganizationDeletedDomainEvent({ aggregateId: id })),
       );
     });
+  }
+
+  async eraseUnlessHeld(organizationId: string): Promise<boolean> {
+    try {
+      await this.erase([organizationId]);
+      return true;
+    } catch (error) {
+      if (SESSION_FOREIGN_KEYS.includes(foreignKeyViolationOf(error))) return false;
+      throw error;
+    }
   }
 
   async provision(workspace: PersonalWorkspaceEntity): Promise<boolean> {

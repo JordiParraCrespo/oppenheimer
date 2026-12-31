@@ -4,6 +4,7 @@ import type { AbilityPort } from '../application/ability.port';
 import type { AuthFailureLimiterPort } from '../application/auth-failure-limiter.port';
 import type { CredentialOwnerPort } from '../application/credential-owner.port';
 import type { CredentialScopePort } from '../application/credential-scope.port';
+import type { OrganizationErasurePort } from '../application/organization-erasure.port';
 import type { RequestTenantPort } from '../application/request-tenant.port';
 import type { SessionCachePort } from '../application/session-cache.port';
 import type { SessionSelectionRepositoryPort } from '../database/session-selection.repository.port';
@@ -77,6 +78,17 @@ export function sessionSelectionRepositoryFake(
   return fake.track({
     selectWhereNone: vi.fn(answers.selectWhereNone ?? fake.unexpected('selectWhereNone')),
     moveFrom: vi.fn(answers.moveFrom ?? fake.unexpected('moveFrom')),
+  });
+}
+
+export type OrganizationErasureFake = PortFake<OrganizationErasurePort>;
+
+export function organizationErasureFake(
+  answers: Partial<OrganizationErasurePort> = {},
+): OrganizationErasureFake {
+  const fake = fakeOf<OrganizationErasurePort>('OrganizationErasurePort');
+  return fake.track({
+    eraseUnlessHeld: vi.fn(answers.eraseUnlessHeld ?? fake.unexpected('eraseUnlessHeld')),
   });
 }
 

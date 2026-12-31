@@ -25,7 +25,11 @@ describe('ProvisionPersonalWorkspaceCommandHandler', () => {
   const written = () => vi.mocked(workspaces.provision).mock.calls[0][0] as PersonalWorkspaceEntity;
 
   beforeEach(() => {
-    workspaces = { provision: vi.fn().mockResolvedValue(true), erase: vi.fn() };
+    workspaces = {
+      provision: vi.fn().mockResolvedValue(true),
+      erase: vi.fn(),
+      eraseUnlessHeld: vi.fn(),
+    };
     roles = { findOneByName: vi.fn().mockResolvedValue(Some({ id: 'owner-role-uuid' })) };
     sessionCache = {
       refreshUser: vi.fn().mockResolvedValue(undefined),

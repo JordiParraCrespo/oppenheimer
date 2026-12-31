@@ -191,6 +191,22 @@ describe('the personal workspace (integration)', () => {
     expect(await lookup().isMember(visited.id, ownerId)).toBe(true);
   });
 
+  // Breaks when the event is staged after the delete has committed: what it owes
+  // is then lost with the process.
+  it('erases nothing when its event cannot be staged', async () => {
+    const own = workspaceFor(ownerId);
+    const workspaces = repositoryOn(writes.subject);
+    await workspaces.provision(own);
+
+    await writes.whileTheOutboxRefuses(async () => {
+      await expect(workspaces.eraseUnlessHeld(own.id)).rejects.toThrow(/refuse_all/);
+    });
+    expect(await exists(own.id)).toBe(true);
+
+    await expect(workspaces.eraseUnlessHeld(own.id)).resolves.toBe(true);
+    expect(await exists(own.id)).toBe(false);
+  });
+
   it('announces no organization that was not there to erase', async () => {
     const gone = randomUUID();
 

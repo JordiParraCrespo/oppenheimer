@@ -527,8 +527,8 @@ export const auth = betterAuth({
         allowRemovingAllTeams: false,
       },
       organizationHooks: {
-        beforeDeleteOrganization: ({ organization }, ctx) =>
-          deleteOrganizationWhole(pool, organization.id, ctx),
+        beforeDeleteOrganization: ({ organization, user }, ctx) =>
+          deleteOrganizationWhole({ organizationId: organization.id, userId: user.id }, ctx),
       },
       sendInvitationEmail: async (data) => {
         const acceptUrl = buildInvitationUrl(frontendUrl, {

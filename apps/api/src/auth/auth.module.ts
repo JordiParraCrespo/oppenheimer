@@ -20,6 +20,7 @@ import {
 } from './auth.di-tokens';
 import { CompletePasswordResetCommandHandler } from './commands/complete-password-reset/complete-password-reset.command-handler';
 import { CompleteSignUpCommandHandler } from './commands/complete-sign-up/complete-sign-up.command-handler';
+import { EraseOrganizationCommandHandler } from './commands/erase-organization/erase-organization.command-handler';
 import { RotateDelegatedSessionsCommandHandler } from './commands/rotate-delegated-sessions/rotate-delegated-sessions.command-handler';
 import { SignOutAllDeviceAccountsCommandHandler } from './commands/sign-out-all-device-accounts/sign-out-all-device-accounts.command-handler';
 import { SignOutAllDeviceAccountsHttpController } from './commands/sign-out-all-device-accounts/sign-out-all-device-accounts.http.controller';
@@ -54,7 +55,8 @@ import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/l
  * owns a credential kind contributes a resolver with
  * {@link AuthModule.contributeCredentials}; what a principal may do comes
  * through the `ABILITY` port (bound by `roles`), who owns a credential through
- * `CREDENTIAL_OWNER` (bound by `users`). `auth-is-a-kernel` in
+ * `CREDENTIAL_OWNER` (bound by `users`), and an organization is deleted through
+ * `ORGANIZATION_ERASURE` (bound by `organizations`). `auth-is-a-kernel` in
  * `.dependency-cruiser.cjs` enforces this.
  *
  * {@link ScopesGuard} is registered globally in `AppModule`; the other guards
@@ -97,6 +99,7 @@ import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/l
     { provide: AuthEmailQueue, useValue: emailQueue },
     CompleteSignUpCommandHandler,
     CompletePasswordResetCommandHandler,
+    EraseOrganizationCommandHandler,
     RotateDelegatedSessionsCommandHandler,
     ListDeviceAccountsQueryHandler,
     SignOutDeviceAccountCommandHandler,

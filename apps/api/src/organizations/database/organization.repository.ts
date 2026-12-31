@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import type { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import {
@@ -9,8 +8,6 @@ import {
   type ListPageRequest,
   readListPage,
 } from '../../config/list-page';
-import type { OrganizationCreatedDomainEvent } from '../domain/events/organization-created.domain-event';
-import type { OrganizationDeletedDomainEvent } from '../domain/events/organization-deleted.domain-event';
 import type { Organization, Workspace, WorkspaceMember } from '../domain/organization.types';
 import { OrganizationMapper } from './organization.mapper';
 import { OrganizationOrmEntity } from './organization.orm-entity';
@@ -37,7 +34,6 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
     private readonly teams: Repository<TeamOrmEntity>,
     @InjectRepository(TeamMemberOrmEntity)
     private readonly teamMembers: Repository<TeamMemberOrmEntity>,
-    private readonly outbox: OutboxService,
   ) {}
 
   async findOrganization(organizationId: string): Promise<Option<Organization>> {
@@ -91,10 +87,6 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
       .createQueryBuilder('team')
       .where('team.organizationId = :organizationId', { organizationId });
     return readListPage(query, WORKSPACES_ORDER, page, OrganizationMapper.toWorkspace);
-  }
-
-  announce(event: OrganizationCreatedDomainEvent | OrganizationDeletedDomainEvent): Promise<void> {
-    return this.outbox.transaction((manager) => this.outbox.stageEvents(manager, [event]));
   }
 }
 

@@ -1,6 +1,7 @@
-import { Module, type Provider } from '@nestjs/common';
+import { Global, Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ORGANIZATION_ERASURE } from '../auth/auth.di-tokens';
 import { UserRoleOrmEntity } from '../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../users/database/user.orm-entity';
 import { UsersModule } from '../users/user.module';
@@ -56,12 +57,14 @@ import { TeamMemberOrmEntity } from './database/team-member.orm-entity';
 import { WorkspaceLookupRepository } from './database/workspace-lookup.repository';
 import { InvitationAuthGateway } from './infrastructure/invitation-auth.gateway';
 import { OrganizationAuthGateway } from './infrastructure/organization-auth.gateway';
+import { OutboxOrganizationAnnouncementsAdapter } from './infrastructure/outbox-organization-announcements.adapter';
 import { WorkspaceAuthGateway } from './infrastructure/workspace-auth.gateway';
 import {
   INVITATION_AUTH,
   INVITATION_REPOSITORY,
   MEMBER_REPOSITORY,
   ORGANIZATION_ACCESS,
+  ORGANIZATION_ANNOUNCEMENTS,
   ORGANIZATION_AUTH,
   ORGANIZATION_REPOSITORY,
   PERSONAL_WORKSPACE_REPOSITORY,
@@ -194,6 +197,7 @@ const queryHandlers: Provider[] = [
 
 const repositories: Provider[] = [
   { provide: PERSONAL_WORKSPACE_REPOSITORY, useClass: PersonalWorkspaceRepository },
+  { provide: ORGANIZATION_ERASURE, useExisting: PERSONAL_WORKSPACE_REPOSITORY },
   { provide: WORKSPACE_LOOKUP, useClass: WorkspaceLookupRepository },
   { provide: MEMBER_REPOSITORY, useClass: MemberRepository },
   { provide: INVITATION_REPOSITORY, useClass: InvitationRepository },
@@ -202,11 +206,12 @@ const repositories: Provider[] = [
 ];
 
 // Better Auth's organization plugin, bound once to the tokens its ports are
-// named by: a handler names the port, never the gateway.
+// named by, and the outbox: a handler names the port, never the adapter.
 const adapters: Provider[] = [
   { provide: ORGANIZATION_AUTH, useClass: OrganizationAuthGateway },
   { provide: INVITATION_AUTH, useClass: InvitationAuthGateway },
   { provide: WORKSPACE_AUTH, useClass: WorkspaceAuthGateway },
+  { provide: ORGANIZATION_ANNOUNCEMENTS, useClass: OutboxOrganizationAnnouncementsAdapter },
 ];
 
 /**
@@ -218,7 +223,11 @@ const adapters: Provider[] = [
  * application roles aligned with the roster, and the personal workspace is an
  * aggregate provisioned by `commands/provision-personal-workspace/`, dispatched
  * on sign-up by the auth module's `CompleteSignUpCommandHandler`.
+ *
+ * `@Global` because the kernel deletes an organization through
+ * `ORGANIZATION_ERASURE`, but may not import this module (`auth-is-a-kernel`).
  */
+@Global()
 @Module({
   imports: [
     CqrsModule,
@@ -244,9 +253,9 @@ const adapters: Provider[] = [
     MembershipAccessPolicy,
     ...UsersModule.contributeAccountErasure([WorkspaceAccountErasure]),
   ],
-  // The one published port: facts about a workspace for the modules that put
-  // its slug on a host, re-check a membership (a socket, an automation run) or
-  // erase an account. The tables stay inside.
-  exports: [WORKSPACE_LOOKUP],
+  // Facts about a workspace for the modules that put its slug on a host,
+  // re-check a membership (a socket, an automation run) or erase an account,
+  // and the kernel's port. The tables stay inside.
+  exports: [WORKSPACE_LOOKUP, ORGANIZATION_ERASURE],
 })
 export class OrganizationsModule {}

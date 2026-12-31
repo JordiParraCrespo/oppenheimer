@@ -4,14 +4,14 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { loggedError, loggedStack } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
-import type { OrganizationRepositoryPort } from '../../database/organization.repository.port';
+import type { OrganizationAnnouncementsPort } from '../../application/organization-announcements.port';
 import { OrganizationCreatedDomainEvent } from '../../domain/events/organization-created.domain-event';
 import { OrganizationSlug } from '../../domain/value-objects/organization-slug.value-object';
 import type { OrganizationAuthPort } from '../../infrastructure/organization-auth.port';
 import type { WorkspaceAuthPort } from '../../infrastructure/workspace-auth.port';
 import {
+  ORGANIZATION_ANNOUNCEMENTS,
   ORGANIZATION_AUTH,
-  ORGANIZATION_REPOSITORY,
   WORKSPACE_AUTH,
 } from '../../organizations.di-tokens';
 import { CreateOrganizationCommand } from './create-organization.command';
@@ -42,8 +42,8 @@ export class CreateOrganizationCommandHandler
     @Inject(WORKSPACE_AUTH)
     private readonly workspaces: WorkspaceAuthPort,
     private readonly membershipAccess: MembershipAccessPolicy,
-    @Inject(ORGANIZATION_REPOSITORY)
-    private readonly organizationRows: OrganizationRepositoryPort,
+    @Inject(ORGANIZATION_ANNOUNCEMENTS)
+    private readonly announcements: OrganizationAnnouncementsPort,
   ) {}
 
   async execute({ headers, input, creatorId }: CreateOrganizationCommand): Promise<AggregateID> {
@@ -83,7 +83,7 @@ export class CreateOrganizationCommandHandler
   /** Announce the organization, so it gets its Unassigned project. */
   private async announce(organizationId: string, creatorId: string): Promise<void> {
     try {
-      await this.organizationRows.announce(
+      await this.announcements.announce(
         new OrganizationCreatedDomainEvent({
           aggregateId: organizationId,
           creatorId,

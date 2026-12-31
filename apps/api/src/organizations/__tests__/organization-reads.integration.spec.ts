@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
@@ -41,7 +40,6 @@ describe('reading organizations and members (integration)', () => {
       dataSource.getRepository(OrganizationOrmEntity),
       dataSource.getRepository(TeamOrmEntity),
       dataSource.getRepository(TeamMemberOrmEntity),
-      new OutboxService(dataSource),
     );
     members = new MemberRepository(
       dataSource.getRepository(MemberOrmEntity),

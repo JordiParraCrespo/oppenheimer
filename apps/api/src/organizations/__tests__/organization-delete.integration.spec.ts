@@ -141,6 +141,27 @@ describe('Deleting an organization (integration)', () => {
     expect((await use(free.token)).status).toBe(200);
   });
 
+  // Regression: the event was staged after the organization was gone, so a
+  // process that stopped in between left the tokens pinned to it listed.
+  it('stays, still open, when what it owes cannot be staged with it', async () => {
+    const owner = await ownerOf('cannot-announce@example.com');
+    const before = await stateOf(owner.organizationId, owner.id);
+
+    await api.dataSource.query(
+      `ALTER TABLE "outbox_message" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`,
+    );
+    try {
+      expect(await remove(owner.organizationId, owner.sessionToken)).toMatchObject({
+        status: 502,
+        body: { code: 'ORG_016' },
+      });
+    } finally {
+      await api.dataSource.query(`ALTER TABLE "outbox_message" DROP CONSTRAINT "refuse_all"`);
+    }
+
+    expect(await stateOf(owner.organizationId, owner.id)).toEqual(before);
+  });
+
   // Regression: the grant holds its bot, and was only deleted with its number,
   // after the bot had been checked.
   it('takes a WhatsApp chat allowed for one bot with it', async () => {

@@ -247,11 +247,12 @@ describe('Organization access (integration)', () => {
   });
 
   /**
-   * Deleting an organization revokes nothing in code, and needs not to: Better
-   * Auth's delete removes the organization row, and the schema takes its role
-   * assignments and grants with it and clears every session that had it
-   * selected. `e2e/tests/api/organization-membership.spec.ts` drives the same
-   * delete through the API.
+   * Deleting an organization revokes no role, grant or selection in code, and
+   * needs not to: the schema takes the role assignments and grants with the
+   * organization's row and clears every session that had it selected. The API
+   * tokens pinned to it have no foreign key, so a listener revokes those:
+   * `organization-delete.integration.spec.ts`, which drives the delete through
+   * the API.
    */
   it('leaves no role, grant or session selection behind when the organization is deleted', async () => {
     const ids = await seedMembership();

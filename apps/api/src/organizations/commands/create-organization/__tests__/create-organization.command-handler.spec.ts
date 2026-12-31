@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
+  type OrganizationAnnouncementsFake,
   type OrganizationAuthFake,
-  type OrganizationRepositoryFake,
+  organizationAnnouncementsFake,
   organizationAuthFake,
-  organizationRepositoryFake,
   type WorkspaceAuthFake,
   workspaceAuthFake,
 } from '../../../__tests__/organizations-ports.spec-support';
@@ -35,7 +35,7 @@ describe('CreateOrganizationCommandHandler', () => {
   let workspaces: WorkspaceAuthFake;
   let membershipAccess: ReturnType<typeof membershipAccessPolicyFake>;
   const grant = vi.fn();
-  let organizationRows: OrganizationRepositoryFake;
+  let announcements: OrganizationAnnouncementsFake;
   let handler: CreateOrganizationCommandHandler;
 
   const create = (input: { name: string; slug?: string }, creatorId = 'u1') =>
@@ -72,12 +72,12 @@ describe('CreateOrganizationCommandHandler', () => {
       },
     });
     vi.spyOn(membershipAccess, 'admit');
-    organizationRows = organizationRepositoryFake({ announce: async () => undefined });
+    announcements = organizationAnnouncementsFake({ announce: async () => undefined });
     handler = new CreateOrganizationCommandHandler(
       organizations,
       workspaces,
       membershipAccess,
-      organizationRows,
+      announcements,
     );
   });
 
@@ -122,7 +122,7 @@ describe('CreateOrganizationCommandHandler', () => {
   // not a personal workspace, though both get an Unassigned project.
   it('announces the organization it created', async () => {
     await create({ name: 'Acme' });
-    expect(organizationRows.announce.mock.calls).toEqual([
+    expect(announcements.announce.mock.calls).toEqual([
       [
         expect.objectContaining({
           aggregateId: 'org1',
@@ -132,9 +132,7 @@ describe('CreateOrganizationCommandHandler', () => {
         }),
       ],
     ]);
-    expect(organizationRows.announce.mock.calls[0][0]).toBeInstanceOf(
-      OrganizationCreatedDomainEvent,
-    );
+    expect(announcements.announce.mock.calls[0][0]).toBeInstanceOf(OrganizationCreatedDomainEvent);
   });
 
   it('discards the organization when the role that opens it cannot be written', async () => {
@@ -169,7 +167,7 @@ describe('CreateOrganizationCommandHandler', () => {
   });
 
   it('still returns the organization when it cannot be announced', async () => {
-    organizationRows.announce.mockRejectedValue(new Error('outbox down'));
+    announcements.announce.mockRejectedValue(new Error('outbox down'));
     expect(await create({ name: 'Acme' })).toBe('org1');
   });
 });
