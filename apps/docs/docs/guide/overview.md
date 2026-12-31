@@ -17,7 +17,7 @@ Around sessions sit the things that organise and automate the work: **projects**
 | Session | A terminal on a host, in a new git worktree, in a folder already on the host, or in a vendor's cloud. Window 0 runs the agent. | [Sessions](./sessions.md) |
 | Project | A saved scope: a name, repositories with their branches, a default host and agent. Sessions, tasks and automations are filed under one. | [Projects and tasks](./projects-and-tasks.md) |
 | Task | A card on Plan's board. A task can start a session or link existing ones. | [Projects and tasks](./projects-and-tasks.md) |
-| Bot | An LLM worker you chat with. It runs inside Oppenheimer (not on a host), has no shell, and does code work by starting sessions on your hosts. | [Bots](./bots.md) |
+| Bot | An LLM worker you chat with. It runs inside Oppenheimer with no shell, unless you have it work on its home host, and does code work by starting sessions on your hosts. | [Bots](./bots.md) |
 | Routine and watch | How a bot works without being written to: on a schedule, on an event, or when a session or pull request it follows changes. | [Routines and watches](./routines-and-watches.md) |
 | Automation | A saved prompt with a project, host, agent and triggers. Each run is an ordinary session. | [Automations](./automations.md) |
 | Inbox | One list of what needs you: waiting sessions, bot approvals, pull requests, failed runs, notices. | [Inbox](./inbox.md) |

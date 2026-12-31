@@ -86,7 +86,8 @@ export const botToolStepResponseSchema = z
       .meta({ description: 'What it answered, cut short; null while it runs.' }),
     isError: z.boolean(),
     sessionId: uuidSchema.nullable().meta({
-      description: 'The session the call started (`sessions_start`); null for any other call.',
+      description:
+        'The session the call started, showed, wrote to, answered or waited on; null for any other call, one still running and one that failed.',
     }),
     subagents: z.array(botSubagentRunResponseSchema).nullable().meta({
       description:
@@ -132,9 +133,10 @@ export const botApprovalEventResponseSchema = z
     outcome: z.enum(BOT_EVENT_OUTCOMES),
     tool: z.string().meta({ description: 'The tool the decided call was for.' }),
     summary: z.string().meta({ description: "The card's line: what the call does, in words." }),
-    sessionId: uuidSchema
-      .nullable()
-      .meta({ description: 'The session the approved call started; null when it started none.' }),
+    sessionId: uuidSchema.nullable().meta({
+      description:
+        'The session the approved call started, wrote to or answered; null for any other call, and until it has run.',
+    }),
     approvalId: uuidSchema.optional().meta({
       description:
         'The card it decided, as the stream’s `approval_resolved` named it; absent on older lines.',
