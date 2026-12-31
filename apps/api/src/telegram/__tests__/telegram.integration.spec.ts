@@ -5,6 +5,7 @@ import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { answerAfterUncommitted } from '../../__tests__/uncommitted-write.spec-support';
 import { TelegramAccountMapper } from '../database/telegram-account.mapper';
 import { TelegramAccountOrmEntity } from '../database/telegram-account.orm-entity';
 import { TelegramAccountRepository } from '../database/telegram-account.repository';
@@ -14,7 +15,6 @@ import { TelegramMessageRepository } from '../database/telegram-message.reposito
 import { TelegramSendClaimOrmEntity } from '../database/telegram-send-claim.orm-entity';
 import { hashTelegramOwnerCode, TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessageDraft } from '../domain/telegram-message.types';
-import { answerAfterUncommitted } from './uncommitted-write.spec-support';
 
 /**
  * Telegram's two tables against a real Postgres, built by the migrations: a
