@@ -1318,7 +1318,7 @@ export const renameHost = <ThrowOnError extends boolean = false>(options: Option
 /**
  * A host’s timeline, newest first
  *
- * Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept for 180 days; an IP address leaves its entry 90 days after the host was last seen on it.
+ * Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept `RETENTION_HOST_TIMELINE_DAYS` (180 by default); an IP address leaves its entry `RETENTION_HOST_NETWORK_DAYS` (90 by default) after the host was last seen on it.
  */
 export const findHostTimeline = <ThrowOnError extends boolean = false>(options: Options<FindHostTimelineData, ThrowOnError>): RequestResult<FindHostTimelineResponses, FindHostTimelineErrors, ThrowOnError> => (options.client ?? client).get<FindHostTimelineResponses, FindHostTimelineErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -91,6 +91,9 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
    * comes back empty.
    */
   async recordVitalsIfPaired(hostId: string, report: VitalsReport, at: Date): Promise<boolean> {
+    // A new link: the last heartbeat of the one before is about to be written over,
+    // and it is how long the host was on the network that link came from.
+    if (report.connectedAt) await dateCurrentNetwork(this.dataSource, hostId);
     const written: unknown[] = await this.dataSource.query(
       `INSERT INTO "host_presence" AS p
          ("hostId", "lastSeenAt", "connectedAt", "roundTripMillis", "loadAverage",
@@ -297,7 +300,11 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
     };
   }
 
-  /** A batch through the index, never a network some host is on now. */
+  /**
+   * A batch through the index, never a host's current network: a host silent past the
+   * cutoff keeps the one it was last on, which its page shows, though the address
+   * leaves its timeline (`clearTimelineAddressesUnseenSince`).
+   */
   async deleteNetworksUnseenSince(cutoff: Date, batch: number): Promise<number> {
     const [, count] = (await this.dataSource.query(
       `DELETE FROM "host_network" WHERE ctid = ANY (ARRAY(
@@ -369,11 +376,29 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
   }
 
   async clearCurrentNetwork(manager: EntityManager, hostId: string): Promise<void> {
+    await dateCurrentNetwork(manager, hostId);
     await manager.query(
       `UPDATE "host_presence" SET "currentNetworkId" = NULL WHERE "hostId" = $1 AND "currentNetworkId" IS NOT NULL`,
       [hostId],
     );
   }
+}
+
+/**
+ * Dates a host's current network by its last heartbeat. The row is written when a
+ * link opens and never while it is up, so this runs before the network stops being
+ * the current one, or its host's heartbeats start to say another.
+ */
+async function dateCurrentNetwork(
+  database: Pick<EntityManager, 'query'>,
+  hostId: string,
+): Promise<void> {
+  await database.query(
+    `UPDATE "host_network" n SET "lastSeenAt" = p."lastSeenAt", "updatedAt" = p."lastSeenAt"
+       FROM "host_presence" p
+      WHERE p."hostId" = $1 AND n."id" = p."currentNetworkId" AND n."lastSeenAt" < p."lastSeenAt"`,
+    [hostId],
+  );
 }
 
 function unchanged(
@@ -389,7 +414,8 @@ function unchanged(
 /**
  * Whether one address of a `network_changed` entry (`e`) was last used before `$1`:
  * no row of its host says otherwise, or none is left. `host_network` is dated when
- * a link opens, so the network a host is on now goes by its heartbeats too.
+ * a link opens and when it is left, so the network a host is on now goes by its
+ * heartbeats too.
  */
 function addressUnseenSql(side: 'from' | 'to'): string {
   const address = `e."payload" #>> '{${side},ip}'`;

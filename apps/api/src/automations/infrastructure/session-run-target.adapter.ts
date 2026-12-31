@@ -33,6 +33,7 @@ import {
   overlapGuard,
 } from '../domain/runs/fire-guard.policy';
 import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/runs/run-launch.policy';
+import { runLimitCutoff } from '../domain/runs/run-limit.policy';
 import { type RunRefusal, runRefusalOf } from '../domain/runs/run-refusal.policy';
 
 /**
@@ -125,7 +126,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     // The host whose slots and disk the session takes; none in the cloud.
     const hostId = hostHeldBy(sessionTargetOf(automation).revision);
     // A run live past the run limit is being stopped; it holds no place.
-    const liveSince = Time.fromDate(now).subtract(Duration.seconds(limits.maxRunSeconds)).toDate();
+    const liveSince = runLimitCutoff(limits.maxRunSeconds, now);
     const [otherLive, liveOnHost, freeDisk] = await Promise.all([
       this.runs.countLiveForAutomation(automation.id, run.id, liveSince),
       hostId ? this.runs.countLiveOnHost(hostId, run.id, liveSince) : 0,

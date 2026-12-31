@@ -10,6 +10,7 @@ import { AutomationPlanFactory } from '../../../application/automation-plan.fact
 import { BotRoutineResolver } from '../../../application/routines/bot-routine.resolver';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
 import { AutomationEntity } from '../../../domain/automation.entity';
+import { subjectsOf } from '../../../domain/triggers/trigger-address.policy';
 import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { SaveBotRoutineCommand } from '../save-bot-routine.command';
 import { SaveBotRoutineCommandHandler } from '../save-bot-routine.command-handler';
@@ -145,8 +146,10 @@ describe('SaveBotRoutineCommandHandler', () => {
       })),
     });
 
-    it('reads the accounts once for all its triggers, and takes an id typed in capitals', async () => {
-      const { save, saveWith, execute } = setup(async () => [
+    // Regression: an id in capitals was saved as typed, and the mail read, which
+    // names the account in small letters, never fired it.
+    it('reads the accounts once for all its triggers, and stores an id typed in capitals as the mail read names it', async () => {
+      const { routine, save, saveWith, execute } = setup(async () => [
         { id: HELD, isActive: true },
         { id: OTHER, isActive: true },
       ]);
@@ -154,6 +157,10 @@ describe('SaveBotRoutineCommandHandler', () => {
       expect(execute).toHaveBeenCalledTimes(1);
       expect(execute.mock.calls[0][0]).toMatchObject({ scope: { userId: 'owner-1' } });
       expect(save).toHaveBeenCalledTimes(1);
+      expect(routine.triggers.flatMap(subjectsOf).map(({ subjectRef }) => subjectRef)).toEqual([
+        HELD,
+        OTHER,
+      ]);
     });
 
     it('refuses an account the owner does not hold, or one disconnected, and saves nothing', async () => {

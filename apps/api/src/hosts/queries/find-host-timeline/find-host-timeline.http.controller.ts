@@ -44,7 +44,7 @@ export class FindHostTimelineHttpController {
   @ApiOperation({
     summary: 'A host’s timeline, newest first',
     description:
-      'Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept for 180 days; an IP address leaves its entry 90 days after the host was last seen on it.',
+      'Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept `RETENTION_HOST_TIMELINE_DAYS` (180 by default); an IP address leaves its entry `RETENTION_HOST_NETWORK_DAYS` (90 by default) after the host was last seen on it.',
   })
   @ApiResponse({ status: 200, type: HostTimelinePageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })

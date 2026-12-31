@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import {
   pullRequestRepositoryFake,
   pullRequestSyncJobsFake,
@@ -34,11 +35,15 @@ describe('ClaimDueReconcilesCommandHandler', () => {
 
   // Regression: the claim already moved every one of them past a lease, so the
   // repositories after the one that failed waited the lease out unread.
-  it('queues the ones after one that fails, then throws that failure', async () => {
+  it('queues the ones after one that fails, names it, then throws that failure', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { jobs, run } = setup();
     jobs.reconcile.mockRejectedValueOnce(new Error('redis went away'));
 
     await expect(run()).rejects.toThrow('redis went away');
     expect(jobs.reconcile).toHaveBeenCalledTimes(3);
+    expect(logged.mock.calls).toEqual([
+      [expect.objectContaining({ organizationId: 'org-1', githubRepoId: 1 })],
+    ]);
   });
 });

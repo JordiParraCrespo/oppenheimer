@@ -579,6 +579,26 @@ describe('projects: the saved scope (integration)', () => {
       expect(found.repositories).toEqual([]);
     });
 
+    // What breaks this: an open screen that never hears of the project, or one told
+    // again on every ask.
+    it('tells the console once, when the row is written', async () => {
+      await repository.provisionUnassigned(organizationId);
+      await repository.provisionUnassigned(organizationId);
+
+      const { id } = (await repository.findUnassigned(scope())).unwrap();
+      expect(await eventsOf(id)).toEqual(['ProjectChangedDomainEvent']);
+    });
+
+    // Regression: the event of an organization deleted since was delivered over and
+    // over, each time refused by the foreign key.
+    it('gives none to a workspace deleted since', async () => {
+      const gone = randomUUID();
+      await repository.provisionUnassigned(gone);
+      expect(
+        await dataSource.query(`SELECT 1 FROM "project" WHERE "organizationId" = $1`, [gone]),
+      ).toEqual([]);
+    });
+
     it('takes another slug when a project already holds `unassigned`', async () => {
       await repository.insert(
         ProjectEntity.createNew({

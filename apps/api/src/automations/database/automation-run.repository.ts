@@ -556,10 +556,10 @@ export class AutomationRunRepository
    * passed. Ten manual runs of an automation capped at one live run started
    * four sessions; the number was the worker count.
    *
-   * So the counts are read again here, under the host's lock, and the run
-   * writes `claimedAt` before its session exists. A claim counts towards both
-   * guards from that moment, so whoever loses the race sees the winner. The run
-   * stays `pending`: the reservation is not a state, so every client's view of
+   * So the counts are read again here, under the automation's lock and its
+   * host's, and the run writes `claimedAt` before its session exists. A claim
+   * counts towards both guards from that moment, so whoever loses the race sees
+   * the winner. The run stays `pending`: the reservation is not a state, so every client's view of
    * the run — and "dispatched implies a session" — is untouched.
    *
    * `claimFloor` is how fresh a claim has to be to count, which is what makes a
@@ -586,7 +586,7 @@ export class AutomationRunRepository
       await lockDispatch(manager, params.automationId, params.hostId);
       // Each arm names its outcome, which is what lets Postgres answer it from
       // IDX_automation_run_dispatched and IDX_automation_run_claimed instead of
-      // reading every run ever kept, under the host's lock. A run is dispatched
+      // reading every run ever kept, under the automation's lock and its host's. A run is dispatched
       // after its claim, so one a fresh claim admits was dispatched since the
       // earlier of the two floors; the two floors themselves still decide.
       const countable = `(${LIVE_WHERE} OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))`;

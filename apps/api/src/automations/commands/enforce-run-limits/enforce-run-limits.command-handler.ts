@@ -4,11 +4,16 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop-session.command';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
-import { runLimitStopFailedLog } from '../../application/runs/automation-run-log.factory';
+import {
+  runLimitSkippedLog,
+  runLimitStopErroredLog,
+  runLimitStopFailedLog,
+} from '../../application/runs/automation-run-log.factory';
 import { OwnerScopeResolver } from '../../application/runs/owner-scope.resolver';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
+import { isPastRunLimit } from '../../domain/runs/run-limit.policy';
 import { EnforceRunLimitsCommand } from './enforce-run-limits.command';
 
 /** No workspace may set a run limit below this; younger runs are not weighed. */
@@ -55,9 +60,7 @@ export class EnforceRunLimitsCommandHandler
     const over = candidates.filter((run) => {
       const limit = limits.get(run.organizationId);
       // Every candidate's workspace was asked for just above.
-      if (!limit) return false;
-      const liveFor = now.since(Time.fromDate(run.dispatchedAt));
-      return liveFor.compareTo(Duration.seconds(limit.maxRunSeconds)) > 0;
+      return limit && isPastRunLimit(run.dispatchedAt, limit.maxRunSeconds, command.now);
     });
     const found = await this.automations.findManyByIdForSystem([
       ...new Set(over.map((run) => run.automationId)),
@@ -68,7 +71,10 @@ export class EnforceRunLimitsCommandHandler
     const failures: unknown[] = [];
     for (const run of over) {
       const ownerUserId = ownerByAutomation.get(run.automationId);
-      if (!ownerUserId) continue;
+      if (!ownerUserId) {
+        this.logger.warn(runLimitSkippedLog({ runId: run.runId, reason: 'automation_gone' }));
+        continue;
+      }
       try {
         const ownerKey = `${run.organizationId}:${ownerUserId}`;
         let scope = scopeByOwner.get(ownerKey);
@@ -76,7 +82,10 @@ export class EnforceRunLimitsCommandHandler
           scope = await this.owners.resolve(run.organizationId, ownerUserId);
           scopeByOwner.set(ownerKey, scope);
         }
-        if (!scope) continue;
+        if (!scope) {
+          this.logger.warn(runLimitSkippedLog({ runId: run.runId, reason: 'owner_left' }));
+          continue;
+        }
         await this.commandBus.execute(new StopSessionCommand({ scope, sessionId: run.sessionId }));
         stopped += 1;
       } catch (error) {
@@ -84,6 +93,7 @@ export class EnforceRunLimitsCommandHandler
           // Already closed, or no longer the owner's: nothing left to stop.
           this.logger.warn(runLimitStopFailedLog({ runId: run.runId, code: error.code }));
         } else {
+          this.logger.error(runLimitStopErroredLog({ runId: run.runId, error }));
           failures.push(error);
         }
       }

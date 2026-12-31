@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PullRequestTouchedDomainEvent } from '../../../github/domain/events/pull-request-touched.domain-event';
 import {
   pullRequestRepositoryFake,
   pullRequestSyncJobsFake,
@@ -33,7 +34,19 @@ const touch = {
   updatedAt: null,
 };
 
+/** Where `@OnEvent` records its listeners; `@nestjs/event-emitter` does not export the key. */
+const EVENT_LISTENER_METADATA = 'EVENT_LISTENER_METADATA';
+
 describe('a webhook about a watched repository', () => {
+  it('lets a failure reach the outbox relay, which retries the delivery', () => {
+    expect(
+      Reflect.getMetadata(
+        EVENT_LISTENER_METADATA,
+        PullRequestTouchedDomainEventHandler.prototype.handle,
+      ),
+    ).toEqual([{ event: PullRequestTouchedDomainEvent.name, options: { suppressErrors: false } }]);
+  });
+
   it('closes the pull request in every workspace watching it, guarded by GitHub’s time', async () => {
     const subject = setup(['org-a', 'org-b']);
 

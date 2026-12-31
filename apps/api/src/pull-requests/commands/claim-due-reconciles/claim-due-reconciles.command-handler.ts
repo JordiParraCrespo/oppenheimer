@@ -1,6 +1,6 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type { PullRequestSyncJobsPort } from '../../application/pull-request-sync-jobs.port';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import { RECONCILE_BATCH, RECONCILE_LEASE_MS } from '../../domain/pull-request-sync.policy';
@@ -19,6 +19,8 @@ import { ClaimDueReconcilesCommand } from './claim-due-reconciles.command';
 export class ClaimDueReconcilesCommandHandler
   implements ICommandHandler<ClaimDueReconcilesCommand, number>
 {
+  private readonly logger = new Logger(ClaimDueReconcilesCommandHandler.name);
+
   constructor(
     @Inject(PULL_REQUEST_REPOSITORY)
     private readonly pulls: PullRequestRepositoryPort,
@@ -37,6 +39,12 @@ export class ClaimDueReconcilesCommandHandler
       try {
         await this.jobs.reconcile(repository.organizationId, repository.githubRepoId);
       } catch (error) {
+        this.logger.error({
+          message: 'A repository due a reconcile could not be queued',
+          organizationId: repository.organizationId,
+          githubRepoId: repository.githubRepoId,
+          error: loggedError(error),
+        });
         failures.push(error);
       }
     }
