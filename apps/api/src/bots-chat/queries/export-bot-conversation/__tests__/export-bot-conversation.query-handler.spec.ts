@@ -20,9 +20,10 @@ import {
  * caller cannot see is `BOTS_001` before anything is read. The keyset itself
  * is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -32,7 +33,7 @@ const botId = newId<BotId>();
 function messages(count: number): BotMessageEntity[] {
   return Array.from({ length: count }, (_, index) =>
     BotMessageEntity.createNew({
-      organizationId: scope.organizationId as OrganizationId,
+      organizationId: ORG,
       botId,
       turnId: randomUUID(),
       role: 'user',

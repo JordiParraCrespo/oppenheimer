@@ -69,6 +69,7 @@ export class AddInvoices1791000000000 implements MigrationInterface {
 
 ```ts
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -97,7 +98,7 @@ export class InvoiceOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 32 })
   number!: string;

@@ -19,9 +19,8 @@ export interface VerifiedOAuthGrant {
  * are set from on the session path.
  */
 export interface VerifiedSession {
-  // allow(raw-id): Better Auth’s own row; the adapter hands the owner on as a `UserId`.
-  session: { id: string; userId: string; [field: string]: unknown };
-  user: { id: string; [field: string]: unknown } & AccountStanding;
+  session: { id: string; userId: UserId; [field: string]: unknown };
+  user: { id: UserId; [field: string]: unknown } & AccountStanding;
 }
 
 /**

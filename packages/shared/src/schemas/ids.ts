@@ -2,14 +2,17 @@ import { z } from 'zod';
 import { uuidSchema } from './scalars.js';
 
 /**
- * Each business id has a type of its own, so a project's id cannot be passed
- * where a user's is expected although both are uuids. The brand exists only for
- * the compiler: on the wire, in the database and in a log the id stays a string,
- * and a branded id is accepted wherever a string is.
+ * Each id below has a type of its own, so a project's id cannot be passed where
+ * a user's is expected although both are uuids. The brand exists only for the
+ * compiler: on the wire, in the database and in a log the id stays a string, and
+ * a branded id is accepted wherever a string is. Our other ids are strings.
  *
- * A string becomes an id in one of three places, and never by a cast: a schema
- * below parses it, a route or a column declares it, or `newId()`
- * (`@oppenheimer/backend-ddd/domain`) makes it.
+ * What a client sends becomes an id by a schema: one below, or a `.brand()` on
+ * the format that a bot's tool or the wire keeps. A route's parameter, a column
+ * or a raw row declares it, and `newId()` (`@oppenheimer/backend-ddd/domain`)
+ * makes a new one. A value the API stored itself is taken by a guard of
+ * `auth/domain/stored-id.policy.ts` there, which asks only that it is not empty, so
+ * that no old row is refused. No caller casts.
  */
 
 /** An account (`user.id`). An id a chat app or a git host gave a person is not one. */

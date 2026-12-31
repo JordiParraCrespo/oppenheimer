@@ -5,6 +5,7 @@ import {
   type TaskStatus,
 } from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 import type { PlanChange } from './plan-change.types';
 
 /** The changes of a task that Stats counts by the week. */
@@ -54,11 +55,6 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
 /** The column a logged change names; null for none, or one this build does not know. */
 export function taskStatusOf(value: unknown): TaskStatus | null {
   return oneOf(TASK_STATUSES, value);
-}
-
-/** The log is ours: a project it names is the id the change wrote. */
-function isProjectId(value: unknown): value is ProjectId {
-  return typeof value === 'string';
 }
 
 function placeOf(value: unknown): TaskActivity['previous'] {

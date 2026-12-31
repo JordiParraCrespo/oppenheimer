@@ -3,7 +3,7 @@ import ts from 'typescript';
 import { isApi, isProduction } from './support/paths.mjs';
 
 /** What each id's type is, by how the name of a value that holds one ends. */
-const TYPES = new Map([
+export const TYPES = new Map([
   ['user', 'UserId'],
   ['organization', 'OrganizationId'],
   ['project', 'ProjectId'],
@@ -11,17 +11,17 @@ const TYPES = new Map([
   ['session', 'SessionId'],
   ['host', 'HostId'],
   ['automation', 'AutomationId'],
+  ['task', 'TaskId'],
 ]);
 const KINDS = [...TYPES.keys()];
 const LATER_WORD = KINDS.map((kind) => kind[0].toUpperCase() + kind.slice(1));
 const OUR_ID = new RegExp(`(?:^(${KINDS.join('|')})|(${LATER_WORD.join('|')}))Ids?$`);
 
 /** Ids that another system gave: a chat app’s, a git host’s, an agent’s own. */
-const THEIRS =
-  /^(owner)?(slack|telegram|github|external|cloud|agent|auth)(User|Session)Ids?$|^botUserId$/i;
+const THEIRS = /^((slack|telegram|github|ownerSlack|bot)UserId|(cloud|agent)SessionId)s?$/;
 
 /** Where a session is a sign-in and not a work session. */
-const SIGN_INS = /^apps\/api\/src\/(auth|profile|admin|users|database)\//;
+const SIGN_INS = /^apps\/api\/src\/(auth|profile|admin)\//;
 
 /** Whether a type is a string, or one that may be missing, or a list or set of them. */
 function isText(type) {

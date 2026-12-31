@@ -164,7 +164,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
         const id = await insertMilestone(name, group.targetDate);
         const done = await seedTasks(4, { done: 1, milestoneId: id });
         for (let p = 0; p < group.pace; p += 1) {
-          await logEach([done[0] as TaskId], 'completed', '2026-12-01T09:00:00Z', id);
+          await logEach(done.slice(0, 1), 'completed', '2026-12-01T09:00:00Z', id);
         }
         expected.push({ id, name, targetDate: group.targetDate, late: group.late });
       }

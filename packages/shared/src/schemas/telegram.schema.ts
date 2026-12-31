@@ -53,8 +53,6 @@ export const linkTelegramSchema = z.object({
 });
 
 export type LinkTelegramDto = z.infer<typeof linkTelegramSchema>;
-/** What a form holds before the schema has read it. */
-export type LinkTelegramInput = z.input<typeof linkTelegramSchema>;
 
 /**
  * `PATCH /telegram/accounts/:id`: which of the caller's Oppenheimer bots

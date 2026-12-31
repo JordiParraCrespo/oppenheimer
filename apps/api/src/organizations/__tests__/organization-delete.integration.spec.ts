@@ -27,7 +27,7 @@ describe('Deleting an organization (integration)', () => {
   /** An owner with their organization selected and an invitation out. */
   async function ownerOf(email: string) {
     const owner = await signUp(email);
-    const [{ organizationId }] = await api.dataSource.query(
+    const [{ organizationId }]: { organizationId: OrganizationId }[] = await api.dataSource.query(
       `SELECT "organizationId" FROM "member" WHERE "userId" = $1`,
       [owner.id],
     );
@@ -41,7 +41,7 @@ describe('Deleting an organization (integration)', () => {
       token: owner.sessionToken,
     });
     expect(selected.status, JSON.stringify(selected.body)).toBeLessThan(300);
-    return { ...owner, organizationId: organizationId as OrganizationId };
+    return { ...owner, organizationId };
   }
 
   async function startSession(userId: UserId, organizationId: OrganizationId) {

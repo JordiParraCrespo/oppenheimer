@@ -211,10 +211,19 @@ describe('TurnTranscript', () => {
     });
   });
 
-  it('keeps the session a call says it started on its step, never read from its words', () => {
+  it('keeps the session a call says it started on its step, never read from its words nor from a call that failed', () => {
     const { writes } = run([
       { type: 'tool.started', callId: 'a', name: 'sessions_start', input: {} },
       { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
+      { type: 'tool.started', callId: 'c', name: 'sessions_start', input: {} },
+      {
+        type: 'tool.finished',
+        callId: 'c',
+        name: 'sessions_start',
+        output: 'The host refused.',
+        isError: true,
+        data: { sessionId: 's-3' },
+      },
       {
         type: 'tool.finished',
         callId: 'a',
@@ -235,6 +244,7 @@ describe('TurnTranscript', () => {
     expect(activity.steps.map((step) => [step.callId, step.sessionId])).toEqual([
       ['a', 's-1'],
       ['b', null],
+      ['c', null],
     ]);
   });
 

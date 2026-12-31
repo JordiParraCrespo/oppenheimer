@@ -17,9 +17,10 @@ import { ClearBotConversationCommandHandler } from '../clear-bot-conversation.co
  * is cleared. What the clear deletes, and that it leaves another bot alone,
  * is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -27,7 +28,7 @@ const scope: AccessScope = {
 
 function setup(outcome: 'cleared' | 'busy' | 'missing', options: { visible?: boolean } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

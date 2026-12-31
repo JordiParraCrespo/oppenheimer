@@ -142,6 +142,10 @@ itself, `sessions/` loads no schema, and `index.ts` passes on none of `agents/`,
   takes these rather than Zod's own `uuid()`, `datetime()` and `url()`, which
   refuse ids and instants the API has always accepted (a uuid with no RFC
   version, an instant without seconds) and trim a URL.
+- **The ids** (`schemas/ids.ts`): the id of an account, workspace, project, bot,
+  session, host, automation or task takes its own schema (`projectIdSchema`), so
+  that the API gets it with its type; `uuidSchema` is for the other ids. The wire
+  brands its own format instead (`src/protocol/primitives.ts`).
 - **A default belongs to the create schema.** `.partial()` or `.optional()`
   over a field with a `.default()` fills the default in when the key is
   missing, so an update derived from it would reset what the caller left out.

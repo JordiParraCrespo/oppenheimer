@@ -39,6 +39,7 @@ import {
   type ObservedAgentState,
   SESSION_FIRST_PROMPT_EVENT_KIND,
 } from '@oppenheimer/shared/protocol';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 
 /**
  * The fold: `(fold, event) → fold`.
@@ -510,11 +511,6 @@ function stringField(payload: unknown, field: string): string | null {
 function projectIdField(payload: unknown, field: string): ProjectId | null {
   const value = stringField(payload, field);
   return isProjectId(value) ? value : null;
-}
-
-/** The log is ours: what it names as a project is the id the move wrote. */
-function isProjectId(value: string | null): value is ProjectId {
-  return value !== null;
 }
 
 /** A `session.visibility_set` payload's `hidden`, or null when it carries none. */

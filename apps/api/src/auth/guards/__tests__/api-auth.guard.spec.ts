@@ -38,9 +38,9 @@ function contextFor(
 
 function sessionFor(user: Record<string, unknown>): VerifiedSession {
   return {
-    session: { id: 'session-1', userId: 'user-1', activeOrganizationId: 'org-1' },
+    session: { id: 'session-1', userId: testId('user-1'), activeOrganizationId: 'org-1' },
     user: {
-      id: 'user-1',
+      id: testId('user-1'),
       email: 'someone@example.com',
       isActive: true,
       banned: false,

@@ -33,9 +33,10 @@ import { BotQuestionDecisionResolver } from '../questions/bot-question-decision.
  * decided, or one that loses the conditional write to a new message, is
  * `BOTS_037` and announces nothing.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -43,7 +44,7 @@ const scope: AccessScope = {
 
 function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[] | null } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

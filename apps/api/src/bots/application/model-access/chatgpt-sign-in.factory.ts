@@ -54,7 +54,7 @@ export function loginFlowOf(text: string): ChatgptLoginFlow | null {
   const strings = stringsOf(record, ['deviceAuthId', 'userCode'] as const);
   const { organizationId, expiresAt, intervalSeconds } = record;
   if (!strings || typeof expiresAt !== 'number') return null;
-  if (!isOrganizationId(organizationId) || organizationId === '') return null;
+  if (!isOrganizationId(organizationId)) return null;
   if (typeof intervalSeconds !== 'number' || !(intervalSeconds > 0)) return null;
   return { ...strings, organizationId, expiresAt: new Date(expiresAt), intervalSeconds };
 }

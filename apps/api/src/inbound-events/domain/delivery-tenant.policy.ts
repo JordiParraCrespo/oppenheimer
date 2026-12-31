@@ -9,5 +9,5 @@ import type { InboundDelivery } from './external-event.types';
  */
 export function tenantNamedIn({ payload }: InboundDelivery): OrganizationId[] {
   const { organizationId } = payload;
-  return isOrganizationId(organizationId) && organizationId !== '' ? [organizationId] : [];
+  return isOrganizationId(organizationId) ? [organizationId] : [];
 }

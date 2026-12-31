@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Time } from '@oppenheimer/backend-core';
 import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { isOrganizationId } from '../domain/stored-id.policy';
 import { auth } from './better-auth.config';
 import { userIdOf } from './better-auth.util';
 import type { CookieAttributes, SessionCookieConfig } from './device-cookies.util';
@@ -36,14 +37,12 @@ export async function betterAuthDeviceSessions(
   const find = async (token: string): Promise<DeviceSession | null> => {
     const found = await context.internalAdapter.findSession(token);
     if (!found) return null;
-    const session = found.session as typeof found.session & {
-      activeOrganizationId?: OrganizationId;
-    };
+    const { activeOrganizationId } = found.session as { activeOrganizationId?: unknown };
     return {
       token: found.session.token,
       createdAt: new Date(found.session.createdAt),
       expired: !Time.fromDate(new Date(found.session.expiresAt)).isAfter(now),
-      activeOrganizationId: session.activeOrganizationId ?? null,
+      activeOrganizationId: isOrganizationId(activeOrganizationId) ? activeOrganizationId : null,
       user: {
         id: userIdOf(found.user.id),
         name: found.user.name,

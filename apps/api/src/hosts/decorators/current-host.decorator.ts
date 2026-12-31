@@ -21,7 +21,7 @@ export interface HostPrincipalRequest {
  * The host a request was admitted as, or a refusal. Separate from the
  * decorator so it can be tested as the function it is.
  */
-export function hostPrincipalOf(request: HostPrincipalRequest): string {
+export function hostPrincipalOf(request: HostPrincipalRequest): HostId {
   const principal = request[HOST_PRINCIPAL];
   // Unreachable through the guard; a programming error if a route ever uses
   // `@CurrentHost()` without it, and a 401 is the safe way for that to surface.
@@ -36,9 +36,8 @@ export function hostPrincipalOf(request: HostPrincipalRequest): string {
 /**
  * The id of the host calling, as `HostPrincipalGuard` verified it.
  *
- * Typed as a plain `string` because the guard runs first and refuses anything it
- * could not name — the alternative is a cast at the call site, which is the
- * handler asserting what the guard already proved.
+ * A route declares it as a `HostId`, never one that may be missing: the guard
+ * runs first and refuses anything it could not name.
  */
 export const CurrentHost = createParamDecorator((_data: unknown, context: ExecutionContext) =>
   hostPrincipalOf(context.switchToHttp().getRequest<HostPrincipalRequest>()),

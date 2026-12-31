@@ -10,17 +10,27 @@ export interface PlanCallerOf {
   origin: TaskOrigin;
 }
 
+/** What of a request says who its caller is; `ApiAuthGuard` has set the user. */
+type PlanCallerRequest = Pick<ScopedRequest, 'scopeContext'> & {
+  user: Pick<CredentialOwner, 'id'>;
+};
+
+/**
+ * Who a request to Plan is from. Separate from the decorator so it can be
+ * tested as the function it is.
+ */
+export function planCallerOf(request: PlanCallerRequest): PlanCallerOf {
+  return {
+    actor: userActor(request.user.id),
+    origin: taskOriginOf(request.scopeContext ?? null),
+  };
+}
+
 /**
  * The caller of a Plan route, as its commands take it: the signed-in person as
  * the actor, and the origin `taskOriginOf` reads off the credential. Use it
  * behind `ApiAuthGuard`, which sets the user.
  */
-export const PlanCaller = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): PlanCallerOf => {
-    const request = ctx.switchToHttp().getRequest<ScopedRequest & { user: CredentialOwner }>();
-    return {
-      actor: userActor(request.user.id),
-      origin: taskOriginOf(request.scopeContext ?? null),
-    };
-  },
+export const PlanCaller = createParamDecorator((_data: unknown, ctx: ExecutionContext) =>
+  planCallerOf(ctx.switchToHttp().getRequest<PlanCallerRequest>()),
 );

@@ -48,8 +48,6 @@ export const linkWhatsappSchema = z.object({
 });
 
 export type LinkWhatsappDto = z.infer<typeof linkWhatsappSchema>;
-/** What a form holds before the schema has read it. */
-export type LinkWhatsappInput = z.input<typeof linkWhatsappSchema>;
 
 /**
  * `PATCH /whatsapp/accounts/:id`: which of the caller's Oppenheimer bots

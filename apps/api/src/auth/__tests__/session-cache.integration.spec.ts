@@ -356,9 +356,12 @@ describe('Session cache (integration)', () => {
       );
       const context = await auth.$context;
       const tokens = [owner.rawToken];
-      for (let i = 0; i < 149; i++) {
+      for (let i = 0; i < 148; i++) {
         tokens.push((await context.internalAdapter.createSession(owner.id)).token);
       }
+      // The newest row, which is past the hundred the hook is handed.
+      const last = await signIn(owner.email);
+      tokens.push(last.rawToken);
       // Better Auth's own index is a cache entry too: without it, only the rows
       // lead to the copies, and it hands the hook at most a hundred of them.
       await redis.del(sessionStoreKey(`active-sessions-${owner.id}`));
@@ -367,6 +370,7 @@ describe('Session cache (integration)', () => {
           Boolean,
         ).length;
       expect(await cached()).toBe(150);
+      expect((await call('/api/v1/users/me', { token: last.sessionToken })).status).toBe(200);
 
       const revoked = await call(`/api/v1/admin/users/${owner.id}/revoke-sessions`, admin, {
         method: 'POST',
@@ -377,6 +381,7 @@ describe('Session cache (integration)', () => {
         await dataSource.query('SELECT 1 FROM "session" WHERE "userId" = $1', [owner.id]),
       ).toHaveLength(0);
       expect(await cached()).toBe(0);
+      expect((await call('/api/v1/users/me', { token: last.sessionToken })).status).toBe(401);
     }, 60_000);
   });
 

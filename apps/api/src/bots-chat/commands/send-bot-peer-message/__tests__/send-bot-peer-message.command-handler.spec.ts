@@ -14,6 +14,7 @@ import { botPeerImagesResolverFake } from '../../../__tests__/bots-chat-collabor
 import type { BotPeerImagesResult } from '../../../application/peers/bot-peer-images.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import { PEER_REFUSALS } from '../../../domain/peers/bot-peer-message.policy';
 import type { BotChainState, BotChainVerdict } from '../../../domain/turns/bot-chain.policy';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { SendBotPeerMessageCommand } from '../send-bot-peer-message.command';
@@ -28,14 +29,14 @@ import { SendBotPeerMessageCommandHandler } from '../send-bot-peer-message.comma
  * the repository's lock. The lock and the chain's state are the integration
  * spec's.
  */
+const organizationId = newId<OrganizationId>();
 const owner: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId,
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
-const organizationId = owner.organizationId as OrganizationId;
 
 function bot(name: string, provider: 'glm' | 'anthropic'): BotEntity {
   return BotEntity.createNew({
@@ -53,6 +54,8 @@ function bot(name: string, provider: 'glm' | 'anthropic'): BotEntity {
 function setup(
   options: {
     running?: boolean;
+    /** The workspace of the asking turn; the call's own when absent. */
+    askedIn?: OrganizationId;
     key?: boolean;
     queued?: Awaited<ReturnType<BotTurnRepositoryPort['enqueueFromBot']>>;
     /** The chain's state, given the asking bot's and the target's ids. */
@@ -64,7 +67,7 @@ function setup(
   const ada = bot('Ada', 'glm');
   const grace = bot('Grace', 'anthropic');
   const asking = BotTurnEntity.queue({
-    organizationId,
+    organizationId: options.askedIn ?? organizationId,
     botId: ada.id,
     requestedByUserId: owner.userId,
     provider: 'glm',
@@ -178,6 +181,13 @@ describe('SendBotPeerMessageCommandHandler', () => {
       sent: false,
     });
     expect(impostor.turns.enqueueFromBot).not.toHaveBeenCalled();
+  });
+
+  it('sends and queues nothing for an asking turn of another workspace', async () => {
+    const { turns, stream, send } = setup({ askedIn: newId<OrganizationId>() });
+    expect(await send('hi')).toEqual({ sent: false, refusal: PEER_REFUSALS.notRunning });
+    expect(turns.enqueueFromBot).not.toHaveBeenCalled();
+    expect(stream.publish).not.toHaveBeenCalled();
   });
 
   it('refuses a bot whose provider the workspace has no key for, saying where to add one', async () => {

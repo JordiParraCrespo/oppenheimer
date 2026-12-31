@@ -17,6 +17,7 @@ import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory';
 
 const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const OTHER_HOST = testId<HostId>('e1d7f503-4152-4d6e-9f70-8192a3b4c5d6');
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
 function setup(
@@ -43,6 +44,7 @@ function setup(
   const queryBus = {
     execute: vi.fn(async (query: { hostId?: HostId; sessionId?: SessionId }) => {
       if (query.sessionId === SESSION) return { hostId: hostOfSession() };
+      if (query.hostId === OTHER_HOST) return { host: { name: 'build-03' } };
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'build-02' } };
     }),
@@ -113,6 +115,19 @@ describe('terminal tools', () => {
     });
     expect(request).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('is not one of the person');
+  });
+
+  // What breaks this: a card that names no host, or not the one the terminal opens on.
+  it.each([
+    ['the host it names', { host_id: OTHER_HOST }, 'build-03'],
+    ['the home host when it names none', {}, 'build-02'],
+  ])('asks to open a terminal on %s, by its name', async (_, named, host) => {
+    const { call, request, commandBus } = setup();
+    await call('open_terminal', { folder: '/home/jordi', ...named });
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: `Open a terminal on ${host} in /home/jordi` }),
+    );
+    expect(commandBus.execute).not.toHaveBeenCalled();
   });
 
   // What breaks this: a terminal nobody could read drawn as read.

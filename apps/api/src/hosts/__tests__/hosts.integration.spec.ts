@@ -5,7 +5,13 @@ import { Test } from '@nestjs/testing';
 import { CapabilitiesService, Duration, Time } from '@oppenheimer/backend-core';
 import { newId } from '@oppenheimer/backend-ddd';
 import { EmailService } from '@oppenheimer/backend-email';
-import { type HostFactsDto, type HostId, QUEUE_NAMES, type UserId } from '@oppenheimer/shared';
+import {
+  type HostFactsDto,
+  type HostId,
+  hostIdSchema,
+  QUEUE_NAMES,
+  type UserId,
+} from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
@@ -573,7 +579,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const hostId = registered.body?.hostId as HostId;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
 
       const first = await call('/api/v1/hosts/self', {
         method: 'DELETE',
@@ -596,7 +602,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const assertion = bootAssertion(key.privateKey, registered.body?.hostId as HostId);
+      const assertion = bootAssertion(key.privateKey, hostIdSchema.parse(registered.body?.hostId));
 
       const first = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
       const replay = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
@@ -614,7 +620,7 @@ describe('Hosts & pairing (integration)', () => {
 
       const forged = await call('/api/v1/hosts/self', {
         method: 'DELETE',
-        token: bootAssertion(stranger.privateKey, registered.body?.hostId as HostId),
+        token: bootAssertion(stranger.privateKey, hostIdSchema.parse(registered.body?.hostId)),
       });
 
       expect(forged.status).toBe(401);
@@ -627,7 +633,7 @@ describe('Hosts & pairing (integration)', () => {
       const registered = await register(minted.secret, key);
 
       const listed = await call('/api/v1/hosts', {
-        token: bootAssertion(key.privateKey, registered.body?.hostId as HostId),
+        token: bootAssertion(key.privateKey, hostIdSchema.parse(registered.body?.hostId)),
       });
 
       // A machine holds no permissions of its own, so `hosts:read` refuses it.
@@ -673,7 +679,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken('Metadata box');
       const registered = await register(minted.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      hostId = registered.body?.hostId as HostId;
+      hostId = hostIdSchema.parse(registered.body?.hostId);
     });
 
     it('registers an inventory and a paired entry, and no presence until the link reports', async () => {
@@ -837,7 +843,7 @@ describe('Hosts & pairing (integration)', () => {
     it('clears the network of a host whose link is opening, with no deadlock', async () => {
       const minted = await mintPairingToken('Unpaired');
       const registered = await register(minted.secret, hostKey());
-      const id = registered.body?.hostId as HostId;
+      const id = hostIdSchema.parse(registered.body?.hostId);
       await presence.observe(id, { facts: FACTS });
       const observation = {
         ip: '198.51.100.77',
@@ -899,7 +905,7 @@ describe('Hosts & pairing (integration)', () => {
         const minted = await mintPairingToken(name);
         const registered = await register(minted.secret, hostKey());
         expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-        const id = registered.body?.hostId as HostId;
+        const id = hostIdSchema.parse(registered.body?.hostId);
         await presence.observe(id, { facts: FACTS });
         return id;
       };
@@ -1095,7 +1101,7 @@ describe('Hosts & pairing (integration)', () => {
     async function pairedHost(name: string): Promise<HostId> {
       const registered = await register((await mintPairingToken(name)).secret, hostKey(), name);
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      return registered.body?.hostId as HostId;
+      return hostIdSchema.parse(registered.body?.hostId);
     }
 
     beforeAll(() => {
@@ -1148,7 +1154,7 @@ describe('Hosts & pairing (integration)', () => {
     async function twoCopies() {
       const minted = await mintPairingToken();
       const registered = await register(minted.secret, hostKey());
-      const hostId = registered.body?.hostId as HostId;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
       const [first, second] = await Promise.all([
         hosts.findOneByIdForMachine(hostId),
         hosts.findOneByIdForMachine(hostId),
@@ -1379,7 +1385,7 @@ describe('Hosts & pairing (integration)', () => {
       const paired = await mintWithoutDelivery(owner, 'Squatted box');
       const registered = await register(paired.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      const hostId = registered.body?.hostId as HostId;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
       expect(await hostRow(hostId)).toEqual({ unpairedAt: null, issuedVerified: false });
 
       await resetPassword(owner);
@@ -1426,7 +1432,7 @@ describe('Hosts & pairing (integration)', () => {
         minted.body?.installCommand as string,
       )?.[1] as string;
       const registered = await register(secret, hostKey());
-      const hostId = registered.body?.hostId as HostId;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
 
       await resetPassword(owner);
       await resetDelivered(owner.id);

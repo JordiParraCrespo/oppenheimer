@@ -1,8 +1,8 @@
 import type { UserId } from '@oppenheimer/shared';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import type { Pool } from 'pg';
+import { isUserId } from '../domain/stored-id.policy';
 import { mayChangeAccount, type PlatformAccount } from '../domain/superadmin-protection.policy';
-import { isUserId } from './better-auth.util';
 
 /** The refusal's code; `admin-error.util.ts` maps it to `ADMIN_010`. */
 export const SUPERADMIN_PROTECTED = 'SUPERADMIN_PROTECTED';
@@ -72,8 +72,9 @@ export function protectSuperadmins<T extends AdminPlugin>(plugin: T, deps: Guard
 }
 
 function callerOf(context: unknown): UserId | null {
-  const { session } = context as { session?: { user?: { id?: UserId } } | null };
-  return session?.user?.id ?? null;
+  const { session } = context as { session?: { user?: { id?: unknown } } | null };
+  const id = session?.user?.id;
+  return isUserId(id) ? id : null;
 }
 
 function choosesAccountId(body: unknown): boolean {

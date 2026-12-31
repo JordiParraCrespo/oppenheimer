@@ -271,12 +271,15 @@ describe('BotWhatsappToolsFactory', () => {
       botOf({ id: late, name: 'Late' }),
       botOf({ id: testId('bot-9'), name: 'juno' }),
     ];
-    const { command, tool } = setup({ bots });
+    const { query, command, tool } = setup({ bots });
 
     const byId = await tool('allow_whatsapp_chat')
       .bind(context())
       .run({ chat: 'Family', bot: late }, { signal });
     expect(byId.isError).toBeFalsy();
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: { ids: [late], createdByUserId: 'owner-1' }, limit: 1 }),
+    );
     expect(command).toHaveBeenCalledWith(expect.objectContaining({ botId: late }));
 
     command.mockClear();

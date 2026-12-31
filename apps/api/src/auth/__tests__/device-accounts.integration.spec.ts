@@ -136,7 +136,7 @@ describe('Several accounts on one device (integration)', () => {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   }
 
-  type Listed = { userId: UserId; isDefault: boolean; sessionExpired: boolean };
+  type Listed = { userId: UserId; isDefault: boolean; sessionExpired: boolean; workspace: unknown };
   async function listed(jar: CookieJar, account?: string): Promise<Listed[]> {
     const response = await call(jar, '/api/v1/auth/device-accounts', { account });
     expect(response.status).toBe(200);
@@ -157,6 +157,24 @@ describe('Several accounts on one device (integration)', () => {
     expect(await listed(jar)).toEqual([
       expect.objectContaining({ userId: alice.id, isDefault: false, sessionExpired: false }),
       expect.objectContaining({ userId: bob.id, isDefault: true, sessionExpired: false }),
+    ]);
+  });
+
+  // Breaks when the session's active workspace is lost on the way to the list.
+  it('lists the workspace each account is in', async () => {
+    const { jar, alice, bob } = await twoAccounts();
+    const homes: { userId: UserId; slug: string }[] = await dataSource.query(
+      `SELECT m."userId", o."slug" FROM "member" m
+         JOIN "organization" o ON o."id" = m."organizationId" WHERE m."userId" IN ($1, $2)`,
+      [alice.id, bob.id],
+    );
+    const home = (account: { id: string }) =>
+      expect.objectContaining({ slug: homes.find((row) => row.userId === account.id)?.slug });
+    expect(homes).toHaveLength(2);
+
+    expect((await listed(jar)).map((account) => account.workspace)).toEqual([
+      home(alice),
+      home(bob),
     ]);
   });
 

@@ -19,9 +19,10 @@ import { CreateBotMemoryFactCommandHandler } from '../create-bot-memory-fact.com
  * fact it drops are the integration spec's.
  */
 const userId = newId<UserId>();
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -29,7 +30,7 @@ const scope: AccessScope = {
 
 function setup() {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: userId,
     name: 'Ana',
     description: '',

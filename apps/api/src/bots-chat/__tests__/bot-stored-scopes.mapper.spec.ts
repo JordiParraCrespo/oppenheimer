@@ -239,3 +239,39 @@ describe('a stored word this build does not know', () => {
     expect(lastStateOf('levitating')).toBeNull();
   });
 });
+
+// What breaks these: a job with no bot or workspace run as one, its queries
+// matching nothing or throwing on every retry.
+describe('a queued job’s payload', () => {
+  const look = {
+    ...row,
+    chainId: 'turn-1',
+    about: 'the release',
+    chainStartedAt: at.toISOString(),
+    at: at.toISOString(),
+    step: 1,
+  };
+  const job = {
+    followUpId: 'follow-up-1',
+    organizationId: 'org-1',
+    step: 0,
+    kind: 'look',
+    at: at.toISOString(),
+  };
+
+  it.each([
+    ['no bot', { botId: undefined }],
+    ['an empty bot', { botId: '' }],
+    ['no workspace', { organizationId: undefined }],
+    ['an empty workspace', { organizationId: '' }],
+  ])('is no check back with %s', (_, missing) => {
+    expect(checkBackOf(look)).toMatchObject({ botId: 'bot-1', organizationId: 'org-1' });
+    expect(checkBackOf({ ...look, ...missing })).toBeNull();
+  });
+
+  it('is no follow-up’s job with no workspace', () => {
+    const mapper = new BotFollowUpMapper();
+    expect(mapper.toJob(job)).toMatchObject({ followUpId: 'follow-up-1', organizationId: 'org-1' });
+    expect(mapper.toJob({ ...job, organizationId: undefined })).toBeNull();
+  });
+});

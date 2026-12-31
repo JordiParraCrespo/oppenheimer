@@ -101,8 +101,6 @@ export const connectSlackSchema = z.object({
 });
 
 export type ConnectSlackDto = z.infer<typeof connectSlackSchema>;
-/** What a form holds before the schema has read it. */
-export type ConnectSlackInput = z.input<typeof connectSlackSchema>;
 
 /**
  * `POST /slack/accounts/:id/owner-link`: a one-time code; whoever sends

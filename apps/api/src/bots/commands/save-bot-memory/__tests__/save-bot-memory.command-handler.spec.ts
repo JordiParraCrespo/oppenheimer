@@ -20,9 +20,10 @@ import { SaveBotMemoryCommand } from '../save-bot-memory.command';
 import { SaveBotMemoryCommandHandler } from '../save-bot-memory.command-handler';
 
 /** A save of the memory's document: whose facts it writes, and how each refusal answers. */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -37,7 +38,7 @@ const SAVED_AT = new Date('2026-12-30T10:00:00.000Z');
 
 function setup() {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Ana',
     description: '',

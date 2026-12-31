@@ -1,4 +1,4 @@
-import type { BotId } from '@oppenheimer/shared';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import { testId } from '../../../../__tests__/ids.spec-support';
 
 /**
@@ -14,6 +14,7 @@ import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
+import type { BotHomeReader } from '../../../../bots/database/bot.repository.port';
 import {
   botStreamFake,
   botTurnRepositoryFake,
@@ -58,16 +59,19 @@ function startedBy(botId: BotId): BotTurnEntity {
   });
 }
 
+const HOST = testId<HostId>('host-1');
+
 function setup(options: {
-  home?: boolean;
+  /** The host whose job ended; the bot's home when absent. */
+  host?: HostId;
   startedBy?: { botId: BotId } | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
   ended?: BotJobEndedMessage;
 }) {
   const bots = {
-    findForHomeHost: vi.fn(async () =>
-      options.home === false ? None : Some(storedBot({ id: ENDED.bot })),
+    findForHomeHost: vi.fn<BotHomeReader['findForHomeHost']>(async (hostId, botId) =>
+      hostId === HOST && botId === ENDED.bot ? Some(storedBot({ id: ENDED.bot })) : None,
     ),
   };
   const turns = watched(
@@ -91,7 +95,7 @@ function setup(options: {
   );
   const run = () =>
     handler.execute(
-      new WakeOnJobEndCommand({ hostId: testId('host-1'), ended: options.ended ?? ENDED }),
+      new WakeOnJobEndCommand({ hostId: options.host ?? HOST, ended: options.ended ?? ENDED }),
     );
   return { bots, turns, stream, run };
 }
@@ -143,7 +147,8 @@ describe('WakeOnJobEndCommandHandler', () => {
   // job naming another bot's turn to borrow its conversation and scopes.
   it('wakes nothing for a host that is not the bot’s home, a turn of another bot, or no turn', async () => {
     for (const options of [
-      { home: false },
+      { host: testId<HostId>('host-2') },
+      { ended: { ...ENDED, bot: testId<BotId>('other-bot') } },
       { startedBy: null },
       { startedBy: { botId: testId<BotId>('other-bot') } },
       { ended: { ...ENDED, turn: null } },

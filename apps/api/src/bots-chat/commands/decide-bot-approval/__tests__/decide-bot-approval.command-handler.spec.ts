@@ -32,9 +32,10 @@ import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-
  * conditional write, or arrives on a card already decided, is `BOTS_016` and
  * announces nothing. The race is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -52,7 +53,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

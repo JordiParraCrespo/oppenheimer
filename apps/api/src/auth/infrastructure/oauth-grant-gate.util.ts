@@ -5,7 +5,7 @@ import { CREDENTIAL_CUTOFF_SQL } from '../database/credential-cutoff.repository'
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
 import { mayIssueCredential } from '../domain/credential-issuance.policy';
-import { isUserId } from './better-auth.util';
+import { isUserId } from '../domain/stored-id.policy';
 
 /**
  * The step of the OAuth (MCP) flow that issues or approves a grant, and what

@@ -26,10 +26,6 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
 const userIdText = z.string().brand<'UserId'>();
 const organizationIdText = z.string().brand<'OrganizationId'>();
 
-export function isUserId(value: unknown): value is UserId {
-  return userIdText.safeParse(value).success;
-}
-
 export function userIdOf(id: string): UserId {
   return userIdText.parse(id);
 }

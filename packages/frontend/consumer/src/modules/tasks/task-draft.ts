@@ -55,6 +55,9 @@ export function taskInputOf(values: TaskFormOutput | TaskFormValues): TaskInput 
  * `saved`, which the untouched ones follow. A new time goes without its day
  * unless that changed here too, so a day moved meanwhile stays.
  */
-export function taskChangesOf(saved: TaskEntity, values: TaskFormOutput | TaskFormValues): Partial<TaskInput> {
+export function taskChangesOf(
+  saved: TaskEntity,
+  values: TaskFormOutput | TaskFormValues,
+): Partial<TaskInput> {
   return changedFields(taskInputOf(taskValues(saved)), taskInputOf(values));
 }

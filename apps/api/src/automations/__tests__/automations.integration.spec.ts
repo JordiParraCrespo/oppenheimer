@@ -1153,6 +1153,23 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(everyRoutine.items.every((automation) => automation.runTarget === 'bot')).toBe(true);
     });
 
+    // Analytics' Automations chart. What breaks it: a routine's runs counted
+    // as a session automation's, or without the bot they are of.
+    it("counts a routine's runs as its bot's", async () => {
+      const { botId, routine } = await insertBotRoutine('Digest', 'List them.', 5);
+      await fireByHand(routine, new Date('2026-12-01T10:00:00Z'));
+
+      const counted = await runs.countsByDay(scope(), {
+        from: '2026-12-01',
+        to: '2026-12-01',
+        timeZone: 'UTC',
+      });
+
+      expect(counted.filter((row) => row.automationId === routine.id)).toEqual([
+        expect.objectContaining({ day: '2026-12-01', runTarget: 'bot', botId, runs: 1 }),
+      ]);
+    });
+
     // The chat's panel asks for the two soonest: sorting in the browser needed
     // every routine, and a routine with no slot to come would take a place.
     it("lists a bot's routines by next run, only the ones with a run coming or paused", async () => {

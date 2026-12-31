@@ -1,14 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import type { ArtifactFormat, BotId } from '@oppenheimer/shared';
+import type { ArtifactFormat } from '@oppenheimer/shared';
+import { isBotId } from '../../auth/domain/stored-id.policy';
 import { ArtifactEntity, type ArtifactSummary } from '../domain/artifact.entity';
 import { ArtifactOrmEntity } from './artifact.orm-entity';
-
-/** A raw row's `botId` is the `uuid` column or null: any text there is an id. */
-function isBotId(value: unknown): value is BotId {
-  return typeof value === 'string';
-}
 
 @Injectable()
 export class ArtifactMapper implements PersistenceMapper<ArtifactEntity, ArtifactOrmEntity> {

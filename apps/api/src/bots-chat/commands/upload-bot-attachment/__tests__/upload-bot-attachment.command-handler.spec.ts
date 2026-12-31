@@ -17,9 +17,10 @@ import { UploadBotAttachmentCommandHandler } from '../upload-bot-attachment.comm
  * refused, with nothing stored, when it is not an image a bot takes, too
  * large, or for a bot whose model reads no images.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -30,7 +31,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 
 function setup(provider: BotEntity['provider'] = 'anthropic') {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Ada',
     description: '',

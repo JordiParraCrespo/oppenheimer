@@ -11,6 +11,7 @@ import {
   type BotTurnEndedStatus,
   type BotTurnFailure,
 } from '@oppenheimer/shared';
+import { isSessionId } from '../../../auth/domain/stored-id.policy';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import {
   ALLOWED_BY_DATA_KEY,
@@ -23,7 +24,6 @@ import {
   BotMessageEntity,
   type BotToolStep,
 } from '../../domain/messages/bot-message.entity';
-import { isStepSessionId } from '../../domain/messages/bot-message-step.policy';
 import { SHOWN_IMAGES_DATA_KEY, toShownImages } from '../../domain/messages/bot-shown-image.policy';
 import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
@@ -290,7 +290,7 @@ export class TurnTranscript {
         ? erredBecause(output, causeOf('loopGuard'))
         : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
     const sessionId = data?.sessionId;
-    step.sessionId = !isError && isStepSessionId(sessionId) ? sessionId : null;
+    step.sessionId = !isError && isSessionId(sessionId) ? sessionId : null;
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;
     step.mailDraft = isError ? null : toMailDraft(data?.[MAIL_DRAFT_DATA_KEY]);

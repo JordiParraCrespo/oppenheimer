@@ -15,6 +15,7 @@ import {
   type Scope,
   type SessionId,
 } from '@oppenheimer/shared';
+import { isSessionId } from '../../../../../auth/domain/stored-id.policy';
 import {
   BOT_SUBSCRIPTION_PURPOSE_MAX,
   type BotSubscriptionKind,
@@ -233,7 +234,7 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
   /** The session followed; null when it follows anything else. */
   get sessionId(): SessionId | null {
     const { resourceKind, resourceId } = this.props;
-    return isSessionId(resourceKind, resourceId) ? resourceId : null;
+    return resourceKind === 'session' && isSessionId(resourceId) ? resourceId : null;
   }
   get pullRequest(): PullRequestRef | null {
     return this.props.pullRequest;
@@ -415,9 +416,4 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
       );
     }
   }
-}
-
-/** The kind of a subscription says what its `resourceId` names. */
-function isSessionId(kind: BotSubscriptionKind, id: string | null): id is SessionId {
-  return kind === 'session' && id !== null;
 }

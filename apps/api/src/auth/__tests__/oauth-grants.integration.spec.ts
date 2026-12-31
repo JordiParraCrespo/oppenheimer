@@ -53,6 +53,21 @@ describe('OAuth grants and the credential cutoff (integration)', () => {
       expect(await oauthGrantCount(squatter.id)).toBe(0);
     });
 
+    // The gate names the account from the session here, before any code is looked up.
+    it('is refused when it accepts a client on the consent screen', async () => {
+      const accepted = await call('/api/auth/oauth2/consent', {
+        method: 'POST',
+        headers: {
+          cookie: `better-auth.session_token=${squatter.sessionToken}`,
+          origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
+        },
+        body: { accept: true, consent_code: 'never-issued' },
+      });
+
+      expect(accepted.status).toBe(403);
+      expect(accepted.body?.code).toBe('TOKEN_010');
+    });
+
     // Better Auth reads any JSON value for `code` and stringifies it.
     // Regression: `"code": ["…"]` skipped the gate and was redeemed.
     it.each([

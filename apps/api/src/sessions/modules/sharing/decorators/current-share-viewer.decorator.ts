@@ -1,11 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { UserId } from '@oppenheimer/shared';
+import { isUserId } from '../../../../auth/domain/stored-id.policy';
 import type { SessionShareViewer } from '../domain/session-share.entity';
-
-/** The guard put the account there, so its id is a string of ours when it has one. */
-function isUserId(value: unknown): value is UserId {
-  return typeof value === 'string';
-}
 
 /**
  * Who is opening a shared session: the signed-in account

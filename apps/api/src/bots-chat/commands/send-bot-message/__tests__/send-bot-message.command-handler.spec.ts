@@ -58,9 +58,10 @@ import { SendBotMessageCommandHandler } from '../send-bot-message.command-handle
  * `/loop …` its loop; `/goal` alone, `/goal clear` and `/loop stop` are
  * refused before anything is written.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId: newId(),
-  organizationId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -80,7 +81,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as OrganizationId,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
