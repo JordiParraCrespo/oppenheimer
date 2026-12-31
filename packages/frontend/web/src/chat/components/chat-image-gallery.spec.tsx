@@ -9,6 +9,13 @@ import { ChatImageGallery } from './chat-image-gallery';
  * loading (or that failed) that opens onto nothing.
  */
 
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: { name?: string }) =>
+      values?.name === undefined ? key : `${key} ${values.name}`,
+  }),
+}));
+
 afterEach(cleanup);
 
 const images = [
@@ -61,10 +68,17 @@ describe('ChatImageGallery', () => {
     );
     fireEvent.click(within(viewer).getByRole('button', { name: 'common.retry' }));
     expect(onRetry).toHaveBeenCalledOnce();
-    // The tile names the image it would load again, in one translated phrase.
-    expect(
-      screen.getAllByRole('button', { name: 'common.chat.images.retry', hidden: true }).length,
-    ).toBeGreaterThan(0);
+  });
+
+  it('names the image a retry tile would load again', () => {
+    // What breaks this: a label joined outside t() in English word order, or
+    // one that no longer says which of several failed images it loads.
+    render(
+      <ChatImageGallery
+        images={[{ key: 'd', name: 'late.png', failed: true, onRetry: vi.fn() }]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'common.chat.images.retry late.png' })).toBeTruthy();
   });
 
   it('offers the open image to save, under its own name', () => {
