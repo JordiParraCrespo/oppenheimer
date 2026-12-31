@@ -46,21 +46,26 @@ export const agentThatUsed = (...tools) => ({
 
 /**
  * A `claude` whose answer to a review is what it was asked and what is in its checkout. The first
- * commit its prompt names is the base, and `version` a file that the repository may have.
+ * commit its prompt names is the base, and `version` a file that the repository may have. With
+ * `MEET`, a folder, it waits there for another reviewer, and says whether one came.
  */
 export const LOOKING_REVIEWER = `
 node -e '
 const { execFileSync } = require("node:child_process");
-const { existsSync, readFileSync } = require("node:fs");
+const { existsSync, readdirSync, readFileSync, writeFileSync } = require("node:fs");
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const args = process.argv.slice(1);
 const prompt = args[1];
 const [base, head] = prompt.match(/[0-9a-f]{40}/g);
-const { OPPENHEIMER_SCREENSHOT_GUARD, OPPENHEIMER_VERIFY_GUARD } = process.env;
+const { MEET, OPPENHEIMER_SCREENSHOT_GUARD, OPPENHEIMER_VERIFY_GUARD } = process.env;
 const started = Date.now();
-setTimeout(() => {
+if (MEET) writeFileSync(MEET + "/" + process.pid, "");
+const hasMet = () => Boolean(MEET) && readdirSync(MEET).length > 1;
+const timer = setInterval(() => {
+  if (MEET && !hasMet() && Date.now() - started < 30_000) return;
+  clearInterval(timer);
   const result = JSON.stringify({
-    at: process.cwd(), args, prompt, head, started, ended: Date.now(),
+    at: process.cwd(), args, prompt, head, started, ended: Date.now(), hasMet: hasMet(),
     guards: [OPPENHEIMER_SCREENSHOT_GUARD, OPPENHEIMER_VERIFY_GUARD],
     before: git("log", "-1", "--format=%s", base),
     commits: git("log", "--format=%s", base + "..HEAD"),
@@ -70,7 +75,7 @@ setTimeout(() => {
     version: existsSync("version") && readFileSync("version", "utf8"),
   });
   console.log(JSON.stringify({ type: "result", total_cost_usd: 0.5, num_turns: 1, result }));
-}, 500);
+}, 50);
 ' -- "$@"`;
 
 /** What each run's `LOOKING_REVIEWER` said. */

@@ -1,6 +1,8 @@
 // The eval from end to end, with a stand-in for the reviewer.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { evalRepository } from '../support/repository.mjs';
 import {
@@ -30,11 +32,13 @@ test('each reviewer reads the case in a worktree of its own, on the code that is
   const { task, commit } = byId('rename-leaves-a-caller');
   const repository = repositoryWith(t);
   const args = ['--case', 'rename-leaves-a-caller', '--runs', '2'];
-  const seen = seenIn(runEval(repository, FOLDER, ...args));
+  const MEET = join(repository.root, '.git/meet');
+  mkdirSync(MEET);
+  const beside = { ...repository, env: { ...repository.env, MEET } };
+  const seen = seenIn(runEval(beside, FOLDER, ...args));
   assert.equal(new Set(seen.map(({ at }) => at)).size, 2);
-  const [one, two] = seen;
-  assert.ok(one.started < two.ended && two.started < one.ended, 'one waited for the other');
-  for (const { prompt, files, before, commits, isHead, hasEvals } of seen) {
+  for (const { prompt, files, before, commits, isHead, hasEvals, hasMet } of seen) {
+    assert.ok(hasMet, 'one waited for the other to end');
     assert.ok(prompt.includes(`The task, as the user asked it: ${task}\n`));
     assert.deepEqual(files, caseFiles('rename-leaves-a-caller'));
     assert.deepEqual(
