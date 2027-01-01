@@ -86,7 +86,7 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 	})
 	port := &recordingPort{}
 	bridge := NewToolBridge()
-	handler := New(host, port, nil).WithTools(bridge)
+	handler := New(host, port, "", nil).WithTools(bridge)
 
 	linktest.Deliver(t, handler, toolsTurn(t, "turn-tools"))
 	<-turns.started

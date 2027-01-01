@@ -29,12 +29,18 @@ const (
 // their answers back. One serves the daemon: the link handler registers each
 // turn that has tools, and the socket's routes ask through it.
 type ToolBridge struct {
-	mu   sync.Mutex
-	port link.Port
-	// turns is the command id of the running turn of each home that has tools.
-	turns map[string]string
+	mu sync.Mutex
+	// turns is the running turn of each home that has tools.
+	turns map[string]toolTurn
 	// waiting is each request sent and not answered yet, by its id.
 	waiting map[string]toolWait
+}
+
+// toolTurn is a running turn and the link it came on: the account that sent the
+// turn is the one that answers its tools, whichever accounts share the machine.
+type toolTurn struct {
+	commandID string
+	port      link.Port
 }
 
 type toolWait struct {
@@ -48,27 +54,21 @@ type toolAnswer struct {
 	result *link.BotToolResult
 }
 
-// NewToolBridge is the daemon's bridge, with no link until the handler attaches it.
+// NewToolBridge is the daemon's bridge, with no turn until a handler opens one.
 func NewToolBridge() *ToolBridge {
-	return &ToolBridge{turns: map[string]string{}, waiting: map[string]toolWait{}}
+	return &ToolBridge{turns: map[string]toolTurn{}, waiting: map[string]toolWait{}}
 }
 
-func (b *ToolBridge) attach(port link.Port) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.port = port
-}
-
-// opened registers a home's running turn; the func it answers ends it, and
+// opened registers a home's running turn and the link it came on; the func it answers ends it, and
 // every request of the turn still waiting is answered that the turn ended.
-func (b *ToolBridge) opened(home, commandID string) func() {
+func (b *ToolBridge) opened(home, commandID string, port link.Port) func() {
 	b.mu.Lock()
-	b.turns[home] = commandID
+	b.turns[home] = toolTurn{commandID: commandID, port: port}
 	b.mu.Unlock()
 	return func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		if b.turns[home] == commandID {
+		if b.turns[home].commandID == commandID {
 			delete(b.turns, home)
 		}
 		for id, wait := range b.waiting {
@@ -148,13 +148,12 @@ func (b *ToolBridge) ask(ctx context.Context, home string, message func(commandI
 	}
 	answer := make(chan toolAnswer, 1)
 	b.mu.Lock()
-	commandID, running := b.turns[home]
-	port := b.port
-	if running && port != nil {
-		b.waiting[requestID] = toolWait{commandID: commandID, answer: answer}
+	turn, running := b.turns[home]
+	if running {
+		b.waiting[requestID] = toolWait{commandID: turn.commandID, answer: answer}
 	}
 	b.mu.Unlock()
-	if !running || port == nil {
+	if !running {
 		return toolAnswer{}, domain.ErrBotToolsNoTurn
 	}
 	forget := func() {
@@ -162,7 +161,7 @@ func (b *ToolBridge) ask(ctx context.Context, home string, message func(commandI
 		delete(b.waiting, requestID)
 		b.mu.Unlock()
 	}
-	if err := port.Send(message(commandID, requestID)); err != nil {
+	if err := turn.port.Send(message(turn.commandID, requestID)); err != nil {
 		forget()
 		return toolAnswer{}, domain.ErrBotToolsNoAnswer.WithDetail("the link to Oppenheimer is down: %v", err).WithCause(err)
 	}
