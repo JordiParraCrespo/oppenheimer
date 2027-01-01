@@ -57,7 +57,11 @@ export class UpdateBotHttpController {
     description: 'That model cannot run a bot',
     code: 'BOTS_010',
   })
-  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

@@ -60,7 +60,12 @@ export class UpdateAutomationHttpController {
     description: 'The automation was changed by someone else',
     code: 'AUTOMATIONS_003',
   })
-  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, or a name of only spaces, or a trigger the automation does not take',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) automationId: AutomationId,

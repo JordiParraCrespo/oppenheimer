@@ -64,7 +64,7 @@ function setup(
       </QueryClientProvider>
     );
   }
-  return { wrapper };
+  return { wrapper, tasks };
 }
 
 describe('whether a project is gone', () => {
@@ -309,6 +309,20 @@ describe('the sessions sidebar', () => {
  * walk's alone, so such a task could not be narrowed to by its project.
  */
 describe('Add tasks', () => {
+  // Breaks if a column is left out (a task in review could not be put on a
+  // day), or a finished task is offered.
+  it('offers from every open column', async () => {
+    const { wrapper, tasks } = setup({
+      findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    });
+    const { result } = renderHook(() => useSuspenseAddToDay('2026-12-20', '2026-12-20'), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(tasks.findEvery).toHaveBeenCalledWith({ statuses: ['todo', 'doing', 'review'] });
+  });
+
   it('reads an open task’s project past the walk by id', async () => {
     const findByIds = vi.fn().mockResolvedValue([project('p-far')]);
     const { wrapper } = setup(

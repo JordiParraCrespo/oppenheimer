@@ -10061,7 +10061,7 @@ export type CreateRoleData = {
 
 export type CreateRoleErrors = {
     /**
-     * VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / ROLE_008 — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces; or there is no active organization, and the caller cannot create a global role
      */
     400: ProblemDetailsDto;
     /**
@@ -10167,7 +10167,7 @@ export type UpdateRoleData = {
 
 export type UpdateRoleErrors = {
     /**
-     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -10205,7 +10205,7 @@ export type UpdateRolePermissionsData = {
 
 export type UpdateRolePermissionsErrors = {
     /**
-     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -10796,7 +10796,7 @@ export type AddMemberData = {
 
 export type AddMemberErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or no account has that user id
      */
     400: ProblemDetailsDto;
     /**
@@ -11515,7 +11515,7 @@ export type CreateWorkspaceData = {
 
 export type CreateWorkspaceErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or neither the body nor the session names an organization
      */
     400: ProblemDetailsDto;
     /**
@@ -11657,7 +11657,7 @@ export type RenameWorkspaceData = {
 
 export type RenameWorkspaceErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization
      */
     400: ProblemDetailsDto;
     /**
@@ -11787,7 +11787,7 @@ export type AddWorkspaceMemberData = {
 
 export type AddWorkspaceMemberErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization
      */
     400: ProblemDetailsDto;
     /**
@@ -12870,7 +12870,7 @@ export type RegisterHostData = {
 
 export type RegisterHostErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a public key that is not a 32-byte Ed25519 key
      */
     400: ProblemDetailsDto;
     /**
@@ -14462,7 +14462,7 @@ export type CreateProjectData = {
 
 export type CreateProjectErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — No active workspace, an invalid body, or a name of only spaces
      *
      * PROJECTS_006 — The repository list is not one a project can hold
      */
@@ -14586,7 +14586,7 @@ export type UpdateProjectData = {
 
 export type UpdateProjectErrors = {
     /**
-     * PROJECTS_006 / VALIDATION_FAILED — The repository list is not one a project can hold, or an invalid body
+     * PROJECTS_006 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — The repository list is not one a project can hold, an invalid body, or a name of only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -14744,6 +14744,8 @@ export type CreateSessionData = {
 
 export type CreateSessionErrors = {
     /**
+     * SESSIONS_040 — Cloud prompt too long
+     *
      * VALIDATION_FAILED — Invalid body
      *
      * SESSIONS_002 — No active workspace
@@ -15999,7 +16001,7 @@ export type RecordSessionAttentionData = {
 
 export type RecordSessionAttentionErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or an hour that is off the hour, has not begun or is sent twice
      */
     400: ProblemDetailsDto;
     /**
@@ -16484,7 +16486,7 @@ export type CreateBotData = {
 
 export type CreateBotErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -16630,7 +16632,7 @@ export type UpdateBotData = {
 
 export type UpdateBotErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -16742,7 +16744,7 @@ export type UpdateBotDocumentData = {
 
 export type UpdateBotDocumentErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -16934,7 +16936,7 @@ export type SaveBotMemoryData = {
 
 export type SaveBotMemoryErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -16978,7 +16980,7 @@ export type CreateBotMemoryFactData = {
 
 export type CreateBotMemoryFactErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -17196,7 +17198,7 @@ export type UpdateBotMemoryFactData = {
 
 export type UpdateBotMemoryFactErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -17264,7 +17266,7 @@ export type CreateBotSkillData = {
 
 export type CreateBotSkillErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a skill that neither a person nor the bot could invoke
      */
     400: ProblemDetailsDto;
     /**
@@ -17484,7 +17486,7 @@ export type UpdateBotSkillData = {
 
 export type UpdateBotSkillErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a reserved name, a pinned skill archived, or a skill that nobody could invoke
      */
     400: ProblemDetailsDto;
     /**
@@ -17565,7 +17567,7 @@ export type CreateBotGroupData = {
 
 export type CreateBotGroupErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -17637,7 +17639,7 @@ export type UpdateBotGroupData = {
 
 export type UpdateBotGroupErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -18862,7 +18864,7 @@ export type SetSessionSharePeopleData = {
 
 export type SetSessionSharePeopleErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the share is a link, which names no people
      */
     400: ProblemDetailsDto;
     /**
@@ -18991,7 +18993,7 @@ export type CreateAutomationData = {
 
 export type CreateAutomationErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name of only spaces, or a trigger a session automation does not take
      */
     400: ProblemDetailsDto;
     /**
@@ -19194,7 +19196,7 @@ export type UpdateAutomationData = {
 
 export type UpdateAutomationErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name of only spaces, or a trigger the automation does not take
      */
     400: ProblemDetailsDto;
     /**
@@ -20038,7 +20040,7 @@ export type CreateTaskData = {
 
 export type CreateTaskErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -20156,7 +20158,7 @@ export type UpdateTaskData = {
 
 export type UpdateTaskErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a due time on a task with no due date
      */
     400: ProblemDetailsDto;
     /**
@@ -20282,7 +20284,7 @@ export type StartTaskSessionData = {
 
 export type StartTaskSessionErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / SESSIONS_040 — Invalid body, or a cloud session’s prompt is too long for its link once the attached files are added
      */
     400: ProblemDetailsDto;
     /**
@@ -20513,7 +20515,7 @@ export type CreateMilestoneData = {
 
 export type CreateMilestoneErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -20627,7 +20629,7 @@ export type UpdateMilestoneData = {
 
 export type UpdateMilestoneErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the milestone would start after it ends
      */
     400: ProblemDetailsDto;
     /**
@@ -22451,7 +22453,7 @@ export type CreateBotPermissionRuleData = {
 
 export type CreateBotPermissionRuleErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -22826,7 +22828,7 @@ export type CreateCalendarEventData = {
 
 export type CreateCalendarEventErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -22943,7 +22945,7 @@ export type UpdateCalendarEventData = {
 
 export type UpdateCalendarEventErrors = {
     /**
-     * CALENDAR_009 / VALIDATION_FAILED — Times do not fit the day, or an invalid body
+     * CALENDAR_009 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Times do not fit the day, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -23329,7 +23331,7 @@ export type UpdateGmailConnectionData = {
 
 export type UpdateGmailConnectionErrors = {
     /**
-     * VALIDATION_FAILED — Invalid body
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a label that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -23457,7 +23459,7 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
-     * WHATSAPP_002 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * WHATSAPP_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -24039,7 +24041,7 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
-     * TELEGRAM_002 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TELEGRAM_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -25275,7 +25277,7 @@ export type PostInboxReportData = {
 
 export type PostInboxReportErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -25401,7 +25403,7 @@ export type AnswerInboxReportData = {
 
 export type AnswerInboxReportErrors = {
     /**
-     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**

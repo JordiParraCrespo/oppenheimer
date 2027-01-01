@@ -52,8 +52,8 @@ export class UpdateRoleHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'A rule is malformed, or its conditions use something the permission engine ignores',
-    code: 'VALIDATION_FAILED',
+      'A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED'],
   })
   @ApiProblemResponse({
     status: 403,

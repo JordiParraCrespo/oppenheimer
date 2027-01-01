@@ -157,6 +157,19 @@ describe('BotSelfToolsFactory', () => {
     expect(result.content).toContain(`>\n${'x'.repeat(4_000)}\n</document>`);
   });
 
+  it('cuts a long document before an emoji, not inside it, and counts the emoji as cut', async () => {
+    const before = 'x'.repeat(3_999);
+    const { call } = setup((query) => {
+      if (query instanceof FindBotQuery) return bot();
+      if (query instanceof FindBotDocumentsQuery)
+        return [document('soul', `${before}😀${'y'.repeat(10)}`, 1)];
+      if (query instanceof FindBotMemoryQuery) return [];
+    });
+    const { content } = await call('get_self', {});
+    expect(content).toContain(`>\n${before}\n</document>`);
+    expect(content).toContain('(12 more characters cut');
+  });
+
   it('shows a document with no words as empty', async () => {
     const { call } = setup((query) => {
       if (query instanceof FindBotQuery) return bot();

@@ -45,8 +45,9 @@ export class LinkWhatsappHttpController {
   @ApiResponse({ status: 201, type: WhatsappAccountResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace, or an invalid body',
-    code: ['WHATSAPP_002', 'VALIDATION_FAILED'],
+    description:
+      'No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit',
+    code: ['WHATSAPP_002', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 404,

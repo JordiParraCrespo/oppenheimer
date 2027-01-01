@@ -206,6 +206,11 @@ describe('toQueuedSubagentProgress', () => {
     expect(botStreamEventSchema.safeParse(frame).success).toBe(true);
   });
 
+  it('cuts a long task before an emoji, not inside it', () => {
+    const before = 'x'.repeat(BOT_SUBAGENT_PROGRESS_TASK_MAX - 2);
+    expect(toQueuedSubagentProgress(`${before}😀 and more`).task).toBe(`${before}…`);
+  });
+
   it('keeps a short task whole, waiting, with nothing called', () => {
     expect(toQueuedSubagentProgress('Check acme/api#12')).toEqual({
       task: 'Check acme/api#12',

@@ -375,6 +375,51 @@ describe('routineTriggers', () => {
       triggers: [{ connectionId, query: null, track: { reconcileDays: 3 } }],
     });
   });
+
+  // What breaks these: a routine that answers everyone when it was to answer
+  // one person, or that wakes on replies nobody asked for.
+  it('watches every Slack channel named, for one author, replies included when asked', () => {
+    expect(
+      routineTriggers(
+        [
+          {
+            source: 'slack',
+            channels: ['C0123ABCD', 'C0456EFGH'],
+            author: 'U0123ABCD',
+            thread_replies: true,
+          },
+        ],
+        'UTC',
+      ),
+    ).toEqual({
+      triggers: [
+        {
+          source: 'slack',
+          event: 'channel_message',
+          channels: ['C0123ABCD', 'C0456EFGH'],
+          author: 'U0123ABCD',
+          threadReplies: true,
+        },
+      ],
+    });
+  });
+
+  it('takes a Slack message from anyone for a blank author, and no replies unless asked', () => {
+    expect(
+      routineTriggers([{ source: 'slack', channels: ['C0123ABCD'], author: '' }], 'UTC'),
+    ).toMatchObject({ triggers: [{ author: null, threadReplies: false }] });
+  });
+
+  // What breaks this: a routine for one branch that runs on every branch.
+  it.each([
+    ['the branch it names', { branch: 'main' }, { op: 'equals', value: 'main' }],
+    ['any branch when it names none', {}, { op: 'any' }],
+  ])('filters a GitHub event by %s', (_which, branch, filter) => {
+    const github = { source: 'github' as const, event: 'push' as const, repositories: [7, 8] };
+    expect(routineTriggers([{ ...github, ...branch }], 'UTC')).toEqual({
+      triggers: [{ ...github, filter }],
+    });
+  });
 });
 
 describe('describeTrigger', () => {

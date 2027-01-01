@@ -1,7 +1,6 @@
 {
   ".agents/hooks/visual-change.mjs": 2,
   ".agents/skills/scaffold-feature/scripts/verify-feature.mjs": 1,
-  "apps/api/src/bots-chat/application/turns/bot-subagent-runner.factory.ts": 1,
   "apps/cli/src/__tests__/transcript-walk.spec.ts": 1,
   "apps/extension/src/content/tap.ts": 1,
   "apps/extension/src/popup/app.tsx": 1,

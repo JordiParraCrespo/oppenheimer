@@ -37,8 +37,9 @@ export class CreateBotGroupHttpController {
   @ApiResponse({ status: 201, type: BotGroupResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace, or an invalid body',
-    code: ['TENANT_001', 'VALIDATION_FAILED'],
+    description:
+      'No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 409,

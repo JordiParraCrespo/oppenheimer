@@ -53,8 +53,9 @@ export class AnswerInboxReportHttpController {
   @ApiResponse({ status: 200, type: InboxReportResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace, or an invalid body',
-    code: ['TENANT_001', 'VALIDATION_FAILED'],
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({ status: 404, description: 'Report not found', code: 'INBOX_005' })
   @ApiProblemResponse({ status: 409, description: 'Already answered', code: 'INBOX_006' })

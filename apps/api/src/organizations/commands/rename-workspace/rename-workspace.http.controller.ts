@@ -46,7 +46,11 @@ export class RenameWorkspaceHttpController {
     description: 'Changes the name alone; its members stay as they are.',
   })
   @ApiResponse({ status: 200, type: WorkspaceResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or the session has no active organization',
+    code: ['VALIDATION_FAILED', 'ORG_015'],
+  })
   async update(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

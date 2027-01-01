@@ -186,20 +186,20 @@ export function useSuspenseWhatsappChats(accountId: string, query: WhatsappChats
  */
 export function useSuspenseWhatsappBotChats(accountId: string, botId: string) {
   const app = useConsumerApp();
-  const of = (tab: WhatsappChatTab): WhatsappChatsQuery => ({
-    tab,
-    by: botId,
-    q: '',
-    page: 1,
-    limit: WHATSAPP_CHATS_MAX_LIMIT,
-  });
-  const [groups, people] = useSuspenseQueries({
-    // In the order they are read into above, whichever the tabs are drawn in.
-    queries: (['group', 'person'] as const).map((tab) => ({
-      queryKey: whatsappKeys.chatsPage(accountId, of(tab)),
-      queryFn: () => app.whatsapp.findChats(accountId, of(tab)),
-    })),
-  });
+  const chatsOf = (tab: WhatsappChatTab) => {
+    const asked: WhatsappChatsQuery = {
+      tab,
+      by: botId,
+      q: '',
+      page: 1,
+      limit: WHATSAPP_CHATS_MAX_LIMIT,
+    };
+    return {
+      queryKey: whatsappKeys.chatsPage(accountId, asked),
+      queryFn: () => app.whatsapp.findChats(accountId, asked),
+    };
+  };
+  const [groups, people] = useSuspenseQueries({ queries: [chatsOf('group'), chatsOf('person')] });
   return { groups: groups.data, people: people.data, error: groups.error ?? people.error };
 }
 

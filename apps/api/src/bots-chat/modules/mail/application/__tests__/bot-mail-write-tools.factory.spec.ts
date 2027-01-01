@@ -27,6 +27,7 @@ import {
 import { BotAttachmentEntity } from '../../../../domain/messages/bot-attachment.entity';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
+import { sendSummary } from '../bot-mail-text.policy';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
 
 const watch = watchUnexpectedCalls();
@@ -380,5 +381,20 @@ describe('BotMailWriteToolsFactory', () => {
     expect(command).toBeInstanceOf(ScheduleMailCommand);
     expect(command).toMatchObject({ approvalId: 'approval-1', plan: PLAN });
     expect(command.sendAt.toISOString()).toBe('2030-01-07T08:00:00.000Z');
+  });
+});
+
+describe('sendSummary', () => {
+  // What breaks this: a card that says Send over what is a reply or a forward.
+  it.each([
+    ['draft', 'Send the draft'],
+    ['forward', 'Forward'],
+    ['new', 'Send'],
+    ['reply', 'Reply'],
+    ['reply_all', 'Reply'],
+  ] as const)('heads the card of a %s with "%s"', (kind, words) => {
+    expect(sendSummary({ ...PLAN, kind })).toBe(
+      `${words} from ana@gmail.test to bo@client.test: "Invoice 42"`,
+    );
   });
 });

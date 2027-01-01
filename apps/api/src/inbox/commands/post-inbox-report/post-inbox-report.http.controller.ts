@@ -69,8 +69,9 @@ export class PostInboxReportHttpController {
   @ApiResponse({ status: 201, type: InboxReportResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace, or an invalid body',
-    code: ['TENANT_001', 'VALIDATION_FAILED'],
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({ status: 404, description: 'The report is gone again', code: 'INBOX_005' })
   @ApiProblemResponse({ status: 413, description: 'Picture too large', code: 'INBOX_008' })

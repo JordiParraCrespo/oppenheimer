@@ -44,7 +44,11 @@ export class CreateWorkspaceHttpController {
       'In the organization that `organizationId` names, or in the active one without it. Nobody is added to it, the caller included.',
   })
   @ApiResponse({ status: 201, type: WorkspaceResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or neither the body nor the session names an organization',
+    code: ['VALIDATION_FAILED', 'ORG_015'],
+  })
   async create(
     @Req() req: Request & TenantRequest,
     @Body() body: CreateWorkspaceRequest,

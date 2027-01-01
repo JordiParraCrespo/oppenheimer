@@ -2374,7 +2374,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / ROLE_008 — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces; or there is no active organization, and the caller cannot create a global role",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2536,7 +2536,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2681,7 +2681,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3969,7 +3969,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / ORG_015 — Invalid body, or no account has that user id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5511,7 +5511,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / ORG_015 — Invalid body, or neither the body nor the session names an organization",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5738,7 +5738,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6098,7 +6098,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8403,7 +8403,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a public key that is not a 32-byte Ed25519 key",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11904,7 +11904,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body\n\nPROJECTS_006 — The repository list is not one a project can hold",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — No active workspace, an invalid body, or a name of only spaces\n\nPROJECTS_006 — The repository list is not one a project can hold",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12076,7 +12076,7 @@
             }
           },
           "400": {
-            "description": "PROJECTS_006 / VALIDATION_FAILED — The repository list is not one a project can hold, or an invalid body",
+            "description": "PROJECTS_006 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — The repository list is not one a project can hold, an invalid body, or a name of only spaces",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12557,7 +12557,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body\n\nSESSIONS_002 — No active workspace",
+            "description": "SESSIONS_040 — Cloud prompt too long\n\nVALIDATION_FAILED — Invalid body\n\nSESSIONS_002 — No active workspace",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15301,7 +15301,7 @@
             "description": "Recorded"
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or an hour that is off the hour, has not begun or is sent twice",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16292,7 +16292,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16521,7 +16521,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16828,7 +16828,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17201,7 +17201,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17357,7 +17357,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17790,7 +17790,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18011,7 +18011,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a skill that neither a person nor the bot could invoke",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18416,7 +18416,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a reserved name, a pinned skill archived, or a skill that nobody could invoke",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18660,7 +18660,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18757,7 +18757,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21493,7 +21493,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the share is a link, which names no people",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21785,7 +21785,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name of only spaces, or a trigger a session automation does not take",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22158,7 +22158,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name of only spaces, or a trigger the automation does not take",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24099,7 +24099,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24261,7 +24261,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a due time on a task with no due date",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24624,7 +24624,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / SESSIONS_040 — Invalid body, or a cloud session’s prompt is too long for its link once the attached files are added",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25161,7 +25161,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25323,7 +25323,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the milestone would start after it ends",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29802,7 +29802,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30542,7 +30542,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30733,7 +30733,7 @@
             }
           },
           "400": {
-            "description": "CALENDAR_009 / VALIDATION_FAILED — Times do not fit the day, or an invalid body",
+            "description": "CALENDAR_009 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Times do not fit the day, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31524,7 +31524,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED — Invalid body",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a label that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31844,7 +31844,7 @@
             }
           },
           "400": {
-            "description": "WHATSAPP_002 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "WHATSAPP_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33078,7 +33078,7 @@
             }
           },
           "400": {
-            "description": "TELEGRAM_002 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TELEGRAM_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35682,7 +35682,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35964,7 +35964,7 @@
             }
           },
           "400": {
-            "description": "TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body",
+            "description": "TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {

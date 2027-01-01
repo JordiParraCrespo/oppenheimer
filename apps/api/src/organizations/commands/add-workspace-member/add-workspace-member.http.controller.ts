@@ -45,7 +45,11 @@ export class AddWorkspaceMemberHttpController {
     description: 'The person must already be a member of the organization.',
   })
   @ApiResponse({ status: 201, type: WorkspaceMemberResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or the session has no active organization',
+    code: ['VALIDATION_FAILED', 'ORG_015'],
+  })
   async addMember(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

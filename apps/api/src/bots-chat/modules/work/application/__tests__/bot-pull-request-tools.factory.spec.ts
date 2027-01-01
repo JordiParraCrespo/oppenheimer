@@ -237,6 +237,26 @@ describe('BotPullRequestToolsFactory under Full access', () => {
     expect(merging.isError).toBe(true);
   });
 
+  it('holds a review to its words and its comments, submitting nothing past a limit', async () => {
+    const { call, dispatched } = setup('full');
+    const comment = (length: number) => ({ path: 'src/a.ts', line: 1, body: 'a'.repeat(length) });
+    const review = (over: number) => ({
+      ...PR,
+      verdict: 'comment',
+      body: 'a'.repeat(65_000 + over),
+      comments: [comment(65_000 + over), ...Array.from({ length: 49 + over }, () => comment(4))],
+    });
+
+    const past = await call('review_pull_request', review(1));
+    expect(past.isError).toBe(true);
+    expect(past.content).toMatch(/^Invalid input: body: .*; comments\.0\.body: .*; comments: /);
+    expect(dispatched()).toEqual([]);
+
+    const held = await call('review_pull_request', review(0));
+    expect(held.isError).toBe(false);
+    expect(dispatched()).toHaveLength(1);
+  });
+
   it('refuses a review session with no host to run on, starting nothing', async () => {
     const { call, dispatched } = setup('full', () => pull(), null);
 
