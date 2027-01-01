@@ -447,10 +447,11 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
 /**
  * ChatMessageActions — a message, and the small bar of what can be done with
  * it floating over its top right corner. In a message taller than its pane the
- * bar follows the pane's top, under the padding the pane keeps there. It shows while the pointer is on the message, while the keys
- * are on anything in it and while a menu of its own is open; on a touch
- * screen, once the message is tapped. Hidden, it takes no room and no press,
- * so what is under it stays reachable.
+ * bar follows the pane's top, under the padding the pane keeps there. It shows
+ * while the pointer is on the message, while the keys are on anything in it and
+ * while a menu of its own is open; on a touch screen, once the message is
+ * tapped. Hidden, it takes no room and no press, so what is under it stays
+ * reachable.
  */
 function ChatMessageActions({
   time,
