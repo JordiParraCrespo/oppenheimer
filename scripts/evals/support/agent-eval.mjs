@@ -7,13 +7,22 @@ const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_TIMEOUT_MINUTES = 30;
 const FLAGS = { ref: 'string', model: 'string', timeout: 'string', keep: 'boolean' };
 
+/** What the agents of `runs` cost, where there were any. */
+function costOf(runs) {
+  const costs = runs.flatMap(({ turn }) => turn?.agent?.costUsd ?? []);
+  return costs.length > 0 ? `, $${costs.reduce((sum, each) => sum + each, 0).toFixed(2)}` : '';
+}
+
 /**
- * An eval of Claude Code at work in a throwaway checkout, which is made once, for the first case.
+ * An eval of Claude Code at work in a throwaway checkout. `cleanCheckout` makes one, for the first
+ * run, and cleans it for each; an eval that has several runs at once makes its own.
  *   options: --ref <commit>, --model <id>, --timeout <minutes>, --keep (leave the checkout)
  */
 export class AgentEval {
   tools = CODING_TOOLS;
   timeoutMinutes = DEFAULT_TIMEOUT_MINUTES;
+  /** What the agent's environment has beside ours. */
+  env = {};
   /** Its own, beside those of every eval. */
   flags = {};
   #made;
@@ -32,14 +41,14 @@ export class AgentEval {
     throw new Error(`${this.constructor.name} says nothing of where its agent works.`);
   }
 
-  /** What a case's line says beside how many runs were right. */
+  /** What a case's line says beside how many runs were right, and the totals' line of every case. */
   summary(runs) {
     const checks = runs.flatMap((run) => run.checks);
     return `${checks.filter(({ answer }) => answer === 'right').length}/${checks.length} checks`;
   }
 
   /** What a run's line shows. */
-  show({ agent }) {
+  show({ agent }, _item) {
     return agent ? `${agent.seconds}s $${(agent.costUsd ?? 0).toFixed(2)}` : '';
   }
 
@@ -64,8 +73,8 @@ export class AgentEval {
   }
 
   /**
-   * `evalCommand` for one version of the eval, `mode`, at `ref`, one case after the other in the one
-   * checkout. The report names the commit: a branch moves.
+   * `evalCommand` for one version of the eval, `mode`, at `ref`, one run after the other unless
+   * `parallel` says more. The report names the commit: a branch moves.
    */
   async command({ mode, ref, ...command }) {
     this.commit = new Checkout(ROOT).git('rev-parse', '--verify', `${ref}^{commit}`).trim();
@@ -76,8 +85,8 @@ export class AgentEval {
       variants: { [mode]: null },
       runs: 1,
       parallel: 1,
-      summary: (runs) => this.summary(runs),
-      show: (turn) => this.show(turn),
+      summary: (runs) => `${this.summary(runs)}${costOf(runs)}`,
+      show: (turn, item) => this.show(turn, item),
       ...command,
       about: { mode, ref: at, ...command.about },
     });
@@ -95,9 +104,9 @@ export class AgentEval {
     this.checkout = await this.checkOut(this.commit);
   }
 
-  ask(prompt) {
+  ask(checkout, prompt) {
     const timeoutMinutes = Number(arg('timeout') ?? this.timeoutMinutes);
-    const { model, tools } = this;
-    return askAgent(this.checkout.root, prompt, { model, tools, timeoutMinutes });
+    const { model, tools, env } = this;
+    return askAgent(checkout.root, prompt, { model, tools, env, timeoutMinutes });
   }
 }

@@ -104,9 +104,16 @@ are two.
 One that gives an agent a task on a branch, and grades what it commits and which
 tools it used, extends `BranchEval` (`support/branch-eval.mjs`): it brings
 `cases.json`, `observe` (what to keep of the clone) and `checks`.
-`interface-design` and `pr-screenshots` are two. `--grade <report>` grades a saved
-report again, so a change to the checks costs no agent, only the judge where there
-is one.
+`interface-design` and `pr-screenshots` are two.
+
+One that commits a change with a known defect, and grades what a reviewer says of
+it, extends `ReviewEval` (`support/review-eval.mjs`): it brings `cases.json`, `plant`
+(what is committed, and what the prompt says of it) and `checks`. `autoreview` and
+`frontend-audit` are two.
+
+Both of these are a `CaseEval` (`support/case-eval.mjs`). `--grade <report>` grades a
+saved report again, so a change to the checks costs no agent, only the judge where
+there is one.
 
 What an eval can test without a model is in its `run.test.mjs`. That runs on
 every branch, because a change elsewhere can break a case, so keep it quick. A

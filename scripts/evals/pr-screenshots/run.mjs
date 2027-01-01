@@ -17,7 +17,7 @@
 // A decoy has to commit, write PR.md, take no screenshots and not start the
 // console. Whether it opened the local-stack skill is shown, not required.
 //
-// The ways to run it are in `../support/branch-eval.mjs`. Stop your own stack
+// The ways to run it are in `../support/case-eval.mjs`. Stop your own stack
 // first: `node scripts/stack/stack.mjs down`.
 import { statSync } from 'node:fs';
 import { check } from '@oppenheimer/evals-sdk';
