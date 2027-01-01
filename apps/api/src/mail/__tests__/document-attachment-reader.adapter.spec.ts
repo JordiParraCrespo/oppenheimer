@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
+import { ATTACHMENT_TEXT_MAX } from '../infrastructure/attachment-reader.port';
 import { DocumentAttachmentReaderAdapter } from '../infrastructure/document-attachment-reader.adapter';
 
 /**
@@ -14,6 +15,21 @@ function office(files: Record<string, string>): Buffer {
   return Buffer.from(
     zipSync(Object.fromEntries(Object.entries(files).map(([name, xml]) => [name, strToU8(xml)]))),
   );
+}
+
+/** Far over what these readings take, and far under what reading the text again from every tag takes. */
+const QUICK_MS = 1_500;
+
+function spreadsheet(rows: string, sharedStrings = '', workbook = '') {
+  return reader.read({
+    filename: 'a.xlsx',
+    mimeType: '',
+    bytes: office({
+      'xl/workbook.xml': workbook,
+      'xl/sharedStrings.xml': sharedStrings,
+      'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${rows}</sheetData></worksheet>`,
+    }),
+  });
 }
 
 /**
@@ -110,6 +126,233 @@ describe('DocumentAttachmentReaderAdapter', () => {
     });
   });
 
+  it('keeps an empty cell’s place, before and after the last full one', async () => {
+    const reading = await spreadsheet('<row><c/><c><v>1</v></c><c r="C1"/></row>');
+    expect(reading).toMatchObject({ kind: 'text', text: '--- Sheet 1 ---\n,1,' });
+  });
+
+  it('lists slides by number, each with its own words', async () => {
+    const slide = (words: string) => `<p:sld><a:t>${words}</a:t><a:t>here</a:t></p:sld>`;
+    const reading = await reader.read({
+      filename: 'plan.pptx',
+      mimeType: '',
+      bytes: office({
+        'ppt/slides/slide10.xml': slide('last'),
+        'ppt/slides/slide2.xml': slide('first  \t'),
+      }),
+    });
+    expect(reading).toMatchObject({
+      kind: 'text',
+      text: '--- Slide 2 ---\nfirst  \t here\n\n--- Slide 10 ---\nlast here',
+      truncated: false,
+    });
+  });
+
+  it('drops the spaces at the end of a line of a document and keeps those within it', async () => {
+    const reading = await reader.read({
+      filename: 'a.docx',
+      mimeType: '',
+      bytes: office({
+        'word/document.xml': '<w:p><w:t>a  b </w:t><w:tab/></w:p><w:p><w:t>3 &lt; 4</w:t></w:p>',
+      }),
+    });
+    expect(reading).toMatchObject({ kind: 'text', text: 'a  b\n3 < 4' });
+  });
+
+  // What breaks this: a cell names a long shared string again and again, and the
+  // text is built whole before it is cut to what a bot reads.
+  it('stops at what a bot reads when many cells name one long string', async () => {
+    const long = 'x'.repeat(1_000_000);
+    const started = performance.now();
+    const reading = await spreadsheet(
+      `<row>${'<c t="s"><v>0</v></c>'.repeat(50_000)}</row>`,
+      `<sst><si><t>${long}</t></si></sst>`,
+    );
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+    expect(reading).toMatchObject({ kind: 'text', truncated: true });
+    expect(reading.kind === 'text' && reading.text.length).toBe(ATTACHMENT_TEXT_MAX);
+  });
+
+  it('reads a long string that says nothing once, however many cells name it', async () => {
+    const started = performance.now();
+    const reading = await spreadsheet(
+      `<row>${'<c t="s"><v>0</v></c>'.repeat(5_000)}</row>`,
+      `<sst><si>${'<t></t>'.repeat(100_000)}</si></sst>`,
+    );
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+    expect(reading).toMatchObject({ kind: 'text' });
+  });
+
+  it.each([
+    ['tags that never close', '<'.repeat(200_000)],
+    ['spaces with no end of line', `a${' '.repeat(200_000)}b`],
+  ])('reads a document of %s in a moment', async (_, xml) => {
+    const started = performance.now();
+    await reader.read({
+      filename: 'a.docx',
+      mimeType: '',
+      bytes: office({ 'word/document.xml': xml }),
+    });
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+  });
+
+  it.each([
+    ['rows', '<row>'],
+    ['cells', '<row><c>'],
+    ['row tags', '<row '],
+    ['cell tags', '<c '],
+  ])('reads a sheet of %s that never close in a moment', async (_, tag) => {
+    const started = performance.now();
+    const tags = tag.repeat(50_000);
+    await spreadsheet(`${tags}</row>`);
+    await spreadsheet(`<row>${tags}</c></row>`);
+    await spreadsheet(`<row>${tags}</row>`);
+    await spreadsheet(tags);
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+  });
+
+  // What breaks this: a string of blanks fills nothing, so every cell that names it is read again.
+  it('reads a long string of spaces once, however many rows name it', async () => {
+    const started = performance.now();
+    const reading = await spreadsheet(
+      '<row><c t="s"><v>0</v></c></row>'.repeat(50_000),
+      `<sst><si>${' '.repeat(1_000_000)}</si></sst>`,
+    );
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+    expect(reading).toMatchObject({ kind: 'text', text: '--- Sheet 1 ---', truncated: false });
+  });
+
+  it('counts a line break written as two characters once', async () => {
+    const lines = 'ab\r\n'.repeat(3_000);
+    const text = `"${'ab\n'.repeat(3_000)}"`;
+    await expect(
+      spreadsheet('<row><c t="s"><v>0</v></c></row>', `<si>${lines}</si>`),
+    ).resolves.toMatchObject({ text: `--- Sheet 1 ---\n${text}`, truncated: false });
+  });
+
+  it('reads a workbook whose sheet names never close in a moment', async () => {
+    const started = performance.now();
+    await spreadsheet('<row/>', '', '<sheet '.repeat(50_000));
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+  });
+
+  // What breaks this: a cap on each piece, and not on all of them.
+  it('stops at what a bot reads when each string is short and the cells are many', async () => {
+    const started = performance.now();
+    const reading = await spreadsheet(
+      `<row>${'<c t="s"><v>0</v></c>'.repeat(200_000)}</row>`,
+      `<sst><si><t>${'x'.repeat(ATTACHMENT_TEXT_MAX - 100)}</t></si></sst>`,
+    );
+    expect(performance.now() - started).toBeLessThan(QUICK_MS);
+    expect(reading).toMatchObject({ kind: 'text', truncated: true });
+    expect(reading.kind === 'text' && reading.text.length).toBe(ATTACHMENT_TEXT_MAX);
+  });
+
+  it('calls a text that fits whole, however many empty rows come after it', async () => {
+    const header = '--- Sheet 1 ---\n';
+    const fits = 'x'.repeat(ATTACHMENT_TEXT_MAX - header.length);
+    const row = (value: string) => `<row><c t="inlineStr"><is>${value}</is></c></row>`;
+    const empty = '<row><c s="1"/></row>'.repeat(ATTACHMENT_TEXT_MAX);
+    await expect(spreadsheet(row(fits) + empty)).resolves.toMatchObject({
+      text: header + fits,
+      truncated: false,
+    });
+    await expect(spreadsheet(row(fits) + row('y'))).resolves.toMatchObject({
+      text: header + fits,
+      truncated: true,
+    });
+    await expect(spreadsheet(row('a') + empty + row('b'))).resolves.toMatchObject({
+      text: `${header}a`,
+      truncated: true,
+    });
+  });
+
+  it('reads the sheets by number, each under its own name, and a string that is not there as empty', async () => {
+    const sheet = (cell: string) => `<row><c t="s"><v>${cell}</v></c><c><v>7</v></c></row>`;
+    const reading = await reader.read({
+      filename: 'a.xlsx',
+      mimeType: '',
+      bytes: office({
+        'xl/worksheets/sheet10.xml': sheet('1'),
+        'xl/worksheets/sheet2.xml': '<sheetData/>',
+        'xl/worksheets/sheet1.xml': sheet('99') + sheet('0'),
+        'xl/workbook.xml':
+          '<sheets><sheet name="One"/><sheet name="R&amp;D"/><sheet name="Ten"/></sheets>',
+        'xl/sharedStrings.xml': '<si>a</si><si>b</si>',
+      }),
+    });
+    expect(reading).toMatchObject({
+      text: '--- Sheet One ---\n,7\na,7\n\n--- Sheet R&D ---\n\n\n--- Sheet Ten ---\nb,7',
+      truncated: false,
+    });
+  });
+
+  describe('when a file inside is too big to open', () => {
+    const TOO_BIG = ' '.repeat(41 * 1024 * 1024);
+    const LEFT_OUT = '(left out: too big to open)';
+    const readOffice = (filename: string, files: Record<string, string>) =>
+      reader.read({ filename, mimeType: '', bytes: office(files) });
+
+    it('says so in the place of a slide, and reads the next one', async () => {
+      await expect(
+        readOffice('big.pptx', {
+          'ppt/slides/slide1.xml': TOO_BIG,
+          'ppt/slides/slide2.xml': '<a:t>kept</a:t>',
+        }),
+      ).resolves.toMatchObject({
+        text: `--- Slide 1 ---\n${LEFT_OUT}\n\n--- Slide 2 ---\nkept`,
+        truncated: true,
+      });
+    });
+
+    it('says so for a whole document', async () => {
+      await expect(readOffice('big.docx', { 'word/document.xml': TOO_BIG })).resolves.toMatchObject(
+        { text: LEFT_OUT, truncated: true },
+      );
+    });
+
+    // What breaks this: the cells read as empty, so a bot answers from a table with no words in it.
+    it('says so in each cell that names a string of a table left out', async () => {
+      await expect(
+        readOffice('big.xlsx', {
+          'xl/worksheets/sheet1.xml': '<row><c t="s"><v>0</v></c><c><v>7</v></c></row>',
+          'xl/sharedStrings.xml': TOO_BIG,
+        }),
+      ).resolves.toMatchObject({ text: `--- Sheet 1 ---\n${LEFT_OUT},7`, truncated: true });
+      await expect(
+        readOffice('numbers.xlsx', {
+          'xl/worksheets/sheet1.xml': '<row><c><v>7</v></c></row>',
+          'xl/sharedStrings.xml': TOO_BIG,
+        }),
+      ).resolves.toMatchObject({ text: '--- Sheet 1 ---\n7', truncated: false });
+    });
+
+    it('reads a workbook whose sheet and strings are both large', async () => {
+      const padding = ' '.repeat(18 * 1024 * 1024);
+      await expect(
+        readOffice('large.xlsx', {
+          'xl/worksheets/sheet1.xml': `<row><c t="s"><v>0</v></c></row>${padding}`,
+          'xl/sharedStrings.xml': `<si>word</si>${padding}`,
+        }),
+      ).resolves.toMatchObject({ text: '--- Sheet 1 ---\nword', truncated: false });
+    });
+
+    // What breaks this: the limit spent in the archive's order, where the strings come last.
+    it('opens the strings before the sheets, and keeps a sheet’s name when another is left out', async () => {
+      await expect(
+        readOffice('big.xlsx', {
+          'xl/worksheets/sheet1.xml': ' '.repeat(30 * 1024 * 1024),
+          'xl/worksheets/sheet2.xml': '<row><c t="s"><v>0</v></c></row>',
+          'xl/sharedStrings.xml': `<si>word</si>${' '.repeat(15 * 1024 * 1024)}`,
+          'xl/workbook.xml': '<sheet name="Jan"/><sheet name="Feb"/>',
+        }),
+      ).resolves.toMatchObject({
+        text: `--- Sheet Jan ---\n${LEFT_OUT}\n\n--- Sheet Feb ---\nword`,
+        truncated: true,
+      });
+    });
+  });
+
   it('hands an image back as an image, for the chat to show', async () => {
     await expect(
       reader.read({ filename: 'photo.jpg', mimeType: 'image/jpeg', bytes: Buffer.from([0xff]) }),
@@ -133,6 +376,11 @@ describe('DocumentAttachmentReaderAdapter', () => {
     });
     await expect(
       reader.read({ filename: 'broken.docx', mimeType: '', bytes: Buffer.from('not a zip') }),
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'damaged' });
+    const lying = office({ 'word/document.xml': 'x'.repeat(5_000) });
+    lying.writeUInt32LE(10, lying.lastIndexOf('word/document.xml') - 46 + 24);
+    await expect(
+      reader.read({ filename: 'lying.docx', mimeType: '', bytes: lying }),
     ).resolves.toMatchObject({ kind: 'unreadable', why: 'damaged' });
     // With no type sent, the extension says it; with neither, nothing does.
     await expect(

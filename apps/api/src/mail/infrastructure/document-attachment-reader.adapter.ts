@@ -1,18 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
-import { BOT_IMAGE_MIME_TYPES } from '@oppenheimer/shared';
-import { strFromU8, unzipSync } from 'fflate';
+import {
+  BOT_IMAGE_MIME_TYPES,
+  firstBetween,
+  replaceThrough,
+  textsBetween,
+  throughLast,
+} from '@oppenheimer/shared';
 import {
   ATTACHMENT_TEXT_MAX,
   type AttachmentReaderPort,
   type AttachmentReading,
 } from './attachment-reader.port';
 import { htmlToText } from './gmail-message.util';
+import { OfficeArchive } from './office-archive.util';
 
-/** The most one file inside an Office document may unpack to: a zip bomb stops here. */
-const ZIP_ENTRY_MAX_BYTES = 20 * 1024 * 1024;
 /** The most pages of a PDF read for text. */
 const PDF_PAGES_MAX = 50;
+
+/** The most the files read inside an Office document may unpack to, together: a zip bomb stops here. */
+const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
+
+/** What stands where a file inside an Office document was too big to open, for the bot to read. */
+const LEFT_OUT = '(left out: too big to open)';
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -47,8 +57,8 @@ interface Unpdf {
 
 /**
  * Attachments as text, with no network and no process: `unpdf` (pdf.js) for
- * PDFs, `fflate` to open Word, Excel and PowerPoint files and read their XML,
- * and the bytes themselves for text. A file the bot cannot read says why.
+ * PDFs, Node's zlib to open Word, Excel and PowerPoint files and read their
+ * XML, and the bytes themselves for text. A file the bot cannot read says why.
  */
 @Injectable()
 export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
@@ -65,10 +75,15 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
       if (mimeType === 'application/pdf' || extension === 'pdf') {
         return await this.pdf(file.bytes);
       }
-      if (extension === 'docx') return fitted('Word document', docxText(file.bytes));
+      if (extension === 'docx')
+        return read('Word document', docxText(new OfficeArchive(file.bytes, UNPACKED_MAX_BYTES)));
       if (extension === 'xlsx')
-        return fitted('spreadsheet, as CSV per sheet', xlsxText(file.bytes));
-      if (extension === 'pptx') return fitted('slides', pptxText(file.bytes));
+        return read(
+          'spreadsheet, as CSV per sheet',
+          xlsxText(new OfficeArchive(file.bytes, UNPACKED_MAX_BYTES)),
+        );
+      if (extension === 'pptx')
+        return read('slides', pptxText(new OfficeArchive(file.bytes, UNPACKED_MAX_BYTES)));
       if (mimeType === 'text/html' || extension === 'html' || extension === 'htm') {
         return fitted('HTML, as text', htmlToText(file.bytes.toString('utf8')));
       }
@@ -118,7 +133,7 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
  * result is stored with the bot's turn.
  */
 function fitted(format: string, text: string): AttachmentReading {
-  const clean = text.replace(/\r\n/g, '\n').trim();
+  const clean = unixBreaks(text).trim();
   return {
     kind: 'text',
     format,
@@ -127,87 +142,195 @@ function fitted(format: string, text: string): AttachmentReading {
   };
 }
 
-/** The named entries of an Office file, each unpacked only if it is small enough to be honest. */
-function unzipped(bytes: Buffer, wanted: (name: string) => boolean): Record<string, string> {
-  const files = unzipSync(new Uint8Array(bytes), {
-    filter: (entry) => wanted(entry.name) && entry.originalSize <= ZIP_ENTRY_MAX_BYTES,
-  });
-  return Object.fromEntries(Object.entries(files).map(([name, data]) => [name, strFromU8(data)]));
+function unixBreaks(text: string): string {
+  return text.replace(/\r\n/g, '\n');
 }
 
-function docxText(bytes: Buffer): string {
-  const xml = unzipped(bytes, (name) => name === 'word/document.xml')['word/document.xml'] ?? '';
-  return xmlText(
+/** What came out of an Office file, and whether something in it was left out. */
+interface OfficeText {
+  text: string;
+  partial: boolean;
+}
+
+/** An Office file's text as a reading, which says so when a part was left out. */
+function read(format: string, { text, partial }: OfficeText): AttachmentReading {
+  const reading = fitted(format, text);
+  return partial && reading.kind === 'text' ? { ...reading, truncated: true } : reading;
+}
+
+/**
+ * Pieces put together up to what a bot reads of an attachment. A cell can name
+ * the same long text a hundred thousand times, so what is past that is not
+ * built. Blank pieces wait for words after them: a sheet can end in thousands
+ * of empty rows, and those are not more to read.
+ */
+class CappedText {
+  private text = '';
+  private blanks = '';
+  private left = ATTACHMENT_TEXT_MAX;
+  isPartial = false;
+
+  /** `isBlank` is given for a piece that comes again and again, so that it is read once. */
+  add(piece: string, isBlank = !piece.trim()): void {
+    if (isBlank) {
+      if (this.blanks.length <= this.left) this.blanks += piece;
+      return;
+    }
+    const added = this.blanks + piece;
+    this.blanks = '';
+    if (added.trimEnd().length > this.left) this.isPartial = true;
+    this.text += added.slice(0, this.left);
+    this.left = Math.max(0, this.left - added.length);
+  }
+
+  /** A part of the document that could not be opened, said in its place. */
+  addLeftOut(): void {
+    this.add(LEFT_OUT);
+    this.isPartial = true;
+  }
+
+  get isFull(): boolean {
+    return this.isPartial && this.left === 0;
+  }
+
+  read(): OfficeText {
+    return { text: this.text, partial: this.isPartial };
+  }
+}
+
+function docxText(archive: OfficeArchive): OfficeText {
+  const xml = archive.textOf('word/document.xml');
+  if (xml === null) return { text: LEFT_OUT, partial: true };
+  const text = xmlText(
     xml
       .replace(/<w:tab\/>/g, '\t')
       .replace(/<w:br\/>/g, '\n')
       .replace(/<\/w:p>/g, '\n'),
   );
+  return { text, partial: false };
 }
 
-function pptxText(bytes: Buffer): string {
-  const files = unzipped(bytes, (name) => /^ppt\/slides\/slide\d+\.xml$/.test(name));
-  return Object.keys(files)
-    .sort((a, b) => slideNumber(a) - slideNumber(b))
-    .map((name) => {
-      const runs = [...files[name].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((m) => m[1]);
-      return `--- Slide ${slideNumber(name)} ---\n${xmlText(runs.join(' '))}`;
+function pptxText(archive: OfficeArchive): OfficeText {
+  const slides = new CappedText();
+  for (const [index, { name, number }] of numbered(archive, SLIDE_FILE).entries()) {
+    if (slides.isFull) break;
+    slides.add(`${index > 0 ? '\n\n' : ''}--- Slide ${number} ---\n`);
+    const xml = archive.textOf(name);
+    if (xml === null) slides.addLeftOut();
+    else slides.add(unixBreaks(xmlText([...textsBetween(xml, '<a:t>', '</a:t>')].join(' '))));
+  }
+  return slides.read();
+}
+
+/** The files of a document's slides and sheets, each with its number. */
+const SLIDE_FILE = /^ppt\/slides\/slide(\d+)\.xml$/;
+const SHEET_FILE = /^xl\/worksheets\/sheet(\d+)\.xml$/;
+
+/** The document's files that `pattern` names, by the number it reads in the name. */
+function numbered(archive: OfficeArchive, pattern: RegExp): { name: string; number: number }[] {
+  return archive.names
+    .flatMap((name) => {
+      const match = pattern.exec(name);
+      return match ? [{ name, number: Number(match[1]) }] : [];
     })
-    .join('\n\n');
+    .sort((a, b) => a.number - b.number);
 }
 
-function slideNumber(name: string): number {
-  return Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+/** What a cell adds to its row. */
+interface CsvCell {
+  text: string;
+  isBlank: boolean;
+}
+
+/** The strings a workbook's cells name by number, each read once, when a cell first names it. */
+class SharedStrings {
+  private readonly raw: string[] | null;
+  private readonly known = new Map<number, CsvCell>();
+  /** A cell named a string of a table that was too big to open. */
+  isMissed = false;
+
+  /** `xml` is `null` when the strings were too big to open. */
+  constructor(xml: string | null) {
+    this.raw = xml === null ? null : [...textsBetween(xml, '<si>', '</si>')];
+  }
+
+  at(index: number): CsvCell {
+    if (!this.raw) {
+      this.isMissed = true;
+      return csvCell(LEFT_OUT);
+    }
+    const known = this.known.get(index);
+    if (known) return known;
+    const cell = csvCell(xmlText(this.raw[index] ?? ''));
+    this.known.set(index, cell);
+    return cell;
+  }
 }
 
 /** Each sheet as CSV, in workbook order: shared strings resolved, inline strings and numbers as written. */
-function xlsxText(bytes: Buffer): string {
-  const files = unzipped(
-    bytes,
-    (name) =>
-      name === 'xl/sharedStrings.xml' ||
-      name === 'xl/workbook.xml' ||
-      /^xl\/worksheets\/sheet\d+\.xml$/.test(name),
+function xlsxText(archive: OfficeArchive): OfficeText {
+  // What the cells point at is opened before the sheets, which have what is left.
+  const workbook = archive.textOf('xl/workbook.xml') ?? '';
+  const names = [...workbook.matchAll(/<sheet\b[^<>]*\bname="([^"]*)"/g)].map((m) =>
+    decodeXml(m[1]),
   );
-  const shared = [...(files['xl/sharedStrings.xml'] ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(
-    (m) => xmlText(m[1]),
-  );
-  const names = [
-    ...(files['xl/workbook.xml'] ?? '').matchAll(/<sheet\b[^>]*\bname="([^"]*)"/g),
-  ].map((m) => decodeXml(m[1]));
-  return Object.keys(files)
-    .filter((name) => name.startsWith('xl/worksheets/'))
-    .sort((a, b) => sheetNumber(a) - sheetNumber(b))
-    .map((name, index) => {
-      const rows = [...files[name].matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].map((row) =>
-        [...row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)]
-          .map((cell) => csvCell(cellValue(cell[1], cell[2] ?? '', shared)))
-          .join(','),
-      );
-      return `--- Sheet ${names[index] ?? index + 1} ---\n${rows.join('\n')}`;
-    })
-    .join('\n\n');
+  const shared = new SharedStrings(archive.textOf('xl/sharedStrings.xml'));
+  const csv = new CappedText();
+  for (const [index, { name }] of numbered(archive, SHEET_FILE).entries()) {
+    if (csv.isFull) break;
+    csv.add(`${index > 0 ? '\n\n' : ''}--- Sheet ${names[index] ?? index + 1} ---\n`);
+    const xml = archive.textOf(name);
+    if (xml === null) csv.addLeftOut();
+    else addRows(csv, xml, shared);
+  }
+  const { text, partial } = csv.read();
+  return { text, partial: partial || shared.isMissed };
 }
 
-function sheetNumber(name: string): number {
-  return Number(/sheet(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+function addRows(csv: CappedText, sheet: string, shared: SharedStrings): void {
+  let rowBreak = '';
+  for (const row of throughLast(sheet, '</row>').matchAll(/<row\b[^<>]*>([\s\S]*?)<\/row>/g)) {
+    csv.add(rowBreak);
+    rowBreak = '\n';
+    let isFirst = true;
+    for (const { attributes, inner } of cellsOf(row[1])) {
+      if (csv.isFull) return;
+      if (!isFirst) csv.add(',');
+      isFirst = false;
+      const { text, isBlank } = cellOf(attributes, inner, shared);
+      csv.add(text, isBlank);
+    }
+  }
 }
 
-function cellValue(attributes: string, inner: string, shared: readonly string[]): string {
+/** A row's cells in order: all of them through the last `</c>`, then the self-closed ones after it. */
+function* cellsOf(row: string): Generator<{ attributes: string; inner: string }> {
+  const closed = throughLast(row, '</c>');
+  for (const cell of closed.matchAll(/<c\b([^<>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    yield { attributes: cell[1], inner: cell[2] ?? '' };
+  }
+  for (const cell of row.slice(closed.length).matchAll(/<c\b([^<>]*)\/>/g)) {
+    yield { attributes: cell[1], inner: '' };
+  }
+}
+
+function cellOf(attributes: string, inner: string, shared: SharedStrings): CsvCell {
   const type = /\bt="([^"]*)"/.exec(attributes)?.[1];
-  if (type === 'inlineStr') return xmlText(/<is>([\s\S]*?)<\/is>/.exec(inner)?.[1] ?? '');
-  const value = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1] ?? '';
-  if (type === 's') return shared[Number(value)] ?? '';
-  return decodeXml(value);
+  if (type === 'inlineStr') return csvCell(xmlText(firstBetween(inner, '<is>', '</is>')));
+  const value = firstBetween(inner, '<v>', '</v>');
+  return type === 's' ? shared.at(Number(value)) : csvCell(decodeXml(value));
 }
 
-function csvCell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+function csvCell(value: string): CsvCell {
+  const text = unixBreaks(/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  return { text, isBlank: !text.trim() };
 }
 
 function xmlText(xml: string): string {
-  return decodeXml(xml.replace(/<[^>]+>/g, ''))
-    .replace(/[ \t]+\n/g, '\n')
+  return decodeXml(replaceThrough(xml, '>', /<[^>]+>/g, ''))
+    .replace(/[ \t]+/g, (run, at: number, all: string) =>
+      all[at + run.length] === '\n' ? '' : run,
+    )
     .replace(/\n{3,}/g, '\n\n');
 }
 
