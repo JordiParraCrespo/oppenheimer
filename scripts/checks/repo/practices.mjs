@@ -41,7 +41,7 @@
  * `--help` lists the commands.
  */
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { readCommandLine } from '../../../.agents/hooks/command-line.mjs';
@@ -208,7 +208,13 @@ const ledgerPath = ({ id, area }) => `${FOLDER}/${area}/${id}.ledger.json`;
 
 /** The ledger in `tree`, in whatever area the practice was there. */
 export function ledgerIn(tree, id) {
-  const path = tree.list(`${FOLDER}/`).find((file) => basename(file) === `${id}.ledger.json`);
+  const [path, another] = tree
+    .list(`${FOLDER}/`)
+    .filter((file) => basename(file) === `${id}.ledger.json`);
+  if (another)
+    throw new Error(
+      `${id} has two ledgers, ${path} and ${another}. Keep the one beside the practice`,
+    );
   try {
     return JSON.parse((path && tree.read(path)) ?? '{}');
   } catch (error) {
@@ -225,27 +231,25 @@ function writeLedger(practice, counts) {
   else writeFileSync(path, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** The folders beside the areas: what the practices share, and the questions. */
+/** The folders beside the areas: the questions, and what the practices and the questions share. */
 const NO_AREAS = new Set(['support', 'questions', 'jobs']);
-/** The one script in no area: it tries all the practices on a breach. */
+/** The one script beside the folders that is no practice: it tries them all on a breach. */
 const TRIAL = 'try.mjs';
 /** What no practice goes without: why it stops somebody, what to write instead, and where it looks. */
 const EACH_HAS = ['rule', 'fix', 'reads'];
 
-const scriptsIn = (folder) =>
-  readdirSync(folder).filter((file) => file.endsWith('.mjs') && !file.includes('.test.'));
-
-/** Where each practice is, as `{ id, area }`. One that is in no area would be read by nobody. */
+/** Where each practice is, as `{ id, area }`. One that is not right in an area would be read by nobody. */
 function findPractices() {
-  const astray = scriptsIn(PRACTICES).find((file) => file !== TRIAL);
-  const areas = readdirSync(PRACTICES, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !NO_AREAS.has(entry.name))
-    .map(({ name }) => name);
+  const scripts = readdirSync(PRACTICES, { recursive: true })
+    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.') && file !== TRIAL)
+    .map((file) => file.split(sep))
+    .filter(([folder]) => !NO_AREAS.has(folder));
+  const astray = scripts.find((names) => names.length !== 2);
   if (astray)
-    throw new Error(`${FOLDER}/${astray} is in no area. Move it into one: ${areas.join(', ')}`);
-  const found = areas.flatMap((area) =>
-    scriptsIn(join(PRACTICES, area)).map((file) => ({ id: basename(file, '.mjs'), area })),
-  );
+    throw new Error(
+      `${FOLDER}/${astray.join('/')} is not in an area: a practice is ${FOLDER}/<area>/<id>.mjs`,
+    );
+  const found = scripts.map(([area, file]) => ({ id: basename(file, '.mjs'), area }));
   const twice = found.find(({ id }, at) => found.findIndex((other) => other.id === id) < at);
   if (twice) throw new Error(`two practices are called ${twice.id}. A practice goes by its name`);
   return found.sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -296,9 +300,15 @@ const codeOf = ({ id, area }) => [
   '.agents/hooks/file-kinds.mjs',
 ];
 
-/** Whether the branch adds the practice, or changes it: it counts the old files otherwise than main did. */
+/**
+ * Whether the branch adds the practice, or changes it: it counts the old files otherwise than main
+ * did. One that only moved to another area says what it said.
+ */
 const countsAnew = (practice, tree) =>
-  tree.changed().some((path) => codeOf(practice).some((code) => path.startsWith(code)));
+  tree
+    .changed()
+    .filter((path) => codeOf(practice).some((code) => path.startsWith(code)))
+    .some((path) => tree.read(path) !== tree.before(path));
 
 /** A ledger with no number above the one that it had. */
 function withoutRaises(ledger, ledgerThen) {

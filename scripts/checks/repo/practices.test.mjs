@@ -676,7 +676,7 @@ test('a number that is raised by hand does not count, but on a branch that chang
   assert.equal(run([]).status, 0);
 });
 
-test('a practice may move to another area: its ledger is still the one main has', () => {
+test('a practice may move to another area: its numbers are still held to those of main', () => {
   const MOVED = 'scripts/practices/tests/no-debugger';
   const { move, write, run, ledger } = withCommand({
     'src/a.mjs': 'debugger;\ndebugger;\n',
@@ -686,38 +686,55 @@ test('a practice may move to another area: its ledger is still the one main has'
   move(LEDGER, `${MOVED}.ledger.json`);
   assert.equal(run([]).status, 0);
 
+  write('src/a.mjs', 'debugger;\ndebugger;\ndebugger;\n');
+  write(`${MOVED}.ledger.json`, '{ "src/a.mjs": 3 }');
+  const raised = run([]);
+  assert.equal(raised.status, 1);
+  assert.match(raised.said, /this branch raised its number from 2 to 3/);
+
   write('src/a.mjs', 'debugger;\n');
   assert.equal(run(['--shrink']).status, 0);
   assert.deepEqual(ledger(`${MOVED}.ledger.json`), { 'src/a.mjs': 1 });
 });
 
+test('a ledger that stayed behind when its practice moved is not read beside the new one', () => {
+  const { move, write, run } = withCommand({
+    'src/a.mjs': 'debugger;\n',
+    [LEDGER]: '{ "src/a.mjs": 2 }',
+  });
+  move('scripts/practices/code/no-debugger.mjs', 'scripts/practices/tests/no-debugger.mjs');
+  write('scripts/practices/tests/no-debugger.ledger.json', '{ "src/a.mjs": 1 }');
+  const { status, said } = run([]);
+  assert.equal(status, 2);
+  assert.match(said, /no-debugger has two ledgers/);
+  for (const area of ['code', 'tests'])
+    assert.ok(said.includes(`scripts/practices/${area}/no-debugger.ledger.json`), area);
+});
+
 test('what main counts is read where the practice was there', () => {
   const counts = { 'src/a.ts': 2 };
-  const tree = (path) => ({
-    list: () => [path],
-    read: (asked) => (asked === path ? JSON.stringify(counts) : null),
-  });
-  for (const path of [
-    'scripts/practices/cast.ledger.json',
-    'scripts/practices/api/cast.ledger.json',
-  ])
-    assert.deepEqual(ledgerIn(tree(path), 'cast'), counts);
-  assert.deepEqual(ledgerIn(tree('scripts/practices/code/forecast.ledger.json'), 'cast'), {});
+  const ledgerAt = (path) => ledgerIn(memoryTree({ [path]: JSON.stringify(counts) }), 'cast');
+  assert.deepEqual(ledgerAt('scripts/practices/cast.ledger.json'), counts, 'from before the areas');
+  assert.deepEqual(ledgerAt('scripts/practices/api/cast.ledger.json'), counts);
+  assert.deepEqual(ledgerAt('scripts/practices/code/forecast.ledger.json'), {});
+  assert.deepEqual(ledgerAt('scripts/evals/one/cast.ledger.json'), {});
 });
 
 // A branch from before the areas adds its practice at the root, where nothing would read it.
-test('a practice in no area, or in two, is refused by name', () => {
-  const { move, write, run } = withCommand({});
-  const practice = 'scripts/practices/code/no-debugger.mjs';
+test('a practice that is not right in an area, or is in two, is refused by name', () => {
+  const { root, write, run } = withCommand({});
+  const refusal = () => {
+    const { status, said } = run([]);
+    assert.equal(status, 2);
+    return said;
+  };
   write('scripts/practices/api/no-debugger.mjs', 'export default {};');
-  const twice = run([]);
-  assert.equal(twice.status, 2);
-  assert.match(twice.said, /two practices are called no-debugger/);
-
-  move(practice, 'scripts/practices/no-debugger.mjs');
-  const astray = run([]);
-  assert.equal(astray.status, 2);
-  assert.match(astray.said, /practices\/no-debugger\.mjs is in no area\. Move it into one: api/);
+  assert.match(refusal(), /two practices are called no-debugger/);
+  write('scripts/practices/one.mjs', 'export default {};');
+  assert.match(refusal(), /practices\/one\.mjs is not in an area: .*<area>\/<id>\.mjs/);
+  rmSync(join(root, 'scripts/practices/one.mjs'));
+  write('scripts/practices/code/deep/one.mjs', 'export default {};');
+  assert.match(refusal(), /practices\/code\/deep\/one\.mjs is not in an area/);
 });
 
 test('a line that moved into another file is new there, and is told where it came from', () => {
@@ -764,6 +781,13 @@ test('--shrink only ever lowers a number, and --freeze writes the first ledger o
   assert.equal(frozen.status, 0);
   assert.match(frozen.said, /; 1 known hits are left/);
   assert.deepEqual(ledger(), { 'src/a.mjs': 1 });
+
+  write('src/a.mjs', '');
+  assert.equal(run(['--shrink']).status, 0);
+  assert.ok(
+    !existsSync(join(root, LEDGER)),
+    'the last breach is mended, and nothing may come back',
+  );
 });
 
 test('--changed reads the files of the branch, and says and lowers nothing of the others', () => {

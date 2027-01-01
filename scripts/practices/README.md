@@ -21,14 +21,14 @@ One file, `<area>/<id>.mjs`, with its test and its ledger beside it:
 
 | Area | What its practices are about |
 | --- | --- |
-| `api/` | the API's layers, events, jobs, settings and time |
+| `api/` | the API's layers, ports, events, jobs, settings, time, ids, logs and calls to vendors |
 | `http/` | what the API takes and answers: controllers, DTOs, contracts, errors |
-| `database/` | repositories, statements, tables and migrations |
+| `database/` | what a repository runs: statements, tables and migrations |
 | `console/` | what people see: screens, controls, state, forms and copy |
 | `tests/` | specs and fakes |
 | `code/` | any code: types, names, numbers, comments, copies, and what is listed of it |
 
-A practice that fits two goes where its rule is written for. Its name is its own in all of them, and it may move: a ledger is found by that name.
+A practice that fits two goes beside the one most like it. No two have one name, whatever their areas. One may move with its test and its ledger: what main counted is found by the name.
 
 The comment at the top of `scripts/checks/repo/practices.mjs` lists its fields; `code/nested-ternary.mjs` is a short one to copy.
 

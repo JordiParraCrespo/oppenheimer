@@ -92,3 +92,14 @@ test('the evals are hidden in a commit from before the practices too', () => {
   hideEvals(root);
   assert.equal(existsSync(join(root, ANSWERS)), false);
 });
+
+// An eval's `--ref` may name a commit from before the practices were in areas.
+test('the counts of the evals go from a ledger at the root of the practices too', () => {
+  const LEDGER = 'scripts/practices/everywhere.ledger.json';
+  const { root } = checkout({
+    [ANSWERS]: '',
+    [LEDGER]: JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
+  });
+  hideEvals(root);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, LEDGER), 'utf8')), { 'src/a.mjs': 1 });
+});
