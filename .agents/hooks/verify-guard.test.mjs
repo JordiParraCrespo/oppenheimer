@@ -140,7 +140,7 @@ describe('the questions a change raises', () => {
 
   // Regression: a count raised from 1 to 99 raised nothing, because no `adds` matches a number.
   it('are those about a ledger or a budget that lets more through, and not one that lets less', () => {
-    const LEDGER = 'scripts/practices/cast.ledger.json';
+    const LEDGER = 'scripts/practices/code/cast.ledger.json';
     const excuse = { id: 'excuse-is-true', paths: ['scripts/**/*.json'], adds: 'allow\\(' };
     const about = (isLoosened) =>
       raisedBy({ paths: [LEDGER], added: () => ['"a.ts": 1'], isLoosened: () => isLoosened }, [
@@ -177,7 +177,7 @@ describe('what has to be read, asked about or not', () => {
     'pnpm-lock.yaml',
     'product/brief.html',
     'scripts/evals/query-keys/cases/one/a.ts',
-    'scripts/practices/cast.ledger.json',
+    'scripts/practices/code/cast.ledger.json',
   ])
     it(`is not ${path}`, () => assert.equal(left(path), false));
 
@@ -404,7 +404,7 @@ describe('what the hook says', () => {
 
 describe('the hook and the reviewers’ questions', () => {
   const REVIEW = 'scripts/review/practice-review.mjs';
-  const LEDGER = 'scripts/practices/faked-by-cast.ledger.json';
+  const LEDGER = 'scripts/practices/tests/faked-by-cast.ledger.json';
   const { root, git, write, commit, push } = checkout({
     'scripts/practices/questions/console.json': JSON.stringify([
       { id: 'one-home', rule: 'a.md#A', paths: ['apps/web/src/**/!(*.spec).ts'], ask: '?' },
@@ -418,7 +418,7 @@ describe('the hook and the reviewers’ questions', () => {
         ask: '?',
       },
     ]),
-    'scripts/practices/faked-by-cast.mjs': '',
+    'scripts/practices/tests/faked-by-cast.mjs': '',
     [LEDGER]: '{ "src/a.spec.ts": 2, "src/b.spec.ts": 1 }',
     'src/a.spec.ts': 'export const a = {} as Port;\n',
     [REVIEW]: '',

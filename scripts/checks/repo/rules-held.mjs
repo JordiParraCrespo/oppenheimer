@@ -3,7 +3,7 @@
  * What holds each rule that is written down: a check that fails, a question a
  * fresh reviewer answers about the change, or nothing better than its text.
  *
- * A practice (`practices/<id>.mjs`) and a question (`practices/questions/*.json`)
+ * A practice (`practices/<area>/<id>.mjs`) and a question (`practices/questions/*.json`)
  * name one heading in `rule`, and are found there by reading them. The rest is in
  * `practices/held.json`, a line for a heading:
  *
@@ -204,7 +204,9 @@ function problemsOfLine(rule, { check = [], review = [] }, world) {
     ];
   }
   const namingIt = [
-    ...practices.filter((one) => one.rule === rule).map(({ id }) => `scripts/practices/${id}.mjs`),
+    ...practices
+      .filter((one) => one.rule === rule)
+      .map(({ id, area }) => `scripts/practices/${area}/${id}.mjs`),
     ...questions.filter((one) => one.rule === rule).map(({ id }) => id),
   ];
   const unheld = check

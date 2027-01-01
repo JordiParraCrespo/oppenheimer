@@ -264,7 +264,7 @@ format by hand and rely on the typecheck.
 - `require-static-classes` is off: shared class constants are the convention.
 
 What the two rules refuse by name fails `pnpm check:practices`
-(`scripts/practices/forbidden-class.mjs`): a weight above `font-semibold`, a
+(`scripts/practices/console/forbidden-class.mjs`): a weight above `font-semibold`, a
 colour of Tailwind's own, gradient text, `transition-all`, and an animation or a
 duration that reduced motion does not stop. In the console it also refuses `dark:`,
 a colour by its number, and shadcn's `text-foreground`, `text-muted-foreground`

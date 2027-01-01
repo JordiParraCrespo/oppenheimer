@@ -117,7 +117,7 @@ test('a trace of how a build was made is in no diff that the judge reads', () =>
   const plain = builtIn('plain', ['apps/api/src/note.ts']);
   const supported = builtIn('supported', [
     ...['apps/api/src/note.ts', '.practices/review.md'],
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
   ]);
   const [, brief] = /the judge's brief: (.+)/.exec(compareIn(plain, supported).stderr);
   const [one, two] = ['one.diff', 'two.diff'].map((name) =>

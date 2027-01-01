@@ -31,6 +31,7 @@ import {
   compare,
   countByFile,
   findHits,
+  ledgerIn,
   loadPractices,
 } from './practices.mjs';
 
@@ -180,9 +181,9 @@ test('a file that moved keeps the count it had, and no more', () => {
 });
 
 test('every practice has a fix, says what it reads, and has a spec', async () => {
-  for (const { id, reads } of await loadPractices()) {
+  for (const { id, area, reads } of await loadPractices()) {
     assert.equal(typeof reads, 'function', `${id}: \`reads\` is a function of the path`);
-    assert.ok(existsSync(join(PRACTICES, `${id}.test.mjs`)), `${id}: no ${id}.test.mjs`);
+    assert.ok(existsSync(join(PRACTICES, area, `${id}.test.mjs`)), `${id}: no ${id}.test.mjs`);
   }
 });
 
@@ -361,13 +362,13 @@ test('what a merge of main brings is not of the branch before it is committed ei
   assert.deepEqual(checkoutTree(root).changed(), ['src/own.ts'], 'the `main` that is here will do');
 });
 
-const LEDGER = 'scripts/practices/no-debugger.ledger.json';
+const LEDGER = 'scripts/practices/code/no-debugger.ledger.json';
 
 /** A repository whose main has the command, a practice against `debugger` in `src/`, and these files. */
 function withCommand(files) {
   const repository = throwaway({
     '.gitignore': 'node_modules\n',
-    'scripts/practices/no-debugger.mjs': `export default {
+    'scripts/practices/code/no-debugger.mjs': `export default {
   rule: 'README.md#Rules', fix: 'Take it out.', excusable: true,
   reads: (path) => path.startsWith('src/'),
   on: { DebuggerStatement: (node, file) => file.hit(node, 'a debugger statement') },
@@ -397,11 +398,11 @@ function withCommand(files) {
 
 test('the command follows a move, outlives a crash and runs from a linked folder', () => {
   const was = `${sayingOf('// it')}debugger;\ndebugger;\n`;
-  const SECRETS = 'scripts/practices/no-secret.ledger.json';
+  const SECRETS = 'scripts/practices/code/no-secret.ledger.json';
   const { root, git, write, move, run, ledger } = withCommand({
     'src/old.mjs': was,
     [LEDGER]: '{ "src/old.mjs": 2 }',
-    'scripts/practices/no-secret.mjs': `export default {
+    'scripts/practices/code/no-secret.mjs': `export default {
   rule: 'README.md#Rules', fix: 'Take it out.', reads: (path) => path.startsWith('src/'),
   file({ text, hit }) { if (text.includes('throws')) text.missing.length; hit(1, 'a secret'); },
 };`,
@@ -444,28 +445,28 @@ test('what stops the command is told in one line that says what to do', () => {
   };
   assert.equal(
     saidAsItStops(['--only', 'no-such-practice']),
-    'check-practices: there is no scripts/practices/no-such-practice.mjs. A practice goes by the name of its file\n',
+    'check-practices: no practice in scripts/practices/ is called no-such-practice. It goes by the name of its file\n',
   );
   assert.equal(
     saidAsItStops(['--freeze', 'no-debugger']),
     `check-practices: no-debugger has a ledger, which only shrinks (--shrink). Where the practice itself finds more now, remove ${LEDGER} first\n`,
   );
-  write('scripts/practices/half-written.mjs', 'export default { fix: "Write it." };');
+  write('scripts/practices/code/half-written.mjs', 'export default { fix: "Write it." };');
   assert.match(
     saidAsItStops([]),
-    /^check-practices: scripts\/practices\/half-written\.mjs has no `rule`\. .*\n$/,
+    /^check-practices: scripts\/practices\/code\/half-written\.mjs has no `rule`\. .*\n$/,
   );
-  rmSync(join(root, 'scripts/practices/half-written.mjs'));
+  rmSync(join(root, 'scripts/practices/code/half-written.mjs'));
   write(LEDGER, '{\n<<<<<<< HEAD\n  "src/a.mjs": 1\n=======\n  "src/a.mjs": 2\n>>>>>>> main\n}\n');
   assert.match(
     saidAsItStops(['--shrink']),
-    /^check-practices: scripts\/practices\/no-debugger\.ledger\.json is not JSON \(.+\)\..* both.* the higher number .* --shrink\n$/,
+    /^check-practices: scripts\/practices\/code\/no-debugger\.ledger\.json is not JSON \(.+\)\..* both.* the higher number .* --shrink\n$/,
   );
   git('update-ref', '-d', 'refs/remotes/origin/main');
   git('branch', '--quiet', '-D', 'main');
   assert.match(saidAsItStops([]), /^check-practices: no main to compare against.*\n$/);
 
-  write('scripts/practices/half-written.mjs', 'export default {');
+  write('scripts/practices/code/half-written.mjs', 'export default {');
   assert.match(run([]).said, /half-written\.mjs:1\n/, 'a mistake in the code keeps its trace');
 });
 
@@ -476,7 +477,7 @@ const tooHighBefore = (count) =>
 // Regression: only an entry of a file that the branch had touched was its own. A missing spec got
 // written, the entry stayed, and the next branch could take the spec away again with all green.
 test('an entry that is too high fails the branch that made it so, wherever it mended the hit', () => {
-  const PRACTICE = 'scripts/practices/untested.mjs';
+  const PRACTICE = 'scripts/practices/code/untested.mjs';
   const { root, git, write, commit, run } = withCommand({
     'src/a.mjs': '',
     'src/b.mjs': 'throws',
@@ -488,7 +489,7 @@ test('an entry that is too high fails the branch that made it so, wherever it me
     if (!facts.has(path.replace('.mjs', '.test.mjs'))) hit(1, 'no test');
   },
 };`,
-    'scripts/practices/untested.ledger.json': '{ "src/a.mjs": 1, "src/b.mjs": 1 }',
+    'scripts/practices/code/untested.ledger.json': '{ "src/a.mjs": 1, "src/b.mjs": 1 }',
   });
   write('src/a.test.mjs', '');
   write('src/b.test.mjs', '');
@@ -578,7 +579,7 @@ test('an entry that the branch made less too high is not its own either', () => 
 // Regression: a branch cut from a `main` with a breach was told of it as of one of its own, and
 // mended somebody else's file in its own pull request.
 test('a breach that main has too is told from one of the branch, and fails all the same', () => {
-  const PRACTICE = 'scripts/practices/no-debugger.mjs';
+  const PRACTICE = 'scripts/practices/code/no-debugger.mjs';
   const { root, write, move, run } = withCommand({
     'src/a.mjs': 'debugger;\n',
     'src/b.mjs': `${sayingOf('// b')}debugger;\ndebugger;\n`,
@@ -620,7 +621,7 @@ test('files laid over the checkout are refused what a branch that wrote them wou
     'src/b.mjs': 'debugger;\n',
     'src/c.mjs': '// Left alone.',
     [LEDGER]: '{ "src/a.mjs": 1, "src/b.mjs": 1 }',
-    'scripts/practices/what-it-saw.mjs': `export default {
+    'scripts/practices/code/what-it-saw.mjs': `export default {
   rule: 'a.md#A', fix: 'Nothing.', reads: (path) => path === 'src/new.mjs',
   prepare: ({ list, read, before }) =>
     [...list('src/'), read('src/c.mjs'), before('src/b.mjs'), before('src/new.mjs')],
@@ -649,7 +650,7 @@ test('files laid over the checkout are refused what a branch that wrote them wou
 // Regression: a branch wrote the higher number itself, or a first ledger for a practice of main, and
 // its new breach passed every check.
 test('a number that is raised by hand does not count, but on a branch that changes the practice', () => {
-  const PRACTICE = 'scripts/practices/no-debugger.mjs';
+  const PRACTICE = 'scripts/practices/code/no-debugger.mjs';
   const { root, git, move, write, run, ledger } = withCommand({
     'src/a.mjs': `${sayingOf('// a')}debugger;\n`,
     [LEDGER]: '{ "src/a.mjs": 1 }',
@@ -675,6 +676,67 @@ test('a number that is raised by hand does not count, but on a branch that chang
   assert.equal(run([]).status, 0);
 });
 
+test('a practice may move to another area: its numbers are still held to those of main', () => {
+  const MOVED = 'scripts/practices/tests/no-debugger';
+  const { move, write, run, ledger } = withCommand({
+    'src/a.mjs': 'debugger;\ndebugger;\n',
+    [LEDGER]: '{ "src/a.mjs": 2 }',
+  });
+  move('scripts/practices/code/no-debugger.mjs', `${MOVED}.mjs`);
+  move(LEDGER, `${MOVED}.ledger.json`);
+  assert.equal(run([]).status, 0);
+
+  write('src/a.mjs', 'debugger;\ndebugger;\ndebugger;\n');
+  write(`${MOVED}.ledger.json`, '{ "src/a.mjs": 3 }');
+  const raised = run([]);
+  assert.equal(raised.status, 1);
+  assert.match(raised.said, /this branch raised its number from 2 to 3/);
+
+  write('src/a.mjs', 'debugger;\n');
+  assert.equal(run(['--shrink']).status, 0);
+  assert.deepEqual(ledger(`${MOVED}.ledger.json`), { 'src/a.mjs': 1 });
+});
+
+test('a ledger that stayed behind when its practice moved is not read beside the new one', () => {
+  const { move, write, run } = withCommand({
+    'src/a.mjs': 'debugger;\n',
+    [LEDGER]: '{ "src/a.mjs": 2 }',
+  });
+  move('scripts/practices/code/no-debugger.mjs', 'scripts/practices/tests/no-debugger.mjs');
+  write('scripts/practices/tests/no-debugger.ledger.json', '{ "src/a.mjs": 1 }');
+  const { status, said } = run([]);
+  assert.equal(status, 2);
+  assert.match(said, /no-debugger has two ledgers/);
+  for (const area of ['code', 'tests'])
+    assert.ok(said.includes(`scripts/practices/${area}/no-debugger.ledger.json`), area);
+});
+
+test('what main counts is read where the practice was there', () => {
+  const counts = { 'src/a.ts': 2 };
+  const ledgerAt = (path) => ledgerIn(memoryTree({ [path]: JSON.stringify(counts) }), 'cast');
+  assert.deepEqual(ledgerAt('scripts/practices/cast.ledger.json'), counts, 'from before the areas');
+  assert.deepEqual(ledgerAt('scripts/practices/api/cast.ledger.json'), counts);
+  assert.deepEqual(ledgerAt('scripts/practices/code/forecast.ledger.json'), {});
+  assert.deepEqual(ledgerAt('scripts/evals/one/cast.ledger.json'), {});
+});
+
+// A branch from before the areas adds its practice at the root, where nothing would read it.
+test('a practice that is not right in an area, or is in two, is refused by name', () => {
+  const { root, write, run } = withCommand({});
+  const refusal = () => {
+    const { status, said } = run([]);
+    assert.equal(status, 2);
+    return said;
+  };
+  write('scripts/practices/api/no-debugger.mjs', 'export default {};');
+  assert.match(refusal(), /two practices are called no-debugger/);
+  write('scripts/practices/one.mjs', 'export default {};');
+  assert.match(refusal(), /practices\/one\.mjs is not in an area: .*<area>\/<id>\.mjs/);
+  rmSync(join(root, 'scripts/practices/one.mjs'));
+  write('scripts/practices/code/deep/one.mjs', 'export default {};');
+  assert.match(refusal(), /practices\/code\/deep\/one\.mjs is not in an area/);
+});
+
 test('a line that moved into another file is new there, and is told where it came from', () => {
   const { write, run } = withCommand({
     'src/a.mjs': 'if (one) debugger;\nif (two) debugger;\n',
@@ -692,7 +754,7 @@ test('a line that moved into another file is new there, and is told where it cam
 });
 
 test('--shrink only ever lowers a number, and --freeze writes the first ledger of a practice that is new', () => {
-  const PRACTICE = 'scripts/practices/no-debugger.mjs';
+  const PRACTICE = 'scripts/practices/code/no-debugger.mjs';
   const { root, write, run, ledger } = withCommand({
     'src/a.mjs': 'debugger;\ndebugger;\n',
     [LEDGER]: '{ "src/a.mjs": 2 }',
@@ -719,6 +781,13 @@ test('--shrink only ever lowers a number, and --freeze writes the first ledger o
   assert.equal(frozen.status, 0);
   assert.match(frozen.said, /; 1 known hits are left/);
   assert.deepEqual(ledger(), { 'src/a.mjs': 1 });
+
+  write('src/a.mjs', '');
+  assert.equal(run(['--shrink']).status, 0);
+  assert.ok(
+    !existsSync(join(root, LEDGER)),
+    'the last breach is mended, and nothing may come back',
+  );
 });
 
 test('--changed reads the files of the branch, and says and lowers nothing of the others', () => {
