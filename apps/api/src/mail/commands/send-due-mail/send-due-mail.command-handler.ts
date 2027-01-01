@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
@@ -11,6 +11,7 @@ import {
   mailUnrecordedLog,
   scheduledMailFailedLog,
   scheduledMailOverCapLog,
+  scheduledMailUnclaimedLog,
 } from '../../application/mail-send-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
@@ -53,7 +54,12 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     // Batch after batch while the tick has time: a busy minute still goes within it.
     do {
       due = await this.sends.findDue(now, DUE_PER_BATCH);
-      for (const send of due) sent += await this.sendOne(send, now);
+      for (const send of due) {
+        sent += await this.sendOne(send, now).catch((error: unknown) => {
+          this.logger.error(scheduledMailUnclaimedLog({ sendId: send.id, failure: error }));
+          return 0;
+        });
+      }
     } while (due.length === DUE_PER_BATCH && performance.now() - started <= TICK_BUDGET_MS);
     return sent;
   }
@@ -63,9 +69,8 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     const claim = await this.sends.claimDueUnderCap(send, dayBefore(now), MAIL_SENDS_PER_DAY);
     if (claim.outcome === 'taken') return 0;
     if (claim.outcome === 'over_cap') {
-      this.logger.warn(
-        scheduledMailOverCapLog({ sendId: send.id, sentInWindow: claim.sentInWindow }),
-      );
+      const { sentInWindow } = claim;
+      this.logger.warn(scheduledMailOverCapLog({ sendId: send.id, sentInWindow }));
       return 0;
     }
     try {
@@ -80,15 +85,12 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
 
   /** What a send that threw came to: failed when nothing went out, else never confirmed. */
   private settle(send: MailSendEntity, error: unknown): void {
-    const code = error instanceof AppError ? error.code : undefined;
     const at = this.clock.now().toDate();
-    if (!provesUnsent(code)) {
-      send.unconfirmed(at);
-      this.logger.warn(mailUnconfirmedLog({ sendId: send.id, failure: error }));
-      return;
-    }
-    send.failed(at);
-    this.logger.warn(scheduledMailFailedLog({ sendId: send.id, code, error: loggedError(error) }));
+    const unsent = provesUnsent(error instanceof AppError ? error.code : undefined);
+    if (unsent) send.failed(at);
+    else send.unconfirmed(at);
+    const failure = { sendId: send.id, failure: error };
+    this.logger.warn(unsent ? scheduledMailFailedLog(failure) : mailUnconfirmedLog(failure));
   }
 
   /** One that cannot be saved stops neither the rest nor the tick. Its row keeps the
@@ -106,9 +108,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
   private async deliver(send: MailSendEntity): Promise<GmailSentRef> {
     const plan = send.plan;
     if (!plan || !send.connectionId) {
-      throw new MailGmailNotConnectedError({
-        detail: 'The account it was to go from is gone',
-      });
+      throw new MailGmailNotConnectedError({ detail: 'The account it was to go from is gone' });
     }
     const scope = emptyScope(send.userId, send.organizationId);
     const connection = await this.gmail.activeConnection(scope, send.connectionId);
