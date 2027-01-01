@@ -12,7 +12,12 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
-import { desktopHandover, desktopIntentOf, desktopRequestOf } from '../lib/desktop-sign-in';
+import {
+  desktopHandover,
+  desktopIntentOf,
+  desktopRequestOf,
+  isStaleReturn,
+} from '../lib/desktop-sign-in';
 import type { desktopSignInSearchSchema } from '../lib/search';
 
 /**
@@ -28,13 +33,14 @@ export function DesktopSignInScreen({
   const [failure, setFailure] = useState<unknown>(null);
   const request = desktopRequestOf(search);
   const intent = desktopIntentOf(search);
+  const stale = isStaleReturn(failure);
   const returned = request && !search.error ? search.returned : undefined;
 
   useOncePer(returned, () => {
     if (!request || !returned) return;
     desktopHandover(request, { returned, intent }).then(
       // Not replaced: if the app no longer listens, the browser shows its own
-      // error page, and its history still leads back to this one's buttons.
+      // error page, and its history still leads back to what to do next.
       (address) => leaveFor(address),
       setFailure,
     );
@@ -51,14 +57,16 @@ export function DesktopSignInScreen({
       </>
     );
   }
-  if (!request) {
+  if (!request || stale) {
     return (
       <>
         <AuthIconCircle>
           <ShieldAlert />
         </AuthIconCircle>
         <AuthTitle>{t('auth.desktop.invalidTitle')}</AuthTitle>
-        <AuthSubtitle>{t('auth.desktop.invalidDescription')}</AuthSubtitle>
+        <AuthSubtitle>
+          {t(stale ? 'errors.byCode.DESKTOP_CLIENT_002' : 'auth.desktop.invalidDescription')}
+        </AuthSubtitle>
       </>
     );
   }

@@ -96,6 +96,17 @@ account with no live session there is `AUTH_003`, never served as the device's
 default account, and a bearer credential that belongs to someone else than the
 account named is `AUTH_005`.
 
+Signing the desktop app in through the browser has two refusals of its own,
+answered by the sign-in routes under `/api/auth`:
+
+| Code                            | Title                                                            | HTTP |
+| ------------------------------- | ---------------------------------------------------------------- | ---- |
+| `DESKTOP_CODE_INVALID`          | This sign-in code is not valid or has expired                    | 400  |
+| `DESKTOP_SIGN_IN_IMPERSONATING` | Stop impersonating this account before signing the desktop app in | 403  |
+
+A code that was used, has expired or belongs to another app gets the same
+answer as one that never existed.
+
 ## Users
 
 | Code                           | Title                                              | HTTP |

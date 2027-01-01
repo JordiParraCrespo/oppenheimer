@@ -233,6 +233,19 @@ describe('DesktopSignInScreen', () => {
     expect(leaveFor).not.toHaveBeenCalled();
   });
 
+  it('offers no provider for a sign-in handed over before, whose app listens no more', async () => {
+    const { success } = await pressProvider(PAGE);
+    draw(success);
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledOnce());
+    cleanup();
+
+    // Back, from the page the app left the tab on.
+    draw(success);
+    expect(await screen.findByText('errors.byCode.DESKTOP_CLIENT_002')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(leaveFor).toHaveBeenCalledOnce();
+  });
+
   it('sends the reader to the app once it has the code', () => {
     draw('/desktop-sign-in?sent=1');
     expect(screen.getByText('auth.desktop.doneTitle')).toBeTruthy();

@@ -44,6 +44,13 @@ const DesktopSignInErrors = {
   },
 } as const;
 
+/**
+ * Whether the address names a sign-in that was handed over before, or that this
+ * tab never made. The app no longer listens for it, so nothing here can finish it.
+ */
+export const isStaleReturn = (failure: unknown) =>
+  failure instanceof AppError && failure.code === DesktopSignInErrors.NOT_STARTED_HERE.code;
+
 const codeAnswerSchema = z.object({ code: z.string() });
 
 /**

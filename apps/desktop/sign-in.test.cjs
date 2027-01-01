@@ -56,6 +56,10 @@ test('the browser’s code comes back to the app with the secret it was asked fo
   assert.equal(digest, request.challenge);
   assert.equal(cookie.name, '__Host-oppenheimer-desktop-sign-in');
   assert.deepEqual([cookie.url, cookie.secure, cookie.sameSite], [consoleUrl, true, 'strict']);
+  // Chromium refuses a `__Host-` cookie on any other path.
+  assert.equal(cookie.path, '/');
+  const secondsLeft = cookie.expirationDate - Date.now() / 1000;
+  assert.ok(secondsLeft > 50 && secondsLeft <= 60, `kept for ${secondsLeft} seconds`);
 });
 
 test('a knock without the state is turned away, and the real one still lands', async (t) => {
