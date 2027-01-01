@@ -22,7 +22,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { TelegramHostAccountResolver } from '../application/telegram-host-account.resolver';
@@ -152,7 +152,7 @@ function fakeAnswers(
   return answers;
 }
 
-const hosts: HostAccessPort = { assertUsable: vi.fn(async () => ({ probedTools: null })) };
+const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
 
 const inbound = {
   key: '123456789/42',

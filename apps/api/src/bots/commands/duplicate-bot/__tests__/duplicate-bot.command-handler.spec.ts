@@ -4,7 +4,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { newId } from '@oppenheimer/backend-ddd';
 import { botSoulFor, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
@@ -76,12 +76,12 @@ function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
   };
   const docs = { findAll: vi.fn(async () => documents) };
   const skills = { findAll: vi.fn(async () => (skill ? [skill] : [])) };
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => {
+  const hosts = hostAccessFake({
+    assertUsable: async () => {
       if (!hostUsable) throw new AppError(HostErrors.NOT_FOUND);
       return { probedTools: null };
-    }),
-  } satisfies HostAccessPort;
+    },
+  });
   const handler = new DuplicateBotCommandHandler(
     botRepositoryFake(bots),
     botDocumentRepositoryFake(docs),

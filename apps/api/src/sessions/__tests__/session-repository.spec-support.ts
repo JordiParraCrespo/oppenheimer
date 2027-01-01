@@ -31,9 +31,6 @@ export function workSessionRepositoryFake(
     findStoppedToSettleForMachine: vi.fn(
       answers.findStoppedToSettleForMachine ?? fake.unexpected('findStoppedToSettleForMachine'),
     ),
-    findRunningOnHostForSystem: vi.fn(
-      answers.findRunningOnHostForSystem ?? fake.unexpected('findRunningOnHostForSystem'),
-    ),
     findUnresolvedOnHostForSystem: vi.fn(
       answers.findUnresolvedOnHostForSystem ?? fake.unexpected('findUnresolvedOnHostForSystem'),
     ),

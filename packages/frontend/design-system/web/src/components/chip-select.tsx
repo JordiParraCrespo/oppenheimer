@@ -348,28 +348,18 @@ function withoutValue<P extends { value?: unknown; defaultValue?: unknown; onCha
   return rest;
 }
 
-const BACK_CLASSES: Record<ChipSelectDensity, string> = {
-  chip: 'mb-1 gap-[7px] border-b border-border-subtle px-[9px] py-1.5 text-[12.5px]',
-  // A row of the menu it heads, not a header over it: the search row below
-  // carries the divider.
-  menu: 'gap-2 rounded-sm px-2.5 py-[3px] text-[13px] leading-[1.47] hover:bg-hover-surface',
-  engine: 'gap-2 rounded-sm px-2.5 py-1.5 text-[13.5px] hover:bg-hover-surface',
-};
-
 /** The back row of a nested pane ("‹ Branch for xrp-mobile"). */
 function ChipSelectBack({
-  density = 'chip',
   className,
   children,
   ...props
-}: React.ComponentProps<'button'> & { density?: ChipSelectDensity }) {
+}: React.ComponentProps<'button'>) {
   return (
     <button
       type="button"
       data-slot="chip-select-back"
       className={cn(
-        'flex w-full items-center bg-popover text-left text-fg focus-visible:bg-hover-surface focus-visible:-outline-offset-2',
-        BACK_CLASSES[density],
+        'mb-1 flex w-full items-center gap-[7px] border-b border-border-subtle bg-popover px-[9px] py-1.5 text-left text-[12.5px] text-fg focus-visible:bg-hover-surface focus-visible:-outline-offset-2',
         className,
       )}
       {...props}
@@ -834,7 +824,6 @@ function ChipSelect({
   failed,
   action,
   width,
-  maxHeight,
   variant,
   disabled,
   className,
@@ -869,7 +858,6 @@ function ChipSelect({
   failed?: React.ReactNode;
   action?: ChipSelectAction;
   width?: number;
-  maxHeight?: number;
   variant?: ChipSelectTriggerVariant;
   disabled?: boolean;
   className?: string;
@@ -919,7 +907,7 @@ function ChipSelect({
           </ChipSelectTrigger>
         }
       />
-      <ChipSelectPopup width={width} maxHeight={maxHeight}>
+      <ChipSelectPopup width={width}>
         <ChipSelectCombobox
           query={query}
           onQueryChange={(next) => {

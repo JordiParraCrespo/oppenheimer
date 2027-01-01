@@ -68,7 +68,7 @@ export const RUNNING_SESSION_STATES = [
   'open',
 ] as const satisfies readonly SessionState[];
 
-/** The state of a session that is closed: nothing of it is left on a host. */
+/** The state of a session that is closed: nothing of it is left on a host we still reach. */
 export const CLOSED_SESSION_STATE = 'resolved' satisfies SessionState;
 
 /** The states of a session its host still holds something of: every one but the closed. */

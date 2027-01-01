@@ -7,11 +7,12 @@ import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 
 /**
- * Stops every session on a host the moment the host is removed; the remove dialog
+ * Stops every session that runs on a host the moment the host is removed; the remove dialog
  * promises its sessions "are stopped and their terminals closed; logs are kept".
  *
  * Stop, not close: a close pushes branches and removes worktrees, which only the host
- * can do, and the host is gone. Stopped is what the control plane decides alone
+ * can do, and the host is gone. Only a session somebody already asked to close is
+ * closed, since its host will never answer. Stopped is what the control plane decides alone
  * (`StopSessionCommandHandler`), so each session keeps its checkouts and log; the
  * relay closing the link ends the tmux sessions on a runner that is still up.
  *
@@ -22,7 +23,7 @@ import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
  * is dispatched: the host was just told, terminally, that it is no longer one.
  *
  * One session that cannot be stopped does not hold back the rest; its failure is
- * thrown after them, and the next delivery finds only what still runs.
+ * thrown after them, and the next delivery passes over what already ended.
  */
 @Injectable()
 export class HostUnpairedStopsSessionsDomainEventHandler {
@@ -37,32 +38,34 @@ export class HostUnpairedStopsSessionsDomainEventHandler {
   async handle(event: Pick<HostUnpairedDomainEvent, 'id' | 'aggregateId' | 'wipe'>): Promise<void> {
     if (event.wipe) return;
     const failures: unknown[] = [];
-    let stopped = 0;
-    for await (const batch of this.sessions.findRunningOnHostForSystem(event.aggregateId)) {
+    const ended = { [SESSION_EVENT_KINDS.STOPPED]: 0, [SESSION_EVENT_KINDS.CLOSED]: 0 };
+    for await (const batch of this.sessions.findUnresolvedOnHostForSystem(event.aggregateId)) {
       for (const session of batch) {
+        const kind = session.endWithoutItsHost;
+        if (kind === null) continue;
         try {
           await this.sessions.appendEvents(session, [
             {
-              idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
-                event.id,
-                SESSION_EVENT_KINDS.STOPPED,
-              ),
+              idempotencyKey: WorkSessionEntity.apiIdempotencyKey(event.id, kind),
               source: 'api',
-              kind: SESSION_EVENT_KINDS.STOPPED,
+              kind,
               payload: { requestedBy: 'host.unpaired' },
             },
           ]);
-          stopped += 1;
+          ended[kind] += 1;
         } catch (error) {
           failures.push(error);
         }
       }
     }
-    if (stopped > 0) {
+    const stopped = ended[SESSION_EVENT_KINDS.STOPPED];
+    const closed = ended[SESSION_EVENT_KINDS.CLOSED];
+    if (stopped + closed > 0) {
       this.logger.log({
-        message: 'stopped the sessions of a removed host',
+        message: 'ended the sessions of a removed host',
         hostId: event.aggregateId,
         stopped,
+        closed,
       });
     }
     if (failures.length > 0) throw failures[0];

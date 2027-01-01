@@ -68,7 +68,6 @@ function PeoplePicker({
   value,
   onValueChange,
   onQueryChange,
-  allowInvite = true,
   labels,
   className,
 }: {
@@ -77,8 +76,6 @@ function PeoplePicker({
   onValueChange: (value: Person[]) => void;
   /** Present: the caller searches; the picker shows `people` as given. */
   onQueryChange?: (query: string) => void;
-  /** A typed address outside the workspace may be invited. */
-  allowInvite?: boolean;
   labels?: Partial<PeoplePickerLabels>;
   className?: string;
 }) {
@@ -96,7 +93,7 @@ function PeoplePicker({
   );
   const known = people.some((p) => p.email.toLowerCase() === q) || pickedIds.has(q);
   const invite: Person | null =
-    allowInvite && EMAIL.test(q) && !known
+    EMAIL.test(q) && !known
       ? { id: q, name: q, email: q, initials: initialsOf(q), external: true }
       : null;
   const items = invite ? [...matches, invite] : matches;
