@@ -114,7 +114,7 @@ When a host stays offline or misbehaves, see [When a host is not well](host-prob
 
 ## Removing a host
 
-**Remove host** in Settings → Hosts stops every session running on it (their logs are kept), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.
+**Remove host** in Settings → Hosts stops every session running on it (their logs are kept, and you can still delete them: what they left on the machine stays there), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.
 
 On the host, `oppenheimer-runner uninstall` stops the service, unpairs the host and erases its identity. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.
 

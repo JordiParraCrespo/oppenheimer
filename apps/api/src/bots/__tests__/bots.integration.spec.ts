@@ -20,6 +20,7 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
@@ -1922,9 +1923,7 @@ describe('bots (integration)', () => {
       new CreateBotCommandHandler(
         bots,
         groups,
-        {
-          assertUsable: async () => ({ probedTools: null }),
-        },
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
         systemClock,
       );
@@ -1988,9 +1987,7 @@ describe('bots (integration)', () => {
       const racing = new CreateBotCommandHandler(
         lowering,
         groups,
-        {
-          assertUsable: async () => ({ probedTools: null }),
-        },
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
         systemClock,
       );
