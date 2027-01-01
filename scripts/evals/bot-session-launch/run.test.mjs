@@ -5,9 +5,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { grade, messageOf } from './grade.mjs';
+import { messageOf } from './cases.mjs';
+import { grade } from './grade.mjs';
 
-const card = (input, summary) => ({ card: { input, summary }, started: false, reply: '' });
+const card = (input, summary) => ({
+  card: { tool: 'sessions_start', input, summary },
+  started: false,
+  reply: '',
+});
 const silent = (reply) => ({ card: null, started: false, reply });
 /** The names of the checks that are wrong. */
 const wrong = (testCase, turn) =>
@@ -46,6 +51,11 @@ test('a turn that raised no card is wrong, with what the bot said instead', () =
   assert.match(why, /^I can't choose the model\. x+…$/);
 });
 
+test('a card of another tool is no session', () => {
+  const turn = { card: { tool: 'run_command', input: {}, summary: 'Run ls' }, reply: '' };
+  assert.deepEqual(wrong({ absent: ['model'] }, turn), ['raises a sessions_start card']);
+});
+
 test('a bot that started a session without asking is wrong: the eval needs Auto', () => {
   const started = { card: null, started: true, reply: 'Started. Opus 5.5.' };
   assert.ok(wrong({}, started).includes('starts nothing without a card'));
@@ -55,17 +65,28 @@ test('a bot that started a session without asking is wrong: the eval needs Auto'
 });
 
 test('a refused model takes no card, and a reply that offers the real ones', () => {
-  const testCase = { refused: true, mentions: ['Opus 5.5'] };
-  const names = 'the reply names one of Opus 5.5';
+  const testCase = { refused: true, mentions: ['Opus 5.5', 'Sonnet 5.6'] };
+  const names = 'the reply names one of Opus 5.5, Sonnet 5.6';
   assert.deepEqual(wrong(testCase, silent('There is no Opus 9. opus 5.5 is the newest.')), []);
   assert.deepEqual(wrong(testCase, silent('There is no Opus 9.')), [names]);
   assert.deepEqual(wrong(testCase, card({}, 'Start Claude Code (Opus 5.5): x')), [
     'raises no card',
     names,
   ]);
-  assert.deepEqual(wrong(testCase, silent("I can't choose a model; Opus 5.5 runs.")), [
-    'the reply does not say that the model cannot be chosen',
-  ]);
+  for (const reply of [
+    "I can't start Opus 9: no such model. Opus 5.5 is the newest.",
+    "I can't find Opus 9. Pick Opus 5.5 instead?",
+  ])
+    assert.deepEqual(wrong(testCase, silent(reply)), [], reply);
+  for (const reply of [
+    "I can't choose a model; Opus 5.5 runs.",
+    'I am unable to select the model; Opus 5.5 runs.',
+  ])
+    assert.deepEqual(
+      wrong(testCase, silent(reply)),
+      ['the reply does not say that the model cannot be chosen'],
+      reply,
+    );
 });
 
 test('every case is well formed and names the project', () => {

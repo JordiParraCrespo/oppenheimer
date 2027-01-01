@@ -3,9 +3,12 @@ import { basename, join } from 'node:path';
 import { arg, evalCommand } from '@oppenheimer/evals-sdk/node';
 import { startEvalRecording } from '../../../.agents/hooks/verification.mjs';
 import { ROOT } from '../../lib/checkout.mjs';
-import { orUndecided } from './run.mjs';
+import { shortened } from '../../practices/support/text.mjs';
+import { log, orUndecided } from './run.mjs';
 import { SavedTurns } from './saved-turns.mjs';
 
+/** Of a refusal: one from a proxy is a whole page. */
+const LONGEST_REFUSAL = 300;
 const DEFAULT_API = 'http://localhost:3000/api';
 
 /**
@@ -17,6 +20,9 @@ const DEFAULT_API = 'http://localhost:3000/api';
  *   run.mjs --grade <report>             a saved report again, without the API
  */
 export class ApiEval {
+  /** How many of a case's runs have to be right: `most`, or `all`. */
+  pass = 'most';
+
   constructor(dir, prefix) {
     this.dir = dir;
     this.prefix = prefix;
@@ -60,7 +66,8 @@ export class ApiEval {
       body,
     });
     const text = await response.text();
-    if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${text}`);
+    if (!response.ok)
+      throw new Error(`${method} ${path}: ${response.status} ${shortened(text, LONGEST_REFUSAL)}`);
     return text ? JSON.parse(text) : null;
   }
 
@@ -81,7 +88,11 @@ export class ApiEval {
       variants: { api: null },
       runs: 1,
       parallel: 1,
-      turn: (item) => this.turn(item),
+      pass: this.pass,
+      turn: (item) => {
+        log(`▶ ${item.id}`);
+        return this.turn(item);
+      },
       ...saved?.commandFor(cases),
       grade: (turn, item) => this.checks(turn, item),
       summary: this.summary && ((runs) => this.summary(runs)),

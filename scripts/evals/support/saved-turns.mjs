@@ -12,7 +12,9 @@ export class SavedTurns {
       comparison: _between,
       ...about
     } = JSON.parse(readFileSync(path, 'utf8'));
-    if (!Array.isArray(results)) throw new Error(`${path} is no report of an eval on the SDK.`);
+    // The runners before the SDK had `results` too, of another shape.
+    if (!results?.every?.(({ caseId }) => caseId))
+      throw new Error(`${path} is no report of an eval on the SDK.`);
     Object.assign(this, { results, runs, about: { ...about, mode: 'graded again' } });
   }
 

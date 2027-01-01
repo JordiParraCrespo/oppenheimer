@@ -51,19 +51,25 @@ node scripts/evals/voice/run.mjs --grade scripts/evals/voice/reports/<file>.json
 `VOICE_EVAL_API` points it elsewhere (default `http://localhost:3000/api`).
 The workspace behind the token needs `voice_dictation` on.
 
-It prints each answer with these numbers, their mean over all of them in the line of
-totals, and writes the full answers to `reports/`:
+It prints each case with these numbers over its runs, each answer under it with its
+latency and text, and the same numbers over all of them in the line of totals. The
+full answers go to `reports/`:
 
 - **WER**: word error rate against `expected`, lowercased and without
   punctuation or backticks, so it counts the words the person would have had
   to fix. Also for the raw transcript (the speech model alone, so the polish's
   share is the difference) and for Wispr Flow's text.
 - **Names**: the share of `names` spelled exactly as written.
-- **Latency**: the request, stop to text. The slice 0 target is 1.5 s at p50.
+- **Latency**: the request, stop to text. p50 and p90, where the others are
+  means. The slice 0 target is 1.5 s at p50.
 
-A case passes when its WER is no worse than Wispr Flow's on the same clip
-(under 10 % when the case has no Wispr text) and every name is right. A clip the
-API did not answer is unsure, and the exit code is then 2.
+A run is right when its WER is no worse than Wispr Flow's on the same clip
+(at most 10 % when the case has no Wispr text) and every name is right, and a case
+passes when more than half of its runs are. A run the API did not answer is unsure;
+where that leaves a case undecided and none failed, the exit code is 2.
+
+`--grade` scores the saved answers against `cases.json` as it is now. A report from
+before the eval was on the SDK cannot be graded.
 
 ## Privacy
 

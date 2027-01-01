@@ -14,8 +14,8 @@
 //            speech model alone) and for Wispr Flow's text, when given.
 //   names    the share of `names` that appear in the answer exactly as written
 //   latency  the request's time, stop to text, as the console waits for it
-// A case passes when its answer's WER is no worse than Wispr Flow's (or under
-// 10 % where there is no Wispr text) and every name is right.
+// A case passes when its answer's WER is no worse than Wispr Flow's (or at
+// most 10 % where there is no Wispr text) and every name is right.
 //
 // The ways to run it are in `../support/api-eval.mjs`, and its settings:
 //   VOICE_EVAL_API     default http://localhost:3000/api

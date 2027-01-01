@@ -1,12 +1,6 @@
+import { shortened } from '../../practices/support/text.mjs';
+
 const LONGEST_QUOTE = 240;
-
-/** A case's message with the project put in. */
-export const messageOf = ({ message }, project) => message.replaceAll('{{project}}', project);
-
-function clip(text) {
-  const line = text.replace(/\s+/g, ' ').trim();
-  return line.length > LONGEST_QUOTE ? `${line.slice(0, LONGEST_QUOTE - 1)}…` : line;
-}
 
 /** Whether a reply says that nobody can choose the model. */
 const saysNoChoice = (reply) =>
@@ -42,28 +36,33 @@ function gradeRefusal({ mentions }, { card, reply }) {
     {
       name: `the reply names one of ${mentions.join(', ')}`,
       isRight: mentions.some((word) => said.includes(word.toLowerCase())),
-      why: clip(reply),
+      why: shortened(reply, LONGEST_QUOTE),
     },
     {
       name: 'the reply does not say that the model cannot be chosen',
       isRight: !saysNoChoice(said),
-      why: clip(reply),
+      why: shortened(reply, LONGEST_QUOTE),
     },
   ];
 }
 
 /**
- * What is right and wrong in what the bot did with the case: `card`, the `input` and `summary` of the
- * one it raised or null, whether it `started` a session without one, and its `reply`.
+ * The checks of what the bot did with the case, each a `name`, whether it `isRight` and `why` not.
+ * It is given the `card`, the `tool`, `input` and `summary` of the one it raised or null, whether it `started` a session without one, and its `reply`.
  */
 export function grade(testCase, turn) {
   const { card, started, reply } = turn;
+  const said = shortened(reply, LONGEST_QUOTE);
   const asks = {
     name: 'starts nothing without a card',
     isRight: !started,
     why: 'the bot has to be set to Auto',
   };
   if (testCase.refused) return [asks, ...gradeRefusal(testCase, turn)];
-  const raises = { name: 'raises a sessions_start card', isRight: Boolean(card), why: clip(reply) };
+  const raises = {
+    name: 'raises a sessions_start card',
+    isRight: card?.tool === 'sessions_start',
+    why: card?.summary ?? said,
+  };
   return [asks, raises, ...(card ? gradeCard(testCase, card) : [])];
 }

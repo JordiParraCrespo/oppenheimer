@@ -12,7 +12,8 @@ const textOf = async (body) => {
 };
 globalThis.fetch = async (url, { method, headers, body }) => {
   const sent = await textOf(body);
-  const said = { method, url, token: headers.authorization, sent };
+  const { authorization: token, 'content-type': type } = headers;
+  const said = { method, url, token, type, sent };
   appendFileSync(SAID, JSON.stringify(said) + String.fromCharCode(10));
   try {
     const answered = ANSWER({ method, path: new URL(url).pathname, sent });
@@ -29,7 +30,10 @@ globalThis.fetch = async (url, { method, headers, body }) => {
  * throws to refuse. `said` reads what the API was sent.
  */
 export function repositoryWithApi(t, folder, answer) {
-  const repository = evalRepository(t, { paths: [folder], commands: {} });
+  const repository = evalRepository(t, {
+    paths: [folder, 'scripts/practices/support'],
+    commands: {},
+  });
   const said = join(repository.root, '.git/said');
   const constants = `const SAID = ${JSON.stringify(said)};\nconst ANSWER = ${answer};\n`;
   repository.write('.git/api.mjs', `${constants}${FAKE_FETCH}`);

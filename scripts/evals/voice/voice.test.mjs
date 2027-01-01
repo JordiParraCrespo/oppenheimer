@@ -1,5 +1,6 @@
 // The scores, and the eval from end to end with a stand-in for the API.
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { repositoryWithApi } from '../support/fake-api.mjs';
 import { missedIn, runEval } from '../support/run-eval.mjs';
@@ -10,11 +11,12 @@ const FOLDER = 'scripts/evals/voice';
 test('only the words that a person would have to fix are errors', () => {
   assert.equal(wer('Arregla `el` bucle.', 'arregla el bucle'), 0);
   assert.equal(wer('one two three four', 'one too three'), 0.5);
+  assert.equal(wer('fix it', 'fix it thank you'), 1);
   assert.equal(wer('', ''), 0);
   assert.equal(wer('', 'a'), 1);
 });
 
-test('a text has to be as good as the one of Wispr Flow, or under 10 % without one', () => {
+test('a text has to be as good as the one of Wispr Flow, or at most 10 % wrong without one', () => {
   const expected = 'a b c d e f g h i j';
   const oneWrong = { text: 'a b c d e f g h i x', raw: 'a' };
   const twoWrong = { text: 'a b c d e f g h x x', raw: 'a' };
@@ -23,6 +25,12 @@ test('a text has to be as good as the one of Wispr Flow, or under 10 % without o
   assert.equal(isGoodEnough({}, twoWrong), false);
   assert.equal(isGoodEnough({ wispr: expected }, oneWrong), false);
   assert.equal(isGoodEnough({ wispr: twoWrong.text }, twoWrong), true);
+});
+
+test('a name is right only as it is written', () => {
+  const names = ['useDictation', 'Claude Code'];
+  const answer = { text: 'fix usedictation in Claude Code', raw: '' };
+  assert.deepEqual(score({ expected: '', names }, answer).wrongNames, ['useDictation']);
 });
 
 test('a percentile is one of the values', () => {
@@ -40,7 +48,8 @@ function voice(t, answer, token = 'a-token') {
   repository.write(`${FOLDER}/cases.json`, JSON.stringify(CASES));
   for (const { clip, id } of CASES) repository.write(`${FOLDER}/${clip}`, `sound of ${id}`);
   repository.commit();
-  const asEval = { ...repository, env: { ...repository.env, VOICE_EVAL_TOKEN: token } };
+  const env = { ...repository.env, VOICE_EVAL_API: undefined, VOICE_EVAL_TOKEN: token };
+  const asEval = { ...repository, env };
   return { ...runEval(asEval, FOLDER), repository };
 }
 
@@ -52,6 +61,8 @@ test('each clip is sent with its vocabulary, and the totals are of all of them',
     ran.repository.said().map(({ sent }) => sent),
     [{ audio: 'sound of one' }, { audio: 'sound of two', vocabulary: 'a\nb' }],
   );
+  for (const { method, url } of ran.repository.said())
+    assert.equal(`${method} ${url}`, 'POST http://localhost:3000/api/v1/voice/transcriptions');
   const [one, two] = missedIn(ran);
   assert.deepEqual(Object.keys(one), ['few enough words to fix', 'spells useDictation']);
   assert.deepEqual(two, {});
@@ -63,6 +74,12 @@ test('each clip is sent with its vocabulary, and the totals are of all of them',
   const graded = runEval(ran.repository, FOLDER, '--grade', ran.path);
   assert.equal(graded.status, 1, graded.stderr);
   assert.deepEqual(graded.report.results, ran.report.results);
+
+  const old = { api: 'x', cases: CASES, results: [{ id: 'one', text: 'Fix', raw: 'Fix' }] };
+  ran.repository.write('old.json', JSON.stringify(old));
+  const refused = runEval(ran.repository, FOLDER, '--grade', join(ran.repository.root, 'old.json'));
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /is no report of an eval on the SDK/);
 });
 
 test('a clip that was not answered is unsure, and so is an eval without a token or cases', (t) => {

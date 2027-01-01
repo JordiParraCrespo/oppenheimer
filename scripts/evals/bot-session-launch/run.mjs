@@ -20,7 +20,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { check } from '@oppenheimer/evals-sdk';
 import { ApiEval } from '../support/api-eval.mjs';
-import { grade, messageOf } from './grade.mjs';
+import { messageOf } from './cases.mjs';
+import { grade } from './grade.mjs';
 
 /** How long one case may take: a turn that reads projects and hosts first takes a while. */
 const CASE_TIMEOUT_MS = 180_000;
@@ -28,6 +29,9 @@ const POLL_MS = 1_500;
 const ENDED = new Set(['completed', 'cancelled', 'failed']);
 
 class BotSessionLaunch extends ApiEval {
+  /** One session in three that nobody asked for is one too many. */
+  pass = 'all';
+
   about() {
     return { ...super.about(), bot: this.setting('BOT'), project: this.setting('PROJECT') };
   }

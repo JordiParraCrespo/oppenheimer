@@ -117,7 +117,7 @@ there is one.
 
 One that sends its cases to the product on a running API extends `ApiEval`
 (`support/api-eval.mjs`): it brings `cases.json`, `turn` (what is asked and kept of the
-answer) and `checks`, and takes `--grade` too. `bot-session-launch` and `voice` are two.
+answer) and `checks`, and takes `--grade` too, which does not answer the guard. `bot-session-launch` and `voice` are two.
 
 What an eval can test without a model is in its `run.test.mjs`. That runs on
 every branch, because a change elsewhere can break a case, so keep it quick. A

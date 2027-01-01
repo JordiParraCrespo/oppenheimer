@@ -64,8 +64,10 @@ node scripts/evals/bot-session-launch/run.mjs --grade <report>   # the checks ag
 The run clears the bot's conversation once per case, so use a bot kept
 for evals, not one whose chat you want to keep.
 
-Each of these is a check, and a case passes when all of them are right in more than
-half of its runs. A run the API did not answer is unsure, and the exit code is then 2.
+Each thing a case asks for ("How it works") is a check, and so are that a card was
+raised, unless the case is `refused`, and that nothing started without one. A case
+passes when all of them are right in every one of its runs. A run the API did not
+answer is unsure; where that leaves a case undecided and none failed, the exit code is 2.
 It prints each run, with why it is wrong, and writes everything the bot
 did to `reports/` (git-ignored). Run it again with `--runs` after
 changing the bot's prompt (`bots-chat/domain/tools/bot-prompt.policy.ts`) or
