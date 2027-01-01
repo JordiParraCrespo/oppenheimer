@@ -8,6 +8,10 @@ describe('githubAnswerOf', () => {
     expect(githubAnswerOf({ status: 'completed', error: null }, ['first', long])).toHaveLength(
       GITHUB_ANSWER_MAX + 1,
     );
+    const face = `${'x'.repeat(GITHUB_ANSWER_MAX - 1)}😀`;
+    expect(githubAnswerOf({ status: 'completed', error: null }, [face])).toBe(
+      `${'x'.repeat(GITHUB_ANSWER_MAX - 1)}…`,
+    );
     expect(githubAnswerOf({ status: 'failed', error: 'The key was refused.' }, [])).toContain(
       'The key was refused.',
     );

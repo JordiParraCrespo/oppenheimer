@@ -14,6 +14,7 @@ import {
   type OrganizationId,
   type Scope,
 } from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
 
 /** How much of the bot's words that the goal is met is kept, in characters. */
@@ -179,7 +180,7 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
 
   /** The bot says the goal is met: the reviewer checks it when the turn ends. */
   claimMet(words: string): void {
-    this.props.claim = words.trim().slice(0, BOT_GOAL_CLAIM_MAX) || 'The bot said the goal is met.';
+    this.props.claim = startOf(words.trim(), BOT_GOAL_CLAIM_MAX) || 'The bot said the goal is met.';
   }
 
   /** The reviewer found the claim does not hold yet: the goal goes on, the claim withdrawn. */
@@ -192,7 +193,7 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
     if (this.props.paused) return;
     this.props.paused = {
       reason,
-      note: note?.trim().slice(0, BOT_GOAL_PAUSE_NOTE_MAX) || null,
+      note: startOf(note?.trim() ?? '', BOT_GOAL_PAUSE_NOTE_MAX) || null,
       at: now,
     };
     this.props.waiting = null;

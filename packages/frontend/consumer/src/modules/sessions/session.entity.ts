@@ -61,20 +61,15 @@ export interface SessionCloudRun {
 }
 
 /**
- * The **derived group**: what the sidebar's dot shows, computed by the control
- * plane on every read and never stored.
+ * `SessionGroup` is what the sidebar's dot shows, computed by the control plane
+ * on every read and never stored. It is organised by what needs you: a session
+ * that failed, one whose agent is confirmed blocked and one whose launch has sat
+ * unready for a minute are all `waiting-on-you`, however they got there.
  *
- * It is organised by what needs you rather than by what the process is doing,
- * which is why it is not the lifecycle below: a session that failed, one whose
- * agent is confirmed blocked and one whose launch has sat unready
- * for a minute are all `waiting-on-you`, however differently they got there.
- */
-/**
- * The **stored lifecycle**: the fold of the session's append-only log.
- *
- * It answers whether the work is finished, not whether a process is running —
- * stopping a session does not move it, because the worktrees are still there and
- * the work is exactly as unfinished as it was.
+ * `SessionState` is the stored lifecycle, the fold of the session's append-only
+ * log. It answers whether the work is finished, not whether a process is
+ * running: stopping a session does not move it, because the worktrees are still
+ * there and the work is exactly as unfinished as it was.
  */
 export type { SessionGroup, SessionState };
 

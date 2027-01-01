@@ -24,7 +24,8 @@ import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
  * a newer memory. What a job the provider refused comes to is
  * `dreamJobOutcome`'s: a rate limit on the
  * workspace's key delays this job alone until the reset, spending no attempt,
- * and a final refusal ends it with no retry and no report.
+ * and a final refusal ends it with no retry and no report. The skill
+ * review and the curation end themselves on one, and log what they left undone.
  */
 @Processor(QUEUE_NAMES.BOT_DREAMS)
 export class BotDreamsProcessor extends WorkerHost {

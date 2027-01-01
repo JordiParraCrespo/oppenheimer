@@ -18011,7 +18011,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a skill that neither a person nor the bot could invoke",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18416,7 +18416,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a reserved name, a pinned skill archived, or a skill that nobody could invoke",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a pinned skill archived, a skill that nobody could invoke, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24261,7 +24261,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a due time on a task with no due date",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a due time on a task with no due date, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25323,7 +25323,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the milestone would start after it ends",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a milestone that would start after it ends, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -17266,7 +17266,7 @@ export type CreateBotSkillData = {
 
 export type CreateBotSkillErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a skill that neither a person nor the bot could invoke
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -17486,7 +17486,7 @@ export type UpdateBotSkillData = {
 
 export type UpdateBotSkillErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a reserved name, a pinned skill archived, or a skill that nobody could invoke
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a pinned skill archived, a skill that nobody could invoke, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -20158,7 +20158,7 @@ export type UpdateTaskData = {
 
 export type UpdateTaskErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a due time on a task with no due date
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a due time on a task with no due date, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -20629,7 +20629,7 @@ export type UpdateMilestoneData = {
 
 export type UpdateMilestoneErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the milestone would start after it ends
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a milestone that would start after it ends, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**

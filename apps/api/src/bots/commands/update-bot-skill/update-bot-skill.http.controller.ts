@@ -54,7 +54,7 @@ export class UpdateBotSkillHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'Invalid body, or a reserved name, a pinned skill archived, or a skill that nobody could invoke',
+      'Invalid body, a reserved name, a pinned skill archived, a skill that nobody could invoke, or a text that its emoji, which count double, take past the limit',
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async update(
