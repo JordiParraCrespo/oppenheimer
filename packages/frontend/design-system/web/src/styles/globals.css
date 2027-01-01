@@ -233,8 +233,6 @@
     --chart-grid: var(--op-gray-200);
     --chart-axis: var(--op-gray-500);
 
-    /* Third-party brand glyphs ship as black SVGs; flipped on dark. */
-
     /* ---- Terminal — the product's primary surface ---------------------
        A real console, so it keeps its own ramp rather than borrowing the
        UI's: output has to stay legible at 13px mono over long sessions. In
