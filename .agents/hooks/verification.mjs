@@ -407,8 +407,8 @@ let recording = false;
  * change is fingerprinted now, and when the process exits 0 with the code
  * still the same, the eval is recorded as having checked it. An edit made
  * while the eval ran is not vouched for. `scripts/evals/bot-turn.ts` calls it
- * as it loads, for every bot eval; an eval with a runner of its own calls it
- * itself.
+ * as it loads, for every eval on it, and `scripts/evals/support/api-eval.mjs` for
+ * those that ask a running API, unless it grades a saved report.
  */
 export function startEvalRecording(root, name) {
   if (recording) return;

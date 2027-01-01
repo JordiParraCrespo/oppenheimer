@@ -3,36 +3,7 @@ import { join } from 'node:path';
 import { arg } from '@oppenheimer/evals-sdk/node';
 import { AgentEval } from './agent-eval.mjs';
 import { log } from './run.mjs';
-
-/** The turns of a saved report, in the place of new ones. */
-class SavedTurns {
-  constructor(path) {
-    const {
-      results,
-      runs,
-      verdict: _,
-      verdicts: _each,
-      comparison: _between,
-      ...about
-    } = JSON.parse(readFileSync(path, 'utf8'));
-    if (!Array.isArray(results)) throw new Error(`${path} is no report of an eval on the SDK.`);
-    Object.assign(this, { results, runs, about: { ...about, mode: 'graded again' } });
-  }
-
-  /** Those of `cases` that it has. */
-  among(cases) {
-    const ids = new Set(this.results.map(({ caseId }) => caseId));
-    for (const id of ids)
-      if (!cases.some((item) => item.id === id)) log(`left out: ${id} is no case any more`);
-    return cases.filter(({ id }) => ids.has(id));
-  }
-
-  turn({ id }, index) {
-    const saved = this.results.find((run) => run.caseId === id && run.index === index);
-    if (!saved?.turn) throw new Error(`the report has no such turn: ${saved?.checks[0].why}`);
-    return saved.turn;
-  }
-}
+import { SavedTurns } from './saved-turns.mjs';
 
 /**
  * An eval of Claude Code whose cases are in `cases.json`, with the prompt they are put in, and whose
@@ -88,14 +59,13 @@ export class CaseEval extends AgentEval {
       mode: 'agent',
       ref: arg('ref') ?? 'HEAD',
       about: { ...(saved ? saved.about : this.aboutAgent()), ...this.aboutGrader() },
-      cases: saved ? saved.among(this.cases) : this.cases,
+      cases: this.cases,
       parallel: this.parallel,
-      ...(saved && { runs: saved.runs }),
-      turn: async (item, _variant, index) => {
-        if (saved) return saved.turn(item, index);
+      turn: async (item) => {
         log(`▶ ${item.id} (${this.model})`);
         return this.turn(item);
       },
+      ...saved?.commandFor(this.cases),
       grade: (turn, item) => this.checks(turn, item),
     });
   }

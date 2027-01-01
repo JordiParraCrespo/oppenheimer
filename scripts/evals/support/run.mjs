@@ -39,3 +39,13 @@ export function runBeside(command, args, cwd, options) {
 
 /** On stderr, as it goes: the verdicts are on stdout, at the end. */
 export const log = (message) => process.stderr.write(`${message}\n`);
+
+/** Runs an eval. One that could not be run exits 2, so nothing takes it for a pass or a failure. */
+export async function orUndecided(runEval) {
+  try {
+    await runEval();
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 2;
+  }
+}
