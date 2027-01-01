@@ -1,8 +1,9 @@
+import { defineResource } from '@oppenheimer/backend-authz';
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
 import { AccessGrantEntity } from '../domain/access-grant.entity';
-import { AccessGrantResponseMapper } from '../dtos/authz-response.mapper';
+import { AccessGrantResponseMapper, toResourceDto } from '../dtos/authz-response.mapper';
 
 const grant = AccessGrantEntity.create({
   id: 'grant-1',
@@ -38,6 +39,57 @@ describe('AccessGrantResponseMapper.toPageResponse', () => {
         },
       ],
       meta: { total: 41, page: 2, limit: 20, totalPages: 3 },
+    });
+  });
+});
+
+describe('toResourceDto', () => {
+  it('answers all a resource declares of itself but its columns', () => {
+    const project = defineResource({
+      subject: 'Project',
+      label: 'Projects',
+      group: 'control-plane',
+      actions: [
+        { name: 'delete', label: 'Delete', sensitive: true },
+        { name: 'read', sensitive: false },
+      ],
+      fields: ['name'],
+      keys: { organization: 'organizationId' },
+      scopes: ['organization'],
+      credentialScope: 'projects',
+    });
+
+    expect(toResourceDto(project)).toStrictEqual({
+      subject: 'Project',
+      label: 'Projects',
+      group: 'control-plane',
+      actions: [
+        { name: 'delete', label: 'Delete', sensitive: true },
+        { name: 'read', sensitive: false },
+      ],
+      fields: ['name'],
+      scopes: ['organization'],
+      credentialScope: 'projects',
+    });
+  });
+
+  // `toStrictEqual`: a key that is there and undefined is one the resource declared.
+  it('leaves out what a resource does not declare', () => {
+    const plain = defineResource({
+      subject: 'Role',
+      label: 'Roles',
+      group: 'platform',
+      actions: [{ name: 'read' }],
+      keys: {},
+      scopes: [],
+    });
+
+    expect(toResourceDto(plain)).toStrictEqual({
+      subject: 'Role',
+      label: 'Roles',
+      group: 'platform',
+      actions: [{ name: 'read' }],
+      scopes: [],
     });
   });
 });

@@ -1,13 +1,20 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { HostAccessPort } from '../application/access/host-access.port';
+import type { HostClaudeAccountsPort } from '../application/claude-accounts/host-claude-accounts.port';
 import { type HostAssertionPort } from '../application/credentials/host-assertion.port';
 import type { HostKeyPort } from '../application/credentials/host-key.port';
 import type { HostDiagnosisPort } from '../application/diagnosis/host-diagnosis.port';
+import type { HostUsagePort } from '../application/overview/host-usage.port';
+import type { HostPresencePort } from '../application/presence/host-presence.port';
 import type { HostVitalsPort } from '../application/presence/host-vitals.port';
+import type { HostRemoteControlPort } from '../application/settings/host-remote-control.port';
+import type { HostSettingsPort } from '../application/settings/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import { type HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
+import type { IpGeolocationPort } from '../infrastructure/ip-geolocation.port';
+import type { LegacyReplayMarkerPort } from '../infrastructure/legacy-replay-marker.port';
 
 /**
  * The hosts module's ports as typed fakes: fresh per call, every method listed,
@@ -136,5 +143,78 @@ export function hostDiagnosisFake(answers: Partial<HostDiagnosisPort> = {}): Hos
   const fake = fakeOf<HostDiagnosisPort>('HostDiagnosisPort');
   return fake.track({
     diagnose: vi.fn(answers.diagnose ?? fake.unexpected('diagnose')),
+  });
+}
+
+export type HostClaudeAccountsFake = PortFake<HostClaudeAccountsPort>;
+
+export function hostClaudeAccountsFake(
+  answers: Partial<HostClaudeAccountsPort> = {},
+): HostClaudeAccountsFake {
+  const fake = fakeOf<HostClaudeAccountsPort>('HostClaudeAccountsPort');
+  return fake.track({
+    signedInLike: vi.fn(answers.signedInLike ?? fake.unexpected('signedInLike')),
+  });
+}
+
+export type HostUsageFake = PortFake<HostUsagePort>;
+
+export function hostUsageFake(answers: Partial<HostUsagePort> = {}): HostUsageFake {
+  const fake = fakeOf<HostUsagePort>('HostUsagePort');
+  return fake.track({
+    countRunningSessions: vi.fn(
+      answers.countRunningSessions ?? fake.unexpected('countRunningSessions'),
+    ),
+  });
+}
+
+export type HostPresenceFake = PortFake<HostPresencePort>;
+
+export function hostPresenceFake(answers: Partial<HostPresencePort> = {}): HostPresenceFake {
+  const fake = fakeOf<HostPresencePort>('HostPresencePort');
+  return fake.track({
+    observe: vi.fn(answers.observe ?? fake.unexpected('observe')),
+    connectedFrom: vi.fn(answers.connectedFrom ?? fake.unexpected('connectedFrom')),
+  });
+}
+
+export type HostRemoteControlFake = PortFake<HostRemoteControlPort>;
+
+export function hostRemoteControlFake(
+  answers: Partial<HostRemoteControlPort> = {},
+): HostRemoteControlFake {
+  const fake = fakeOf<HostRemoteControlPort>('HostRemoteControlPort');
+  return fake.track({
+    sendToHost: vi.fn(answers.sendToHost ?? fake.unexpected('sendToHost')),
+    sendToOwner: vi.fn(answers.sendToOwner ?? fake.unexpected('sendToOwner')),
+  });
+}
+
+export type HostSettingsFake = PortFake<HostSettingsPort>;
+
+export function hostSettingsFake(answers: Partial<HostSettingsPort> = {}): HostSettingsFake {
+  const fake = fakeOf<HostSettingsPort>('HostSettingsPort');
+  return fake.track({
+    set: vi.fn(answers.set ?? fake.unexpected('set')),
+  });
+}
+
+export type IpGeolocationFake = PortFake<IpGeolocationPort>;
+
+export function ipGeolocationFake(answers: Partial<IpGeolocationPort> = {}): IpGeolocationFake {
+  const fake = fakeOf<IpGeolocationPort>('IpGeolocationPort');
+  return fake.track({
+    lookup: vi.fn(answers.lookup ?? fake.unexpected('lookup')),
+  });
+}
+
+export type LegacyReplayMarkerFake = PortFake<LegacyReplayMarkerPort>;
+
+export function legacyReplayMarkerFake(
+  answers: Partial<LegacyReplayMarkerPort> = {},
+): LegacyReplayMarkerFake {
+  const fake = fakeOf<LegacyReplayMarkerPort>('LegacyReplayMarkerPort');
+  return fake.track({
+    isBurned: vi.fn(answers.isBurned ?? fake.unexpected('isBurned')),
   });
 }

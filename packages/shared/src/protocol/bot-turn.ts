@@ -42,6 +42,9 @@ export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 160_000;
 /** How long a turn may run on the host before the runner ends it, in seconds. */
 export const BOT_TURN_MAX_SECONDS = Duration.hours(4).toSeconds();
 
+/** The longest name of a bot's own folder. */
+const BOT_HOME_SLUG_MAX_CHARS = 64;
+
 /**
  * A bot's own folder's name: lowercase letters, digits and dashes. A function,
  * not one schema: a schema two messages share is emitted as an unnamed
@@ -51,11 +54,19 @@ export const botHomeSlug = () =>
   z
     .string()
     .min(1)
-    .max(64)
+    .max(BOT_HOME_SLUG_MAX_CHARS)
     .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /** The longest path inside a home, relative to it. */
 export const BOT_HOME_PATH_MAX_CHARS = 1_024;
+
+/** The longest key or token a run is given, and the longest address of its endpoint. */
+const BOT_TURN_CREDENTIAL_MAX_CHARS = 512;
+const BOT_TURN_BASE_URL_MAX_CHARS = 512;
+
+/** The longest bot's name, and the longest id of its workspace, a home is labelled with. */
+const BOT_TURN_BOT_NAME_MAX_CHARS = 120;
+const BOT_TURN_WORKSPACE_ID_MAX_CHARS = 64;
 
 /** Claude Code's conversation id, a UUID it chose on the turn that started it. */
 const conversationIdSchema = wireUuid();
@@ -85,9 +96,9 @@ export const botTurnSchema = z.object({
   effort: z.enum(CLAUDE_LEVELS).optional(),
   credential: z
     .object({
-      apiKey: z.string().min(1).max(512),
+      apiKey: z.string().min(1).max(BOT_TURN_CREDENTIAL_MAX_CHARS),
       /** An Anthropic-compatible endpoint, for GLM. */
-      baseUrl: absoluteUrlSchema.max(512).optional(),
+      baseUrl: absoluteUrlSchema.max(BOT_TURN_BASE_URL_MAX_CHARS).optional(),
       /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
       bearer: z.boolean().optional(),
       /**
@@ -105,8 +116,8 @@ export const botTurnSchema = z.object({
   bot: z
     .object({
       id: wireUuid(),
-      name: z.string().max(120),
-      workspaceId: z.string().min(1).max(64),
+      name: z.string().max(BOT_TURN_BOT_NAME_MAX_CHARS),
+      workspaceId: z.string().min(1).max(BOT_TURN_WORKSPACE_ID_MAX_CHARS),
     })
     .optional(),
   /** `AGENTS.md`, the bot's manual as the API rendered it for this turn. */
@@ -157,6 +168,9 @@ export const botTurnOutputSchema = z.object({
 
 export type BotTurnOutputMessage = z.infer<typeof botTurnOutputSchema>;
 
+/** The most of a run's error output its end carries. */
+const BOT_TURN_STDERR_MAX_CHARS = 8_192;
+
 /**
  * The run ended: on its own (`exitCode`), stopped by `bot.turn.stop`
  * (`stopped`), or past `maxSeconds` (`timedOut`). `stderr` is its last
@@ -170,7 +184,7 @@ export const botTurnEndedSchema = z.object({
   timedOut: z.boolean(),
   /** How many `bot.turn.output` messages were sent, so a missing one is seen. */
   outputs: z.number().int().min(0),
-  stderr: z.string().max(8_192),
+  stderr: z.string().max(BOT_TURN_STDERR_MAX_CHARS),
   durationMs: z.number().int().min(0),
 });
 
@@ -190,6 +204,15 @@ export const BOT_HOME_DOCUMENT_MAX_CHARS = 32_768;
 /** The most entries a home's backup lists. */
 export const BOT_HOME_BACKUP_ENTRIES_MAX = 2_000;
 
+/** The longest path one of those entries has. */
+const BOT_HOME_BACKUP_PATH_MAX_CHARS = 512;
+
+/** The longest message of a home's commit. */
+const BOT_HOME_STEP_MAX_CHARS = 120;
+
+/** The longest id of a commit: SHA-256, in hex. */
+const BOT_HOME_COMMIT_MAX_CHARS = 64;
+
 /** The documents a home keeps that Settings also edits, by their file in the home. */
 export const BOT_HOME_SETTINGS_FILES = ['SOUL.md', 'INSTRUCTIONS.md'] as const;
 
@@ -206,7 +229,7 @@ export const botHomeBackupSchema = z.object({
   /** The commit the backup is of, as the home's git names it. */
   commit: z.string().regex(/^[0-9a-f]{7,64}$/),
   /** The commit's message: `turn <id>` or `settings <id>`. */
-  step: z.string().min(1).max(120),
+  step: z.string().min(1).max(BOT_HOME_STEP_MAX_CHARS),
   /** Each document, or null when the home has none fit to send (missing, too long, not text). */
   documents: z.object({
     soul: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS).nullable(),
@@ -214,7 +237,12 @@ export const botHomeBackupSchema = z.object({
     memory: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS).nullable(),
   }),
   entries: z
-    .array(z.object({ path: z.string().min(1).max(512), bytes: z.number().int().min(0) }))
+    .array(
+      z.object({
+        path: z.string().min(1).max(BOT_HOME_BACKUP_PATH_MAX_CHARS),
+        bytes: z.number().int().min(0),
+      }),
+    )
     .max(BOT_HOME_BACKUP_ENTRIES_MAX),
 });
 
@@ -249,7 +277,7 @@ export type BotHomeWriteMessage = z.infer<typeof botHomeWriteSchema>;
 export const botHomeWrittenSchema = z.object({
   type: z.literal('bot.home.written'),
   commandId: commandIdSchema,
-  commit: z.string().max(64),
+  commit: z.string().max(BOT_HOME_COMMIT_MAX_CHARS),
 });
 
 export type BotHomeWrittenMessage = z.infer<typeof botHomeWrittenSchema>;
@@ -364,6 +392,10 @@ export const BOT_JOB_STATES = ['succeeded', 'failed', 'cancelled', 'timed_out', 
 /** The most of a job's log its end carries, from the end. */
 export const BOT_JOB_LOG_TAIL_MAX_CHARS = 4_096;
 
+/** The most paths a job's end names as published, and the longest of them. */
+const BOT_JOB_PUBLISHED_MAX = 20;
+const BOT_JOB_PUBLISHED_PATH_MAX_CHARS = 512;
+
 /**
  * A bot's job ended (`opp job start`), sent unasked by a runner
  * naming `bot.job`, again after each reconnect until it was sent once. The
@@ -386,7 +418,9 @@ export const botJobEndedSchema = z.object({
     /** Why it ended other than by its own exit; empty when it did. */
     reason: z.string().max(BOT_JOB_REASON_MAX_CHARS),
     /** The paths moved into place, relative to the home. */
-    published: z.array(z.string().min(1).max(512)).max(20),
+    published: z
+      .array(z.string().min(1).max(BOT_JOB_PUBLISHED_PATH_MAX_CHARS))
+      .max(BOT_JOB_PUBLISHED_MAX),
     logTail: z.string().max(BOT_JOB_LOG_TAIL_MAX_CHARS),
   }),
 });
@@ -405,6 +439,12 @@ export const BOT_TOOL_DESCRIPTION_MAX_CHARS = 16_000;
 /** The longest JSON a tool's input schema, or a call's arguments, is sent as. */
 export const BOT_TOOL_JSON_MAX_CHARS = 64_000;
 
+/** The shortest a tool's input schema is sent as: an object with nothing in it. */
+const BOT_TOOL_SCHEMA_MIN_CHARS = '{}'.length;
+
+/** The longest id Claude Code gives a tool use. */
+const BOT_TOOL_USE_ID_MAX_CHARS = 128;
+
 /**
  * The largest home a host keeps in Oppenheimer for moving it: its git as one
  * bundle (`git bundle create --all`), uploaded after each commit
@@ -422,6 +462,9 @@ export const BOT_TOOL_RESULT_IMAGES_MAX = 4;
 
 /** The longest base64 image a tool's result carries. */
 export const BOT_TOOL_RESULT_IMAGE_MAX_CHARS = 300_000;
+
+/** The longest media type of such an image. */
+const BOT_TOOL_RESULT_IMAGE_TYPE_MAX_CHARS = 64;
 
 /**
  * The tools of the running turn `commandId`, asked by the runner when
@@ -452,7 +495,7 @@ export const botToolListedSchema = z.object({
           .regex(/^[a-z][a-z0-9_]*$/),
         description: z.string().max(BOT_TOOL_DESCRIPTION_MAX_CHARS),
         /** The input's JSON Schema, as JSON text. */
-        inputSchema: z.string().min(2).max(BOT_TOOL_JSON_MAX_CHARS),
+        inputSchema: z.string().min(BOT_TOOL_SCHEMA_MIN_CHARS).max(BOT_TOOL_JSON_MAX_CHARS),
         /** It only reads, so calls to it may run side by side. */
         readOnly: z.boolean().optional(),
         /** Loaded up front rather than behind the tool search. */
@@ -476,7 +519,7 @@ export const botToolCallSchema = z.object({
   /** The call's input, as JSON text of an object. */
   arguments: z.string().max(BOT_TOOL_JSON_MAX_CHARS),
   /** Claude Code's id for the tool use, so the chat ties the call's data to its step. */
-  toolUseId: z.string().max(128).optional(),
+  toolUseId: z.string().max(BOT_TOOL_USE_ID_MAX_CHARS).optional(),
 });
 
 export type BotToolCallMessage = z.infer<typeof botToolCallSchema>;
@@ -491,7 +534,7 @@ export const botToolResultSchema = z.object({
     .array(
       z.object({
         data: z.string().max(BOT_TOOL_RESULT_IMAGE_MAX_CHARS),
-        mimeType: z.string().min(1).max(64),
+        mimeType: z.string().min(1).max(BOT_TOOL_RESULT_IMAGE_TYPE_MAX_CHARS),
       }),
     )
     .max(BOT_TOOL_RESULT_IMAGES_MAX)

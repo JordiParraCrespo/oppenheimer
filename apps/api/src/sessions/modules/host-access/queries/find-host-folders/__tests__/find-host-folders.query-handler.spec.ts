@@ -2,9 +2,10 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../../../__tests__/ids.spec-support';
-import type { HostAccessPort } from '../../../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
 import { recentFoldersFake } from '../../../../../__tests__/sessions-ports.spec-support';
-import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
+import { hostFoldersFake } from '../../../__tests__/host-access-ports.spec-support';
+import type { HostFoldersOutcome } from '../../../application/host-folders.port';
 import { HostFoldersResponseMapper } from '../../../dtos/host-folders-response.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
@@ -38,10 +39,8 @@ const LISTING = {
 const RECENT = [{ path: '/home/jordi/notes', lastUsedAt: new Date('2026-10-14T10:00:00Z') }];
 
 function harness(outcome: HostFoldersOutcome) {
-  const hosts: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
-  const folders: HostFoldersPort = { list: vi.fn().mockResolvedValue(outcome), find: vi.fn() };
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const folders = hostFoldersFake({ list: async () => outcome });
   const sessions = recentFoldersFake({ findRecentFolders: async () => RECENT });
   const handler = new FindHostFoldersQueryHandler(hosts, folders, sessions);
   return { hosts, folders, sessions, handler };

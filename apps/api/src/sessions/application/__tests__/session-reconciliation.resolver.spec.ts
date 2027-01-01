@@ -12,7 +12,7 @@ import { testId } from '../../../__tests__/ids.spec-support';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';
-import { sessionDispatchFake } from '../../__tests__/sessions-ports.spec-support';
+import { cloudFilesFake, sessionDispatchFake } from '../../__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -22,7 +22,6 @@ import {
 import type { HostSessionRow } from '../../database/work-session.repository.port';
 import { SessionTerminalWatchEntity } from '../../domain/terminal/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import type { CloudFilesPort } from '../cloud/cloud-files.port';
 import { CloudTaskFactory } from '../cloud/cloud-task.factory';
 import { SessionLaunchSpecFactory } from '../launch/session-launch.factory';
 import { SessionReconciliationResolver } from '../runner-events/session-reconciliation.resolver';
@@ -87,12 +86,10 @@ function stopping(state: 'starting' | 'open', ago = 0, seen = false): WorkSessio
 
 function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] = []) {
   let minted = 0;
-  const cloudFiles = {
-    keep: vi.fn(),
-    link: vi.fn(async () => `https://api.test/f/link-${++minted}`),
+  const cloudFiles = cloudFilesFake({
+    link: async () => `https://api.test/f/link-${++minted}`,
     sampleLink: () => '',
-    open: vi.fn(),
-  } satisfies CloudFilesPort;
+  });
   // Reconciliation reads the host's rows and appends a stop only under the row
   // lock; any other read or write of the sessions is not its to make.
   const sessions = workSessionRepositoryFake({

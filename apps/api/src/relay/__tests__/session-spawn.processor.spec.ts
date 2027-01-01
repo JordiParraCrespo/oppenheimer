@@ -4,6 +4,7 @@ import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { QueryFailedError } from 'typeorm';
 import { testId } from '../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
+import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 
@@ -35,7 +36,13 @@ describe('what a session.spawn logs', () => {
 
   async function refusedWith(failure: Error) {
     const send = vi.fn();
-    const processor = new SessionSpawnProcessor({ spawn: vi.fn().mockRejectedValue(failure) });
+    const processor = new SessionSpawnProcessor(
+      sessionSpawnFake({
+        spawn: async () => {
+          throw failure;
+        },
+      }),
+    );
     await processor.onSpawn(runnerLinkFake({ hostId: testId('host-1'), send }), ask);
     return send;
   }

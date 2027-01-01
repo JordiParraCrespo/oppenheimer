@@ -2,11 +2,14 @@ import { assignProps } from '@oppenheimer/frontend-core/kernel';
 import type {
   CiFindingFlake,
   CiFindingRelation,
+  GithubRefusal,
   MergeMethod,
   PullRequestAnalyticsRange,
+  PullRequestCheckState,
   PullRequestLane,
   PullRequestMergeBlocker,
   PullRequestQueueName,
+  PullRequestReadPart,
   PullRequestScope,
 } from '@oppenheimer/shared/schemas/pull-request';
 
@@ -42,15 +45,15 @@ export interface PullRequestAddress {
 }
 
 /** `unavailable`: GitHub would not show them, which is not the same as a commit with none. */
-export type PullRequestChecks = 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+export type PullRequestChecks = PullRequestCheckState;
 
 /** Why GitHub did not answer a read: no access, gone, asked to wait, or no answer. */
-export type ReadRefusal = 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+export type ReadRefusal = GithubRefusal;
 
 /** What GitHub did not give on a read: what of it, and the refusal it gave. It names no repository. */
 export interface UnreadableRepository {
   /** `repository`: nothing could be listed; `pull_requests`: some could not be read; else that part of some. */
-  what: 'repository' | 'pull_requests' | 'files' | 'checks' | 'reviews';
+  what: PullRequestReadPart;
   refusal: ReadRefusal;
 }
 

@@ -89,6 +89,6 @@ When a tool asks, the turn ends on a **Needs input** card in the chat and in the
 
 ## Limits
 
-- A turn has no step or time limit: it runs until the bot answers. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
+- A turn has no step limit, and no time limit in Oppenheimer: it runs until the bot answers. One that runs on the bot's home host is ended after 4 hours. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
 - A bot cannot pair or remove hosts, connect GitHub, Google or Gmail, share sessions, manage API tokens, or delete bots.
 - Not available: calendar tools, files other than images, group chats, bot templates, and writing to a bot from mail.

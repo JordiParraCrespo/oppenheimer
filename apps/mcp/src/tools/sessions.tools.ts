@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { FIELD_BOUNDS, fitsPromptBound, SESSION_TRANSCRIPT_FROM } from '@oppenheimer/shared';
-import { CODING_AGENT_IDS, type CodingAgentId } from '@oppenheimer/shared/agents';
+import {
+  CODING_AGENT_IDS,
+  type CodingAgentId,
+  SESSION_PERMISSIONS,
+  type SessionPermission,
+} from '@oppenheimer/shared/agents';
 import {
   agentTookWorkAfter,
   isSessionSettled,
@@ -63,7 +68,7 @@ export function sessionBody(input: {
   host_id?: string;
   agent?: CodingAgentId;
   name?: string;
-  permission?: 'ask' | 'auto' | 'full';
+  permission?: SessionPermission;
   hidden?: boolean;
 }): Record<string, unknown> {
   const hostId = input.host_id ?? input.project?.defaultHostId ?? undefined;
@@ -234,7 +239,7 @@ export const sessionTools = [
         .describe('Which coding agent; claude-code when omitted'),
       name: z.string().min(1).max(80).optional().describe('A short name for the session'),
       permission: z
-        .enum(['ask', 'auto', 'full'])
+        .enum(SESSION_PERMISSIONS)
         .optional()
         .describe('What the agent may do without asking; ask when omitted'),
       hidden: z

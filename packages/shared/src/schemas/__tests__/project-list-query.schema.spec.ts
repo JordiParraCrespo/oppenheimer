@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listProjectsQuerySchema, PROJECT_IDS_MAX, PROJECT_SLUGS_MAX } from '../project.schema.js';
+import { heldAt, letters, limitsHeldBy } from './refused-at.spec-support.js';
 
 /**
  * A view whose address picks projects by slug (`?project=web,billing`) reads
@@ -40,4 +41,10 @@ describe('listProjectsQuerySchema: ids', () => {
     expect(listProjectsQuerySchema.safeParse({ ids: many }).success).toBe(false);
     expect(listProjectsQuerySchema.safeParse({ ids: ',' }).success).toBe(false);
   });
+});
+
+it('holds a slug it is given to the longest one there is', () => {
+  expect(
+    limitsHeldBy(listProjectsQuerySchema, (over) => ({ slugs: `web,${letters(60 + over)}` })),
+  ).toEqual(heldAt('slugs.1'));
 });

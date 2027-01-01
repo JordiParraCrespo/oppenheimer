@@ -6,28 +6,28 @@ import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import type { AutomationId, SessionId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import { HostErrors } from '../../hosts/domain/hosts.errors';
-import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
-import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import type {
-  AutomationRunTargetPort,
-  RunTargetDecision,
-} from '../application/runs/automation-run-target.port';
-import { AutomationRunTargetRegistry } from '../application/runs/automation-run-target.registry';
-import { RunDispatchResolver } from '../application/runs/run-dispatch.resolver';
-import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
-import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
-import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
-import { runRefusalOf } from '../domain/runs/run-refusal.policy';
-import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
-import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { inboundEventLookupFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
+import { ownerScopeResolverFake } from '../../../__tests__/automations-collaborators.spec-support';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
   automationSettingsRepositoryFake,
-} from './automations-ports.spec-support';
+} from '../../../__tests__/automations-ports.spec-support';
+import { AutomationLimitsResolver } from '../../../application/automation-limits.resolver';
+import type {
+  AutomationRunTargetPort,
+  RunTargetDecision,
+} from '../../../application/runs/automation-run-target.port';
+import { AutomationRunTargetRegistry } from '../../../application/runs/automation-run-target.registry';
+import { RunDispatchResolver } from '../../../application/runs/run-dispatch.resolver';
+import { AutomationEntity } from '../../../domain/automation.entity';
+import { AutomationRunEntity } from '../../../domain/runs/automation-run.entity';
+import { runRefusalOf } from '../../../domain/runs/run-refusal.policy';
+import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
+import { DispatchAutomationRunCommand } from '../dispatch-automation-run.command';
+import { DispatchAutomationRunCommandHandler } from '../dispatch-automation-run.command-handler';
 
 const ownerScope = emptyScope(testId('user-1'), testId('org-1'));
 const NOW = Time.fromDate(new Date('2026-12-30T10:00:00Z'));

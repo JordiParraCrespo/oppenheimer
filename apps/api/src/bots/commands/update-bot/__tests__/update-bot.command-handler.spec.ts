@@ -3,8 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { newId } from '@oppenheimer/backend-ddd';
 import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
@@ -47,9 +46,9 @@ function setup() {
     save: async () => 'saved',
   });
   const groups = botGroupRepositoryFake({ findOneById: async () => None });
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
-  } satisfies HostAccessPort;
+  const hosts = hostAccessFake({
+    assertUsable: async () => ({ probedTools: null }),
+  });
   const handler = new UpdateBotCommandHandler(
     new BotLookupResolver(bots),
     bots,

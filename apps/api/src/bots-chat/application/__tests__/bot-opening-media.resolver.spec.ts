@@ -22,6 +22,7 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
   botMessageRepositoryFake,
+  botOpeningMediaReaderFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -81,7 +82,7 @@ function setup(
     store: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
   };
-  const reader: BotOpeningMediaReaderPort = { kind, read: vi.fn(async () => reading) };
+  const reader = botOpeningMediaReaderFake({ kind, read: async () => reading });
   const resolver = new BotOpeningMediaResolver(
     botMessageRepositoryFake(messages),
     new BotAttachmentStorePolicy(

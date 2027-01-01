@@ -16,7 +16,7 @@ import {
   type RunnerCapability,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import { RelayBotHomeFilesAdapter } from '../relay-bot-home-files.adapter';
 
@@ -36,12 +36,9 @@ function harness(capabilities: RunnerCapability[]) {
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(link),
-  };
+  const links = linkRegistryFake({
+    find: () => link,
+  });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelayBotHomeFilesAdapter(links, replies) };
 }

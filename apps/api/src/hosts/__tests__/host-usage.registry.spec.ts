@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
-import type { HostUsagePort } from '../application/overview/host-usage.port';
 import { HostUsageRegistry } from '../application/overview/host-usage.registry';
 import { presenceOf } from './host-rows.spec-support';
+import { hostUsageFake } from './hosts-ports.spec-support';
 
-function usage(counts: Record<string, number>): HostUsagePort {
-  return { countRunningSessions: vi.fn(async () => new Map(Object.entries(counts))) };
+function usage(counts: Record<string, number>) {
+  return hostUsageFake({ countRunningSessions: async () => new Map(Object.entries(counts)) });
 }
 
 describe('HostUsageRegistry', () => {

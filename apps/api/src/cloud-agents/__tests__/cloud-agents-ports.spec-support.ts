@@ -3,6 +3,8 @@ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { CloudAgentProvider } from '../application/cloud-agent-provider.port';
 import type { CloudRunsPort } from '../application/cloud-runs.port';
 import type { CloudAgentCredentialRepositoryPort } from '../database/cloud-agent-credential.repository.port';
+import type { CursorCloudAgentsPort } from '../infrastructure/cursor-cloud-agents.port';
+import type { KeySealerPort } from '../infrastructure/key-sealer.port';
 
 /**
  * The cloud-agents module's ports as typed fakes: fresh per call, every method listed,
@@ -53,5 +55,33 @@ export function cloudRunsFake(answers: Partial<CloudRunsPort> = {}): CloudRunsFa
     find: vi.fn(answers.find ?? fake.unexpected('find')),
     read: vi.fn(answers.read ?? fake.unexpected('read')),
     followUp: vi.fn(answers.followUp ?? fake.unexpected('followUp')),
+  });
+}
+
+export type CursorCloudAgentsFake = PortFake<CursorCloudAgentsPort>;
+
+export function cursorCloudAgentsFake(
+  answers: Partial<CursorCloudAgentsPort> = {},
+): CursorCloudAgentsFake {
+  const fake = fakeOf<CursorCloudAgentsPort>('CursorCloudAgentsPort');
+  return fake.track({
+    me: vi.fn(answers.me ?? fake.unexpected('me')),
+    launch: vi.fn(answers.launch ?? fake.unexpected('launch')),
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+    followUp: vi.fn(answers.followUp ?? fake.unexpected('followUp')),
+    models: vi.fn(answers.models ?? fake.unexpected('models')),
+    repositories: vi.fn(answers.repositories ?? fake.unexpected('repositories')),
+  });
+}
+
+export type KeySealerFake = PortFake<KeySealerPort>;
+
+export function keySealerFake(answers: Partial<KeySealerPort> = {}): KeySealerFake {
+  const fake = fakeOf<KeySealerPort>('KeySealerPort');
+  return fake.track({
+    isConfigured: vi.fn(answers.isConfigured ?? fake.unexpected('isConfigured')),
+    seal: vi.fn(answers.seal ?? fake.unexpected('seal')),
+    open: vi.fn(answers.open ?? fake.unexpected('open')),
   });
 }

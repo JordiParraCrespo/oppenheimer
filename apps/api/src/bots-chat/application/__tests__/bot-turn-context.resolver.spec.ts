@@ -28,8 +28,10 @@ import {
   botApprovalRepositoryFake,
   botConversationRepositoryFake,
   botConversationSummaryRepositoryFake,
+  botHostConversationRepositoryFake,
   botMessageRepositoryFake,
   botTurnRepositoryFake,
+  ownerHostsFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
@@ -46,7 +48,6 @@ import {
 } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
-import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import {
@@ -174,10 +175,10 @@ function setup(
   });
   approval.approve(testId('owner-1'), new Date('2026-10-15T08:59:00Z'));
   if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
-  const hostConversations = {
-    find: vi.fn(async () => Option(conversation.hostConversation)),
-    remember: vi.fn(async () => {}),
-  } satisfies BotHostConversationRepositoryPort;
+  const hostConversations = botHostConversationRepositoryFake({
+    find: async () => Option(conversation.hostConversation),
+    remember: async () => {},
+  });
   const conversations = watched(
     botConversationRepositoryFake({
       findChannelChat: async () => Option(conversation.channelChat),
@@ -229,7 +230,7 @@ function setup(
         return conversation.ownerLeft ? null : owner;
       },
     }),
-    { hostsOf: vi.fn(hostsOf) },
+    ownerHostsFake({ hostsOf }),
     turns,
     new BotTurnChannelPolicy(conversations),
     Object.assign(botToolboxOver(), {

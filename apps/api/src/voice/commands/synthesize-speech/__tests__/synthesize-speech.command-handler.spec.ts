@@ -3,6 +3,10 @@ import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared'
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
+import {
+  spokenAudioFake,
+  voiceSettingsRepositoryFake,
+} from '../../../__tests__/voice-ports.spec-support';
 import type { Synthesizer } from '../../../application/synthesis/synthesis-provider.port';
 import { SynthesisProviderRegistry } from '../../../application/synthesis/synthesis-provider.registry';
 import { VoiceSynthesisResolver } from '../../../application/synthesis/voice-synthesis.resolver';
@@ -10,7 +14,6 @@ import {
   VoiceSynthesisTextInvalidError,
   VoiceSynthesisUnavailableError,
 } from '../../../application/voice-errors.factory';
-import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { SynthesizeSpeechCommand } from '../synthesize-speech.command';
 import { SynthesizeSpeechCommandHandler } from '../synthesize-speech.command-handler';
@@ -42,13 +45,15 @@ function speech(
       return answer;
     }),
   };
-  const repository: VoiceSettingsRepositoryPort = {
+  const repository = voiceSettingsRepositoryFake({
     find: async () => settings,
-    put: vi.fn(),
-  };
-  const resolver = new VoiceSynthesisResolver(new SynthesisProviderRegistry([voice]), {
-    peak: async () => peak,
   });
+  const resolver = new VoiceSynthesisResolver(
+    new SynthesisProviderRegistry([voice]),
+    spokenAudioFake({
+      peak: async () => peak,
+    }),
+  );
   return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository, clock) };
 }
 

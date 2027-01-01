@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import type {
   Options,
   Query,
+  SDKAPIRetryMessage,
   SDKAssistantMessageError,
   SDKMessage,
   SDKResultSuccess,
@@ -70,12 +71,18 @@ async function collect(events: AsyncIterable<BotEngineEvent>): Promise<BotEngine
   return out;
 }
 
+/** No delay, which the SDK's type forbids: the engine reads it off a process it does not own. */
+type RetryWithoutDelay = Pick<SDKAPIRetryMessage, 'type' | 'subtype' | 'error_status' | 'error'>;
+
 /**
  * Makes the SDK's `query` record its options and replay `messages`, which
  * may depend on them and on `closed`, which settles when the query is closed.
  */
 function scripted(
-  messages: (options: Options, closed: Promise<void>) => AsyncIterable<SDKMessage> | SDKMessage[],
+  messages: (
+    options: Options,
+    closed: Promise<void>,
+  ) => AsyncIterable<SDKMessage> | (SDKMessage | RetryWithoutDelay)[],
 ) {
   const seen: { prompt?: string | AsyncIterable<unknown>; options?: Options; closed: boolean } = {
     closed: false,
@@ -97,7 +104,7 @@ function scripted(
           seen.closed = true;
           onClose();
         },
-      } satisfies AsyncIterable<SDKMessage> & Pick<Query, 'close'>;
+      } satisfies AsyncIterable<SDKMessage | RetryWithoutDelay> & Pick<Query, 'close'>;
     },
   );
   return { seen };
@@ -757,13 +764,12 @@ describe('ClaudeBotEngine', () => {
   it('says it is retrying when Claude Code retries a refused call, and why', async () => {
     scripted(() => [
       apiRetry({ retry_delay_ms: 30_000, error_status: 429, error: 'rate_limit' }),
-      // No delay, which the SDK's type forbids: the engine reads it off a process it does not own.
       {
         type: 'system',
         subtype: 'api_retry',
         error_status: 529,
         error: 'overloaded',
-      } as unknown as SDKMessage,
+      },
       success({ result: 'ok' }),
     ]);
 

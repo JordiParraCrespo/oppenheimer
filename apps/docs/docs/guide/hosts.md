@@ -18,7 +18,7 @@ The runner holds one outbound connection to Oppenheimer. It opens no port, and n
 | A lasting machine | The runner refuses machines that look temporary (Docker or Podman containers, CI, Codespaces, dev containers, Kubernetes pods). |
 | Agent CLIs | Optional at install: Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi (`omp`, which needs Bun), Antigravity (`agy`), Vercel's fx, Muse (Meta's Muse Code), Qwen Code (`qwen`, from npm, which needs Node.js 22) and GitHub's `gh`. The default is Claude Code and `gh`. ZCode is not offered: Z.ai publishes no terminal release to install, so install it yourself and the runner finds `zcode` on your PATH. Hermes is not installed for you either: run Nous Research's installer on the host. |
 
-Sessions are capped at 20 per host by default.
+There is no limit on sessions per host. `oppenheimer-runner doctor` reports a problem when less than 2 GiB is free where they live.
 
 ## Adding a host
 

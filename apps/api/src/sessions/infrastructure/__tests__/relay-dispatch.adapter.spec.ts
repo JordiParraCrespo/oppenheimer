@@ -1,5 +1,9 @@
 import type { HostId, OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  linkRegistryFake,
+  parkedFileFake,
+} from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -10,8 +14,6 @@ import {
   sessionInputSchema,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
-import type { ParkedFilePort } from '../../../links/application/parked-file.port';
 import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
@@ -59,18 +61,8 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const images = {
-    park: vi.fn(),
-    stage: vi.fn(),
-    claim: vi.fn(),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort;
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const images = parkedFileFake({ park: async () => undefined });
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   return { link, images, adapter: new RelayDispatchAdapter(links, images) };
 }
 

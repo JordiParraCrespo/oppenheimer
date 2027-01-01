@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   createMilestoneSchema,
   createTaskSchema,
+  MILESTONE_NAME_MAX,
+  TASK_BLOCKED_REASON_MAX,
+  TASK_NOTES_MAX,
+  TASK_TITLE_MAX,
   updateMilestoneSchema,
   updateTaskSchema,
 } from '../task.schema.js';
-import { refusedAt } from './refused-at.spec-support.js';
+import { heldAt, letters, limitsHeldBy, refusedAt, uuidAt } from './refused-at.spec-support.js';
 
 const day = '2027-03-01';
 const nextDay = '2027-03-02';
@@ -45,5 +49,29 @@ describe.each([
   it('may have either day alone', () => {
     expect(refusedAt(schema, { ...milestone, startDate: day, targetDate: null })).toEqual([]);
     expect(refusedAt(schema, { ...milestone, targetDate: day })).toEqual([]);
+  });
+});
+
+describe('the plan’s limits', () => {
+  it('hold a task to its title, its notes and why it is blocked', () => {
+    const task = (over: number) => ({
+      title: letters(TASK_TITLE_MAX + over),
+      notes: letters(TASK_NOTES_MAX + over),
+      blockedReason: letters(TASK_BLOCKED_REASON_MAX + over),
+    });
+    expect(limitsHeldBy(createTaskSchema, task)).toEqual(heldAt('title', 'notes'));
+    expect(limitsHeldBy(updateTaskSchema, task)).toEqual(heldAt('title', 'notes', 'blockedReason'));
+  });
+
+  it.each([
+    ['made', createMilestoneSchema],
+    ['changed', updateMilestoneSchema],
+  ])('hold a milestone that is %s to its name', (_, schema) => {
+    expect(
+      limitsHeldBy(schema, (over) => ({
+        name: letters(MILESTONE_NAME_MAX + over),
+        projectId: uuidAt(1),
+      })),
+    ).toEqual(heldAt('name'));
   });
 });

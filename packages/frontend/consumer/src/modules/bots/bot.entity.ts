@@ -11,6 +11,7 @@ import type {
   BotAuthor,
   BotAvatarColor,
   BotDocumentName,
+  BotFollowUpStatus,
   BotMemoryScope,
   BotMemoryTier,
   BotPermission,
@@ -502,7 +503,7 @@ export interface BotFollowUp {
   id: string;
   /** What the bot looks at, in its words. */
   target: string;
-  status: 'active' | 'completed' | 'cancelled' | 'expired';
+  status: BotFollowUpStatus;
   /** When the next check, or the expiry, is due; null once it ended. */
   nextCheckAt: Date | null;
 }

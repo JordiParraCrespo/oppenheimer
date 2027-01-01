@@ -18,34 +18,33 @@ import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
-import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
 import {
   hostAccessFake,
   hostKeyFake,
+  hostPresenceFake,
+  hostRemoteControlFake,
   hostRepositoryFake,
+  legacyReplayMarkerFake,
 } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { HostAssertionResolver } from '../../hosts/application/credentials/host-assertion.resolver';
-import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
-import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
-import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
-import type {
-  RecordSessionEventsPort,
-  RunnerEventBatch,
-} from '../../sessions/application/runner-events/record-session-events.port';
-import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
-import type {
-  AttachTicket,
-  SessionLookupPort,
-} from '../../sessions/application/session-lookup.port';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
+import {
+  recordSessionEventsFake,
+  sessionLookupFake,
+  sessionReconciliationFake,
+  sessionSpawnFake,
+} from '../../sessions/__tests__/sessions-ports.spec-support';
+import type { RunnerEventBatch } from '../../sessions/application/runner-events/record-session-events.port';
+import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { RelayHostBrowserAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-computer.adapter';
 import { sessionShareAdmissionFake } from '../../sessions/modules/sharing/__tests__/sharing-ports.spec-support';
@@ -62,10 +61,7 @@ import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor
 import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
-const remoteControl: HostRemoteControlPort = {
-  sendToHost: async () => {},
-  sendToOwner: async () => {},
-};
+const remoteControl = hostRemoteControlFake({ sendToHost: async () => undefined });
 
 /**
  * The real runner binary against the real relay, minus Postgres and Redis. Real: the
@@ -187,7 +183,7 @@ async function boot(): Promise<World> {
   });
 
   const batches: RunnerEventBatch[] = [];
-  const events: RecordSessionEventsPort = {
+  const events = recordSessionEventsFake({
     record: async (batch) => {
       batches.push(batch);
       return {
@@ -196,44 +192,33 @@ async function boot(): Promise<World> {
         rejected: [],
       };
     },
-  };
-  const presence: HostPresencePort = {
-    observe: vi.fn().mockResolvedValue('recorded'),
-    connectedFrom: vi.fn().mockResolvedValue(undefined),
-  };
-  const reconciliation: SessionReconciliationPort = {
-    reconcile: vi
-      .fn()
-      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
-    settleStops: vi.fn().mockResolvedValue(undefined),
-  };
+  });
+  const presence = hostPresenceFake({
+    observe: async () => 'recorded',
+    connectedFrom: async () => undefined,
+  });
+  const reconciliation = sessionReconciliationFake({
+    reconcile: async () => ({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: async () => undefined,
+  });
   const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
-  const lookup: SessionLookupPort = {
+  const lookup = sessionLookupFake({
     findAttachTarget: async (id) =>
       id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' } : null,
-    findCredentialTarget: vi.fn().mockResolvedValue(null),
-  };
-  const workspaces_: WorkspaceLookupPort = {
-    slugOf: vi.fn().mockResolvedValue('jordi'),
-    isMember: vi.fn().mockResolvedValue(true),
-    ownedBy: vi.fn().mockResolvedValue([]),
-    ownedOnlyBy: vi.fn().mockResolvedValue([]),
-    ownerOf: vi.fn().mockResolvedValue(null),
-  };
+    findCredentialTarget: async () => null,
+  });
+  const workspaces_ = workspaceLookupFake({ isMember: async () => true });
 
   const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-    requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-  };
+  const owners = credentialOwnerFake({
+    findActiveOwner: async () => activeOwner({ id: USER }),
+  });
   const assertions = new HostAssertionResolver(
     hosts,
     cache,
     config,
     owners,
-    {
-      isBurned: async () => false,
-    },
+    legacyReplayMarkerFake({ isBurned: async () => false }),
     systemClock,
   );
   const replies = new InProcessLinkReplies();

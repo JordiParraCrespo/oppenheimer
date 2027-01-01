@@ -21,11 +21,13 @@ import { sessionOf, sessionTurnOf } from '../../../../../__tests__/bot-entities.
 import { botOwnerScopeResolverFake } from '../../../../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../../../../__tests__/call-clock.spec-support';
 import { BotWakeTurnsResolver } from '../../../../../application/turns/bot-wake-turns.resolver';
-import { botSubscriptionRepositoryFake } from '../../../__tests__/work-ports.spec-support';
+import {
+  botStallChecksFake,
+  botSubscriptionRepositoryFake,
+} from '../../../__tests__/work-ports.spec-support';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { activityMarkOf, type LookState } from '../../../domain/sessions/bot-session-look.policy';
 import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
-import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
 import { CheckStalledSessionCommand } from '../check-stalled-session.command';
 import { CheckStalledSessionCommandHandler } from '../check-stalled-session.command-handler';
 
@@ -110,7 +112,7 @@ function setup(options: {
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const checks = { schedule: vi.fn<BotStallChecksPort['schedule']>(async () => undefined) };
+  const checks = botStallChecksFake({ schedule: async () => undefined });
   const owners = { resolve: vi.fn(async () => owner) };
   const queries = {
     execute: vi.fn(async () => {

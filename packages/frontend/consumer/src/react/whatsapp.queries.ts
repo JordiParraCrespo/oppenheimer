@@ -5,7 +5,11 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
-import { WHATSAPP_CHATS_MAX_LIMIT } from '@oppenheimer/shared/schemas/whatsapp';
+import {
+  WHATSAPP_CHAT_TABS,
+  WHATSAPP_CHATS_MAX_LIMIT,
+  type WhatsappChatTab,
+} from '@oppenheimer/shared/schemas/whatsapp';
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   WhatsappAccountEntity,
@@ -183,7 +187,7 @@ export function useSuspenseWhatsappChats(accountId: string, query: WhatsappChats
  */
 export function useSuspenseWhatsappBotChats(accountId: string, botId: string) {
   const app = useConsumerApp();
-  const of = (tab: 'group' | 'person'): WhatsappChatsQuery => ({
+  const of = (tab: WhatsappChatTab): WhatsappChatsQuery => ({
     tab,
     by: botId,
     q: '',
@@ -191,7 +195,7 @@ export function useSuspenseWhatsappBotChats(accountId: string, botId: string) {
     limit: WHATSAPP_CHATS_MAX_LIMIT,
   });
   const [groups, people] = useSuspenseQueries({
-    queries: (['group', 'person'] as const).map((tab) => ({
+    queries: WHATSAPP_CHAT_TABS.map((tab) => ({
       queryKey: whatsappKeys.chatsPage(accountId, of(tab)),
       queryFn: () => app.whatsapp.findChats(accountId, of(tab)),
     })),

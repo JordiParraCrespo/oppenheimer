@@ -11,11 +11,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
 import { claudeRemoteControlLookupFake } from '../../profile/__tests__/profile-ports.spec-support';
 import { HostRemoteControlResolver } from '../application/settings/host-remote-control.resolver';
-import type { HostSettingsPort } from '../application/settings/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostEntity } from '../domain/host.entity';
 import { pairedHost } from './host-rows.spec-support';
-import { hostRepositoryFake } from './hosts-ports.spec-support';
+import { hostRepositoryFake, hostSettingsFake } from './hosts-ports.spec-support';
 
 const host = (id: HostId, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
 
@@ -31,9 +30,7 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     findClaudeRemoteControl: async () =>
       options.remoteControl === null ? None : Some(options.remoteControl),
   });
-  const hostSettings: HostSettingsPort = {
-    set: vi.fn(async () => ({ kind: 'host_offline' as const })),
-  };
+  const hostSettings = hostSettingsFake({ set: async () => ({ kind: 'host_offline' }) });
   const resolver = new HostRemoteControlResolver(hostRepositoryFake(hosts), switches, hostSettings);
   return { resolver, hostSettings };
 }
