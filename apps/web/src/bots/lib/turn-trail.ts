@@ -1,4 +1,4 @@
-import { type ChatTurnBlock, type TurnPhase } from '@oppenheimer/frontend-consumer';
+import { type ChatTurnBlock, lastSaid, type TurnPhase } from '@oppenheimer/frontend-consumer';
 
 /**
  * The line under a finished turn. `full`: Stopped, how long it worked, its
@@ -13,7 +13,7 @@ export type TrailLine = 'full' | 'stopped' | 'retry';
  * line, since Stopped is the one thing it has to say. Retry stands on the line
  * where there is one; else it is with the actions of the bot's last words
  * (`retryOn`, their id), and a completed turn that said nothing keeps a line
- * for it alone.
+ * for it alone. A failed turn's Retry is its failure's (`BotTurnFailure`).
  */
 export function turnTrail(
   block: ChatTurnBlock,
@@ -24,9 +24,7 @@ export function turnTrail(
   if (toolCallsShown) return { line: 'full', retryOn: null };
   if (phase === 'cancelled') return { line: 'stopped', retryOn: null };
   if (phase !== 'completed' || !retryable) return { line: null, retryOn: null };
-  const lastWords = block.answer
-    .filter((message) => message.role === 'assistant' && message.content)
-    .at(-1);
+  const lastWords = lastSaid(block.answer);
   return lastWords ? { line: null, retryOn: lastWords.id } : { line: 'retry', retryOn: null };
 }
 

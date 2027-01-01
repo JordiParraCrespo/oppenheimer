@@ -81,6 +81,7 @@ export {
   type ChatTurnBlock,
   chatTurns,
   greets,
+  lastSaid,
   liveLineFor,
   markersBefore,
   newestSentId,

@@ -11,20 +11,20 @@ import { provisionedUser, signInAs } from '../../support/web';
  */
 
 /** A bot with two finished turns, the second one answering a message of yours. */
-async function botWithTwoAnswers(name: string) {
+async function botWithTwoAnswers(name: string, second = 'The second invoice is ready.') {
   const owner = await provisionedUser(name);
   await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
   const bot = (await (
     await owner.api.post('/api/v1/bots', { data: { name: 'Jango', provider: 'glm' } })
   ).json()) as { id: string };
   await insertBotActivity(bot.id, [], 'The first invoice is ready.');
-  await insertBotActivity(bot.id, [], 'The second invoice is ready.');
+  await insertBotActivity(bot.id, [], second);
   // The second turn's activity line becomes the message that opened it.
   await query(
     `UPDATE bot_message SET role = 'user', content = 'And the second one?'
       WHERE "botId" = $1 AND role = 'activity'
         AND "turnId" = (SELECT "turnId" FROM bot_message WHERE "botId" = $1 AND content = $2)`,
-    [bot.id, 'The second invoice is ready.'],
+    [bot.id, second],
   );
   return { owner, bot };
 }
@@ -70,6 +70,28 @@ test('floats a message’s actions over its corner, and takes no room for them',
   await expect(barOf(asked)).toHaveCSS('opacity', '1');
 });
 
+test('keeps the bar in sight over an answer taller than the pane', async ({ page }) => {
+  const lines = Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of the invoice.`);
+  const { owner, bot } = await botWithTwoAnswers('botactionslong', lines.join('\n\n'));
+  await signInAs(page, owner.user);
+  await page.goto(`/bots/${bot.id}`);
+  const last = page.getByText('Line 60 of the invoice.');
+  await expect(last).toBeInViewport();
+  await last.hover();
+  const copy = page
+    .locator('[data-slot="chat-message-actions"]')
+    .filter({ hasText: 'Line 60 of the invoice.' })
+    .getByRole('button', { name: 'Copy reply' });
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  // Under the bot's face, not behind it, and pressed for real.
+  const [bar, face] = await Promise.all([
+    copy.boundingBox(),
+    page.locator('[data-slot="chat-face"]').boundingBox(),
+  ]);
+  expect(bar?.y ?? 0).toBeGreaterThan((face?.y ?? 0) + (face?.height ?? Number.POSITIVE_INFINITY));
+  await copy.click();
+});
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -83,5 +105,7 @@ test.describe('on a touch screen', () => {
     await expect(barOf(first)).toHaveCSS('opacity', '0');
     await first.getByText('The first invoice is ready.').tap();
     await expect(barOf(first)).toHaveCSS('opacity', '1');
+    await barOf(first).getByRole('button', { name: 'React' }).tap();
+    await expect(page.getByRole('button', { name: 'React with 👍' })).toBeVisible();
   });
 });

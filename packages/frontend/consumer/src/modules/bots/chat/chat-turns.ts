@@ -218,6 +218,14 @@ export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boo
 }
 
 /**
+ * The last thing the bot said among `messages`, in words: its answer, after
+ * what it said on the way. None while it has said nothing, or only shown images.
+ */
+export function lastSaid(messages: readonly BotMessageEntity[]): BotMessageEntity | undefined {
+  return messages.filter(({ role, content }) => role === 'assistant' && content.trim()).at(-1);
+}
+
+/**
  * What Retry sends again: the last thing you said in the newest turn, once
  * that turn has ended (answered, stopped or failed). Only the newest:
  * retrying an older one would answer a question the chat has moved past.

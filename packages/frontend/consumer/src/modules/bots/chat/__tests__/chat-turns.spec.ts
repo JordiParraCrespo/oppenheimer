@@ -22,6 +22,7 @@ import {
   type ChatTurnBlock,
   chatTurns,
   greets,
+  lastSaid,
   isQuietRoutineRun,
   liveLineFor,
   markersBefore,
@@ -268,6 +269,21 @@ const block = (
   turn: status ? turn('t', status) : undefined,
   asked,
   answer,
+});
+
+describe('lastSaid', () => {
+  /** What breaks this: an image with no words, a tool's line or your own message taken for the answer. */
+  it('is the bot’s last message with words, whatever came after it', () => {
+    const answer = [
+      said('on-the-way', 'assistant', 'On it.'),
+      said('answer', 'assistant', 'Done.'),
+      said('image', 'assistant', ''),
+      said('steered', 'user', 'thanks'),
+      said('work', 'activity', ''),
+    ];
+    expect(lastSaid(answer)?.id).toBe('answer');
+    expect(lastSaid(answer.slice(2))).toBeUndefined();
+  });
 });
 
 describe('retryContent', () => {

@@ -10,17 +10,19 @@ import { BotRetryButton } from './bot-retry-button';
 
 /**
  * What the bot said, with the images it showed and your reaction under it.
- * Over its words, on hover, a bar to react to them, copy them and, where
+ * Over its words, on hover, a bar with their time, to react to them, copy them and, where
  * `onRetry` is given, send your message again.
  */
 export function BotSaidMessage({
   message,
+  time,
   images,
   onReact,
   onRetry,
   retrying,
 }: {
   message: BotMessageEntity;
+  time: string;
   images: (attachments: readonly BotAttachment[]) => ReactNode;
   onReact?: (messageId: string, emoji: string | null) => void;
   onRetry?: () => void;
@@ -40,10 +42,11 @@ export function BotSaidMessage({
       ) : null}
     </div>
   );
-  if (!message.content) return said;
+  if (!message.content.trim()) return said;
 
   return (
     <ChatMessageActions
+      time={time}
       actions={
         <>
           {onReact ? (

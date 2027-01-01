@@ -31,23 +31,18 @@ export function BotAnswerMessage({
   retrying: boolean;
   describeCommand?: (command: string) => string | undefined;
 }) {
-  const locale = useLocale();
+  const time = dateFormatter(useLocale(), { timeStyle: 'short' }).format(message.createdAt);
   if (message.role === 'activity') {
     return <BotActivity steps={message.steps} live={live} />;
   }
   if (message.role === 'event') return <BotEventLine message={message} />;
   if (message.role === 'user') {
-    return (
-      <BotSteerMessage
-        message={message}
-        time={dateFormatter(locale, { timeStyle: 'short' }).format(message.createdAt)}
-        describeCommand={describeCommand}
-      />
-    );
+    return <BotSteerMessage message={message} time={time} describeCommand={describeCommand} />;
   }
   return (
     <BotSaidMessage
       message={message}
+      time={time}
       images={images}
       onReact={onReact}
       onRetry={onRetry}

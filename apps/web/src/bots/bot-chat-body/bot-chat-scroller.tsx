@@ -29,9 +29,11 @@ export function BotChatScroller({ head, children }: { head?: ReactNode; children
         <div
           ref={scroller}
           className={cn(
-            // `--chat-lead` is the room over the first message, which the marks stand clear of too.
-            'min-h-0 flex-1 overflow-y-auto px-3 pt-(--chat-lead) pb-4 [--chat-lead:--spacing(6)] @2xl:px-8',
-            head && 'fade-under-head scroll-pt-27.5 [--chat-lead:--spacing(29)]',
+            // `--chat-lead` is the room over the first message, for its floating bar; the
+            // marks stand clear of it too. `--chat-bar-top` keeps a long message's bar under the head.
+            'min-h-0 flex-1 overflow-y-auto px-3 pt-(--chat-lead) pb-4 [--chat-lead:--spacing(7)] @2xl:px-8',
+            head &&
+              'fade-under-head scroll-pt-27.5 [--chat-bar-top:--spacing(27.5)] [--chat-lead:--spacing(29)]',
           )}
         >
           <div ref={content}>

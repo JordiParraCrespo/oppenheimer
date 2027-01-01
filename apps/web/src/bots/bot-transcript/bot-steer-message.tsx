@@ -21,17 +21,20 @@ export function BotSteerMessage({
 }) {
   const { t } = useTranslation();
   return (
-    <div data-slot="bot-steer" className="flex flex-col items-end">
-      <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
-      <ChatMessageActions
-        className="w-full"
-        time={time}
-        actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}
-      >
-        <ChatUserMessage data-message-id={message.id} data-sent-message={message.id}>
+    <ChatMessageActions
+      time={time}
+      actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}
+    >
+      <div data-slot="bot-steer" className="flex flex-col items-end">
+        <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
+        <ChatUserMessage
+          data-message-id={message.id}
+          data-sent-message={message.id}
+          className="w-full"
+        >
           <BotMessageText text={message.content} describeCommand={describeCommand} />
         </ChatUserMessage>
-      </ChatMessageActions>
-    </div>
+      </div>
+    </ChatMessageActions>
   );
 }

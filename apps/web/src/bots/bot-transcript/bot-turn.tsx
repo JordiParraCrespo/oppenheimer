@@ -25,7 +25,7 @@ const sessionLine = (thread: SessionThread | null | undefined) =>
  * words it is still writing with the write head after them. While it runs, a
  * live line says what it is doing, with its clock, and the subagents a
  * running `delegate` call has at work under it. Once it has ended, a trail
- * (`BotTurnTrail`) where there is something to say under it; a failure says why and what helps (`BotTurnFailure`).
+ * (`BotTurnTrail`) where `turnTrail` gives it a line; a failure says why and what helps (`BotTurnFailure`).
  * Work the turn started that still runs after it is the
  * caller's to draw (`working`), in place of the live line; a turn queued
  * behind the one the bot is on draws neither (`current`), so the chat shows
@@ -35,7 +35,8 @@ const sessionLine = (thread: SessionThread | null | undefined) =>
  * Hidden tool calls (the default) make the chat read like a messenger: no
  * trace, a live line that only says the bot is thinking (no call named, no
  * clock, no subagents) and goes once its words stream in, and no trail under a
- * reply: what can be done with it floats over its words.
+ * finished reply, whose actions float over its words: only a stopped turn keeps
+ * one (Stopped), and a newest turn that said nothing (its Retry).
  *
  * In both views, what the bot says after it exchanged something with a session
  * stands under a line naming that session (`SessionLine`, placed by
