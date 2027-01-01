@@ -31,6 +31,17 @@ async function botWithTwoAnswers(name: string, second = 'The second invoice is r
 
 const barOf = (message: Locator) => message.locator('[data-slot="chat-action-bar"]');
 
+/** The bar lies on the message's top edge by this much, so the pointer reaches it. */
+const OVERLAP_PX = 2;
+
+/** The bar is over the message's top right corner, whole, and not on its words. */
+async function expectOverTheCorner(message: Locator) {
+  const [bar, box] = await Promise.all([barOf(message).boundingBox(), message.boundingBox()]);
+  if (!bar || !box) throw new Error('the bar or the message has no box');
+  expect(Math.abs(bar.y + bar.height - box.y)).toBeLessThanOrEqual(OVERLAP_PX + 1);
+  expect(Math.abs(bar.x + bar.width - (box.x + box.width))).toBeLessThanOrEqual(1);
+}
+
 test('floats a message’s actions over its corner, and takes no room for them', async ({ page }) => {
   const { owner, bot } = await botWithTwoAnswers('botactionsweb');
   await signInAs(page, owner.user);
@@ -55,6 +66,13 @@ test('floats a message’s actions over its corner, and takes no room for them',
   await expect(barOf(answer)).toHaveCSS('opacity', '1');
   await expect(barOf(asked)).toHaveCSS('opacity', '0');
   expect(await answer.boundingBox()).toEqual(whole);
+  await expectOverTheCorner(answer);
+  // The chat's first message too, right under the room the pane keeps at its top.
+  const first = message('The first invoice is ready.');
+  await first.hover();
+  await expect(barOf(first)).toHaveCSS('opacity', '1');
+  await expectOverTheCorner(first);
+  await answer.hover();
 
   // The bar stays while its reactions are open, wherever the pointer is.
   await barOf(answer).getByRole('button', { name: 'React' }).click();

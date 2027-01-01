@@ -447,7 +447,7 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
 /**
  * ChatMessageActions — a message, and the small bar of what can be done with
  * it floating over its top right corner. In a message taller than its pane the
- * bar follows the pane's top, under the padding the pane keeps there. It shows
+ * bar follows the pane's top, in the padding the pane keeps there. It shows
  * while the pointer is on the message, while the keys are on anything in it and
  * while a menu of its own is open; on a touch screen, once the message is
  * tapped. Hidden, it takes no room and no press, so what is under it stays
@@ -471,11 +471,13 @@ function ChatMessageActions({
     // Focusable by a press alone, which is how a touch screen shows the bar.
     <div data-slot="chat-message-actions" tabIndex={-1} className={cn('group/message relative min-w-0 outline-none', className)}>
       {children}
+      {/* A sticky offset counts from inside the pane's padding: the same -6.5
+          twice keeps the bar over the corner of a message that stands right under it. */}
       <div className="pointer-events-none absolute -top-6.5 right-0 bottom-0 z-10">
         <div
           data-slot="chat-action-bar"
           className={cn(
-            'sticky top-0 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float',
+            'sticky -top-6.5 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float',
             'pointer-events-none opacity-0 transition-opacity duration-fast',
             'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
             'group-has-focus-visible/message:pointer-events-auto group-has-focus-visible/message:opacity-100',
