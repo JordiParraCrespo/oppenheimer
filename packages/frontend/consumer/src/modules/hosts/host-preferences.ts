@@ -1,3 +1,4 @@
+import { HOST_RELEASE_CHANNELS } from '@oppenheimer/shared/protocol';
 import type {
   HostPreferenceName,
   HostPreferencesChangeDto,
@@ -36,7 +37,7 @@ const DEFAULTS: Record<SelectRowId, string> = {
 const CHOICES: Record<SelectRowId, readonly string[]> = {
   idleStop: ['30m', '1h', '2h', '4h', '8h', '24h', 'off'],
   deviceScreenWidth: ['480', '720', '1080', 'full'],
-  releaseChannel: ['stable', 'beta'],
+  releaseChannel: HOST_RELEASE_CHANNELS,
 };
 
 /** Whether a choice is what the host runs with when nothing is chosen, labelled so. */

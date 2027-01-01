@@ -128,13 +128,9 @@ export function parseDeliveryBody(payload: Buffer | string): Record<string, unkn
 
 /** An ISO 8601 string, or epoch seconds as some GitHub payloads carry; else `null`. */
 function timestampOf(value: unknown): Date | null {
-  const date =
-    typeof value === 'string'
-      ? new Date(value)
-      : typeof value === 'number'
-        ? new Date(value * 1000)
-        : null;
-  return date && Number.isFinite(date.getTime()) ? date : null;
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const date = new Date(typeof value === 'string' ? value : value * 1000);
+  return Number.isFinite(date.getTime()) ? date : null;
 }
 
 function safeParse(payload: Buffer | string): Record<string, unknown> | null {

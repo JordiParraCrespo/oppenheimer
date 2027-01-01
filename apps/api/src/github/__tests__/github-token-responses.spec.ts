@@ -31,11 +31,14 @@ import { GithubErrors } from '../domain/github.errors';
 import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
-import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokensHttpController } from '../queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from '../queries/find-github-tokens/find-github-tokens.query-handler';
-import { githubTokenRepositoryFake } from './github-ports.spec-support';
+import {
+  githubTokenRepositoryFake,
+  githubTokensFake,
+  userTokenSealerFake,
+} from './github-ports.spec-support';
 
 /**
  * What the routes that answer a person's own GitHub token send, over HTTP:
@@ -122,11 +125,11 @@ function tokensOf(rows: GithubTokenRecord[]) {
   });
 }
 
-const sealer: UserTokenSealerPort = {
+const sealer = userTokenSealerFake({
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
   open: (sealed) => sealed.toString(),
-};
+});
 
 describe('a person’s GitHub token over HTTP', () => {
   let app: INestApplication;
@@ -140,7 +143,7 @@ describe('a person’s GitHub token over HTTP', () => {
       kept({ id: MISSING, userId: testId('bruno') }),
     ];
     inspect = async () => inspection();
-    const github: GithubTokensPort = { inspect: (token) => inspect(token) };
+    const github = githubTokensFake({ inspect: (token) => inspect(token) });
     const moduleRef = await Test.createTestingModule({
       imports: [CqrsModule, ConfigModule.forRoot({ ignoreEnvFile: true })],
       controllers: [

@@ -223,7 +223,8 @@ describe('BotSubagentRunnerFactory', () => {
     const { factory } = setup(async function* (request) {
       signals.push(request.signal);
       await aborted(request.signal);
-      yield { type: 'done', reason: 'cancelled' };
+      // An engine cut short may call it a failure: the turn's stop says otherwise.
+      yield { type: 'done', reason: 'failed' };
     });
     const turn = new AbortController();
 

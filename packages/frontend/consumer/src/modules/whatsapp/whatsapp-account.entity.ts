@@ -1,10 +1,7 @@
+import type { WhatsappAccountStatus } from '@oppenheimer/shared/schemas/whatsapp';
+
 /** How a linked number stands, as its host last reported its device. */
-export type WhatsappAccountStatus =
-  | 'pairing'
-  | 'connecting'
-  | 'connected'
-  | 'logged_out'
-  | 'unlinked';
+export type { WhatsappAccountStatus };
 
 /** Where naming the reader's own number stands; see {@link WhatsappAccountEntity.ownerState}. */
 export type WhatsappOwnerState = 'none' | 'codeSent' | 'confirmed';

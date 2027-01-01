@@ -20,7 +20,11 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
-import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
+import {
+  personMemoryRepositoryFake,
+  providerKeySealerFake,
+  turnCredentialsFake,
+} from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import { TurnCredentialsResolver } from '../../bots/application/model-access/turn-credentials.resolver';
 import { BotMapper } from '../../bots/database/bot.mapper';
@@ -39,13 +43,11 @@ import { BotSkillRepository } from '../../bots/database/bot-skill.repository';
 import { ModelProviderCredentialMapper } from '../../bots/database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../../bots/database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../../bots/database/model-provider-credential.repository';
-import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
 import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-access/model-provider-credential.entity';
 import { BotSkillEntity } from '../../bots/domain/skills/bot-skill.entity';
-import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
@@ -121,7 +123,6 @@ import { BotFormEntity } from '../domain/questions/bot-form.entity';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import { takesSteer } from '../domain/turns/bot-steer.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
-import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
 import { BotSubscriptionOrmEntity } from '../modules/work/database/bot-subscription.orm-entity';
 import { BotSubscriptionRepository } from '../modules/work/database/bot-subscription.repository';
@@ -135,7 +136,13 @@ import {
 import { OutboxBotStallChecksAdapter } from '../modules/work/infrastructure/outbox-bot-stall-checks.adapter';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
-import { botStreamFake, botTurnRepositoryFake } from './bot-chat-ports.spec-support';
+import {
+  botAttachmentFilesFake,
+  botHostConversationRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+  ownerHostsFake,
+} from './bot-chat-ports.spec-support';
 import {
   botConversationRepository,
   botTurnRepository,
@@ -2013,23 +2020,23 @@ describe('bots chat (integration)', () => {
   });
 
   function contextResolver(): BotTurnContextResolver {
-    const sealer: ProviderKeySealerPort = {
+    const sealer = providerKeySealerFake({
       isConfigured: () => true,
       seal: (plaintext) => Buffer.from(`sealed:${plaintext}`),
       open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
-    };
+    });
     // A key provider's turn never asks the ChatGPT resolver.
     const chatgpt = chatgptCredentialResolverFake();
     // An owner who is no longer a member: the turn still runs, reading no hosts.
     const owners = botOwnerScopeResolverFake({ resolve: async () => null });
-    const files = {
+    const files = botAttachmentFilesFake({
       store: async () => undefined,
       read: async (key: string) => Buffer.from(key),
       remove: async () => undefined,
-    };
-    const hosts: OwnerHostsPort = { hostsOf: vi.fn(async () => []) };
+    });
+    const hosts = ownerHostsFake({ hostsOf: async () => [] });
     // The owner wrote nothing about themselves: the prompt has no such section.
-    const people: PersonMemoryRepositoryPort = {
+    const people = personMemoryRepositoryFake({
       find: async (organizationId, userId) => ({
         organizationId,
         userId,
@@ -2039,7 +2046,7 @@ describe('bots chat (integration)', () => {
       put: async () => {
         throw new Error('a turn never writes what the person wrote');
       },
-    };
+    });
     return new BotTurnContextResolver(
       new BotModelAccessResolver(bots, new TurnCredentialsResolver(credentials, sealer, chatgpt)),
       documents,
@@ -2088,7 +2095,7 @@ describe('bots chat (integration)', () => {
       // No turn here is on a channel, so none has an answer held before it.
       botHeldReplyResolverFake({ before: async () => null }),
       // No bot here runs on its host.
-      { find: async () => None, remember: async () => {} },
+      botHostConversationRepositoryFake({ find: async () => None, remember: async () => {} }),
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
       flagEvaluatorFake({}, { bot_engine: 'sdk' }),
       systemClock,
@@ -3564,6 +3571,27 @@ describe('bots chat (integration)', () => {
     const [{ lastMessagePreview }]: { lastMessagePreview: string | null }[] =
       await dataSource.query(`SELECT "lastMessagePreview" FROM bot WHERE id = $1`, [bot.id]);
     expect(lastMessagePreview).toBe('Show me a chart');
+  });
+
+  // What breaks this: a reaction written with the other's value from a copy
+  // read before the other was made, which takes that one back.
+  it('keeps your reaction and the bot’s when both are made at once', async () => {
+    const bot = await create('Reacting Bot');
+    const yours = sent(bot, 'Ship it');
+    await turns.enqueue(yours.turn, yours.message, null);
+    const read = async () => (await messages.findOne(scope(), bot.id, yours.message.id)).unwrap();
+    const [forYou, forTheBot] = [await read(), await read()];
+    forYou.react('🙏');
+    forTheBot.reactAsBot('👍');
+    await messages.saveReaction(forYou);
+    await messages.saveReaction(forTheBot);
+    const both = await read();
+    expect([both.reaction, both.botReaction]).toEqual(['🙏', '👍']);
+
+    both.react(null);
+    await messages.saveReaction(both);
+    const after = await read();
+    expect([after.reaction, after.botReaction]).toEqual([null, '👍']);
   });
 
   describe('subscriptions', () => {

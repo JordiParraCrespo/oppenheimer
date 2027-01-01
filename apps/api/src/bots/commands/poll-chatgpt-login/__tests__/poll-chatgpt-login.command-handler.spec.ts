@@ -6,7 +6,7 @@ import type { OrganizationId } from '@oppenheimer/shared';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
-import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
+import { chatgptAuthFake, providerKeySealerFake } from '../../../__tests__/bots-ports.spec-support';
 import type { ChatgptCredentialResolver } from '../../../application/model-access/chatgpt-credential.resolver';
 import { loginFlowText } from '../../../application/model-access/chatgpt-sign-in.factory';
 import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
@@ -16,7 +16,6 @@ import type {
   ChatgptTokens,
 } from '../../../infrastructure/chatgpt-auth.port';
 import { ChatgptAuthRefusedError } from '../../../infrastructure/chatgpt-auth.port';
-import type { ProviderKeySealerPort } from '../../../infrastructure/provider-key-sealer.port';
 import { PollChatgptLoginCommand } from '../poll-chatgpt-login.command';
 import { PollChatgptLoginCommandHandler } from '../poll-chatgpt-login.command-handler';
 
@@ -45,7 +44,7 @@ const tokens: ChatgptTokens = {
 };
 
 /** Seals by prefixing, so a flow id is readable in the spec and a forged one fails to open. */
-const sealer: ProviderKeySealerPort = {
+const sealer = providerKeySealerFake({
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(`sealed:${plaintext}`),
   open: (sealed) => {
@@ -53,7 +52,7 @@ const sealer: ProviderKeySealerPort = {
     if (!text.startsWith('sealed:')) throw new Error('Not sealed here');
     return text.slice('sealed:'.length);
   },
-};
+});
 
 function flowId(overrides: { organizationId?: OrganizationId; expiresAt?: Date } = {}): string {
   const flow = loginFlowText({

@@ -2,12 +2,16 @@ import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/bac
 import { defineAbilitiesFromPermissions, type OrganizationId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import type { CredentialOwner } from '../../../../auth/domain/scope-context.types';
 import { abilityFactoryFake } from '../../../../roles/__tests__/roles-collaborators.spec-support';
 import type { AbilityFactory } from '../../../../roles/application/ability.factory';
-import { apiTokenRepositoryFake } from '../../../__tests__/api-tokens-ports.spec-support';
+import {
+  apiTokenRepositoryFake,
+  organizationMembershipReaderFake,
+} from '../../../__tests__/api-tokens-ports.spec-support';
 import type { ApiTokenRepositoryPort } from '../../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../../database/organization-membership.repository.port';
 import type { ApiTokenEntity } from '../../../domain/api-token.entity';
@@ -58,15 +62,14 @@ describe('CreateApiTokenCommandHandler', () => {
     repo = {
       insertWithinLimit: vi.fn().mockResolvedValue('inserted'),
     };
-    memberships = {
+    memberships = organizationMembershipReaderFake({
       findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']),
-    };
+    });
     abilityFactory = { createForUser: vi.fn() };
     useAbility(ADMIN_PERMISSIONS);
-    owners = {
-      findActiveOwner: vi.fn(),
+    owners = credentialOwnerFake({
       requireActiveOwner: vi.fn().mockResolvedValue(owner()),
-    };
+    });
 
     clock = new FakeClock(NOW);
     service = new CreateApiTokenCommandHandler(

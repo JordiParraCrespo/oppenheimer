@@ -169,13 +169,16 @@ describe('a handler hands on the instant it read', () => {
   });
 
   // One character past the bound and the insert fails: the copy is never made.
-  it('to a copy whose name fits, cut when the original’s is the longest', async () => {
-    const name = 'n'.repeat(FIELD_BOUNDS.displayName.max);
+  it.each([
+    ['cut when the original’s is the longest', 'n'.repeat(FIELD_BOUNDS.displayName.max), ''],
+    ['cut before an emoji, not inside it', 'n'.repeat(FIELD_BOUNDS.displayName.max - 1), '😀'],
+  ])('to a copy whose name fits, %s', async (_, kept, lost) => {
+    const name = `${kept}${lost}`;
     const { automations, inserted } = setup(sessionAutomation({ name }));
     await new DuplicateAutomationCommandHandler(automations, clock).execute(
       new DuplicateAutomationCommand({ scope, automationId: testId('automation-1') }),
     );
-    expect(inserted[0]?.name).toBe(name);
+    expect(inserted[0]?.name).toBe(kept);
   });
 
   it('to a new automation and to an edit of one', async () => {

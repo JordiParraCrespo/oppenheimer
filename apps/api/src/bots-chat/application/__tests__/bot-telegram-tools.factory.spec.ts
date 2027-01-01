@@ -7,7 +7,9 @@ import { FindTelegramAccountsQuery } from '../../../telegram/queries/find-telegr
 import { ReadTelegramChatQuery } from '../../../telegram/queries/read-telegram-chat/read-telegram-chat.query';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { describeTelegramAccount } from '../channels/bot-telegram-text.policy';
 import { BotTelegramToolsFactory } from '../channels/bot-telegram-tools.factory';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
@@ -174,5 +176,23 @@ describe('BotTelegramToolsFactory', () => {
       .run({ chat: 'Marta', text: 'Green since 10:12.' }, { signal });
     expect(ctx.approvals.request).toHaveBeenCalled();
     expect(command).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['connected', true, 'connected)'],
+    ['connecting', true, 'connecting)'],
+    ['revoked', true, promptText('telegram/tools.account-needs-reconnect', { status: 'revoked' })],
+    ['connected', false, promptText('telegram/tools.account-host-offline')],
+  ] as const)('names a %s bot’s state with its host online %s', (state, hostOnline, words) => {
+    const account = TelegramAccountEntity.link({
+      organizationId: testId('org-1'),
+      userId: testId('owner-1'),
+      hostId: testId('host-1'),
+      label: 'Shop',
+    });
+    account.report({ state }, CALL_CLOCK.now().toDate());
+    expect(describeTelegramAccount(account, hostOnline)).toContain(
+      `"Shop" not checked yet (account id ${account.id}, ${words}`,
+    );
   });
 });

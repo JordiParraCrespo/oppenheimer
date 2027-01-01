@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
 import { recentFoldersFake } from '../../../../../__tests__/sessions-ports.spec-support';
-import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
+import { hostFoldersFake } from '../../../__tests__/host-access-ports.spec-support';
+import type { HostFoldersOutcome } from '../../../application/host-folders.port';
 import { HostFoldersResponseMapper } from '../../../dtos/host-folders-response.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
@@ -39,7 +40,7 @@ const RECENT = [{ path: '/home/jordi/notes', lastUsedAt: new Date('2026-10-14T10
 
 function harness(outcome: HostFoldersOutcome) {
   const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
-  const folders: HostFoldersPort = { list: vi.fn().mockResolvedValue(outcome), find: vi.fn() };
+  const folders = hostFoldersFake({ list: async () => outcome });
   const sessions = recentFoldersFake({ findRecentFolders: async () => RECENT });
   const handler = new FindHostFoldersQueryHandler(hosts, folders, sessions);
   return { hosts, folders, sessions, handler };

@@ -53,6 +53,7 @@ export class InviteMemberHttpController {
   })
   @ApiResponse({ status: 201, type: InvitationResponseDto })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async invite(
     @Req() req: Request,
     @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,

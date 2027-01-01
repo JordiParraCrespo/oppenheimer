@@ -2,7 +2,6 @@ import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
-import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
   CLOUD_ACTIVITY_WINDOW,
   SessionInteractionResolver,
@@ -19,7 +18,7 @@ import { SessionUnattendedDomainEvent } from '../domain/events/session-unattende
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
-import { sessionIdleChecksFake } from './sessions-ports.spec-support';
+import { sessionIdleChecksFake, sessionInteractionFake } from './sessions-ports.spec-support';
 
 function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]> = []) {
   const now = Time.now();
@@ -171,10 +170,7 @@ describe('CheckSessionIdleCommandHandler', () => {
 
 describe('SessionCloudActivityDomainEventHandler', () => {
   it('forwards outbox-staged cloud chat activity to SessionInteractionPort', async () => {
-    const interaction: SessionInteractionPort = {
-      recordTerminalInput: vi.fn(),
-      recordCloudActivity: vi.fn().mockResolvedValue(undefined),
-    };
+    const interaction = sessionInteractionFake({ recordCloudActivity: async () => undefined });
     const handler = new SessionCloudActivityDomainEventHandler(interaction);
     await handler.handle(
       new SessionCloudActivityDomainEvent({

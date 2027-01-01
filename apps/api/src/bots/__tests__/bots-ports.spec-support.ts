@@ -1,10 +1,12 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { BotLookupPort } from '../application/bot-lookup.port';
+import type { BotHomeFilesPort } from '../application/home/bot-home-files.port';
 import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
 import type { UtilityLlmPort } from '../application/model-access/utility-llm.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import type { BotChatStateRepositoryPort } from '../database/bot-chat-state.repository.port';
+import type { BotCopyRepositoryPort } from '../database/bot-copy.repository.port';
 import type { BotDocumentRepositoryPort } from '../database/bot-document.repository.port';
 import type { BotGroupRepositoryPort } from '../database/bot-group.repository.port';
 import type { BotMemoryClearRepositoryPort } from '../database/bot-memory-clear.repository.port';
@@ -13,6 +15,8 @@ import type { BotMemoryRewriteRepositoryPort } from '../database/bot-memory-rewr
 import type { BotSkillRepositoryPort } from '../database/bot-skill.repository.port';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
 import type { PersonMemoryRepositoryPort } from '../database/person-memory.repository.port';
+import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
+import type { BotHomeBundlesPort } from '../infrastructure/bot-home-bundles.port';
 import { type ChatgptAuthPort } from '../infrastructure/chatgpt-auth.port';
 import { type ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
 
@@ -252,5 +256,50 @@ export function botMemoryClearRepositoryFake(
   const fake = fakeOf<BotMemoryClearRepositoryPort>('BotMemoryClearRepositoryPort');
   return fake.track({
     clearWithin: vi.fn(answers.clearWithin ?? fake.unexpected('clearWithin')),
+  });
+}
+
+export type BotHomeFilesFake = PortFake<BotHomeFilesPort>;
+
+export function botHomeFilesFake(answers: Partial<BotHomeFilesPort> = {}): BotHomeFilesFake {
+  const fake = fakeOf<BotHomeFilesPort>('BotHomeFilesPort');
+  return fake.track({
+    write: vi.fn(answers.write ?? fake.unexpected('write')),
+    look: vi.fn(answers.look ?? fake.unexpected('look')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+  });
+}
+
+export type BotCopyRepositoryFake = PortFake<BotCopyRepositoryPort>;
+
+export function botCopyRepositoryFake(
+  answers: Partial<BotCopyRepositoryPort> = {},
+): BotCopyRepositoryFake {
+  const fake = fakeOf<BotCopyRepositoryPort>('BotCopyRepositoryPort');
+  return fake.track({
+    copyWithin: vi.fn(answers.copyWithin ?? fake.unexpected('copyWithin')),
+  });
+}
+
+export type UtilityModelSettingsRepositoryFake = PortFake<UtilityModelSettingsRepositoryPort>;
+
+export function utilityModelSettingsRepositoryFake(
+  answers: Partial<UtilityModelSettingsRepositoryPort> = {},
+): UtilityModelSettingsRepositoryFake {
+  const fake = fakeOf<UtilityModelSettingsRepositoryPort>('UtilityModelSettingsRepositoryPort');
+  return fake.track({
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    put: vi.fn(answers.put ?? fake.unexpected('put')),
+  });
+}
+
+export type BotHomeBundlesFake = PortFake<BotHomeBundlesPort>;
+
+export function botHomeBundlesFake(answers: Partial<BotHomeBundlesPort> = {}): BotHomeBundlesFake {
+  const fake = fakeOf<BotHomeBundlesPort>('BotHomeBundlesPort');
+  return fake.track({
+    keep: vi.fn(answers.keep ?? fake.unexpected('keep')),
+    digest: vi.fn(answers.digest ?? fake.unexpected('digest')),
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
   });
 }

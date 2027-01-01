@@ -6,7 +6,7 @@ import {
   isReadBack,
 } from '../messages/bot-history.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { neutraliseTags } from '../tools/bot-tool-text.policy';
+import { neutraliseTags, startOf } from '../tools/bot-tool-text.policy';
 import { fencedAnswer } from '../turns/bot-job-answer.policy';
 
 /**
@@ -110,7 +110,7 @@ export function goalVerdict(answer: string): BotGoalVerdict | null {
     if (!verdict) continue;
     const reason =
       typeof parsed?.reason === 'string' && parsed.reason.trim()
-        ? parsed.reason.trim().replace(/\s+/g, ' ').slice(0, BOT_GOAL_REASON_MAX)
+        ? startOf(parsed.reason.trim().replace(/\s+/g, ' '), BOT_GOAL_REASON_MAX)
         : null;
     return { verdict, reason };
   }

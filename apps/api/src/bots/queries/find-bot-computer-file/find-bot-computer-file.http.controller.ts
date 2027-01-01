@@ -50,6 +50,7 @@ export class FindBotComputerFileHttpController {
   @ApiProblemResponse({ status: 404, description: 'No such file', code: 'BOTS_055' })
   @ApiProblemResponse({ status: 503, description: 'The host could not be read', code: 'BOTS_056' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

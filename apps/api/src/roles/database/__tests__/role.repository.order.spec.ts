@@ -129,7 +129,10 @@ async function walk(
 
 function expectedIds(filter: (record: RoleOrmEntity) => boolean): string[] {
   return ROLES.filter(filter)
-    .sort((a, b) => (a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1))
+    .sort((a, b) => {
+      const isBefore = a.name === b.name ? a.id < b.id : a.name < b.name;
+      return isBefore ? -1 : 1;
+    })
     .map((record) => record.id);
 }
 

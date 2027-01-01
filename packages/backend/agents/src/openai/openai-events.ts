@@ -70,13 +70,10 @@ function parseArguments(text: string | undefined): unknown {
 function messageText(content: unknown): string {
   if (!Array.isArray(content)) return '';
   return content
-    .map((part: { type?: string; text?: string; refusal?: string }) =>
-      part.type === 'output_text'
-        ? (part.text ?? '')
-        : part.type === 'refusal'
-          ? (part.refusal ?? '')
-          : '',
-    )
+    .map((part: { type?: string; text?: string; refusal?: string }) => {
+      if (part.type === 'output_text') return part.text ?? '';
+      return part.type === 'refusal' ? (part.refusal ?? '') : '';
+    })
     .join('');
 }
 

@@ -34,18 +34,7 @@ export class BotWhatsappImageResolver implements BotOpeningMediaReaderPort {
   constructor(private readonly commands: CommandBus) {}
 
   async read(turn: BotTurnEntity, opening: BotMessageEntity): Promise<BotOpeningMediaReading> {
-    const source = whatsappMessageOf(turn.sourceKey);
-    const sight: WhatsappImageSight = !botTakesImages(turn.provider)
-      ? { seen: false, reason: WHATSAPP_IMAGE_BLIND_MODEL_REASON }
-      : source
-        ? await this.commands.execute<SeeWhatsappImageCommand, WhatsappImageSight>(
-            new SeeWhatsappImageCommand({
-              organizationId: turn.organizationId,
-              accountId: source.whatsappAccountId,
-              messageRowId: source.messageRowId,
-            }),
-          )
-        : { seen: false, reason: 'it is no longer kept' };
+    const sight = await this.see(turn);
     const caption = opening.content === WHATSAPP_IMAGE_OPENING ? '' : opening.content;
     if (!sight.seen) {
       return {
@@ -58,5 +47,20 @@ export class BotWhatsappImageResolver implements BotOpeningMediaReaderPort {
       words: caption,
       images: [{ data: sight.data, mimeType, name: `whatsapp-image.${extension}` }],
     };
+  }
+
+  private async see(turn: BotTurnEntity): Promise<WhatsappImageSight> {
+    if (!botTakesImages(turn.provider)) {
+      return { seen: false, reason: WHATSAPP_IMAGE_BLIND_MODEL_REASON };
+    }
+    const source = whatsappMessageOf(turn.sourceKey);
+    if (!source) return { seen: false, reason: 'it is no longer kept' };
+    return this.commands.execute<SeeWhatsappImageCommand, WhatsappImageSight>(
+      new SeeWhatsappImageCommand({
+        organizationId: turn.organizationId,
+        accountId: source.whatsappAccountId,
+        messageRowId: source.messageRowId,
+      }),
+    );
   }
 }

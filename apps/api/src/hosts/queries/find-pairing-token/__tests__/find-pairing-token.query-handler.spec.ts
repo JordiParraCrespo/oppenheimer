@@ -8,6 +8,7 @@ import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-s
 import {
   hostPairingTokenRepositoryFake,
   hostRepositoryFake,
+  hostUsageFake,
 } from '../../../__tests__/hosts-ports.spec-support';
 import { HostReadResolver } from '../../../application/overview/host-read.resolver';
 import type { HostUsagePort } from '../../../application/overview/host-usage.port';
@@ -82,7 +83,7 @@ describe('FindPairingTokenQueryHandler', () => {
     hosts = {
       findOneByIdWithPresence: vi.fn().mockResolvedValue(Some({ host: host(), online: true })),
     };
-    usage = { countRunningSessions: vi.fn(async () => new Map([[HOST_ID, 1]])) };
+    usage = hostUsageFake({ countRunningSessions: vi.fn(async () => new Map([[HOST_ID, 1]])) });
     const registry = new HostUsageRegistry();
     registry.register(usage);
     handler = new FindPairingTokenQueryHandler(

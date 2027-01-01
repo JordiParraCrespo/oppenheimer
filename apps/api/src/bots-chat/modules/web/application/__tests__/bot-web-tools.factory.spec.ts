@@ -24,11 +24,8 @@ import {
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
-import type {
-  WebImageResult,
-  WebPagePort,
-  WebPageResult,
-} from '../../infrastructure/web-page.port';
+import { webPageFake } from '../../__tests__/web-ports.spec-support';
+import type { WebImageResult, WebPageResult } from '../../infrastructure/web-page.port';
 import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
 /**
@@ -65,10 +62,10 @@ const UNUSED = {
 };
 
 function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
-  const web = {
-    fetch: vi.fn<WebPagePort['fetch']>(async () => result),
-    fetchImage: vi.fn<WebPagePort['fetchImage']>(async (url) => (image ? image(url) : UNUSED)),
-  };
+  const web = webPageFake({
+    fetch: async () => result,
+    fetchImage: async (url) => (image ? image(url) : UNUSED),
+  });
   const attachments = { insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => {}) };
   const files = {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => {}),

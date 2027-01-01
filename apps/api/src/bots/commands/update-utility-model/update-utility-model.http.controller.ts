@@ -42,7 +42,11 @@ export class UpdateUtilityModelHttpController {
       'Replaces the choice whole. A model is one its provider lists; null is automatic, or the provider’s default; `off` sends nothing anywhere.',
   })
   @ApiResponse({ status: 204 })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdateUtilityModelRequest,

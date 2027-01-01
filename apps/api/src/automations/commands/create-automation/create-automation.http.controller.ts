@@ -60,7 +60,17 @@ export class CreateAutomationHttpController {
     description: 'A trigger would never fire',
     code: 'AUTOMATIONS_006',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a name of only spaces, or a trigger a session automation does not take',
+    code: [
+      'TENANT_001',
+      'VALIDATION_FAILED',
+      'GENERIC.ARGUMENT_NOT_PROVIDED',
+      'GENERIC.ARGUMENT_INVALID',
+    ],
+  })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({
     status: 404,

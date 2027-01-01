@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -47,6 +47,12 @@ export class AdminUpdateUserHttpController {
       'Only the fields sent are written. The role, a ban and the password have routes of their own.',
   })
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The role is not assignable, or the request was otherwise rejected; or an invalid body',
+    code: ['ADMIN_005', 'ADMIN_007', 'VALIDATION_FAILED'],
+  })
   async updateUser(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: UserId,

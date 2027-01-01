@@ -6,6 +6,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
+  botHomeFilesFake,
   botRepositoryFake,
 } from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
@@ -65,11 +66,9 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     findOne: vi.fn<BotDocumentRepositoryPort['findOne']>(async () => Some(document)),
     save: vi.fn<BotDocumentRepositoryPort['save']>(async () => 'saved'),
   } satisfies Pick<BotDocumentRepositoryPort, 'findOne' | 'save'>;
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
-    look: vi.fn<BotHomeFilesPort['look']>(),
-    read: vi.fn<BotHomeFilesPort['read']>(),
-  } satisfies BotHomeFilesPort;
+  const homes = botHomeFilesFake({
+    write: async () => onHost ?? { kind: 'written' },
+  });
   const handler = new UpdateBotDocumentCommandHandler(
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),

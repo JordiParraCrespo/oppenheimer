@@ -6,14 +6,18 @@ import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-su
 import { botEngineFake, scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import {
+  botDocumentRepositoryFake,
   botMemoryFactRepositoryFake,
   botRepositoryFake,
   botSkillRepositoryFake,
+  personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { abilityFactoryFake } from '../../roles/__tests__/roles-collaborators.spec-support';
 import { BotApprovalRequestFactory } from '../application/approvals/bot-approval-request.factory';
+import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotAutoReviewerFactory } from '../application/approvals/bot-auto-reviewer.factory';
 import { BotOwnerPermissionsResolver } from '../application/approvals/bot-owner-permissions.resolver';
 import { BotPermissionsResolver } from '../application/approvals/bot-permissions.resolver';
@@ -41,6 +45,9 @@ import { BotModelAccessResolver } from '../application/turns/bot-model-access.re
 import { BotOwnerScopeResolver } from '../application/turns/bot-owner-scope.resolver';
 import { BotSubagentRunnerFactory } from '../application/turns/bot-subagent-runner.factory';
 import { BotTurnAftermathPolicy } from '../application/turns/bot-turn-aftermath.policy';
+import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../application/turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
 import {
   botApprovalRepositoryFake,
@@ -50,6 +57,7 @@ import {
   botConversationSummaryRepositoryFake,
   botFormRepositoryFake,
   botGoalRepositoryFake,
+  botHostConversationRepositoryFake,
   botLoopRepositoryFake,
   botMemoryDreamRepositoryFake,
   botMessageRepositoryFake,
@@ -60,7 +68,9 @@ import {
   botToolPermissionRepositoryFake,
   botTurnRepositoryFake,
   botUsageRepositoryFake,
+  ownerHostsFake,
 } from './bot-chat-ports.spec-support';
+import { botToolboxOver } from './bot-toolbox.spec-support';
 
 /**
  * The bots-chat module's own collaborators as typed fakes. Each is the real class
@@ -458,4 +468,43 @@ export function approvedWriteFake(answers: Partial<ApprovedWrite> = {}): PortFak
   return fake.track({
     startWrite: vi.fn(answers.startWrite ?? fake.unexpected('startWrite')),
   });
+}
+
+export function botTurnContextResolverFake(answers: Partial<BotTurnContextResolver> = {}) {
+  const fake = fakeOf<BotTurnContextResolver>('BotTurnContextResolver');
+  return fake.track(
+    Object.assign(
+      new BotTurnContextResolver(
+        botModelAccessResolverFake(),
+        botDocumentRepositoryFake(),
+        botMemoryFactRepositoryFake(),
+        botSkillRepositoryFake(),
+        personMemoryRepositoryFake(),
+        botMessageRepositoryFake(),
+        botConversationSummaryRepositoryFake(),
+        botOwnerScopeResolverFake(),
+        ownerHostsFake(),
+        botTurnRepositoryFake(),
+        new BotTurnChannelPolicy(botConversationRepositoryFake()),
+        botToolboxOver(),
+        botApprovalRequestFactoryFake(),
+        botOwnerPermissionsResolverFake(),
+        botTurnOpeningResolverFake(),
+        botSubagentRunnerFactoryFake(),
+        botPermissionsResolverFake(),
+        botRuleReviewerFactoryFake(),
+        botAutoReviewerFactoryFake(),
+        new BotApprovalStartedPolicy(botApprovalRepositoryFake()),
+        new BotTurnHoldPolicy(botTurnRepositoryFake(), turnCredentialsFake()),
+        botVoiceReplyResolverFake(),
+        botHeldReplyResolverFake(),
+        botHostConversationRepositoryFake(),
+        flagEvaluatorFake(),
+        systemClock,
+      ),
+      {
+        resolve: vi.fn(answers.resolve ?? fake.unexpected('resolve')),
+      },
+    ),
+  );
 }

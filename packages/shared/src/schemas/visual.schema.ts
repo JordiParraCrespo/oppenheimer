@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { utf8ByteLength } from '../text/utf8-byte-length.js';
 import { absoluteUrlSchema } from './scalars.js';
 
 /**
@@ -330,11 +331,10 @@ export type Visual = z.infer<typeof visualSchema>;
 
 /** A path as the agent wrote it: `blocks[2].series[0].values`. */
 function pathOf(path: readonly PropertyKey[]): string {
-  return path.reduce<string>(
-    (out, part) =>
-      typeof part === 'number' ? `${out}[${part}]` : out ? `${out}.${String(part)}` : String(part),
-    '',
-  );
+  return path.reduce<string>((out, part) => {
+    if (typeof part === 'number') return `${out}[${part}]`;
+    return out ? `${out}.${String(part)}` : String(part);
+  }, '');
 }
 
 /**
@@ -363,21 +363,11 @@ export function visualErrors(error: z.ZodError): string[] {
   });
 }
 
-/** A string's length in UTF-8, counted by code point: what the transcript stores. */
-function utf8Bytes(value: string): number {
-  let bytes = 0;
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
-}
-
 export type VisualParse = { ok: true; visual: Visual } | { ok: false; errors: string[] };
 
 /** A spec read and checked: the visual, or the faults with their paths. */
 export function parseVisual(input: unknown): VisualParse {
-  const bytes = utf8Bytes(JSON.stringify(input) ?? '');
+  const bytes = utf8ByteLength(JSON.stringify(input) ?? '');
   if (bytes > VISUAL_BYTES_MAX) {
     return {
       ok: false,

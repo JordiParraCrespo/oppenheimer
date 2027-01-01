@@ -39,14 +39,14 @@ export function throwIfRefused(refusal) {
 };
 
 /** The lines hit in a route whose handler runs `body`: its decorator is on line 4, its send on 7. */
-function undocumented(body, { decorator = '', imported = '', comment = '' } = {}) {
+function undocumented(body, { decorator = '', imported = '', comment = '', parameter = '' } = {}) {
   const files = {
     ...MODULE,
     [`${TASKS}/commands/pin-task/pin-task.http.controller.ts`]: `import { PinTaskCommand } from './pin-task.command';
 ${imported}
 export class PinTaskHttpController {
   ${decorator}
-  pin() {
+  pin(${parameter}) {
     ${comment}
     return this.commandBus.execute(new PinTaskCommand());
   }
@@ -105,6 +105,24 @@ test('a cursor that can be refused and a throttle are failures of the route', ()
   assert.deepEqual(undocumented('decodeTaskCursor(cursor);'), [7]);
   assert.deepEqual(undocumented('decodeTimelineCursor(cursor);'), []);
   assert.deepEqual(undocumented('', { decorator: '@Throttle({ default: { limit: 5 } })' }), [4]);
+});
+
+test('a schema refuses for the route that takes a body or a query', () => {
+  const taking = (parameter, decorator) => undocumented('', { parameter, decorator });
+  assert.deepEqual(taking('@Body() body: PinTaskRequest'), [5]);
+  assert.deepEqual(taking('@Query() { page }: FindTasksRequest'), [5]);
+  assert.deepEqual(taking('@Body(new ZodValidationPipe(pinSchema)) body: PinBody'), [5]);
+  const coded = (code) => `@ApiProblemResponse({ status: 400, code: ${code} })`;
+  assert.deepEqual(taking('@Body() body: PinTaskRequest', coded(`'TENANT_001'`)), [5]);
+  const both = coded(`['TENANT_001', 'VALIDATION_FAILED']`);
+  assert.deepEqual(taking('@Body() body: PinTaskRequest', both), []);
+});
+
+test('a parameter that no schema reads refuses nothing of that kind', () => {
+  const taking = (parameter) => undocumented('', { parameter });
+  assert.deepEqual(taking(`@Query('limit') limit?: string`), []);
+  assert.deepEqual(taking(`@Param('id', ParseUUIDPipe) id: string`), []);
+  assert.deepEqual(taking('@CurrentUser() user: { id: string }'), []);
 });
 
 test('a guard refuses for the route, and one decorator of the class says so', () => {

@@ -56,6 +56,7 @@ export class AnswerBotQuestionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Questions not found', code: 'BOTS_035' })
   @ApiProblemResponse({ status: 422, description: 'Answers that do not fit', code: 'BOTS_036' })
   @ApiProblemResponse({ status: 409, description: 'Already answered', code: 'BOTS_037' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async answer(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,

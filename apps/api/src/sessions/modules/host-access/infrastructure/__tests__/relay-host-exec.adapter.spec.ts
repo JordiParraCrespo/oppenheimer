@@ -1,13 +1,11 @@
 import type { HostId } from '@oppenheimer/shared';
 import { testId } from '../../../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostExecSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../../../../links/application/link-registry.port';
+import type { RunnerLink } from '../../../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../../../links/infrastructure/in-process-link-replies.adapter';
 import { HOST_EXEC_REPLY_GRACE_MS, RelayHostExecAdapter } from '../relay-host-exec.adapter';
 
@@ -26,12 +24,7 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['host.ex
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelayHostExecAdapter(links, replies) };
 }

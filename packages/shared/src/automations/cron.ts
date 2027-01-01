@@ -109,7 +109,8 @@ function parseField(
       const bounds = base.split('-');
       if (bounds.length > 2) return null;
       from = readNumber(bounds[0], names, nameOffset);
-      to = bounds.length === 2 ? readNumber(bounds[1], names, nameOffset) : stepText ? max : from;
+      if (bounds.length === 2) to = readNumber(bounds[1], names, nameOffset);
+      else to = stepText ? max : from;
     }
     if (from === null || to === null) return null;
     const top = wrap && to === wrap.from ? max + 1 : max;

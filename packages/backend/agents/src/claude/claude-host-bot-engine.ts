@@ -174,6 +174,7 @@ export function hostTurnStart(
   const images = request.images?.length ?? 0;
   const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n\n');
   const glm = request.provider === 'glm';
+  const baseUrl = glm ? (request.baseUrl ?? GLM_BASE_URL) : request.baseUrl;
   return {
     hostId: host.hostId,
     home: host.home,
@@ -188,11 +189,7 @@ export function hostTurnStart(
     ...(request.effort ? { effort: request.effort } : {}),
     credential: {
       apiKey: request.apiKey,
-      ...(glm
-        ? { baseUrl: request.baseUrl ?? GLM_BASE_URL }
-        : request.baseUrl
-          ? { baseUrl: request.baseUrl }
-          : {}),
+      ...(glm || baseUrl ? { baseUrl } : {}),
       bearer: glm,
       ...(!glm && claudeSubscriptionToken(request.apiKey) ? { subscription: true } : {}),
     },

@@ -1,6 +1,10 @@
 import { promptText } from '../tools/bot-prompt-text.policy';
 import type { HistoryMessage } from './bot-history.policy';
 
+type MessageWithImages = HistoryMessage & {
+  attachments: readonly { id?: string; name: string }[];
+};
+
 /**
  * What a turn is told of an earlier message's images: a
  * turn is sent only its own message's images, so an earlier message of
@@ -10,10 +14,7 @@ import type { HistoryMessage } from './bot-history.policy';
  * (`show_image`). The history itself (`botHistory`) reads back whatever text
  * it is given.
  */
-export function withEarlierImages(
-  message: HistoryMessage & { attachments: readonly { id?: string; name: string }[] },
-  canView: boolean,
-): HistoryMessage {
+export function withEarlierImages(message: MessageWithImages, canView: boolean): HistoryMessage {
   const { role, content, event, steps, attachments } = message;
   // The reactions ride along whatever the images say (`reactionNotes`).
   const reactions = {
@@ -26,12 +27,7 @@ export function withEarlierImages(
     const note = event?.kind === 'bot_message' ? imagesNote(attachments, canView) : undefined;
     return { role, content, event, steps, ...reactions, ...(note && { note }) };
   }
-  const note =
-    role === 'user'
-      ? imagesNote(attachments, canView)
-      : role === 'assistant'
-        ? shownNote(attachments.map((attachment) => attachment.name))
-        : null;
+  const note = spokenNote(message, canView);
   if (!note) return { role, content, event, steps, ...reactions };
   return {
     role,
@@ -39,6 +35,13 @@ export function withEarlierImages(
     event,
     ...reactions,
   };
+}
+
+/** The note that goes into the message's own text. */
+function spokenNote({ role, attachments }: MessageWithImages, canView: boolean): string | null {
+  if (role === 'user') return imagesNote(attachments, canView);
+  if (role === 'assistant') return shownNote(attachments.map((attachment) => attachment.name));
+  return null;
 }
 
 /** The sentence that stands for the images the bot showed the person here. */

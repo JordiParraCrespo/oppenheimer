@@ -36,12 +36,12 @@ export class BotModelUnsupportedException extends ArgumentInvalidException {}
  */
 export function resolveBotEngine(current: BotEngine, edit: BotEngineEdit): BotEngine {
   const provider = edit.provider ?? current.provider;
-  const sameProvider = provider === current.provider;
-  const model = edit.model !== undefined ? edit.model : sameProvider ? current.model : null;
+  const kept = provider === current.provider ? current : { model: null, effort: null };
+  const model = edit.model !== undefined ? edit.model : kept.model;
   if (botModelOf(provider, model) === undefined) {
     throw new BotModelUnsupportedException(`${model} is not a ${provider} model`);
   }
-  const effort = edit.effort !== undefined ? edit.effort : sameProvider ? current.effort : null;
+  const effort = edit.effort !== undefined ? edit.effort : kept.effort;
   return { provider, model, effort: botEffortLevelFor(provider, model, effort) };
 }
 

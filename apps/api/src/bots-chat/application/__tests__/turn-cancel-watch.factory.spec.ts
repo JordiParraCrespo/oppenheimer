@@ -79,6 +79,13 @@ describe('TurnCancelWatchFactory', () => {
     expect(watch.interruption).toBe('stalled');
   });
 
+  it('gives a retry that names no wait none beyond the idle limit', async () => {
+    const { watch } = setup(async () => false, CANCEL_POLL_MS * 4);
+    watch.saw({ type: 'retrying', reason: 'rate_limit', delayMs: null });
+    await vi.advanceTimersByTimeAsync(CANCEL_POLL_MS * 6);
+    expect(watch.interruption).toBe('stalled');
+  });
+
   it(`stops a turn whose calls the loop guard refused ${BOT_TURN_LOOP_REFUSALS} times`, () => {
     const { watch } = setup(async () => false);
     const refused = {

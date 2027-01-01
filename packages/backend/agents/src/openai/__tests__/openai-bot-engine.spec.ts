@@ -161,14 +161,12 @@ const responseDone = (
     },
   },
 });
-const message = (text: string): OpenAiStreamEvent => ({
+const messageOf = (...content: object[]): OpenAiStreamEvent => ({
   type: 'run_item_stream_event',
   name: 'message_output_created',
-  item: {
-    type: 'message_output_item',
-    rawItem: { role: 'assistant', content: [{ type: 'output_text', text }] },
-  },
+  item: { type: 'message_output_item', rawItem: { role: 'assistant', content } },
 });
+const message = (text: string) => messageOf({ type: 'output_text', text });
 const toolCalled = (callId: string, name: string, args: string): OpenAiStreamEvent => ({
   type: 'run_item_stream_event',
   name: 'tool_called',
@@ -188,6 +186,20 @@ const toolOutput = (callId: string, name: string, output: string): OpenAiStreamE
 });
 
 describe('OpenAiBotEngine', () => {
+  // What breaks this: a refusal drawn as an empty answer, since its words are in a part of their own.
+  it('reports the words of a refusal as the message', async () => {
+    scripted(async function* () {
+      yield messageOf(
+        { type: 'output_text', text: 'Sorry. ' },
+        { type: 'refusal', refusal: 'I can’t help with that.' },
+      );
+    });
+
+    const events = await collect(new OpenAiBotEngine().run(request()));
+
+    expect(events).toContainEqual({ type: 'text.done', text: 'Sorry. I can’t help with that.' });
+  });
+
   it('streams text, reports each message, summed usage and a completed end', async () => {
     scripted(async function* () {
       yield textDelta('Hel');

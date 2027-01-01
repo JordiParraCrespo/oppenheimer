@@ -3,7 +3,11 @@ import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
-import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
+import {
+  githubTokenRepositoryFake,
+  githubTokensFake,
+  userTokenSealerFake,
+} from '../../__tests__/github-ports.spec-support';
 import type {
   GithubTokenRecord,
   GithubTokenRepositoryPort,
@@ -13,7 +17,6 @@ import type {
   GithubTokenInspection,
   GithubTokensPort,
 } from '../../infrastructure/github-tokens.port';
-import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
 import { GithubTokenResolver } from '../credentials/github-token.resolver';
 
 /**
@@ -86,8 +89,8 @@ function build(
     pin: vi.fn(),
     unpin: vi.fn(),
   });
-  const github = { inspect: vi.fn(options.inspect ?? (async () => INSPECTION)) };
-  const sealer: UserTokenSealerPort = {
+  const github = githubTokensFake({ inspect: options.inspect ?? (async () => INSPECTION) });
+  const sealer = userTokenSealerFake({
     isConfigured: () => options.configured ?? true,
     seal: (plaintext) => Buffer.from(`sealed:${plaintext}`),
     open: (sealed) => {
@@ -95,7 +98,7 @@ function build(
       if (options.unopenable?.includes(secret)) throw new Error('Sealed under another key');
       return secret;
     },
-  };
+  });
   const clock = new FakeClock(Time.fromDate(NOW));
   return {
     clock,

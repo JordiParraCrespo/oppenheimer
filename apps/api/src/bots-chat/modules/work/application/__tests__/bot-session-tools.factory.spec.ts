@@ -14,6 +14,7 @@ import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
+import { FindProjectQuery } from '../../../../../projects/queries/find-project/find-project.query';
 import { AnswerSessionDecisionCommand } from '../../../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../../../sessions/commands/close-session/close-session.command';
 import { CreateSessionCommand } from '../../../../../sessions/commands/create-session/create-session.command';
@@ -277,13 +278,10 @@ function setup(
     ),
   };
   const watches = {
-    follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) =>
-      watch === false
-        ? 'You are not watching it.'
-        : from === 'first_task'
-          ? 'You are subscribed to it.'
-          : 'You follow its task.',
-    ),
+    follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) => {
+      if (watch === false) return 'You are not watching it.';
+      return from === 'first_task' ? 'You are subscribed to it.' : 'You follow its task.';
+    }),
   };
   const factory = new BotSessionToolsFactory(
     queryBusFake(queryBus.execute),
@@ -337,6 +335,15 @@ describe('BotSessionToolsFactory', () => {
     });
     expect(result.content).toContain('End your turn now');
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('offers no standing yes for a start outside any project', async () => {
+    const { approvals, call, queryBus } = setup('auto');
+    await call('sessions_start', { where: 'host', task: 'Tidy up', folder: '/srv/app' });
+    expect(approvals.request.mock.calls[0][0].subject).toBeNull();
+    expect(
+      queryBus.execute.mock.calls.filter(([query]) => query instanceof FindProjectQuery),
+    ).toEqual([]);
   });
 
   it('still names a project the owner cannot read on the card, by its id', async () => {

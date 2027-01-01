@@ -3,23 +3,23 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { BotId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
-import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
-import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
-import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { BranchSessionBotsResolver } from '../application/triggers/branch-session-bots.resolver';
-import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
-import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
-import { AutomationEntity } from '../domain/automation.entity';
-import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
-import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
-import { storedEvent } from './automation-rows.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { inboundEventLookupFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
+import { FindBranchSessionBotsQuery } from '../../../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
+import { storedEvent } from '../../../__tests__/automation-rows.spec-support';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
   automationSettingsRepositoryFake,
-} from './automations-ports.spec-support';
+} from '../../../__tests__/automations-ports.spec-support';
+import { AutomationLimitsResolver } from '../../../application/automation-limits.resolver';
+import { BranchSessionBotsResolver } from '../../../application/triggers/branch-session-bots.resolver';
+import { AutomationEntity } from '../../../domain/automation.entity';
+import type { AutomationRunEntity } from '../../../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
+import { FireEventTriggersCommand } from '../fire-event-triggers.command';
+import { FireEventTriggersCommandHandler } from '../fire-event-triggers.command-handler';
 
 const now = new Date('2026-09-27T10:00:00Z');
 

@@ -14,6 +14,9 @@ import { absoluteUrlSchema } from './scalars.js';
 /** A bot token, as Slack's install page shows it. */
 export const SLACK_BOT_TOKEN_PATTERN = /^xoxb-[A-Za-z0-9-]{20,250}$/;
 
+/** Refuses a pasted text far longer than a token before the pattern reads it. */
+const SLACK_BOT_TOKEN_MAX_CHARS = 260;
+
 /** A signing secret, as the app's Basic Information page shows it. */
 export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 
@@ -96,7 +99,7 @@ export const SLACK_APP_NAME_MAX = 35;
  */
 export const connectSlackSchema = z.object({
   botId: botIdSchema,
-  botToken: z.string().trim().max(260).regex(SLACK_BOT_TOKEN_PATTERN),
+  botToken: z.string().trim().max(SLACK_BOT_TOKEN_MAX_CHARS).regex(SLACK_BOT_TOKEN_PATTERN),
   signingSecret: z.string().trim().toLowerCase().regex(SLACK_SIGNING_SECRET_PATTERN),
 });
 

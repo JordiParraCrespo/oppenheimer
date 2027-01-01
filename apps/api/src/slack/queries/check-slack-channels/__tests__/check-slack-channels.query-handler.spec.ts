@@ -5,11 +5,11 @@ import { None, Some } from 'oxide.ts';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   slackAccountRepositoryFake,
+  slackSealerFake,
   slackWebApiFake,
 } from '../../../__tests__/slack-ports.spec-support';
 import { SlackErrors } from '../../../domain/slack.errors';
 import { SlackAccountEntity } from '../../../domain/slack-account.entity';
-import type { SlackSealerPort } from '../../../infrastructure/slack-sealer.port';
 import type { SlackChannelInfo, SlackWebApiPort } from '../../../infrastructure/slack-web-api.port';
 import { CheckSlackChannelsQuery } from '../check-slack-channels.query';
 import { CheckSlackChannelsQueryHandler } from '../check-slack-channels.query-handler';
@@ -26,22 +26,22 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
  */
 const ORG = testId<OrganizationId>('org-1');
 
-const sealer: SlackSealerPort = {
+const sealer = slackSealerFake({
   isConfigured: () => true,
   seal: (plain) => Buffer.from(`sealed:${plain}`),
   open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
-};
+});
 
 /** A server whose key was taken away after the app was connected. */
-const keyless: SlackSealerPort = { ...sealer, isConfigured: () => false };
+const keyless = slackSealerFake({ ...sealer, isConfigured: () => false });
 
 /** A server whose key was replaced: it opens nothing the old one sealed. */
-const rekeyed: SlackSealerPort = {
+const rekeyed = slackSealerFake({
   ...sealer,
   open: () => {
     throw new Error('Sealed under another key');
   },
-};
+});
 
 function app(organizationId = ORG): SlackAccountEntity {
   return SlackAccountEntity.connect({

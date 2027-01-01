@@ -3,6 +3,7 @@ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { ClaudeRemoteControlLookupPort } from '../application/claude-remote-control-lookup.port';
 import type { SessionReaderPort } from '../database/session.repository.port';
 import type { UserSettingsRepositoryPort } from '../database/user-settings.repository.port';
+import type { AvatarStoragePort } from '../infrastructure/avatar-storage.port';
 import type { ProfileAuthPort } from '../infrastructure/profile-auth.port';
 
 /**
@@ -59,5 +60,16 @@ export function sessionReaderFake(answers: Partial<SessionReaderPort> = {}): Ses
     findActiveByUserId: vi.fn(answers.findActiveByUserId ?? fake.unexpected('findActiveByUserId')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findActivePage: vi.fn(answers.findActivePage ?? fake.unexpected('findActivePage')),
+  });
+}
+
+export type AvatarStorageFake = PortFake<AvatarStoragePort>;
+
+export function avatarStorageFake(answers: Partial<AvatarStoragePort> = {}): AvatarStorageFake {
+  const fake = fakeOf<AvatarStoragePort>('AvatarStoragePort');
+  return fake.track({
+    store: vi.fn(answers.store ?? fake.unexpected('store')),
+    remove: vi.fn(answers.remove ?? fake.unexpected('remove')),
+    resolveUrl: vi.fn(answers.resolveUrl ?? fake.unexpected('resolveUrl')),
   });
 }

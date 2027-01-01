@@ -67,7 +67,12 @@ export class PostInboxReportHttpController {
     description: `A problem for the workspace’s owner, with up to ${INBOX_REPORT_IMAGES_MAX} PNG, JPEG, GIF or WebP pictures of up to ${INBOX_REPORT_IMAGE_MAX_BYTES / 1024 / 1024} MB each under \`images\`, judged by their bytes. The owner answers it in the Inbox; read the answer with \`GET /inbox/reports/:id\`.`,
   })
   @ApiResponse({ status: 201, type: InboxReportResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({ status: 404, description: 'The report is gone again', code: 'INBOX_005' })
   @ApiProblemResponse({ status: 413, description: 'Picture too large', code: 'INBOX_008' })
   @ApiProblemResponse({ status: 415, description: 'Not a picture', code: 'INBOX_009' })

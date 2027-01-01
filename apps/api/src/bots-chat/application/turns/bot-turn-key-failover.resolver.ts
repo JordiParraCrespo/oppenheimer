@@ -16,7 +16,6 @@ import { type TranscriptWrite, TurnTranscript } from './turn-transcript.policy';
 /** What a run of the engine needs besides the turn: where it writes, and what watches it. */
 export interface BotTurnRunIo {
   signal: AbortSignal;
-  scratchDir: string;
   write: (written: TranscriptWrite) => Promise<void>;
   saw: (event: BotEngineEvent) => void;
 }
@@ -124,7 +123,7 @@ export class BotTurnKeyFailoverResolver {
           };
         })()
       : undefined;
-    const request = { ...shape.request, signal: io.signal, scratchDir: io.scratchDir, steering };
+    const request = { ...shape.request, signal: io.signal, steering };
     let wrote = false;
     let heldBack: BotEngineEvent | null = null;
     let refusedForCredit = false;

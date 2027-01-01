@@ -94,6 +94,12 @@ describe('composeCurationRequest', () => {
     expect(text).toContain("- theirs (the person's)");
     expect(text).toContain('- kept (pinned)');
   });
+
+  it('lists one of its own it was not sent whole as too long to merge', () => {
+    expect(composeCurationRequest([skill('a'), skill('long')], [skill('a')])).toContain(
+      '- long (too long)',
+    );
+  });
 });
 
 describe('readCuration', () => {

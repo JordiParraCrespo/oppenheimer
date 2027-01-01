@@ -1,5 +1,8 @@
 import { commandLine } from '@oppenheimer/shared/text';
-import type { HostExecOutcome } from '../../../../../sessions/modules/host-access/application/host-exec.port';
+import type {
+  HostExecOutcome,
+  HostExecRun,
+} from '../../../../../sessions/modules/host-access/application/host-exec.port';
 import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
@@ -51,6 +54,11 @@ export function hostCommandSummary(argv: readonly string[], host: string, cwd?: 
   return `Run \`${line}\` on ${host}${cwd ? ` in ${cut(cwd, SUMMARY_MAX)}` : ''}`;
 }
 
+function howItEnded(run: HostExecRun): string {
+  if (run.timedOut) return promptText('sessions/tools-host-command.stopped-at-timeout');
+  return run.exitCode === null ? 'Ended by a signal.' : `Exit code ${run.exitCode}.`;
+}
+
 /**
  * What a `run_command` call came to, in words the model reads. A run is an
  * answer whatever its exit code; the output is fenced as data, since what a
@@ -61,12 +69,7 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
   switch (outcome.kind) {
     case 'ran': {
       const { run } = outcome;
-      const ended = run.timedOut
-        ? promptText('sessions/tools-host-command.stopped-at-timeout')
-        : run.exitCode === null
-          ? 'Ended by a signal.'
-          : `Exit code ${run.exitCode}.`;
-      const lines = [`Ran on ${host} in ${run.cwd} (${run.durationMs} ms). ${ended}`];
+      const lines = [`Ran on ${host} in ${run.cwd} (${run.durationMs} ms). ${howItEnded(run)}`];
       lines.push(stream('stdout', run.stdout, run.stdoutTruncated));
       lines.push(stream('stderr', run.stderr, run.stderrTruncated));
       return lines.join('\n\n');

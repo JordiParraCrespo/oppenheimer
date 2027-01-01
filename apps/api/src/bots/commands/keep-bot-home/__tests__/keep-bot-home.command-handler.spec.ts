@@ -2,10 +2,9 @@ import { newId } from '@oppenheimer/backend-ddd';
 import type { BotId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { testId } from '../../../../__tests__/ids.spec-support';
-import { botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
+import { botHomeBundlesFake, botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
-import type { BotHomeBundlesPort } from '../../../infrastructure/bot-home-bundles.port';
 import { KeepBotHomeCommand } from '../keep-bot-home.command';
 import { KeepBotHomeCommandHandler } from '../keep-bot-home.command-handler';
 
@@ -23,11 +22,11 @@ function setup() {
         : None,
     ),
   } satisfies Pick<BotRepositoryPort, 'findForHomeHost'>;
-  const bundles = {
-    keep: vi.fn<BotHomeBundlesPort['keep']>(async () => {}),
-    find: vi.fn<BotHomeBundlesPort['find']>(async () => undefined),
-    digest: vi.fn<BotHomeBundlesPort['digest']>(async () => undefined),
-  } satisfies BotHomeBundlesPort;
+  const bundles = botHomeBundlesFake({
+    keep: async () => {},
+    find: async () => undefined,
+    digest: async () => undefined,
+  });
   return { bundles, handler: new KeepBotHomeCommandHandler(botRepositoryFake(bots), bundles) };
 }
 

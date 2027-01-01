@@ -10,6 +10,7 @@ import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.
 import { FindHostsQuery } from '../../../../../hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../../../../projects/queries/find-projects/find-projects.query';
 import { workSessionRepositoryFake } from '../../../../../sessions/__tests__/session-repository.spec-support';
+import { sessionTranscriptFake } from '../../../../../sessions/__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../../../sessions/domain/session-state.policy';
 import { TURN_EVENT_KINDS } from '../../../../../sessions/domain/transcript/session-turn.policy';
@@ -773,8 +774,8 @@ describe('BotHostToolsFactory', () => {
         ),
         line([{ type: 'text', text: 'Done.' }], 'a1'),
       ];
-      const port = {
-        read: vi.fn(async () => ({
+      const port = sessionTranscriptFake({
+        read: async () => ({
           kind: 'page' as const,
           page: {
             conversation: 'c4b1e09a7f2d3e65',
@@ -783,8 +784,8 @@ describe('BotHostToolsFactory', () => {
             next: 90_000,
             atEnd: false,
           },
-        })),
-      };
+        }),
+      });
       const sessions = new FindSessionTranscriptQueryHandler(
         new SessionLoaderResolver(
           workSessionRepositoryFake({ findOneById: async () => Some(work) }),

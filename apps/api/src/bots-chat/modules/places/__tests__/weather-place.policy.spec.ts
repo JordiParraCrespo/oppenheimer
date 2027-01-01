@@ -1,4 +1,9 @@
-import { choosePlace, pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
+import {
+  choosePlace,
+  pickWorldPlace,
+  resolveWeatherPlace,
+  type WorldWeatherPlace,
+} from '../domain/weather-place.policy';
 import { WorldWeatherMapper } from '../infrastructure/world-weather.mapper';
 import { GEOCODING_ANSWERS } from './world-weather-feeds.spec-support';
 
@@ -159,6 +164,29 @@ describe('choosePlace', () => {
     expect(choose('Seville')).toMatchObject({
       kind: 'place',
       place: { source: 'aemet', id: '41091' },
+    });
+  });
+
+  // Irura, in the same province, is a near spelling of Irun too.
+  it('takes the municipality of the very name over others a near spelling away', () => {
+    const irun: WorldWeatherPlace = {
+      source: 'world',
+      id: '2516479',
+      name: 'Irun',
+      names: ['Irun', 'Irún'],
+      postcodes: ['20300'],
+      area: 'Basque Country',
+      country: 'Spain',
+      countryCode: 'ES',
+      latitude: 43.34,
+      longitude: -1.79,
+      timeZone: 'Europe/Madrid',
+      population: 61_000,
+    };
+    const asked = 'Irun, Basque Country';
+    expect(choosePlace(asked, resolveWeatherPlace(asked), [irun])).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet', id: '20045' },
     });
   });
 

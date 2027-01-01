@@ -323,23 +323,27 @@ function launchFrame(
   session: WorkSessionEntity,
   agent: CodingAgentId,
 ): SessionCreateMessage['launch'] {
-  const { model, permission, effort, teleport, remoteProject } = session.launch;
-  // An Antigravity cloud session opens its conversation in the Remote Agents
-  // project of the session's project's name, and keeps it at Google: the
-  // session's id is not sent as a conversation the runner would look for.
-  const conversation = teleport
-    ? { teleport }
-    : remoteProject && CODING_AGENTS[agent]?.launch.remote
-      ? { remote: { project: remoteProject } }
-      : CODING_AGENTS[agent]?.launch.conversation?.create
-        ? { conversation: session.id }
-        : {};
+  const { model, permission, effort } = session.launch;
   return {
     ...(model ? { model } : {}),
     ...(permission ? { permission } : {}),
     ...(effort ? { effort } : {}),
-    ...conversation,
+    ...conversationOf(session, agent),
   };
+}
+
+function conversationOf(
+  session: WorkSessionEntity,
+  agent: CodingAgentId,
+): Pick<NonNullable<SessionCreateMessage['launch']>, 'teleport' | 'remote' | 'conversation'> {
+  const { teleport, remoteProject } = session.launch;
+  if (teleport) return { teleport };
+  const launch = CODING_AGENTS[agent]?.launch;
+  // An Antigravity cloud session opens its conversation in the Remote Agents
+  // project of the session's project's name, and keeps it at Google: the
+  // session's id is not sent as a conversation the runner would look for.
+  if (remoteProject && launch?.remote) return { remote: { project: remoteProject } };
+  return launch?.conversation?.create ? { conversation: session.id } : {};
 }
 
 function placeOf(

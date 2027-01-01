@@ -182,7 +182,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
           database: configService.get('database.database'),
           // Pool size, connection wait and the statement, lock and
           // idle-in-transaction timeouts, tagged `api` in `pg_stat_activity`.
-          extra: poolOptions(configService.get('database') as DatabaseConfig, 'api'),
+          extra: poolOptions(configService.getOrThrow<DatabaseConfig>('database'), 'api'),
           autoLoadEntities: true,
           synchronize: false,
           migrations: isTest ? [] : migrationGlobs(__dirname),
@@ -232,7 +232,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     BullModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        connection: redisConnectionOptions(configService.get('redis') as RedisConfig),
+        connection: redisConnectionOptions(configService.getOrThrow<RedisConfig>('redis')),
         // Every queue removes its finished jobs; a queue that needs retries
         // or a longer window sets its own in `QueueModule`.
         defaultJobOptions: DEFAULT_JOB_OPTIONS,

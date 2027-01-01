@@ -229,6 +229,18 @@ describe('ClaudeHostBotEngine', () => {
     expect(transport.started[1].credential).toEqual({ apiKey: KEY, bearer: false });
   });
 
+  it.each(['glm', 'anthropic'] as const)(
+    'sends a %s key to the endpoint the turn names',
+    async (provider) => {
+      const transport = new ScriptedTransport(() => replay(LINES));
+      const baseUrl = 'https://proxy.test';
+      await collect(
+        new ClaudeHostBotEngine(transport).run(request(hostTurn(), { provider, baseUrl })),
+      );
+      expect(transport.started[0].credential.baseUrl).toBe(baseUrl);
+    },
+  );
+
   // What breaks this: a subscription token handed to the host as an API key
   // (`ANTHROPIC_API_KEY`), which Anthropic refuses.
   it('tells the host when an Anthropic key is a Claude subscription token', async () => {

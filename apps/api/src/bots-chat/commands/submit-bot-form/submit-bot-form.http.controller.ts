@@ -56,6 +56,7 @@ export class SubmitBotFormHttpController {
   @ApiProblemResponse({ status: 404, description: 'Form not found', code: 'BOTS_046' })
   @ApiProblemResponse({ status: 422, description: 'Values that do not fit', code: 'BOTS_047' })
   @ApiProblemResponse({ status: 409, description: 'Already sent', code: 'BOTS_048' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async submit(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,

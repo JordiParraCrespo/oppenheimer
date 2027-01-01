@@ -14,11 +14,10 @@ import { Some } from 'oxide.ts';
 import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { BotComputerResolver } from '../application/home/bot-computer.resolver';
-import type { BotHomeFilesPort } from '../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
 import { NOW } from './bot-clock.spec-support';
-import { botRepositoryFake } from './bots-ports.spec-support';
+import { botHomeFilesFake, botRepositoryFake } from './bots-ports.spec-support';
 
 const userId = newId<UserId>();
 const organizationId = newId<OrganizationId>();
@@ -60,14 +59,13 @@ function setup(options: { onHost: boolean; hostRefused?: boolean }) {
       return { probedTools: null };
     },
   });
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(),
-    look: vi.fn<BotHomeFilesPort['look']>(async () => ({ kind: 'listed', view: VIEW })),
-    read: vi.fn<BotHomeFilesPort['read']>(async () => ({
+  const homes = botHomeFilesFake({
+    look: async () => ({ kind: 'listed', view: VIEW }),
+    read: async () => ({
       kind: 'read',
       file: { text: 'hi', bytes: 2, truncated: false, binary: false },
-    })),
-  } satisfies BotHomeFilesPort;
+    }),
+  });
   const resolver = new BotComputerResolver(
     new BotLookupResolver(botRepositoryFake(bots)),
     hosts,

@@ -51,19 +51,19 @@ export class RecordSessionEventsCommandHandler
 
   /** Usage reports go to the meter's tables, each checked against the host. */
   private async recordMeter(
-    command: RecordSessionEventsCommand,
+    { hostId, sessionId }: RecordSessionEventsCommand,
     reports: MeterReport[],
   ): Promise<Omit<RunnerEventAck, 'batchId'>> {
     const ack: Omit<RunnerEventAck, 'batchId'> = { accepted: [], rejected: [] };
     for (const report of reports) {
-      const reason =
-        'refused' in report
-          ? report.refused
-          : (await this.meter.recordForHost(command.hostId, command.sessionId, report.payload))
-            ? null
-            : NOT_THIS_HOSTS;
-      if (reason) ack.rejected.push({ idempotencyKey: report.idempotencyKey, reason });
-      else ack.accepted.push(report.idempotencyKey);
+      const { idempotencyKey } = report;
+      if ('refused' in report) {
+        ack.rejected.push({ idempotencyKey, reason: report.refused });
+      } else if (await this.meter.recordForHost(hostId, sessionId, report.payload)) {
+        ack.accepted.push(idempotencyKey);
+      } else {
+        ack.rejected.push({ idempotencyKey, reason: NOT_THIS_HOSTS });
+      }
     }
     return ack;
   }

@@ -123,8 +123,8 @@ export class Translator {
 
   /** `<key>_one` for the selected category, then `_other` as the safety net. */
   private pluralKeys(locale: string, key: string, count: number): string[] {
-    const rules = this.pluralRulesFor(locale);
-    const category = rules ? rules.select(count) : count === 1 ? 'one' : 'other';
+    const fallback = count === 1 ? 'one' : 'other';
+    const category = this.pluralRulesFor(locale)?.select(count) ?? fallback;
 
     const ordered = [category, 'other'].filter((suffix) =>
       (PLURAL_SUFFIXES as readonly string[]).includes(suffix),

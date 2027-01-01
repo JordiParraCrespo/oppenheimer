@@ -11,11 +11,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
 import { claudeRemoteControlLookupFake } from '../../profile/__tests__/profile-ports.spec-support';
 import { HostRemoteControlResolver } from '../application/settings/host-remote-control.resolver';
-import type { HostSettingsPort } from '../application/settings/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostEntity } from '../domain/host.entity';
 import { pairedHost } from './host-rows.spec-support';
-import { hostRepositoryFake } from './hosts-ports.spec-support';
+import { hostRepositoryFake, hostSettingsFake } from './hosts-ports.spec-support';
 
 const host = (id: HostId, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
 
@@ -31,9 +30,7 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     findClaudeRemoteControl: async () =>
       options.remoteControl === null ? None : Some(options.remoteControl),
   });
-  const hostSettings: HostSettingsPort = {
-    set: vi.fn(async () => ({ kind: 'host_offline' as const })),
-  };
+  const hostSettings = hostSettingsFake({ set: async () => ({ kind: 'host_offline' }) });
   const resolver = new HostRemoteControlResolver(hostRepositoryFake(hosts), switches, hostSettings);
   return { resolver, hostSettings };
 }
@@ -92,6 +89,27 @@ describe('HostRemoteControlResolver', () => {
     await resolver.sendToOwner(testId('owner-1'));
 
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'off' });
+  });
+
+  // What breaks this: the hosts read only once the switch has answered.
+  it('reads the switch and the hosts together', async () => {
+    const answer = Promise.withResolvers<void>();
+    const switches = claudeRemoteControlLookupFake({
+      findClaudeRemoteControl: async () => {
+        await answer.promise;
+        return Some(true);
+      },
+    });
+    const hosts = hostRepositoryFake({ findOwnedBySystem: async () => [host(testId('h1'))] });
+    const hostSettings = hostSettingsFake({ set: async () => ({ kind: 'host_offline' }) });
+    const sending = new HostRemoteControlResolver(hosts, switches, hostSettings).sendToOwner(
+      testId('owner-1'),
+    );
+    expect(hosts.findOwnedBySystem).toHaveBeenCalledOnce();
+
+    answer.resolve();
+    await sending;
+    expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'on' });
   });
 
   it('sends nothing to a host that is unpaired or unknown', async () => {

@@ -1766,7 +1766,7 @@ code keeps its meaning whatever the words beside it.
 | `DOCTOR_030` <a id="doctor_030" /> | This machine cannot run the runner | Running as root, or a system that is not macOS, Debian or Ubuntu. |
 | `DOCTOR_031` <a id="doctor_031" /> | A required tool is missing | `git` or `tmux`. |
 | `DOCTOR_032` <a id="doctor_032" /> | No coding agent is installed | Sessions open, with a shell and nobody to work. |
-| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB where sessions live, so no new session is made; or a write was refused for want of space. |
+| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB free where sessions live, less than a new one is likely to need; or a write was refused for want of space. Sessions are still made: nothing refuses one for a low disk. |
 | `DOCTOR_034` <a id="doctor_034" /> | The work folder cannot be written | A read-only mount or another owner. |
 | `DOCTOR_040` <a id="doctor_040" /> | Sessions are not being saved | Writing `~/.oppenheimer/state` fails. Sessions go on, and a restart would forget what changed since. |
 | `DOCTOR_041` <a id="doctor_041" /> | A session's file was damaged | Set aside in the last week; the session was restored from its copy where there was one. |

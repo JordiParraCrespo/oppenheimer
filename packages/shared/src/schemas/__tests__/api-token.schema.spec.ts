@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCOPES } from '../../scopes/index.js';
 import { createApiTokenSchema } from '../api-token.schema.js';
-import { refusedAt } from './refused-at.spec-support.js';
+import { heldAt, limitsHeldBy, listOf, refusedAt, uuidAt } from './refused-at.spec-support.js';
 
 const withAllowlist = (address: string) =>
   refusedAt(createApiTokenSchema, { name: 'CI', scopes: [SCOPES[0]], ipAllowlist: [address] });
@@ -36,4 +36,16 @@ describe('a token’s source addresses', () => {
   ])('refuse %j', (address) => {
     expect(withAllowlist(address)).toEqual(['ipAllowlist.0']);
   });
+});
+
+it('holds a token to its workspaces, its days and its addresses', () => {
+  expect(
+    limitsHeldBy(createApiTokenSchema, (over) => ({
+      name: 'CI',
+      scopes: [SCOPES[0]],
+      organizationIds: listOf(50 + over, uuidAt),
+      expiresInDays: 3650 + over,
+      ipAllowlist: listOf(20 + over, () => '10.0.0.1'),
+    })),
+  ).toEqual(heldAt('organizationIds', 'expiresInDays', 'ipAllowlist'));
 });

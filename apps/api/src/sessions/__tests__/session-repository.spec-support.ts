@@ -97,7 +97,6 @@ export function sessionTerminalWatchRepositoryFake(
   return fake.track({
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     findForSessions: vi.fn(answers.findForSessions ?? fake.unexpected('findForSessions')),
-    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
     recordMatches: vi.fn(answers.recordMatches ?? fake.unexpected('recordMatches')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });

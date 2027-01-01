@@ -61,6 +61,7 @@ export class FindCloudAgentRepositoriesPageHttpController {
   @ApiResponse({ status: 200, type: CloudAgentRepositoryPageResponseDto })
   @CloudAgentVendorProblemResponses()
   @ApiProblemResponse({ status: 404, description: 'No such provider', code: 'CLOUD_AGENTS_011' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('provider') provider: string,

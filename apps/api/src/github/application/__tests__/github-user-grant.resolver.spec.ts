@@ -5,10 +5,10 @@ import { testId } from '../../../__tests__/ids.spec-support';
 import {
   githubAppFake,
   githubUserGrantRepositoryFake,
+  userTokenSealerFake,
 } from '../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantRecord } from '../../database/github-user-grant.repository.port';
 import { GithubErrors } from '../../domain/github.errors';
-import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
 import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolver';
 
 /**
@@ -22,7 +22,7 @@ const HOUR = Duration.hours(1).toMilliseconds();
 const NOW = Time.fromDate(new Date('2026-12-22T12:00:00Z'));
 const inMs = (ms: number) => NOW.add(Duration.milliseconds(ms)).toDate();
 
-const sealer: UserTokenSealerPort = {
+const sealer = userTokenSealerFake({
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
   open: (sealed) => {
@@ -31,7 +31,7 @@ const sealer: UserTokenSealerPort = {
       throw new Error('Unsupported state or unable to authenticate data');
     return opened;
   },
-};
+});
 
 const grant = (access: string, refresh: string, expiresInMs: number): GithubUserGrantRecord => ({
   userId: testId('ana'),
