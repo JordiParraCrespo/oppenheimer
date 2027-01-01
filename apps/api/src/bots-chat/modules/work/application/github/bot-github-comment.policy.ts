@@ -28,8 +28,8 @@ export async function postGithubComment<Posted>(
 /**
  * Whether a failure says GitHub did not take the comment: one of our own
  * errors, raised for a request that was never sent (`sent: false` where the
- * code alone does not say so) or that GitHub answered with a 4xx. No answer, a 5xx, an answer that cannot be read and anything
- * unforeseen say nothing either way.
+ * code alone does not say so) or that GitHub answered with a 4xx. No answer, a
+ * 5xx, an answer that cannot be read and anything unforeseen say nothing either way.
  */
 function isRefusal(error: unknown): boolean {
   if (!(error instanceof AppError)) return false;
