@@ -17,7 +17,20 @@ Often a practice holds one half and a question asks the other. Start with the te
 
 ## A practice
 
-One file, `<id>.mjs`. The comment at the top of `scripts/checks/repo/practices.mjs` lists its fields; `nested-ternary.mjs` is a short one to copy.
+One file, `<area>/<id>.mjs`, with its test and its ledger beside it:
+
+| Area | What its practices are about |
+| --- | --- |
+| `api/` | the API's layers, events, jobs, settings and time |
+| `http/` | what the API takes and answers: controllers, DTOs, contracts, errors |
+| `database/` | repositories, statements, tables and migrations |
+| `console/` | what people see: screens, controls, state, forms and copy |
+| `tests/` | specs and fakes |
+| `code/` | any code: types, names, numbers, comments, copies, and what is listed of it |
+
+A practice that fits two goes where its rule is written for. Its name is its own in all of them, and it may move: a ledger is found by that name.
+
+The comment at the top of `scripts/checks/repo/practices.mjs` lists its fields; `code/nested-ternary.mjs` is a short one to copy.
 
 1. Write it, then read what it finds in the whole tree: `node scripts/checks/repo/practices.mjs --only <id> --list`. If one hit in ten is code you would leave as it is, narrow it, or write a question instead.
 2. Write `<id>.test.mjs` with `support/harness.mjs`: the code it must find, and the code beside it that it must leave alone.

@@ -41,10 +41,13 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
     [ANSWERS]: 'debugger;\n',
     '.claude/settings.json': '{}',
     'src/a.mjs': 'debugger;\n',
-    'scripts/practices/everywhere.mjs': noDebuggerIn(/^(src|scripts\/evals)\//),
-    'scripts/practices/everywhere.ledger.json': JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
-    'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
-    'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
+    'scripts/practices/code/everywhere.mjs': noDebuggerIn(/^(src|scripts\/evals)\//),
+    'scripts/practices/code/everywhere.ledger.json': JSON.stringify({
+      [ANSWERS]: 1,
+      'src/a.mjs': 1,
+    }),
+    'scripts/practices/code/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
+    'scripts/practices/code/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
     'apps/one/src/a.ts': '',
     'scripts/practices/questions/code.json': JSON.stringify(
       ASKED_OF_EVERY_APP.map((id) => ({

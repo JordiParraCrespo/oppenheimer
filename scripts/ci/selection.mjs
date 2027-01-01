@@ -57,7 +57,7 @@ const TOOL_PATHS = [
 ];
 
 /** What ordinary work changes in those folders. The checks that run every time read it. */
-const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
+const RECORDS = /^scripts\/practices\/(held|[a-z]+\/[a-z-]+\.ledger)\.json$/;
 
 /** Whether this file is one of our tools, or something else that their tests start or read. */
 export const isTool = (file) =>

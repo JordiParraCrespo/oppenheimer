@@ -366,14 +366,14 @@ test('a change of the console runs those tests of our tools that read the reposi
     'scripts/practices/ledgers.test.mjs',
     'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',
-    'scripts/practices/unscoped-read.test.mjs',
+    'scripts/practices/database/unscoped-read.test.mjs',
     'scripts/checks/repo/rules-held.test.mjs',
     ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
   ]);
   for (const file of [
     COMPONENT,
     // Ordinary work changes these two, and the checks that run every time read them.
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
     'scripts/practices/held.json',
   ])
     for (const options of [{}, { dirty: true }]) {

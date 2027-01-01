@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * The practices a script can see, each one file in `scripts/practices/`. This
+ * The practices a script can see, each one file in `scripts/practices/<area>/`. This
  * parses every source file git knows once and hands it to all of them.
  *
  * A practice is `export default { … }` with:
  *
  *  - `rule`: the document and the heading it is written under (`file#Heading`),
- *    so whoever is stopped can read why. The file's name is the practice's id.
+ *    so whoever is stopped can read why. The file's name is the practice's id,
+ *    one in all the areas.
  *  - `fix`: what to write instead, in a sentence.
  *  - `reads(path)`: whether it reads that file (`support/paths.mjs`). One that
  *    is no source, a catalog of translations say, is read by `file` alone.
@@ -40,7 +41,7 @@
  * `--help` lists the commands.
  */
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { readCommandLine } from '../../../.agents/hooks/command-line.mjs';
@@ -203,12 +204,13 @@ export function carriedOver(ledger, moves) {
   ]);
 }
 
-const ledgerPath = (id) => join(PRACTICES, `${id}.ledger.json`);
+const ledgerPath = ({ id, area }) => `${FOLDER}/${area}/${id}.ledger.json`;
 
+/** The ledger in `tree`, in whatever area the practice was there. */
 export function ledgerIn(tree, id) {
-  const path = `${FOLDER}/${id}.ledger.json`;
+  const path = tree.list(`${FOLDER}/`).find((file) => basename(file) === `${id}.ledger.json`);
   try {
-    return JSON.parse(tree.read(path) ?? '{}');
+    return JSON.parse((path && tree.read(path)) ?? '{}');
   } catch (error) {
     throw new Error(
       `${path} is not JSON (${error.message}). Where a merge left both sides in it, keep the entries of both, the higher number where they differ, then run: ${SHRINK}`,
@@ -216,34 +218,55 @@ export function ledgerIn(tree, id) {
   }
 }
 
-function writeLedger(id, counts) {
+function writeLedger(practice, counts) {
+  const path = join(ROOT, ledgerPath(practice));
   const sorted = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : 1)));
-  if (Object.keys(sorted).length === 0) rmSync(ledgerPath(id), { force: true });
-  else writeFileSync(ledgerPath(id), `${JSON.stringify(sorted, null, 2)}\n`);
+  if (Object.keys(sorted).length === 0) rmSync(path, { force: true });
+  else writeFileSync(path, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** The one script in the folder that is no practice: it tries them all on a breach. */
+/** The folders beside the areas: what the practices share, and the questions. */
+const NO_AREAS = new Set(['support', 'questions', 'jobs']);
+/** The one script in no area: it tries all the practices on a breach. */
 const TRIAL = 'try.mjs';
 /** What no practice goes without: why it stops somebody, what to write instead, and where it looks. */
 const EACH_HAS = ['rule', 'fix', 'reads'];
 
+const scriptsIn = (folder) =>
+  readdirSync(folder).filter((file) => file.endsWith('.mjs') && !file.includes('.test.'));
+
+/** Where each practice is, as `{ id, area }`. One that is in no area would be read by nobody. */
+function findPractices() {
+  const astray = scriptsIn(PRACTICES).find((file) => file !== TRIAL);
+  const areas = readdirSync(PRACTICES, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !NO_AREAS.has(entry.name))
+    .map(({ name }) => name);
+  if (astray)
+    throw new Error(`${FOLDER}/${astray} is in no area. Move it into one: ${areas.join(', ')}`);
+  const found = areas.flatMap((area) =>
+    scriptsIn(join(PRACTICES, area)).map((file) => ({ id: basename(file, '.mjs'), area })),
+  );
+  const twice = found.find(({ id }, at) => found.findIndex((other) => other.id === id) < at);
+  if (twice) throw new Error(`two practices are called ${twice.id}. A practice goes by its name`);
+  return found.sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
 /** Every practice, or the one named. */
 export async function loadPractices(only) {
-  const ids = readdirSync(PRACTICES)
-    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.') && file !== TRIAL)
-    .map((file) => file.replace(/\.mjs$/, ''))
-    .filter((id) => !only || id === only);
   return Promise.all(
-    ids.sort().map(async (id) => {
-      const { default: practice } = await import(pathToFileURL(join(PRACTICES, `${id}.mjs`)).href);
-      const missing = EACH_HAS.find((field) => !practice?.[field]);
-      if (missing) {
-        throw new Error(
-          `${FOLDER}/${id}.mjs has no \`${missing}\`. The comment at the top of scripts/checks/repo/practices.mjs says what a practice has`,
-        );
-      }
-      return { ...practice, id };
-    }),
+    findPractices()
+      .filter(({ id }) => !only || id === only)
+      .map(async ({ id, area }) => {
+        const path = `${FOLDER}/${area}/${id}.mjs`;
+        const { default: practice } = await import(pathToFileURL(join(ROOT, path)).href);
+        const missing = EACH_HAS.find((field) => !practice?.[field]);
+        if (missing) {
+          throw new Error(
+            `${path} has no \`${missing}\`. The comment at the top of scripts/checks/repo/practices.mjs says what a practice has`,
+          );
+        }
+        return { ...practice, id, area };
+      }),
   );
 }
 
@@ -266,8 +289,8 @@ export function adviceOf({ id, fix, rule, excusable }) {
 }
 
 /** What a practice counts by: its own file, and what several share. */
-const codeOf = ({ id }) => [
-  `${FOLDER}/${id}.mjs`,
+const codeOf = ({ id, area }) => [
+  `${FOLDER}/${area}/${id}.mjs`,
   `${FOLDER}/support/`,
   'scripts/checks/repo/practices.mjs',
   '.agents/hooks/file-kinds.mjs',
@@ -414,11 +437,11 @@ async function main() {
   const only = freeze ?? values.only;
   const practices = await loadPractices(only);
   if (practices.length === 0) {
-    throw new Error(`there is no ${FOLDER}/${only}.mjs. A practice goes by the name of its file`);
+    throw new Error(`no practice in ${FOLDER}/ is called ${only}. It goes by the name of its file`);
   }
-  if (freeze && existsSync(ledgerPath(freeze))) {
+  if (freeze && existsSync(join(ROOT, ledgerPath(practices[0])))) {
     throw new Error(
-      `${freeze} has a ledger, which only shrinks (--shrink). Where the practice itself finds more now, remove ${FOLDER}/${freeze}.ledger.json first`,
+      `${freeze} has a ledger, which only shrinks (--shrink). Where the practice itself finds more now, remove ${ledgerPath(practices[0])} first`,
     );
   }
 
@@ -448,7 +471,7 @@ async function main() {
     known += hits.length;
     if (freeze) {
       const counts = countByFile(hits);
-      writeLedger(practice.id, counts);
+      writeLedger(practice, counts);
       console.log(`${practice.id}: ${hits.length} hits in ${Object.keys(counts).length} files.`);
       continue;
     }
@@ -462,7 +485,7 @@ async function main() {
     if (isShrinking) {
       const lower = tooHigh.map((path) => [path, counts[path] ?? 0]);
       const next = { ...allowed, ...Object.fromEntries(lower) };
-      writeLedger(practice.id, Object.fromEntries(Object.entries(next).filter(([, n]) => n > 0)));
+      writeLedger(practice, Object.fromEntries(Object.entries(next).filter(([, n]) => n > 0)));
     } else {
       tooHighBefore += tooHigh.length - own.length;
       for (const path of Object.keys(written)) if (tree.moves.has(path)) leftBehind.add(path);

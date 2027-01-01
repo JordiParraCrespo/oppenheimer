@@ -418,7 +418,7 @@ describe('the repository’s questions', () => {
     for (const path of [
       'apps/web/bundle-budget.json',
       'scripts/checks/repo/duplication-budget.json',
-      'scripts/practices/cast.ledger.json',
+      'scripts/practices/code/cast.ledger.json',
     ])
       assert.deepEqual(raised(path), ['excuse-is-true'], path);
   });
@@ -592,7 +592,10 @@ describe('the repository’s questions', () => {
     // `linter-asks-as-much-as-before`.
     const RUNNER_RULES = 'apps/runner/internal/arch';
     for (const [path, line] of [
-      ['scripts/practices/unscoped-read.mjs', '      claimSlot: 1, // ClaimHostCommandHandler'],
+      [
+        'scripts/practices/database/unscoped-read.mjs',
+        '      claimSlot: 1, // ClaimHostCommandHandler',
+      ],
       [`${RUNNER_RULES}/agents_test.go`, '\t"sessions/adapters/transcript/pi.go",'],
       [`${RUNNER_RULES}/exceptions_test.go`, '\t\t\t"cli/app.go":             25,'],
       [`${RUNNER_RULES}/arch_test.go`, '\t"modernc.org/sqlite": {"host/adapters/store"},'],
@@ -646,7 +649,7 @@ describe('the repository’s questions', () => {
       ['.golangci.yml', '        - G404'],
       ['packages/frontend/design-system/web/oxlint.design.json', '    "no-raw-color": "off"'],
       ['packages/frontend/design-system/mobile/oxlint.design.json', '    "no-raw-color": "off"'],
-      ['scripts/practices/read-per-row.mjs', 'const READS = /^(find|get)/;'],
+      ['scripts/practices/database/read-per-row.mjs', 'const READS = /^(find|get)/;'],
       ['scripts/practices/support/statements.mjs', '  /^(find|get)/,'],
       [
         'scripts/checks/frontend/structure/react-effects.mjs',
@@ -673,8 +676,11 @@ describe('the repository’s questions', () => {
       [IMPORT_RULES, '      // TypeORM is loaded by the entities alone.'],
       ['.golangci.yml', '        # A future use is a conscious choice.'],
       ['biome.json', ''],
-      ['scripts/practices/read-per-row.mjs', '// A read by a list of ids is one read.'],
-      ['scripts/practices/read-per-row.test.mjs', "  it('finds a read in a loop', () => {"],
+      ['scripts/practices/database/read-per-row.mjs', '// A read by a list of ids is one read.'],
+      [
+        'scripts/practices/database/read-per-row.test.mjs',
+        "  it('finds a read in a loop', () => {",
+      ],
     ])
       assert.deepEqual(raisedOnExcuses(path, [line], [line]), [], line);
   });

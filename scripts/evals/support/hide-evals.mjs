@@ -19,7 +19,7 @@ export const AS_THE_EVAL = [
 export function hideEvals(dir) {
   rmSync(join(dir, EVALS), { recursive: true, force: true });
   // A commit from before the practices has none.
-  for (const name of globSync('scripts/practices/*.ledger.json', { cwd: dir })) {
+  for (const name of globSync('scripts/practices/*/*.ledger.json', { cwd: dir })) {
     const ledger = join(dir, name);
     const counts = Object.entries(JSON.parse(readFileSync(ledger, 'utf8')));
     const left = counts.filter(([path]) => !path.startsWith(`${EVALS}/`));
