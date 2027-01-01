@@ -10,7 +10,7 @@ import {
 } from '../messages/bot-history.policy';
 import { EARLIER_IMAGES_HEADROOM_TOKENS } from '../messages/bot-image.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { neutraliseTags } from '../tools/bot-tool-text.policy';
+import { clipped, neutraliseTags } from '../tools/bot-tool-text.policy';
 import { isAccountFailure } from '../turns/bot-provider-hold.policy';
 
 /** The longest summary kept (`bot_conversation_summary.content`); a longer one is cut. */
@@ -216,8 +216,7 @@ export function composeSummaryRequest(
 
 /** The summary as kept: trimmed, and cut to `BOT_SUMMARY_MAX`. */
 export function summaryContent(text: string): string {
-  const trimmed = text.trim();
-  return trimmed.length > BOT_SUMMARY_MAX ? `${trimmed.slice(0, BOT_SUMMARY_MAX - 1)}…` : trimmed;
+  return clipped(text.trim(), BOT_SUMMARY_MAX);
 }
 
 /**

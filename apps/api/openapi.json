@@ -18011,7 +18011,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit",
             "content": {
               "application/problem+json": {
                 "schema": {

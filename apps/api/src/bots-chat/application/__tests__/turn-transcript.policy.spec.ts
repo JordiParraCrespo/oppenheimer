@@ -15,6 +15,7 @@ import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import {
   ADRIFT_ERROR,
   failureKindOf,
+  failureReasonOf,
   LOOP_ERROR,
   STALLED_ERROR,
   type TranscriptWrite,
@@ -760,5 +761,12 @@ describe('failureKindOf', () => {
     expect(failureKindOf(new AppError(BotErrors.CHATGPT_REFRESHING))).toBe('unavailable');
     expect(failureKindOf(new AppError(BotErrors.NOT_FOUND))).toBe('other');
     expect(failureKindOf(new Error('boom'))).toBe('other');
+  });
+});
+
+describe('failureReasonOf', () => {
+  it('shows the start of an engine’s long error, cut before an emoji and not inside it', () => {
+    const kept = 'x'.repeat(499);
+    expect(failureReasonOf(new Error(`${kept}😀`))).toBe(kept);
   });
 });

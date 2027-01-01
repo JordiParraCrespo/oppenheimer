@@ -63,7 +63,7 @@ export class CreateBotSkillHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'Invalid body, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit',
+      'Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit',
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async create(

@@ -17266,7 +17266,7 @@ export type CreateBotSkillData = {
 
 export type CreateBotSkillErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**

@@ -8,6 +8,8 @@ describe('githubAnswerOf', () => {
     expect(githubAnswerOf({ status: 'completed', error: null }, ['first', long])).toHaveLength(
       GITHUB_ANSWER_MAX + 1,
     );
+    const whole = 'x'.repeat(GITHUB_ANSWER_MAX);
+    expect(githubAnswerOf({ status: 'completed', error: null }, [whole])).toBe(whole);
     const face = `${'x'.repeat(GITHUB_ANSWER_MAX - 1)}😀`;
     expect(githubAnswerOf({ status: 'completed', error: null }, [face])).toBe(
       `${'x'.repeat(GITHUB_ANSWER_MAX - 1)}…`,

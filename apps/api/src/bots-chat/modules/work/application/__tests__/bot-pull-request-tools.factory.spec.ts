@@ -132,17 +132,19 @@ describe('BotPullRequestToolsFactory under Auto', () => {
     expect(moved.approvals.request).not.toHaveBeenCalled();
   });
 
-  it('says on a review card what the verdict is, and refuses a request for changes with nothing said', async () => {
+  it('says on a review card what the verdict is, and refuses any other with nothing said', async () => {
     const { call, approvals } = setup('auto');
 
     await call('review_pull_request', { ...PR, verdict: 'approve' });
     const empty = await call('review_pull_request', { ...PR, verdict: 'request_changes' });
+    const unsaid = await call('review_pull_request', { ...PR, verdict: 'comment', body: '  ' });
 
     expect(approvals.request).toHaveBeenCalledTimes(1);
     expect(approvals.request.mock.calls[0]?.[0].summary).toBe(
       'Approve acme/api#412 "Fix the thing"',
     );
     expect(empty.isError).toBe(true);
+    expect(unsaid.isError).toBe(true);
   });
 
   it.each(['auto', 'full'] as const)(
