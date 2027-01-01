@@ -63,7 +63,8 @@ type CloseInput struct {
 	// Push publishes the branch before the worktree goes. The console's
 	// Close does; a forced local cleanup may not.
 	Push bool
-	// Force removes a worktree with uncommitted changes.
+	// Force removes a worktree with work in it that would be lost: uncommitted
+	// changes, or a commit no push saves.
 	Force bool
 }
 
