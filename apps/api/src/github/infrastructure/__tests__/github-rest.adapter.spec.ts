@@ -381,6 +381,21 @@ describe('the installation claim proof', () => {
     });
   });
 
+  // What breaks it: the App's own wrong secret read as the person's token refused, which
+  // deletes the connection of everybody whose token falls due.
+  it.each([
+    ['says the token is spent', { body: { error: 'bad_refresh_token' } }, 'GITHUB_005'],
+    ["refuses the App's secret", { body: { error: 'incorrect_client_credentials' } }, 'GITHUB_002'],
+    ['answers 401', { status: 401, body: {} }, 'GITHUB_002'],
+    ['answers nothing', { body: {} }, 'GITHUB_009'],
+    ['answers 404', { status: 404, body: {} }, 'GITHUB_009'],
+    ['limits the App', { status: 429, body: {} }, 'GITHUB_015'],
+  ])('calls a refresh token spent only when GitHub does: it %s', async (_, answer, code) => {
+    const { adapter } = build([answer]);
+
+    await expect(adapter.refreshUserToken('ghr_old')).rejects.toMatchObject({ code });
+  });
+
   it('refuses a code GitHub rejects with a 200 and an error field', async () => {
     const { adapter, http } = build([{ body: { error: 'bad_verification_code' } }]);
 

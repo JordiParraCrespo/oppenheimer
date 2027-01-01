@@ -27,13 +27,14 @@ export async function postGithubComment<Posted>(
 
 /**
  * Whether a failure says GitHub did not take the comment: one of our own
- * errors, raised for a request that was never sent or that GitHub answered
- * with a 4xx. No answer, a 5xx, an answer that cannot be read and anything
+ * errors, raised for a request that was never sent (`sent: false` where the
+ * code alone does not say so) or that GitHub answered with a 4xx. No answer, a 5xx, an answer that cannot be read and anything
  * unforeseen say nothing either way.
  */
 function isRefusal(error: unknown): boolean {
   if (!(error instanceof AppError)) return false;
   if (error.code !== GithubErrors.UPSTREAM_FAILED.code) return true;
-  const { upstreamStatus } = error.extensions;
+  const { upstreamStatus, sent } = error.extensions;
+  if (sent === false) return true;
   return typeof upstreamStatus === 'number' && upstreamStatus >= 400 && upstreamStatus < 500;
 }
