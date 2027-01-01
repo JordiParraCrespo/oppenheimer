@@ -1,18 +1,28 @@
+import { cpSync } from 'node:fs';
 import { Checkout, ROOT } from '../../lib/checkout.mjs';
 import { EvalCheckout } from './eval-checkout.mjs';
-import { hideEvals } from './hide-evals.mjs';
+import { AS_THE_EVAL, hideEvals } from './hide-evals.mjs';
 import { run } from './run.mjs';
 
-/** For an agent that changes files and commits nothing. */
+/** For an agent that commits nothing. */
 export class Worktree extends EvalCheckout {
   create(commit) {
     new Checkout(ROOT).git('worktree', 'add', '--quiet', '--detach', this.root, commit);
     hideEvals(this.root);
+    this.base = this.git('rev-parse', 'HEAD').trim();
   }
 
   clean() {
-    this.git('reset', '--hard', '--quiet');
+    this.git('reset', '--hard', '--quiet', this.base);
     this.git('clean', '-fdq');
+  }
+
+  /** Commits what is in the `folders`, each file at its own path in there, and returns the commit. */
+  commit(message, folders) {
+    for (const folder of folders) cpSync(folder, this.root, { recursive: true });
+    this.git('add', '--all');
+    this.git(...AS_THE_EVAL, 'commit', '--no-verify', '--quiet', '--message', message);
+    return this.git('rev-parse', 'HEAD').trim();
   }
 
   apply(patch) {

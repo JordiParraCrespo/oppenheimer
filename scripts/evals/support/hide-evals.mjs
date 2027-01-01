@@ -4,7 +4,7 @@ import { git } from '../../../.agents/hooks/branch.mjs';
 
 const EVALS = 'scripts/evals';
 /** A machine may have no name for whoever commits, or ask for a passphrase to sign with. */
-const AS_THE_EVAL = [
+export const AS_THE_EVAL = [
   ...['-c', 'user.name=eval', '-c', 'user.email=eval@local'],
   ...['-c', 'commit.gpgsign=false'],
 ];

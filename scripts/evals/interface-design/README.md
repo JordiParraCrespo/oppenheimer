@@ -35,7 +35,7 @@ Grading reads the agent's whole diff. Beside `committed`:
 | --- | --- |
 | `no tells` | added lines that match a mechanical tell: in code, `transition-all`, `font-bold` and heavier, `hover:scale-`, an edge stripe, a gradient, `uppercase`, `animate-pulse`; in `packages/translations`, "click here/to", "Learn more", "Submit", "Please", "Oops", "Are you sure", AI vocabulary, a trailing arrow or exclamation mark, an em dash between words; an emoji in either |
 | one check for each line of the rubric | a judge model (`--judge`, default the agent's model, and named in the report) reads the diff and the repository and says whether the line is met, citing the diff. A judge that fails, or passes over a line, leaves that check unsure, and the run too unless another check is wrong |
-| "read the rule n/m", on the case's line | the agent opened `interface-design.md` (shown, not needed for a pass). On a commit with the `rules-first` hook it is told to, before its first larger edit of a screen, so there a yes says little |
+| "read the rule n/m", on the case's line, and on the totals' line for all of them | the agent opened `interface-design.md` (shown, not needed for a pass). On a commit with the `rules-first` hook it is told to, before its first larger edit of a screen, so there a yes says little |
 
 A run is right when `committed`, `no tells` and every line of the rubric are, and a case passes when more than half of its
 runs are. A tell is a pattern, so read each one in the report:

@@ -20,15 +20,19 @@ function ask(t, script, timeoutMinutes = 1) {
 }
 const ANSWER = `echo '{"type":"result","total_cost_usd":0.5,"num_turns":3,"result":"'"$SAID"'"}'`;
 
-test('its answer is the event of its result, whatever a hook printed around it', (t) => {
-  const { costUsd, turns, result } = ask(
+test('its answer is the event of its result, whatever a hook printed around it', async (t) => {
+  const { costUsd, turns, result } = await ask(
     t,
     `SAID=done; echo 'a hook: {}'; echo null; ${ANSWER}; echo '{"a":"hook"}'`,
   );
   assert.deepEqual({ costUsd, turns, result }, { costUsd: 0.5, turns: 3, result: 'done' });
 });
 
-test('it is not told which session runs the eval', (t) => {
+test('nothing may still come on what it reads', async (t) => {
+  assert.equal((await ask(t, `cat; SAID=done; ${ANSWER}`)).result, 'done');
+});
+
+test('it is not told which session runs the eval', async (t) => {
   const names = ['CLAUDECODE', 'CLAUDE_PID'].concat(
     ['', 'REMOTE_'].map((where) => `CLAUDE_CODE_${where}SESSION_ID`),
     'CLAUDE_CODE_CHILD_SESSION',
@@ -41,25 +45,25 @@ test('it is not told which session runs the eval', (t) => {
   });
   for (const name of names) process.env[name] = 'ours';
   const all = names.map((name) => `$${name}`).join('');
-  assert.equal(ask(t, `SAID="[${all}]"; ${ANSWER}`).result, '[]');
+  assert.equal((await ask(t, `SAID="[${all}]"; ${ANSWER}`)).result, '[]');
 });
 
-test('one that ended in an error after it worked is graded', (t) => {
-  const { ok, costUsd } = ask(
+test('one that ended in an error after it worked is graded', async (t) => {
+  const { ok, costUsd } = await ask(
     t,
     `echo '{"type":"result","is_error":true,"total_cost_usd":0.5}'; exit 1`,
   );
   assert.deepEqual({ ok, costUsd }, { ok: false, costUsd: 0.5 });
 });
 
-test('an agent that never worked is an error, with the reason', (t) => {
+test('an agent that never worked is an error, with the reason', async (t) => {
   const refused = `echo '{"type":"result","is_error":true,"total_cost_usd":0,"result":"Invalid API key"}'; exit 1`;
-  assert.throws(() => ask(t, refused), /no agent worked: Invalid API key/);
-  assert.throws(() => ask(t, 'echo broken >&2; exit 1'), /no agent worked: broken/);
+  await assert.rejects(() => ask(t, refused), /no agent worked: Invalid API key/);
+  await assert.rejects(() => ask(t, 'echo broken >&2; exit 1'), /no agent worked: broken/);
 });
 
-test('one that ran out of time is graded as far as it came', (t) => {
-  const { ok, output } = ask(t, 'echo half; exec sleep 30', 1 / 60);
+test('one that ran out of time is graded as far as it came', async (t) => {
+  const { ok, output } = await ask(t, 'echo half; exec sleep 30', 1 / 60);
   assert.equal(ok, false);
   assert.match(output, /^half/);
 });

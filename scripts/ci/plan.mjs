@@ -297,7 +297,7 @@ export function plan(
       'evals',
       'Frontend audit eval fixtures',
       'node',
-      ['scripts/evals/frontend-audit/run.mjs', '--validate'],
+      ['scripts/evals/frontend-audit/validate.mjs'],
       any && !skip.has('test') ? { after: [unitTests(consoleFiles)] } : {},
     );
   }

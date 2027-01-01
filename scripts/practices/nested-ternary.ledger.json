@@ -95,7 +95,6 @@
   "scripts/ci/local.mjs": 1,
   "scripts/evals/agentic-ui/bots.ts": 3,
   "scripts/evals/agentic-ui/sessions.ts": 5,
-  "scripts/evals/autoreview/run.mjs": 1,
   "scripts/evals/bot-automations/run.ts": 1,
   "scripts/evals/bot-blocked-run/run.ts": 2,
   "scripts/evals/bot-earlier-image/run.ts": 2,
