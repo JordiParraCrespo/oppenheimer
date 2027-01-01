@@ -120,8 +120,13 @@ func TestAJobsEndAndItsBackupAreToldOnItsOwnAccountsLinkOnly(t *testing.T) {
 
 	isEnd := func(end link.BotJobEnded) bool { return end.Job.ID == job.ID }
 	isBackup := func(b link.BotHomeBackup) bool { return b.Step == domain.BotJobCommitMessage(job.ID) }
+	// The sweep marks the job told only after its backup is sent, and only
+	// a job marked told is told again; both must have happened.
+	told := func() bool {
+		return sentCount(m.adaPort, isBackup) > 0 && len(m.host.RecentJobEnds("ada", time.Now().Add(-time.Hour))) > 0
+	}
 	deadline := time.Now().Add(15 * time.Second)
-	for sentCount(m.adaPort, isBackup) == 0 && time.Now().Before(deadline) {
+	for !told() && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	m.bob.retellJobs()
