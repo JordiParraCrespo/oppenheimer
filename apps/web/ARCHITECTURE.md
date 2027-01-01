@@ -351,8 +351,8 @@ names, what may sit in `src/lib/`, and where a query is subscribed.
 `scripts/checks/frontend/structure.mjs` lists the rules.
 
 `pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
-control, a ternary inside another, a late answer that wins). `scripts/practices/` is
-the list.
+control, a ternary inside another, a late answer that wins). `scripts/practices/`
+is the list, a folder for each area.
 
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.

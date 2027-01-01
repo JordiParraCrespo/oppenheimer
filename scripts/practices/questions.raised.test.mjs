@@ -431,7 +431,10 @@ const RAISES = {
   ],
   'linter-asks-as-much-as-before': [
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
-    ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
+    [
+      'scripts/practices/database/count-then-insert.mjs',
+      ['  /^(archive|cancel|create)(?![a-z])/;'],
+    ],
     ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
     [`${RUNNER}/arch/arch_test.go`, ['var allowedUnderNet = []string{"net/http", "os/exec"}']],
     [

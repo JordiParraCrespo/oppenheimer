@@ -1,4 +1,4 @@
-import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Option, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import { testId } from '../../../__tests__/ids.spec-support';
@@ -7,6 +7,7 @@ import {
   githubUserGrantRepositoryFake,
 } from '../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantRecord } from '../../database/github-user-grant.repository.port';
+import { GithubErrors } from '../../domain/github.errors';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
 import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolver';
 
@@ -24,7 +25,12 @@ const inMs = (ms: number) => NOW.add(Duration.milliseconds(ms)).toDate();
 const sealer: UserTokenSealerPort = {
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
-  open: (sealed) => sealed.toString(),
+  open: (sealed) => {
+    const opened = sealed.toString();
+    if (opened === 'unreadable')
+      throw new Error('Unsupported state or unable to authenticate data');
+    return opened;
+  },
 };
 
 const grant = (access: string, refresh: string, expiresInMs: number): GithubUserGrantRecord => ({
@@ -131,7 +137,10 @@ describe('GithubUserGrantResolver.actorFor', () => {
       return false;
     });
 
-    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).rejects.toMatchObject({
+      code: GithubErrors.UPSTREAM_FAILED.code,
+      extensions: { sent: false },
+    });
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
@@ -166,7 +175,10 @@ describe('GithubUserGrantResolver.actorFor', () => {
     const { resolver, grants, github, cache } = setup(lapsing());
     cache.setIfAbsent.mockRejectedValue(new Error("Stream isn't writeable"));
 
-    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).rejects.toMatchObject({
+      code: GithubErrors.UPSTREAM_FAILED.code,
+      extensions: { sent: false },
+    });
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
@@ -194,11 +206,61 @@ describe('GithubUserGrantResolver.actorFor', () => {
 
   it('drops a grant GitHub refuses to refresh, and frees the lock', async () => {
     const { resolver, grants, github, cache } = setup(lapsing());
-    github.refreshUserToken.mockRejectedValue(new Error('bad_refresh_token'));
+    github.refreshUserToken.mockRejectedValue(
+      new AppError(GithubErrors.AUTHORIZATION_CODE_REJECTED, {
+        extensions: { upstreamError: 'bad_refresh_token' },
+      }),
+    );
 
     await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
 
     expect(grants.drop).toHaveBeenCalledWith(expect.objectContaining({ userId: 'ana' }));
     expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
   });
+
+  it('acts with a token that still holds when its refresh token has lapsed', async () => {
+    const stored = { ...grant('access', 'spent', 8 * HOUR), refreshExpiresAt: NOW.toDate() };
+    const { resolver, grants } = setup(stored);
+
+    await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({ token: 'access' });
+    expect(grants.drop).not.toHaveBeenCalled();
+  });
+
+  // What breaks it: a grant dropped for any failure, so one slow answer of GitHub's
+  // has the person connect again before they can review or merge.
+  it.each([GithubErrors.UPSTREAM_FAILED, GithubErrors.RATE_LIMITED])(
+    'keeps the grant and answers $code when GitHub could not answer',
+    async (failure) => {
+      const { resolver, grants, github, cache } = setup(lapsing());
+      github.refreshUserToken.mockRejectedValueOnce(new AppError(failure));
+
+      await expect(resolver.actorFor(testId('ana'))).rejects.toMatchObject({
+        code: failure.code,
+        // Only GitHub away leaves a bot wondering whether its comment went.
+        extensions: failure === GithubErrors.UPSTREAM_FAILED ? { sent: false } : {},
+      });
+
+      expect(grants.drop).not.toHaveBeenCalled();
+      expect(grants.replace).not.toHaveBeenCalled();
+      expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
+      await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({
+        token: 'new-access',
+      });
+    },
+  );
+
+  it.each([
+    ['access', grant('unreadable', 'refresh', 8 * HOUR)],
+    ['refresh', grant('access', 'unreadable', 0)],
+  ])(
+    'drops a grant whose %s token cannot be opened, and asks GitHub nothing',
+    async (_, stored) => {
+      const { resolver, grants, github } = setup(stored);
+
+      await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
+
+      expect(github.refreshUserToken).not.toHaveBeenCalled();
+      expect(grants.drop).toHaveBeenCalledWith(stored);
+    },
+  );
 });

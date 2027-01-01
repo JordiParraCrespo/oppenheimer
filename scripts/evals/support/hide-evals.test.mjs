@@ -41,10 +41,13 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
     [ANSWERS]: 'debugger;\n',
     '.claude/settings.json': '{}',
     'src/a.mjs': 'debugger;\n',
-    'scripts/practices/everywhere.mjs': noDebuggerIn(/^(src|scripts\/evals)\//),
-    'scripts/practices/everywhere.ledger.json': JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
-    'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
-    'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
+    'scripts/practices/code/everywhere.mjs': noDebuggerIn(/^(src|scripts\/evals)\//),
+    'scripts/practices/code/everywhere.ledger.json': JSON.stringify({
+      [ANSWERS]: 1,
+      'src/a.mjs': 1,
+    }),
+    'scripts/practices/code/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
+    'scripts/practices/code/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
     'apps/one/src/a.ts': '',
     'scripts/practices/questions/code.json': JSON.stringify(
       ASKED_OF_EVERY_APP.map((id) => ({
@@ -88,4 +91,15 @@ test('the evals are hidden in a commit from before the practices too', () => {
   rmSync(join(root, 'scripts/practices'), { recursive: true });
   hideEvals(root);
   assert.equal(existsSync(join(root, ANSWERS)), false);
+});
+
+// An eval's `--ref` may name a commit from before the practices were in areas.
+test('the counts of the evals go from a ledger at the root of the practices too', () => {
+  const LEDGER = 'scripts/practices/everywhere.ledger.json';
+  const { root } = checkout({
+    [ANSWERS]: '',
+    [LEDGER]: JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
+  });
+  hideEvals(root);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, LEDGER), 'utf8')), { 'src/a.mjs': 1 });
 });
