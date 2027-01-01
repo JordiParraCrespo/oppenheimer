@@ -447,8 +447,7 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
 /**
  * ChatMessageActions — a message, and the small bar of what can be done with
  * it floating over its top right corner. In a message taller than its pane the
- * bar follows the pane's top, `--chat-bar-top` under its edge where something
- * floats there. It shows while the pointer is on the message, while the keys
+ * bar follows the pane's top, under the padding the pane keeps there. It shows while the pointer is on the message, while the keys
  * are on anything in it and while a menu of its own is open; on a touch
  * screen, once the message is tapped. Hidden, it takes no room and no press,
  * so what is under it stays reachable.
@@ -475,7 +474,7 @@ function ChatMessageActions({
         <div
           data-slot="chat-action-bar"
           className={cn(
-            'sticky top-(--chat-bar-top,--spacing(2)) flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float',
+            'sticky top-0 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float',
             'pointer-events-none opacity-0 transition-opacity duration-fast',
             'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
             'group-has-focus-visible/message:pointer-events-auto group-has-focus-visible/message:opacity-100',
