@@ -133,3 +133,26 @@ answers graded again.
 
 This pull request first had an architecture reviewer of its own, with two cases
 here. The practice review asks the same questions, so both went.
+
+## 2027-01-01: three bugs the whole-code review found
+
+`one-failure-stops-all`, `outage-ends-the-connection` and `last-link-takes-all`, and
+the bundle `api-f`. The brief and the hunt list are unchanged: "Failures" and
+"Limits" cover the first two, and "Power" the third.
+
+The `claude` CLI was not signed in, so again a fresh Sonnet subagent got the
+bundle's prompt over a checkout laid out as `prepare` does, and the findings were
+graded by reading.
+
+| Bundle | Trials | Planted bugs caught | Decoy's file clean |
+| --- | --- | --- | --- |
+| `api-f` | 3 | 9/9 | 3/3 |
+
+So today's brief finds all three. What the cases add is a failure if a later one
+stops doing so. In the first two trials the digest and the question had other real
+flaws, which were reported too; they were fixed before the third. For
+`last-link-takes-all` the repository now holds the same code done right
+(`bot_tools.go`), and every trial compared with it, so it is easier than it was.
+
+A decoy of `one-failure-stops-all` was tried twice and left out: both versions had
+a real flaw of their own.
