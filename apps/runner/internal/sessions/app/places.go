@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -241,9 +242,10 @@ func each(ctx context.Context, checkouts []domain.Checkout, do func(context.Cont
 // closePlace is the rest of a Close once the terminal is gone. A folder
 // session is closed and nothing else: its folder is the person's. A worktree
 // session's branch is pushed from every checkout if asked, and its worktrees
-// and folder removed unless one of them holds work that would be lost — and
-// then all of them are kept, because the session is one piece of work and
-// half of it removed is not something a person can pick back up.
+// and folder removed unless one of them holds work that would be lost, a
+// commit made off that branch included. Then all of them are kept, because
+// the session is one piece of work and half of it removed is not something a
+// person can pick back up.
 func (s *Service) closePlace(ctx context.Context, session domain.Session, in CloseInput) (domain.Session, error) {
 	if session.Place == domain.PlaceFolder {
 		return s.decide(session, domain.StateClosed, ""), nil
@@ -257,7 +259,11 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	// What the worktrees say now replaces what was recorded, unless one of
 	// them could not be asked: then what was recorded stands.
 	dirty, asked := false, true
-	for _, checkout := range checkouts {
+	// One deleted by hand holds nothing to ask about or push.
+	present := slices.DeleteFunc(slices.Clone(checkouts), func(checkout domain.Checkout) bool {
+		return !s.worktrees.Exists(checkout.Worktree)
+	})
+	for _, checkout := range present {
 		kept = append(kept, checkout.Worktree)
 		changed, err := s.worktrees.Dirty(ctx, checkout.Worktree)
 		asked = asked && err == nil
@@ -267,7 +273,12 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 		}
 	}
 	session.Dirty = dirty || (!asked && session.Dirty)
-	for _, checkout := range checkouts {
+	stray := false
+	for _, checkout := range present {
+		if reason := s.strayReason(ctx, checkout.Worktree, session.Branch); reason != "" {
+			stray, session.Dirty = true, true
+			reasons = append(reasons, reason)
+		}
 		if in.Push {
 			if _, err := s.worktrees.Push(ctx, checkout.Worktree, session.Branch); err != nil {
 				// Report and keep going: the session is over either way, and
@@ -281,7 +292,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	left := func(cur *domain.Session) { cur.Dirty, cur.Unpushed = session.Dirty, pushErr != nil }
 	if session.Dirty && !in.Force {
 		session = s.decide(session, domain.StateStopped, "", left)
-		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(checkouts), pushErr != nil, reasons, kept)).
+		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(present), pushErr != nil, stray, reasons, kept)).
 			WithCause(pushErr)
 	}
 	for _, checkout := range checkouts {
@@ -293,10 +304,27 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	return s.decide(session, domain.StateClosed, "", left), nil
 }
 
+// strayReason says that a worktree holds a commit that pushing branch would not
+// save, "" when it holds none. One that could not be asked is kept too: nobody
+// knows what removing it would lose.
+func (s *Service) strayReason(ctx context.Context, worktree, branch string) string {
+	stray, err := s.worktrees.Stray(ctx, worktree, branch)
+	switch {
+	case stray:
+		return worktree + " has commits that are not on " + branch
+	case err != nil:
+		return worktree + " could not be checked for commits that are not on " + branch
+	}
+	return ""
+}
+
 // keptDetail says why a close kept a session's worktrees and where they are.
 // A session of one checkout says it the way it always has.
-func keptDetail(count int, pushFailed bool, reasons, kept []string) string {
+func keptDetail(count int, pushFailed, stray bool, reasons, kept []string) string {
 	if count == 1 {
+		if stray {
+			return strings.Join(reasons, "; ") + ", so the worktree was kept"
+		}
 		if pushFailed {
 			return "the branch could not be pushed, so the worktree was kept at " + kept[0]
 		}

@@ -551,6 +551,15 @@ func TestDirtyAndPush(t *testing.T) {
 		t.Fatal("the branch never reached the remote")
 	}
 
+	// A commit off the branch is stray until origin has it, and the branch being
+	// gone by its name makes none of what origin has one.
+	if stray, err := c.Stray(ctx, worktree, "oppenheimer/push"); err != nil || stray {
+		t.Fatalf("stray = %v, err = %v; the branch holds HEAD", stray, err)
+	}
+	if stray, err := c.Stray(ctx, worktree, "renamed/away"); err != nil || stray {
+		t.Fatalf("stray = %v, err = %v; origin holds HEAD", stray, err)
+	}
+
 	// Pushing again with nothing new is not an error and not a push.
 	pushed, err = c.Push(ctx, worktree, "oppenheimer/push")
 	if err != nil || pushed {

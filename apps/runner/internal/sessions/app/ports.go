@@ -137,6 +137,10 @@ type Worktrees interface {
 	Exists(path string) bool
 	// Dirty reports uncommitted changes in a worktree.
 	Dirty(ctx context.Context, path string) (bool, error)
+	// Stray reports a commit checked out in a worktree that neither branch nor
+	// origin has: one made on another branch, or on none. Pushing branch leaves
+	// it behind.
+	Stray(ctx context.Context, path, branch string) (bool, error)
 	// Changes lists the files a worktree changed against where its branch
 	// meets origin/<baseBranch>, or with uncommitted against its last
 	// commit, untracked files included, without their patches. An untracked
