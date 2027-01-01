@@ -9,8 +9,8 @@ import { Card } from './card';
  *
  * - `StatCard`: a `Card` with a label, the figure in 24px mono (`value`,
  *   with a smaller `unit` or word beside it: "4 in 2 folders", "214 / 214
- *   Passing"), a line under it (`detail`, or a `StatDelta` for "+9% from
- *   139"), and an optional `StatBar`.
+ *   Passing"), and a line under it (`detail`, or a `StatDelta` for "+9% from
+ *   139").
  * - `StatBar`: the one share bar. Shares as rounded segments with 3px
  *   between them (additions against deletions, files per folder), or one
  *   share over a track (`track`: checks passed of all, a reason's part of
@@ -27,8 +27,6 @@ function StatCard({
   value,
   unit,
   detail,
-  bar,
-  icon,
   className,
   ...props
 }: Omit<React.ComponentProps<typeof Card>, 'children'> & {
@@ -39,28 +37,17 @@ function StatCard({
   unit?: React.ReactNode;
   /** The line under it: words, or a `StatDelta`. */
   detail?: React.ReactNode;
-  /** A `StatBar`. */
-  bar?: React.ReactNode;
-  /** A round state glyph in place of a figure (Conflicts: None). */
-  icon?: React.ReactNode;
 }) {
   return (
     <Card data-slot="stat-card" className={cn('min-w-0 gap-2.5 px-4.5 py-4', className)} {...props}>
       <span className="text-sm text-fg-muted">{label}</span>
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        {icon}
-        <span
-          className={cn(
-            icon ? 'text-base font-medium' : 'figures text-[24px] leading-[1.15] font-medium tracking-[-0.015em]',
-            'text-fg',
-          )}
-        >
+        <span className="figures text-[24px] leading-[1.15] font-medium tracking-[-0.015em] text-fg">
           {value}
         </span>
         {unit ? <span className="text-sm whitespace-nowrap text-fg-muted">{unit}</span> : null}
       </span>
       {detail ? <span className="text-xs text-fg-muted">{detail}</span> : null}
-      {bar}
     </Card>
   );
 }

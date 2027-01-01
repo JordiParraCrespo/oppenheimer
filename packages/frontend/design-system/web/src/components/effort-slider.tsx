@@ -46,7 +46,6 @@ function EffortSlider<V extends string>({
   stops,
   value,
   onValueChange,
-  onDraggingChange,
   className,
   'aria-label': ariaLabel = 'Effort',
   ...props
@@ -54,8 +53,6 @@ function EffortSlider<V extends string>({
   stops: readonly EffortStop<V>[];
   value: V;
   onValueChange: (value: V) => void;
-  /** True when a pointer takes the knob, false when it lets go. */
-  onDraggingChange?: (dragging: boolean) => void;
 }) {
   const track = React.useRef<HTMLDivElement>(null);
   const index = Math.max(
@@ -74,8 +71,6 @@ function EffortSlider<V extends string>({
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
     track.current?.setPointerCapture(event.pointerId);
-    // Only a capture that took is a drag; `lostpointercapture` ends it.
-    if (track.current?.hasPointerCapture(event.pointerId)) onDraggingChange?.(true);
     const next = fromPointer(event.clientX);
     if (next) onValueChange(next);
   }
@@ -84,10 +79,6 @@ function EffortSlider<V extends string>({
     if (!track.current?.hasPointerCapture(event.pointerId)) return;
     const next = fromPointer(event.clientX);
     if (next && next !== value) onValueChange(next);
-  }
-
-  function onLostPointerCapture() {
-    onDraggingChange?.(false);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -117,7 +108,6 @@ function EffortSlider<V extends string>({
       data-effort={value}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onLostPointerCapture={onLostPointerCapture}
       onKeyDown={onKeyDown}
       className={cn(
         'relative h-(--control-h-sm) cursor-pointer touch-none overflow-hidden rounded-sm bg-hover-surface select-none focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2',
