@@ -5,6 +5,8 @@
  * the home comes from the host's listing (`useHostFolders`).
  */
 
+import { FS_FIND_MIN_QUERY } from '../protocol/folder-names.js';
+
 export const HOME = '~';
 
 /** `/home/jordi/code` → `~/code`, when `home` is `/home/jordi`. */
@@ -86,12 +88,12 @@ export function leafOf(path: string): string {
 }
 
 /**
- * What the picker searches the host for: a bare name typed under home, two
- * characters or more. Null for a path, which is browsed instead.
+ * What the picker searches the host for: a bare name typed under home, as
+ * long as a search takes (`FS_FIND_MIN_QUERY`). Null for a path, which is browsed instead.
  */
 export function folderSearchTerm(text: string): string | null {
   const typed = text.trim();
   const bare = typed.startsWith(HOME) ? typed.slice(1) : typed;
-  if (bare.includes('/') || bare.length < 2) return null;
+  if (bare.includes('/') || bare.length < FS_FIND_MIN_QUERY) return null;
   return bare;
 }

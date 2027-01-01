@@ -11,7 +11,7 @@ import {
 } from '@oppenheimer/shared';
 import { BotMessageEntity } from '../../../../domain/messages/bot-message.entity';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { fenceUntrusted, startOf } from '../../../../domain/tools/bot-tool-text.policy';
 import { BotTurnEntity } from '../../../../domain/turns/bot-turn.entity';
 
 /**
@@ -153,7 +153,7 @@ export function taskWakeText(wake: TaskWake): string {
       who: changedBy(wake),
       taskId: wake.taskId,
     }),
-    fenceUntrusted('task_title', wake.title.slice(0, TITLE_QUOTE_MAX)),
+    fenceUntrusted('task_title', startOf(wake.title, TITLE_QUOTE_MAX)),
   ];
   if (wake.purpose) lines.push(promptText('plan/wake-task.followed-to', { purpose: wake.purpose }));
   lines.push(
@@ -193,7 +193,7 @@ export function taskWakeTurn(
       projectId: wake.projectId,
       milestoneId: wake.milestoneId,
       taskId: wake.taskId,
-      title: wake.title.slice(0, TITLE_QUOTE_MAX),
+      title: startOf(wake.title, TITLE_QUOTE_MAX),
       event: wake.kind,
       from: wake.from,
       to: wake.to,

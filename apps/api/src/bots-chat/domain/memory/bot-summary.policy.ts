@@ -130,7 +130,7 @@ export const BOT_SUMMARY_RATE_LIMIT_WAIT_MS = 60_000;
 const SOONEST_RESET = Duration.seconds(1);
 
 /**
- * When a summary the provider refused for rate may be tried again: the reset
+ * When a job the provider refused for rate may be tried again: the reset
  * it named, or `BOT_SUMMARY_RATE_LIMIT_WAIT_MS` from now when it named none,
  * one already past, or one less than `SOONEST_RESET` away.
  */
@@ -141,7 +141,7 @@ export function summaryRetryAt(resetAt: Date | null, now: Date): Date {
 }
 
 /**
- * What a fold that failed said about why: the kind of failure the provider's
+ * What a fold, or a job of the `bot-dreams` queue, that failed said about why: the kind of failure the provider's
  * refusal named, and the reset a rate limit named. Null when the failure was
  * not the model's (the database, an empty answer).
  */
@@ -151,11 +151,11 @@ export interface SummaryRefusal {
 }
 
 /**
- * What the `bot-summaries` worker does with a fold that failed:
+ * What a worker does with a job whose model call failed:
  * - `delay`: a rate limit, waited out until `until`, spending no attempt;
- * - `end`: the provider refused the account (`isAccountFailure`), which no
- *   retry fixes; the summary is unchanged and the next turn past the
- *   threshold stages the fold again (Sentry OPPENHEIMER-API-7, 2026-11-17);
+ * - `end`: a refusal no retry fixes, `isFinal` of that worker; nothing is
+ *   written, and a later turn or day that owes the job stages it again
+ *   (Sentry OPPENHEIMER-API-7, 2026-11-17);
  * - `retry`: anything else, to the queue's retries and, past them, the report.
  */
 export type SummaryOutcome =
@@ -163,11 +163,15 @@ export type SummaryOutcome =
   | { kind: 'end'; failure: BotTurnFailure }
   | { kind: 'retry' };
 
-export function summaryOutcome(refusal: SummaryRefusal | null, now: Date): SummaryOutcome {
+export function summaryOutcome(
+  refusal: SummaryRefusal | null,
+  now: Date,
+  isFinal: (failure: BotTurnFailure) => boolean = isAccountFailure,
+): SummaryOutcome {
   if (refusal?.failure === 'rate_limit') {
     return { kind: 'delay', until: summaryRetryAt(refusal.resetAt ?? null, now) };
   }
-  if (refusal?.failure && isAccountFailure(refusal.failure)) {
+  if (refusal?.failure && isFinal(refusal.failure)) {
     return { kind: 'end', failure: refusal.failure };
   }
   return { kind: 'retry' };

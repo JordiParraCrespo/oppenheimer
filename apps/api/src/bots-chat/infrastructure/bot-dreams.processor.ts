@@ -4,7 +4,7 @@ import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
-import { modelJobOutcome } from '../application/memory/model-job-outcome.policy';
+import { dreamJobOutcome } from '../application/memory/model-job-outcome.policy';
 import { CurateBotSkillsCommand } from '../commands/curate-bot-skills/curate-bot-skills.command';
 import { DreamBotMemoryCommand } from '../commands/dream-bot-memory/dream-bot-memory.command';
 import { ReviewBotSkillsCommand } from '../commands/review-bot-skills/review-bot-skills.command';
@@ -22,9 +22,9 @@ import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
  * a job that throws (a model that failed); the write is refused when the memory
  * changed since the dream read it, so a retry or a second job never writes over
  * a newer memory. What a job the provider refused comes to is
- * `modelJobOutcome`'s, as for the summary worker: a rate limit on the
+ * `dreamJobOutcome`'s: a rate limit on the
  * workspace's key delays this job alone until the reset, spending no attempt,
- * and a refusal of the account ends it with no retry and no report.
+ * and a final refusal ends it with no retry and no report.
  */
 @Processor(QUEUE_NAMES.BOT_DREAMS)
 export class BotDreamsProcessor extends WorkerHost {
@@ -47,13 +47,13 @@ export class BotDreamsProcessor extends WorkerHost {
     try {
       await this.commandBus.execute(command);
     } catch (error) {
-      const outcome = modelJobOutcome(error, this.clock.now().toDate());
+      const outcome = dreamJobOutcome(error, this.clock.now().toDate());
       switch (outcome.kind) {
         case 'retry':
           throw error;
         case 'end':
           this.logger.warn({
-            message: 'A bot-dreams job was refused for the account; not tried again',
+            message: 'A bot-dreams job was refused for good; not tried again',
             jobName: job.name,
             botId,
             failure: outcome.failure,

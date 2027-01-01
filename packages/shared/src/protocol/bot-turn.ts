@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CLAUDE_LEVELS } from '../agents/effort-levels.js';
+import { BOT_PROVIDER_KEY_MAX } from '../schemas/bot.schema.js';
 import { MODEL_ID_MAX } from '../schemas/primitives.js';
 import { absoluteUrlSchema } from '../schemas/scalars.js';
 import { Duration } from '../time/index.js';
@@ -61,7 +62,7 @@ export const botHomeSlug = () =>
 export const BOT_HOME_PATH_MAX_CHARS = 1_024;
 
 /** The longest key or token a run is given, and the longest address of its endpoint. */
-const BOT_TURN_CREDENTIAL_MAX_CHARS = 512;
+const BOT_TURN_CREDENTIAL_MAX_CHARS = BOT_PROVIDER_KEY_MAX;
 const BOT_TURN_BASE_URL_MAX_CHARS = 512;
 
 /** The longest bot's name, and the longest id of its workspace, a home is labelled with. */

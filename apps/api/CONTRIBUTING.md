@@ -976,8 +976,7 @@ Put the proof at the boundary that owns the behaviour:
 
 **Fake a port with its owner's typed factory, which fails loudly.** It is in the
 module's `__tests__/*-ports.spec-support.ts` (a class of the module:
-`*-collaborators.spec-support.ts`). An older port may have none yet: write it when
-your spec needs one. It takes the answers a test expects; any other method throws
+`*-collaborators.spec-support.ts`). Every port has one. It takes the answers a test expects; any other method throws
 `<Port>.<method> was called, and this test did not expect it`. The bus, the
 cache, the queue and TypeORM are in [`src/__tests__/`](./src/__tests__/).
 
@@ -1009,9 +1008,8 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
 > spec fails when a line is wrong: `node scripts/review/tests-prove.mjs`, by hand.
-> **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
-> with none, and older specs that cast or write a port out by hand or sit outside their
-> handler's slice, are in the ledgers.
+> **Status:** shipped, with no ledger for the API: every port has a typed fake, no spec
+> casts to one or writes one out by hand, and each handler's spec is in its slice.
 > Rules: [`testing-backend.md`](../../.agents/rules/testing-backend.md); the
 > value bar is the `/test-audit` skill.
 

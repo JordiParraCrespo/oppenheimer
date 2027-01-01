@@ -31,7 +31,7 @@ import { dreamFactOf } from './bot-dream-fact.factory';
  * the ground truth the notes are checked against; and one tool-less call of its
  * own model, read by `readDream`. Null when there is nothing to do, or when the
  * answer is one nothing of should be used. A model that fails throws, and the
- * queue retries.
+ * worker decides what comes of it.
  */
 @Injectable()
 export class BotDreamResolver {

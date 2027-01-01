@@ -49,6 +49,7 @@ import {
   fenceUntrusted,
   formatToolList,
   formatToolTime,
+  startOf,
 } from '../../domain/tools/bot-tool-text.policy';
 import { describeBotEffort } from '../../domain/turns/bot-effort.policy';
 import { SearchBotConversationQuery } from '../../queries/search-bot-conversation/search-bot-conversation.query';
@@ -588,7 +589,7 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
   const file = DOCUMENT_FILES[document.name];
   const content = document.content;
   const cut = max !== null && content.length > max;
-  const shown = cut ? content.slice(0, max) : content;
+  const shown = cut ? startOf(content, max) : content;
   return [
     promptText('core/tools-self.document-header', {
       file,
@@ -602,7 +603,7 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
     ...(cut
       ? [
           promptText('core/tools-self.describe-document-more-characters-cut', {
-            contentCount: String(content.length - max),
+            contentCount: String(content.length - shown.length),
             name: document.name,
           }),
         ]

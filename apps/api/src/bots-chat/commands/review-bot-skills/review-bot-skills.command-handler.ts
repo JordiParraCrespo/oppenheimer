@@ -10,7 +10,8 @@ import {
   BotSkillReviewResolver,
   type SkillReview,
 } from '../../application/skills/bot-skill-review.resolver';
-import { isFinalRefusal, skillReviewChange } from '../../domain/skills/bot-skill-review.policy';
+import { skillReviewChange } from '../../domain/skills/bot-skill-review.policy';
+import { isFinalRefusal } from '../../domain/turns/bot-provider-hold.policy';
 import { ReviewBotSkillsCommand } from './review-bot-skills.command';
 
 /**

@@ -1,6 +1,6 @@
 /**
  * The `bot-dreams` worker: a provider that refused for rate delays the job
- * until the reset, without spending an attempt; one that refused the account
+ * until the reset, without spending an attempt; one that refused for good
  * ends it; any other failure goes back to the queue's retries.
  */
 
@@ -50,8 +50,8 @@ describe('BotDreamsProcessor', () => {
 
   // What breaks this: a workspace out of credit paying eight attempts for each
   // dream, and the last one reported as a fault of ours.
-  it.each(['usage_limit', 'credential'] as const)(
-    'ends the job without a retry when the provider refused the account (%s)',
+  it.each(['usage_limit', 'credential', 'refused', 'context'] as const)(
+    'ends the job without a retry when the same request would be refused again (%s)',
     async (failure) => {
       const { job, run } = refusedWith(new BotCompletionError('Credit is too low', failure));
       await expect(run()).resolves.toBeUndefined();
@@ -60,7 +60,7 @@ describe('BotDreamsProcessor', () => {
   );
 
   // The quiet end must not hide our own faults, nor a provider that is down.
-  it.each(['refused', 'unavailable', 'other', null] as const)(
+  it.each(['unavailable', 'other', null] as const)(
     'hands a %s completion failure back to the queue’s retries',
     async (failure) => {
       const { run } = refusedWith(new BotCompletionError('The completion failed', failure));

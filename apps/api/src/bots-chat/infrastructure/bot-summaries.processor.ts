@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
-import { modelJobOutcome } from '../application/memory/model-job-outcome.policy';
+import { foldJobOutcome } from '../application/memory/model-job-outcome.policy';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../database/bot-conversation-summary.repository';
 
@@ -15,7 +15,7 @@ import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../database/bot-conversation-sum
  * failed); the write is conditioned on the version it read, so a retry or a
  * second job never moves the summary back.
  *
- * What a failed fold comes to is `modelJobOutcome`'s: a rate limit moves this
+ * What a failed fold comes to is `foldJobOutcome`'s: a rate limit moves this
  * job alone to delayed until the reset (the limit is the workspace key's, so
  * the queue's other workspaces carry on), a refusal of the account ends it
  * with no retry and no report, and anything else goes to the retries.
@@ -43,7 +43,7 @@ export class BotSummariesProcessor extends WorkerHost {
     try {
       await this.commandBus.execute(new SummarizeBotConversationCommand({ organizationId, botId }));
     } catch (error) {
-      const outcome = modelJobOutcome(error, this.clock.now().toDate());
+      const outcome = foldJobOutcome(error, this.clock.now().toDate());
       switch (outcome.kind) {
         case 'retry':
           throw error;

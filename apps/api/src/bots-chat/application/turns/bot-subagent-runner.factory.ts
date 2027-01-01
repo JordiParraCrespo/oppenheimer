@@ -140,11 +140,16 @@ export class BotSubagentRunnerFactory {
     } catch {
       started = false;
     }
-    const stopped = turn.aborted ? 'turn' : clock.aborted ? 'time_limit' : null;
     return progress.ended(
-      ended(task, subagentStatusOf(reason, stopped), { error, started }, tally),
+      ended(task, subagentStatusOf(reason, stoppedBy(turn, clock)), { error, started }, tally),
     );
   }
+}
+
+/** What cut a child short: its turn, which wins, or its own clock. */
+function stoppedBy(turn: AbortSignal, clock: AbortSignal): 'turn' | 'time_limit' | null {
+  if (turn.aborted) return 'turn';
+  return clock.aborted ? 'time_limit' : null;
 }
 
 /** One child's hand on the board: what it reports as it moves. */

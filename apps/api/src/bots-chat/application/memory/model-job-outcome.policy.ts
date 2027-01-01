@@ -5,13 +5,16 @@ import {
   type SummaryRefusal,
   summaryOutcome,
 } from '../../domain/memory/bot-summary.policy';
+import { isFinalRefusal } from '../../domain/turns/bot-provider-hold.policy';
 
-/**
- * What a job that asked the bot's model and threw comes to (`summaryOutcome`):
- * the one answer for the `bot-summaries` and the `bot-dreams` workers.
- */
-export function modelJobOutcome(error: unknown, now: Date): SummaryOutcome {
+/** What a fold that threw comes to. One refused for itself is still tried again and reported. */
+export function foldJobOutcome(error: unknown, now: Date): SummaryOutcome {
   return summaryOutcome(refusalOf(error), now);
+}
+
+/** What a job of the `bot-dreams` queue that threw comes to: no final refusal is asked again. */
+export function dreamJobOutcome(error: unknown, now: Date): SummaryOutcome {
+  return summaryOutcome(refusalOf(error), now, isFinalRefusal);
 }
 
 /** What a completion's rejection says about why, in the terms `summaryOutcome` reads. */

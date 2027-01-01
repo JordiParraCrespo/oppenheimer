@@ -6,7 +6,6 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
-  WHATSAPP_CHAT_TABS,
   WHATSAPP_CHATS_MAX_LIMIT,
   type WhatsappChatTab,
 } from '@oppenheimer/shared/schemas/whatsapp';
@@ -195,7 +194,8 @@ export function useSuspenseWhatsappBotChats(accountId: string, botId: string) {
     limit: WHATSAPP_CHATS_MAX_LIMIT,
   });
   const [groups, people] = useSuspenseQueries({
-    queries: WHATSAPP_CHAT_TABS.map((tab) => ({
+    // In the order they are read into above, whichever the tabs are drawn in.
+    queries: (['group', 'person'] as const).map((tab) => ({
       queryKey: whatsappKeys.chatsPage(accountId, of(tab)),
       queryFn: () => app.whatsapp.findChats(accountId, of(tab)),
     })),
