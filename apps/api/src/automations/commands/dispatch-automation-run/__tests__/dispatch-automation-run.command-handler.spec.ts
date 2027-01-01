@@ -92,15 +92,13 @@ function pendingRun(
   );
 }
 
-function stubTarget(
-  overrides: Partial<AutomationRunTargetPort<string>> = {},
-): AutomationRunTargetPort<string> {
+function stubTarget(overrides: Partial<AutomationRunTargetPort> = {}): AutomationRunTargetPort {
   return automationRunTargetFake({
     kind: 'session',
     findLaunched: async () => null,
     recover: async () => null,
     decide: vi.fn(
-      async ({ automation }): Promise<RunTargetDecision<string>> => ({
+      async ({ automation }): Promise<RunTargetDecision> => ({
         kind: 'launch',
         input: 'the input',
         revisionId: automation.revision.id,
