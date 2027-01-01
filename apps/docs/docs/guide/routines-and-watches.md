@@ -26,7 +26,7 @@ Triggers a routine can have:
 
 **The Routines tab** shows each routine's name, when it runs (or Paused) and its last and next run, with a switch, **Run now**, **Edit routine** and **Delete**. Edit routine opens a dialog where you change its name and prompt yourself; to change when it runs, its **Ask in chat** puts "Edit your routine: …" in the composer for the bot to change it. Using the tab yourself raises no card.
 
-A routine that cannot run is skipped and paused, with the reason in the chat: the bot's provider has no key, or its owner lost access. Past an hourly run limit (10 runs an hour per routine, 100 per workspace by default) the run is skipped, the chat says so, and the routine stays on. A run due while the last one is still running is skipped.
+A routine that cannot run is skipped and paused, with the reason in the chat: the bot's provider has no key, or its owner lost access. Past an hourly limit (10 runs per routine, 100 per workspace by default) a run is skipped and the chat says so; the routine stays on. A run due while the last one is still running is skipped.
 
 **The heartbeat.** A bot can have one routine of its own named **Heartbeat**. Each run the bot rereads its instructions and the plan, looks at the sessions, pull requests and mail it looks after, acts on what needs it and tells you what you must know; when nothing does, it stays quiet. No bot is given one by default: ask the bot for one in chat. A Heartbeat a bot already had was moved to twice a day, 09:00 and 18:00 in your time zone, and paused; turn it back on from the Routines tab, and change its times there or in chat like any routine. A beat with nothing new in the bot's chat since the last one (another routine or a loop does not count) is skipped without calling the model, so a quiet bot spends nothing. Run now always runs it. Events (a pull request it watches, new mail, a session it follows) still wake the bot at any hour.
 
@@ -48,7 +48,7 @@ A routine with a **webhook** trigger runs whenever something is posted to its UR
 
 ## Goals
 
-A goal keeps a bot going across turns until a condition holds: you type `/goal <condition>`, or the bot sets one itself. After each turn the next continuation is queued, until the bot says the goal is met and a reviewer on the bot's model agrees. There is no limit of continuations; after 3 turns in a row that call no tool, or once the token budget is spent (if the bot set one), the goal pauses. Stop above the composer or `/goal clear` ends it. A goal waits out a provider's rate limit and says until when.
+A goal keeps a bot going across turns until a condition holds: you type `/goal <condition>`, or the bot sets one itself. After each turn the next continuation is queued, until the bot says the goal is met and a reviewer on the bot's model agrees. Continuations have no limit; after 3 turns in a row that call no tool, or once the token budget is spent (if the bot set one), the goal pauses. Stop above the composer or `/goal clear` ends it. A goal waits out a provider's rate limit and says until when.
 
 ## Watches
 

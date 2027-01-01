@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { describe, expect, it } from 'vitest';
 import {
   isGivenUp,
@@ -28,7 +29,8 @@ describe('nextReconcileAt', () => {
     [{ kind: 'refused', refusal: 'rate_limited' }, 15],
   ])('comes back after %j in %i minutes', (outcome, minutes) => {
     const now = new Date('2026-12-07T09:00:00Z');
-    expect(nextReconcileAt(outcome, now).getTime() - now.getTime()).toBe(minutes * 60_000);
+    const next = Time.fromDate(now).add(Duration.minutes(minutes)).toDate();
+    expect(nextReconcileAt(outcome, now)).toEqual(next);
   });
 });
 
