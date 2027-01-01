@@ -87,7 +87,12 @@ func TestAListLostToAnUnlockIsAskedForAgain(t *testing.T) {
 			layout := domain.Layout{Root: t.TempDir()}
 			asked := filepath.Join(t.TempDir(), "asked")
 			ctx := t.Context()
-			if err := gitadapter.New(gitadapter.Options{Layout: layout}).Ensure(ctx, repo, remote, "main"); err != nil {
+			// Both clients may still be fetching the store's history in the
+			// background when the create fails fast; the folders are removed
+			// only once that is done.
+			first := gitadapter.New(gitadapter.Options{Layout: layout})
+			t.Cleanup(first.Wait)
+			if err := first.Ensure(ctx, repo, remote, "main"); err != nil {
 				t.Fatal(err)
 			}
 			flaky := executable(t, t.TempDir(), "git", fmt.Sprintf(`case "$*" in
@@ -102,6 +107,7 @@ esac
 exec git "$@"
 `, asked, tc.failures, tc.failure))
 			c := gitadapter.New(gitadapter.Options{Layout: layout, Binary: flaky})
+			t.Cleanup(c.Wait)
 
 			err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true)
 
