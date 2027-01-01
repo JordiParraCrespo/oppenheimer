@@ -468,22 +468,14 @@ function ChatMessageActions({
   children: React.ReactNode;
 }) {
   return (
-    // Focusable by a press alone, which is how a touch screen shows the bar.
-    <div data-slot="chat-message-actions" tabIndex={-1} className={cn('group/message relative min-w-0 outline-none', className)}>
+    <div data-slot="chat-message-actions" className={cn('group/message relative min-w-0', className)}>
       {children}
       {/* A sticky offset counts from inside the pane's padding: the same -6.5
           twice keeps the bar over the corner of a message that stands right under it. */}
       <div className="pointer-events-none absolute -top-6.5 right-0 bottom-0 z-10">
         <div
           data-slot="chat-action-bar"
-          className={cn(
-            'sticky -top-6.5 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float',
-            'pointer-events-none opacity-0 transition-opacity duration-fast',
-            'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
-            'group-has-focus-visible/message:pointer-events-auto group-has-focus-visible/message:opacity-100',
-            'has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100',
-            '[@media(hover:none)]:group-focus-within/message:pointer-events-auto [@media(hover:none)]:group-focus-within/message:opacity-100',
-          )}
+          className="sticky -top-6.5 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float shown-with-message transition-opacity duration-fast"
         >
           {time ? <span className="figures px-1.5 font-mono text-micro">{time}</span> : null}
           {actions}

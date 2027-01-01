@@ -72,7 +72,7 @@ const SELECT_TAKES_DOT =
 
 /**
  * InboxSelectionHead — the list column's head while rows are selected, in the
- * place of `InboxListHead`: `leading` (the select-all checkbox), how many are
+ * place of `InboxListHead`: `leading` (the "select all" checkbox), how many are
  * selected, and `children` (what can be done to all of them) on the right.
  */
 function InboxSelectionHead({
