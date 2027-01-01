@@ -106,7 +106,7 @@ test('a ZCode session takes its task from the composer alone, reads as the chat,
   ]);
   await expect(page.getByText('had no initial value.')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('hidden reminder')).toHaveCount(0);
-  await page.getByRole('button', { name: /Worked for/ }).click();
+  await page.getByRole('button', { name: /^Worked/ }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   appendZCode(box.host, [

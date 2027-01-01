@@ -77,6 +77,9 @@ export function ChatTurn({
   const folded = foldedBlocks(blocks);
   const visible = shown ? blocks : folded;
   const foldable = folded.length < blocks.length;
+  const canFold = foldable && !live && !found;
+  const saysTime = blocks.length > 0 && clock;
+  const headed = live || foldable || saysTime;
   const pictures = shownImages(turn.prompt?.images ?? null);
   // A file the host only named, an image without a preview or a document,
   // is a count beside the pictures.
@@ -121,7 +124,7 @@ export function ChatTurn({
           {turn.prompt.text}
         </ChatUserMessage>
       ) : null}
-      {live || foldable || (blocks.length > 0 && clock) ? (
+      {headed ? (
         <TurnHeader
           // Room over it, so a turn reads as its own block under the prompt.
           className="mt-4"
@@ -140,7 +143,7 @@ export function ChatTurn({
             ) : undefined
           }
           open={shown}
-          onToggle={live || found || !foldable ? undefined : () => setOpen(!open)}
+          onToggle={canFold ? () => setOpen(!open) : undefined}
           labels={{
             working: start ? start.line : t('sessions.chat.turn.working'),
             worked: t(clock ? 'sessions.chat.turn.worked' : 'sessions.chat.turn.workedUntimed'),

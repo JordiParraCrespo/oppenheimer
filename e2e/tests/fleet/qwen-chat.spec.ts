@@ -130,7 +130,7 @@ test('a Qwen Code session starts qwen with its task, reads as the chat, live, an
   ).toBeVisible();
   await expect(page.getByText('had no initial value.')).toBeVisible();
   // The turn's work, folded under its reply: the command Qwen ran, as Bash.
-  await page.getByRole('button', { name: /Worked for/ }).click();
+  await page.getByRole('button', { name: /^Worked/ }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   // A record Qwen writes after the page opened arrives on its own.
