@@ -26,6 +26,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
  * - `TurnHeader`: how a turn went ("Worked for 17s ›"), over a hairline
  *   that spans the column.
  * - `ChatReply`: the agent's answer, `Prose` at the chat's measure.
+ * - `ChatMessageActions`: a message of a bot's chat with its actions on a
+ *   small bar that floats over its top right corner, so they take no room in
+ *   the column.
  * - `MessageTrail`: under a settled reply, its actions, then the time it
  *   ended or the tokens it took.
  * - `StreamingCaret`: the write head while a reply streams in.
@@ -441,6 +444,49 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/**
+ * ChatMessageActions — a message, and the small bar of what can be done with
+ * it floating over its top right corner. The bar shows while the pointer is on
+ * the message, while the keys are on one of its buttons and while a menu of
+ * its own is open; on a touch screen, once the message is tapped. Hidden, it
+ * takes no room and no press, so what is under it stays reachable.
+ */
+function ChatMessageActions({
+  time,
+  actions,
+  className,
+  children,
+}: {
+  /** "09:12", in mono before the actions. */
+  time?: React.ReactNode;
+  /** Icon buttons: react, copy, retry. */
+  actions: React.ReactNode;
+  className?: string;
+  /** The message itself. */
+  children: React.ReactNode;
+}) {
+  return (
+    // Focusable by a press alone, which is how a touch screen shows the bar.
+    <div data-slot="chat-message-actions" tabIndex={-1} className={cn('group/message relative min-w-0 outline-none', className)}>
+      {children}
+      <div
+        data-slot="chat-action-bar"
+        className={cn(
+          'absolute right-0 bottom-full z-10 flex translate-y-0.5 items-center gap-0.5 rounded-sm border border-border-subtle bg-popover p-0.5 text-fg-subtle shadow-sm',
+          'pointer-events-none opacity-0 transition-opacity duration-fast',
+          'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
+          'group-has-focus-visible/message:pointer-events-auto group-has-focus-visible/message:opacity-100',
+          'has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100',
+          '[@media(hover:none)]:group-focus-within/message:pointer-events-auto [@media(hover:none)]:group-focus-within/message:opacity-100',
+        )}
+      >
+        {time ? <span className="figures px-1.5 font-mono text-[11px]">{time}</span> : null}
+        {actions}
+      </div>
+    </div>
+  );
+}
+
 function MessageTrail({
   actions,
   meta,
@@ -573,5 +619,5 @@ function StreamingCaret({ className }: { className?: string }) {
   );
 }
 
-export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatReaction, ChatReactionBar, ChatReply, ChatTable, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
+export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatMessageActions, ChatReaction, ChatReactionBar, ChatReply, ChatTable, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
 export type { ChatReactionBarLabels, TurnHeaderLabels, TurnState };

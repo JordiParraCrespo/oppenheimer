@@ -85,7 +85,6 @@ export {
   markersBefore,
   newestSentId,
   newestTurn,
-  replyText,
   retryContent,
   type TurnPhase,
   turnDurationMs,

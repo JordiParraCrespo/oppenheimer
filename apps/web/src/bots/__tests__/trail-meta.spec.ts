@@ -26,6 +26,6 @@ describe('trailMeta', () => {
 
   it('says Stopped alone, or nothing, in the quiet views', () => {
     expect(trailMeta('stopped', turn('cancelled'), words)).toBe('turn.stopped');
-    expect(trailMeta('none', turn('completed'), words)).toBeUndefined();
+    expect(trailMeta('retry', turn('completed'), words)).toBeUndefined();
   });
 });

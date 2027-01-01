@@ -1,4 +1,4 @@
-import { ChatMarker, ChatUserMessage } from '@oppenheimer/design-system-web';
+import { ChatMarker, ChatMessageActions, ChatUserMessage } from '@oppenheimer/design-system-web';
 import { CornerDownRight } from '@oppenheimer/design-system-web/icons';
 import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import { CopyTextButton } from '@oppenheimer/frontend-web';
@@ -23,15 +23,15 @@ export function BotSteerMessage({
   return (
     <div data-slot="bot-steer" className="flex flex-col items-end">
       <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
-      <ChatUserMessage
-        data-message-id={message.id}
-        data-sent-message={message.id}
+      <ChatMessageActions
         className="w-full"
         time={time}
         actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}
       >
-        <BotMessageText text={message.content} describeCommand={describeCommand} />
-      </ChatUserMessage>
+        <ChatUserMessage data-message-id={message.id} data-sent-message={message.id}>
+          <BotMessageText text={message.content} describeCommand={describeCommand} />
+        </ChatUserMessage>
+      </ChatMessageActions>
     </div>
   );
 }

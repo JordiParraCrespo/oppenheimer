@@ -217,15 +217,6 @@ export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boo
   return blocks.length === 0 && !hasOlder;
 }
 
-/** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */
-export function replyText(block: ChatTurnBlock): string {
-  return block.answer
-    .filter((message) => message.role === 'assistant')
-    .map((message) => message.content.trim())
-    .filter(Boolean)
-    .join('\n\n');
-}
-
 /**
  * What Retry sends again: the last thing you said in the newest turn, once
  * that turn has ended (answered, stopped or failed). Only the newest:

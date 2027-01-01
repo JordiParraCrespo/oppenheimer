@@ -26,7 +26,6 @@ import {
   liveLineFor,
   markersBefore,
   newestSentId,
-  replyText,
   retryContent,
   turnDurationMs,
   turnPhase,
@@ -269,21 +268,6 @@ const block = (
   turn: status ? turn('t', status) : undefined,
   asked,
   answer,
-});
-
-describe('replyText', () => {
-  it('copies what the bot said, a blank line apart, and none of its tool work', () => {
-    const turnBlock = block(
-      'completed',
-      [],
-      [
-        said('a', 'assistant', ' First. '),
-        said('b', 'activity', ''),
-        said('c', 'assistant', 'Second.'),
-      ],
-    );
-    expect(replyText(turnBlock)).toBe('First.\n\nSecond.');
-  });
 });
 
 describe('retryContent', () => {
