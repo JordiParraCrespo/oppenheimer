@@ -1,5 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
+import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -33,6 +35,9 @@ import { CloseSessionCommand } from './close-session.command';
  * the request and `session.closed` together, with no host to wait for, online or
  * not. Claude Code's stays on claude.ai/code, where it is archived; a vendor's
  * agent stays at its vendor, its page and branch the person's to keep or delete.
+ *
+ * So is the close of a session whose host was removed: nobody is left to answer it,
+ * and what the host still holds stays on that machine.
  */
 @CommandHandler(CloseSessionCommand)
 export class CloseSessionCommandHandler
@@ -44,28 +49,38 @@ export class CloseSessionCommandHandler
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_DISPATCH)
     private readonly dispatch: SessionDispatchPort,
+    @Inject(HOST_ACCESS)
+    private readonly hosts: HostAccessPort,
   ) {}
 
   async execute(command: CloseSessionCommand): Promise<SessionCommandResult> {
     const session = await this.loader.find(command.scope, command.sessionId);
-    if (session.isResolved) return { sessionId: session.id, hints: [] };
+    if (session.isResolved) return { sessionId: session.id, hints: [], settled: true };
 
     const requested = this.entry(command, SESSION_EVENT_KINDS.CLOSE_REQUESTED, {
       acceptUnpushedWork: command.acceptUnpushedWork,
     });
-    if (session.closesWithoutItsHost) {
-      await this.sessions.appendEvents(session, [
-        requested,
-        this.entry(command, SESSION_EVENT_KINDS.CLOSED, { by: 'api' }),
-      ]);
-      return { sessionId: session.id, hints: [] };
+    const closed = this.entry(command, SESSION_EVENT_KINDS.CLOSED, { by: 'api' });
+    if (session.closesWithoutItsHost || (await this.isHostRemoved(command, session))) {
+      await this.sessions.appendEvents(session, [requested, closed]);
+      return { sessionId: session.id, hints: [], settled: true };
     }
 
     await this.sessions.appendEvents(session, [requested]);
+    // Asked again once the request is stored, for a host removed in between: a removal
+    // after this one finds the request and closes the session itself.
+    if (await this.isHostRemoved(command, session)) {
+      await this.sessions.appendEvents(session, [closed]);
+      return { sessionId: session.id, hints: [], settled: true };
+    }
     const { hints } = await this.dispatch.close(session, {
       acceptUnpushedWork: command.acceptUnpushedWork,
     });
     return { sessionId: session.id, hints };
+  }
+
+  private async isHostRemoved(command: CloseSessionCommand, session: WorkSessionEntity) {
+    return session.hostId !== null && (await this.hosts.isRemoved(command.scope, session.hostId));
   }
 
   private entry(command: CloseSessionCommand, kind: string, payload: unknown) {

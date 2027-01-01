@@ -9,7 +9,11 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
-import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  hostAccessFake,
+  hostAssertionFake,
+  hostKeyFake,
+} from '../../hosts/__tests__/hosts-ports.spec-support';
 import {
   type SessionSpawnFake,
   sessionLookupFake,
@@ -246,9 +250,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
       bypass: false,
     })),
   };
-  const hostAccess: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
+  const hostAccess = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const owners: CredentialOwnerPort = {
     findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
     requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),

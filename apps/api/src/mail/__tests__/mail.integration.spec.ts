@@ -493,4 +493,30 @@ describe('mail (integration)', () => {
     expect(stored).toMatchObject({ status: 'sending', plan: null });
     await expect(sentInWindow(account.id, since)).resolves.toBe(1);
   });
+
+  // What breaks it: counting the day of an account that is gone, which Postgres refuses
+  // (an empty text is no uuid), so this send stays first in the queue and no other goes.
+  it('claims a due send whose account was disconnected while it waited', async () => {
+    const account = connection(ana);
+    await connections.insert(account, GMAIL_ACCOUNTS_MAX);
+    const { approvalId, ...claim } = claimOf(account.id).getProps();
+    await sends.claim(
+      MailSendEntity.schedule(
+        { ...claim, approvalId },
+        PLAN(account.id),
+        systemClock.now().subtract(Duration.minutes(1)).toDate(),
+      ),
+    );
+    await connections.delete(account);
+    const due = (await sends.findByApproval(approvalId)).unwrap();
+    expect(due).toMatchObject({ status: 'scheduled', connectionId: null });
+
+    const since = systemClock.now().subtract(Duration.days(1)).toDate();
+    await expect(sends.claimDueUnderCap(due, since, 50)).resolves.toEqual({ outcome: 'claimed' });
+
+    due.failed(new Date());
+    await sends.saveOutcome(due);
+    const stored = (await sends.findByApproval(approvalId)).unwrap();
+    expect(stored).toMatchObject({ status: 'failed', plan: null });
+  });
 });

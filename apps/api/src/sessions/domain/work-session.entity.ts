@@ -45,6 +45,7 @@ import {
   foldSessionEvent,
   INITIAL_SESSION_FOLD,
   launchPermissionFor,
+  RUNNING_SESSION_STATES,
   SESSION_EVENT_KINDS,
   type SessionAgent,
   type SessionCloseRefusalFold,
@@ -571,13 +572,29 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps, SessionId
   }
 
   /**
-   * Whether closing it is the control plane's alone to record. A cloud session
+   * Whether closing it is the control plane's alone to record, its host there or
+   * not (a removed host is `HostAccessPort.isRemoved`'s to say). A cloud session
    * keeps nothing on its host — no worktree, no branch of ours, no terminal —
    * so there is nothing for the host to push or remove, and nothing to wait for
    * it to answer. The session stays at its vendor, where it is archived.
    */
   get closesWithoutItsHost(): boolean {
     return this.place === 'cloud';
+  }
+
+  /**
+   * How the removal of its host leaves it: closed when a close is owed, since nobody
+   * is left to answer it, stopped when it still runs, and as it is (null) otherwise.
+   */
+  get endWithoutItsHost():
+    | typeof SESSION_EVENT_KINDS.CLOSED
+    | typeof SESSION_EVENT_KINDS.STOPPED
+    | null {
+    if (this.isResolved) return null;
+    if (this.closeRequest) return SESSION_EVENT_KINDS.CLOSED;
+    const running =
+      RUNNING_SESSION_STATES.some((state) => state === this.state) && this.stoppedAt === null;
+    return running ? SESSION_EVENT_KINDS.STOPPED : null;
   }
 
   /**

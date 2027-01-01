@@ -177,17 +177,10 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
   ): Promise<WorkSessionEntity[]>;
 
   /**
-   * The sessions on a host whose agent is up — neither resolved nor stopped —
-   * unscoped, because the caller is the host's own lifecycle rather than a
-   * person: removing a machine stops whatever runs on it, whichever workspace
-   * started it. In batches, oldest first: nothing caps how many a host holds.
-   */
-  findRunningOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]>;
-
-  /**
-   * Every session on a host not yet resolved, running or stopped, unscoped for
-   * the same reason, and in batches too: a removal that cleans the machine up
-   * closes them all.
+   * Every session on a host not yet resolved, running or stopped, unscoped,
+   * because the caller is the host's own lifecycle rather than a person:
+   * removing a machine ends what is on it, whichever workspace started it. In
+   * batches, oldest first: nothing caps how many a host holds.
    */
   findUnresolvedOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]>;
 
