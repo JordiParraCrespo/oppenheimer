@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
 import { Clock, Time } from '@oppenheimer/backend-core';
@@ -116,9 +113,7 @@ export class BotSubagentRunnerFactory {
     let reason: EngineEndReason = 'failed';
     let error: string | null = null;
     let started = true;
-    let scratchDir: string | undefined;
     try {
-      scratchDir = await mkdtemp(join(tmpdir(), 'bot-subagent-'));
       for await (const event of this.engine.run({
         ...engine,
         systemPrompt,
@@ -127,7 +122,6 @@ export class BotSubagentRunnerFactory {
         tools,
         maxSteps: SUBAGENT_MAX_STEPS,
         signal,
-        scratchDir,
       })) {
         if (event.type === 'text.done') tally.texts.push(event.text);
         else if (event.type === 'tool.started') {
@@ -145,8 +139,6 @@ export class BotSubagentRunnerFactory {
       }
     } catch {
       started = false;
-    } finally {
-      if (scratchDir) await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
     }
     const stopped = turn.aborted ? 'turn' : clock.aborted ? 'time_limit' : null;
     return progress.ended(

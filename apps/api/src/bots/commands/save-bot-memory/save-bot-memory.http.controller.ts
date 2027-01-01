@@ -62,6 +62,7 @@ export class SaveBotMemoryHttpController {
     description: 'The bot would remember more than it can',
     code: 'BOTS_009',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async save(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

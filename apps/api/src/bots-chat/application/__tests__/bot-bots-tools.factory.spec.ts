@@ -346,6 +346,12 @@ describe('create_bot', () => {
     expect(result.content).toContain('open it from the sidebar');
   });
 
+  it('leaves the effort to the model when it runs another of the creator’s provider', async () => {
+    const { command, call } = creating('full');
+    await call({ name: 'Scout', model: null, provider: 'glm' });
+    expect(command()).toMatchObject({ model: null, effort: null });
+  });
+
   it('runs a provider other than the creator’s on that provider’s default model, with no effort', async () => {
     const { command, call } = creating('full');
     await call({ name: 'Scout', provider: 'anthropic' });

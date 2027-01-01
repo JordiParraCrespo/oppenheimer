@@ -52,13 +52,13 @@ function setup(
 ) {
   const queryBus = { execute: vi.fn(async () => read()) };
   const commandBus = {
-    execute: vi.fn(async (command: unknown) =>
-      command instanceof StartReviewSessionCommand
-        ? { sessionId: 'session-1', hints: [] as string[] }
-        : command instanceof RecordCiFindingsCommand
-          ? HEAD
-          : { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' },
-    ),
+    execute: vi.fn(async (command: unknown) => {
+      if (command instanceof StartReviewSessionCommand) {
+        return { sessionId: 'session-1', hints: [] as string[] };
+      }
+      if (command instanceof RecordCiFindingsCommand) return HEAD;
+      return { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' };
+    }),
   };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({

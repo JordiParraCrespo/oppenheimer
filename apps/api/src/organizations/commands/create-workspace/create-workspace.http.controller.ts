@@ -1,7 +1,7 @@
 import { Body, Controller, Post, Req, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -44,6 +44,7 @@ export class CreateWorkspaceHttpController {
       'In the organization that `organizationId` names, or in the active one without it. Nobody is added to it, the caller included.',
   })
   @ApiResponse({ status: 201, type: WorkspaceResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @Req() req: Request & TenantRequest,
     @Body() body: CreateWorkspaceRequest,

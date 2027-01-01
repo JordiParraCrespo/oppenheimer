@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
@@ -77,7 +74,6 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
   /** Runs the engine and ends the turn with how it went, a failure included. */
   private async run(turn: BotTurnEntity): Promise<void> {
     const watch = this.cancelWatch.watch(turn.id);
-    let scratchDir: string | undefined;
     try {
       const now = this.clock.now().toDate();
       const shape = await this.context.resolve(turn, now);
@@ -85,13 +81,11 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
         turn.end('completed', now);
         return;
       }
-      scratchDir = await mkdtemp(join(tmpdir(), 'bot-'));
       const write = await this.asItGoes.wrap(turn, this.writes.writer(turn));
       const saw = (event: BotEngineEvent) => watch.saw(event);
       // A key out of credit hands the turn to the provider's next (`BotTurnKeyFailoverResolver`).
       const { transcript, credential } = await this.keys.run(turn, shape, {
         signal: watch.signal,
-        scratchDir,
         write,
         saw,
       });
@@ -105,7 +99,6 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
       }
     } finally {
       watch.stop();
-      if (scratchDir) await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 

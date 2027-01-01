@@ -53,6 +53,7 @@ export class RenameGithubTokenHttpController {
     description: 'You already have a token with that label',
     code: 'GITHUB_020',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async rename(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) tokenId: string,

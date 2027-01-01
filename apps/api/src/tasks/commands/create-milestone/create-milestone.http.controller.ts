@@ -50,7 +50,11 @@ export class CreateMilestoneHttpController {
       'A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.',
   })
   @ApiResponse({ status: 201, type: MilestoneResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'Project archived or missing',

@@ -608,6 +608,9 @@ flowchart LR
 - A route that writes and then reads the row back documents the not-found of
   that read, because the row can be removed in between. Copy
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts).
+- A route that takes a body or a query documents the 400 `VALIDATION_FAILED` of its
+  schema. A route with one `@ApiProblemResponse` for its 400 names it there, beside the
+  route's own codes.
 - A list with a cursor documents its 400 with both codes: `VALIDATION_FAILED` for a
   limit or a filter out of range, `GENERIC.ARGUMENT_INVALID` for a cursor it did not
   issue. Copy
@@ -647,13 +650,12 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 > [`named-errors.spec.ts`](./src/__tests__/named-errors.spec.ts): a class for
 > every entry of every catalog, and no module raising its own entry plainly. The
 > practices `codeless-failure`, `plain-error`, `lost-cause` and `undocumented-failure`,
-> which compares a route with what it and its handlers raise by name; what an entity, a
-> port or an injected class refuses is a reviewer's question.
+> which compares a route with what it and its handlers raise by name and with what the
+> schema of its body or query refuses; what an entity, a port or an injected class
+> refuses is a reviewer's question.
 > **Status:** shipped in every module with a catalog; the metrics probe still raises a
 > bare `NotFoundException`. Of the failures the practice reads, no route leaves one
-> out. What a schema refuses it does not read: most routes that take a body or a query
-> do not name `VALIDATION_FAILED` ([B-33](./QUALITY-BACKLOG.md#found-since)). A
-> plain error that stays says why above it: `// allow(plain-error): <why>`. Nothing
+> out. A plain error that stays says why above it: `// allow(plain-error): <why>`. Nothing
 > checks for an undocumented `extensions` field ([gaps](./SCORECARD.md#gaps)).
 
 ## 9. Logs and metrics

@@ -3530,6 +3530,27 @@ describe('bots chat (integration)', () => {
     expect(lastMessagePreview).toBe('Show me a chart');
   });
 
+  // What breaks this: a reaction written with the other's value from a copy
+  // read before the other was made, which takes that one back.
+  it('keeps your reaction and the bot’s when both are made at once', async () => {
+    const bot = await create('Reacting Bot');
+    const yours = sent(bot, 'Ship it');
+    await turns.enqueue(yours.turn, yours.message, null);
+    const read = async () => (await messages.findOne(scope(), bot.id, yours.message.id)).unwrap();
+    const [forYou, forTheBot] = [await read(), await read()];
+    forYou.react('🙏');
+    forTheBot.reactAsBot('👍');
+    await messages.saveReaction(forYou);
+    await messages.saveReaction(forTheBot);
+    const both = await read();
+    expect([both.reaction, both.botReaction]).toEqual(['🙏', '👍']);
+
+    both.react(null);
+    await messages.saveReaction(both);
+    const after = await read();
+    expect([after.reaction, after.botReaction]).toEqual([null, '👍']);
+  });
+
   describe('subscriptions', () => {
     const SESSION = testId<SessionId>('7b1c4f9e-0000-4000-8000-0000000000aa');
 

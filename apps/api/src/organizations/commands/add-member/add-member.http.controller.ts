@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
@@ -55,6 +55,7 @@ export class AddMemberHttpController {
       'Joins an existing account with no invitation and no email. An organization’s own owner invites people instead.',
   })
   @ApiResponse({ status: 201, type: MemberResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async add(
     @Req() req: Request,
     @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,

@@ -72,8 +72,8 @@ const remoteControl = hostRemoteControlFake({ sendToHost: async () => undefined 
  *
  * `pnpm --filter @oppenheimer/api test:relay-e2e` runs it (`vitest.e2e.config.ts`);
  * `pnpm test` leaves it out: it needs `go`, `tmux`, `git` and the network, and is
- * slow. `claude` is a shim on PATH that prints its argv and execs a shell, so the
- * launch argv is observable and the pane interactive.
+ * slow. `claude` is a shim on PATH that prints its argv, then a mark, and execs a
+ * shell, so the launch argv is observable and the pane interactive.
  */
 const RUNNER_DIR = resolve(__dirname, '..', '..', '..', '..', 'runner');
 const HOST = testId<HostId>('a1b2c3d4-0000-4000-8000-000000000001');
@@ -82,6 +82,12 @@ const USER = testId<UserId>('a1b2c3d4-0000-4000-8000-000000000003');
 const SESSION = testId<SessionId>('a1b2c3d4-0000-4000-8000-000000000004');
 const CHECKOUT = 'a1b2c3d4-0000-4000-8000-000000000005';
 const CP_FINGERPRINT = 'c'.repeat(64);
+/**
+ * What the shim prints after its argv. Last, because the argv wraps over several
+ * rows: a pane that narrows to the browser's size sends the first of them to
+ * tmux's history, and an attach draws only what is on the screen.
+ */
+const SHIM_MARK = 'CLAUDE-SHIM';
 
 interface World {
   server: Server;
@@ -119,10 +125,7 @@ async function boot(): Promise<World> {
     cwd: RUNNER_DIR,
     stdio: 'inherit',
   });
-  writeFileSync(
-    join(bin, 'claude'),
-    '#!/bin/sh\nprintf "CLAUDE-SHIM argv=%s\\n" "$*"\nexec sh -i\n',
-  );
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf "%s ${SHIM_MARK}\\n" "$*"\nexec sh -i\n`);
   chmodSync(join(bin, 'claude'), 0o755);
 
   const keys = hostKeypair();
@@ -431,13 +434,13 @@ describe('the runner and the relay, end to end', () => {
       'the launch argv on screen',
       () => {
         const text = Buffer.concat(output).toString();
-        return text.includes('CLAUDE-SHIM argv=') ? text : undefined;
+        return text.includes(SHIM_MARK) ? text : undefined;
       },
       20_000,
     );
     // The level reaches the CLI under its own name, for a model that offers it.
     expect(screen).toContain(
-      '--model claude-opus-5-5 --permission-mode manual --effort xhigh say hello',
+      `--model claude-opus-5-5 --permission-mode manual --effort xhigh say hello ${SHIM_MARK}`,
     );
 
     // Keystrokes: bare bytes in, the shell's echo and output back.

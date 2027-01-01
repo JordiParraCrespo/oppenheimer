@@ -91,6 +91,27 @@ describe('HostRemoteControlResolver', () => {
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'off' });
   });
 
+  // What breaks this: the hosts read only once the switch has answered.
+  it('reads the switch and the hosts together', async () => {
+    const answer = Promise.withResolvers<void>();
+    const switches = claudeRemoteControlLookupFake({
+      findClaudeRemoteControl: async () => {
+        await answer.promise;
+        return Some(true);
+      },
+    });
+    const hosts = hostRepositoryFake({ findOwnedBySystem: async () => [host(testId('h1'))] });
+    const hostSettings = hostSettingsFake({ set: async () => ({ kind: 'host_offline' }) });
+    const sending = new HostRemoteControlResolver(hosts, switches, hostSettings).sendToOwner(
+      testId('owner-1'),
+    );
+    expect(hosts.findOwnedBySystem).toHaveBeenCalledOnce();
+
+    answer.resolve();
+    await sending;
+    expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'on' });
+  });
+
   it('sends nothing to a host that is unpaired or unknown', async () => {
     const { resolver, hostSettings } = harness({
       hosts: [host(testId('gone'), new Date('2026-11-01'))],

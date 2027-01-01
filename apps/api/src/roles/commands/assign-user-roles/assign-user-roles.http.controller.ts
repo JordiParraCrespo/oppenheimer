@@ -59,6 +59,7 @@ export class AssignUserRolesHttpController {
       'Assigning a role that grants more than the caller holds, or changing the roles of a superadmin without being one',
     code: ['ROLE_005', 'USER_005'],
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async assign(
     @Param('userId', ParseUUIDPipe) userId: UserId,
     @Body() body: AssignUserRolesRequest,

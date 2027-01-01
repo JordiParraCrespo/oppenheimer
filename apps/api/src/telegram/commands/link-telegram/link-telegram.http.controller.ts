@@ -43,7 +43,11 @@ export class LinkTelegramHttpController {
       'Hands the host’s runner the token @BotFather gave for a bot; the runner checks it with Telegram, keeps it, and long-polls the Bot API with it. The token is never stored by the control plane. Read the account back: `connected` once the host polls, `revoked` with a reason when Telegram refused the token. The caller’s Telegram bot already on that host takes the new token, keeping its messages.',
   })
   @ApiResponse({ status: 201, type: TelegramAccountResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TELEGRAM_002' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TELEGRAM_002', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({
     status: 404,
     description: 'No such host of the caller’s',

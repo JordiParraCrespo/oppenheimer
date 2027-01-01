@@ -153,6 +153,17 @@ describe('BotSelfToolsFactory', () => {
     expect(result.content).toContain('SOUL.md (revision 3');
     expect(result.content).toContain('INSTRUCTIONS.md (revision 2, 5000 characters');
     expect(result.content).toContain('1000 more characters cut');
+    expect(result.content).toContain('>\nCalm.\n</document>');
+    expect(result.content).toContain(`>\n${'x'.repeat(4_000)}\n</document>`);
+  });
+
+  it('shows a document with no words as empty', async () => {
+    const { call } = setup((query) => {
+      if (query instanceof FindBotQuery) return bot();
+      if (query instanceof FindBotDocumentsQuery) return [document('soul', '', 1)];
+      if (query instanceof FindBotMemoryQuery) return [];
+    });
+    expect((await call('get_self', {})).content).toContain('>\n(empty)\n</document>');
   });
 
   it('saves a document over the revision it read, marked as the bot’s, and confirms the new revision', async () => {

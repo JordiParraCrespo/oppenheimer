@@ -3,15 +3,17 @@
  * from the API reference which codes it has to handle, and from nowhere else.
  *
  * What is compared with the controller is what it, its guard and the handlers it
- * sends to raise by name, and what a function they call raises whatever it is given.
+ * sends to raise by name, what a function they call raises whatever it is given, and
+ * what the schema of its body or its query refuses.
  * What an entity, a port or an injected class refuses stays a reviewer's.
  */
 import { basename } from 'node:path';
 import ts from 'typescript';
 import { withoutCasts } from './support/casts.mjs';
+import { decoratorCalls } from './support/decorators.mjs';
 import { handlerOf, importedPaths } from './support/imports.mjs';
 import { isProduction } from './support/paths.mjs';
-import { nodesUnder, propertyOf } from './support/statements.mjs';
+import { calledName, nodesUnder, propertyOf } from './support/statements.mjs';
 
 const API = 'apps/api/src';
 /** Where `ApiAuthProblemResponses` is, the one documenting decorator from outside the API. */
@@ -22,6 +24,7 @@ const GUARD = /^@UseGuards\([^)]*\bApiAuthGuard\b/;
 const NO_WORKSPACE = { status: 400, code: 'TENANT_001' };
 const MALFORMED_CURSOR = { status: 400, code: 'GENERIC.ARGUMENT_INVALID' };
 const TOO_MANY_REQUESTS = { status: 429, code: 'RATE_001' };
+const REFUSED_BY_SCHEMA = { status: 400, code: 'VALIDATION_FAILED' };
 
 /** The entries of a file's catalogs, by the name code gives them: `ProjectErrors.NOT_FOUND`. */
 function catalogEntries({ statements }) {
@@ -130,6 +133,17 @@ function raisedByCallees(source, { open, failures }) {
   });
 }
 
+/**
+ * Whether a parameter is handed a body or a query that a schema has read: all of it, which the
+ * global pipe parses (`unparsed-body` asks for the class), or through a pipe of its own.
+ */
+const isReadBySchema = (parameter) =>
+  decoratorCalls(parameter).some(
+    (call) =>
+      /^(Body|Query)$/.test(calledName(call)) &&
+      (call.arguments.length === 0 || /\bZodValidationPipe\b/.test(call.getText())),
+  );
+
 /** The commands and queries a controller sends, each with the file of its handler. */
 function sentBy(controller, { open }) {
   const paths = importedPaths(controller);
@@ -166,7 +180,7 @@ function placeOf(node) {
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#8. Errors',
-  fix: 'Add an `@ApiProblemResponse({ status, description, code })` for it to the route; copy `apps/api/src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts`, or `apps/api/src/tasks/queries/find-task-column/find-task-column.http.controller.ts` for a cursor. If this route never asks its handler for what fails that way, say so on the line above: `// allow(undocumented-failure): <why>`.',
+  fix: 'Add an `@ApiProblemResponse({ status, description, code })` for it to the route; copy `apps/api/src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts`, or `apps/api/src/tasks/queries/find-task-column/find-task-column.http.controller.ts` for a cursor or a schema that refuses. A 400 that is there already takes the code beside its own. If this route never asks its handler for what fails that way, say so on the line above: `// allow(undocumented-failure): <why>`.',
   excusable: true,
   reads: (path) => path.startsWith(API) && path.endsWith('.http.controller.ts'),
 
@@ -185,12 +199,15 @@ export default {
   file({ source, text, facts, hit }) {
     if (/@ApiExclude(Controller|Endpoint)\(/.test(text)) return;
     const known = documentedBy(source, facts);
+    const compare = ({ status, code }, at, cause) => {
+      if (known.has(code)) return;
+      known.add(code);
+      hit(at, `${status} ${code}, ${cause}`);
+    };
     const report = (raises, at) => {
       for (const raise of raises) {
-        const { status, code } = facts.failures.get(raise.getText());
-        if (known.has(code)) continue;
-        known.add(code);
-        hit(at ?? raise, `${status} ${code}, raised by ${raise.getText()} (${placeOf(raise)})`);
+        const cause = `raised by ${raise.getText()} (${placeOf(raise)})`;
+        compare(facts.failures.get(raise.getText()), at ?? raise, cause);
       }
     };
     const guard = nodesUnder(source, ts.isDecorator).find((node) => GUARD.test(node.getText()));
@@ -198,6 +215,9 @@ export default {
       hit(guard, 'the 401 and 403 of its guard, which `@ApiAuthProblemResponses()` documents');
     }
     report(raisedIn(source, facts.failures));
+    for (const parameter of nodesUnder(source, ts.isParameter).filter(isReadBySchema)) {
+      compare(REFUSED_BY_SCHEMA, parameter, `from the schema of \`${parameter.getText()}\``);
+    }
     for (const { message, handler } of sentBy(source, facts)) {
       report(raisedIn(handler, facts.failures), message);
       report(raisedByCallees(handler, facts), message);

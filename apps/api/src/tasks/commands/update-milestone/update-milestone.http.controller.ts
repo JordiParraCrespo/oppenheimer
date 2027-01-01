@@ -57,6 +57,7 @@ export class UpdateMilestoneHttpController {
     code: 'TASKS_004',
   })
   @ApiProblemResponse({ status: 409, description: 'Changed since it was read', code: 'TASKS_008' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

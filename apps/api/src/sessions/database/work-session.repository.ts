@@ -729,7 +729,7 @@ export class WorkSessionRepository
     const { githubRepoId, repositoryFullName, branch } = repository;
     const reason =
       'a routine woken by a GitHub event asks whether its own bot started the branch, and a webhook has no person to scope by';
-    const onCheckout: { botId: BotId }[] = await this.unscopedQuery(reason)
+    const onCheckout: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCheckoutOrmEntity,
         'checkout',
@@ -744,7 +744,7 @@ export class WorkSessionRepository
       .getRawMany();
     // A cloud run names its repository the one way a plan writes it,
     // `https://github.com/<owner>/<name>`; GitHub compares names case-blind.
-    const onCloudRun: { botId: BotId }[] = await this.unscopedQuery(reason)
+    const onCloudRun: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCloudRunOrmEntity,
         'run',
@@ -759,7 +759,8 @@ export class WorkSessionRepository
       .select('session.botId', 'botId')
       .distinct(true)
       .getRawMany();
-    return [...new Set([...onCheckout, ...onCloudRun].map((row) => row.botId))];
+    const started = await Promise.all([onCheckout, onCloudRun]);
+    return [...new Set(started.flat().map((row) => row.botId))];
   }
 
   async countRunningByHost(hostIds: readonly HostId[]): Promise<Map<string, number>> {

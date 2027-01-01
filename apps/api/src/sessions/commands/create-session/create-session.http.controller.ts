@@ -81,6 +81,7 @@ export class CreateSessionHttpController {
   @ApiProblemResponse({ status: 410, description: 'Attachment gone', code: 'SESSIONS_019' })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit', code: ['RATE_001', 'GITHUB_015'] })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

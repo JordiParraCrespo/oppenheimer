@@ -1765,6 +1765,8 @@ export type {
   FlagSplitArmDto,
   FullOrganizationResponseDto,
   GetClientFeatureFlagsData,
+  GetClientFeatureFlagsError,
+  GetClientFeatureFlagsErrors,
   GetClientFeatureFlagsResponse,
   GetClientFeatureFlagsResponses,
   GetInvitationData,

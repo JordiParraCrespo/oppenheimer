@@ -50,7 +50,11 @@ export class FindGoogleCalendarEventsHttpController {
     description: "Google Calendar's rate limit stopped every account; try again after Retry-After",
     code: 'CALENDAR_010',
   })
-  @ApiProblemResponse({ status: 400, description: 'Range too wide', code: 'CALENDAR_003' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Range too wide, or an invalid query',
+    code: ['CALENDAR_003', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'CALENDAR_004' })
   async list(
     @CurrentAccessScope() scope: AccessScope,

@@ -147,8 +147,9 @@ describe('sessions: terminal watches (integration)', () => {
     const work = await liveSession();
     const made = watch(work.id);
     await watches.insert(made, 10);
-    expect((await watches.findOne(newId(), work.id, made.id)).isNone()).toBe(true);
-    expect((await watches.findOne(organizationId, work.id, made.id)).unwrap().pattern).toBe('FAIL');
+    expect(await watches.findForSessions(newId(), [work.id])).toEqual([]);
+    const [held] = await watches.findForSessions(organizationId, [work.id]);
+    expect(held.pattern).toBe('FAIL');
     expect(await watches.delete(newId(), work.id, made.id)).toBe(false);
     expect(await watches.delete(organizationId, work.id, made.id)).toBe(true);
 
@@ -167,6 +168,7 @@ describe('sessions: terminal watches (integration)', () => {
     await watches.recordMatches(organizationId, made.id, 5);
     await watches.recordMatches(organizationId, made.id, 3);
     await watches.recordMatches(newId(), made.id, 9);
-    expect((await watches.findOne(organizationId, work.id, made.id)).unwrap().matches).toBe(5);
+    const [held] = await watches.findForSessions(organizationId, [work.id]);
+    expect(held.matches).toBe(5);
   });
 });

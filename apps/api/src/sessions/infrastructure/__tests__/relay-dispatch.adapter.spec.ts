@@ -29,7 +29,9 @@ const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 /** What the launch factory reads off the workspace. */
 const NAMES = { organizationSlug: 'jordi', workspaceId: ORG };
 
-function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEntity {
+function session(
+  agent: 'claude-code' | 'shell' | 'antigravity' = 'claude-code',
+): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
     organizationId: ORG,
     projectId: PROJECT,
@@ -258,6 +260,39 @@ describe('RelayDispatchAdapter', () => {
       expect(vi.mocked(link.send).mock.calls[0]?.[0]).not.toHaveProperty('codexEnvironment');
     });
   });
+
+  // Breaks when an Antigravity cloud session is sent a conversation its host would look for,
+  // or an agent with no such cloud is sent a project it has no flag for.
+  it.each([
+    ['antigravity', 'App', { remote: { project: 'App' } }],
+    ['antigravity', null, {}],
+    ['claude-code', 'App', { conversation: 'its own' }],
+  ] as const)(
+    'opens the conversation of %s with the remote project %s',
+    async (agent, remoteProject, opened) => {
+      const { adapter, link } = harness(true, ['session.image', 'session.cloud.antigravity']);
+      const entity = session(agent);
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: { agent, launch: { remoteProject } },
+          occurredAt: new Date(),
+        },
+      ]);
+
+      await adapter.create(entity, {
+        ...NAMES,
+        branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k',
+      });
+
+      const { launch } = sessionCreateSchema.parse(vi.mocked(link.send).mock.calls[0]?.[0]);
+      const { remote, conversation } = launch ?? {};
+      expect({ ...(remote && { remote }), ...(conversation && { conversation }) }).toEqual(
+        'conversation' in opened ? { conversation: entity.id } : opened,
+      );
+    },
+  );
 
   describe('a session in a folder on the host', () => {
     const inFolder = () =>

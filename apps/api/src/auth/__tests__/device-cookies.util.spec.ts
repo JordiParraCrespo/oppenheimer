@@ -4,8 +4,11 @@
  * What each does with the walk is `account-selection.adapter.spec.ts` and
  * `device-accounts.integration.spec.ts`.
  */
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { DEVICE_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import {
+  appendDeviceCookies,
   multiCookieName,
   signCookieValue,
   signedDeviceCookies,
@@ -51,5 +54,21 @@ describe('signedDeviceCookies', () => {
       '; ',
     );
     expect(signedDeviceCookies(header, cookie).multis).toHaveLength(DEVICE_ACCOUNTS_MAX);
+  });
+});
+
+describe('appendDeviceCookies', () => {
+  // Breaks when a cookie the answer already sets is lost to the device's own.
+  it.each([
+    ['none', undefined, []],
+    ['one', 'theme=dark', ['theme=dark']],
+    ['several', ['theme=dark', 'lang=es'], ['theme=dark', 'lang=es']],
+  ])('keeps what the answer already sets: %s', (_, existing, kept) => {
+    const response = new ServerResponse(new IncomingMessage(new Socket()));
+    if (existing !== undefined) response.setHeader('set-cookie', existing);
+
+    appendDeviceCookies(response, ['sid=1']);
+
+    expect(response.getHeader('set-cookie')).toEqual([...kept, 'sid=1']);
   });
 });

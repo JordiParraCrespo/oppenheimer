@@ -54,6 +54,7 @@ export class RenameHostHttpController {
     description: 'Someone else wrote the host meanwhile, again on the retry',
     code: 'HOSTS_009',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async rename(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: HostId,

@@ -73,28 +73,24 @@ export function sessionLaunchBody(input: SessionLaunchInput): Record<string, unk
     input.permission || input.model
       ? { launch: { permission: input.permission, model: input.model } }
       : {};
-  const place = input.folder
-    ? { folder: input.folder }
-    : input.checkout
-      ? {
-          checkouts: [
-            {
-              installationId: input.checkout.installationId,
-              githubRepoId: input.checkout.githubRepoId,
-              baseBranch: input.checkout.baseBranch,
-            },
-          ],
-          cwdGithubRepoId: input.checkout.githubRepoId,
-        }
-      : {};
   return {
     hostId: input.hostId,
     agent: input.agent ?? 'claude-code',
     projectId: input.projectId,
     name: input.name,
     prompt: input.task,
-    ...place,
+    ...placeOf(input),
     ...launch,
     ...(input.hidden ? { hidden: true } : {}),
+  };
+}
+
+function placeOf({ folder, checkout }: SessionLaunchInput) {
+  if (folder) return { folder };
+  if (!checkout) return {};
+  const { installationId, githubRepoId, baseBranch } = checkout;
+  return {
+    checkouts: [{ installationId, githubRepoId, baseBranch }],
+    cwdGithubRepoId: githubRepoId,
   };
 }

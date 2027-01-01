@@ -4,6 +4,7 @@ import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
 import type { CredentialCutoffRepositoryPort } from '../../database/credential-cutoff.repository.port';
+import type { AccountSelectingRequest } from '../../domain/acting-account.types';
 import { AuthErrors } from '../../domain/auth.errors';
 import type {
   CredentialOwner,
@@ -39,6 +40,12 @@ const requestWith = (authorization?: string): ScopedRequest => ({
   headers: authorization ? { authorization } : {},
   ip: '203.0.113.7',
 });
+
+/** A request whose account header was read, as the account selection stamps it. */
+const requestNaming = (
+  requestedAccount: string,
+  authorization?: string,
+): ScopedRequest & AccountSelectingRequest => ({ ...requestWith(authorization), requestedAccount });
 
 describe('CredentialScopeResolver', () => {
   let registry: CredentialResolverRegistry;
@@ -241,6 +248,48 @@ describe('CredentialScopeResolver', () => {
 
     expect(credentials.verifySession).toHaveBeenCalledTimes(1);
     expect(credentials.verifyOAuthGrant).not.toHaveBeenCalled();
+  });
+
+  // Breaks when a header that names an account lets another's credential act for it.
+  it('refuses a credential of another account than the one the request names', async () => {
+    contribute();
+    const named = (requestedAccount: string) =>
+      resolver.resolve(requestNaming(requestedAccount, 'Bearer test_abc'));
+
+    await expect(named(owner.id)).resolves.toMatchObject({ userId: owner.id });
+    await expect(named('user-2')).rejects.toMatchObject({
+      code: AuthErrors.ACCOUNT_MISMATCH.code,
+    });
+  });
+
+  it('holds a session to the account the request names, as it does a credential', async () => {
+    vi.mocked(credentials.verifySession).mockResolvedValue(verifiedSession);
+    const named = (requestedAccount: string) =>
+      resolver.resolveSession(requestNaming(requestedAccount));
+
+    await expect(named(owner.id)).resolves.toBe(verifiedSession);
+    await expect(named('user-2')).rejects.toMatchObject({
+      code: AuthErrors.ACCOUNT_MISMATCH.code,
+    });
+  });
+
+  it('refuses a host for any account named, since it acts for none', async () => {
+    contribute({
+      resolve: vi.fn(
+        async (): Promise<ScopeContext> => ({
+          kind: 'host',
+          credentialId: 'host-1',
+          hostId: testId('host-1'),
+          scopes: [],
+          resourceScope: toResourceScope(null),
+          expiresAt: null,
+          mintingBounds: { expiresAt: null, ipAllowlist: null },
+        }),
+      ),
+    });
+    await expect(
+      resolver.resolve(requestNaming(owner.id, 'Bearer test_abc')),
+    ).rejects.toMatchObject({ code: AuthErrors.ACCOUNT_MISMATCH.code });
   });
 
   it('has no session for a scoped credential', async () => {

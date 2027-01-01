@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { AutomationId } from '@oppenheimer/shared';
+import { type AutomationId, triggerInputSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
@@ -10,6 +10,7 @@ import {
 } from '../../../automations/__tests__/automation-rows.spec-support';
 import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-routine/save-bot-routine.command';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
+import type { ScheduleTriggerConfig } from '../../../automations/domain/automation.types';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
@@ -17,6 +18,7 @@ import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { describeTrigger } from '../follow-ups/bot-automation-tools.factory';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
 import { routineTriggers } from '../follow-ups/bot-routine-triggers.factory';
 import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
@@ -332,5 +334,74 @@ describe('update_routine', () => {
     });
     expect(result.content).toContain('Trigger 1 is not valid');
     expect(approvals.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('routineTriggers', () => {
+  const at = { source: 'schedule', hour: 9, minute: 5 } as const;
+  const everyField = { days: [1, 3], day_of_month: 15, date: '2027-02-03', cron: '0 9 * * 1' };
+
+  // What breaks this: a schedule saved without the one field its frequency reads, or with another's.
+  it.each([
+    ['daily', {}],
+    ['weekly', { days: [1, 3] }],
+    ['monthly', { dayOfMonth: 15 }],
+    ['once', { date: '2027-02-03' }],
+    ['cron', { expression: '0 9 * * 1' }],
+  ] as const)('gives a %s schedule the field it reads and no other', (frequency, own) => {
+    const read = vi.spyOn(triggerInputSchema, 'safeParse');
+    routineTriggers([{ ...at, frequency, ...everyField }], 'Europe/Madrid');
+    expect(read).toHaveBeenCalledExactlyOnceWith({
+      ...at,
+      frequency,
+      ...own,
+      timezone: 'Europe/Madrid',
+    });
+    read.mockRestore();
+  });
+
+  it('keeps the zone a schedule names', () => {
+    expect(
+      routineTriggers([{ ...at, frequency: 'daily', timezone: 'Asia/Tokyo' }], 'Europe/Madrid'),
+    ).toMatchObject({ triggers: [{ timezone: 'Asia/Tokyo' }] });
+  });
+
+  it('follows a tracked mail for the default days when none are given, and searches nothing for a blank query', () => {
+    const connectionId = '0d9f6a4e-0000-4000-8000-000000000002';
+    const track = { key_after: 'Order', states: ['sent'] };
+    expect(
+      routineTriggers([{ source: 'gmail', account: connectionId, query: '', track }], 'UTC'),
+    ).toMatchObject({
+      triggers: [{ connectionId, query: null, track: { reconcileDays: 3 } }],
+    });
+  });
+});
+
+describe('describeTrigger', () => {
+  const schedule = (config: Partial<ScheduleTriggerConfig>) =>
+    describeTrigger(
+      {
+        id: 'trigger-1',
+        position: 0,
+        source: 'schedule',
+        eventType: 'schedule',
+        timezone: 'UTC',
+        nextFireAt: null,
+        config: { frequency: 'daily', hour: 9, minute: 5, ...config },
+      },
+      { timeZone: 'UTC' },
+    );
+
+  it.each<[Partial<ScheduleTriggerConfig>, string]>([
+    [{ frequency: 'hourly' }, 'hourly at minute 5'],
+    [{ frequency: 'weekly', days: [1, 3] }, 'weekly on days 1,3 (0 = Sunday) at 09:05'],
+    [{ frequency: 'weekly' }, 'weekly on days  (0 = Sunday) at 09:05'],
+    [{ frequency: 'monthly', dayOfMonth: 15 }, 'monthly on day 15 at 09:05'],
+    [{ frequency: 'monthly' }, 'monthly on day 1 at 09:05'],
+    [{ frequency: 'once', date: '2027-02-03' }, 'once on 2027-02-03 at 09:05'],
+    [{ frequency: 'once' }, 'once on ? at 09:05'],
+    [{ frequency: 'daily' }, 'daily at 09:05'],
+  ])('says when %j fires', (config, words) => {
+    expect(schedule(config)).toBe(`schedule ${words} UTC, next none`);
   });
 });

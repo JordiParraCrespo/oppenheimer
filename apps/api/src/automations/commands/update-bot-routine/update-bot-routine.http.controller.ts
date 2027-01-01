@@ -73,7 +73,11 @@ export class UpdateBotRoutineHttpController {
     description: 'The routine changed meanwhile',
     code: 'AUTOMATIONS_003',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentScope() credential: ScopeContext | null,

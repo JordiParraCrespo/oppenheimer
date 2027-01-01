@@ -56,6 +56,7 @@ export class CreateBotMemoryFactHttpController {
     description: 'The fact was removed before it could be read back',
     code: 'BOTS_008',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

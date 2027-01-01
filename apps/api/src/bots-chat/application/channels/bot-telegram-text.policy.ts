@@ -31,16 +31,14 @@ export function describeTelegramAccount(
   hostOnline: boolean,
 ): string {
   const handle = account.username ? `@${account.username}` : 'not checked yet';
-  const state = !hostOnline
-    ? promptText('telegram/tools.account-host-offline')
-    : account.isConnected
-      ? 'connected'
-      : account.status === 'connecting'
-        ? 'connecting'
-        : promptText('telegram/tools.account-needs-reconnect', {
-            status: account.status,
-          });
-  return `"${account.label}" ${handle} (account id ${account.id}, ${state})`;
+  return `"${account.label}" ${handle} (account id ${account.id}, ${connectionState(account, hostOnline)})`;
+}
+
+function connectionState(account: TelegramAccountEntity, hostOnline: boolean): string {
+  if (!hostOnline) return promptText('telegram/tools.account-host-offline');
+  if (account.isConnected) return 'connected';
+  if (account.status === 'connecting') return 'connecting';
+  return promptText('telegram/tools.account-needs-reconnect', { status: account.status });
 }
 
 /** Who wrote a message, as the model reads it. */

@@ -70,4 +70,23 @@ describe('takeMeterReports', () => {
       },
     ]);
   });
+
+  // Breaks when a count an older runner leaves out is taken for zero, or hides one that was sent.
+  it.each([
+    [undefined, 1, { errors: 1 }],
+    [1, 2, { errors: 2 }],
+    [2, 1, { errors: 2 }],
+    [undefined, undefined, {}],
+  ])('keeps the greatest errors of a tool named twice, %s then %s', (first, second, kept) => {
+    const tool = { source: 'conv-1', hour, tool: 'Bash', calls: 3 };
+    const tools = [
+      { ...tool, errors: first },
+      { ...tool, errors: second },
+    ];
+    const { reports } = takeMeterReports([
+      event('k1', 'usage.reported', JSON.stringify({ tools })),
+    ]);
+    expect(reports).toMatchObject([{ payload: { tools: [{ ...tool, ...kept }] } }]);
+    expect(reports[0]).toHaveProperty('payload.tools.0', { ...tool, ...kept });
+  });
 });

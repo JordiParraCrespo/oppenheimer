@@ -56,6 +56,7 @@ export class CreateBotPermissionRuleHttpController {
     description: 'The bot holds as many rules as it can',
     code: 'BOTS_031',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -49,6 +49,7 @@ export class UpdateOrganizationHttpController {
       'Only the fields sent are written. The provider decides whether the caller’s role in the organization allows it.',
   })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: OrganizationId,

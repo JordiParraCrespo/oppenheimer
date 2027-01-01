@@ -45,6 +45,7 @@ export class RegisterHostHttpController {
     code: 'HOSTS_004',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async register(
     @Req() request: ScopedRequest,
     @Body() body: RegisterHostRequest,

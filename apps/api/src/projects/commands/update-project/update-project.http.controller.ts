@@ -56,8 +56,8 @@ export class UpdateProjectHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'The repository list is not one a project can hold',
-    code: 'PROJECTS_006',
+    description: 'The repository list is not one a project can hold, or an invalid body',
+    code: ['PROJECTS_006', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   @ApiProblemResponse({

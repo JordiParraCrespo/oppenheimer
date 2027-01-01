@@ -50,7 +50,11 @@ export class CreateAccessGrantHttpController {
     description: "An access grant cannot exceed the granter's own access",
     code: 'GRANT_002',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({
     status: 400,
     description: 'The named principal does not belong to this organization',

@@ -588,6 +588,7 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
   const file = DOCUMENT_FILES[document.name];
   const content = document.content;
   const cut = max !== null && content.length > max;
+  const shown = cut ? content.slice(0, max) : content;
   return [
     promptText('core/tools-self.document-header', {
       file,
@@ -596,7 +597,7 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
       updatedBy: document.updatedBy === 'bot' ? 'you' : 'the person',
     }),
     `<document name="${file}">`,
-    content.length ? (cut ? content.slice(0, max) : content) : '(empty)',
+    content.length ? shown : '(empty)',
     '</document>',
     ...(cut
       ? [

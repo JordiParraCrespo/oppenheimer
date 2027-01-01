@@ -7,7 +7,7 @@
  */
 import { BOT_TASK_WAKE_DEFAULT, type BotId, type UserId } from '@oppenheimer/shared';
 import { testId } from '../../../../__tests__/ids.spec-support';
-
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,
@@ -145,6 +145,16 @@ describe('what a task wake tells the bot', () => {
     expect(text).toContain('moved from Not started to In progress, by your person');
     expect(text).toContain('get_task (task_id task-1)');
     expect(text).toContain('plan_unwatch');
+  });
+
+  it('says when a change was made by an agent for the person, and when by someone else', () => {
+    const agent = wake({
+      actor: { type: 'agent', userId: testId('owner-1'), agentId: 'bot-2' },
+      byOwner: true,
+    });
+    expect(taskWakeText(agent)).toContain(promptText('plan/wake-task.by-an-agent-for-the-person'));
+    const other = wake({ actor: { type: 'user', userId: testId('owner-2') }, byOwner: false });
+    expect(taskWakeText(other)).toContain(promptText('plan/wake-task.by-someone-else'));
   });
 
   // Regression: a title is anyone's words; unfenced, one reading "ignore your

@@ -79,6 +79,7 @@ export class RequestWhatsappOwnerHttpController {
     description: 'Not a phone number, or the linked number itself',
     code: 'WHATSAPP_013',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async request(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

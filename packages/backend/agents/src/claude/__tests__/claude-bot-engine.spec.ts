@@ -157,6 +157,58 @@ describe('ClaudeBotEngine', () => {
     expect(existsSync(dirname(cwd))).toBe(false);
   });
 
+  // The API's callers bring no directory and remove none, so one left behind
+  // after a turn that failed or was stopped would stay on its disk for good.
+  it('removes its own scratch directory after a turn that throws, is stopped or is not read to its end', async () => {
+    const dirs: string[] = [];
+    const turn = async (
+      messages: (closed: Promise<void>) => AsyncIterable<SDKMessage>,
+      read: (events: AsyncIterable<BotEngineEvent>, stop: () => void) => Promise<void>,
+    ) => {
+      const controller = new AbortController();
+      const { seen } = scripted((options, closed) => {
+        expect(existsSync(options.cwd ?? '')).toBe(true);
+        return messages(closed);
+      });
+      const events = new ClaudeBotEngine().run(
+        request({ scratchDir: undefined, signal: controller.signal }),
+      );
+      await read(events, () => controller.abort());
+      dirs.push(dirname(seen.options?.cwd ?? ''));
+    };
+
+    await turn(
+      async function* () {
+        yield delta('Hi');
+        throw new Error('exited with code 1');
+      },
+      async (events) => {
+        expect((await collect(events)).at(-1)).toMatchObject({ type: 'done', reason: 'failed' });
+      },
+    );
+    const neverEnds = async function* (closed: Promise<void>) {
+      yield delta('Hi');
+      await closed;
+    };
+    await turn(neverEnds, async (events, stop) => {
+      let last: BotEngineEvent | undefined;
+      for await (const event of events) {
+        last = event;
+        stop();
+      }
+      expect(last).toEqual({ type: 'done', reason: 'cancelled' });
+    });
+    await turn(neverEnds, async (events) => {
+      for await (const _event of events) break;
+    });
+
+    expect(new Set(dirs).size).toBe(3);
+    for (const dir of dirs) {
+      expect(dir.startsWith(join(tmpdir(), 'claude-turn-'))).toBe(true);
+      expect(existsSync(dir)).toBe(false);
+    }
+  });
+
   it('reports what the last answer was sent, against the window of the model that read the most', async () => {
     const answer = (sent: number, parent: string | null = null) =>
       assistant([{ type: 'text', text: 'step' }], {

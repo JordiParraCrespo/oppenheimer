@@ -7,7 +7,7 @@ import { isRank, rankBetween } from '../domain/task-rank.policy';
  * between, the new key sorts strictly between them and can be split again.
  */
 describe('rankBetween', () => {
-  const sorted = (keys: string[]) => [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const sorted = (keys: string[]) => [...keys].sort();
 
   it('finds a key between any two neighbours, however many times a gap is split', () => {
     let lower = '';

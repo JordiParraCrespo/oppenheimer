@@ -53,6 +53,7 @@ export class SendCloudReplyHttpController {
     code: 'SESSIONS_054',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async send(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

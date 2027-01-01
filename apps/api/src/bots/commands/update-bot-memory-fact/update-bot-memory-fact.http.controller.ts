@@ -50,6 +50,7 @@ export class UpdateBotMemoryFactHttpController {
   })
   @ApiResponse({ status: 200, type: BotMemoryFactResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Memory fact not found', code: 'BOTS_008' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

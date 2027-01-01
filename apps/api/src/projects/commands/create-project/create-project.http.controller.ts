@@ -56,7 +56,11 @@ export class CreateProjectHttpController {
     description: 'The workspace was erased before this answered',
     code: 'PROJECTS_001',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'No address is free for a project of that name',

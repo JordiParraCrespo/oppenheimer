@@ -60,6 +60,7 @@ export class CreateBotSkillHttpController {
     description: 'The skill was removed before it could be read back',
     code: 'BOTS_038',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

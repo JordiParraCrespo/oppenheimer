@@ -1861,6 +1861,7 @@
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "scripts/practices/codeless-failure.mjs",
         "scripts/practices/plain-error.mjs",
+        "scripts/practices/undocumented-failure.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],

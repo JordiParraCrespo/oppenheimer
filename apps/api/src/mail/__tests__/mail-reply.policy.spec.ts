@@ -64,6 +64,15 @@ describe('answers', () => {
     ).toEqual(['billing@client.test']);
   });
 
+  it('answers the person’s own message to whom it was sent, without the person, all of them in one list each', () => {
+    const own = ['ana@gmail.test', 'ana@work.test'];
+    const sent = message({ from: 'Ana <ana@gmail.test>' });
+    const one = replyRecipients(sent, own, false);
+    expect([emails(one.to), emails(one.cc)]).toEqual([['cy@client.test'], []]);
+    const all = replyRecipients(sent, own, true);
+    expect([emails(all.to), emails(all.cc)]).toEqual([[], ['cy@client.test', 'eva@client.test']]);
+  });
+
   it('replies to all without any of the person’s own aliases, and nobody twice', () => {
     const answer = replyRecipients(
       message({ cc: 'BO@client.test, eva@client.test, ana@work.test' }),

@@ -55,6 +55,7 @@ export class ReactToBotMessageHttpController {
     description: 'This message takes no reaction',
     code: 'BOTS_045',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async react(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

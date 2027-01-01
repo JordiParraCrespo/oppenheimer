@@ -37,13 +37,7 @@ export class BotUrgentNoticeResolver {
     );
     const channel = bot.urgentNoticesTo;
     if (!channel) return { kind: 'off' };
-    const props = { scope: owner, botId, text };
-    const command =
-      channel === 'telegram'
-        ? new NotifyTelegramOwnerCommand(props)
-        : channel === 'whatsapp'
-          ? new NotifyWhatsappOwnerCommand(props)
-          : new NotifySlackOwnerCommand(props);
+    const command = noticeCommand(channel, { scope: owner, botId, text });
     try {
       const sent = await this.commands.execute<typeof command, number>(command);
       return sent > 0 ? { kind: 'sent', channel } : { kind: 'unreachable', channel };
@@ -56,5 +50,19 @@ export class BotUrgentNoticeResolver {
       });
       return { kind: 'unreachable', channel };
     }
+  }
+}
+
+function noticeCommand(
+  channel: BotUrgentChannel,
+  notice: { scope: AccessScope; botId: BotId; text: string },
+) {
+  switch (channel) {
+    case 'telegram':
+      return new NotifyTelegramOwnerCommand(notice);
+    case 'whatsapp':
+      return new NotifyWhatsappOwnerCommand(notice);
+    case 'slack':
+      return new NotifySlackOwnerCommand(notice);
   }
 }

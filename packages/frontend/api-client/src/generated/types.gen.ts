@@ -8904,6 +8904,10 @@ export type UpdateUserSettingsData = {
 
 export type UpdateUserSettingsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8930,6 +8934,10 @@ export type SetClaudeRemoteControlData = {
 
 export type SetClaudeRemoteControlErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8955,6 +8963,10 @@ export type SetAttentionIdleData = {
 };
 
 export type SetAttentionIdleErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9185,7 +9197,7 @@ export type ChangePasswordData = {
 
 export type ChangePasswordErrors = {
     /**
-     * PROFILE_006 — The new password does not meet the password policy
+     * PROFILE_006 / VALIDATION_FAILED — The new password does not meet the password policy, or an invalid body
      *
      * PROFILE_002 — The current password is incorrect
      */
@@ -9224,7 +9236,7 @@ export type ChangeEmailData = {
 
 export type ChangeEmailErrors = {
     /**
-     * PROFILE_009 — The new address is the current one
+     * PROFILE_009 / VALIDATION_FAILED — The new address is the current one, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -9263,7 +9275,7 @@ export type DeleteOwnAccountData = {
 
 export type DeleteOwnAccountErrors = {
     /**
-     * USER_003 — The confirmation is not the account’s email
+     * USER_003 / VALIDATION_FAILED — The confirmation is not the account’s email, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -9338,6 +9350,10 @@ export type UpdateProfileData = {
 
 export type UpdateProfileErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9384,6 +9400,10 @@ export type FindUsersData = {
 };
 
 export type FindUsersErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9537,6 +9557,10 @@ export type UpdateUserData = {
 
 export type UpdateUserErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9685,7 +9709,7 @@ export type FindAccessGrantsData = {
 
 export type FindAccessGrantsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -9717,7 +9741,7 @@ export type CreateAccessGrantErrors = {
     /**
      * GRANT_003 — The named principal does not belong to this organization
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -9843,6 +9867,10 @@ export type CreateApiTokenData = {
 };
 
 export type CreateApiTokenErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10002,6 +10030,10 @@ export type FindRolesData = {
 };
 
 export type FindRolesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10243,6 +10275,10 @@ export type AssignUserRolesData = {
 
 export type AssignUserRolesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10356,6 +10392,10 @@ export type CreateOrganizationData = {
 
 export type CreateOrganizationErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10448,6 +10488,10 @@ export type CheckSlugData = {
 };
 
 export type CheckSlugErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10574,6 +10618,10 @@ export type UpdateOrganizationData = {
 };
 
 export type UpdateOrganizationErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10702,6 +10750,10 @@ export type ListMembersData = {
 
 export type ListMembersErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10743,6 +10795,10 @@ export type AddMemberData = {
 };
 
 export type AddMemberErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10786,6 +10842,10 @@ export type UpdateMemberRoleData = {
 };
 
 export type UpdateMemberRoleErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10955,6 +11015,10 @@ export type InviteMemberData = {
 };
 
 export type InviteMemberErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -11451,6 +11515,10 @@ export type CreateWorkspaceData = {
 
 export type CreateWorkspaceErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11589,6 +11657,10 @@ export type RenameWorkspaceData = {
 
 export type RenameWorkspaceErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11715,6 +11787,10 @@ export type AddWorkspaceMemberData = {
 
 export type AddWorkspaceMemberErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11824,7 +11900,7 @@ export type ConnectInstallationData = {
 
 export type ConnectInstallationErrors = {
     /**
-     * GITHUB_005 / GITHUB_006 / GITHUB_011 — The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active
+     * GITHUB_005 / GITHUB_006 / GITHUB_011 / VALIDATION_FAILED — The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -11964,6 +12040,10 @@ export type ListInstallationRepositoriesData = {
 
 export type ListInstallationRepositoriesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12025,6 +12105,10 @@ export type ListRepositoryBranchesData = {
 };
 
 export type ListRepositoryBranchesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12140,6 +12224,10 @@ export type AddGithubTokenData = {
 };
 
 export type AddGithubTokenErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12281,6 +12369,10 @@ export type FindGithubTokenReadsPageData = {
 
 export type FindGithubTokenReadsPageErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12352,6 +12444,10 @@ export type PinGithubTokenData = {
 };
 
 export type PinGithubTokenErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12478,6 +12574,10 @@ export type RenameGithubTokenData = {
 
 export type RenameGithubTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12520,6 +12620,10 @@ export type FindHostsData = {
 };
 
 export type FindHostsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12615,6 +12719,10 @@ export type MintPairingTokenData = {
 };
 
 export type MintPairingTokenErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12761,6 +12869,10 @@ export type RegisterHostData = {
 };
 
 export type RegisterHostErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * HOSTS_003 — The registration token was rejected — used, expired, revoked or unknown
      */
@@ -12923,6 +13035,10 @@ export type RenameHostData = {
 
 export type RenameHostErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12961,6 +13077,10 @@ export type FindHostTimelineData = {
 };
 
 export type FindHostTimelineErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13199,7 +13319,7 @@ export type CreateUserData = {
 
 export type CreateUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13289,7 +13409,7 @@ export type RevokeUserSessionData = {
 
 export type RevokeUserSessionErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13427,7 +13547,7 @@ export type AdminUpdateUserData = {
 
 export type AdminUpdateUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13473,7 +13593,7 @@ export type SetUserRoleData = {
 
 export type SetUserRoleErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13519,7 +13639,7 @@ export type BanUserData = {
 
 export type BanUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13804,7 +13924,7 @@ export type SetUserPasswordData = {
 
 export type SetUserPasswordErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13852,6 +13972,15 @@ export type GetClientFeatureFlagsData = {
     url: '/api/v1/feature-flags';
 };
 
+export type GetClientFeatureFlagsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+};
+
+export type GetClientFeatureFlagsError = GetClientFeatureFlagsErrors[keyof GetClientFeatureFlagsErrors];
+
 export type GetClientFeatureFlagsResponses = {
     200: ClientFeatureFlagsResponseDto;
 };
@@ -13871,6 +14000,10 @@ export type FindFlagChangesData = {
 };
 
 export type FindFlagChangesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13923,6 +14056,10 @@ export type CreateFlagSegmentData = {
 };
 
 export type CreateFlagSegmentErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14008,6 +14145,10 @@ export type DeleteFlagSegmentData = {
 
 export type DeleteFlagSegmentErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14046,6 +14187,10 @@ export type UpdateFlagSegmentData = {
 };
 
 export type UpdateFlagSegmentErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14116,6 +14261,10 @@ export type EvaluateFeatureFlagData = {
 
 export type EvaluateFeatureFlagErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14180,6 +14329,10 @@ export type ToggleFeatureFlagData = {
 
 export type ToggleFeatureFlagErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14211,6 +14364,10 @@ export type UpdateFeatureFlagData = {
 };
 
 export type UpdateFeatureFlagErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14305,7 +14462,7 @@ export type CreateProjectData = {
 
 export type CreateProjectErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      *
      * PROJECTS_006 — The repository list is not one a project can hold
      */
@@ -14429,7 +14586,7 @@ export type UpdateProjectData = {
 
 export type UpdateProjectErrors = {
     /**
-     * PROJECTS_006 — The repository list is not one a project can hold
+     * PROJECTS_006 / VALIDATION_FAILED — The repository list is not one a project can hold, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14587,6 +14744,8 @@ export type CreateSessionData = {
 
 export type CreateSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     *
      * SESSIONS_002 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -14649,6 +14808,8 @@ export type StartCloudSessionData = {
 
 export type StartCloudSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     *
      * SESSIONS_002 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -14849,6 +15010,10 @@ export type IssueAttachTicketData = {
 
 export type IssueAttachTicketErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14901,7 +15066,7 @@ export type PasteSessionImageData = {
 
 export type PasteSessionImageErrors = {
     /**
-     * SESSIONS_015 — No file attached
+     * SESSIONS_015 / VALIDATION_FAILED — No file attached, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14962,6 +15127,10 @@ export type AnswerSessionDecisionData = {
 
 export type AnswerSessionDecisionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15013,6 +15182,10 @@ export type SendSessionPromptData = {
 };
 
 export type SendSessionPromptErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15112,6 +15285,10 @@ export type RecordCloudStatusData = {
 
 export type RecordCloudStatusErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15141,6 +15318,10 @@ export type AppendCloudTranscriptData = {
 };
 
 export type AppendCloudTranscriptErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15176,7 +15357,7 @@ export type RecordCloudEventsData = {
 
 export type RecordCloudEventsErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -15214,7 +15395,7 @@ export type ClaimCloudRepliesData = {
 
 export type ClaimCloudRepliesErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -15250,7 +15431,7 @@ export type ReleaseCloudReplyData = {
 
 export type ReleaseCloudReplyErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -15312,6 +15493,10 @@ export type CollectCloudReplyData = {
 
 export type CollectCloudReplyErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15347,6 +15532,10 @@ export type SendCloudReplyData = {
 };
 
 export type SendCloudReplyErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15399,6 +15588,10 @@ export type FindCloudChatData = {
 
 export type FindCloudChatErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15437,7 +15630,7 @@ export type PrepareSessionData = {
 
 export type PrepareSessionErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -15567,6 +15760,10 @@ export type AddCheckoutData = {
 
 export type AddCheckoutErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15657,6 +15854,10 @@ export type CloseSessionData = {
 
 export type CloseSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15721,6 +15922,10 @@ export type RenameSessionData = {
 
 export type RenameSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15757,6 +15962,10 @@ export type SetSessionMuteData = {
 
 export type SetSessionMuteErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15789,6 +15998,10 @@ export type RecordSessionAttentionData = {
 };
 
 export type RecordSessionAttentionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15824,6 +16037,10 @@ export type SetSessionVisibilityData = {
 };
 
 export type SetSessionVisibilityErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15888,6 +16105,10 @@ export type MoveSessionData = {
 };
 
 export type MoveSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15975,6 +16196,10 @@ export type OpenSessionWindowData = {
 
 export type OpenSessionWindowErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16035,6 +16260,10 @@ export type FindSessionChangesData = {
 };
 
 export type FindSessionChangesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16225,6 +16454,10 @@ export type FindBotsData = {
 
 export type FindBotsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16251,7 +16484,7 @@ export type CreateBotData = {
 
 export type CreateBotErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16397,6 +16630,10 @@ export type UpdateBotData = {
 
 export type UpdateBotErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16504,6 +16741,10 @@ export type UpdateBotDocumentData = {
 };
 
 export type UpdateBotDocumentErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16693,6 +16934,10 @@ export type SaveBotMemoryData = {
 
 export type SaveBotMemoryErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16732,6 +16977,10 @@ export type CreateBotMemoryFactData = {
 };
 
 export type CreateBotMemoryFactErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16848,7 +17097,7 @@ export type UpdatePersonAboutData = {
 
 export type UpdatePersonAboutErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16947,6 +17196,10 @@ export type UpdateBotMemoryFactData = {
 
 export type UpdateBotMemoryFactErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17010,6 +17263,10 @@ export type CreateBotSkillData = {
 };
 
 export type CreateBotSkillErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17099,6 +17356,10 @@ export type FindBotComputerFileData = {
 };
 
 export type FindBotComputerFileErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17223,6 +17484,10 @@ export type UpdateBotSkillData = {
 
 export type UpdateBotSkillErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17270,6 +17535,10 @@ export type FindBotGroupsData = {
 
 export type FindBotGroupsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17296,7 +17565,7 @@ export type CreateBotGroupData = {
 
 export type CreateBotGroupErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17367,6 +17636,10 @@ export type UpdateBotGroupData = {
 };
 
 export type UpdateBotGroupErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17458,7 +17731,7 @@ export type UpdateUtilityModelData = {
 
 export type UpdateUtilityModelErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17522,7 +17795,7 @@ export type PutModelProviderCredentialData = {
 
 export type PutModelProviderCredentialErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17566,7 +17839,7 @@ export type AddModelProviderKeyData = {
 
 export type AddModelProviderKeyErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17648,7 +17921,7 @@ export type ReplaceModelProviderKeyData = {
 
 export type ReplaceModelProviderKeyErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17774,7 +18047,7 @@ export type PollChatgptLoginData = {
 
 export type PollChatgptLoginErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17888,6 +18161,8 @@ export type PutCloudAgentCredentialData = {
 
 export type PutCloudAgentCredentialErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -18053,6 +18328,8 @@ export type FindCloudAgentRepositoriesPageData = {
 
 export type FindCloudAgentRepositoriesPageErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -18153,6 +18430,10 @@ export type UpdateHostPreferencesData = {
 
 export type UpdateHostPreferencesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18205,6 +18486,10 @@ export type FindHostFoldersData = {
 };
 
 export type FindHostFoldersErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18264,6 +18549,10 @@ export type SearchHostFoldersData = {
 };
 
 export type SearchHostFoldersErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18363,6 +18652,10 @@ export type IssueSessionPreviewData = {
 
 export type IssueSessionPreviewErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18412,6 +18705,10 @@ export type IssueSharedAttachTicketData = {
 };
 
 export type IssueSharedAttachTicketErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * SESSIONS_022 — Sign in to open it
      */
@@ -18517,6 +18814,10 @@ export type PutSessionShareData = {
 
 export type PutSessionShareErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18561,6 +18862,10 @@ export type SetSessionSharePeopleData = {
 
 export type SetSessionSharePeopleErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18592,6 +18897,10 @@ export type FindSharedSessionData = {
 };
 
 export type FindSharedSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * SESSIONS_022 — Sign in to open it
      */
@@ -18682,7 +18991,7 @@ export type CreateAutomationData = {
 
 export type CreateAutomationErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -18785,7 +19094,7 @@ export type PreviewTriggerData = {
 
 export type PreviewTriggerErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -18884,6 +19193,10 @@ export type UpdateAutomationData = {
 };
 
 export type UpdateAutomationErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -19269,7 +19582,7 @@ export type UpdateAutomationSettingsData = {
 
 export type UpdateAutomationSettingsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -19384,7 +19697,7 @@ export type UpdateBotRoutineData = {
 
 export type UpdateBotRoutineErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -19512,6 +19825,10 @@ export type IssueRoutineWebhookData = {
 };
 
 export type IssueRoutineWebhookErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -19721,7 +20038,7 @@ export type CreateTaskData = {
 
 export type CreateTaskErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -19839,6 +20156,10 @@ export type UpdateTaskData = {
 
 export type UpdateTaskErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19913,6 +20234,10 @@ export type MoveTaskData = {
 
 export type MoveTaskErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19956,6 +20281,10 @@ export type StartTaskSessionData = {
 };
 
 export type StartTaskSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20004,6 +20333,10 @@ export type StartTaskCloudSessionData = {
 };
 
 export type StartTaskCloudSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20086,6 +20419,10 @@ export type LinkTaskSessionData = {
 };
 
 export type LinkTaskSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20176,7 +20513,7 @@ export type CreateMilestoneData = {
 
 export type CreateMilestoneErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -20290,6 +20627,10 @@ export type UpdateMilestoneData = {
 
 export type UpdateMilestoneErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20332,7 +20673,7 @@ export type FindPlanStatsData = {
 
 export type FindPlanStatsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20367,7 +20708,7 @@ export type FindWorkAnalyticsData = {
 
 export type FindWorkAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20407,7 +20748,7 @@ export type FindWorkMilestonesData = {
 
 export type FindWorkMilestonesErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20487,6 +20828,10 @@ export type FindTaskCountsData = {
 
 export type FindTaskCountsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20547,7 +20892,7 @@ export type FindAnalyticsBreakdownData = {
 
 export type FindAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20583,7 +20928,7 @@ export type FindAnalyticsData = {
 
 export type FindAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20621,7 +20966,7 @@ export type FindSessionAnalyticsBreakdownData = {
 
 export type FindSessionAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20656,7 +21001,7 @@ export type FindSessionAnalyticsData = {
 
 export type FindSessionAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20693,7 +21038,7 @@ export type FindToolAnalyticsBreakdownData = {
 
 export type FindToolAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20728,7 +21073,7 @@ export type FindToolAnalyticsData = {
 
 export type FindToolAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20762,7 +21107,7 @@ export type FindLimitAnalyticsData = {
 
 export type FindLimitAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20796,7 +21141,7 @@ export type FindBotAnalyticsData = {
 
 export type FindBotAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20905,6 +21250,10 @@ export type FindBotConversationData = {
 };
 
 export type FindBotConversationErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21595,6 +21944,10 @@ export type FindWorkspaceBotApprovalsData = {
 
 export type FindWorkspaceBotApprovalsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21690,6 +22043,10 @@ export type DecideBotApprovalData = {
 
 export type DecideBotApprovalErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21767,6 +22124,10 @@ export type AnswerBotQuestionData = {
 
 export type AnswerBotQuestionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21809,6 +22170,10 @@ export type DismissBotQuestionData = {
 };
 
 export type DismissBotQuestionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21881,6 +22246,10 @@ export type SubmitBotFormData = {
 
 export type SubmitBotFormErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21924,6 +22293,10 @@ export type DismissBotFormData = {
 
 export type DismissBotFormErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21962,6 +22335,10 @@ export type ReactToBotMessageData = {
 };
 
 export type ReactToBotMessageErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22032,6 +22409,10 @@ export type SetBotToolDecisionData = {
 
 export type SetBotToolDecisionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22069,6 +22450,10 @@ export type CreateBotPermissionRuleData = {
 };
 
 export type CreateBotPermissionRuleErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22372,6 +22757,10 @@ export type FindSharedArtifactData = {
 
 export type FindSharedArtifactErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * ARTIFACTS_003 — This link opens nothing
      */
     404: ProblemDetailsDto;
@@ -22407,7 +22796,7 @@ export type FindCalendarEventsData = {
 
 export type FindCalendarEventsErrors = {
     /**
-     * CALENDAR_003 — Range too wide
+     * CALENDAR_003 / VALIDATION_FAILED — Range too wide, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -22437,7 +22826,7 @@ export type CreateCalendarEventData = {
 
 export type CreateCalendarEventErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -22554,7 +22943,7 @@ export type UpdateCalendarEventData = {
 
 export type UpdateCalendarEventErrors = {
     /**
-     * CALENDAR_009 — Times do not fit the day
+     * CALENDAR_009 / VALIDATION_FAILED — Times do not fit the day, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -22618,7 +23007,7 @@ export type StartGoogleCalendarConnectionData = {
 
 export type StartGoogleCalendarConnectionErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -22656,7 +23045,7 @@ export type ConnectGoogleCalendarData = {
 
 export type ConnectGoogleCalendarErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      *
      * CALENDAR_006 — Google refused
      *
@@ -22751,7 +23140,7 @@ export type FindGoogleCalendarEventsData = {
 
 export type FindGoogleCalendarEventsErrors = {
     /**
-     * CALENDAR_003 — Range too wide
+     * CALENDAR_003 / VALIDATION_FAILED — Range too wide, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -22815,7 +23204,7 @@ export type StartGmailConnectionData = {
 
 export type StartGmailConnectionErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -22853,7 +23242,7 @@ export type ConnectGmailData = {
 
 export type ConnectGmailErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      *
      * MAIL_006 — Google refused
      *
@@ -22939,6 +23328,10 @@ export type UpdateGmailConnectionData = {
 };
 
 export type UpdateGmailConnectionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -23064,7 +23457,7 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
-     * WHATSAPP_002 — No active workspace
+     * WHATSAPP_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23150,6 +23543,10 @@ export type UpdateWhatsappAccountData = {
 
 export type UpdateWhatsappAccountErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23186,6 +23583,10 @@ export type RequestWhatsappOwnerData = {
 };
 
 export type RequestWhatsappOwnerErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -23237,6 +23638,10 @@ export type ConfirmWhatsappOwnerData = {
 };
 
 export type ConfirmWhatsappOwnerErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -23359,6 +23764,10 @@ export type AllowWhatsappChatData = {
 
 export type AllowWhatsappChatErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23429,6 +23838,10 @@ export type FindWhatsappChatRoutesData = {
 
 export type FindWhatsappChatRoutesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23463,6 +23876,10 @@ export type RouteWhatsappChatsData = {
 };
 
 export type RouteWhatsappChatsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -23558,6 +23975,10 @@ export type UpdateWhatsappChatGrantData = {
 
 export type UpdateWhatsappChatGrantErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23618,7 +24039,7 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
-     * TELEGRAM_002 — No active workspace
+     * TELEGRAM_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23743,6 +24164,10 @@ export type UpdateTelegramAccountData = {
 
 export type UpdateTelegramAccountErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23801,7 +24226,7 @@ export type ConnectSlackData = {
 
 export type ConnectSlackErrors = {
     /**
-     * SLACK_002 — No active workspace
+     * SLACK_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24030,7 +24455,7 @@ export type FindPullRequestsData = {
 
 export type FindPullRequestsErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -24095,7 +24520,7 @@ export type FindPullRequestAnalyticsData = {
 
 export type FindPullRequestAnalyticsErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -24164,7 +24589,7 @@ export type FindWatchedRepositoriesData = {
 
 export type FindWatchedRepositoriesErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -24222,7 +24647,7 @@ export type SetRepositoryWatchData = {
 
 export type SetRepositoryWatchErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24281,7 +24706,7 @@ export type MergePullRequestData = {
 
 export type MergePullRequestErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24440,7 +24865,7 @@ export type TranscribeVoiceErrors = {
     /**
      * VOICE_002 — No audio attached
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24550,7 +24975,7 @@ export type UpdateVoiceSettingsData = {
 
 export type UpdateVoiceSettingsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24651,7 +25076,7 @@ export type LookupInboxMarksData = {
 
 export type LookupInboxMarksErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24728,7 +25153,7 @@ export type PutInboxMarkErrors = {
     /**
      * INBOX_002 — Not an Inbox item key
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24768,7 +25193,7 @@ export type PutInboxMarksErrors = {
     /**
      * INBOX_002 — Not an Inbox item key
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24850,7 +25275,7 @@ export type PostInboxReportData = {
 
 export type PostInboxReportErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -24976,7 +25401,7 @@ export type AnswerInboxReportData = {
 
 export type AnswerInboxReportErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**

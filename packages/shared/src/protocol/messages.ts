@@ -42,6 +42,7 @@ import {
   deviceInputSchema,
   deviceSelectSchema,
 } from './devices.js';
+import { DIRECTORY_NAME_MAX_CHARS, FS_FIND_MIN_QUERY } from './folder-names.js';
 import { wireInstant, wireStreamId, wireUuid } from './formats.js';
 import { DETAIL_MAX_CHARS, REASON_MAX_CHARS } from './free-text.js';
 import { hintSchema } from './hint.js';
@@ -1245,12 +1246,6 @@ export type FsListMessage = z.infer<typeof fsListSchema>;
 /** How many directories one `fs.listing` names at most. */
 export const FS_LISTING_MAX_ENTRIES = 500;
 
-/** The longest name of a directory, as macOS and Linux file systems take one. */
-const DIRECTORY_NAME_MAX_CHARS = 255;
-
-/** The shortest name `fs.find` searches for: one letter matches nearly everything. */
-export const FS_FIND_MIN_QUERY = 2;
-
 /** How many levels under its `path` `fs.find` walks. */
 export const FS_FIND_MAX_DEPTH = 4;
 
@@ -1506,7 +1501,7 @@ export const TERMINAL_KEYS = [
 export const TERMINAL_TEXT_MAX = 8_192;
 
 /** The most keys one `terminal.drive` presses. */
-const TERMINAL_KEYS_MAX = 32;
+export const TERMINAL_KEYS_MAX = 32;
 
 /** The longest `terminal.drive` waits for its pattern or for quiet, in seconds. */
 export const TERMINAL_WAIT_MAX_SECONDS = 60;

@@ -116,8 +116,17 @@ export interface BotMessageProps {
   botReaction?: string | null;
 }
 
+/** Whose reaction to a message it is: yours, or the bot's. */
+export type BotMessageReactionField = 'reaction' | 'botReaction';
+
 /** One thing the chat draws. */
 export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
+  /**
+   * The reactions set on this copy, and only those: of yours and the bot's made
+   * at once, each writes its own and never puts the other's old one back.
+   */
+  private readonly reacted = new Set<BotMessageReactionField>();
+
   static create(create: CreateEntityProps<BotMessageProps>): BotMessageEntity {
     return new BotMessageEntity(create);
   }
@@ -182,6 +191,11 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
     return this.props.botReaction ?? null;
   }
 
+  /** The reactions this copy set, for the write that stores them. */
+  get editedReactions(): ReadonlySet<BotMessageReactionField> {
+    return this.reacted;
+  }
+
   /** The bot's reaction to this message of yours, replacing its one before; null takes it back. */
   reactAsBot(emoji: string | null): void {
     const before = this.props.botReaction ?? null;
@@ -192,6 +206,7 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       this.props.botReaction = before;
       throw error;
     }
+    this.reacted.add('botReaction');
   }
 
   /** Whether the chat lets you react to it: a message of yours or the bot's words. */
@@ -209,6 +224,7 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       this.props.reaction = before;
       throw error;
     }
+    this.reacted.add('reaction');
   }
 
   public validate(): void {

@@ -62,12 +62,7 @@ function oneRowPerBucket(payload: UsageReportedPayload): UsageReportedPayload {
   for (const bucket of payload.tools) {
     const key = JSON.stringify([bucket.source, bucket.hour, bucket.tool]);
     const held = tools.get(key);
-    const errors =
-      held?.errors === undefined
-        ? bucket.errors
-        : bucket.errors === undefined
-          ? held.errors
-          : Math.max(held.errors, bucket.errors);
+    const errors = greatestKnown(held?.errors, bucket.errors);
     tools.set(
       key,
       held
@@ -87,6 +82,12 @@ function oneRowPerBucket(payload: UsageReportedPayload): UsageReportedPayload {
     tools: [...tools.values()],
     limits: [...limits.values()],
   };
+}
+
+/** An older runner counts no errors, which is not a count of zero. */
+function greatestKnown(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined) return b;
+  return b === undefined ? a : Math.max(a, b);
 }
 
 function parseJson(payload: string): unknown {

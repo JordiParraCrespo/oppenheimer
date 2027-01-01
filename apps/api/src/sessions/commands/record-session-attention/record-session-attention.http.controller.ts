@@ -49,6 +49,7 @@ export class RecordSessionAttentionHttpController {
     description: 'Session not found, or the span is another person’s',
     code: 'SESSIONS_001',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async recordAttention(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

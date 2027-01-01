@@ -62,6 +62,7 @@ export class UpdateBotDocumentHttpController {
     description: 'The document was changed since it was loaded',
     code: 'BOTS_006',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async save(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

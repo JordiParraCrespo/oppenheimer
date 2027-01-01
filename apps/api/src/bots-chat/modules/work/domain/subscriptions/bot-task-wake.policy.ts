@@ -146,18 +146,11 @@ export function taskWakeText(wake: TaskWake): string {
         id: wake.followedId,
       })
     : promptText('plan/wake-task.followed-by-id', { scope: wake.scope, id: wake.followedId });
-  const who = promptText(
-    wake.byOwner
-      ? wake.actor.type === 'agent'
-        ? 'plan/wake-task.by-an-agent-for-the-person'
-        : 'plan/wake-task.by-the-person'
-      : 'plan/wake-task.by-someone-else',
-  );
   const lines = [
     promptText('plan/wake-task.headline', {
       followed,
       changed: taskChangePhrase(wake),
-      who,
+      who: changedBy(wake),
       taskId: wake.taskId,
     }),
     fenceUntrusted('task_title', wake.title.slice(0, TITLE_QUOTE_MAX)),
@@ -209,4 +202,13 @@ export function taskWakeTurn(
     position: 0,
   });
   return { turn, opening };
+}
+
+function changedBy(wake: TaskWake): string {
+  if (!wake.byOwner) return promptText('plan/wake-task.by-someone-else');
+  return promptText(
+    wake.actor.type === 'agent'
+      ? 'plan/wake-task.by-an-agent-for-the-person'
+      : 'plan/wake-task.by-the-person',
+  );
 }

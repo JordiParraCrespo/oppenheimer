@@ -140,7 +140,7 @@ export interface BotCompletion {
  * `complete` and `@oppenheimer/backend-llm`'s), so a caller handles a model's
  * rate limit once, whichever stack refused (`.agents/rules/integrations.md`).
  * A caller that needs every kind reads both, in one place (the API's
- * `bot-summaries` worker, `refusalOf`).
+ * `modelJobOutcome`).
  */
 export class BotCompletionError extends Error {
   override readonly name = 'BotCompletionError';

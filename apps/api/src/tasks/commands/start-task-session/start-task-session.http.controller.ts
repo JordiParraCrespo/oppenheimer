@@ -65,6 +65,7 @@ export class StartTaskSessionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'Project archived', code: 'SESSIONS_006' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

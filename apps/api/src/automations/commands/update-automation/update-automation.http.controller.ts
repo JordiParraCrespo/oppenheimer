@@ -60,6 +60,7 @@ export class UpdateAutomationHttpController {
     description: 'The automation was changed by someone else',
     code: 'AUTOMATIONS_003',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) automationId: AutomationId,

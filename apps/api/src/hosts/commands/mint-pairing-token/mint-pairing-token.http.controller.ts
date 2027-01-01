@@ -65,6 +65,7 @@ export class MintPairingTokenHttpController {
       'The caller already holds as many unspent pairing tokens as one person may, or hit the rate limit',
     code: ['HOSTS_006', 'RATE_001'],
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async mint(
     @CurrentUser('id') userId: UserId,
     @CurrentAccessScope() scope: AccessScope,

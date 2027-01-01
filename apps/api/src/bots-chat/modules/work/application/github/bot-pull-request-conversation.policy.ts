@@ -83,17 +83,16 @@ export function describeConversation(
       );
     }
   }
-  const block = entries.length
-    ? [
-        promptText('github/tools.conversation-and-line-comments', {
-          untrustedNote: UNTRUSTED_NOTE,
-          untrusted: untrusted(entries.join('\n')),
-        }),
-      ]
-    : notes.length === 0
-      ? [promptText('github/tools.conversation-empty')]
-      : [];
-  return [...block, ...notes];
+  if (entries.length === 0) {
+    return notes.length === 0 ? [promptText('github/tools.conversation-empty')] : notes;
+  }
+  return [
+    promptText('github/tools.conversation-and-line-comments', {
+      untrustedNote: UNTRUSTED_NOTE,
+      untrusted: untrusted(entries.join('\n')),
+    }),
+    ...notes,
+  ];
 }
 
 export function describeActivity(

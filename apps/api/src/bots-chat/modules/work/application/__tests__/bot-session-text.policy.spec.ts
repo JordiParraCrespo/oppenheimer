@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROJECT, project } from '../../../../__tests__/session-project.spec-support';
+import { PROJECT, project, repository } from '../../../../__tests__/session-project.spec-support';
 import { closeSummary, promptSummary, sessionSummary } from '../sessions/bot-session-text.policy';
 
 /**
@@ -32,6 +32,24 @@ describe('sessionSummary', () => {
     expect(sessionSummary({ task: 'Fix it' }, project(), 'build-02')).toBe(
       'Start Claude Code on build-02 in acme/app, and hear back when it ends: Fix it',
     );
+  });
+});
+
+describe('where the card says a session runs', () => {
+  const start = 'Start Claude Code on build-02';
+  const end = ', and hear back when it ends: Fix it';
+
+  it('names the repository asked for, not the default, and no place when there is none', () => {
+    const two = project({
+      repositories: [
+        repository(),
+        repository({ githubRepoId: '43', repositoryFullName: 'acme/docs', isDefault: false }),
+      ],
+    });
+    expect(sessionSummary({ task: 'Fix it', repository: 'acme/docs' }, two, 'build-02')).toBe(
+      `${start} in acme/docs${end}`,
+    );
+    expect(sessionSummary({ task: 'Fix it' }, null, 'build-02')).toBe(`${start}${end}`);
   });
 });
 

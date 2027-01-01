@@ -37,8 +37,8 @@ export class CreateBotGroupHttpController {
   @ApiResponse({ status: 201, type: BotGroupResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace',
-    code: 'TENANT_001',
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({
     status: 409,

@@ -48,6 +48,7 @@ export class UpdateHostPreferencesHttpController {
   @ApiProblemResponse({ status: 422, description: 'The host refused', code: 'SESSIONS_064' })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_061' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_063' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: HostId,

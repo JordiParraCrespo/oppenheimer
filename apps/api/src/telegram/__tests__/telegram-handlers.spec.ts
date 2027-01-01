@@ -10,6 +10,7 @@ import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/no
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import {
   TELEGRAM_LATE_LINE,
+  TELEGRAM_LINKED_LINE,
   TELEGRAM_NEW_LINE,
   TELEGRAM_STOP_LINE,
   TELEGRAM_STRANGER_LINE,
@@ -656,6 +657,25 @@ describe('the fixed lines a batch is owed', () => {
     );
     return { answers, messages };
   }
+
+  // What breaks this: an owner who linked met with silence, or a spent code making one.
+  it('answers a start link that records its sender, and takes a spent one for a stranger’s', async () => {
+    const linked = account({ status: 'connected' });
+    const { code } = linked.openOwnerLink(NOW);
+    const answers = new TelegramAnswerResolver(
+      fakeAccounts([linked]).repository,
+      fakeMessages(),
+      telegramReplyResolverFake({}),
+    );
+    const start = (chatId: string) => ({ ...from(chatId, '1'), text: `/start ${code}` });
+
+    const actions = await answers.decide(linked, [start('555'), start('666')], NOW);
+
+    expect([...actions.values()]).toEqual([
+      { kind: 'reply', text: TELEGRAM_LINKED_LINE },
+      { kind: 'stranger' },
+    ]);
+  });
 
   // What breaks this: a stranger told once per message instead of once a day, or
   // one stranger's line silencing another's.

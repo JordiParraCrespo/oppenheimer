@@ -51,6 +51,7 @@ export class UpdateBotSkillHttpController {
   @ApiResponse({ status: 200, type: BotSkillResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   @ApiProblemResponse({ status: 409, description: 'The name is taken', code: 'BOTS_039' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

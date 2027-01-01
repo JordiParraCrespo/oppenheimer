@@ -166,8 +166,9 @@ function resolveEffort(
   provider: BotProvider,
   model: string | null,
 ): Resolved<SessionEffort | null> {
-  const inherited = provider === creator.provider && model === creator.model;
-  const requested = input.effort !== undefined ? input.effort : inherited ? creator.effort : null;
+  const isSameEngine = provider === creator.provider && model === creator.model;
+  const inherited = isSameEngine ? creator.effort : null;
+  const requested = input.effort !== undefined ? input.effort : inherited;
   const effort = botEffortLevelFor(provider, model, requested);
   if (!input.effort || effort !== null) return { value: effort };
   const levels = botModelOf(provider, model)?.effort?.levels ?? [];

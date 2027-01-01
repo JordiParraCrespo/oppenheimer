@@ -53,6 +53,7 @@ export class UpdateBotGroupHttpController {
     description: 'A group with that name already exists',
     code: 'BOTS_004',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) groupId: string,

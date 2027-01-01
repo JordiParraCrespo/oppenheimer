@@ -37,7 +37,11 @@ export class FindBotAnalyticsHttpController {
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })
   @ApiQuery({ name: 'timeZone', required: true, type: String, example: 'Europe/Madrid' })
   @ApiResponse({ status: 200, type: BotAnalyticsResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindBotAnalyticsRequest,

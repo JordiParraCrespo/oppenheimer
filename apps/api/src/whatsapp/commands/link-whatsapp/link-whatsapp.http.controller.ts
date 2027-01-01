@@ -43,7 +43,11 @@ export class LinkWhatsappHttpController {
       'Asks the host’s runner to pair a new WhatsApp linked device, the way WhatsApp Web pairs: read the account back until it carries a QR code, then scan it from the phone’s Settings → Linked devices. The caller’s number already on that host is paired again; a connected one is left as it is. Use a number you can lose: WhatsApp does not allow unofficial clients.',
   })
   @ApiResponse({ status: 201, type: WhatsappAccountResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'WHATSAPP_002' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['WHATSAPP_002', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({
     status: 404,
     description: 'No such host of the caller’s',

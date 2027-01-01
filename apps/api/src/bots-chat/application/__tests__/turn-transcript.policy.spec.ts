@@ -88,13 +88,10 @@ describe('TurnTranscript', () => {
       { type: 'done', reason: 'completed' },
     ]);
     expect(
-      writes.flatMap((write): ([number, string] | 'settled')[] =>
-        write.kind === 'text'
-          ? [[write.block, write.text]]
-          : write.kind === 'settled'
-            ? ['settled']
-            : [],
-      ),
+      writes.flatMap((write): ([number, string] | 'settled')[] => {
+        if (write.kind === 'text') return [[write.block, write.text]];
+        return write.kind === 'settled' ? ['settled'] : [];
+      }),
     ).toEqual([[0, 'One'], 'settled', [1, '  '], 'settled', [1, 'Two']]);
     expect(writes.findIndex((write) => write.kind === 'settled')).toBeGreaterThan(
       writes.findIndex((write) => write.kind === 'insert'),

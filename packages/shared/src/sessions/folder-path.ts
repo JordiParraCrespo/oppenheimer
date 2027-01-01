@@ -19,7 +19,7 @@ export function shortenPath(path: string, home: string | null | undefined): stri
  * between, and the folder's own name. `~/code/jordi/atlas` → `~/…/atlas`.
  */
 export function compactPath(path: string): string {
-  const root = path.startsWith('/') ? '/' : path.startsWith(`${HOME}/`) ? `${HOME}/` : '';
+  const root = ['/', `${HOME}/`].find((start) => path.startsWith(start)) ?? '';
   const parts = path.slice(root.length).split('/').filter(Boolean);
   if (parts.length > 1) return `${root}…/${parts.at(-1)}`;
   return path.length > 1 ? path.replace(/\/+$/, '') : path;
