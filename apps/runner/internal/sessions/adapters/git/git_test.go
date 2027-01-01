@@ -543,6 +543,10 @@ func TestDirtyAndPush(t *testing.T) {
 
 	git(t, worktree, "add", ".")
 	git(t, worktree, "commit", "-m", "session work")
+	// A branch that is gone holds nothing, and origin has not seen the commit.
+	if stray, err := c.Stray(ctx, worktree, "renamed/away"); err != nil || !stray {
+		t.Fatalf("stray = %v, err = %v; only this worktree holds HEAD", stray, err)
+	}
 	pushed, err := c.Push(ctx, worktree, "oppenheimer/push")
 	if err != nil || !pushed {
 		t.Fatalf("push = %v, err = %v", pushed, err)

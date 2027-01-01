@@ -1063,8 +1063,8 @@ func TestCloseOverTwoRepositoriesKeepsAllWhenOneHasAStrayCommit(t *testing.T) {
 }
 
 // A checkout deleted by hand has no HEAD left to ask about, so git failing in
-// a folder that is not there keeps no session. Its branch is still in the
-// host's store, so a push of it that fails does.
+// a folder that is not there keeps no session. A push that fails does: nobody
+// saw its branch leave, and the store may hold the only copy.
 func TestCloseOfACheckoutThatIsNoLongerThere(t *testing.T) {
 	for name, tc := range map[string]struct {
 		pushErr error
