@@ -25,6 +25,8 @@ var (
 // BotTurnRequest is one turn of a bot: a headless Claude Code run in the
 // bot's own folder, continuing its conversation there when it names one.
 type BotTurnRequest struct {
+	// Account is whose link sent the turn: the jobs its home starts are that account's.
+	Account string
 	// Home names the bot's own folder under the workspaces' `bots/`.
 	Home string
 	// Conversation is Claude Code's conversation id to resume; empty opens one.

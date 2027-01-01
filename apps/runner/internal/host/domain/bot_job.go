@@ -56,6 +56,9 @@ const (
 type BotJob struct {
 	ID   string `json:"id"`
 	Home string `json:"home"`
+	// Account is whose link its end is told on; empty is any account's,
+	// for a job of a home where no turn has run since the runner records it.
+	Account string `json:"account,omitempty"`
 	// Bot is the bot's id as the control plane knows it.
 	Bot     string   `json:"bot"`
 	Name    string   `json:"name"`
@@ -82,6 +85,13 @@ type BotJob struct {
 	// Reported is set once the control plane has been told of its end.
 	Reported bool `json:"reported,omitempty"`
 }
+
+// PastItsTime says whether a job has run for longer than one may.
+func (j BotJob) PastItsTime(now time.Time) bool { return now.Sub(j.StartedAt) > BotJobMaxDuration }
+
+// For says whether the account's watcher settles the job and tells of its end;
+// its limits are held by every account's.
+func (j BotJob) For(account string) bool { return j.Account == "" || j.Account == account }
 
 // Ended says whether the job is over.
 func (j BotJob) Ended() bool { return j.State != BotJobRunning }

@@ -62,9 +62,12 @@ type Preferences interface {
 
 // Handler routes the host's commands to the host service.
 type Handler struct {
-	host  *app.Service
-	port  link.Port
-	prefs Preferences
+	host *app.Service
+	port link.Port
+	// account is whose link this is: a job that names an account is told on that
+	// account's link only.
+	account string
+	prefs   Preferences
 	// execs, shots and pages answer a retried command with what it already
 	// did, instead of running, clicking or browsing a second time.
 	execs link.Replays[link.HostExecResult]
@@ -80,8 +83,8 @@ type Handler struct {
 
 var _ link.Route = (*Handler)(nil)
 
-func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
-	return &Handler{host: host, port: port, prefs: prefs}
+func New(host *app.Service, port link.Port, account string, prefs Preferences) *Handler {
+	return &Handler{host: host, port: port, account: account, prefs: prefs}
 }
 
 // WithTools hands the bots' turns their Oppenheimer tools through bridge,
@@ -90,7 +93,6 @@ func (h *Handler) WithTools(bridge *ToolBridge) *Handler {
 	if bridge == nil {
 		return h
 	}
-	bridge.attach(h.port)
 	h.tools = bridge
 	return h
 }
