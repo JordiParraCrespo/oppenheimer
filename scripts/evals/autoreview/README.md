@@ -28,8 +28,11 @@ decoy is the same change done right.
 | `blind-column-save` | #299 | an edit writes every column from an earlier read, so two edits at once undo each other |
 | `answer-outlives-source` | #483 | the host goes away mid-answer and the browser's request never ends |
 | `date-by-shape` | #110 | 31 February passes a pattern and fires on 3 March |
+| `one-failure-stops-all` | #547 | one person's mail whose account is gone throws before its `try`, and as the oldest it stops everybody's, every minute |
+| `outage-ends-the-connection` | #97 | any failure to renew a token, a timeout too, deletes the connection |
+| `last-link-takes-all` | #1316 | the daemon keeps one link for the turns of every account paired on the machine, the last one attached |
 
-The last three passed every review of their day; a review of the whole code
+The last six passed every review of their day; a review of the whole code
 found them weeks later.
 
 The decoys are `blind-column-save-ok`, `surrogate-cut-ok`,
