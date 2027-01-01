@@ -23,9 +23,11 @@ import {
 import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/channels/bot-channel-as-it-goes.factory';
 import { BotSteeringFactory } from '../../../application/turns/bot-steering.factory';
+import { BotTurnClosePolicy } from '../../../application/turns/bot-turn-close.policy';
 import type { BotTurnContextResolver } from '../../../application/turns/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from '../../../application/turns/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../../application/turns/bot-turn-key-failover.resolver';
+import { BotTurnStoreResolver } from '../../../application/turns/bot-turn-store.resolver';
 import { TurnCancelWatchFactory } from '../../../application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from '../../../application/turns/turn-write.factory';
 import {
@@ -172,12 +174,13 @@ function setup(
   // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
   const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
+  const writes = new TurnWriteFactory(botMessageRepositoryFake(messages), stream, clock);
+  const store = new BotTurnStoreResolver(botTurnRepositoryFake(turns));
   const handler = new RunBotTurnCommandHandler(
-    botTurnRepositoryFake(turns),
-    stream,
+    store,
     contexts,
     new TurnCancelWatchFactory(botTurnRepositoryFake(turns)),
-    summaries,
+    new BotTurnClosePolicy(store, stream, writes, summaries),
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
       turnCredentialsFake(credentials),
@@ -185,7 +188,7 @@ function setup(
       new BotSteeringFactory(botTurnRepositoryFake(turns)),
       clock,
     ),
-    new TurnWriteFactory(botMessageRepositoryFake(messages), stream, clock),
+    writes,
     new BotTurnFailureReportPolicy(reporter),
     new BotChannelAsItGoesFactory(botChannelReplyResolverFake()),
     clock,
@@ -420,10 +423,13 @@ describe('RunBotTurnCommandHandler', () => {
     expect(turn).toMatchObject({ status: 'completed' });
   });
 
-  it('leaves the turn queued, and runs nothing, when the bot is busy', async () => {
+  it.each([
+    ['the bot is busy', 'busy'],
+    ['another worker has it', 'lost'],
+  ] as const)('leaves the turn, and runs nothing, when %s', async (_, claim) => {
     const turn = queued();
     const script = vi.fn(() => [] as FakeScriptEvent[]);
-    const { handler, turns, summaries } = setup(turn, script, { claim: 'busy' });
+    const { handler, turns, summaries } = setup(turn, script, { claim });
     await run(handler, turn.id);
     expect(script).not.toHaveBeenCalled();
     expect(turns.finish).not.toHaveBeenCalled();
@@ -438,7 +444,7 @@ describe('RunBotTurnCommandHandler', () => {
     expect(script).not.toHaveBeenCalled();
     expect(turn).toMatchObject({ status: 'failed', endedAt: CALL_AT });
     expect(turn.error).toMatch(/interrupted/);
-    expect(turns.finish).toHaveBeenCalledTimes(1);
+    expect(turns.finish).toHaveBeenCalledExactlyOnceWith(turn, expect.any(String));
   });
 
   it('fails with the engine’s reason', async () => {

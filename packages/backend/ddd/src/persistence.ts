@@ -5,7 +5,11 @@
  * paging. It loads TypeORM. The root entrypoint re-exports
  * every name here as the same binding.
  */
-export { foreignKeyViolationOf, uniqueViolationOf } from './constraint-violation';
+export {
+  foreignKeyViolationOf,
+  isRefusedStatement,
+  uniqueViolationOf,
+} from './constraint-violation';
 export type { PersistenceMapper } from './mapper.interface';
 export {
   type ClaimOptions,

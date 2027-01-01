@@ -610,10 +610,10 @@ export class BotTurnRepository
     }
   }
 
-  finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean> {
+  async finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean> {
     // The stored shape of what the turn ended with is the mapper's.
     const record = this.mapper.toPersistence(turn);
-    return this.outbox.transaction(async (manager) => {
+    const won = await this.outbox.transaction(async (manager) => {
       // The same lock a send takes, first: a send either commits before this
       // looks for the next queued turn, or counts this one as ended.
       await lockBot(manager, turn);
@@ -622,7 +622,7 @@ export class BotTurnRepository
         .update(BotTurnOrmEntity)
         .set({
           status: turn.status,
-          error: turn.error,
+          error: record.error,
           failure: turn.failure,
           inputTokens: turn.inputTokens,
           outputTokens: turn.outputTokens,
@@ -636,13 +636,11 @@ export class BotTurnRepository
         .where('id = :id AND "status" = :at', { id: turn.id, at: turn.statusAtLoad })
         .execute();
       if (result.affected !== 1) return false;
-      turn.markPersisted();
       const now = this.clock.now().toDate();
       // The ledger counts the turn with its end, once: only the write that won gets here.
       await recordTurnWithin(manager, turnLedgerEntry(turn, now));
       if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
-      turn.clearEvents();
       await stageNext(this.outbox, manager, turn, correlationId);
       await this.outbox.stageJobs(
         manager,
@@ -669,6 +667,12 @@ export class BotTurnRepository
       await stageGoalDecisionWithin(this.outbox, manager, this.goals, turn, now, correlationId);
       return true;
     });
+    // Once it is committed: a transaction that fails is tried again with the same turn.
+    if (won) {
+      turn.markPersisted();
+      turn.clearEvents();
+    }
+    return won;
   }
 
   async takeSteers(
@@ -951,8 +955,8 @@ async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Pro
       RETURNING next.id`,
     [turn.organizationId, turn.id, turn.requestedByUserId],
   );
-  const next = held[0]?.id;
-  if (next) turn.holdReplyFor(next);
+  // Said either way: an earlier try that did not commit may have found another.
+  turn.holdReplyFor(held[0]?.id ?? null);
 }
 
 /**
