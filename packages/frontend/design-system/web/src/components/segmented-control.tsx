@@ -3,8 +3,6 @@
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle';
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group';
 
-import type * as React from 'react';
-
 import { cn } from '../lib/utils';
 
 /**
@@ -21,9 +19,9 @@ import { cn } from '../lib/utils';
  * `PillTabs`. `size` is the track's, on the control ramp so it stands level
  * with the buttons beside it: `sm` (the default, 28px, 11.5px) labels a
  * panel; `md` (34px, 13px medium) sets how a pane reads (Unified / Split);
- * `lg` (42px, 13.5px medium) for the same on a page's top row. An item's `count` rides
- * after its label in mono. On a track wider than its column (a phone) the
- * segments keep their line and the pill scrolls sideways.
+ * `lg` (42px, 13.5px medium) for the same on a page's top row. On a
+ * track wider than its column (a phone) the segments keep their line and the
+ * pill scrolls sideways.
  *
  * ```tsx
  * <SegmentedControl value={tab} onValueChange={setTab} aria-label="Format">
@@ -59,16 +57,10 @@ function SegmentedControl({
 }
 
 function SegmentedControlItem({
-  count,
-  mono = false,
   className,
   children,
   ...props
-}: TogglePrimitive.Props & {
-  count?: React.ReactNode;
-  /** The label is a name a machine reads (a file, `SOUL.md`): set in mono. */
-  mono?: boolean;
-}) {
+}: TogglePrimitive.Props) {
   return (
     <TogglePrimitive
       data-slot="segmented-control-item"
@@ -76,13 +68,11 @@ function SegmentedControlItem({
         'inline-flex shrink-0 items-center gap-2 rounded-pill px-[9px] text-[11.5px] leading-normal whitespace-nowrap text-fg-muted outline-none transition-[background-color,color] duration-fast ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-ring data-pressed:bg-card data-pressed:text-fg',
         'group-data-[size=md]/segmented:px-3.5 group-data-[size=md]/segmented:text-[13px] group-data-[size=md]/segmented:font-medium',
         'group-data-[size=lg]/segmented:px-4 group-data-[size=lg]/segmented:text-[13.5px] group-data-[size=lg]/segmented:font-medium',
-        mono && 'font-mono group-data-[size=md]/segmented:text-[12px] group-data-[size=md]/segmented:font-normal',
         className,
       )}
       {...props}
     >
       {children}
-      {count !== undefined ? <span className="figures text-micro font-normal text-fg-subtle">{count}</span> : null}
     </TogglePrimitive>
   );
 }

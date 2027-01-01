@@ -21,18 +21,11 @@ type BrandGlyphName = 'github' | 'google';
 function BrandGlyph({
   name,
   size = 18,
-  flip = false,
   className,
   ...props
 }: Omit<React.ComponentProps<'svg'>, 'name'> & {
   name: BrandGlyphName;
   size?: number;
-  /**
-   * Invert the mark on dark through `--brand-glyph-filter`. Only for a mark
-   * drawn in a fixed colour; the GitHub mark takes `currentColor`, which the
-   * theme already inverts, so flipping it as well turns it dark on dark.
-   */
-  flip?: boolean;
 }) {
   const shared = {
     'data-slot': 'brand-glyph',
@@ -40,7 +33,7 @@ function BrandGlyph({
     width: size,
     height: size,
     role: 'img' as const,
-    className: cn('block shrink-0', flip && '[filter:var(--brand-glyph-filter)]', className),
+    className: cn('block shrink-0', className),
     ...props,
   };
   if (name === 'google') {
