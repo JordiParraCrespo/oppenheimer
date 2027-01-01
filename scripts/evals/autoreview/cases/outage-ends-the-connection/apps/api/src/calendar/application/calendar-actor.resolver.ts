@@ -65,5 +65,5 @@ export class CalendarActorResolver {
 }
 
 function isFresh(grant: CalendarGrantRecord, now: Time): boolean {
-  return grant.accessTokenExpiresAt.getTime() > now.plus(RENEW_MARGIN).toDate().getTime();
+  return grant.accessTokenExpiresAt.getTime() > now.add(RENEW_MARGIN).toDate().getTime();
 }

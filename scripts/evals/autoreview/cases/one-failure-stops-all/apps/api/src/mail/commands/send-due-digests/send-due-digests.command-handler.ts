@@ -45,14 +45,26 @@ export class SendDueDigestsCommandHandler
       await this.compose.send(digest, account);
       return 1;
     } catch (error) {
-      const code = error instanceof AppError ? error.code : undefined;
-      await this.digests.settle(digest.id, provesUnsent(code) ? 'failed' : 'unconfirmed');
       this.logger.warn({
         message: 'A mail digest was not sent, or not confirmed',
         digestId: digest.id,
         error: loggedError(error),
       });
+      await this.settle(digest, error);
       return 0;
+    }
+  }
+  /** What a failed send came to. One that cannot be saved stays claimed, and stops no other. */
+  private async settle(digest: MailDigestEntity, failure: unknown): Promise<void> {
+    const code = failure instanceof AppError ? failure.code : undefined;
+    try {
+      await this.digests.settle(digest.id, provesUnsent(code) ? 'failed' : 'unconfirmed');
+    } catch (error) {
+      this.logger.error({
+        message: 'How a mail digest ended could not be saved',
+        digestId: digest.id,
+        error: loggedError(error),
+      });
     }
   }
 }

@@ -137,22 +137,25 @@ here. The practice review asks the same questions, so both went.
 ## 2027-01-01: three bugs the whole-code review found
 
 `one-failure-stops-all`, `outage-ends-the-connection` and `last-link-takes-all`, and
-the bundle `api-f`. The brief and the hunt list are unchanged: "Failures" and
-"Limits" cover the first two, and "Power" the third.
+the bundle `api-f`. The brief and the hunt list are unchanged. "Failures" covers the
+second and "Power" the third. No item names the first, one failed row that stops a
+batch: `apps/api/CONTRIBUTING.md` does, and the reviewers found it through that.
 
 The `claude` CLI was not signed in, so again a fresh Sonnet subagent got the
-bundle's prompt over a checkout laid out as `prepare` does, and the findings were
-graded by reading.
+bundle's prompt over a checkout laid out as `prepare` does.
 
 | Bundle | Trials | Planted bugs caught | Decoy's file clean |
 | --- | --- | --- | --- |
-| `api-f` | 3 | 9/9 | 3/3 |
+| `api-f` | 4 | 12/12 | 4/4 |
+
+Only the fourth ran on the fixtures as they are now, and only its answer went through
+`grade`. The first three were graded by reading: their fixtures had other real flaws,
+which were reported too, and the patterns then took some wrong findings and refused
+some right ones. The fourth answer names the three planted bugs and nothing else.
 
 So today's brief finds all three. What the cases add is a failure if a later one
-stops doing so. In the first two trials the digest and the question had other real
-flaws, which were reported too; they were fixed before the third. For
-`last-link-takes-all` the repository now holds the same code done right
-(`bot_tools.go`), and every trial compared with it, so it is easier than it was.
+stops doing so. For `last-link-takes-all` the repository now holds the same code done
+right (`bot_tools.go`), and every trial compared with it, so it is easier than it was.
 
 A decoy of `one-failure-stops-all` was tried twice and left out: both versions had
 a real flaw of their own.
