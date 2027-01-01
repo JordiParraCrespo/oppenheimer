@@ -35,17 +35,18 @@ const ENTER = 'motion-safe:animate-appear';
 /**
  * One turn of the chat view: what the person sent, as a bubble on the right,
  * the images pasted with it over the bubble, as tiles that open, then the
- * agent's turn under its header — working, with its clock running,
- * or how long it worked; when it ended and on which model are in the trail
- * under its answer, beside Copy. Its thinking and its calls are in
- * muted ink, what it said is markdown, a plan and the files it changed are
- * cards. Codex's way with settled work: a turn is open while it works, and
- * once it settles it folds to its answer (its last words) and its cards, the
- * newest one too; the header opens it again. The prompt copies from under its
- * bubble, on hover, and a settled answer from the trail beneath it. While the
- * chat's find is on a match in it (`found`), it stays open, so the match is
- * drawn; its prompt and replies are marked `data-chat-find`, the words the
- * find looks in.
+ * agent's turn under its header — working, with its clock running, or how long
+ * it worked; when it ended and on which model are in the trail under its
+ * answer, beside Copy. Its thinking and its calls are in muted ink, what it
+ * said is markdown, a plan and the files it changed are cards. Codex's way with
+ * settled work: a turn is open while it works, and once it settles it folds to
+ * its answer (its last words) and its cards, the newest one too; the header
+ * opens it again. With nothing to fold, the header only says how long the turn
+ * took, and is not there when its lines give no time. The prompt copies from
+ * under its bubble, on hover, and a settled answer from the trail beneath it.
+ * While the chat's find is on a match in it (`found`), it stays open, so the
+ * match is drawn; its prompt and replies are marked `data-chat-find`, the words
+ * the find looks in.
  */
 export function ChatTurn({
   turn,
@@ -73,7 +74,9 @@ export function ChatTurn({
       elapsedOf(turn)
     );
   const shown = live || open || found;
-  const visible = shown ? blocks : foldedBlocks(blocks);
+  const folded = foldedBlocks(blocks);
+  const visible = shown ? blocks : folded;
+  const foldable = folded.length < blocks.length;
   const pictures = shownImages(turn.prompt?.images ?? null);
   // A file the host only named, an image without a preview or a document,
   // is a count beside the pictures.
@@ -118,7 +121,7 @@ export function ChatTurn({
           {turn.prompt.text}
         </ChatUserMessage>
       ) : null}
-      {blocks.length > 0 || live ? (
+      {live || foldable || (blocks.length > 0 && clock) ? (
         <TurnHeader
           // Room over it, so a turn reads as its own block under the prompt.
           className="mt-4"
@@ -137,10 +140,10 @@ export function ChatTurn({
             ) : undefined
           }
           open={shown}
-          onToggle={live || found ? undefined : () => setOpen(!open)}
+          onToggle={live || found || !foldable ? undefined : () => setOpen(!open)}
           labels={{
             working: start ? start.line : t('sessions.chat.turn.working'),
-            worked: t('sessions.chat.turn.worked'),
+            worked: t(clock ? 'sessions.chat.turn.worked' : 'sessions.chat.turn.workedUntimed'),
             stopped: t('sessions.chat.turn.stopped'),
             interrupted: t('sessions.chat.turn.interrupted'),
           }}
