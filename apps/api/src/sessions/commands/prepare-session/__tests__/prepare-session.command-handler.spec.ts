@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repositories/repository-access.port';
-import { hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake, hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostKeyPort } from '../../../../hosts/application/credentials/host-key.port';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { RepositoryTokenFactory } from '../../../application/launch/repository-token.factory';
@@ -27,9 +26,7 @@ const SCOPE: AccessScope = {
 };
 
 function harness() {
-  const hosts: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const keys: HostKeyPort = {
     publicKeyOf: vi.fn().mockResolvedValue('key'),
     sealFor: vi.fn().mockResolvedValue('c2VhbGVk'),
