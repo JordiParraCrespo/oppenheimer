@@ -8,9 +8,9 @@ A **bot** is an LLM worker you chat with. The console calls the section **Employ
 
 ## Creating a bot
 
-In **Employees**, press **New bot**. A new bot gets a physicist's name picked at random (Bohr, Curie, Feynman…), and is one of eight plush characters (Curie looks like Curie), which shows if it is working, needs you, or sleeps because its home host is offline. The bot is friendly and proactive by default. If your first message asks for something, it just does it, then says its name and asks what to take on. Otherwise it greets you for the time of day, gives its name (call it what you like), says what it can help with, and asks what to take on. A name or job that matches one of your projects ties it to that project, and a job that needs something not connected yet gets an offer to connect it. Tell it what it is for, and it writes its own `INSTRUCTIONS.md` and description, remembers what it learned about you, and offers a first task. One bot per job works best.
+In **Employees**, press **New bot**. A new bot gets a physicist's name picked at random (Bohr, Curie, Feynman…), and is one of eight plush characters (Curie looks like Curie), which shows if it is working, needs you, or sleeps because its home host is offline. The bot is friendly and proactive by default. If your first message asks for something, it just does it, then says its name and asks what to take on. Otherwise it greets you for the time of day, gives its name (call it what you like), says what it can help with, and asks what to do. A name or job that matches one of your projects ties it to that project, and a job that needs something not connected yet gets an offer to connect it. Tell it what it is for, and it writes its own `INSTRUCTIONS.md` and description, remembers what it learned about you, and offers a first task. One bot per job works best.
 
-The Employees sidebar holds your bots in groups (New group, Move to group) in an order you drag. A bot can also be shown in the Sessions, Automations and Plan sidebars: use the plus on a section's Bots heading, or **Shows in** on the bot's Profile. Its chat opens in place there, the same conversation everywhere.
+The Employees sidebar holds your bots in groups (New group, Move to group) in an order you drag. A bot can also be shown in the Sessions, Automations and Plan sidebars: use the plus on a section's Bots heading, or **Shows in** on the bot's Profile. Its chat is the same everywhere.
 
 **Duplicate**, in a bot's menu, copies it right after itself ("Feynman 2") and opens the copy's Profile: its setup (description, model, approval level, home host, Shows in, documents, skills, Permissions), not its chat, memory, routines, channels or "always allow" grants.
 
@@ -89,6 +89,6 @@ When a tool asks, the turn ends on a **Needs input** card in the chat and in the
 
 ## Limits
 
-- A turn has no step or time limit: it runs until the bot answers. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
+- A turn runs until the bot answers, with no step limit; on the bot's home host it ends after 4 hours. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
 - A bot cannot pair or remove hosts, connect GitHub, Google or Gmail, share sessions, manage API tokens, or delete bots.
 - Not available: calendar tools, files other than images, group chats, bot templates, and writing to a bot from mail.

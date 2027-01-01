@@ -1,10 +1,10 @@
 import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionTerminalFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { SessionTerminalPort } from '../../../application/terminal/session-terminal.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { DriveSessionTerminalCommand } from '../drive-session-terminal.command';
 import { DriveSessionTerminalCommandHandler } from '../drive-session-terminal.command-handler';
@@ -32,12 +32,12 @@ function harness(found: WorkSessionEntity | null) {
   const sessions = workSessionRepositoryFake({
     findOneById: async () => (found ? Some(found) : None),
   });
-  const terminals = {
-    drive: vi.fn<SessionTerminalPort['drive']>(async () => ({
-      kind: 'screen' as const,
+  const terminals = sessionTerminalFake({
+    drive: async () => ({
+      kind: 'screen',
       screen: { screen: '$ ', matched: true, waitedMs: 5 },
-    })),
-  };
+    }),
+  });
   const handler = new DriveSessionTerminalCommandHandler(
     new SessionLoaderResolver(sessions),
     terminals,

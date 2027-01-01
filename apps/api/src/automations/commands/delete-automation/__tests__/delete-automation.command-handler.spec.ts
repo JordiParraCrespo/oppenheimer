@@ -1,11 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { testId } from '../../__tests__/ids.spec-support';
-import { DeleteAutomationCommand } from '../commands/delete-automation/delete-automation.command';
-import { DeleteAutomationCommandHandler } from '../commands/delete-automation/delete-automation.command-handler';
-import { sessionAutomation } from './automation-rows.spec-support';
-import { automationRepositoryFake } from './automations-ports.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { sessionAutomation } from '../../../__tests__/automation-rows.spec-support';
+import { automationRepositoryFake } from '../../../__tests__/automations-ports.spec-support';
+import { DeleteAutomationCommand } from '../delete-automation.command';
+import { DeleteAutomationCommandHandler } from '../delete-automation.command-handler';
 
 /**
  * Deleting an automation leaves a tombstone, written against the version it was read at.

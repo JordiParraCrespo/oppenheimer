@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { CredentialResolverPort } from '../credential-resolver.port';
+import { credentialResolverFake } from '../../__tests__/auth-ports.spec-support';
 import { CredentialResolverRegistry } from '../credential-resolver.registry';
 
-const resolverFor = (kind: string): CredentialResolverPort => ({
-  kind,
-  recognises: (presented) => presented.startsWith(`${kind}_`),
-  resolve: () => Promise.reject(new Error('not used in this test')),
-});
+const resolverFor = (kind: string) =>
+  credentialResolverFake({
+    kind,
+    recognises: (presented) => presented.startsWith(`${kind}_`),
+  });
 
 describe('CredentialResolverRegistry', () => {
   it('answers in registration order, so wiring decides who is asked first', () => {

@@ -1,7 +1,10 @@
 import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { testId } from '../../__tests__/ids.spec-support';
 import { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
-import { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
+import {
+  BotToolPermissionEntity,
+  fitSubject,
+} from '../domain/approvals/bot-tool-permission.entity';
 import {
   decisionsFor,
   grantFor,
@@ -209,5 +212,12 @@ describe('toolRows', () => {
     expect(said(' Search your memory. Use it first.')).toBe('Search your memory.');
     expect(said('Read v2.4 of it,\nall of it! Then answer.')).toBe('Read v2.4 of it,\nall of it!');
     expect(said(' Search your memory ')).toBe('Search your memory');
+  });
+});
+
+describe('fitSubject', () => {
+  it('cuts the words of an "Always allow" button before an emoji, not inside it', () => {
+    const kept = 'x'.repeat(199);
+    expect(fitSubject({ kind: 'chat', key: 'chat-1', label: `${kept}😀` }).label).toBe(kept);
   });
 });

@@ -96,6 +96,25 @@ describe('betterAuthInvoker', () => {
     expect(err.extensions).toEqual({});
   });
 
+  it('keeps the error’s own message when the body holds none that is text', async () => {
+    const apiError = new APIError('BAD_REQUEST', {});
+    Object.assign(apiError, { body: { message: 42, code: 7 }, message: 'no such member' });
+
+    const err = await invoke(() => Promise.reject(apiError)).catch((e: AppError) => e);
+
+    expect(err.upstreamMessage).toBe('no such member');
+    expect(err.extensions).toEqual({});
+  });
+
+  it('prefers the body’s message to the error’s own', async () => {
+    const apiError = new APIError('BAD_REQUEST', {});
+    Object.assign(apiError, { body: { message: 'from the body' }, message: 'its own' });
+
+    const err = await invoke(() => Promise.reject(apiError)).catch((e: AppError) => e);
+
+    expect(err.upstreamMessage).toBe('from the body');
+  });
+
   const hangUp = new Error('socket hang up');
 
   // AppError keeps only an `Error` as its cause.

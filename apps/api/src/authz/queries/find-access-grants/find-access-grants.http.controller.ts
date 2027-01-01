@@ -55,7 +55,11 @@ export class FindAccessGrantsHttpController {
     description: `Items per page (default: ${PAGINATION.DEFAULT_LIMIT}, max: ${PAGINATION.MAX_LIMIT})`,
   })
   @ApiResponse({ status: 200, type: PaginatedAccessGrantsResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindAccessGrantsRequest,

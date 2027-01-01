@@ -439,7 +439,9 @@ Document each failure on the controller so it reaches the OpenAPI document:
 A route that writes and then reads the row back documents the not-found of that
 read too: the row can be removed in between. `detail` is our own sentence, never
 the vendor's text, which belongs in `cause` and the log. A list with a cursor
-documents the 400 `GENERIC.ARGUMENT_INVALID` of a malformed one.
+documents the 400 `GENERIC.ARGUMENT_INVALID` of a malformed one. A route that
+takes a body or a query documents the 400 `VALIDATION_FAILED` of its schema, with
+any code its 400 has of its own.
 
 The 401/403 every guarded route can produce are covered once at the **class**
 level by `@ApiAuthProblemResponses()` from `@oppenheimer/backend-core` — apply that to

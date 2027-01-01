@@ -1,11 +1,12 @@
 import type { HostCloudAgentId } from '@oppenheimer/shared/agents';
 import type { HostFindingStatus } from '@oppenheimer/shared/protocol';
+import type { HostStatus } from '@oppenheimer/shared/schemas/host';
 
 /**
  * One word for the row, derived by the API on every read: `running` (online,
  * a session up), `idle`, `offline`, `unpaired`.
  */
-export type HostStatus = 'running' | 'idle' | 'offline' | 'unpaired';
+export type { HostStatus };
 
 /**
  * What a host row says beyond identity:

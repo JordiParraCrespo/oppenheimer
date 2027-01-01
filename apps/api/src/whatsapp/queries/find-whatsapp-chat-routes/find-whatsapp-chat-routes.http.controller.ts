@@ -89,6 +89,7 @@ export class FindWhatsappChatRoutesHttpController {
   })
   @ApiResponse({ status: 200, type: WhatsappChatRoutesResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such linked number', code: 'WHATSAPP_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

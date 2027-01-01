@@ -71,6 +71,7 @@ export class AllowWhatsappChatHttpController {
     code: 'WHATSAPP_017',
   })
   @ApiProblemResponse({ status: 409, description: 'Too many allowed chats', code: 'WHATSAPP_018' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async allow(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

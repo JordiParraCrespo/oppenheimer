@@ -1,8 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { testId } from '../../../../__tests__/ids.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
@@ -55,9 +55,9 @@ function setup(options: { recent?: SuggestionMessage[]; running?: boolean } = {}
     model: 'claude-sonnet-5-5',
     effort: null,
   });
-  const lookup = {
-    bot: vi.fn(async () => bot),
-  } satisfies BotLookupPort;
+  const lookup = botLookupFake({
+    bot: async () => bot,
+  });
   const turns = {
     findRunningIn: vi.fn(async () => (options.running ? Some(running) : None)),
   } satisfies Pick<BotTurnRepositoryPort, 'findRunningIn'>;

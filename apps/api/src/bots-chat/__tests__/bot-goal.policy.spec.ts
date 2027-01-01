@@ -387,6 +387,17 @@ describe('a continuation', () => {
 });
 
 describe('BotGoalEntity', () => {
+  it('cuts a claim and the note of a pause before an emoji, not inside it', () => {
+    const subject = goal();
+    const upTo = (max: number) => 'x'.repeat(max - 1);
+    subject.claimMet(`${upTo(BOT_GOAL_CLAIM_MAX)}😀`);
+    subject.pause('failed', `${upTo(BOT_GOAL_PAUSE_NOTE_MAX)}😀`, new Date('2026-11-09T10:00:00Z'));
+    expect(subject.getProps()).toMatchObject({
+      claim: upTo(BOT_GOAL_CLAIM_MAX),
+      paused: { note: upTo(BOT_GOAL_PAUSE_NOTE_MAX) },
+    });
+  });
+
   it('counts continuations up to the limit of a goal set with one, and no further', () => {
     const open = goal({ limit: 3, continuations: 2 });
     expect(open.advance()).toBe(3);

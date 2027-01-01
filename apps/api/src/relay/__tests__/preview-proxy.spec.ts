@@ -164,6 +164,16 @@ describe('preview proxy', () => {
         res.write('half');
         return;
       }
+      if (req.url === '/policies') {
+        res.setHeader('content-security-policy', ["img-src 'self'", "font-src 'self'"]);
+        res.end();
+        return;
+      }
+      if (req.url === '/policy') {
+        res.writeHead(200, { 'content-security-policy': "img-src 'self'" });
+        res.end();
+        return;
+      }
       res.writeHead(200, {
         'content-type': 'application/json',
         // Two `Domain`s: the browser honours the last, so both must go.
@@ -376,6 +386,18 @@ describe('preview proxy', () => {
     expect(answer.headers.location).toBe(`http://${previewHost}/home`);
     expect(answer.headers['x-frame-options']).toBeUndefined();
     expect(answer.headers['content-security-policy']).toBe(`frame-ancestors ${CONSOLE}`);
+  });
+
+  // Breaks when a page shown in the console's frame loses the policy its app set.
+  it('keeps the app’s own policies beside the one that frames it', async () => {
+    const cookie = await enter();
+    const frame = `frame-ancestors ${CONSOLE}`;
+    const one = await ask(apiPort, previewHost, '/policy', { cookie });
+    expect(one.headers['content-security-policy']).toBe(`img-src 'self', ${frame}`);
+    const two = await ask(apiPort, previewHost, '/policies', { cookie });
+    expect(two.headers['content-security-policy']).toBe(
+      `img-src 'self', font-src 'self', ${frame}`,
+    );
   });
 
   it('passes a WebSocket, as a dev server’s hot reload uses', async () => {

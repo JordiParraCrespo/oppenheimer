@@ -57,6 +57,7 @@ export class UpdateUserHttpController {
     description: 'The account is a superadmin’s and the caller is not one',
     code: 'USER_005',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @Req() request: AbilityRequest,
     @CurrentUser('id') actorId: UserId,

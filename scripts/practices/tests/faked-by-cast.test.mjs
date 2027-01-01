@@ -39,6 +39,24 @@ test('a port written out by hand is a hit, however its type is given', () => {
   assert.deepEqual(at('const bus: CommandBus = { execute: vi.fn() };'), [1]);
 });
 
+test('a port declared above and filled later is a hit where it is written out', () => {
+  const filled = `let tasks: TaskRepositoryPort;
+beforeEach(() => {
+  tasks = { move: vi.fn() };
+});`;
+  assert.deepEqual(at(filled), [3]);
+  assert.deepEqual(
+    at(filled.replace('{ move', 'taskRepositoryFake({ move').replace('() };', '() });')),
+    [],
+  );
+});
+
+test('one that a test may differ from is a hit, one that adds to a fake is not', () => {
+  const made = 'const tasksOf = (given = {}): TaskRepositoryPort => ({ move: vi.fn(), ...given });';
+  assert.deepEqual(at(made), [1]);
+  assert.deepEqual(at('const tasks: TaskRepositoryPort = { ...taskRepositoryFake(), move };'), []);
+});
+
 test('one handed to a constructor is a hit by the type the class takes, `as never` included', () => {
   assert.deepEqual(at(`${IMPORT}\nnew MoveTaskCommandHandler({ move: vi.fn() }, locales);`), [2]);
   assert.deepEqual(at(`${IMPORT}\nnew MoveTaskCommandHandler(tasks, {} as never);`), [2]);

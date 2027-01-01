@@ -22,7 +22,8 @@ import {
   type RunnerCapability,
 } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
+import type { RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkStreams } from '../../../links/infrastructure/in-process-link-streams.adapter';
 import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import {
@@ -57,12 +58,9 @@ function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true
     send: vi.fn().mockReturnValue(true),
   });
   let current: RunnerLink | undefined = present ? link : undefined;
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn(() => current),
-  };
+  const links = linkRegistryFake({
+    find: () => current,
+  });
   const streams = new InProcessLinkStreams();
   return {
     link,

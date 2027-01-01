@@ -4,6 +4,7 @@ import {
   MAIL_SCHEDULE_MAX_DAYS,
   MAIL_SENDS_PER_DAY,
   type MailPlanAttachment,
+  type MailPlanKind,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { MailErrors } from './mail.errors';
@@ -76,7 +77,7 @@ export function dayBefore(now: Date): Date {
 
 /** What a bot asks to write: a new message, an answer, or a forward. */
 export interface MailRequest {
-  kind: 'new' | 'reply' | 'reply_all' | 'forward';
+  kind: Exclude<MailPlanKind, 'draft'>;
   /** The message answered or forwarded. */
   messageId: string | null;
   to: string[];

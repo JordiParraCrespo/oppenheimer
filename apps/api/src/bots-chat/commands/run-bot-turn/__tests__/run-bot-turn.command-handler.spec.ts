@@ -14,17 +14,18 @@ import type { TurnCredentialsPort } from '../../../../bots/application/model-acc
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import {
   botMessageRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import {
   botChannelReplyResolverFake,
   botTurnAftermathPolicyFake,
+  botTurnContextResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/channels/bot-channel-as-it-goes.factory';
 import { BotSteeringFactory } from '../../../application/turns/bot-steering.factory';
 import { BotTurnClosePolicy } from '../../../application/turns/bot-turn-close.policy';
-import type { BotTurnContextResolver } from '../../../application/turns/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from '../../../application/turns/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../../application/turns/bot-turn-key-failover.resolver';
 import { BotTurnStoreResolver } from '../../../application/turns/bot-turn-store.resolver';
@@ -39,7 +40,6 @@ import type {
   BotTurnRepositoryPort,
 } from '../../../database/bot-turn.repository.port';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { RunBotTurnCommand } from '../run-bot-turn.command';
 import { RunBotTurnCommandHandler } from '../run-bot-turn.command-handler';
 
@@ -134,24 +134,23 @@ function setup(
   } satisfies Partial<BotMessageRepositoryPort>;
   /** What reached the bot's stream, in order. */
   const heard: string[] = [];
-  const stream = {
-    publish: vi.fn(async (_botId: string, event: { type: string }) => {
+  const stream = botStreamFake({
+    publish: async (_botId: string, event: { type: string }) => {
       heard.push(event.type);
-    }),
-    write: vi.fn(async (_botId: string, _turnId: string, block: number, text: string) => {
+    },
+    write: async (_botId: string, _turnId: string, block: number, text: string) => {
       heard.push(`write ${block} ${text}`);
-    }),
-    settle: vi.fn(async () => {
+    },
+    settle: async () => {
       heard.push('settle');
-    }),
-    forget: vi.fn(async () => {
+    },
+    forget: async () => {
       heard.push('forget');
-    }),
-    inFlight: vi.fn(async () => []),
-    subscribe: vi.fn(),
-  } satisfies BotStreamPort;
-  const context = {
-    resolve: vi.fn(async (_turn: BotTurnEntity, _now: Date) => {
+    },
+    inFlight: async () => [],
+  });
+  const context = botTurnContextResolverFake({
+    resolve: async () => {
       if (options.resolve) throw options.resolve;
       if (options.nothingToSay) return null;
       return {
@@ -168,23 +167,21 @@ function setup(
         takesSteers: options.takesSteers ?? true,
         credential: credentialOf(current),
       };
-    }),
-  };
+    },
+  });
   const summaries = botTurnAftermathPolicyFake({ afterTurn: async () => undefined });
-  // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
-  const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
   const writes = new TurnWriteFactory(botMessageRepositoryFake(messages), stream, clock);
   const store = new BotTurnStoreResolver(botTurnRepositoryFake(turns));
   const handler = new RunBotTurnCommandHandler(
     store,
-    contexts,
+    context,
     new TurnCancelWatchFactory(botTurnRepositoryFake(turns)),
     new BotTurnClosePolicy(store, stream, writes, summaries),
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
       turnCredentialsFake(credentials),
-      contexts,
+      context,
       new BotSteeringFactory(botTurnRepositoryFake(turns)),
       clock,
     ),

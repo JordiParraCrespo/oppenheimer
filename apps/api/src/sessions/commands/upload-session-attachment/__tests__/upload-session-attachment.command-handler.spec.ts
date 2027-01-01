@@ -1,19 +1,14 @@
 import type { OrganizationId } from '@oppenheimer/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
-import type { ParkedFilePort } from '../../../../links/application/parked-file.port';
+import { parkedFileFake } from '../../../../links/__tests__/links-ports.spec-support';
 import { UploadSessionAttachmentCommand } from '../upload-session-attachment.command';
 import { UploadSessionAttachmentCommandHandler } from '../upload-session-attachment.command-handler';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 
 function harness() {
-  const store = {
-    park: vi.fn(),
-    stage: vi.fn().mockResolvedValue('staged-1'),
-    claim: vi.fn(),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort;
+  const store = parkedFileFake({ stage: async () => 'staged-1' });
   return { store, handler: new UploadSessionAttachmentCommandHandler(store) };
 }
 

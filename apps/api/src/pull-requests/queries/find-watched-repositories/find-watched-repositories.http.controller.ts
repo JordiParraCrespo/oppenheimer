@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { REPOSITORIES_MAX_LIMIT, REPOSITORIES_PAGE_SIZE } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -54,6 +54,11 @@ export class FindWatchedRepositoriesHttpController {
     description: `Default ${REPOSITORIES_PAGE_SIZE}, at most ${REPOSITORIES_MAX_LIMIT}`,
   })
   @ApiResponse({ status: 200, type: WatchedRepositoryPageDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['PULLS_001', 'VALIDATION_FAILED'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() filter: FindWatchedRepositoriesRequest,

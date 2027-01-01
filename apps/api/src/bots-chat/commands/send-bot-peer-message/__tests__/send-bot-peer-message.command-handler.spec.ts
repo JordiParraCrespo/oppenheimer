@@ -3,8 +3,10 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { newId } from '@oppenheimer/backend-ddd';
 import type { BotId, BotPeerMessageEvent, OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import {
+  botLookupFake,
+  modelProviderCredentialRepositoryFake,
+} from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
@@ -76,9 +78,9 @@ function setup(
     credentialScopes: ['bots:write'],
   });
   if (options.running ?? true) asking.start(new Date());
-  const lookup: BotLookupPort = {
-    bot: vi.fn(async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace)),
-  };
+  const lookup = botLookupFake({
+    bot: async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace),
+  });
   const credentials = modelProviderCredentialRepositoryFake({
     hasKey: vi.fn(async (_scope: AccessScope, provider: string) => {
       return provider === grace.provider && (options.key ?? true);

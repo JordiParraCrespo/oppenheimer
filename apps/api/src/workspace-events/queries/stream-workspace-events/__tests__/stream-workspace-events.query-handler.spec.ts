@@ -1,18 +1,16 @@
 import type { OrganizationId } from '@oppenheimer/shared';
 import type { WorkspaceEvent, WorkspaceEventType } from '@oppenheimer/shared/workspace-events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import type {
-  WorkspaceEventAudience,
-  WorkspaceEventBusPort,
-} from '../application/workspace-event-bus.port';
-import { StreamWorkspaceEventsQuery } from '../queries/stream-workspace-events/stream-workspace-events.query';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { workspaceEventBusFake } from '../../../__tests__/workspace-events-ports.spec-support';
+import type { WorkspaceEventAudience } from '../../../application/workspace-event-bus.port';
+import { StreamWorkspaceEventsQuery } from '../stream-workspace-events.query';
 import {
   STREAM_KEEPALIVE_MS,
   STREAM_MAX_LIFETIME_MS,
   StreamWorkspaceEventsQueryHandler,
   type WorkspaceStreamFrame,
-} from '../queries/stream-workspace-events/stream-workspace-events.query-handler';
+} from '../stream-workspace-events.query-handler';
 
 /** A feed whose subscription resolves when the spec says so. */
 function fakeFeed() {
@@ -21,8 +19,7 @@ function fakeFeed() {
   let resolve: (off: () => void) => void = () => {};
   const off = vi.fn();
   const audiences: WorkspaceEventAudience[][] = [];
-  const feed: WorkspaceEventBusPort = {
-    publish: async () => undefined,
+  const feed = workspaceEventBusFake({
     subscribe: (asked, listener, onLost) => {
       audiences.push([...asked]);
       deliver = listener;
@@ -31,7 +28,7 @@ function fakeFeed() {
         resolve = done;
       });
     },
-  };
+  });
   return {
     feed,
     off,

@@ -218,9 +218,7 @@ export class BotMailToolsFactory implements BotToolArea {
         const labels = await this.queryBus.execute<FindMailLabelsQuery, GmailLabel[]>(
           new FindMailLabelsQuery({ scope: context.owner, connectionId: connection.id }),
         );
-        const ordered = [...labels].sort((a, b) =>
-          a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'user' ? -1 : 1,
-        );
+        const ordered = [...labels].sort(ownLabelsFirst);
         return `${describeAccount(connection)}\n${formatToolList(
           'Labels',
           ordered.map(describeLabel),
@@ -352,4 +350,10 @@ export class BotMailToolsFactory implements BotToolArea {
       images: [shown],
     };
   }
+}
+
+/** The person's own labels before Gmail's, each by name. */
+function ownLabelsFirst(a: GmailLabel, b: GmailLabel): number {
+  if (a.type === b.type) return a.name.localeCompare(b.name);
+  return a.type === 'user' ? -1 : 1;
 }

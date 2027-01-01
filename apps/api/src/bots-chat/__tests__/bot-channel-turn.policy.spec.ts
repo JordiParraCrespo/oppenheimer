@@ -89,6 +89,13 @@ describe('channelReplyOf', () => {
     expect(
       waitingCardNoticeOf(
         turn,
+        { approval: null, form: null, questions: { turnId: 't1' } },
+        origin,
+      ),
+    ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
+    expect(
+      waitingCardNoticeOf(
+        turn,
         { approval: null, form: { turnId: 'another' }, questions: null },
         origin,
       ),

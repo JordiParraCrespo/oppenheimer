@@ -40,7 +40,11 @@ export class UpdatePersonAboutHttpController {
       'In the system prompt of every bot you made in the workspace. Your bots read it and never change it; an empty text clears it.',
   })
   @ApiResponse({ status: 200, type: PersonAboutResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdatePersonAboutRequest,

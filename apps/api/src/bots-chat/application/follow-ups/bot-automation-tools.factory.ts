@@ -9,7 +9,10 @@ import {
 } from '@oppenheimer/shared/automations';
 import { z } from 'zod';
 import type { AutomationEntity } from '../../../automations/domain/automation.entity';
-import type { AutomationTriggerProps } from '../../../automations/domain/automation.types';
+import type {
+  AutomationTriggerProps,
+  ScheduleTriggerConfig,
+} from '../../../automations/domain/automation.types';
 import type {
   AutomationDetail,
   AutomationPage,
@@ -284,6 +287,23 @@ export function describeState(automation: AutomationEntity): string {
   return `paused (${automation.pausedReason ?? 'user'})`;
 }
 
+/** When a schedule that is not a cron fires, in words. */
+function describeSlots(config: ScheduleTriggerConfig): string {
+  const at = `at ${String(config.hour).padStart(2, '0')}:${String(config.minute).padStart(2, '0')}`;
+  switch (config.frequency) {
+    case 'hourly':
+      return `at minute ${config.minute}`;
+    case 'weekly':
+      return `on days ${(config.days ?? []).join(',')} (0 = Sunday) ${at}`;
+    case 'monthly':
+      return `on day ${config.dayOfMonth ?? 1} ${at}`;
+    case 'once':
+      return `on ${config.date ?? '?'} ${at}`;
+    default:
+      return at;
+  }
+}
+
 /** One trigger in words: a schedule with its zone and next slot, the GitHub event it listens for, or the mail it watches. */
 export function describeTrigger(
   trigger: AutomationTriggerProps,
@@ -295,18 +315,7 @@ export function describeTrigger(
       const words = cronToEnglish(config.expression ?? '') ?? 'never';
       return `schedule cron "${config.expression ?? ''}" (${words}) ${trigger.timezone}, next ${trigger.nextFireAt ? formatToolTime(trigger.nextFireAt, context.timeZone) : 'none'}`;
     }
-    const at = `${String(config.hour).padStart(2, '0')}:${String(config.minute).padStart(2, '0')}`;
-    const detail =
-      config.frequency === 'hourly'
-        ? `at minute ${config.minute}`
-        : config.frequency === 'weekly'
-          ? `on days ${(config.days ?? []).join(',')} (0 = Sunday) at ${at}`
-          : config.frequency === 'monthly'
-            ? `on day ${config.dayOfMonth ?? 1} at ${at}`
-            : config.frequency === 'once'
-              ? `on ${config.date ?? '?'} at ${at}`
-              : `at ${at}`;
-    return `schedule ${config.frequency} ${detail} ${trigger.timezone}, next ${trigger.nextFireAt ? formatToolTime(trigger.nextFireAt, context.timeZone) : 'none'}`;
+    return `schedule ${config.frequency} ${describeSlots(config)} ${trigger.timezone}, next ${trigger.nextFireAt ? formatToolTime(trigger.nextFireAt, context.timeZone) : 'none'}`;
   }
   if (trigger.source === 'webhook')
     return promptText('routines/tools-automation.describe-trigger-webhook');

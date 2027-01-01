@@ -46,7 +46,11 @@ export class PreviewTriggerHttpController {
       '“Would have run N times in the last 7 days”: the card, unsaved, matched against what the webhook actually received, with the two most recent matches. A POST because the card is a body, not because anything changes.',
   })
   @ApiResponse({ status: 200, type: TriggerPreviewResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async preview(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: PreviewTriggerRequest,

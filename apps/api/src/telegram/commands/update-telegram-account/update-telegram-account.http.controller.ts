@@ -55,6 +55,7 @@ export class UpdateTelegramAccountHttpController {
   @ApiResponse({ status: 200, type: TelegramAccountResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such Telegram bot', code: 'TELEGRAM_001' })
   @ApiProblemResponse({ status: 404, description: 'No such bot of the caller’s', code: 'BOTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

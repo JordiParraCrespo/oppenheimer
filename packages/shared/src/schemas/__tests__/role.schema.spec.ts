@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   createRoleSchema,
   permissionSchema,
+  ROLE_DESCRIPTION_MAX,
   updateRolePermissionsSchema,
   updateRoleSchema,
 } from '../role.schema.js';
+import { heldAt, letters, limitsHeldBy } from './refused-at.spec-support.js';
 
 /**
  * Every way a role's rules are written refuses conditions the permission
@@ -40,4 +42,13 @@ describe('a role’s rules', () => {
   it('can be read when they were saved before the check', () => {
     expect(permissionSchema.parse(rule)).toEqual(rule);
   });
+});
+
+it('holds a new role to its name and its description', () => {
+  expect(
+    limitsHeldBy(createRoleSchema, (over) => ({
+      name: letters(50 + over),
+      description: letters(ROLE_DESCRIPTION_MAX + over),
+    })),
+  ).toEqual(heldAt('name', 'description'));
 });

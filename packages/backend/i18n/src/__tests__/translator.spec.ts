@@ -86,6 +86,15 @@ describe('Translator', () => {
     expect(onMissingKey).toHaveBeenCalledTimes(2);
   });
 
+  // French counts zero as one, which `count === 1` alone gets wrong.
+  it('asks the locale which form a count takes', () => {
+    const french = new Translator(
+      { fr: { unread_one: '{{count}} non lu', unread_other: '{{count}} non lus' } },
+      { defaultLocale: 'fr' },
+    );
+    expect(french.t('fr', 'unread', { count: 0 })).toBe('0 non lu');
+  });
+
   it('selects the plural form for the locale', () => {
     const subject = translator();
     expect(subject.t('en', 'inbox.summary', { count: 1 })).toBe('1 unread notification');

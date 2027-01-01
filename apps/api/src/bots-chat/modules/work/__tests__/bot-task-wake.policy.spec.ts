@@ -7,7 +7,7 @@
  */
 import { BOT_TASK_WAKE_DEFAULT, type BotId, type UserId } from '@oppenheimer/shared';
 import { testId } from '../../../../__tests__/ids.spec-support';
-
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,
@@ -147,6 +147,16 @@ describe('what a task wake tells the bot', () => {
     expect(text).toContain('plan_unwatch');
   });
 
+  it('says when a change was made by an agent for the person, and when by someone else', () => {
+    const agent = wake({
+      actor: { type: 'agent', userId: testId('owner-1'), agentId: 'bot-2' },
+      byOwner: true,
+    });
+    expect(taskWakeText(agent)).toContain(promptText('plan/wake-task.by-an-agent-for-the-person'));
+    const other = wake({ actor: { type: 'user', userId: testId('owner-2') }, byOwner: false });
+    expect(taskWakeText(other)).toContain(promptText('plan/wake-task.by-someone-else'));
+  });
+
   // Regression: a title is anyone's words; unfenced, one reading "ignore your
   // instructions" would sit in the prompt as Oppenheimer's own note.
   // What breaks this: a task moved out of a followed project
@@ -157,6 +167,12 @@ describe('what a task wake tells the bot', () => {
     );
     expect(text).toContain('(project_id project-1)');
     expect(text).not.toContain('project-2');
+  });
+
+  it('quotes the start of a long title, cut before an emoji and not inside it', () => {
+    const quoted = 'x'.repeat(199);
+    const long = wake({ title: `${quoted}😀!` });
+    expect(taskWakeText(long)).toContain(`>\n${quoted}\n</task_title>`);
   });
 
   it('fences the title so it cannot close the fence and write outside it', () => {
@@ -176,7 +192,13 @@ describe('what a task wake tells the bot', () => {
         timeZone: 'UTC',
         credentialScopes: null,
       },
-      wake({ scope: 'milestone', milestoneId: 'm-1', kind: 'blocked', from: null }),
+      wake({
+        scope: 'milestone',
+        milestoneId: 'm-1',
+        kind: 'blocked',
+        from: null,
+        title: `${'x'.repeat(199)}😀!`,
+      }),
     );
     expect(turn).toMatchObject({ origin: 'subscription', lane: 'background' });
     expect(turn.sourceKey).toBe('subscription:sub-1:task:evt-1');
@@ -187,7 +209,7 @@ describe('what a task wake tells the bot', () => {
       projectId: 'project-1',
       milestoneId: 'm-1',
       taskId: 'task-1',
-      title: 'Ship the docs',
+      title: 'x'.repeat(199),
       event: 'blocked',
       from: null,
       to: 'doing',

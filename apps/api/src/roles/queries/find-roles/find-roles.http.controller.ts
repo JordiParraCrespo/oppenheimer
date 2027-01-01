@@ -1,7 +1,7 @@
 import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -55,6 +55,7 @@ export class FindRolesHttpController {
     description: 'Search by role name or description; `%` and `_` match literally',
   })
   @ApiResponse({ status: 200, type: PaginatedRolesResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async findAll(@Query() query: FindRolesRequest, @Req() request: ScopedRequest) {
     const result = await this.queryBus.execute<FindRolesQuery, Paginated<RoleEntity>>(
       new FindRolesQuery({ ...query, organizationId: tenantOrganizationIdOf(request) }),

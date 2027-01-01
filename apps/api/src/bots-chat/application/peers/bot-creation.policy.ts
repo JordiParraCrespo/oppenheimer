@@ -14,6 +14,7 @@ import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { permissionForBotMadeBy } from '../../../bots/domain/creation/bot-creation.policy';
 import type { BotGroupEntity } from '../../../bots/domain/sidebar/bot-group.entity';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { clipped } from '../../domain/tools/bot-tool-text.policy';
 
 /**
  * How `create_bot`'s input becomes a bot to create, one
@@ -166,8 +167,9 @@ function resolveEffort(
   provider: BotProvider,
   model: string | null,
 ): Resolved<SessionEffort | null> {
-  const inherited = provider === creator.provider && model === creator.model;
-  const requested = input.effort !== undefined ? input.effort : inherited ? creator.effort : null;
+  const isSameEngine = provider === creator.provider && model === creator.model;
+  const inherited = isSameEngine ? creator.effort : null;
+  const requested = input.effort !== undefined ? input.effort : inherited;
   const effort = botEffortLevelFor(provider, model, requested);
   if (!input.effort || effort !== null) return { value: effort };
   const levels = botModelOf(provider, model)?.effort?.levels ?? [];
@@ -220,11 +222,8 @@ export function botCreationSummary(name: string, plan: BotCreationPlan): string 
   const provider = plan.body.provider ?? 'anthropic';
   const group = plan.groupName ? `, in group ${plan.groupName}` : '';
   const description = (plan.body.description ?? '').replace(/\s+/g, ' ').trim();
-  const clipped =
-    description.length > DESCRIPTION_IN_SUMMARY_MAX
-      ? `${description.slice(0, DESCRIPTION_IN_SUMMARY_MAX - 1)}…`
-      : description;
-  return `Create bot "${name}" on ${engineLabelOf(provider, plan.model)}${group}${clipped ? `: ${clipped}` : ''}`;
+  const shown = clipped(description, DESCRIPTION_IN_SUMMARY_MAX);
+  return `Create bot "${name}" on ${engineLabelOf(provider, plan.model)}${group}${shown ? `: ${shown}` : ''}`;
 }
 
 /** What the tool answers once the bot exists. */

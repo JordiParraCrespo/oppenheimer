@@ -246,7 +246,6 @@ describe('setupBullBoard', () => {
       ...options
     }: {
       maxTrackedClients?: number;
-      failureWindowMs?: number;
       clock?: Clock;
     } = {}): Promise<Middleware> {
       const { instance, use } = await app(clock);
@@ -300,16 +299,6 @@ describe('setupBullBoard', () => {
       clock.advance(Duration.milliseconds(1));
 
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
-    });
-
-    it('counts over the window it is given', async () => {
-      const middleware = await mounted({
-        failureWindowMs: 60_000,
-        clock: new FakeClock(Time.now()),
-      });
-      for (let i = 0; i < 10; i += 1) attempt(middleware, '203.0.113.7');
-
-      expect(attempt(middleware, '203.0.113.7').headers['Retry-After']).toBe('60');
     });
 
     it('does not count a request that presents no credential', async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CODING_AGENT_IDS } from '../agents/catalog.js';
+import { utf8ByteLength } from '../text/utf8-byte-length.js';
 import { offsetInstantSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -112,15 +113,7 @@ export const CLOUD_SESSION_ID_PATTERN = /^session_[A-Za-z0-9]{8,64}$/;
 
 /** How long a prompt is, as the event log counts it: UTF-8 bytes. */
 export function promptByteLength(value: string): number {
-  let bytes = 0;
-  // `for…of` walks code points, so a surrogate pair counts once, as four bytes.
-  // Written out rather than `TextEncoder` or `Buffer`: this package is imported
-  // by a browser bundle and by Node, and neither global belongs in its types.
-  for (const character of value) {
-    const code = character.codePointAt(0) ?? 0;
-    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
-  }
-  return bytes;
+  return utf8ByteLength(value);
 }
 
 /**

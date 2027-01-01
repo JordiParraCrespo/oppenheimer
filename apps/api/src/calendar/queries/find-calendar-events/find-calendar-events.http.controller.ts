@@ -39,7 +39,11 @@ export class FindCalendarEventsHttpController {
   })
   @ApiDayRangeQuery()
   @ApiResponse({ status: 200, type: [CalendarEventResponseDto] })
-  @ApiProblemResponse({ status: 400, description: 'Range too wide', code: 'CALENDAR_003' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Range too wide, or an invalid query',
+    code: ['CALENDAR_003', 'VALIDATION_FAILED'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindCalendarEventsRequest,

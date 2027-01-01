@@ -131,22 +131,22 @@ function recipientsLine(plan: MailPlan): string {
 /** How long a send card's line may be, in characters. */
 const SEND_SUMMARY_MAX = 480;
 
+const SEND_WORDS = {
+  draft: 'Send the draft',
+  forward: 'Forward',
+  new: 'Send',
+  reply: 'Reply',
+  reply_all: 'Reply',
+} satisfies Record<MailPlan['kind'], string>;
+
 /**
  * A send card's line: the account, who it goes to, the subject. The card
  * draws the whole message from the stored plan; this is its headline.
  */
 export function sendSummary(plan: MailPlan): string {
-  const what =
-    plan.kind === 'draft'
-      ? 'Send the draft'
-      : plan.kind === 'forward'
-        ? 'Forward'
-        : plan.kind === 'new'
-          ? 'Send'
-          : 'Reply';
   const files = plan.attachments.length ? `, with ${plan.attachments.length} file(s)` : '';
   return cut(
-    `${what} from ${plan.from.email} to ${recipientsLine(plan)}: "${plan.subject}"${files}`,
+    `${SEND_WORDS[plan.kind]} from ${plan.from.email} to ${recipientsLine(plan)}: "${plan.subject}"${files}`,
     SEND_SUMMARY_MAX,
   );
 }

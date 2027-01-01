@@ -16,7 +16,8 @@ import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/sha
 import { Some } from 'oxide.ts';
 import { DataSource, type Logger } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
+import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
+import { ProjectEntity } from '../../projects/domain/project.entity';
 import { TaskFilingResolver } from '../application/task-filing.resolver';
 import { CreateTaskCommand } from '../commands/create-task/create-task.command';
 import { CreateTaskCommandHandler } from '../commands/create-task/create-task.command-handler';
@@ -1152,9 +1153,18 @@ describe('tasks: the board (integration)', () => {
 
     const filing = (read = milestones) =>
       new TaskFilingResolver(
-        {
-          findOneById: async (_scope: AccessScope, id: string) => Some({ id }),
-        } as unknown as ProjectLookupPort,
+        projectLookupFake({
+          findOneById: async (_scope, id) =>
+            Some(
+              ProjectEntity.createNew({
+                id,
+                organizationId,
+                name: 'Mobile',
+                slug: 'mobile',
+                repositories: [],
+              }),
+            ),
+        }),
         read,
       );
     const editTask = (

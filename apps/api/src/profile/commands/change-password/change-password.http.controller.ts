@@ -45,8 +45,8 @@ export class ChangePasswordHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'The new password does not meet the password policy',
-    code: 'PROFILE_006',
+    description: 'The new password does not meet the password policy, or an invalid body',
+    code: ['PROFILE_006', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async changePassword(

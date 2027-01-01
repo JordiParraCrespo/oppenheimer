@@ -29,7 +29,12 @@ export function routineRunReportOf(
   trace: RoutineTurnTrace | null,
 ): { report: RoutineRunReport | null; notice: RoutineNoticeOutcome | null } {
   if (!trace) return { report: null, notice: null };
-  const notice = trace.noticeSent ? 'sent' : trace.noticeFailed ? 'failed' : null;
+  const notice = noticeOf(trace);
   if (status !== 'completed') return { report: null, notice };
   return { report: trace.said ? 'replied' : 'quiet', notice };
+}
+
+function noticeOf(trace: RoutineTurnTrace): RoutineNoticeOutcome | null {
+  if (trace.noticeSent) return 'sent';
+  return trace.noticeFailed ? 'failed' : null;
 }

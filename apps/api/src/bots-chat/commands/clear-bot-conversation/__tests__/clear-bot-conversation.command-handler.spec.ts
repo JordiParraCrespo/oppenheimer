@@ -2,7 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { newId } from '@oppenheimer/backend-ddd';
 import type { OrganizationId } from '@oppenheimer/shared';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { botTurnRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -37,12 +37,12 @@ function setup(outcome: 'cleared' | 'busy' | 'missing', options: { visible?: boo
     homeHostId: null,
     provider: 'glm',
   });
-  const lookup: BotLookupPort = {
-    bot: vi.fn(async () => {
+  const lookup = botLookupFake({
+    bot: async () => {
       if (options.visible === false) throw new AppError(BotErrors.NOT_FOUND);
       return bot;
-    }),
-  };
+    },
+  });
   const turns = {
     clearConversation: vi.fn(async () => outcome),
   } satisfies Pick<BotTurnRepositoryPort, 'clearConversation'>;

@@ -200,12 +200,9 @@ export class BotSessionToolsFactory implements BotToolArea {
       // to that session alone, whatever they allowed sessions_start before.
       escalates: (input) => input.permission === 'full',
       subject: async (input, context) => {
+        const ofOne = input.project_id ? [input.project_id] : [];
         const projects = new Set(
-          input.sessions
-            ? input.sessions.map((each) => each.project_id)
-            : input.project_id
-              ? [input.project_id]
-              : [],
+          input.sessions ? input.sessions.map((each) => each.project_id) : ofOne,
         );
         const [projectId] = projects;
         if (projects.size !== 1 || projectId === undefined) return null;

@@ -15,8 +15,11 @@ import {
   ChatgptAuthRefusedError,
   type ChatgptTokens,
 } from '../infrastructure/chatgpt-auth.port';
-import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
-import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-ports.spec-support';
+import {
+  chatgptAuthFake,
+  modelProviderCredentialRepositoryFake,
+  providerKeySealerFake,
+} from './bots-ports.spec-support';
 
 /**
  * A workspace's ChatGPT sign-in as a turn reads it: a fresh token is used as
@@ -28,11 +31,11 @@ import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-p
  */
 const organizationId = newId<OrganizationId>();
 const now = new Date('2026-10-15T12:00:00.000Z');
-const sealer: ProviderKeySealerPort = {
+const sealer = providerKeySealerFake({
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
   open: (sealed) => sealed.toString(),
-};
+});
 
 const tokensExpiringIn = (span: Duration, tag = 'a'): ChatgptTokens => ({
   accessToken: `access-${tag}`,

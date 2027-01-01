@@ -1,23 +1,23 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
-import { FireDueSchedulesCommandHandler } from '../commands/fire-due-schedules/fire-due-schedules.command-handler';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import {
+  automationRepositoryFake,
+  automationSettingsRepositoryFake,
+} from '../../../__tests__/automations-ports.spec-support';
+import { AutomationLimitsResolver } from '../../../application/automation-limits.resolver';
 import type {
   AutomationRepositoryPort,
   DueScheduleDecision,
   FiringContext,
   TriggerCandidate,
-} from '../database/automation.repository.port';
-import { AutomationEntity } from '../domain/automation.entity';
-import type { WorkspaceLimits } from '../domain/automation-limits.policy';
-import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
-import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
-import {
-  automationRepositoryFake,
-  automationSettingsRepositoryFake,
-} from './automations-ports.spec-support';
+} from '../../../database/automation.repository.port';
+import { AutomationEntity } from '../../../domain/automation.entity';
+import type { WorkspaceLimits } from '../../../domain/automation-limits.policy';
+import type { AutomationRunEntity } from '../../../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
+import { FireDueSchedulesCommand } from '../fire-due-schedules.command';
+import { FireDueSchedulesCommandHandler } from '../fire-due-schedules.command-handler';
 
 const now = new Date('2026-09-27T10:00:00Z');
 

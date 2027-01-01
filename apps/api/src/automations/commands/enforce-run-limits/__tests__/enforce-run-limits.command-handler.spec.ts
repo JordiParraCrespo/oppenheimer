@@ -4,24 +4,24 @@ import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
-import { StopSessionCommand } from '../../sessions/commands/stop-session/stop-session.command';
-import { SessionErrors } from '../../sessions/domain/sessions.errors';
-import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
-import { EnforceRunLimitsCommandHandler } from '../commands/enforce-run-limits/enforce-run-limits.command-handler';
-import type {
-  AutomationRunRepositoryPort,
-  LiveRun,
-} from '../database/automation-run.repository.port';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
-import { sessionAutomation } from './automation-rows.spec-support';
-import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { StopSessionCommand } from '../../../../sessions/commands/stop-session/stop-session.command';
+import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
+import { sessionAutomation } from '../../../__tests__/automation-rows.spec-support';
+import { ownerScopeResolverFake } from '../../../__tests__/automations-collaborators.spec-support';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
-} from './automations-ports.spec-support';
+  automationSettingsRepositoryFake,
+} from '../../../__tests__/automations-ports.spec-support';
+import { AutomationLimitsResolver } from '../../../application/automation-limits.resolver';
+import type {
+  AutomationRunRepositoryPort,
+  LiveRun,
+} from '../../../database/automation-run.repository.port';
+import { EnforceRunLimitsCommand } from '../enforce-run-limits.command';
+import { EnforceRunLimitsCommandHandler } from '../enforce-run-limits.command-handler';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR_SECONDS = Duration.hours(1).toSeconds();
@@ -46,14 +46,10 @@ function setup(candidates: LiveRun[]) {
     ids.filter((id) => id !== 'gone').map((id) => sessionAutomation({}, testId(id))),
   );
   const automations = automationRepositoryFake({ findManyByIdForSystem });
-  const settings: AutomationSettingsRepositoryPort = {
-    find: vi.fn(async () => ({ maxRunSeconds: HOUR_SECONDS })),
-    findMany: vi.fn(
-      async (ids: readonly string[]) =>
-        new Map(ids.map((id) => [id, { maxRunSeconds: HOUR_SECONDS }])),
-    ),
-    upsert: vi.fn(),
-  };
+  const settings = automationSettingsRepositoryFake({
+    find: async () => ({ maxRunSeconds: HOUR_SECONDS }),
+    findMany: async (ids) => new Map(ids.map((id) => [id, { maxRunSeconds: HOUR_SECONDS }])),
+  });
   const config = new ConfigService({});
   const resolve = vi.fn(async (_organizationId: string, _userId: string) =>
     Promise.resolve<AccessScope | null>(OWNER_SCOPE),
@@ -132,7 +128,7 @@ describe('the limits a sweep reads', () => {
       organizationId: testId<OrganizationId>(org),
     }));
     const { handler, settings, execute } = setup(runs);
-    vi.mocked(settings.findMany).mockResolvedValue(
+    settings.findMany.mockResolvedValue(
       new Map([
         ['org-1', { maxRunSeconds: HOUR_SECONDS }],
         ['org-2', { maxRunSeconds: Duration.hours(3).toSeconds() }],
