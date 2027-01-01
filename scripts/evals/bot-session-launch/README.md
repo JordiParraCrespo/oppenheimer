@@ -19,7 +19,7 @@ Each case in `cases.json` is one message. The runner, for each:
 
 1. clears the bot's conversation (`DELETE /v1/bots/:id/conversation`);
 2. sends the message (`POST /v1/bots/:id/messages`), as the chat does;
-3. waits for the turn's `sessions_start` Needs input card
+3. waits for the turn's first Needs input card, which has to be `sessions_start`'s
    (`GET /v1/bots/:id/approvals?status=pending`), or for the turn to end;
 4. grades the card, then answers it `stop`, so nothing ever starts.
 

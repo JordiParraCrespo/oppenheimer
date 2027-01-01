@@ -1,12 +1,27 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ROOT } from '../../lib/checkout.mjs';
 
 const SDK = 'packages/evals-sdk';
-/** The links in it lead back to the packages of this checkout, whatever is built there. */
-const isInstalled = (path) => path.includes('node_modules');
+/** What is ignored stays here: an install, a build, and somebody's recordings. */
+const filesIn = (paths) =>
+  execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...paths],
+    { cwd: ROOT, encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter((file) => file && existsSync(join(ROOT, file)));
 
 /**
  * A repository of its own for the test of an eval, with our copies of `paths` and what every eval
@@ -17,11 +32,8 @@ export function evalRepository(t, { paths, commands }) {
   const root = mkdtempSync(join(tmpdir(), 'eval-repository-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });
-  for (const path of ['.agents/hooks', 'scripts/lib', 'scripts/evals/support', ...paths])
-    cpSync(join(ROOT, path), join(root, path), {
-      recursive: true,
-      filter: (from) => !isInstalled(from.slice(ROOT.length)),
-    });
+  for (const file of filesIn(['.agents/hooks', 'scripts/lib', 'scripts/evals/support', ...paths]))
+    cpSync(join(ROOT, file), join(root, file));
   const sdk = join(root, 'node_modules/@oppenheimer/evals-sdk');
   cpSync(join(ROOT, SDK, 'package.json'), join(sdk, 'package.json'));
   const compile = ['--project', join(ROOT, SDK, 'tsconfig.json'), '--outDir', join(sdk, 'dist')];
