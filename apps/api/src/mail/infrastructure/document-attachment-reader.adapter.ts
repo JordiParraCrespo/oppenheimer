@@ -25,7 +25,7 @@ const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
  * How much text is rewritten at a time. Rewriting keeps a record of each match,
  * many times its size, until it is done.
  */
-const BLOCK_LENGTH = 250_000;
+export const BLOCK_LENGTH = 250_000;
 
 /** What stands where a file inside an Office document was too big to open, for the bot to read. */
 const LEFT_OUT = '(left out: too big to open)';
@@ -149,11 +149,7 @@ function fitted(format: string, text: string): AttachmentReading {
 }
 
 function unixBreaks(text: string): string {
-  return inBlocks(
-    text,
-    (block) => swapped(block, '\r\n', '\n'),
-    (before, after) => before === '\r' && after === '\n',
-  );
+  return inBlocks(text, (block) => swapped(block, '\r\n', '\n'), /(?<=\r)\n/y);
 }
 
 /** `what` changed for `to`, all through. `replace` answers a chain of pieces, far larger than its text. */
@@ -162,18 +158,17 @@ function swapped(text: string, what: string | RegExp, to: string): string {
 }
 
 /**
- * `text` rewritten a block at a time. `staysWith` says of two characters in a
- * row that a block may not end between them: what is looked for can hold both.
+ * `text` rewritten a block at a time. `rest` matches, from where a block
+ * would end, what is left of something begun in it: the block ends after that.
  */
-function inBlocks(
-  text: string,
-  rewrite: (block: string) => string,
-  staysWith: (before: string, after: string) => boolean = () => false,
-): string {
+function inBlocks(text: string, rewrite: (block: string) => string, rest?: RegExp): string {
   const blocks: string[] = [];
   for (let start = 0; start < text.length; ) {
     let end = start + BLOCK_LENGTH;
-    while (end < text.length && staysWith(text[end - 1], text[end])) end += 1;
+    if (rest) {
+      rest.lastIndex = end;
+      end += rest.exec(text)?.[0].length ?? 0;
+    }
     blocks.push(rewrite(text.slice(start, end)));
     start = end;
   }
@@ -367,21 +362,13 @@ function xmlText(xml: string): string {
   const trimmed = inBlocks(
     words,
     (block) => swapped(block, /(?<![ \t])[ \t]+\n/, '\n'),
-    (before, after) => /[ \t]/.test(before) && /[ \t\n]/.test(after),
+    /(?<=[ \t])[ \t]*\n?/y,
   );
-  return inBlocks(
-    trimmed,
-    (block) => swapped(block, /\n{3,}/, '\n\n'),
-    (before, after) => before === '\n' && after === '\n',
-  );
+  return inBlocks(trimmed, (block) => swapped(block, /\n{3,}/, '\n\n'), /(?<=\n)\n+/y);
 }
 
 function decodeXml(text: string): string {
-  return inBlocks(
-    text,
-    decodeEntities,
-    (before, after) => /[&#a-z\d]/i.test(before) && /[#a-z\d;]/i.test(after),
-  );
+  return inBlocks(text, decodeEntities, /(?<=[&#a-z\d])[#a-z\d]*;?/iy);
 }
 
 function decodeEntities(text: string): string {

@@ -1,6 +1,9 @@
 import { strToU8, zipSync } from 'fflate';
 import { ATTACHMENT_TEXT_MAX } from '../infrastructure/attachment-reader.port';
-import { DocumentAttachmentReaderAdapter } from '../infrastructure/document-attachment-reader.adapter';
+import {
+  BLOCK_LENGTH,
+  DocumentAttachmentReaderAdapter,
+} from '../infrastructure/document-attachment-reader.adapter';
 
 /**
  * What a bot can take from an attachment:
@@ -246,7 +249,7 @@ describe('DocumentAttachmentReaderAdapter', () => {
   });
 
   // What breaks this: a cut before blanks are folded, which drops the last words of a form.
-  it('keeps the words after a million empty paragraphs', async () => {
+  it('keeps the words after a million blanks', async () => {
     const reading = await reader.read({
       filename: 'form.docx',
       mimeType: '',
@@ -259,11 +262,12 @@ describe('DocumentAttachmentReaderAdapter', () => {
 
   it.each([
     ['an entity', '&#65;', 'A'],
+    ['a named entity', '&amp;', '&'],
     ['a line break of two characters', 'x\r\ny', 'x\ny'],
     ['spaces at the end of a line', 'x \t \ny', 'x\ny'],
     ['empty lines', 'x\n\n\n\ny', 'x\n\ny'],
   ])('reads %s the same wherever a block of text ends', async (_, xml, text) => {
-    for (let before = 250_000 - xml.length; before <= 250_000; before += 1) {
+    for (let before = BLOCK_LENGTH - xml.length; before <= BLOCK_LENGTH; before += 1) {
       const reading = await reader.read({
         filename: 'a.docx',
         mimeType: '',
