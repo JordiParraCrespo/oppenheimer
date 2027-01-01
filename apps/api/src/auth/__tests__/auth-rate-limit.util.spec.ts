@@ -1,7 +1,9 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { mcp } from 'better-auth/plugins';
 import { authRateLimit, authRateLimitEnabled } from '../infrastructure/auth-rate-limit.util';
+import { desktopSignIn } from '../infrastructure/desktop-sign-in.util';
 
 /**
  * When Better Auth's limiter runs, how often it takes each path, and that the
@@ -43,6 +45,7 @@ describe('authRateLimit', () => {
     ['/send-verification-email', 3],
     ['/mcp/register', 5],
     ['/mcp/token', 20],
+    ['/desktop-sign-in/exchange', 10],
   ])('takes %s %i times a minute from one address', async (path, limit) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { handler } = betterAuth({
@@ -50,7 +53,7 @@ describe('authRateLimit', () => {
       secret: 'unit-test-secret-value-of-32-chars',
       database: memoryAdapter({ rateLimit: [] }),
       emailAndPassword: { enabled: true },
-      plugins: [mcp({ loginPage: '/login' })],
+      plugins: [mcp({ loginPage: '/login' }), desktopSignIn({ clock: systemClock })],
       rateLimit: authRateLimit({ AUTH_RATE_LIMIT_ENABLED: 'true' }),
     });
     /** Counted before its body is read, so one that is refused for its body is enough. */

@@ -45,7 +45,7 @@ export const ACCOUNT_STREAM_ROUTES: readonly RegExp[] = [
 /**
  * Routes that act as no one account, where the header is ignored: Better
  * Auth's that make a session rather than act with one (a sign-in, a sign-up,
- * an OAuth callback, and sign-out, which `multiSession` extends to every
+ * an OAuth callback, the desktop app's code exchange, and sign-out, which `multiSession` extends to every
  * account on the device), and the listing of the device's accounts. A sign-in becomes
  * the device's default account (Better Auth sets the main cookie and keeps the
  * previous one as a multi cookie), which is what adding an account is.
@@ -55,6 +55,7 @@ const ACCOUNTLESS_ROUTES: readonly RegExp[] = [
   /^\/api\/auth\/sign-up\//,
   /^\/api\/auth\/callback\//,
   /^\/api\/auth\/oauth2\/callback\//,
+  /^\/api\/auth\/desktop-sign-in\/exchange\/?$/,
   /^\/api\/auth\/sign-out\/?$/,
   // The device's accounts are the device's, not one account's: listing them
   // must work when the account a tab names, or the default, is gone.

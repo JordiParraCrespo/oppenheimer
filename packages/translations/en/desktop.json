@@ -9,7 +9,6 @@
   "restartWarning": "Restarting closes all console windows. Save your work first.",
   "restart": "Restart and install",
   "later": "Later",
-  "emailOnly": "Use email and password in the desktop app",
-  "browserOnly": "Google and GitHub sign-in work in the web console. Signing in there won’t sign you in here.",
-  "openBrowser": "Open web console"
+  "browserFailed": "Could not start the browser sign-in",
+  "browserFailedDetail": "Google and GitHub sign-in happen in your browser. Check that you have a default browser and try again, or use your email and password."
 }

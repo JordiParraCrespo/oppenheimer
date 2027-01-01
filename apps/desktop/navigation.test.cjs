@@ -16,7 +16,7 @@ test('invalid links and non-web protocols stay out of both windows', () => {
   }
 });
 
-test('provider redirects explain desktop sign-in without intercepting project links', () => {
+test('only a provider’s sign-in page opens the browser sign-in, not a project link', () => {
   assert.equal(
     isProviderLogin(`${origin}/login?next=1`, 'https://accounts.google.com/o/oauth2/v2/auth'),
     true,
