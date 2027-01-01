@@ -2005,9 +2005,7 @@ describe('bots (integration)', () => {
       new CreateBotCommandHandler(
         bots,
         groups,
-        hostAccessFake({
-          assertUsable: async () => ({ probedTools: null }),
-        }),
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
         systemClock,
       );
@@ -2071,9 +2069,7 @@ describe('bots (integration)', () => {
       const racing = new CreateBotCommandHandler(
         lowering,
         groups,
-        hostAccessFake({
-          assertUsable: async () => ({ probedTools: null }),
-        }),
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
         systemClock,
       );

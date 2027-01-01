@@ -297,10 +297,17 @@ func (c *Client) hasWork(ctx context.Context, store, path, branch, from string) 
 	if dirty, err := c.Dirty(ctx, path); err != nil || dirty {
 		return dirty, err
 	}
-	args := []string{"rev-list", "--max-count=1", "HEAD"}
+	tips := []string{"HEAD"}
 	if c.hasBranch(ctx, store, branch) {
-		args = append(args, "refs/heads/"+branch)
+		tips = append(tips, "refs/heads/"+branch)
 	}
+	return c.unsaved(ctx, path, tips, from)
+}
+
+// unsaved reports a commit reached from tips that neither origin nor from has;
+// "" for origin alone. It is asked in the worktree at path, whose HEAD may be a tip.
+func (c *Client) unsaved(ctx context.Context, path string, tips []string, from string) (bool, error) {
+	args := append([]string{"rev-list", "--max-count=1"}, tips...)
 	args = append(args, "--not", "--remotes=origin")
 	if from != "" {
 		args = append(args, from)
@@ -343,14 +350,23 @@ func (c *Client) Head(ctx context.Context, path string) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
-// Dirty reports uncommitted changes, which is what decides whether closing a
-// session may remove its worktree.
+// Dirty reports uncommitted changes, which closing a session keeps its worktree
+// for.
 func (c *Client) Dirty(ctx context.Context, path string) (bool, error) {
 	out, err := c.run(ctx, command{timeout: quickTimeout, dir: path}, "status", "--porcelain")
 	if err != nil {
 		return false, err
 	}
 	return strings.TrimSpace(out) != "", nil
+}
+
+// Stray reports a commit checked out at path that neither branch nor origin has.
+func (c *Client) Stray(ctx context.Context, path, branch string) (bool, error) {
+	from := ""
+	if c.hasBranch(ctx, path, branch) {
+		from = "refs/heads/" + branch
+	}
+	return c.unsaved(ctx, path, []string{"HEAD"}, from)
 }
 
 // Push publishes the branch and reports whether anything was actually sent.

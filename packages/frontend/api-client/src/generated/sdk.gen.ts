@@ -2121,7 +2121,7 @@ export const removeCheckout = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Close a session
  *
- * Pushes each checkout’s branch, then removes the worktrees and prunes. The row is never deleted: its slug is the session’s directory name on the host and a retired name is never reissued, because the coding agents key their conversation state by working directory. Refuses when a checkout has unpushed work unless the loss is accepted.
+ * Pushes each checkout’s branch, then removes the worktrees and prunes. The row is never deleted: its slug is the session’s directory name on the host and a retired name is never reissued, because the coding agents key their conversation state by working directory. Refuses when a checkout has unpushed work unless the loss is accepted. A cloud session, and one whose host was removed, closes at once: nothing is pushed or removed, nothing is refused, and what it left on that machine stays there.
  */
 export const closeSession = <ThrowOnError extends boolean = false>(options: Options<CloseSessionData, ThrowOnError>): RequestResult<CloseSessionResponses, CloseSessionErrors, ThrowOnError> => (options.client ?? client).delete<CloseSessionResponses, CloseSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

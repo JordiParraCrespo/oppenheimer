@@ -36,7 +36,7 @@ const HELD = {
 /** Two rules that a practice and a question name, three that only have a line, all as they should be. */
 const world = ({ lines = {}, ...changed } = {}) => ({
   documents: ['rules.md'],
-  practices: [{ id: 'no-x', rule: 'rules.md#Checked' }],
+  practices: [{ id: 'no-x', area: 'code', rule: 'rules.md#Checked' }],
   questions: [{ id: 'is-y', rule: 'rules.md#Asked' }],
   held: { 'rules.md': { ...HELD, ...lines } },
   read: (path) => FILES[path] ?? null,
@@ -178,9 +178,9 @@ test('a line that names a question nobody asks fails', () => {
 });
 
 test('a line that repeats what names the heading by itself fails', () => {
-  const files = { ...FILES, 'scripts/practices/no-x.mjs': 'export default {}' };
+  const files = { ...FILES, 'scripts/practices/code/no-x.mjs': 'export default {}' };
   const read = (path) => files[path] ?? null;
-  const byPractice = { check: ['scripts/practices/no-x.mjs'], 'no hole known': true };
+  const byPractice = { check: ['scripts/practices/code/no-x.mjs'], 'no hole known': true };
   const byQuestion = { review: ['is-y'], 'no hole known': true };
   assert.match(problemOf({ read, lines: { Checked: byPractice } }), /no-x\.mjs holds .*delete it/);
   assert.match(problemOf({ lines: { Asked: byQuestion } }), /is-y holds .*delete it/);

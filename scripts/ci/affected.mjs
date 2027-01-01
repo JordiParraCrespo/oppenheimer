@@ -27,7 +27,7 @@
  *             always "true" without a base
  *   go        "false" when nothing the Go job reads changed; always "true"
  *             without a base
- *   audit_eval "false" when neither the frontend audit eval nor a check it
+ *   audit_eval "false" when neither the frontend audit eval nor a script it
  *             uses changed; always "true" without a base
  *   console_files JSON array of the files whose reach decides which of the
  *             console's tests run, or null for its whole suite

@@ -6,7 +6,7 @@ routine runs, so this is how a change to it gets measured before it ships.
 
 A case in `cases.json` is a small change to `apps/web`: the files under
 `cases/<id>/`, laid over the repo at their own paths and committed on top of
-HEAD in a throwaway worktree. The auditor then runs exactly what the routine
+`--ref` (default `HEAD`) in a throwaway worktree. The auditor then runs exactly what the routine
 runs, in diff mode against the commit before the case, with `scripts/evals`
 removed so the expectations are out of its reach. A case plants the breaks that
 its `expect` names. One that names none is a decoy, the same kind of code done
@@ -15,14 +15,16 @@ listener, a component composed from slots rather than configured by props, or a
 loading placeholder drawn in the shape of what replaces it.
 
 ```bash
-node scripts/evals/frontend-audit/run.mjs --validate        # the fixtures, no agent: each must be valid
-node --test scripts/evals/frontend-audit/practices.test.mjs # the practices' part of --validate, in seconds
+pnpm turbo run build --filter=@oppenheimer/evals-sdk        # once, for the agent's runs
+node scripts/evals/frontend-audit/validate.mjs              # the fixtures, no agent: each must be valid
+node --test scripts/evals/frontend-audit/practices.test.mjs # the practices' part of it, in seconds
 node scripts/evals/frontend-audit/run.mjs [--case <id>]     # the agent (default claude-sonnet-5-5)
-node scripts/evals/frontend-audit/run.mjs --trials 3        # each case three times
+node scripts/evals/frontend-audit/run.mjs --runs 3          # each case three times
+node scripts/evals/frontend-audit/run.mjs --ref origin/main # the same cases, main's skill and rules
 node scripts/evals/frontend-audit/run.mjs --grade <report>  # re-grade a saved report
 ```
 
-`--validate` proves each fixture tests the prompt rather than a script: every
+`validate.mjs` proves each fixture tests the prompt rather than a script: every
 case typechecks, and the mechanical checks (`check:structure`,
 `check:practices`, `arch`, Biome, `lint:design`, `check:compiler`) fail only
 where the case's `mechanical` field says they should. `cross-feature-import` is
@@ -47,11 +49,13 @@ Grading:
   by hand, for a zero that a failed read leaves and for state that a shared
   effect hook resets), so it counts as finding it.
   The `why` says only what is planted.
-  Findings on files outside the change are counted, not scored: they are
+  Findings on files outside the change are counted on the run's line, not scored: they are
   the codebase's.
-- A case passes with full recall and no noise. A decoy passes with no noise.
+- A run is right with full recall and no noise, and a decoy's with no noise. A case
+  passes when more than half of its runs are right. An answer without the JSON block
+  is wrong, and finds nothing.
 
 The fixtures are whole files, not patches, so they survive edits to the
 files around them. A fixture that stops typechecking after an API change
-shows up in `--validate`, and the fix is to update the fixture. Reports go to
-`results/` (git-ignored). This is not a CI job: every agent run costs tokens.
+shows up in `validate.mjs`, and the fix is to update the fixture. Reports go to
+`reports/` (git-ignored). This is not a CI job: every agent run costs tokens.

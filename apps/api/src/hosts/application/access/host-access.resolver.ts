@@ -25,4 +25,9 @@ export class HostAccessResolver implements HostAccessPort {
     }
     return { probedTools: probedToolsOf(found.unwrap().capabilities) };
   }
+
+  async isRemoved(scope: AccessScope, hostId: HostId): Promise<boolean> {
+    const found = await this.hosts.findOneById(scope, hostId);
+    return found.isSome() && found.unwrap().isUnpaired;
+  }
 }

@@ -28,11 +28,11 @@ prompts name what to read or do on GitHub, never a tool, and a run stops for
 want of GitHub only when neither works.
 
 Each audit has evals. The hexagon audit's are under `evals/<routine>/`; the
-frontend audit's are `scripts/evals/frontend-audit/`, whose `--validate` proves
+frontend audit's are `scripts/evals/frontend-audit/`, whose `validate.mjs` proves
 the fixtures still typecheck against the current code without an agent. Run
 them when you change the prompt, or the rules it enforces, and after a
 refactor that moves the code the fixtures anchor on:
-`plant.mjs` fails loudly when an anchor is gone, and `--validate` when a
+`plant.mjs` fails loudly when an anchor is gone, and `validate.mjs` when a
 fixture no longer compiles.
 
 ## Sending a problem to the Inbox

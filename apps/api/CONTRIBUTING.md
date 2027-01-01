@@ -1157,7 +1157,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | migrations: names, timestamps, folders, headers, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration`, `rewritten-migration` and `breaking-migration` | `// allow(<id>): <why>` above the statement that takes something away (`breaking-migration`), or above the class of one on `main` that fails on a deployment's rows (`rewritten-migration`) |
 | the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`scripts/checks/api/prompt-strings.mjs`](../../scripts/checks/api/prompt-strings.mjs) |
-| the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
+| the practices the sections above name | `pnpm check:practices`, one file each in the areas of [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves
 the scrutiny of deleting the rule. An entry that no longer matches fails in

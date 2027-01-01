@@ -593,7 +593,6 @@ export class BotSessionToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools.close-session-accept-unpushed-work')),
       }),
       refusal: (session, context) => botSessionRefusal(session, context.botId),
-      doneHere: (session) => session.closesWithoutItsHost,
       summary: (session, input) => closeSummary(session, input.accept_unpushed_work === true),
       command: (input, context) =>
         new CloseSessionCommand({
@@ -619,8 +618,6 @@ export class BotSessionToolsFactory implements BotToolArea {
     description: string;
     input: Input;
     refusal?: (session: WorkSessionEntity, context: BotToolCallContext) => string | null;
-    /** Whether the command finishes here, with no host to wait for. */
-    doneHere?: (session: WorkSessionEntity) => boolean;
     summary: (session: WorkSessionEntity, input: z.output<Input>) => string;
     command: (
       input: z.output<Input>,
@@ -652,7 +649,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           verb: spec.verb,
           sessionId: input.session_id,
           hints: result.hints,
-          doneHere: spec.doneHere?.(session) ?? false,
+          doneHere: result.settled ?? false,
           startOwed: session.restartLaunches,
         };
         return { content: sessionActionAnswer(action), outcome: sessionActionFailure(action) };

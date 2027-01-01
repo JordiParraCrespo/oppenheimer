@@ -79,7 +79,6 @@ function sessionsOnHost(failing: string) {
   let refusals = 1;
   const open = () => sessionBatches(all.filter(({ id }) => ![...entries.values()].includes(id)));
   const repository = workSessionRepositoryFake({
-    findRunningOnHostForSystem: open,
     findUnresolvedOnHostForSystem: open,
     appendEvents: async (session, [event]) => {
       if (session.id === failing && refusals-- > 0) throw down();

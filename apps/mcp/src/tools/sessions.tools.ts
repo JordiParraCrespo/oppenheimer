@@ -335,7 +335,7 @@ export const sessionTools = [
     name: 'close_session',
     title: 'Close a session',
     description:
-      'Close a session: end its terminal and remove its worktree. Work never pushed is refused unless accept_unpushed_work. This cannot be undone — confirm with the person first.',
+      'Close a session: end its terminal and remove its worktree. Work never pushed is refused unless accept_unpushed_work. A session whose host was removed closes at once, and its files stay on that machine. This cannot be undone — confirm with the person first.',
     requiredScopes: ['sessions:write'],
     inputSchema: z.object({
       session_id: sessionId,

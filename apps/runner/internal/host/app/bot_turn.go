@@ -54,6 +54,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
 	}
 	defer s.releaseTurn(req.Home)
+	if err := s.keepHomeAccount(req.Home, req.Account); err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("record the account of %s: %v", req.Home, err).WithCause(err)
+	}
 	if req.Claimed != nil {
 		defer req.Claimed()()
 	}

@@ -70,7 +70,7 @@ export class MailSendRepository
       ]);
       const sentInWindow = await sentSince(
         manager.getRepository(MailSendOrmEntity),
-        send.connectionId ?? '',
+        send.connectionId,
         since,
       );
       if (sentInWindow >= cap) return { outcome: 'over_cap', sentInWindow };
@@ -117,7 +117,7 @@ export class MailSendRepository
         `mail_send:${send.connectionId}`,
       ]);
       const repository = manager.getRepository(MailSendOrmEntity);
-      const sentInWindow = await sentSince(repository, send.connectionId ?? '', since, send.id);
+      const sentInWindow = await sentSince(repository, send.connectionId, since, send.id);
       const overCap = sentInWindow >= cap;
       const result = await repository.update(
         { id: send.id, status: 'scheduled' },
@@ -184,14 +184,15 @@ export class MailSendRepository
  * Sends from one account that went since a moment, by when each went: a sent
  * one by its `sentAt`, one still `sending` by its `updatedAt` (its claim, or
  * when it was left unconfirmed), so a send scheduled days ago counts on the
- * day it goes.
+ * day it goes. None from an account that was removed: no row names it any more.
  */
-function sentSince(
+async function sentSince(
   repository: Repository<MailSendOrmEntity>,
-  connectionId: string,
+  connectionId: string | null,
   since: Date,
   excludingId?: string,
 ): Promise<number> {
+  if (connectionId === null) return 0;
   const query = repository
     .createQueryBuilder('send')
     .where('send.connectionId = :connectionId', { connectionId })

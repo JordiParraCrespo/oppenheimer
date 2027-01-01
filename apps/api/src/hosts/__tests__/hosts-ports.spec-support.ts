@@ -96,6 +96,7 @@ export function hostAccessFake(answers: Partial<HostAccessPort> = {}): HostAcces
   const fake = fakeOf<HostAccessPort>('HostAccessPort');
   return fake.track({
     assertUsable: vi.fn(answers.assertUsable ?? fake.unexpected('assertUsable')),
+    isRemoved: vi.fn(answers.isRemoved ?? fake.unexpected('isRemoved')),
   });
 }
 

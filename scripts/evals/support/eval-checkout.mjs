@@ -12,8 +12,11 @@ const LONGEST_SET_UP_MS = 30 * 60_000;
  * which leaves it at `commit` without the evals; `reset` puts it back between two runs.
  */
 export class EvalCheckout extends Checkout {
-  /** The dependencies of `packages` are built, or without one every package. */
-  constructor({ commit, packages = [] }) {
+  /**
+   * The dependencies of `packages` are built, or without one every package. An agent that only reads
+   * needs neither them nor an install.
+   */
+  constructor({ commit, packages = [], isInstalled = true }) {
     const scratch = mkdtempSync(join(tmpdir(), 'eval-'));
     super(join(scratch, 'checkout'));
     /** Outside the checkout, for what the agent must not find. */
@@ -22,6 +25,7 @@ export class EvalCheckout extends Checkout {
     try {
       this.create(commit);
       log(`checkout ${this.root} at ${commit}`);
+      if (!isInstalled) return;
       this.must('pnpm', 'install', '--frozen-lockfile', '--prefer-offline');
       this.build();
     } catch (error) {

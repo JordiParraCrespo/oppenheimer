@@ -270,7 +270,7 @@ function setup(
     execute: vi.fn(
       async (
         _command: unknown,
-      ): Promise<{ sessionId: SessionId; hints: string[]; seq?: number }> => ({
+      ): Promise<{ sessionId: SessionId; hints: string[]; seq?: number; settled?: true }> => ({
         sessionId: testId('session-1'),
         hints: [],
         seq: 7,
@@ -1766,12 +1766,13 @@ describe('BotSessionToolsFactory', () => {
       expect(result.content).toContain(`Asked session ${failed.id} to close.`);
     });
 
-    // What breaks this: a cloud session's close was answered "closes once its
-    // host hears it", though it has no host and was already closed.
-    it('says a cloud session is closed, not that it waits on a host', async () => {
-      const { queryBus, call } = setup('full');
+    // What breaks this: a close that is over already (a cloud session's, or one whose
+    // host was removed) answered "closes once its host hears it".
+    it('says a session is closed when nothing waits on a host', async () => {
+      const { queryBus, commandBus, call } = setup('full');
       const cloud = cloudSession(null, 'claude-code', 'bot');
       queryBus.execute.mockResolvedValue(cloud);
+      commandBus.execute.mockResolvedValue({ sessionId: cloud.id, hints: [], settled: true });
       const result = await call('close_session', { session_id: cloud.id });
       expect(result.content).toBe(`Session ${cloud.id} is closed.`);
     });

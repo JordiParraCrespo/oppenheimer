@@ -94,4 +94,20 @@ describe('HostAccessResolver', () => {
       code: 'HOSTS_001',
     });
   });
+
+  // What breaks this: a session on a removed host that waits for ever for its answer,
+  // or one on a host that is only out of reach closed without asking it.
+  it.each([
+    ['a removed host', Some(host(new Date())), true],
+    ['a paired host', Some(host()), false],
+    ['a host out of reach', None, false],
+  ])('says whether the host was removed: %s', async (_, found, removed) => {
+    vi.mocked(hosts.findOneById).mockResolvedValue(found);
+
+    await expect(resolver.isRemoved(scope(), testId('host-1'))).resolves.toBe(removed);
+    expect(hosts.findOneById).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'jordi' }),
+      'host-1',
+    );
+  });
 });

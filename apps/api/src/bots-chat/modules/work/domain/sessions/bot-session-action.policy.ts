@@ -11,7 +11,7 @@ export interface SessionActionOutcome {
   verb: SessionActionVerb;
   sessionId: SessionId;
   hints: readonly string[];
-  /** Done here, with no host to wait for (a cloud session's close). */
+  /** Done here, with no host to wait for (the close of a cloud session, or of one whose host was removed). */
   doneHere: boolean;
 }
 

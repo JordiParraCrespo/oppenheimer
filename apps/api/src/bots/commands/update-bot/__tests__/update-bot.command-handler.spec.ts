@@ -46,9 +46,7 @@ function setup() {
     save: async () => 'saved',
   });
   const groups = botGroupRepositoryFake({ findOneById: async () => None });
-  const hosts = hostAccessFake({
-    assertUsable: async () => ({ probedTools: null }),
-  });
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const handler = new UpdateBotCommandHandler(
     new BotLookupResolver(bots),
     bots,

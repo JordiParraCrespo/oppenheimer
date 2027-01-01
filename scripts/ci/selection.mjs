@@ -57,7 +57,7 @@ const TOOL_PATHS = [
 ];
 
 /** What ordinary work changes in those folders. The checks that run every time read it. */
-const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
+const RECORDS = /^scripts\/practices\/(held|[a-z]+\/[a-z-]+\.ledger)\.json$/;
 
 /** Whether this file is one of our tools, or something else that their tests start or read. */
 export const isTool = (file) =>
@@ -227,12 +227,14 @@ export function rootManifestChange(before, after) {
 }
 
 /**
- * What the frontend audit eval's `--validate` runs: its cases, and the checks
- * it holds them to. The console's code moving under a case is caught by the
- * scheduled run on main.
+ * What the frontend audit eval's `validate.mjs` runs: its cases, the checks
+ * it holds them to, and the scripts that make its worktree. The console's code
+ * moving under a case is caught by the scheduled run on main.
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
+  /^scripts\/evals\/support\/(eval-checkout|hide-evals|run|worktree)\.mjs$/,
+  /^\.agents\/hooks\/(branch|file-kinds|is-main)\.mjs$/,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
   /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
   /^scripts\/lib\/(check|checkout|rule-check|source-file|text)\.mjs$/,

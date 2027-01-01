@@ -6,14 +6,15 @@
  */
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadPractices } from '../checks/repo/practices.mjs';
 
 test('every ledger belongs to a practice', async () => {
-  const ids = (await loadPractices()).map(({ id }) => `${id}.ledger.json`);
-  const files = readdirSync(new URL('.', import.meta.url));
+  const own = (await loadPractices()).map(({ id, area }) => join(area, `${id}.ledger.json`));
+  const files = readdirSync(import.meta.dirname, { recursive: true });
   assert.deepEqual(
-    files.filter((file) => file.endsWith('.ledger.json') && !ids.includes(file)),
+    files.filter((file) => file.endsWith('.ledger.json') && !own.includes(file)),
     [],
   );
 });

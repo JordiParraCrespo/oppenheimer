@@ -63,9 +63,7 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
   const groups = {
     findOneById: vi.fn<BotGroupRepositoryPort['findOneById']>(async () => None),
   } satisfies Pick<BotGroupRepositoryPort, 'findOneById'>;
-  const hosts = hostAccessFake({
-    assertUsable: async () => ({ probedTools: null }),
-  });
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const credentials = {
     defaultProvider: vi.fn<ModelProviderCredentialRepositoryPort['defaultProvider']>(async () =>
       defaultBotProvider(

@@ -86,11 +86,13 @@ import { BotSubagentRunnerFactory } from './application/turns/bot-subagent-runne
 import { BotSubagentToolsFactory } from './application/turns/bot-subagent-tools.factory';
 import { BotTurnAftermathPolicy } from './application/turns/bot-turn-aftermath.policy';
 import { BotTurnChannelPolicy } from './application/turns/bot-turn-channel.policy';
+import { BotTurnClosePolicy } from './application/turns/bot-turn-close.policy';
 import { BotTurnContextResolver } from './application/turns/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from './application/turns/bot-turn-failure-report.policy';
 import { BotTurnHoldPolicy } from './application/turns/bot-turn-hold.policy';
 import { BotTurnKeyFailoverResolver } from './application/turns/bot-turn-key-failover.resolver';
 import { BotTurnOpeningResolver } from './application/turns/bot-turn-opening.resolver';
+import { BotTurnStoreResolver } from './application/turns/bot-turn-store.resolver';
 import { BotWakeTurnsResolver } from './application/turns/bot-wake-turns.resolver';
 import { TurnCancelWatchFactory } from './application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from './application/turns/turn-write.factory';
@@ -555,6 +557,8 @@ const queryHandlers: Provider[] = [
     BotSkillReviewTriggerPolicy,
     BotSkillReviewResolver,
     BotSkillCurationResolver,
+    BotTurnStoreResolver,
+    BotTurnClosePolicy,
     BotTurnAftermathPolicy,
     BotModelAccessResolver,
     BotTurnChannelPolicy,

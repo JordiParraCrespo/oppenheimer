@@ -172,7 +172,7 @@
       "scripts/checks/{frontend/structure,repo/comments}.mjs",
       "scripts/checks/{api,frontend}/structure/!(*.test|app-components|declared-units|module-layout|react-effects).mjs",
       "scripts/checks/repo/{dependency-map.json,environment-coverage.test.mjs}",
-      "scripts/practices/unscoped-read.mjs",
+      "scripts/practices/database/unscoped-read.mjs",
       "scripts/checks/frontend/**/*debt.mjs"
     ],
     "adds": [

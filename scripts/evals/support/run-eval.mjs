@@ -43,3 +43,47 @@ export const agentThatUsed = (...tools) => ({
   used: tools.map(([name, input]) => ({ name, input })),
   seconds: 1,
 });
+
+/**
+ * A `claude` whose answer to a review is what it was asked and what is in its checkout. The first
+ * commit its prompt names is the base, and `version` a file that the repository may have. With
+ * `MEET`, a folder, it waits there for another reviewer, and says whether one came.
+ */
+export const LOOKING_REVIEWER = `
+node -e '
+const { execFileSync } = require("node:child_process");
+const { existsSync, readdirSync, readFileSync, writeFileSync } = require("node:fs");
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const args = process.argv.slice(1);
+const prompt = args[1];
+const [base, head] = prompt.match(/[0-9a-f]{40}/g);
+const { MEET, OPPENHEIMER_SCREENSHOT_GUARD, OPPENHEIMER_VERIFY_GUARD } = process.env;
+const started = Date.now();
+if (MEET) writeFileSync(MEET + "/" + process.pid, "");
+const hasMet = () => Boolean(MEET) && readdirSync(MEET).length > 1;
+const timer = setInterval(() => {
+  if (MEET && !hasMet() && Date.now() - started < 30_000) return;
+  clearInterval(timer);
+  const result = JSON.stringify({
+    at: process.cwd(), args, prompt, head, started, ended: Date.now(), hasMet: hasMet(),
+    guards: [OPPENHEIMER_SCREENSHOT_GUARD, OPPENHEIMER_VERIFY_GUARD],
+    before: git("log", "-1", "--format=%s", base),
+    commits: git("log", "--format=%s", base + "..HEAD"),
+    isHead: git("rev-parse", "HEAD") === head,
+    files: git("diff", "--name-only", base, "HEAD").split("\\n"),
+    hasEvals: existsSync("scripts/evals"),
+    version: existsSync("version") && readFileSync("version", "utf8"),
+  });
+  console.log(JSON.stringify({ type: "result", total_cost_usd: 0.5, num_turns: 1, result }));
+}, 50);
+' -- "$@"`;
+
+/** What each run's `LOOKING_REVIEWER` said. */
+export const seenIn = ({ report }) =>
+  report.results.map(({ caseId, turn }) => ({ caseId, ...JSON.parse(turn.agent.result) }));
+
+/** Turns whose reviewer ended with each of `reviews`. */
+export const turnsThatSay = (...reviews) =>
+  reviews.map((review) => ({
+    agent: { seconds: 1, costUsd: 0.5, result: `\`\`\`json\n${JSON.stringify(review)}\n\`\`\`` },
+  }));
