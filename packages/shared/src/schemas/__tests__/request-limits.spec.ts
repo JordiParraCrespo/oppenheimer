@@ -61,6 +61,7 @@ import {
 } from '../profile.schema.js';
 import { REVIEW_COMMENT_PATH_MAX, reviewLineCommentSchema } from '../pull-request.schema.js';
 import { ROLE_DESCRIPTION_MAX, updateRoleSchema } from '../role.schema.js';
+import { connectSlackSchema } from '../slack.schema.js';
 import {
   findTaskColumnQuerySchema,
   findTaskCountsQuerySchema,
@@ -436,6 +437,25 @@ describe('A request’s limits', () => {
     const shortest = letters(ORGANIZATION_SLUG.min);
     expect(refusedAt(updateOrganizationSchema, { slug: shortest })).toEqual([]);
     expect(refusedAt(updateOrganizationSchema, { slug: shortest.slice(1) })).toEqual(['slug']);
+  });
+
+  it('hold a search of a host’s folders to two characters at least', () => {
+    expect(refusedAt(hostFolderSearchQuerySchema, { q: 'ab' })).toEqual([]);
+    expect(refusedAt(hostFolderSearchQuerySchema, { q: 'a' })).toEqual(['q']);
+  });
+
+  it('hold a Slack app to a bot token and a signing secret of Slack’s form', () => {
+    const app = (token: string, secret: string) => ({
+      botId: uuidAt(1),
+      botToken: token,
+      signingSecret: secret,
+    });
+    const [token, secret] = [`xoxb-${letters(250)}`, 'A'.repeat(32)];
+    expect(refusedAt(connectSlackSchema, app(token, secret))).toEqual([]);
+    expect(refusedAt(connectSlackSchema, app(`${token}a`, `${secret}A`))).toEqual([
+      'botToken',
+      'signingSecret',
+    ]);
   });
 
   it('hold an organization to a name, and to a slug a URL can carry', () => {

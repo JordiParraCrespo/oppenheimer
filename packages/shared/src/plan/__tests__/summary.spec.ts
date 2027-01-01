@@ -59,6 +59,20 @@ describe('summarizePlan', () => {
     expect(summary.nextMilestone?.name).toBe('Empty');
   });
 
+  it('picks a dated milestone before an undated one, and the first listed when none has a date', () => {
+    const milestone = (id: string, targetDate: string | null = null) => ({
+      id,
+      projectId: 'p1',
+      name: id,
+      targetDate,
+    });
+    const next = (...listed: ReturnType<typeof milestone>[]) =>
+      summarizePlan([], listed, '2026-10-13')[0].nextMilestone?.name;
+    expect(next(milestone('undated'), milestone('dated', '2026-11-01'))).toBe('dated');
+    expect(next(milestone('dated', '2026-11-01'), milestone('undated'))).toBe('dated');
+    expect(next(milestone('first'), milestone('second'))).toBe('first');
+  });
+
   it('names a project’s state from its tasks', () => {
     const states = summarizePlan(
       [
