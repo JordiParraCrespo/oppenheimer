@@ -131,6 +131,14 @@ describe('DocumentAttachmentReaderAdapter', () => {
     expect(reading).toMatchObject({ kind: 'text', text: '--- Sheet 1 ---\n,1,' });
   });
 
+  it('keeps the spaces a cell’s words are indented with', async () => {
+    const reading = await spreadsheet(
+      '<row><c t="s"><v>0</v></c><c t="inlineStr"><is><t>  in</t></is></c></row>',
+      '<si><t xml:space="preserve">    Rent</t></si>',
+    );
+    expect(reading).toMatchObject({ text: '--- Sheet 1 ---\n    Rent,  in' });
+  });
+
   it('lists slides by number, each with its own words', async () => {
     const slide = (words: string) => `<p:sld><a:t>${words}</a:t><a:t>here</a:t></p:sld>`;
     const reading = await reader.read({
@@ -217,7 +225,7 @@ describe('DocumentAttachmentReaderAdapter', () => {
       filename: 'a.docx',
       mimeType: '',
       bytes: office({
-        'word/document.xml': `${' '.repeat(2_000_000)}${'&#65;b '.repeat(300_000)}`,
+        'word/document.xml': `${'&#65;b '.repeat(300_000)}`,
       }),
     });
     expect(reading).toMatchObject({

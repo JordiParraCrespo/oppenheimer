@@ -22,8 +22,8 @@ const PDF_PAGES_MAX = 50;
 const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
 
 /**
- * The most text of one part that is decoded, far over what a bot reads: decoding
- * keeps a record of each entity, many times its size.
+ * The most text of one piece that is decoded, far over what a bot reads: decoding,
+ * and quoting a cell, keep a record of each match, many times its size.
  */
 const XML_TEXT_MAX = 100 * ATTACHMENT_TEXT_MAX;
 
@@ -333,14 +333,14 @@ function csvCell(value: string): CsvCell {
 }
 
 function xmlText(xml: string): string {
-  const shown = replaceThrough(xml, '>', /<[^>]+>/g, '').trimStart();
-  return decodeXml(shown.slice(0, XML_TEXT_MAX))
+  return decodeXml(replaceThrough(xml, '>', /<[^>]+>/g, ''))
     .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n');
 }
 
 function decodeXml(text: string): string {
   return text
+    .slice(0, XML_TEXT_MAX)
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
