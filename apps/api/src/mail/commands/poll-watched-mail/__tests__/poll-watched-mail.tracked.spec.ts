@@ -12,13 +12,13 @@ import type { WatchedSubject } from '../../../../inbound-events/domain/watched-s
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
+  mailWatchStateRepositoryFake,
   tokenSealerFake,
 } from '../../../__tests__/mail-ports.spec-support';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
-import type { MailWatchStateRepositoryPort } from '../../../database/mail-watch-state.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailErrors } from '../../../domain/mail.errors';
 import type { MailWatchState } from '../../../domain/mail-track.types';
@@ -148,7 +148,7 @@ class SyntheticMailbox {
 }
 
 /** The ledger rows, written only at the version read, as the repository does. */
-class LedgerRows implements MailWatchStateRepositoryPort {
+class LedgerRows {
   rows = new Map<string, MailWatchState>();
   /** Another poll moves the row between this poll's read and its write, once. */
   overtakeNext = false;
@@ -294,11 +294,15 @@ function setup() {
     ];
   };
   const ledger = new LedgerRows();
+  const states = mailWatchStateRepositoryFake({
+    findMany: (ids) => ledger.findMany(ids),
+    write: (state) => ledger.write(state),
+  });
   const handler = new PollWatchedMailCommandHandler(
     watchedSubjectsFake({ findWatchedSubjects: async () => watched() }),
     commandBusFake(hub),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, commandBusFake(hub), ledger),
+    new MailTrackResolver(gmail, commandBusFake(hub), states),
     gmailConnectionRepositoryFake(connections),
   );
   const poll = async (minutes = 1) => {

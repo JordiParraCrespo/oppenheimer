@@ -505,6 +505,16 @@ describe('launching a run', () => {
     expect(prompt.match(/<untrusted_external_data /g)).toHaveLength(1);
   });
 
+  it('cuts the body between emoji, never inside one', () => {
+    const body = '😀'.repeat(1500);
+    for (const maxBytes of [3000, 3001, 3002, 3003]) {
+      const event = { ...pr, context: { ...pr.context, body } };
+      const prompt = composeRunPrompt('Review it.', event, maxBytes) ?? '';
+      const cut = (envelopeJson(prompt) as { body: string }).body;
+      expect(cut).toMatch(/^(😀)+…$/u);
+    }
+  });
+
   it('still fits at the byte limit when the body is all characters that escape', () => {
     const maxBytes = 4000;
     const prompt =

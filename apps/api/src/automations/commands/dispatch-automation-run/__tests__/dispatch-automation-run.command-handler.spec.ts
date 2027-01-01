@@ -98,7 +98,7 @@ function stubTarget(overrides: Partial<AutomationRunTargetPort> = {}): Automatio
     findLaunched: async () => null,
     recover: async () => null,
     decide: vi.fn(
-      async ({ automation }): Promise<RunTargetDecision> => ({
+      async ({ automation }): Promise<RunTargetDecision<string>> => ({
         kind: 'launch',
         input: 'the input',
         revisionId: automation.revision.id,

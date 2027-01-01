@@ -14,7 +14,7 @@ describe('toPlanWatchProps', () => {
   const purposeOf = (purpose: string | null) =>
     toPlanWatchProps(ASKER, { scope: 'project', id: 'project-1', taskEvents: [] }, purpose).purpose;
 
-  // An emoji counts once in the tool's schema and twice in the column: one past the limit gets here.
+  // An emoji counts once in the tool's schema and twice in the entity's limit: one past the limit gets here.
   it('cuts a purpose before an emoji, not inside it, and keeps none as none', () => {
     const kept = 'x'.repeat(BOT_SUBSCRIPTION_PURPOSE_MAX - 1);
     expect(purposeOf(`${kept}😀`)).toBe(kept);
