@@ -45,36 +45,46 @@ describe('OfficeArchive', () => {
     }
   });
 
-  // Some writers write every archive this way, however small it is.
-  it('reads an archive that gives its numbers in 64 bits', () => {
-    const plain = archive({ a: 'uno', b: 'dos' });
-    const entryAt = directoryEntry(plain, 'b');
-    const end = plain.lastIndexOf('PK\x05\x06');
-    const field = Buffer.alloc(32);
-    field.writeUInt16LE(9, 0); // another field first, with nothing in it
-    field.writeUInt16LE(1, 4);
-    field.writeUInt16LE(24, 6);
-    for (const [index, from] of [24, 20, 42].entries()) {
-      field.writeBigUInt64LE(BigInt(plain.readUInt32LE(entryAt + from)), 8 + index * 8);
+  /** `files` with the numbers at `wide` of its last entry, and those of its end record, in 64 bits. */
+  function zip64(files: Record<string, string>, wide: readonly number[], end: readonly string[]) {
+    const plain = archive(files);
+    const entryAt = directoryEntry(plain, Object.keys(files).at(-1) ?? '');
+    const endAt = plain.lastIndexOf('PK\x05\x06');
+    const date = Buffer.from([9, 0, 3, 0, 7, 7, 7]); // another field first, of three bytes
+    const field = Buffer.alloc(4 + wide.length * 8);
+    field.writeUInt16LE(1, 0);
+    field.writeUInt16LE(wide.length * 8, 2);
+    for (const [index, from] of wide.entries()) {
+      field.writeBigUInt64LE(BigInt(plain.readUInt32LE(entryAt + from)), 4 + index * 8);
       plain.writeUInt32LE(0xffffffff, entryAt + from);
     }
-    plain.writeUInt16LE(field.length, entryAt + 30);
-    const directory = Buffer.concat([plain.subarray(0, end), field]);
+    plain.writeUInt16LE(date.length + field.length, entryAt + 30);
+    const directory = Buffer.concat([plain.subarray(0, endAt), date, field]);
     const wideEnd = Buffer.alloc(56);
-    wideEnd.write('PK\x06\x06', 'latin1');
-    wideEnd.writeBigUInt64LE(2n, 32);
-    wideEnd.writeBigUInt64LE(BigInt(plain.readUInt32LE(end + 16)), 48);
+    wideEnd.writeBigUInt64LE(BigInt(Object.keys(files).length), 32);
+    wideEnd.writeBigUInt64LE(BigInt(plain.readUInt32LE(endAt + 16)), 48);
     const locator = Buffer.alloc(20);
-    locator.write('PK\x06\x07', 'latin1');
     locator.writeBigUInt64LE(BigInt(directory.length), 8);
-    const plainEnd = Buffer.from(plain.subarray(end));
-    plainEnd.writeUInt16LE(0xffff, 10);
-    plainEnd.writeUInt32LE(0xffffffff, 16);
+    const plainEnd = Buffer.from(plain.subarray(endAt));
+    if (end.includes('count')) plainEnd.writeUInt16LE(0xffff, 10);
+    if (end.includes('start')) plainEnd.writeUInt32LE(0xffffffff, 16);
+    return Buffer.concat([directory, wideEnd, locator, plainEnd]);
+  }
 
-    const office = new OfficeArchive(
-      Buffer.concat([directory, wideEnd, locator, plainEnd]),
-      PLENTY,
-    );
+  const UNPACKED = 24;
+  const PACKED = 20;
+  const HEADER_AT = 42;
+
+  // Some writers write every archive this way, however small it is.
+  it.each([
+    [
+      [UNPACKED, PACKED, HEADER_AT],
+      ['count', 'start'],
+    ],
+    [[UNPACKED, PACKED], ['count']],
+    [[HEADER_AT], ['start']],
+  ])('reads an archive that gives the numbers at %j, and its %j, in 64 bits', (wide, end) => {
+    const office = new OfficeArchive(zip64({ a: 'uno', b: 'dos' }, wide, end), PLENTY);
     expect([office.textOf('a'), office.textOf('b')]).toEqual(['uno', 'dos']);
   });
 

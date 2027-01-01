@@ -22,10 +22,10 @@ const PDF_PAGES_MAX = 50;
 const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
 
 /**
- * The most text of one piece that is decoded, far over what a bot reads: decoding,
- * and quoting a cell, keep a record of each match, many times its size.
+ * How much text is rewritten at a time. Rewriting keeps a record of each match,
+ * many times its size, until it is done.
  */
-const XML_TEXT_MAX = 100 * ATTACHMENT_TEXT_MAX;
+const BLOCK_LENGTH = 250_000;
 
 /** What stands where a file inside an Office document was too big to open, for the bot to read. */
 const LEFT_OUT = '(left out: too big to open)';
@@ -149,7 +149,35 @@ function fitted(format: string, text: string): AttachmentReading {
 }
 
 function unixBreaks(text: string): string {
-  return text.replace(/\r\n/g, '\n');
+  return inBlocks(
+    text,
+    (block) => swapped(block, '\r\n', '\n'),
+    (before, after) => before === '\r' && after === '\n',
+  );
+}
+
+/** `what` changed for `to`, all through. `replace` answers a chain of pieces, far larger than its text. */
+function swapped(text: string, what: string | RegExp, to: string): string {
+  return text.split(what).join(to);
+}
+
+/**
+ * `text` rewritten a block at a time. `staysWith` says of two characters in a
+ * row that a block may not end between them: what is looked for can hold both.
+ */
+function inBlocks(
+  text: string,
+  rewrite: (block: string) => string,
+  staysWith: (before: string, after: string) => boolean = () => false,
+): string {
+  const blocks: string[] = [];
+  for (let start = 0; start < text.length; ) {
+    let end = start + BLOCK_LENGTH;
+    while (end < text.length && staysWith(text[end - 1], text[end])) end += 1;
+    blocks.push(rewrite(text.slice(start, end)));
+    start = end;
+  }
+  return blocks.join('');
 }
 
 /** What came out of an Office file, and whether something in it was left out. */
@@ -176,7 +204,7 @@ class CappedText {
   private left = ATTACHMENT_TEXT_MAX;
   isPartial = false;
 
-  /** `isBlank` is given for a piece that comes again and again, so that it is read once. */
+  /** `isBlank` is given for a cell, which knows it: a string that many cells name is read once. */
   add(piece: string, isBlank = !piece.trim()): void {
     if (isBlank) {
       if (this.blanks.length <= this.left) this.blanks += piece;
@@ -328,19 +356,36 @@ function cellOf(attributes: string, inner: string, shared: SharedStrings): CsvCe
 }
 
 function csvCell(value: string): CsvCell {
-  const text = unixBreaks(/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const text = unixBreaks(
+    /[",\n]/.test(value) ? `"${inBlocks(value, (block) => swapped(block, '"', '""'))}"` : value,
+  );
   return { text, isBlank: !text.trim() };
 }
 
 function xmlText(xml: string): string {
-  return decodeXml(replaceThrough(xml, '>', /<[^>]+>/g, ''))
-    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n');
+  const words = decodeXml(replaceThrough(xml, '>', /<[^>]+>/g, ''));
+  const trimmed = inBlocks(
+    words,
+    (block) => swapped(block, /(?<![ \t])[ \t]+\n/, '\n'),
+    (before, after) => /[ \t]/.test(before) && /[ \t\n]/.test(after),
+  );
+  return inBlocks(
+    trimmed,
+    (block) => swapped(block, /\n{3,}/, '\n\n'),
+    (before, after) => before === '\n' && after === '\n',
+  );
 }
 
 function decodeXml(text: string): string {
+  return inBlocks(
+    text,
+    decodeEntities,
+    (before, after) => /[&#a-z\d]/i.test(before) && /[#a-z\d;]/i.test(after),
+  );
+}
+
+function decodeEntities(text: string): string {
   return text
-    .slice(0, XML_TEXT_MAX)
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')

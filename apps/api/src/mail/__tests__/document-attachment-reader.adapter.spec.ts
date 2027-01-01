@@ -245,8 +245,54 @@ describe('DocumentAttachmentReaderAdapter', () => {
     expect(reading).toMatchObject({ kind: 'text', text: '--- Sheet 1 ---', truncated: false });
   });
 
+  // What breaks this: a cut before blanks are folded, which drops the last words of a form.
+  it('keeps the words after a million empty paragraphs', async () => {
+    const reading = await reader.read({
+      filename: 'form.docx',
+      mimeType: '',
+      bytes: office({
+        'word/document.xml': `first${'<w:p>  </w:p>'.repeat(400_000)}&#8364; last`,
+      }),
+    });
+    expect(reading).toMatchObject({ text: 'first\n\n€ last', truncated: false });
+  });
+
+  it.each([
+    ['an entity', '&#65;', 'A'],
+    ['a line break of two characters', 'x\r\ny', 'x\ny'],
+    ['spaces at the end of a line', 'x \t \ny', 'x\ny'],
+    ['empty lines', 'x\n\n\n\ny', 'x\n\ny'],
+  ])('reads %s the same wherever a block of text ends', async (_, xml, text) => {
+    for (let before = 250_000 - xml.length; before <= 250_000; before += 1) {
+      const reading = await reader.read({
+        filename: 'a.docx',
+        mimeType: '',
+        bytes: office({ 'word/document.xml': `${' '.repeat(before)}${xml}` }),
+      });
+      expect(reading).toMatchObject({ text });
+    }
+  });
+
+  it('quotes a cell with a quote, a comma or a line break in it', async () => {
+    const reading = await spreadsheet(
+      '<row><c><v>5" pipe, steel</v></c><c><v>6"</v></c><c><v>7</v></c></row>',
+    );
+    expect(reading).toMatchObject({ text: '--- Sheet 1 ---\n"5"" pipe, steel","6""",7' });
+  });
+
   it('counts a line break written as two characters once', async () => {
     const lines = 'ab\r\n'.repeat(3_000);
+    const plain = 'ab\n'.repeat(3_000).trim();
+    await expect(
+      reader.read({ filename: 'a.txt', mimeType: '', bytes: Buffer.from(lines) }),
+    ).resolves.toMatchObject({ text: plain, truncated: false });
+    await expect(
+      reader.read({
+        filename: 'a.pptx',
+        mimeType: '',
+        bytes: office({ 'ppt/slides/slide1.xml': `<a:t>${lines}</a:t>` }),
+      }),
+    ).resolves.toMatchObject({ text: `--- Slide 1 ---\n${plain}`, truncated: false });
     const text = `"${'ab\n'.repeat(3_000)}"`;
     await expect(
       spreadsheet('<row><c t="s"><v>0</v></c></row>', `<si>${lines}</si>`),

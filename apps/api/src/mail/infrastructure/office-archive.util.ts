@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib';
 
-/** The records of a ZIP file this reads, by the four bytes each starts with. */
+/** The records of a ZIP file this looks for, by the four bytes each starts with. */
 const DIRECTORY_END = Buffer.from('PK\x05\x06', 'latin1');
 const DIRECTORY_ENTRY = Buffer.from('PK\x01\x02', 'latin1').readUInt32LE();
 const DIRECTORY_ENTRY_BYTES = 46;
@@ -67,7 +67,7 @@ function* entriesOf(archive: Buffer): Generator<ArchiveEntry> {
     const extraBytes = archive.readUInt16LE(at + 30);
     const nameAt = at + DIRECTORY_ENTRY_BYTES;
     const extraAt = nameAt + nameBytes;
-    // In the order in which a ZIP64 field gives the ones that did not fit.
+    // In the order in which a ZIP64 field gives the ones marked as written there.
     const [unpacked, packed, headerAt] = wideNumbers(
       [archive.readUInt32LE(at + 24), archive.readUInt32LE(at + 20), archive.readUInt32LE(at + 42)],
       archive.subarray(extraAt, extraAt + extraBytes),
@@ -83,7 +83,7 @@ function* entriesOf(archive: Buffer): Generator<ArchiveEntry> {
   }
 }
 
-/** Where the directory starts and how many files it lists, from the ZIP64 record when the plain one has no room. */
+/** Where the directory starts and how many files it lists, from the ZIP64 record when the plain one says they are there. */
 function directoryOf(archive: Buffer): { start: number; count: number } {
   const end = archive.lastIndexOf(DIRECTORY_END);
   if (end === -1) throw refusal('Not a ZIP archive');
