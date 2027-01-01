@@ -8,10 +8,9 @@ Oppenheimer, it does the same for the sessions on your own hosts.
 | Surface | What it does |
 | --- | --- |
 | **Badge** | How many sessions need you: waiting on a permission or an answer, or failed; with Oppenheimer connected, the ones on your hosts too |
-| **Popup** | Needs you, Running, and Done behind a switch. A row opens the session; its terminal button copies `claude --teleport <id>`. Its Oppenheimer section connects the console |
+| **Popup** | Search by session or repository. Active puts requests and failures above running work. Done collects finished and paused sessions. A row opens the session; its terminal button copies `claude --teleport <id>`. Its Oppenheimer section connects the console |
 
-The popup is the console's Inbox (the design export's `Brain.dc.html`)
-cut down to this one job, built from `@oppenheimer/design-system-web`. It
+The popup is built from `@oppenheimer/design-system-web`. It
 speaks English or Spanish, as Chrome does; the copy is
 `@oppenheimer/translations` (`extension.json`).
 

@@ -64,7 +64,6 @@
   "apps/api/src/whatsapp/application/whatsapp-chat-routes.resolver.ts": 1,
   "apps/cli/src/__tests__/transcript-walk.spec.ts": 1,
   "apps/extension/src/content/tap.ts": 1,
-  "apps/extension/src/popup/app.tsx": 1,
   "apps/extension/src/sessions/chat-bridge.ts": 1,
   "apps/extension/src/sessions/session.ts": 1,
   "apps/mobile/__tests__/auth-client.spec.ts": 1,

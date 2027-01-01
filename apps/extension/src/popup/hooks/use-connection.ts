@@ -15,6 +15,10 @@ export function useConnection() {
 
   async function connect(connection: OppenheimerConnection) {
     setProblem(null);
+    if (!connection.apiUrl.trim() || !connection.token.trim()) {
+      setProblem(t('oppenheimer.required'));
+      return;
+    }
     let origin: string;
     try {
       origin = new URL(connection.apiUrl).origin;
@@ -22,18 +26,20 @@ export function useConnection() {
       setProblem(t('oppenheimer.notAUrl'));
       return;
     }
-    const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
-    if (!granted) {
-      setProblem(t('oppenheimer.permission', { origin }));
-      return;
-    }
     setPending(true);
     try {
+      const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+      if (!granted) {
+        setProblem(t('oppenheimer.permission', { origin }));
+        return;
+      }
       const answer = (await chrome.runtime.sendMessage({
         type: 'connect',
         connection: { apiUrl: origin, token: connection.token.trim() },
       })) as { ok: boolean; detail?: string };
       if (!answer.ok) setProblem(t('oppenheimer.refused', { detail: answer.detail ?? '' }));
+    } catch {
+      setProblem(t('oppenheimer.connectionError'));
     } finally {
       setPending(false);
     }
