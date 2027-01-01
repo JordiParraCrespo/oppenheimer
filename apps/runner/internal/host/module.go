@@ -106,9 +106,9 @@ func New(d Deps) Module {
 	})}
 }
 
-// Route takes the host's messages off the link.
-func (m Module) Route(port link.Port, prefs Preferences) link.Route {
-	return linkhandler.New(m.Service, port, prefs).WithTools(m.Tools)
+// Route takes the host's messages off account's link.
+func (m Module) Route(port link.Port, account string, prefs Preferences) link.Route {
+	return linkhandler.New(m.Service, port, account, prefs).WithTools(m.Tools)
 }
 
 // exclusive updates and installs an agent CLI while nothing else changes or
