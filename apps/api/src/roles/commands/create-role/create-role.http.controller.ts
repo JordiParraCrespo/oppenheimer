@@ -54,8 +54,8 @@ export class CreateRoleHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role',
-    code: ['VALIDATION_FAILED', 'ROLE_008'],
+      'A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces; or there is no active organization, and the caller cannot create a global role',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED', 'ROLE_008'],
   })
   @ApiProblemResponse({
     status: 403,

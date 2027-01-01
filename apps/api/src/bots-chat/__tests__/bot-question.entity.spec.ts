@@ -1,4 +1,4 @@
-import type { BotQuestion } from '@oppenheimer/shared';
+import { BOT_APPROVAL_NOTE_MAX, type BotQuestion } from '@oppenheimer/shared';
 import { testId } from '../../__tests__/ids.spec-support';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 
@@ -90,6 +90,12 @@ describe('BotQuestionEntity', () => {
     const card = ask();
     card.dismiss(testId('owner-1'), NOW, '  not now ');
     expect(card).toMatchObject({ status: 'dismissed', note: 'not now', answers: null });
+  });
+
+  it('cuts a dismissal’s note before an emoji, not inside it', () => {
+    const card = ask();
+    card.dismiss(testId('owner-1'), NOW, `${'x'.repeat(BOT_APPROVAL_NOTE_MAX - 2)}😀😀`);
+    expect(card.note).toBe(`${'x'.repeat(BOT_APPROVAL_NOTE_MAX - 2)}…`);
   });
 
   it('is decided once: a second answer, a dismissal or an expiry after it throws', () => {

@@ -314,6 +314,14 @@ describe('create_bot', () => {
     expect(approvals.request.mock.calls[1][0].summary).toBe('Create bot "Quiet" on GLM GLM-5.3');
   });
 
+  it('cuts a description on the card before an emoji, not inside it', async () => {
+    const { approvals, call } = creating('auto');
+    await call({ name: 'Scout', description: `${'x'.repeat(158)}😀${'x'.repeat(50)}` });
+    expect(approvals.request.mock.calls[0][0].summary).toBe(
+      `Create bot "Scout" on GLM GLM-5.3: ${'x'.repeat(158)}…`,
+    );
+  });
+
   it('creates it at once under Full access, as the owner, marked as the creator’s, on the creator’s provider, model and effort', async () => {
     const { commandBus, command, call } = creating('full');
     const result = await call({
@@ -344,6 +352,12 @@ describe('create_bot', () => {
     expect(result.content).toContain('- runs on: GLM GLM-5.3 (provider glm, model glm-5.3)');
     expect(result.content).toContain('- permission: Auto (auto)');
     expect(result.content).toContain('open it from the sidebar');
+  });
+
+  it('leaves the effort to the model when it runs another of the creator’s provider', async () => {
+    const { command, call } = creating('full');
+    await call({ name: 'Scout', model: null, provider: 'glm' });
+    expect(command()).toMatchObject({ model: null, effort: null });
   });
 
   it('runs a provider other than the creator’s on that provider’s default model, with no effort', async () => {

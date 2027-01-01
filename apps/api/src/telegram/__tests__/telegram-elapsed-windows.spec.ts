@@ -9,6 +9,7 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { telegramAnswerResolverFake } from './telegram-collaborators.spec-support';
 import {
   telegramAccountRepositoryFake,
+  telegramDeviceFake,
   telegramMessageRepositoryFake,
 } from './telegram-ports.spec-support';
 import 'reflect-metadata';
@@ -16,7 +17,6 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { ReceiveTelegramMessagesCommand } from '../commands/receive-telegram-messages/receive-telegram-messages.command';
 import { ReceiveTelegramMessagesCommandHandler } from '../commands/receive-telegram-messages/receive-telegram-messages.command-handler';
 import { SendTelegramMessageCommand } from '../commands/send-telegram-message/send-telegram-message.command';
@@ -131,12 +131,9 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   function send(sentAts: Date[]) {
     const account = connectedAccount();
     const messages = messagesAt(sentAts);
-    const device: TelegramDevicePort = {
-      reach: vi.fn(),
-      link: vi.fn(),
-      unlink: vi.fn(),
-      send: vi.fn(async () => ({ kind: 'sent' as const, id: '43', sentAt: new Date(NOW) })),
-    };
+    const device = telegramDeviceFake({
+      send: async () => ({ kind: 'sent' as const, id: '43', sentAt: new Date(NOW) }),
+    });
     const handler = new SendTelegramMessageCommandHandler(
       accountsHolding(account),
       messages.port,

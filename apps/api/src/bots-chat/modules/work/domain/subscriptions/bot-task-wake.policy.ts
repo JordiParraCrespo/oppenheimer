@@ -11,7 +11,7 @@ import {
 } from '@oppenheimer/shared';
 import { BotMessageEntity } from '../../../../domain/messages/bot-message.entity';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { fenceUntrusted, startOf } from '../../../../domain/tools/bot-tool-text.policy';
 import { BotTurnEntity } from '../../../../domain/turns/bot-turn.entity';
 
 /**
@@ -146,21 +146,14 @@ export function taskWakeText(wake: TaskWake): string {
         id: wake.followedId,
       })
     : promptText('plan/wake-task.followed-by-id', { scope: wake.scope, id: wake.followedId });
-  const who = promptText(
-    wake.byOwner
-      ? wake.actor.type === 'agent'
-        ? 'plan/wake-task.by-an-agent-for-the-person'
-        : 'plan/wake-task.by-the-person'
-      : 'plan/wake-task.by-someone-else',
-  );
   const lines = [
     promptText('plan/wake-task.headline', {
       followed,
       changed: taskChangePhrase(wake),
-      who,
+      who: changedBy(wake),
       taskId: wake.taskId,
     }),
-    fenceUntrusted('task_title', wake.title.slice(0, TITLE_QUOTE_MAX)),
+    fenceUntrusted('task_title', startOf(wake.title, TITLE_QUOTE_MAX)),
   ];
   if (wake.purpose) lines.push(promptText('plan/wake-task.followed-to', { purpose: wake.purpose }));
   lines.push(
@@ -200,7 +193,7 @@ export function taskWakeTurn(
       projectId: wake.projectId,
       milestoneId: wake.milestoneId,
       taskId: wake.taskId,
-      title: wake.title.slice(0, TITLE_QUOTE_MAX),
+      title: startOf(wake.title, TITLE_QUOTE_MAX),
       event: wake.kind,
       from: wake.from,
       to: wake.to,
@@ -209,4 +202,13 @@ export function taskWakeTurn(
     position: 0,
   });
   return { turn, opening };
+}
+
+function changedBy(wake: TaskWake): string {
+  if (!wake.byOwner) return promptText('plan/wake-task.by-someone-else');
+  return promptText(
+    wake.actor.type === 'agent'
+      ? 'plan/wake-task.by-an-agent-for-the-person'
+      : 'plan/wake-task.by-the-person',
+  );
 }

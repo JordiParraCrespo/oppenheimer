@@ -132,12 +132,10 @@ export class BotArtifactToolsFactory implements BotToolArea {
           } catch (error) {
             throw refusalOf(error, artifactId);
           }
-          const answer = published.unshared
-            ? 'core/tools-artifacts.revised-unshared'
-            : published.revised
-              ? 'core/tools-artifacts.revised'
-              : 'core/tools-artifacts.published';
-          return promptText(answer, { title: input.title, artifactId: published.artifactId });
+          return promptText(publishedAnswer(published), {
+            title: input.title,
+            artifactId: published.artifactId,
+          });
         },
       }),
       defineBotTool({
@@ -253,4 +251,9 @@ function refusalOf(
     );
   }
   return error;
+}
+
+function publishedAnswer(published: PublishedArtifact) {
+  if (published.unshared) return 'core/tools-artifacts.revised-unshared';
+  return published.revised ? 'core/tools-artifacts.revised' : 'core/tools-artifacts.published';
 }

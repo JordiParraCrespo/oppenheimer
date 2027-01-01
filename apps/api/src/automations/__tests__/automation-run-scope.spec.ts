@@ -103,6 +103,14 @@ describe('the runs page', () => {
     ]);
   });
 
+  // What breaks this: the counts read only once the page has answered.
+  it('reads the page and the counts together', async () => {
+    const { runs, query } = repository(grouped);
+    const reading = runs.page(scope(), { since }, 1, 10);
+    expect(query).toHaveBeenCalledTimes(2);
+    await reading;
+  });
+
   it('totals the requested statuses and counts the listed ones, from one grouping', async () => {
     const { runs } = repository(grouped);
     const listed = await runs.page(scope(), { since }, 1, 10);

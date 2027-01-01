@@ -60,6 +60,12 @@ export class CreateBotSkillHttpController {
     description: 'The skill was removed before it could be read back',
     code: 'BOTS_038',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

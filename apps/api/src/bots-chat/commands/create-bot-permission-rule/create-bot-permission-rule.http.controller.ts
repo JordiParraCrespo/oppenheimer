@@ -56,6 +56,11 @@ export class CreateBotPermissionRuleHttpController {
     description: 'The bot holds as many rules as it can',
     code: 'BOTS_031',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

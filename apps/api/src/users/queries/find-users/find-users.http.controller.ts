@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -66,6 +66,7 @@ export class FindUsersHttpController {
     description: 'Search by name or email; `%` and `_` match literally',
   })
   @ApiResponse({ status: 200, type: PaginatedUsersResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async findAll(@Query() query: FindUsersRequest): Promise<PaginatedUsersResponseDto> {
     const result = await this.queryBus.execute<FindUsersQuery, Paginated<UserEntity>>(
       new FindUsersQuery(query),

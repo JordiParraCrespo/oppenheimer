@@ -43,6 +43,7 @@ export class FindSharedSessionHttpController {
     code: ['SESSIONS_023', 'TOKEN_005'],
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   lookup(
     @Body() body: FindSharedSessionRequest,
     @CurrentShareViewer() viewer: SessionShareViewer | null,

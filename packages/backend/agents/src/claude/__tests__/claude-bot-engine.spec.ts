@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import type {
   Options,
   Query,
+  SDKAPIRetryMessage,
   SDKAssistantMessageError,
   SDKMessage,
   SDKResultSuccess,
@@ -70,12 +71,18 @@ async function collect(events: AsyncIterable<BotEngineEvent>): Promise<BotEngine
   return out;
 }
 
+/** No delay, which the SDK's type forbids: the engine reads it off a process it does not own. */
+type RetryWithoutDelay = Pick<SDKAPIRetryMessage, 'type' | 'subtype' | 'error_status' | 'error'>;
+
 /**
  * Makes the SDK's `query` record its options and replay `messages`, which
  * may depend on them and on `closed`, which settles when the query is closed.
  */
 function scripted(
-  messages: (options: Options, closed: Promise<void>) => AsyncIterable<SDKMessage> | SDKMessage[],
+  messages: (
+    options: Options,
+    closed: Promise<void>,
+  ) => AsyncIterable<SDKMessage> | (SDKMessage | RetryWithoutDelay)[],
 ) {
   const seen: { prompt?: string | AsyncIterable<unknown>; options?: Options; closed: boolean } = {
     closed: false,
@@ -97,7 +104,7 @@ function scripted(
           seen.closed = true;
           onClose();
         },
-      } satisfies AsyncIterable<SDKMessage> & Pick<Query, 'close'>;
+      } satisfies AsyncIterable<SDKMessage | RetryWithoutDelay> & Pick<Query, 'close'>;
     },
   );
   return { seen };
@@ -148,6 +155,58 @@ describe('ClaudeBotEngine', () => {
     expect(cwd.startsWith(join(tmpdir(), 'claude-turn-'))).toBe(true);
     expect(cwdExisted).toBe(true);
     expect(existsSync(dirname(cwd))).toBe(false);
+  });
+
+  // The API's callers bring no directory and remove none, so one left behind
+  // after a turn that failed or was stopped would stay on its disk for good.
+  it('removes its own scratch directory after a turn that throws, is stopped or is not read to its end', async () => {
+    const dirs: string[] = [];
+    const turn = async (
+      messages: (closed: Promise<void>) => AsyncIterable<SDKMessage>,
+      read: (events: AsyncIterable<BotEngineEvent>, stop: () => void) => Promise<void>,
+    ) => {
+      const controller = new AbortController();
+      const { seen } = scripted((options, closed) => {
+        expect(existsSync(options.cwd ?? '')).toBe(true);
+        return messages(closed);
+      });
+      const events = new ClaudeBotEngine().run(
+        request({ scratchDir: undefined, signal: controller.signal }),
+      );
+      await read(events, () => controller.abort());
+      dirs.push(dirname(seen.options?.cwd ?? ''));
+    };
+
+    await turn(
+      async function* () {
+        yield delta('Hi');
+        throw new Error('exited with code 1');
+      },
+      async (events) => {
+        expect((await collect(events)).at(-1)).toMatchObject({ type: 'done', reason: 'failed' });
+      },
+    );
+    const neverEnds = async function* (closed: Promise<void>) {
+      yield delta('Hi');
+      await closed;
+    };
+    await turn(neverEnds, async (events, stop) => {
+      let last: BotEngineEvent | undefined;
+      for await (const event of events) {
+        last = event;
+        stop();
+      }
+      expect(last).toEqual({ type: 'done', reason: 'cancelled' });
+    });
+    await turn(neverEnds, async (events) => {
+      for await (const _event of events) break;
+    });
+
+    expect(new Set(dirs).size).toBe(3);
+    for (const dir of dirs) {
+      expect(dir.startsWith(join(tmpdir(), 'claude-turn-'))).toBe(true);
+      expect(existsSync(dir)).toBe(false);
+    }
   });
 
   it('reports what the last answer was sent, against the window of the model that read the most', async () => {
@@ -757,13 +816,12 @@ describe('ClaudeBotEngine', () => {
   it('says it is retrying when Claude Code retries a refused call, and why', async () => {
     scripted(() => [
       apiRetry({ retry_delay_ms: 30_000, error_status: 429, error: 'rate_limit' }),
-      // No delay, which the SDK's type forbids: the engine reads it off a process it does not own.
       {
         type: 'system',
         subtype: 'api_retry',
         error_status: 529,
         error: 'overloaded',
-      } as unknown as SDKMessage,
+      },
       success({ result: 'ok' }),
     ]);
 

@@ -1,12 +1,18 @@
 import { firstLine } from '../../chat/first-line';
-import type { ChatStep, ChatSubagent, ChatToolCall, ChatTurn } from './session-chat-types';
+import type {
+  ChatStep,
+  ChatSubagent,
+  ChatSubagentState,
+  ChatToolCall,
+  ChatTurn,
+} from './session-chat-types';
 
 /**
  * How a subagent row reads its call: how the subagent stands, what it is
  * doing now, how it ended. A call whose subagent the host did not send (an
  * older host, Grok, a bot) reads the same off the call alone.
  */
-export type SubagentRowState = 'running' | 'completed' | 'failed' | 'stopped';
+export type SubagentRowState = ChatSubagentState;
 
 /**
  * How the subagent stands: its own word when the host sent it, else the

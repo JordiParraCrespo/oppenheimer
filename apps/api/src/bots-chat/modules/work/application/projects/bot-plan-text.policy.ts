@@ -17,7 +17,7 @@ import type { PlanActor } from '../../../../../tasks/domain/plan-change.types';
 import type { TaskEntity } from '../../../../../tasks/domain/task.entity';
 import type { BotToolCallContext } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, formatToolTime, startOf } from '../../../../domain/tools/bot-tool-text.policy';
 import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_PURPOSE_MAX } from '../../domain/subscriptions/bot-subscription.policy';
 import type { TaskActivityFields, TaskWake } from '../../domain/subscriptions/bot-task-wake.policy';
@@ -226,7 +226,7 @@ export function toPlanWatchProps(
     resourceId: watch.id,
     taskEvents: watch.taskEvents,
     originTurnId: asker.turnId,
-    purpose: purpose?.slice(0, BOT_SUBSCRIPTION_PURPOSE_MAX) ?? null,
+    purpose: purpose === null ? null : startOf(purpose, BOT_SUBSCRIPTION_PURPOSE_MAX),
     credentialScopes: asker.credentialScopes,
     timeZone: asker.timeZone,
   };

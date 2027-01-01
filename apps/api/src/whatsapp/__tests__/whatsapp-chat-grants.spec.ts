@@ -9,6 +9,7 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import {
   whatsappAccountRepositoryFake,
+  whatsappChatGrantRepositoryFake,
   whatsappMessageRepositoryFake,
 } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
@@ -21,7 +22,6 @@ import { AllowWhatsappChatCommand } from '../commands/allow-whatsapp-chat/allow-
 import { AllowWhatsappChatCommandHandler } from '../commands/allow-whatsapp-chat/allow-whatsapp-chat.command-handler';
 import { RevokeWhatsappChatCommand } from '../commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command';
 import { RevokeWhatsappChatCommandHandler } from '../commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command-handler';
-import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappChat } from '../domain/whatsapp-message.types';
@@ -85,7 +85,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
     ],
   });
   const rows: WhatsappChatGrantEntity[] = [];
-  const grants: WhatsappChatGrantRepositoryPort = {
+  const grants = whatsappChatGrantRepositoryFake({
     findAll: async () => rows,
     findById: async (_of, id) => {
       const row = rows.find((item) => item.id === id);
@@ -95,17 +95,17 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
       const row = rows.find((item) => item.chatId === chatId);
       return row ? Some(row) : None;
     },
-    insert: vi.fn(async (grant, limit) => {
+    insert: async (grant, limit) => {
       if (existing + rows.length >= limit) return 'limit_reached' as const;
       rows.push(grant);
       return 'inserted' as const;
-    }),
-    save: vi.fn(async () => {}),
-    delete: vi.fn(async (grant) => {
+    },
+    save: async () => {},
+    delete: async (grant) => {
       rows.splice(rows.indexOf(grant), 1);
-    }),
-    route: vi.fn(async () => 'routed' as const),
-  };
+    },
+    route: async () => 'routed' as const,
+  });
   const queryBus = queryBusFake(vi.fn(async () => ({})));
   const resolver = new WhatsappChatResolver(accounts, messages);
   return {

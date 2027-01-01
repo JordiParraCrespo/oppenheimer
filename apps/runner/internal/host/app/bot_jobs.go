@@ -22,9 +22,10 @@ import (
 
 // A bot's jobs (`runner bot job …`). Each is kept as a JSON file
 // on the runner's side of its home (`~/.oppenheimer/bots/<home>/jobs/`), with
-// its log and, once it ends, its exit code beside it. The runner's watcher
-// (SweepJobs) reads them all, so a job started before a restart is adopted
-// by the restarted runner, and one whose process went with a reboot is lost.
+// its log and, once it ends, its exit code beside it. Each
+// account's watcher (SweepJobs) settles the jobs of its own bots, so a job
+// started before a restart is adopted once its account's link is up again, and
+// one whose process went with a reboot is lost.
 
 // jobEndGrace is how long a cancelled or overdue job has between the polite
 // signal and the forced one.
@@ -94,7 +95,7 @@ func (s *Service) StartJob(_ context.Context, req domain.BotJobStart) (domain.Bo
 		}
 	}
 	job := domain.BotJob{
-		ID: id, Home: req.Home, Bot: req.Bot, Name: req.Name, Command: req.Command,
+		ID: id, Home: req.Home, Account: s.homeAccount(req.Home), Bot: req.Bot, Name: req.Name, Command: req.Command,
 		Publish: req.Publish, Turn: req.Turn, State: domain.BotJobRunning,
 		StartedAt: s.now().UTC(), Boot: s.jobs.Boot(),
 	}
@@ -111,6 +112,32 @@ func (s *Service) StartJob(_ context.Context, req domain.BotJobStart) (domain.Bo
 		return domain.BotJob{}, err
 	}
 	return job, nil
+}
+
+// homeAccountFile is where the runner's side of a home names the account whose
+// turn last ran in it. On disk, so a job started after a restart still has one.
+func (s *Service) homeAccountFile(home string) string {
+	return filepath.Join(s.botState, home, "account")
+}
+
+// homeAccount is that account, or empty when no turn has said.
+func (s *Service) homeAccount(home string) string {
+	data, err := os.ReadFile(s.homeAccountFile(home))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+// keepHomeAccount records whose turn runs in the home, before it can start a job.
+func (s *Service) keepHomeAccount(home, account string) error {
+	if s.botState == "" || account == "" || s.homeAccount(home) == account {
+		return nil
+	}
+	if err := privateDir(filepath.Join(s.botState, home)); err != nil {
+		return err
+	}
+	return atomicfile.Write(s.homeAccountFile(home), []byte(account+"\n"), 0o600)
 }
 
 // Jobs lists a bot's jobs, newest first.
@@ -164,11 +191,12 @@ func (s *Service) CancelJob(home, id string) (domain.BotJob, error) {
 	return job, nil
 }
 
-// SweepJobs looks at every bot's running jobs once, ends the ones past their
+// SweepJobs looks at the running jobs of an account's bots once, ends the ones past their
 // time, and finishes the ones that ended: it publishes, commits and answers
 // each with its end, which report hands the control plane. A job whose report
-// fails is answered again on the next sweep.
-func (s *Service) SweepJobs(ctx context.Context, report func(domain.BotJobEnd) error) {
+// fails is answered again on the next sweep. Another account's job is only held
+// to its limits: its own account publishes it and tells its end.
+func (s *Service) SweepJobs(ctx context.Context, account string, report func(domain.BotJobEnd) error) {
 	if s.jobs == nil || s.botState == "" {
 		return
 	}
@@ -190,6 +218,10 @@ func (s *Service) SweepJobs(ctx context.Context, report func(domain.BotJobEnd) e
 				return
 			}
 			if job.Reported {
+				continue
+			}
+			if !job.For(account) {
+				s.holdToLimits(job)
 				continue
 			}
 			end, ok := s.settleJob(ctx, job)
@@ -233,16 +265,8 @@ func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJ
 	case job.Cancel:
 		s.endProcess(job)
 		return s.finishJob(ctx, job, nil)
-	case s.now().Sub(job.StartedAt) > domain.BotJobMaxDuration:
-		// Marked before it is ended, so a sweep that finds it gone says why.
-		s.jobsMu.Lock()
-		fresh, err := s.Job(job.Home, job.ID)
-		if err == nil && !fresh.Ended() {
-			fresh.Overdue = true
-			err = s.saveJob(fresh)
-		}
-		s.jobsMu.Unlock()
-		if err != nil {
+	case job.PastItsTime(s.now()):
+		if !s.markOverdue(job) {
 			return domain.BotJobEnd{}, false
 		}
 		s.endProcess(job)
@@ -250,6 +274,37 @@ func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJ
 	default:
 		return domain.BotJobEnd{}, false
 	}
+}
+
+// holdToLimits ends another account's job that was cancelled or ran out of time,
+// and nothing more. Its own watcher may be gone, with an account unpaired or a
+// link not up yet, and the machine still must not run it for ever.
+func (s *Service) holdToLimits(job domain.BotJob) {
+	if job.Ended() || !s.sameBoot(job) || !s.jobs.Alive(job.PID) {
+		return
+	}
+	// One that has exited already has its end, and what it left running is its
+	// own business unless it was cancelled, as in settleJob.
+	_, exited := s.readExit(job.Home, job.ID)
+	if job.Cancel || !exited && job.PastItsTime(s.now()) && s.markOverdue(job) {
+		s.endProcess(job)
+	}
+}
+
+// markOverdue saves that a job ran out of time. Before it is ended, so a sweep
+// that finds it gone says why.
+func (s *Service) markOverdue(job domain.BotJob) bool {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+	fresh, err := s.Job(job.Home, job.ID)
+	if err != nil {
+		return false
+	}
+	if fresh.Ended() {
+		return true
+	}
+	fresh.Overdue = true
+	return s.saveJob(fresh) == nil
 }
 
 // decideEnd is the one place a job's end is chosen, from the job as last
@@ -342,10 +397,10 @@ func (s *Service) finishJob(ctx context.Context, seen domain.BotJob, code *int) 
 	return s.endOf(job, backup, published...), true
 }
 
-// RecentJobEnds are the ends of the jobs that ended since a time, told or
-// not: a new link tells them again, since a frame queued on the link before
-// it dropped may never have left. The control plane wakes a bot once a job.
-func (s *Service) RecentJobEnds(since time.Time) []domain.BotJobEnd {
+// RecentJobEnds are the ends of an account's jobs that ended since a time and were
+// told: a new link tells them again, since a frame queued on the link before it
+// dropped may never have left. The control plane wakes a bot once a job.
+func (s *Service) RecentJobEnds(account string, since time.Time) []domain.BotJobEnd {
 	if s.jobs == nil || s.botState == "" {
 		return nil
 	}
@@ -360,7 +415,7 @@ func (s *Service) RecentJobEnds(since time.Time) []domain.BotJobEnd {
 		}
 		jobs, _ := s.readJobs(entry.Name())
 		for _, job := range jobs {
-			if job.Reported && job.EndedAt != nil && job.EndedAt.After(since) {
+			if job.For(account) && job.Reported && job.EndedAt != nil && job.EndedAt.After(since) {
 				ends = append(ends, s.endOf(job, nil))
 			}
 		}
@@ -567,6 +622,10 @@ func (s *Service) readJob(home, id string) (domain.BotJob, error) {
 	var job domain.BotJob
 	if err := json.Unmarshal(data, &job); err != nil {
 		return domain.BotJob{}, fmt.Errorf("read job %s: %w", id, err)
+	}
+	// One an older runner started names no account; its home may by now.
+	if job.Account == "" {
+		job.Account = s.homeAccount(home)
 	}
 	return job, nil
 }

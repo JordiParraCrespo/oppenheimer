@@ -6,7 +6,10 @@ import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../../../mail/domain/mail.errors';
 import type { AttachmentUnread } from '../../../../../mail/infrastructure/attachment-reader.port';
-import type { GmailSearchPage } from '../../../../../mail/infrastructure/gmail-provider.port';
+import type {
+  GmailLabel,
+  GmailSearchPage,
+} from '../../../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { ReadMailAttachmentQuery } from '../../../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
 import { SearchMailQuery } from '../../../../../mail/queries/search-mail/search-mail.query';
@@ -278,5 +281,28 @@ describe('BotMailToolsFactory', () => {
     expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ name: 'image' }),
     );
+  });
+
+  it('lists the person’s own labels before Gmail’s, each by name', async () => {
+    const label = (name: string, type: 'user' | 'system'): GmailLabel => ({
+      id: name,
+      name,
+      type,
+      messagesTotal: null,
+      messagesUnread: null,
+      threadsUnread: null,
+    });
+    const { tool } = setup(() => [
+      label('STARRED', 'system'),
+      label('Work', 'user'),
+      label('INBOX', 'system'),
+      label('Bills', 'user'),
+    ]);
+
+    const { content } = await tool('list_mail_labels').run({ account: 'Personal' }, { signal });
+
+    const order = ['Bills', 'Work', 'INBOX', 'STARRED'].map((name) => content.indexOf(`${name} (`));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
   });
 });

@@ -246,7 +246,9 @@ export interface BotTurnRepositoryPort {
    * the bot `enqueue` takes, so a message sent meanwhile is never left
    * queued with no job; an ask also stages the job that queues its answer
    * on the asker. The bots' ledger counts the turn in the same transaction,
-   * once: only the write that won counts it. Whether this write won.
+   * once: only the write that won counts it. Whether this write won. One that
+   * throws can be passed again with the same turn: its events and the status it
+   * is conditioned on are kept, and `heldForTurnId` is decided again.
    */
   finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean>;
 

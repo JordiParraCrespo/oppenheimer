@@ -55,6 +55,7 @@ export class DismissBotQuestionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Questions not found', code: 'BOTS_035' })
   @ApiProblemResponse({ status: 409, description: 'Already answered', code: 'BOTS_037' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async dismiss(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,

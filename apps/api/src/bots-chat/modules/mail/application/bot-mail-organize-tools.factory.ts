@@ -407,9 +407,15 @@ function assertTargets(call: Targets): void {
 /** "read and starred", "unread and not important". */
 function marksOf(marks: MailMarks): string {
   const words = [
-    marks.read === undefined ? null : marks.read ? 'read' : 'unread',
-    marks.starred === undefined ? null : marks.starred ? 'starred' : 'not starred',
-    marks.important === undefined ? null : marks.important ? 'important' : 'not important',
+    markWord(marks.read, 'read', 'unread'),
+    markWord(marks.starred, 'starred', 'not starred'),
+    markWord(marks.important, 'important', 'not important'),
   ].filter(Boolean);
   return words.join(' and ') || 'as they are';
+}
+
+/** The word for one mark; null when the call leaves it alone. */
+function markWord(mark: boolean | undefined, set: string, cleared: string): string | null {
+  if (mark === undefined) return null;
+  return mark ? set : cleared;
 }

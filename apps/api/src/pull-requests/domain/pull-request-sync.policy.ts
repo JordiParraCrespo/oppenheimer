@@ -54,15 +54,15 @@ export type ReconcileResult = 'unwatched' | 'whole' | 'partial' | 'incomplete' |
 
 /** When the repository is reconciled next, after this outcome. */
 export function nextReconcileAt(outcome: ReconcileOutcome, now: Date): Date {
-  const wait =
-    outcome.kind === 'whole' || outcome.kind === 'incomplete'
-      ? RECONCILE_INTERVAL_MS
-      : outcome.kind === 'partial'
-        ? PARTIAL_RETRY_MS
-        : outcome.refusal === 'rate_limited'
-          ? RATE_LIMITED_RETRY_MS
-          : RECONCILE_INTERVAL_MS;
-  return Time.fromDate(now).add(Duration.milliseconds(wait)).toDate();
+  return Time.fromDate(now)
+    .add(Duration.milliseconds(waitAfter(outcome)))
+    .toDate();
+}
+
+function waitAfter(outcome: ReconcileOutcome): number {
+  if (outcome.kind === 'partial') return PARTIAL_RETRY_MS;
+  const isRateLimited = outcome.kind === 'refused' && outcome.refusal === 'rate_limited';
+  return isRateLimited ? RATE_LIMITED_RETRY_MS : RECONCILE_INTERVAL_MS;
 }
 
 /** An open pull request a walk listed but has not read whole yet: a later pass reads it without listing it again. */

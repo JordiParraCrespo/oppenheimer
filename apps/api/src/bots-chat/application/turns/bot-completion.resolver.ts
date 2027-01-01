@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotCompletionRequest, BotEngine } from '@oppenheimer/backend-agents';
 import { loggedStack } from '@oppenheimer/backend-core';
@@ -27,10 +24,7 @@ function completionCacheKey(call: Pick<BotCompletionFor, 'botId' | 'purpose'>): 
 
 /**
  * One model call for a bot with no tools (a summary, a review of the owner's
- * rules, a goal's verdict), in a scratch directory of its own. The engine
- * needs one even with no tools: the Claude engine runs its SDK's process in
- * it. The directory is made for the call and removed after it, however the
- * call ends; a failure to remove it is not the call's.
+ * rules, a goal's verdict).
  *
  * Its requests carry the bot's key for the purpose (`completionCacheKey`),
  * so the provider sends them to the server that holds the purpose's prompt.
@@ -48,30 +42,21 @@ export class BotCompletionResolver {
     @Inject(BOT_USAGE_REPOSITORY) private readonly usage: BotUsageRepositoryPort,
   ) {}
 
-  async complete(
-    request: Omit<BotCompletionRequest, 'scratchDir'>,
-    call: BotCompletionFor,
-  ): Promise<string> {
-    const scratchDir = await mkdtemp(join(tmpdir(), `bot-${call.purpose}-`));
-    try {
-      const { text, usage } = await this.engine.completeWithUsage({
-        ...request,
-        cacheKey: completionCacheKey(call),
-        scratchDir,
-      });
-      if (usage) {
-        await this.usage
-          .recordCall({ ...call, provider: request.provider, model: request.model, ...usage })
-          .catch((error: unknown) =>
-            this.logger.warn(
-              { message: "A bot's call spend was not recorded", ...call },
-              loggedStack(error),
-            ),
-          );
-      }
-      return text;
-    } finally {
-      await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
+  async complete(request: BotCompletionRequest, call: BotCompletionFor): Promise<string> {
+    const { text, usage } = await this.engine.completeWithUsage({
+      ...request,
+      cacheKey: completionCacheKey(call),
+    });
+    if (usage) {
+      await this.usage
+        .recordCall({ ...call, provider: request.provider, model: request.model, ...usage })
+        .catch((error: unknown) =>
+          this.logger.warn(
+            { message: "A bot's call spend was not recorded", ...call },
+            loggedStack(error),
+          ),
+        );
     }
+    return text;
   }
 }

@@ -1,4 +1,4 @@
-import type { WhatsappChatHealth } from '@oppenheimer/shared/schemas/whatsapp';
+import type { WhatsappChatHealth, WhatsappChatKind } from '@oppenheimer/shared/schemas/whatsapp';
 import type { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 
 /** Who answers a chat: no one, the number's default bot, or one bot. */
@@ -22,7 +22,7 @@ export class WhatsappChatRouteEntity {
     public readonly accountId: string,
     /** The chat's WhatsApp id: a group's `…@g.us`, or a person's `<digits>@s.whatsapp.net`. */
     public readonly chatId: string,
-    public readonly chatKind: 'direct' | 'group',
+    public readonly chatKind: WhatsappChatKind,
     public readonly chatName: string | null,
     public readonly messageCount: number,
     /** When the number last saw a message in it; null for a chat allowed before any. */

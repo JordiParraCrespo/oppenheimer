@@ -58,6 +58,7 @@ export class SetBotToolDecisionHttpController {
     description: 'This tool is decided call by call',
     code: 'BOTS_030',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async set(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

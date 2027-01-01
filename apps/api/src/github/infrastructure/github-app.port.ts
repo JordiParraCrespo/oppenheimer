@@ -121,7 +121,11 @@ export interface GithubAppPort {
     authorization: GithubUserAuthorization,
     organizationLogin: string,
   ): Promise<GithubOrganizationMembership | null>;
-  /** A fresh user token from a refresh token; GitHub rotates the refresh token too. */
+  /**
+   * A fresh user token from a refresh token; GitHub rotates the refresh token too.
+   * `GITHUB_005` only when GitHub says that the token itself is spent: any other
+   * failure is another code, and the token may still be good.
+   */
   refreshUserToken(refreshToken: string): Promise<GithubUserTokens>;
   /**
    * A token for the whole installation with the App's own permissions, valid for

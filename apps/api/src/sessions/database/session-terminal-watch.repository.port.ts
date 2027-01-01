@@ -1,5 +1,4 @@
 import type { OrganizationId, SessionId } from '@oppenheimer/shared';
-import type { Option } from 'oxide.ts';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 
 /** What an insert came to: stored, the session's places taken, or no such session. */
@@ -20,11 +19,6 @@ export interface SessionTerminalWatchRepositoryPort {
     organizationId: OrganizationId,
     sessionIds: readonly SessionId[],
   ): Promise<SessionTerminalWatchEntity[]>;
-  findOne(
-    organizationId: OrganizationId,
-    sessionId: SessionId,
-    watchId: string,
-  ): Promise<Option<SessionTerminalWatchEntity>>;
   /**
    * Records the runner's newest count for a watch, never lowering it: reports
    * may arrive out of order. A watch already removed is nothing to record.

@@ -11,6 +11,7 @@ import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_DREAM_FACTS_MIN,
   BOT_DREAM_INTERVAL_MS,
+  BOT_DREAM_NOTE_MAX,
   BOT_DREAM_WRITES_MIN,
   BOT_MEMORY_FACTS_MAX,
   type BotId,
@@ -195,6 +196,17 @@ describe('readDream', () => {
       ['Kept.', new Date('2026-10-01T00:00:00Z')],
       ['New.', now],
     ]);
+  });
+
+  it('cuts its own line about the dream before an emoji, not inside it', () => {
+    const kept = 'x'.repeat(BOT_DREAM_NOTE_MAX - 1);
+    const notes = ['F1', 'F2', 'F3'].map((ref) => ({
+      content: `About ${ref}.`,
+      tier: 'log',
+      memory: 'yours',
+      from: [ref],
+    }));
+    expect(readDream(answer(notes, `${kept}😀`), refs, 0, now)?.note).toBe(kept);
   });
 
   it(`adds at most ${BOT_DREAM_NEW_MAX} notes no fact stands behind`, () => {

@@ -14,7 +14,7 @@
  *   lint         the checks that read the checkout: linters, types, structure, the written
  *                rules. The plan lists them, and says which run only for a change of what they
  *                read, as the tests of our own tools do. `--all` has them all
- *   evals        the frontend audit eval's fixtures (`--all`, or the eval or a check it runs changed)
+ *   evals        the frontend audit eval's fixtures (`--all`, or the eval or a script it runs changed)
  *   go           vet, golangci-lint, tests, the runner for every target; on a full run, the
  *                known vulnerabilities
  *   test         build, backend public API, generated files committed, the API document and

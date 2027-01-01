@@ -52,6 +52,7 @@ export class SetSessionMuteHttpController {
   })
   @ApiResponse({ status: 200, type: SessionResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async setMute(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

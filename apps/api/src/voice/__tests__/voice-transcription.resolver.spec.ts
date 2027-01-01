@@ -11,7 +11,7 @@ import type {
 import { SpeechProviderRegistry } from '../application/transcription/speech-provider.registry';
 import { VoiceTranscriptionResolver } from '../application/transcription/voice-transcription.resolver';
 import { VoiceErrors } from '../domain/voice.errors';
-import type { ChatgptSpeechPort } from '../infrastructure/speech-to-text.port';
+import { chatgptSpeechFake } from './voice-ports.spec-support';
 
 /**
  * Who hears a workspace's clip, over the registry's list: the first provider
@@ -136,7 +136,7 @@ describe('ChatgptSpeechResolver', () => {
       has: async () => signedIn,
       forTurn: async () => ({ apiKey: 'access-placeholder', accountId: 'acct-1' }),
     });
-    const gateway: ChatgptSpeechPort = { transcribe: vi.fn().mockResolvedValue('heard') };
+    const gateway = chatgptSpeechFake({ transcribe: async () => 'heard' });
     return {
       speech: new ChatgptSpeechResolver(credentials, gateway),
       credentials,

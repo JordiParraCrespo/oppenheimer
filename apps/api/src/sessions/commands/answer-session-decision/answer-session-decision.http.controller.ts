@@ -67,6 +67,7 @@ export class AnswerSessionDecisionHttpController {
   @ApiProblemResponse({ status: 422, description: 'The answer does not fit', code: 'SESSIONS_033' })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_034' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async answer(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

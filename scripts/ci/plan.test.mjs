@@ -366,14 +366,14 @@ test('a change of the console runs those tests of our tools that read the reposi
     'scripts/practices/ledgers.test.mjs',
     'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',
-    'scripts/practices/unscoped-read.test.mjs',
+    'scripts/practices/database/unscoped-read.test.mjs',
     'scripts/checks/repo/rules-held.test.mjs',
     ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
   ]);
   for (const file of [
     COMPONENT,
     // Ordinary work changes these two, and the checks that run every time read them.
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
     'scripts/practices/held.json',
   ])
     for (const options of [{}, { dirty: true }]) {
@@ -501,10 +501,11 @@ test('the tests of the evals run when something that one of them imports changes
 
 test("the frontend audit's fixtures run when a check that reads them changes, or a script that one imports", () => {
   const checks = [
+    'scripts/evals/frontend-audit/validate.mjs',
     'scripts/checks/frontend/structure.mjs',
     'scripts/checks/frontend/react-compiler.mjs',
   ];
-  const scripts = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
+  const scripts = [...withImports(checks)].filter((file) => /^(scripts|\.agents)\//.test(file));
   assert.ok(scripts.length > checks.length);
   assert.deepEqual(
     scripts.filter((file) => !auditEvalNeeded([file])),
@@ -522,7 +523,8 @@ test('a change to the console alone runs the tests it reaches, not the whole sui
   assert.ok(step(plan(affected('@oppenheimer/web')), 'test/turbo test'));
   // The audit eval still waits for whichever unit tests there are.
   const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
-  const { after } = step(audited, 'evals/Frontend audit eval fixtures');
+  const { after, args: fixtures } = step(audited, 'evals/Frontend audit eval fixtures');
+  assert.deepEqual(fixtures, ['scripts/evals/frontend-audit/validate.mjs']);
   assert.deepEqual(after, [PUSH_READY, 'test/Console tests the change reaches']);
 });
 

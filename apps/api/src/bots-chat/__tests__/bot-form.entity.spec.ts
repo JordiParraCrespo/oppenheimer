@@ -68,6 +68,7 @@ describe('BotFormEntity', () => {
     [{ version: 'v1', channel: 'beta', replicas: 9 }, '"Replicas" is at most 5'],
     [{ version: 'v1', channel: 'beta', replicas: 0 }, '"Replicas" is at least 1'],
     [{ version: 'v1', channel: 'beta', replicas: 'three' }, '"Replicas" takes a number'],
+    [{ version: 'v1', channel: 'beta', replicas: true }, '"Replicas" takes a number'],
     [{ version: 'v1', channel: 'beta', contact: 'not an address' }, '"Contact" takes an address'],
     [{ version: 'v1', channel: 'beta', ship_on: '2026-02-31' }, '"Ship on" takes a day'],
     [{ version: 42, channel: 'beta' }, '"Version" takes words'],

@@ -62,12 +62,15 @@ const PLAN: MailPlan = {
   draftMessageId: null,
 };
 
-function scheduled(subject: string): MailSendEntity {
+function scheduled(
+  subject: string,
+  connectionId: MailSendEntity['connectionId'] = CONNECTION.id,
+): MailSendEntity {
   return MailSendEntity.schedule(
     {
       organizationId: testId('org-1'),
       userId: testId('owner-1'),
-      connectionId: CONNECTION.id,
+      connectionId,
       botId: testId('bot-1'),
       approvalId: `approval-${subject}`,
       kind: 'new',
@@ -206,6 +209,45 @@ describe('SendDueMailCommandHandler', () => {
           sendId: first.id,
           error: 'Gmail answered 503',
           reason: null,
+        },
+      ],
+    ]);
+  });
+
+  // What breaks it: sending from the account its plan still names, or leaving the row waiting.
+  it('records as failed a send whose account was disconnected, and sends the rest', async () => {
+    const { warn } = spyOnLogs();
+    const [gone, second] = [scheduled('Gone', null), scheduled('Second')];
+    const { tick, sends, deliver } = setup([gone, second]);
+
+    await expect(tick()).resolves.toBe(1);
+
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(sends.saveOutcome.mock.calls).toEqual([[gone], [second]]);
+    expect(gone).toMatchObject({ status: 'failed', plan: null });
+    expect(second.status).toBe('sent');
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ sendId: gone.id, code: MailErrors.GMAIL_NOT_CONNECTED.code }),
+    );
+  });
+
+  // What breaks it: one send that cannot be claimed ending the tick, every minute, for everybody.
+  it('sends the rest when one cannot be claimed, and leaves that one due', async () => {
+    const { error } = spyOnLogs();
+    const [first, second] = [scheduled('First'), scheduled('Second')];
+    const { tick, sends } = setup([first, second]);
+    sends.claimDueUnderCap.mockRejectedValueOnce(new Error('the database refused'));
+
+    await expect(tick()).resolves.toBe(1);
+
+    expect([first.status, second.status]).toEqual(['scheduled', 'sent']);
+    expect(sends.saveOutcome).not.toHaveBeenCalledWith(first);
+    expect(error.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A scheduled mail could not be claimed',
+          sendId: first.id,
+          error: 'the database refused',
         },
       ],
     ]);

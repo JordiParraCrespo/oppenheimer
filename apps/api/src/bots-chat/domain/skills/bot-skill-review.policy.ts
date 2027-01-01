@@ -376,22 +376,6 @@ export function skillReviewChange(
   return { ok: true, change: { kind: 'patch', skill: existing.name, body: patch.body } };
 }
 
-/**
- * Whether a refused review is final: the provider refused the request for
- * itself (past the model's context, its content) or for the account (a spent
- * quota, a refused key), which the same request asked again only pays for.
- */
-export function isFinalRefusal(failure: string | null): boolean {
-  return failure !== null && FINAL_REFUSALS.has(failure);
-}
-
-const FINAL_REFUSALS: ReadonlySet<string> = new Set([
-  'context',
-  'refused',
-  'usage_limit',
-  'credential',
-]);
-
 function stepSkillName(step: SkillReviewStep): string | null {
   const input = step.input;
   if (!input || typeof input !== 'object') return null;

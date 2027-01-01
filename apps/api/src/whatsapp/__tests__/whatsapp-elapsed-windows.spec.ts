@@ -10,6 +10,7 @@ import {
   whatsappAccountRepositoryFake,
   whatsappChatGrantRepositoryFake,
   whatsappDeviceFake,
+  whatsappKnownChatRepositoryFake,
   whatsappMessageRepositoryFake,
 } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
@@ -26,7 +27,6 @@ import { RecordWhatsappChatsCommandHandler } from '../commands/record-whatsapp-c
 import { SendWhatsappMessageCommand } from '../commands/send-whatsapp-message/send-whatsapp-message.command';
 import { SendWhatsappMessageCommandHandler } from '../commands/send-whatsapp-message/send-whatsapp-message.command-handler';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
-import type { WhatsappKnownChatRepositoryPort } from '../database/whatsapp-known-chat.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 
@@ -251,12 +251,12 @@ describe.each([
     const account = connected();
     const edge = at(staleEdge);
     let updatedAt = [shifted(edge, -MS), edge, shifted(edge, MS)];
-    const known = {
-      findAll: vi.fn(async () => []),
-      record: vi.fn(async (_of, _chats, _max, staleBefore: Date) => {
+    const known = whatsappKnownChatRepositoryFake({
+      findAll: async () => [],
+      record: async (_of, _chats, _max, staleBefore: Date) => {
         updatedAt = updatedAt.filter((seen) => !(seen < staleBefore));
-      }),
-    } satisfies WhatsappKnownChatRepositoryPort;
+      },
+    });
 
     await new RecordWhatsappChatsCommandHandler(accountsOf(account), known, clock).execute(
       new RecordWhatsappChatsCommand({

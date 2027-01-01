@@ -76,6 +76,8 @@ test("a bot's file is edited beside its chat, and reverted", async ({ page }) =>
  * save, or a fact the bot changed meanwhile written over without a word.
  */
 test("a bot's memory is edited as a document", async ({ page }) => {
+  // It opens the page five times, over half the usual minute on an idle machine.
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   const owner = await provisionedUser('botmemory');
   await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });

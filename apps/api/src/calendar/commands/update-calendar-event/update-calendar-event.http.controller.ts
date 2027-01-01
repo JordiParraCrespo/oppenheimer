@@ -50,8 +50,9 @@ export class UpdateCalendarEventHttpController {
   @ApiProblemResponse({ status: 404, description: 'Event not found', code: 'CALENDAR_001' })
   @ApiProblemResponse({
     status: 400,
-    description: 'Times do not fit the day',
-    code: 'CALENDAR_009',
+    description:
+      'Times do not fit the day, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['CALENDAR_009', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 409,

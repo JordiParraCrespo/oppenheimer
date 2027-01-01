@@ -187,9 +187,8 @@ export function keepRawSetHeader(response: ServerResponse): void {
 export function appendDeviceCookies(response: ServerResponse, cookies: readonly string[]): void {
   if (cookies.length === 0) return;
   const raw = rawSetHeaders.get(response) ?? response.setHeader.bind(response);
-  const existing = response.getHeader('set-cookie');
-  const kept =
-    existing === undefined ? [] : Array.isArray(existing) ? existing : [String(existing)];
+  const existing = response.getHeader('set-cookie') ?? [];
+  const kept = Array.isArray(existing) ? existing : [String(existing)];
   raw('set-cookie', [...kept, ...cookies]);
 }
 

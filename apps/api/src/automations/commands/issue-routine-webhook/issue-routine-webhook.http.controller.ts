@@ -62,6 +62,7 @@ export class IssueRoutineWebhookHttpController {
     description: 'Signing is not configured',
     code: 'AUTOMATIONS_015',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async issue(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

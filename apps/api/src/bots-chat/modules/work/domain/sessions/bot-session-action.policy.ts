@@ -11,7 +11,7 @@ export interface SessionActionOutcome {
   verb: SessionActionVerb;
   sessionId: SessionId;
   hints: readonly string[];
-  /** Done here, with no host to wait for (a cloud session's close). */
+  /** Done here, with no host to wait for (the close of a cloud session, or of one whose host was removed). */
   doneHere: boolean;
 }
 
@@ -45,12 +45,9 @@ const SESSION_ACTION_ANSWERS: Readonly<
 /** `stop_session`'s, `restart_session`'s and `close_session`'s answer: done, sent, or owed to an offline host. */
 export function sessionActionAnswer(outcome: SessionActionOutcome): string {
   const answers = SESSION_ACTION_ANSWERS[outcome.verb];
-  const kind = outcome.doneHere
-    ? 'done'
-    : outcome.hints.includes('host_offline')
-      ? 'offline'
-      : 'sent';
-  return answers[kind](outcome.sessionId);
+  if (outcome.doneHere) return answers.done(outcome.sessionId);
+  const isOffline = outcome.hints.includes('host_offline');
+  return isOffline ? answers.offline(outcome.sessionId) : answers.sent(outcome.sessionId);
 }
 
 /**

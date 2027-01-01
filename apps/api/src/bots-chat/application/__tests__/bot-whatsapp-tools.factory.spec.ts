@@ -25,9 +25,11 @@ import {
   type BotPermissions,
   NO_PERMISSIONS,
 } from '../../domain/approvals/bot-tool-permission.policy';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotWhatsappAccountsResolver } from '../channels/bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from '../channels/bot-whatsapp-grant-tools.factory';
+import { describeWhatsappAccount } from '../channels/bot-whatsapp-text.policy';
 import { BotWhatsappToolsFactory } from '../channels/bot-whatsapp-tools.factory';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
@@ -187,6 +189,27 @@ describe('BotWhatsappToolsFactory', () => {
     expect(fenced).toContain('id 3EB1: [voice note, 0:12] Call me back after lunch');
     expect(fenced).toContain('id 3EB2: [voice note, 0:05, not transcribed]');
     expect(content).not.toContain('[audio]');
+  });
+
+  it.each([
+    ['connected', true, 'connected)'],
+    [
+      'logged_out',
+      true,
+      promptText('whatsapp/tools.account-needs-pairing', { replace: 'logged out' }),
+    ],
+    ['connected', false, promptText('whatsapp/tools.account-host-offline')],
+  ] as const)('names a %s number’s state with its host online %s', (state, hostOnline, words) => {
+    const account = WhatsappAccountEntity.link({
+      organizationId: testId('org-1'),
+      userId: testId('owner-1'),
+      hostId: testId('host-1'),
+      label: 'Spare',
+    });
+    account.report({ state }, CALL_CLOCK.now().toDate());
+    expect(describeWhatsappAccount(account, hostOnline)).toContain(
+      `"Spare" not paired yet (account id ${account.id}, ${words}`,
+    );
   });
 
   it('only reads, except the send, which asks and reaches outside, and the owner’s grants', () => {

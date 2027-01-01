@@ -18,6 +18,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/workfolder"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
 // These tests must run against the real tmux and the real git, because they
@@ -207,6 +208,44 @@ func TestARealSessionIsAWorktreeWithATerminal(t *testing.T) {
 	}
 	if !strings.Contains(git(t, "", "--git-dir", h.remote, "branch", "--list"), session.Branch) {
 		t.Fatal("the branch never reached the remote")
+	}
+}
+
+// What git itself says of a commit made off the session's branch, on a detached
+// HEAD and on another branch: the close is refused until that commit is on
+// origin. Regresses if only the session's branch is looked at.
+func TestARealSessionWithACommitOffItsBranchIsKept(t *testing.T) {
+	for name, leave := range map[string][]string{
+		"a detached HEAD": {"checkout", "--detach"},
+		"another branch":  {"checkout", "-b", "feature"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newRealHarness(t)
+			session, err := h.svc.Create(t.Context(), app.CreateInput{
+				Repo: "jordi/oppenheimer", Remote: h.remote, BaseBranch: "main", Agent: domain.AgentShell,
+			})
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			git(t, session.Worktree, "config", "user.email", "test@example.com")
+			git(t, session.Worktree, "config", "user.name", "Test")
+			git(t, session.Worktree, leave...)
+			git(t, session.Worktree, "commit", "--allow-empty", "-m", "off the branch")
+
+			_, err = h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+			if err == nil || problem.From(err).Code != domain.ErrPushRejected.Code {
+				t.Fatalf("close = %v, want %s", err, domain.ErrPushRejected.Code)
+			}
+			if _, err := os.Stat(session.Worktree); err != nil {
+				t.Fatalf("the worktree with the commit is gone: %v", err)
+			}
+
+			git(t, session.Worktree, "push", "origin", "HEAD:refs/heads/feature")
+			closed, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+			if err != nil || closed.State != domain.StateClosed {
+				t.Fatalf("close once it is on origin = %q, %v", closed.State, err)
+			}
+		})
 	}
 }
 

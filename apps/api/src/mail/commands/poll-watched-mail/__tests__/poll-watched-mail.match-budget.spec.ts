@@ -6,11 +6,13 @@ import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inboun
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
-import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
+import {
+  gmailConnectionRepositoryFake,
+  mailWatchStateRepositoryFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
-import type { MailWatchStateRepositoryPort } from '../../../database/mail-watch-state.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import type { MailWatchState } from '../../../domain/mail-track.types';
 import { GmailGateway } from '../../../infrastructure/gmail.gateway';
@@ -171,14 +173,14 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     },
   };
   const ledger = new Map<string, MailWatchState>();
-  const states: MailWatchStateRepositoryPort = {
+  const states = mailWatchStateRepositoryFake({
     findMany: async (ids) => [...ledger.values()].filter((row) => ids.includes(row.triggerId)),
     write: async (state) => {
       if ((ledger.get(state.triggerId)?.version ?? 0) !== state.version) return false;
       ledger.set(state.triggerId, { ...state, version: state.version + 1 });
       return true;
     },
-  };
+  });
   const delivered: ReceiveInboundDeliveryCommand[] = [];
   const bus = commandBusFake(async (command: ReceiveInboundDeliveryCommand) => {
     delivered.push(command);

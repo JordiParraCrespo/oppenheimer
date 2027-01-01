@@ -1,0 +1,22 @@
+{
+  "apps/cli/src/lib/config.ts": 1,
+  "apps/extension/src/sessions/api-error.ts": 1,
+  "apps/extension/src/sessions/chat.ts": 1,
+  "apps/extension/src/sessions/report.ts": 1,
+  "apps/mcp/src/server.ts": 1,
+  "apps/mobile/app/(app)/_layout.tsx": 1,
+  "apps/web/src/auth/lib/consent.ts": 1,
+  "packages/backend/agents/src/claude/claude-host-bot-engine.ts": 1,
+  "packages/backend/authz/src/ability/can-access-row.ts": 1,
+  "packages/backend/authz/src/grants/can-grant.ts": 1,
+  "packages/backend/cache/src/redis-cache.service.ts": 1,
+  "packages/frontend/consumer/src/modules/bots/bots.repository.ts": 2,
+  "packages/frontend/consumer/src/modules/inbox/inbox.repository.ts": 1,
+  "packages/frontend/consumer/src/modules/sessions/stream/direct-handshake.ts": 1,
+  "packages/frontend/consumer/src/react/tasks.columns.ts": 1,
+  "packages/frontend/core/src/react/query.ts": 2,
+  "packages/frontend/design-system/web/src/components/chip-select.tsx": 3,
+  "packages/frontend/design-system/web/src/components/drag.tsx": 1,
+  "packages/frontend/mobile/src/platform/lib/event-source.ts": 2,
+  "packages/translations/namespaces.ts": 1
+}

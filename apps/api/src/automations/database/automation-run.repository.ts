@@ -710,16 +710,18 @@ export class AutomationRunRepository
   ): Promise<RunPage> {
     const { cte, values } = this.scopedRuns(scope, filters);
     const statuses = [...(filters.statuses ?? LISTED_RUN_STATUSES)];
-    const rows: RunReadRow[] = await this.dataSource.query(
-      `${cte} SELECT * FROM runs WHERE "status" = ANY($${values.length + 1})
+    const [rows, grouped]: [RunReadRow[], { status: string; count: string }[]] = await Promise.all([
+      this.dataSource.query(
+        `${cte} SELECT * FROM runs WHERE "status" = ANY($${values.length + 1})
         ORDER BY "createdAt" DESC, "id" DESC
         LIMIT $${values.length + 2} OFFSET $${values.length + 3}`,
-      [...values, statuses, limit, (page - 1) * limit],
-    );
-    const grouped: { status: string; count: string }[] = await this.dataSource.query(
-      `${cte} SELECT "status", count(*) AS "count" FROM runs GROUP BY "status"`,
-      values,
-    );
+        [...values, statuses, limit, (page - 1) * limit],
+      ),
+      this.dataSource.query(
+        `${cte} SELECT "status", count(*) AS "count" FROM runs GROUP BY "status"`,
+        values,
+      ),
+    ]);
     const counted = new Map(grouped.map((row) => [row.status, Number(row.count)]));
     const sum = (of: readonly string[]) =>
       of.reduce((total, status) => total + (counted.get(status) ?? 0), 0);

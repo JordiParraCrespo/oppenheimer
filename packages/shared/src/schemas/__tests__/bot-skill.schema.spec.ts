@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   BOT_BUILT_IN_SKILL_TEXTS,
   BOT_LOOP_CHECK_IN_PROMPT,
+  BOT_SKILL_BODY_MAX,
+  BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_MAX,
   botGoalCommandOf,
   botLoopCommandOf,
@@ -15,6 +17,7 @@ import {
   parseBotSlashCommand,
   updateBotSkillSchema,
 } from '../bot-skill.schema.js';
+import { heldAt, letters, limitsHeldBy } from './refused-at.spec-support.js';
 
 const skill = {
   name: 'release-notes',
@@ -250,4 +253,17 @@ describe('builtInSkillsBeside', () => {
     const shown = builtInSkillsBeside(BOT_BUILT_IN_SKILL_TEXTS, [{ name: 'recap' }]);
     expect(shown.map((skill) => skill.name)).toEqual(['oppenheimer']);
   });
+});
+
+it.each([
+  ['written', botSkillSchema],
+  ['changed', updateBotSkillSchema],
+])('holds a skill that is %s to its description and its body', (_, schema) => {
+  expect(
+    limitsHeldBy(schema, (over) => ({
+      name: 'release-notes',
+      description: letters(BOT_SKILL_DESCRIPTION_MAX + over),
+      body: letters(BOT_SKILL_BODY_MAX + over),
+    })),
+  ).toEqual(heldAt('description', 'body'));
 });

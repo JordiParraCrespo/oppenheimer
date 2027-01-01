@@ -56,6 +56,12 @@ export class UpdateBotSkillHttpController {
     description: 'The skill was changed since `baseRevision`',
     code: 'BOTS_058',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, a reserved name, a pinned skill archived, a skill that nobody could invoke, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

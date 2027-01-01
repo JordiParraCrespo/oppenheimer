@@ -24,18 +24,17 @@ export function sessionSummary(
   const agent = sessionAgentOf(input, project);
   const launch = launchPhrase(agent, input);
   const how = launch ? ` (${launch})` : '';
-  const repository = project && !input.folder ? repositoryOf(project, input.repository) : null;
-  const where = input.folder
-    ? ` in ${input.folder}`
-    : repository
-      ? ` in ${repository}`
-      : input.project_id
-        ? ` in project ${input.project_id}`
-        : '';
   const from = input.base_branch && !input.folder ? ` from ${input.base_branch}` : '';
   const hearBack = input.watch === false ? '' : ', and hear back when it ends';
   const hidden = input.hidden ? ', hidden from your sidebar' : '';
-  return `Start ${CODING_AGENTS[agent].label}${how} on ${hostName ?? 'no host yet'}${where}${from}${hidden}${hearBack}: ${clippedForCard(input.task)}`;
+  return `Start ${CODING_AGENTS[agent].label}${how} on ${hostName ?? 'no host yet'}${placePhrase(input, project)}${from}${hidden}${hearBack}: ${clippedForCard(input.task)}`;
+}
+
+function placePhrase(input: StartSessionInput, project: ProjectEntity | null): string {
+  if (input.folder) return ` in ${input.folder}`;
+  const repository = project ? repositoryOf(project, input.repository) : null;
+  if (repository) return ` in ${repository}`;
+  return input.project_id ? ` in project ${input.project_id}` : '';
 }
 
 /** The Needs input card's line for `send_to_session`: "Tell the session "Fix login": run the tests again". */

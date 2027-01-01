@@ -12,6 +12,7 @@ import {
   type OrganizationId,
   type UserId,
 } from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 
 /** The one thing a call acts on, when its tool names one: a repository, a session. */
 export interface BotToolSubject {
@@ -144,6 +145,6 @@ export function fitSubject(subject: BotToolSubject): BotToolSubject {
   return {
     kind: subject.kind.slice(0, SUBJECT_KIND_MAX),
     key: subject.key.slice(0, SUBJECT_TEXT_MAX),
-    label: subject.label.slice(0, SUBJECT_TEXT_MAX),
+    label: startOf(subject.label, SUBJECT_TEXT_MAX),
   };
 }

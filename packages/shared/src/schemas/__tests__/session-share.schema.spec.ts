@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { putSessionShareSchema } from '../session-share.schema.js';
-import { refusedAt } from './refused-at.spec-support.js';
+import {
+  MAX_SESSION_SHARE_PEOPLE,
+  putSessionShareSchema,
+  setSessionSharePeopleSchema,
+} from '../session-share.schema.js';
+import { heldAt, limitsHeldBy, listOf, refusedAt } from './refused-at.spec-support.js';
 
 /** A share that types is a shell on somebody's machine: who holds it and for how long is checked here. */
 describe('putSessionShareSchema', () => {
@@ -29,4 +33,18 @@ describe('putSessionShareSchema', () => {
     expect(refusedAt(putSessionShareSchema, { ...writes, lifetime: '7d' })).toEqual(['lifetime']);
     expect(refusedAt(putSessionShareSchema, { ...writes, lifetime: null })).toEqual(['lifetime']);
   });
+});
+
+it.each([
+  ['a new share', putSessionShareSchema],
+  ['a change of who holds it', setSessionSharePeopleSchema],
+])('holds %s to its people', (_, schema) => {
+  expect(
+    limitsHeldBy(schema, (over) => ({
+      audience: 'people',
+      access: 'read',
+      people: listOf(MAX_SESSION_SHARE_PEOPLE + over, (at) => `person-${at}@example.com`),
+      lifetime: null,
+    })),
+  ).toEqual(heldAt('people'));
 });

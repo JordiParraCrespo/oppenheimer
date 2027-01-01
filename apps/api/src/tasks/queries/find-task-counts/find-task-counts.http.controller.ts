@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { TASK_COLUMN_PROJECTS_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -42,6 +42,7 @@ export class FindTaskCountsHttpController {
   @ApiQuery({ name: 'milestoneId', required: false, type: String, format: 'uuid' })
   @ApiQuery({ name: 'today', required: true, type: String, format: 'date', example: '2026-12-19' })
   @ApiResponse({ status: 200, type: TaskCountsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   findCounts(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindTaskCountsRequest,

@@ -1,6 +1,5 @@
-import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UserErrors } from '../../../../users/domain/user.errors';
@@ -15,10 +14,11 @@ describe('RemoveUserCommandHandler', () => {
   // the failure no request can cause.
   it('answers the documented ADMIN_008 when the delete breaks, keeping the cause', async () => {
     const cause = new Error('postgres went away');
-    const execute = vi.fn().mockRejectedValue(cause);
     const handler = new RemoveUserCommandHandler(
       adminAuthFake({ assertMayDeleteUsers: async () => undefined }),
-      { execute } as Partial<CommandBus> as CommandBus,
+      commandBusFake(async () => {
+        throw cause;
+      }),
     );
 
     const failure = await handler

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DIRECTORY_NAME_MAX_CHARS, FS_FIND_MIN_QUERY } from '../protocol/folder-names.js';
 import {
   HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS,
   HOST_DEVICE_SCREEN_WIDTH_PATTERN,
@@ -127,7 +128,7 @@ export type HostFoldersQuery = z.infer<typeof hostFoldersQuerySchema>;
  * name holds `q`, found by its runner's bounded walk (`fs.find`).
  */
 export const hostFolderSearchQuerySchema = z.object({
-  q: z.string().trim().min(2).max(255),
+  q: z.string().trim().min(FS_FIND_MIN_QUERY).max(DIRECTORY_NAME_MAX_CHARS),
 });
 
 export type HostFolderSearchQuery = z.infer<typeof hostFolderSearchQuerySchema>;

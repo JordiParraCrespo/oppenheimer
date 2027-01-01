@@ -30,6 +30,8 @@ type recordingPort struct {
 	down bool
 	// queued, when set, holds each job until it is closed: a lane still busy.
 	queued chan struct{}
+	// life, when set, is the account's: what watches on it stops with it.
+	life context.Context
 }
 
 func (p *recordingPort) Send(message any) error {
@@ -59,7 +61,12 @@ func (p *recordingPort) Run(_ string, _ link.Body, job func()) {
 		job()
 	}()
 }
-func (*recordingPort) Life() context.Context { return context.Background() }
+func (p *recordingPort) Life() context.Context {
+	if p.life != nil {
+		return p.life
+	}
+	return context.Background()
+}
 
 func (p *recordingPort) messages() []any {
 	p.mu.Lock()
@@ -121,7 +128,7 @@ func turnHandlerIn(t *testing.T, workspace string, policy app.ExecPolicies, turn
 		BotHomes:  &countingRepo{}, BotState: t.TempDir(),
 	})
 	port := &recordingPort{}
-	return New(host, port, nil), port
+	return New(host, port, "", nil), port
 }
 
 // countingRepo commits every step, answering a hash of its own.

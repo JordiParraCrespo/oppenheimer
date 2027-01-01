@@ -25,6 +25,7 @@ import { HostUnpairedStopsSessionsDomainEventHandler } from '../sessions/applica
 import { HostUnpairedClosesSessionsDomainEventHandler } from '../sessions/application/event-handlers/host-unpaired-wipe.domain-event-handler';
 import { storedUser } from '../users/__tests__/user-rows.spec-support';
 import { userRepositoryFake } from '../users/__tests__/users-ports.spec-support';
+import { workspaceEventBusFake } from '../workspace-events/__tests__/workspace-events-ports.spec-support';
 import { HostChangesDomainEventHandler } from '../workspace-events/application/event-handlers/host-changes.domain-event-handler';
 import { testId } from './ids.spec-support';
 import { queueFake } from './store-fakes.spec-support';
@@ -78,7 +79,6 @@ function sessionsOnHost(failing: string) {
   let refusals = 1;
   const open = () => sessionBatches(all.filter(({ id }) => ![...entries.values()].includes(id)));
   const repository = workSessionRepositoryFake({
-    findRunningOnHostForSystem: open,
     findUnresolvedOnHostForSystem: open,
     appendEvents: async (session, [event]) => {
       if (session.id === failing && refusals-- > 0) throw down();
@@ -127,7 +127,7 @@ describe('a removed host, delivered again after some of its listeners failed', (
       new HostUnpairedDomainEventHandler(
         linkRegistryFake({ find: () => (linked ? link : undefined) }),
       ),
-      new HostChangesDomainEventHandler({ publish, subscribe: vi.fn() }),
+      new HostChangesDomainEventHandler(workspaceEventBusFake({ publish })),
     );
     const event = new HostUnpairedDomainEvent({
       aggregateId: HOST,
@@ -181,7 +181,7 @@ describe('a paired host, delivered again after some of its listeners failed', ()
           queueFake({ add }),
           new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' }),
         ),
-        new HostChangesDomainEventHandler({ publish: announce, subscribe: vi.fn() }),
+        new HostChangesDomainEventHandler(workspaceEventBusFake({ publish: announce })),
       ],
     };
   }

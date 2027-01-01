@@ -1,7 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { OrganizationId, UserId } from '@oppenheimer/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { PutSessionShareHttpController } from '../commands/put-session-share/put-session-share.http.controller';
 import { SetSessionSharePeopleHttpController } from '../commands/set-session-share-people/set-session-share-people.http.controller';
 import { SessionShareResponseMapper } from '../dtos/session-share-response.mapper';
@@ -19,8 +19,8 @@ const SCOPE = {
   grants: new Map(),
   bypass: false,
 };
-const commands = { execute: vi.fn(async () => 'share-1') } as Partial<CommandBus> as CommandBus;
-const queries = { execute: vi.fn(async () => null) } as Partial<QueryBus> as QueryBus;
+const commands = commandBusFake(async () => 'share-1');
+const queries = queryBusFake(async () => null);
 
 describe('a share stopped between the write and the answer', () => {
   it('answers SESSIONS_021 to whoever shared', async () => {

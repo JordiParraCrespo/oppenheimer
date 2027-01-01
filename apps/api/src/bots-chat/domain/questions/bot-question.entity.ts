@@ -18,6 +18,7 @@ import {
   type Scope,
   type UserId,
 } from '@oppenheimer/shared';
+import { clipped } from '../tools/bot-tool-text.policy';
 
 export interface BotQuestionProps {
   organizationId: OrganizationId;
@@ -170,7 +171,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   ): void {
     this.decide('dismissed', userId, now, scopes);
     const trimmed = note?.trim();
-    this.props.note = trimmed ? trimmed.slice(0, BOT_APPROVAL_NOTE_MAX) : null;
+    this.props.note = trimmed ? clipped(trimmed, BOT_APPROVAL_NOTE_MAX) : null;
   }
 
   /** The owner wrote to the bot instead of answering: the card is gone, nobody decided. */

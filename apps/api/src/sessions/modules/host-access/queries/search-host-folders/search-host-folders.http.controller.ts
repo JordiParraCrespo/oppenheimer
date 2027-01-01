@@ -59,6 +59,7 @@ export class SearchHostFoldersHttpController {
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_027' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async search(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: HostId,

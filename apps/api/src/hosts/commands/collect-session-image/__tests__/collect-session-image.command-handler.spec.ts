@@ -1,23 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
-import type { ParkedFilePort } from '../../../../links/application/parked-file.port';
+import { parkedFileFake } from '../../../../links/__tests__/links-ports.spec-support';
+import type { ParkedFile } from '../../../../links/application/parked-file.port';
 import { CollectSessionImageCommand } from '../collect-session-image.command';
 import { CollectSessionImageCommandHandler } from '../collect-session-image.command-handler';
 
 describe('CollectSessionImageCommandHandler', () => {
   it('asks for the image as the host the assertion named', async () => {
-    const image = {
-      hostId: 'host-a',
-      sessionId: 's',
-      mediaType: 'image/png' as const,
+    const image: ParkedFile = {
+      hostId: testId('host-a'),
+      sessionId: testId('s'),
+      mediaType: 'image/png',
       data: Buffer.from([1]),
     };
-    const images = {
-      park: vi.fn(),
-      stage: vi.fn(),
-      claim: vi.fn(),
-      collect: vi.fn().mockResolvedValue(image),
-    } satisfies ParkedFilePort;
+    const images = parkedFileFake({ collect: async () => image });
 
     await expect(
       new CollectSessionImageCommandHandler(images).execute(
@@ -28,12 +24,7 @@ describe('CollectSessionImageCommandHandler', () => {
   });
 
   it('answers HOSTS_007 when nothing is waiting, whatever the reason', async () => {
-    const images = {
-      park: vi.fn(),
-      stage: vi.fn(),
-      claim: vi.fn(),
-      collect: vi.fn().mockResolvedValue(undefined),
-    } satisfies ParkedFilePort;
+    const images = parkedFileFake({ collect: async () => undefined });
 
     await expect(
       new CollectSessionImageCommandHandler(images).execute(

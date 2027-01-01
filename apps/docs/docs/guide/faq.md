@@ -78,4 +78,4 @@ Yes, with a **Google Places** key in **Settings → Model providers**. The bot f
 
 ## What is not available yet?
 
-Virtual machines and containers as hosts; teams; starting or following sessions from Slack (bots answer there: see [Slack](./slack.md)); people writing to a bot over mail, WhatsApp or Telegram; bot templates and group chats; the `/plan` and `/grill-me` commands; automation templates and headless runs; push guardrails; extra terminal windows in the console; pull requests from forks in review sessions.
+Virtual machines and containers as hosts; teams; starting or following sessions from Slack (bots answer there: see [Slack](./slack.md)); people other than you writing to a bot over mail, Slack or Telegram (on WhatsApp they can, in the chats you allow); bot templates and group chats; the `/plan` and `/grill-me` commands; automation templates and headless runs; push guardrails; extra terminal windows in the console; pull requests from forks in review sessions.

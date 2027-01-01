@@ -5,6 +5,7 @@ import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
@@ -49,8 +50,7 @@ describe('MintPairingTokenCommandHandler', () => {
       }),
     );
     emailVerified = true;
-    owners = {
-      findActiveOwner: vi.fn(),
+    owners = credentialOwnerFake({
       requireActiveOwner: vi.fn(async (id: UserId) => ({
         id,
         email: 'jordi@example.com',
@@ -60,7 +60,7 @@ describe('MintPairingTokenCommandHandler', () => {
         isActive: true,
         emailVerified,
       })),
-    };
+    });
     handler = new MintPairingTokenCommandHandler(
       hostPairingTokenRepositoryFake(tokens),
       release,

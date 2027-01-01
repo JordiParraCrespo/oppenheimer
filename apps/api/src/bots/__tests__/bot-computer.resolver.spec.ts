@@ -11,14 +11,13 @@ import { AppError } from '@oppenheimer/backend-core';
 import { newId } from '@oppenheimer/backend-ddd';
 import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { BotComputerResolver } from '../application/home/bot-computer.resolver';
-import type { BotHomeFilesPort } from '../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
 import { NOW } from './bot-clock.spec-support';
-import { botRepositoryFake } from './bots-ports.spec-support';
+import { botHomeFilesFake, botRepositoryFake } from './bots-ports.spec-support';
 
 const userId = newId<UserId>();
 const organizationId = newId<OrganizationId>();
@@ -53,21 +52,20 @@ function setup(options: { onHost: boolean; hostRefused?: boolean }) {
   const bots = {
     findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => {
+  const hosts = hostAccessFake({
+    assertUsable: async () => {
       if (options.hostRefused)
         throw new AppError({ code: 'HOSTS_001', message: 'Host not found', httpStatus: 404 });
       return { probedTools: null };
-    }),
-  } satisfies HostAccessPort;
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(),
-    look: vi.fn<BotHomeFilesPort['look']>(async () => ({ kind: 'listed', view: VIEW })),
-    read: vi.fn<BotHomeFilesPort['read']>(async () => ({
+    },
+  });
+  const homes = botHomeFilesFake({
+    look: async () => ({ kind: 'listed', view: VIEW }),
+    read: async () => ({
       kind: 'read',
       file: { text: 'hi', bytes: 2, truncated: false, binary: false },
-    })),
-  } satisfies BotHomeFilesPort;
+    }),
+  });
   const resolver = new BotComputerResolver(
     new BotLookupResolver(botRepositoryFake(bots)),
     hosts,

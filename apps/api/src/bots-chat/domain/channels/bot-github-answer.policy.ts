@@ -1,4 +1,5 @@
 import type { BotTurnOrigin } from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 import { channelReplyOf } from './bot-channel-turn.policy';
 
 /**
@@ -28,5 +29,5 @@ export function githubAnswerOf(
   texts: readonly string[],
 ): string {
   const answer = channelReplyOf(turn, texts);
-  return answer.length > GITHUB_ANSWER_MAX ? `${answer.slice(0, GITHUB_ANSWER_MAX)}…` : answer;
+  return answer.length > GITHUB_ANSWER_MAX ? `${startOf(answer, GITHUB_ANSWER_MAX)}…` : answer;
 }
