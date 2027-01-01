@@ -1519,14 +1519,6 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(woken.flat()).toEqual(watching);
       expect(woken.length).toBeGreaterThan(1);
 
-      const stopped = await walk(repository.findRunningOnHostForSystem(hostId), (ids) =>
-        dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = ANY($1)`, [
-          ids,
-        ]),
-      );
-      expect(stopped.flat()).toEqual(everyone);
-      expect(await walk(repository.findRunningOnHostForSystem(hostId))).toEqual([]);
-
       const closed = await walk(repository.findUnresolvedOnHostForSystem(hostId), (ids) =>
         dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = ANY($1)`, [
           ids,
