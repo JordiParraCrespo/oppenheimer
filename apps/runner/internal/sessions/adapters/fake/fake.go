@@ -541,7 +541,7 @@ func (w *Worktrees) SetHead(path, commit string) {
 func (w *Worktrees) Remove(_ context.Context, _ domain.Repository, path string, force bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if _, there := w.Paths[path]; there && w.DirtyPaths[path] && !force {
+	if w.DirtyPaths[path] && !force {
 		return domain.ErrWorktree.WithDetail("%s has uncommitted changes", path)
 	}
 	delete(w.Paths, path)

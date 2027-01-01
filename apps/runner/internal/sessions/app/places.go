@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -259,11 +258,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	// What the worktrees say now replaces what was recorded, unless one of
 	// them could not be asked: then what was recorded stands.
 	dirty, asked := false, true
-	// One deleted by hand holds nothing to ask about or push.
-	present := slices.DeleteFunc(slices.Clone(checkouts), func(checkout domain.Checkout) bool {
-		return !s.worktrees.Exists(checkout.Worktree)
-	})
-	for _, checkout := range present {
+	for _, checkout := range checkouts {
 		kept = append(kept, checkout.Worktree)
 		changed, err := s.worktrees.Dirty(ctx, checkout.Worktree)
 		asked = asked && err == nil
@@ -274,7 +269,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	}
 	session.Dirty = dirty || (!asked && session.Dirty)
 	stray := false
-	for _, checkout := range present {
+	for _, checkout := range checkouts {
 		if reason := s.strayReason(ctx, checkout.Worktree, session.Branch); reason != "" {
 			stray, session.Dirty = true, true
 			reasons = append(reasons, reason)
@@ -292,7 +287,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 	left := func(cur *domain.Session) { cur.Dirty, cur.Unpushed = session.Dirty, pushErr != nil }
 	if session.Dirty && !in.Force {
 		session = s.decide(session, domain.StateStopped, "", left)
-		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(present), pushErr != nil, stray, reasons, kept)).
+		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(checkouts), pushErr != nil, stray, reasons, kept)).
 			WithCause(pushErr)
 	}
 	for _, checkout := range checkouts {
@@ -305,14 +300,14 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 }
 
 // strayReason says that a worktree holds a commit that pushing branch would not
-// save, "" when it holds none. One that could not be asked is kept too: nobody
-// knows what removing it would lose.
+// save, "" when it holds none. One still on disk that could not be asked is
+// kept too: nobody knows what removing it would lose.
 func (s *Service) strayReason(ctx context.Context, worktree, branch string) string {
 	stray, err := s.worktrees.Stray(ctx, worktree, branch)
 	switch {
 	case stray:
 		return worktree + " has commits that are not on " + branch
-	case err != nil:
+	case err != nil && s.worktrees.Exists(worktree):
 		return worktree + " could not be checked for commits that are not on " + branch
 	}
 	return ""

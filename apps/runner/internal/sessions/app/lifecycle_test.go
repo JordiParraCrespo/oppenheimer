@@ -1062,22 +1062,30 @@ func TestCloseOverTwoRepositoriesKeepsAllWhenOneHasAStrayCommit(t *testing.T) {
 	}
 }
 
-// A checkout deleted by hand has nothing left to lose or to push, so git failing
-// in a folder that is not there holds no close back.
-func TestCloseIgnoresACheckoutThatIsNoLongerThere(t *testing.T) {
-	h := newFakeHarness(t)
-	session := h.openTwo(t)
-	gone := session.More[0].Worktree
-	delete(h.worktrees.Paths, gone)
-	h.worktrees.DirtyPaths[gone] = true
-	h.worktrees.StrayErr[gone] = errors.New("no such directory")
+// A checkout deleted by hand has no HEAD left to ask about, so git failing in
+// a folder that is not there keeps no session. Its branch is still in the
+// host's store, so a push of it that fails does.
+func TestCloseOfACheckoutThatIsNoLongerThere(t *testing.T) {
+	for name, tc := range map[string]struct {
+		pushErr error
+		want    domain.State
+	}{
+		"pushed":     {want: domain.StateClosed},
+		"not pushed": {pushErr: errors.New("no such directory"), want: domain.StateStopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newFakeHarness(t)
+			session := h.openTwo(t)
+			gone := session.More[0].Worktree
+			delete(h.worktrees.Paths, gone)
+			h.worktrees.StrayErr[gone] = errors.New("no such directory")
+			h.worktrees.PushErr = tc.pushErr
 
-	closed, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
-	if err != nil || closed.State != domain.StateClosed {
-		t.Fatalf("close = %q, %v; want closed", closed.State, err)
-	}
-	if n := len(h.worktrees.PushedFor); n != 1 {
-		t.Fatalf("pushed %d times, want the one checkout that is there", n)
+			closed, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+			if closed.State != tc.want || (err != nil) != (tc.pushErr != nil) {
+				t.Fatalf("close = %q, %v; want %q", closed.State, err, tc.want)
+			}
+		})
 	}
 }
 
