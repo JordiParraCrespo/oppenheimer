@@ -416,8 +416,8 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     return this.props.heldForTurnId;
   }
 
-  /** Its answer waits for the turn `next` opened, as its end found it. */
-  holdReplyFor(next: string): void {
+  /** Its answer waits for the turn `next` opened, as its end found it; null for none. */
+  holdReplyFor(next: string | null): void {
     this.props.heldForTurnId = next;
   }
   get steer(): boolean {
@@ -472,6 +472,13 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
   get ended(): boolean {
     return ENDED_TURN_STATUSES.includes(this.props.status);
+  }
+
+  /** Whether `stored` is this run of the turn as it stands here: started, and ended, at the same moment. */
+  isSameRunAs(stored: BotTurnEntity): boolean {
+    const momentsOf = (turn: BotTurnEntity) =>
+      [turn.startedAt, turn.endedAt].map((at) => at?.getTime() ?? null).join();
+    return stored.status === this.status && momentsOf(stored) === momentsOf(this);
   }
 
   /**

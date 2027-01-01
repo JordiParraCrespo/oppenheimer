@@ -56,6 +56,7 @@ import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.poli
 import { BotTurnContextResolver } from '../application/turns/bot-turn-context.resolver';
 import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
+import { BotTurnStoreResolver } from '../application/turns/bot-turn-store.resolver';
 import { failureKindOf, TurnTranscript } from '../application/turns/turn-transcript.policy';
 import { TurnWriteFactory } from '../application/turns/turn-write.factory';
 import { WakeOnTelegramCommand } from '../commands/wake-on-telegram/wake-on-telegram.command';
@@ -134,7 +135,7 @@ import {
 import { OutboxBotStallChecksAdapter } from '../modules/work/infrastructure/outbox-bot-stall-checks.adapter';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
-import { botStreamFake } from './bot-chat-ports.spec-support';
+import { botStreamFake, botTurnRepositoryFake } from './bot-chat-ports.spec-support';
 import {
   botConversationRepository,
   botTurnRepository,
@@ -602,6 +603,47 @@ describe('bots chat (integration)', () => {
       expect(await stagedTurns()).toContain(next.turn.id);
     }
   });
+
+  // What breaks this: the turn's job taking a claim whose answer was lost for its
+  // own, and then ending it as the queued turn it read, which no row matches.
+  it.each(['claim', 'finish'] as const)(
+    'ends a turn whose %s landed and lost its answer',
+    async (lost) => {
+      const bot = await create('Cut off');
+      const { turn, message } = sent(bot, 'One');
+      await turns.enqueue(turn, message, null);
+      const stored = async () => (await turns.findForRun(turn.id)).unwrap();
+      const claim = vi.fn((given: BotTurnEntity) => turns.claim(given));
+      const finish = vi.fn((given: BotTurnEntity, id: string | null) => turns.finish(given, id));
+      // It lands on another reading of the turn: a write that throws tells its own nothing.
+      const cut = new Error('Connection terminated unexpectedly');
+      if (lost === 'claim') {
+        claim.mockImplementationOnce(async (given) => {
+          const same = await stored();
+          same.start(given.startedAt as Date);
+          await turns.claim(same);
+          throw cut;
+        });
+      } else {
+        finish.mockImplementationOnce(async (given, id) => {
+          const same = await stored();
+          same.end('completed', given.endedAt as Date);
+          await turns.finish(same, id);
+          throw cut;
+        });
+      }
+      const store = new BotTurnStoreResolver(
+        botTurnRepositoryFake({ findForRun: (id) => turns.findForRun(id), claim, finish }),
+      );
+
+      const running = (await store.find(turn.id)).unwrap();
+      running.start(new Date());
+      expect(await store.claim(running)).toBe('claimed');
+      running.end('completed', new Date());
+      expect(await store.finish(running, 'correlation')).toBe(true);
+      expect((await stored()).status).toBe('completed');
+    },
+  );
 
   it('stores the end of a turn whose engine failed with more words than the column holds', async () => {
     const bot = await create('Verbose');
