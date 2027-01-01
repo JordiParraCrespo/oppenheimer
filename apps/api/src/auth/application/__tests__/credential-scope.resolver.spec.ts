@@ -3,6 +3,13 @@ import { toResourceScope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  authFailureLimiterFake,
+  credentialCutoffRepositoryFake,
+  credentialOwnerFake,
+  credentialResolverFake,
+  credentialVerifierFake,
+} from '../../__tests__/auth-ports.spec-support';
 import type { CredentialCutoffRepositoryPort } from '../../database/credential-cutoff.repository.port';
 import type { AccountSelectingRequest } from '../../domain/acting-account.types';
 import { AuthErrors } from '../../domain/auth.errors';
@@ -57,23 +64,23 @@ describe('CredentialScopeResolver', () => {
 
   beforeEach(() => {
     registry = new CredentialResolverRegistry();
-    credentials = {
+    credentials = credentialVerifierFake({
       verifyOAuthGrant: vi.fn().mockResolvedValue(null),
       verifySession: vi.fn().mockResolvedValue(null),
       signedSessionCookie: vi.fn().mockResolvedValue(null),
-    };
-    owners = {
+    });
+    owners = credentialOwnerFake({
       findActiveOwner: vi.fn().mockResolvedValue(owner),
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
-    };
-    failures = { recordFailure: vi.fn(), recordSuccess: vi.fn(), retryAfter: vi.fn() };
-    cutoffs = { findCutoff: vi.fn().mockResolvedValue(None) };
+    });
+    failures = authFailureLimiterFake({ recordFailure: () => {}, recordSuccess: () => {} });
+    cutoffs = credentialCutoffRepositoryFake({ findCutoff: vi.fn().mockResolvedValue(None) });
     resolver = new CredentialScopeResolver(registry, credentials, owners, cutoffs, failures);
   });
 
   /** A contribution, as `AuthModule.contributeCredentials` registers it. */
   const contribute = (overrides: Partial<CredentialResolverPort> = {}) => {
-    const contributed: CredentialResolverPort = {
+    const contributed: CredentialResolverPort = credentialResolverFake({
       kind: 'test-credential',
       recognises: (presented) => presented.startsWith('test_'),
       resolve: vi.fn(
@@ -90,7 +97,7 @@ describe('CredentialScopeResolver', () => {
         }),
       ),
       ...overrides,
-    };
+    });
     registry.register(contributed);
     return contributed;
   };

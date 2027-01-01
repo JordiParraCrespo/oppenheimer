@@ -13,6 +13,7 @@ import { ownerScopeResolverFake } from '../../../__tests__/automations-collabora
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
+  automationRunTargetFake,
   automationSettingsRepositoryFake,
 } from '../../../__tests__/automations-ports.spec-support';
 import { AutomationLimitsResolver } from '../../../application/automation-limits.resolver';
@@ -94,8 +95,10 @@ function pendingRun(
 function stubTarget(
   overrides: Partial<AutomationRunTargetPort<string>> = {},
 ): AutomationRunTargetPort<string> {
-  return {
+  return automationRunTargetFake({
     kind: 'session',
+    findLaunched: async () => null,
+    recover: async () => null,
     decide: vi.fn(
       async ({ automation }): Promise<RunTargetDecision<string>> => ({
         kind: 'launch',
@@ -109,7 +112,7 @@ function stubTarget(
     })),
     refusalOf: (error: unknown) => runRefusalOf(error instanceof AppError ? error.code : undefined),
     ...overrides,
-  };
+  });
 }
 
 function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stubTarget()) {

@@ -35,7 +35,11 @@ import { slackReactionName } from '../domain/slack-reaction.policy';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { FindSlackImagesQuery } from '../queries/find-slack-images/find-slack-images.query';
 import { FindSlackImagesQueryHandler } from '../queries/find-slack-images/find-slack-images.query-handler';
-import { slackAccountRepositoryFake, slackSealerFake } from './slack-ports.spec-support';
+import {
+  slackAccountRepositoryFake,
+  slackSealerFake,
+  slackWebApiFake,
+} from './slack-ports.spec-support';
 
 /** Just after the events below were sent, at 1700000000–1700000500 by Slack's `ts`. */
 const JUST_AFTER = Time.fromEpochMilliseconds(1_700_000_600_000);
@@ -121,7 +125,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
 }
 
 function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
-  return {
+  return slackWebApiFake({
     identify: vi.fn(async () => ({
       teamId: 'T0ACME',
       teamName: 'Acme',
@@ -134,7 +138,7 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
     download: vi.fn(async () => Buffer.from('image')),
     channel: vi.fn(async () => null),
     ...overrides,
-  };
+  });
 }
 
 /** Slack's answer to an app made before the manifest asked for what the call needs. */

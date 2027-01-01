@@ -44,7 +44,11 @@ import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-w
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
 import { receivedDraftOf } from '../domain/telegram-message-draft.factory';
-import { telegramAccountRepositoryFake } from './telegram-ports.spec-support';
+import {
+  telegramAccountRepositoryFake,
+  telegramDeviceFake,
+  telegramMessageRepositoryFake,
+} from './telegram-ports.spec-support';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const clock = new FakeClock(Time.fromDate(NOW));
@@ -109,19 +113,18 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
 }
 
 function fakeDevice(overrides: Partial<TelegramDevicePort> = {}): TelegramDevicePort {
-  return {
+  return telegramDeviceFake({
     reach: vi.fn().mockReturnValue('online'),
     link: vi.fn().mockReturnValue({ sent: true, refused: Promise.resolve(null) }),
     unlink: vi.fn().mockReturnValue(true),
-    send: vi.fn(),
     ...overrides,
-  };
+  });
 }
 
 function fakeMessages(
   overrides: Partial<TelegramMessageRepositoryPort> = {},
 ): TelegramMessageRepositoryPort {
-  return {
+  return telegramMessageRepositoryFake({
     insertMany: vi.fn(async (drafts: readonly TelegramMessageDraft[]) => [...drafts]),
     recordBotSend: vi.fn(async () => {}),
     pruneBefore: vi.fn(async () => 0),
@@ -135,7 +138,7 @@ function fakeMessages(
     chatsWrittenInSince: vi.fn(async () => new Set<string>()),
     findByExternalIds: vi.fn(async () => []),
     ...overrides,
-  };
+  });
 }
 
 /** The real decisions over fakes, with the lines it would send recorded, not sent. */

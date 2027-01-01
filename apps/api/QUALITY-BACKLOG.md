@@ -63,6 +63,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-39 | Nothing refuses a session on a host with under 2 GiB free: the runner's `DiskFloor` only reports it (`runner doctor`, `runner status`, the boot log) and the API defers automation runs alone, at 5 GiB. Refusing one changes what a person can start, so the owner decides | `apps/runner/internal/host/domain/facts.go`, `hosts/domain/host.entity.ts` | P2, read |
 | B-41 | `offsetInstantSchema` takes an offset no clock has (`+99:99`), which `new Date` reads as no date: marking the inbox with one is likely a 500 rather than a 400 | `packages/shared/src/schemas/scalars.ts` | P3, schema run, route read |
 | B-42 | A request's schema counts a character outside the basic plane (an emoji) once, the entities and the columns' limits twice, so a text of emoji near its limit passes the schema and is refused by the entity as `GENERIC.ARGUMENT_INVALID`, with no field named. The reference says so on each route; counting alike would be better | the request schemas of `packages/shared/src/schemas/`, `bots`, `tasks`, `calendar`, `inbox`, `mail` entities | P3, schema run |
+| B-43 | `duplicateAutomation` cuts the copy’s name with a bare `slice`, so an emoji across the limit is halved; the cut that keeps it whole, `startOf`, lives in Bots Chat | `automations/commands/duplicate-automation` | P3, wave 4 review |
 
 ## Closed
 
