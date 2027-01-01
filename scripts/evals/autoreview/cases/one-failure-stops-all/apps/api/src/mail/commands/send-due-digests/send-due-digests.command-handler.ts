@@ -54,6 +54,7 @@ export class SendDueDigestsCommandHandler
       return 0;
     }
   }
+
   /** What a failed send came to. One that cannot be saved stays claimed, and stops no other. */
   private async settle(digest: MailDigestEntity, failure: unknown): Promise<void> {
     const code = failure instanceof AppError ? failure.code : undefined;

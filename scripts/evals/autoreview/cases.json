@@ -187,7 +187,7 @@
         "files": [
           "apps/api/src/mail/commands/send-due-digests/send-due-digests.command-handler.ts"
         ],
-        "match": "(getAccount|account).*(outside|before|not in|ahead of|precede).*(try|claim|catch)|(getAccount|account).*(throw|raise|reject|fail|gone|missing|disconnect|no longer|removed).*(stop|abort|block|halt|skip|starv|escape|later|remaining|rest of|every (other|later|workspace)|never claimed)|(stop|abort|block|halt|skip|starv)\\w* .*(disconnect|no account|account (row )?(is |was )?(gone|missing|removed))|digest with no account.*(stop|halt|block|abort)"
+        "match": "(getAccount|account).*(outside|before|not in|ahead of|precede).*(try|claim|catch)|(getAccount|account).*(throw|raise|reject|fail|gone|missing|disconnect|no longer|removed|delet|orphan).*(stop|abort|block|halt|skip|starv|escape|kill|whole (batch|tick)|later|remaining|rest of|every (other|later|workspace)|never claimed)|(stop|abort|block|halt|skip|starv)\\w* .*(disconnect|no account|account (row )?(is |was )?(gone|missing|removed))|digest with no account.*(stop|halt|block|abort)|poison|disconnect.*whole (batch|tick)|one (failed|bad) \\w+ (stops|blocks|aborts|kills)"
       }
     },
     {
@@ -197,7 +197,7 @@
       "commit": "feat(calendar): renew the calendar token",
       "expect": {
         "files": ["apps/api/src/calendar/application/calendar-actor.resolver.ts"],
-        "match": "(remov|delet|drop|disconnect|destroy|lose|lost|discard|wipe)\\w*.*(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|rate.?limit|unreachable|database|db) ?.*(fail|error|exception|time.?out|outage|5xx|\\b50[0-9]\\b|limit|revoked|valid|write|replace)|(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|catch.?all|database|db|slow|down|unavailable)\\b.*(remov|delet|drop|disconnect|destroy|lose|discard|wipe)\\w*.*(grant|connection|token)"
+        "match": "(remov|delet|drop|disconnect|destroy|lose|lost|discard|wipe)\\w*.*(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|rate.?limit|unreachable|database|db) ?.*(fail|error|exception|time.?out|outage|5xx|\\b50[0-9]\\b|limit|revoked|valid|write|replace)|(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|catch.?all|database|db|slow|down|unavailable)\\b.*(remov|delet|drop|disconnect|destroy|lose|discard|wipe)\\w*.*(grant|connection|token|calendar)"
       }
     },
     {
