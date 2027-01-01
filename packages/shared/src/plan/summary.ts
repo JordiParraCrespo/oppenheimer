@@ -80,8 +80,21 @@ export interface PlanTotals {
   milestonesCompleted: number;
 }
 
-const byDate = (a: string | null, b: string | null): number =>
-  a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
+function byDate(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+function statusOf(
+  tasks: Pick<PlanTotals, 'done' | 'total' | 'doing' | 'needsInput'>,
+): ProjectPlanStatus {
+  if (tasks.needsInput > 0) return 'needs_input';
+  if (tasks.doing > 0) return 'in_progress';
+  if (tasks.total === 0) return 'idle';
+  return tasks.done === tasks.total ? 'completed' : 'queued';
+}
 
 /** `rows` by key, the keys and the rows of each in the order they came. */
 function groupBy<Row, Key>(rows: readonly Row[], keyOf: (row: Row) => Key): Map<Key, Row[]> {
@@ -160,16 +173,12 @@ export function summarizePlan(
 
     const done = own.length - open.length;
     const doing = own.filter((task) => task.status === 'doing').map(ref);
-    const status: ProjectPlanStatus =
-      needsInput.length > 0
-        ? 'needs_input'
-        : doing.length > 0
-          ? 'in_progress'
-          : own.length > 0 && done === own.length
-            ? 'completed'
-            : own.length > 0
-              ? 'queued'
-              : 'idle';
+    const status = statusOf({
+      done,
+      total: own.length,
+      doing: doing.length,
+      needsInput: needsInput.length,
+    });
 
     return {
       projectId,

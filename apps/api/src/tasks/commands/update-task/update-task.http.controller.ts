@@ -63,6 +63,12 @@ export class UpdateTaskHttpController {
     code: 'TASKS_007',
   })
   @ApiProblemResponse({ status: 409, description: 'Changed since it was read', code: 'TASKS_008' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, a due time on a task with no due date, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @PlanCaller() caller: PlanCallerOf,

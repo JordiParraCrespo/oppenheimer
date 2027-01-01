@@ -65,6 +65,7 @@ export class CreateApiTokenHttpController {
     code: 'TOKEN_009',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @Req() request: ScopedRequest,
     @CurrentUser() user: { id: UserId; role?: string },

@@ -37,7 +37,11 @@ export class FindSessionAnalyticsHttpController {
   @ApiQuery({ name: 'timeZone', required: true, type: String, example: 'Europe/Madrid' })
   @ApiQuery({ name: 'projectId', required: false, type: String, format: 'uuid' })
   @ApiResponse({ status: 200, type: SessionAnalyticsResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindSessionAnalyticsRequest,

@@ -10,13 +10,12 @@ import {
   type KeySealer,
   Time,
 } from '@oppenheimer/backend-core';
-import type { UserId } from '@oppenheimer/shared';
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
-import { None, type Option, Some } from 'oxide.ts';
+import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { testId } from '../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
@@ -25,11 +24,7 @@ import { IssueRoutineWebhookCommand } from '../commands/issue-routine-webhook/is
 import { IssueRoutineWebhookCommandHandler } from '../commands/issue-routine-webhook/issue-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookCommand } from '../commands/receive-routine-webhook/receive-routine-webhook.command';
 import { ReceiveRoutineWebhookCommandHandler } from '../commands/receive-routine-webhook/receive-routine-webhook.command-handler';
-import type {
-  AutomationWebhookRepositoryPort,
-  IssuedRoutineWebhook,
-  RoutineWebhookRecord,
-} from '../database/automation-webhook.repository.port';
+import type { IssuedRoutineWebhook } from '../database/automation-webhook.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
@@ -39,6 +34,7 @@ import {
   automationRepositoryFake,
   automationRunRepositoryFake,
   automationSettingsRepositoryFake,
+  automationWebhookRepositoryFake,
 } from './automations-ports.spec-support';
 
 /**
@@ -84,9 +80,8 @@ function setup(
     now: NOW,
   });
   let stored: (IssuedRoutineWebhook & { lastReceivedAt: Date | null }) | null = null;
-  const webhooks: AutomationWebhookRepositoryPort = {
-    revokeIssuedUnverified: vi.fn(async () => 0),
-    issue: vi.fn(async (webhook: IssuedRoutineWebhook) => {
+  const webhooks = automationWebhookRepositoryFake({
+    issue: async (webhook) => {
       stored = { ...webhook, lastReceivedAt: null };
       return {
         automationId: webhook.automationId,
@@ -95,11 +90,11 @@ function setup(
         issuedAt: webhook.issuedAt,
         lastReceivedAt: null,
       };
-    }),
-    revoke: vi.fn(async () => {
+    },
+    revoke: async () => {
       stored = null;
-    }),
-    findByTokenHash: vi.fn(async (hash: string): Promise<Option<RoutineWebhookRecord>> => {
+    },
+    findByTokenHash: async (hash) => {
       if (!stored || stored.tokenHash !== hash) return None;
       return Some({
         organizationId: stored.organizationId,
@@ -110,10 +105,10 @@ function setup(
         lastReceivedAt: stored.lastReceivedAt,
         signingSecretSealed: stored.signingSecretSealed,
       });
-    }),
-    findViews: vi.fn(async () => new Map()),
-    markReceived: vi.fn(async () => undefined),
-  };
+    },
+    findViews: async () => new Map(),
+    markReceived: async () => undefined,
+  });
   const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     findOneByIdForSystem: vi.fn(async (id: string) => (id === routine.id ? Some(routine) : None)),
@@ -144,9 +139,8 @@ function setup(
     }),
     new ConfigService({}),
   );
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn(),
-    requireActiveOwner: vi.fn(async (id: UserId) => ({
+  const owners = credentialOwnerFake({
+    requireActiveOwner: async (id) => ({
       id,
       email: 'owner@example.com',
       firstName: 'Owner',
@@ -154,8 +148,8 @@ function setup(
       role: 'user',
       isActive: true,
       emailVerified: options.emailVerified ?? true,
-    })),
-  };
+    }),
+  });
   const keySealer = options.sealer ?? sealer;
   const issue = new IssueRoutineWebhookCommandHandler(
     new BotRoutineResolver(automations),

@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX } from '../schemas/whatsapp.schema.js';
+import {
+  WHATSAPP_CHAT_KINDS,
+  WHATSAPP_JID_MAX,
+  WHATSAPP_JID_MIN,
+} from '../schemas/whatsapp.schema.js';
+import { Duration } from '../time/index.js';
 import { wireInstant } from './formats.js';
 import { REASON_MAX_CHARS } from './free-text.js';
 import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
@@ -37,10 +42,16 @@ export const WHATSAPP_MESSAGE_ID_MAX_CHARS = 128;
 export const WHATSAPP_QR_MAX_CHARS = 1024;
 
 /** A WhatsApp JID (`34600111222@s.whatsapp.net`, `1203…@g.us`). A fresh schema per use. */
-const jid = () => z.string().min(3).max(WHATSAPP_JID_MAX);
+const jid = () => z.string().min(WHATSAPP_JID_MIN).max(WHATSAPP_JID_MAX);
+
+/** The longest name of a chat or a person that the link carries. */
+const WHATSAPP_NAME_MAX_CHARS = 200;
 
 /** A name WhatsApp gives a chat or a person: a push name, a contact, a group subject. */
-const displayName = () => z.string().min(1).max(200);
+const displayName = () => z.string().min(1).max(WHATSAPP_NAME_MAX_CHARS);
+
+/** The longest a received voice note may say it runs, in seconds: a day. */
+const WHATSAPP_VOICE_NOTE_MAX_SECONDS = Duration.days(1).toSeconds();
 
 /** How the linked device stands, as the runner sees it. */
 export const WHATSAPP_DEVICE_STATES = [
@@ -161,7 +172,7 @@ export const whatsappInboundSchema = z.object({
    * voice note a runner can hand over (`whatsapp.voice`); a runner from
    * before it sends none, and its voice notes stay `[audio]`.
    */
-  voiceSeconds: z.number().int().min(0).max(86_400).optional(),
+  voiceSeconds: z.number().int().min(0).max(WHATSAPP_VOICE_NOTE_MAX_SECONDS).optional(),
   sentAt: wireInstant(),
 });
 

@@ -5,7 +5,7 @@ import { FEATURE_FLAG_KEYS, type FlagDefinition } from '@oppenheimer/shared/feat
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
-import { FeatureFlagEntity } from '../domain/feature-flag.entity';
+import { FeatureFlagEntity, type FlagTargeting } from '../domain/feature-flag.entity';
 import { FeatureFlagResponseMapper } from '../dtos/feature-flag-response.mapper';
 import { FindFeatureFlagQuery } from '../queries/find-feature-flag/find-feature-flag.query';
 import { FindFeatureFlagQueryHandler } from '../queries/find-feature-flag/find-feature-flag.query-handler';
@@ -75,6 +75,63 @@ describe('A flag past its expiry', () => {
 });
 
 describe('A flag as the console reads it', () => {
+  const mapper = new FeatureFlagResponseMapper();
+
+  it('answers all its catalog entry says of a variant flag, and the targeting saved for it', () => {
+    const definition: FlagDefinition = {
+      description: 'Which picker opens',
+      kind: 'experiment',
+      owner: 'console',
+      type: 'variant',
+      variants: ['list', 'grid'],
+      defaultValue: 'list',
+      client: true,
+      bucketBy: 'user',
+      expiresAt: '2027-01-31',
+    };
+    const saved = FeatureFlagEntity.createFor('picker', 'list');
+    const targeting: FlagTargeting = {
+      enabled: false,
+      rules: [
+        {
+          id: 'rule-1',
+          conditions: [{ attribute: 'segment', operator: 'in', values: ['beta'] }],
+          serve: { value: 'grid' },
+        },
+      ],
+      fallthrough: { value: 'grid' },
+    };
+    saved.replaceTargeting(targeting, { actorId: testId('user-1') }, NOW);
+
+    expect(mapper.toFlagResponse('picker', definition, saved, NOW)).toEqual({
+      key: 'picker',
+      ...definition,
+      expired: false,
+      config: { ...targeting, updatedBy: 'user-1', updatedAt: NOW.toISOString() },
+    });
+  });
+
+  it('answers a boolean flag nobody targeted with no variants, no expiry and no targeting', () => {
+    const definition: FlagDefinition = {
+      description: 'A kill switch',
+      kind: 'ops',
+      owner: 'platform',
+      type: 'boolean',
+      defaultValue: true,
+      client: false,
+    };
+
+    expect(mapper.toFlagResponse('switch', definition, undefined, NOW)).toEqual({
+      key: 'switch',
+      ...definition,
+      variants: [],
+      bucketBy: 'organization',
+      expiresAt: null,
+      expired: false,
+      config: null,
+    });
+  });
+
   it('says what a split buckets by, also when its catalog entry names nothing', () => {
     const flag: FlagDefinition = {
       description: 'A kill switch',

@@ -51,7 +51,7 @@ export interface BotMessageRepositoryPort {
   saveSteps(message: BotMessageEntity): Promise<void>;
   /** One message of a bot in the caller's workspace, in any of its conversations. */
   findOne(scope: AccessScope, botId: BotId, messageId: string): Promise<Option<BotMessageEntity>>;
-  /** Writes the reactions to a message, yours and the bot's (`react`, `reactAsBot`), and nothing else. */
+  /** Writes the reaction this copy set, yours (`react`) or the bot's (`reactAsBot`), and nothing else. */
   saveReaction(message: BotMessageEntity): Promise<void>;
   /**
    * Writes what a message says now, the images it carries and what it still

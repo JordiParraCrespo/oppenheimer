@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import {
   PULL_REQUEST_LANES,
   PULL_REQUEST_QUEUES,
@@ -66,6 +66,11 @@ export class FindPullRequestsHttpController {
     description: `Default ${PULL_REQUESTS_PAGE_SIZE}, at most ${PULL_REQUESTS_MAX_LIMIT}`,
   })
   @ApiResponse({ status: 200, type: PullRequestQueueResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['PULLS_001', 'VALIDATION_FAILED'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindPullRequestsRequest,

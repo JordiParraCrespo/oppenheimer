@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { mailPlanAttachmentSchema } from '../mail.schema.js';
+import {
+  GMAIL_LABEL_MAX,
+  mailPlanAttachmentSchema,
+  updateGmailConnectionSchema,
+} from '../mail.schema.js';
+import { heldAt, letters, limitsHeldBy } from './refused-at.spec-support.js';
 
 /**
  * A plan's files as a send card stores them: a file stored before files had a
@@ -29,4 +34,12 @@ describe('mailPlanAttachmentSchema', () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it('holds the label of a Gmail account to its length', () => {
+  expect(
+    limitsHeldBy(updateGmailConnectionSchema, (over) => ({
+      label: letters(GMAIL_LABEL_MAX + over),
+    })),
+  ).toEqual(heldAt('label'));
 });

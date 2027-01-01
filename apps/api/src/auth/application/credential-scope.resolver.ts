@@ -227,6 +227,11 @@ function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+function actorOf({ scope, session }: Resolution): string | null | undefined {
+  if (!scope) return session?.user.id;
+  return isHostCredential(scope) ? null : scope.userId;
+}
+
 /**
  * A bearer credential is one account already, so an account header beside it
  * can only agree. A host acts for no user, so it agrees with none.
@@ -237,7 +242,5 @@ function refuseAnotherAccount(
 ): void {
   const named = request.requestedAccount;
   if (named === undefined) return;
-  const { scope, session } = resolution;
-  const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
-  if (!actorMatchesNamed(named, actor)) throw new AuthAccountMismatchError();
+  if (!actorMatchesNamed(named, actorOf(resolution))) throw new AuthAccountMismatchError();
 }

@@ -11,13 +11,9 @@ import {
   stepOutcomeOfData,
 } from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { placesUsageRepositoryFake } from '../../__tests__/places-ports.spec-support';
+import { placesFake, placesUsageRepositoryFake } from '../../__tests__/places-ports.spec-support';
 import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
-import {
-  type PlaceDetails,
-  type PlacesPort,
-  PlacesUnavailableError,
-} from '../../infrastructure/places.port';
+import { type PlaceDetails, PlacesUnavailableError } from '../../infrastructure/places.port';
 import {
   BotPlacesToolsFactory,
   PLACE_LOOKUPS_PER_TURN,
@@ -128,10 +124,10 @@ const PHARMACY = {
 const KEY = { apiKey: 'workspace-places-key', keyId: 'key-1' };
 
 function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configured = true) {
-  const places = {
-    search: vi.fn<PlacesPort['search']>(async () => placeCandidatesOf(TWO_BRANCHES)),
-    details: vi.fn<PlacesPort['details']>(async () => details),
-  };
+  const places = placesFake({
+    search: async () => placeCandidatesOf(TWO_BRANCHES),
+    details: async () => details,
+  });
   const credentials = {
     has: vi.fn<TurnCredentialsPort['has']>(async () => configured),
     forTurn: vi.fn<TurnCredentialsPort['forTurn']>(async () => KEY),

@@ -48,6 +48,12 @@ export class RevokeUserSessionHttpController {
     description: 'Session not found',
     code: 'ADMIN_009',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The role is not assignable, or the request was otherwise rejected; or an invalid body',
+    code: ['ADMIN_005', 'ADMIN_007', 'VALIDATION_FAILED'],
+  })
   revokeSession(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: UserId,

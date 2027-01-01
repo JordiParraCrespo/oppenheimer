@@ -5,6 +5,8 @@
  * the home comes from the host's listing (`useHostFolders`).
  */
 
+import { FS_FIND_MIN_QUERY } from '../protocol/folder-names.js';
+
 export const HOME = '~';
 
 /** `/home/jordi/code` → `~/code`, when `home` is `/home/jordi`. */
@@ -19,7 +21,7 @@ export function shortenPath(path: string, home: string | null | undefined): stri
  * between, and the folder's own name. `~/code/jordi/atlas` → `~/…/atlas`.
  */
 export function compactPath(path: string): string {
-  const root = path.startsWith('/') ? '/' : path.startsWith(`${HOME}/`) ? `${HOME}/` : '';
+  const root = ['/', `${HOME}/`].find((start) => path.startsWith(start)) ?? '';
   const parts = path.slice(root.length).split('/').filter(Boolean);
   if (parts.length > 1) return `${root}…/${parts.at(-1)}`;
   return path.length > 1 ? path.replace(/\/+$/, '') : path;
@@ -86,12 +88,12 @@ export function leafOf(path: string): string {
 }
 
 /**
- * What the picker searches the host for: a bare name typed under home, two
- * characters or more. Null for a path, which is browsed instead.
+ * What the picker searches the host for: a bare name typed under home, as
+ * long as a search takes (`FS_FIND_MIN_QUERY`). Null for a path, which is browsed instead.
  */
 export function folderSearchTerm(text: string): string | null {
   const typed = text.trim();
   const bare = typed.startsWith(HOME) ? typed.slice(1) : typed;
-  if (bare.includes('/') || bare.length < 2) return null;
+  if (bare.includes('/') || bare.length < FS_FIND_MIN_QUERY) return null;
   return bare;
 }

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { SCOPES, type Scope } from '../scopes/index.js';
+import { SCOPES } from '../scopes/index.js';
 import { organizationIdSchema } from './ids.js';
 import { listPageSchema } from './pagination.schema.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
-export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
+export const scopeSchema = z.enum(SCOPES);
 
 /** Whether a token still authenticates (`usable`) or was revoked or expired (`spent`). */
 export const API_TOKEN_LIST_STATES = ['usable', 'spent'] as const;

@@ -1,3 +1,5 @@
+import type { WhatsappChatKind } from '@oppenheimer/shared/schemas/whatsapp';
+
 /**
  * A chat one of the reader's numbers allows besides their own: a group or
  * another person, the bot that answers there (the number's default while
@@ -10,7 +12,7 @@ export class WhatsappChatGrantEntity {
     public readonly accountId: string,
     /** The chat's WhatsApp id: a group's `…@g.us`, or a person's `<digits>@s.whatsapp.net`. */
     public readonly chatId: string,
-    public readonly chatKind: 'direct' | 'group',
+    public readonly chatKind: WhatsappChatKind,
     /** The name the number last saw for the group or person; null when it has none yet. */
     public readonly chatName: string | null,
     public readonly botId: string | null,

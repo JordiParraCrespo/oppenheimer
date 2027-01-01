@@ -74,6 +74,7 @@ export class ConfirmWhatsappOwnerHttpController {
     description: 'Too many wrong codes: ask for a new one',
     code: 'WHATSAPP_014',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async confirm(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

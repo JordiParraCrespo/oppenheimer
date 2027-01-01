@@ -85,8 +85,10 @@ function setup(
 
   const turns = watched(
     botTurnRepositoryFake({
-      findForRun: async (id) =>
-        id === asked.id ? Some(asked) : id === yours.id ? Some(yours) : None,
+      findForRun: async (id) => {
+        const stored = [asked, yours].find((turn) => turn.id === id);
+        return stored ? Some(stored) : None;
+      },
       enqueueAnswer: async () => options.queued ?? 'staged',
     }),
   );

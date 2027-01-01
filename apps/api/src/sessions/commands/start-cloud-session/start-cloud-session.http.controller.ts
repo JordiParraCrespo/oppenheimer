@@ -84,6 +84,7 @@ export class StartCloudSessionHttpController {
     description: 'The provider did not answer',
     code: 'CLOUD_AGENTS_006',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,
@@ -97,10 +98,7 @@ export class StartCloudSessionHttpController {
       idempotencyKey: idempotencyKey?.trim() || null,
       origin: 'person',
     });
-    const { sessionId } = await this.commandBus.execute<
-      StartCloudSessionCommand,
-      SessionCommandResult
-    >(command);
+    const { sessionId }: SessionCommandResult = await this.commandBus.execute(command);
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );

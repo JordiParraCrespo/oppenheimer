@@ -19,6 +19,7 @@ import { uuidV5 } from '../follow-ups/bot-routine.policy';
 import { estimateTokens } from '../messages/bot-history.policy';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import { startOf } from '../tools/bot-tool-text.policy';
 import { fencedAnswer } from '../turns/bot-job-answer.policy';
 import {
   MEMORY_CHOICE_RULE,
@@ -250,7 +251,7 @@ export function readDream(
   if (facts.length + left > BOT_MEMORY_FACTS_MAX) return null;
   const summary =
     typeof parsed.summary === 'string' && parsed.summary.trim()
-      ? oneLine(parsed.summary).slice(0, BOT_DREAM_NOTE_MAX)
+      ? startOf(oneLine(parsed.summary), BOT_DREAM_NOTE_MAX)
       : null;
   return { facts, note: summary };
 }

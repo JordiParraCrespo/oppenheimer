@@ -13,7 +13,7 @@ import {
 } from '../../application/skills/bot-skill-curation.resolver';
 import { skillCurationWriteRefusedLog } from '../../application/skills/bot-skill-curation-log.factory';
 import { mergedUsedAt } from '../../domain/skills/bot-skill-curation.policy';
-import { isFinalRefusal } from '../../domain/skills/bot-skill-review.policy';
+import { isFinalRefusal } from '../../domain/turns/bot-provider-hold.policy';
 import { CurateBotSkillsCommand } from './curate-bot-skills.command';
 
 /**

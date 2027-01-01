@@ -20,9 +20,13 @@ const COLLABORATOR =
 
 const nameOf = (type) => (type && ts.isTypeReferenceNode(type) ? type.typeName.getText() : '');
 
-/** An object written out where it stands. One that spreads another only adds to it. */
+/**
+ * An object written out where it stands. One that opens with a spread only adds to another; one
+ * that ends with it, `{ post: vi.fn(), ...overrides }`, is written out and lets a test differ.
+ */
 const isWrittenOut = (node) =>
-  ts.isObjectLiteralExpression(node) && !node.properties.some(ts.isSpreadAssignment);
+  ts.isObjectLiteralExpression(node) &&
+  !(node.properties[0] && ts.isSpreadAssignment(node.properties[0]));
 
 const hasMethods = ({ properties }) =>
   properties.some(
@@ -77,6 +81,23 @@ function declaredValueOf(node) {
   return node;
 }
 
+/** The type a name was declared with, in the nearest block around its use that declares it. */
+function declaredTypeOf(name) {
+  for (let scope = name.parent; scope; scope = scope.parent) {
+    const declared = (scope.statements ?? [])
+      .flatMap((statement) => statement.declarationList?.declarations ?? [])
+      .find((each) => each.name.getText() === name.text);
+    if (declared) return nameOf(declared.type);
+  }
+  return '';
+}
+
+/** `owners = { … }`, as a `beforeEach` fills what the block around it declares. */
+const isFilled = (node) =>
+  ts.isBinaryExpression(node) &&
+  node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+  ts.isIdentifier(node.left);
+
 /** The objects a file writes out where a port is expected, each with the name of its type. */
 function writtenOutIn(file) {
   const objects = new Map();
@@ -100,6 +121,7 @@ function writtenOutIn(file) {
 
   (function walk(node) {
     if (ts.isVariableDeclaration(node)) look(node.initializer, nameOf(node.type));
+    if (isFilled(node)) look(node.right, declaredTypeOf(node.left));
     if (ts.isSatisfiesExpression(node)) look(node.expression, nameOf(node.type));
     if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node)) {
       look(answerOf(node), nameOf(node.type));

@@ -56,6 +56,7 @@ export class MoveTaskHttpController {
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   @ApiProblemResponse({ status: 409, description: 'Stale position', code: 'TASKS_006' })
   @ApiProblemResponse({ status: 409, description: 'Changed since it was read', code: 'TASKS_008' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async move(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

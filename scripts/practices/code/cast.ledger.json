@@ -1,7 +1,4 @@
 {
-  "apps/api/src/app.module.ts": 2,
-  "apps/api/src/redis/infrastructure/redis-connection.adapter.ts": 1,
-  "apps/api/src/redis/infrastructure/redis-pub-sub.adapter.ts": 1,
   "apps/cli/src/lib/config.ts": 1,
   "apps/extension/src/sessions/api-error.ts": 1,
   "apps/extension/src/sessions/chat.ts": 1,
@@ -9,7 +6,6 @@
   "apps/mcp/src/server.ts": 1,
   "apps/mobile/app/(app)/_layout.tsx": 1,
   "packages/backend/agents/src/claude/claude-host-bot-engine.ts": 1,
-  "packages/backend/agents/src/openai/openai-compaction.ts": 2,
   "packages/backend/authz/src/ability/can-access-row.ts": 1,
   "packages/backend/authz/src/grants/can-grant.ts": 1,
   "packages/backend/cache/src/redis-cache.service.ts": 1,
@@ -21,6 +17,5 @@
   "packages/frontend/design-system/web/src/components/chip-select.tsx": 3,
   "packages/frontend/design-system/web/src/components/drag.tsx": 1,
   "packages/frontend/mobile/src/platform/lib/event-source.ts": 2,
-  "packages/shared/src/schemas/api-token.schema.ts": 1,
   "packages/translations/namespaces.ts": 1
 }

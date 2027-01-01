@@ -138,7 +138,7 @@ export function readSkillPackage(
     if (content === null) return refuse({ reason: 'binary', path: entry.path });
     texts.push({ path: entry.path, content, bytes: entry.bytes });
   }
-  texts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  texts.sort(byPath);
 
   const skillFile = texts.find((file) => file.path === SKILL_FILE)?.content ?? '';
   const parsed = parseSkillFile(skillFile, parseYaml);
@@ -275,4 +275,10 @@ function parseSkillFile(
 
 function stringField(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+/** By code unit, whatever the machine's locale. */
+function byPath(a: { path: string }, b: { path: string }): number {
+  if (a.path === b.path) return 0;
+  return a.path < b.path ? -1 : 1;
 }

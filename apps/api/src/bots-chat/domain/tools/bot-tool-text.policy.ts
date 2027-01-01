@@ -101,8 +101,7 @@ export const WORDS_ON_CARD_MAX = 200;
 
 /** Someone's words in one line, cut to fit a Needs input card, the mark among what is kept. */
 export function clippedForCard(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > WORDS_ON_CARD_MAX ? `${flat.slice(0, WORDS_ON_CARD_MAX - 1)}…` : flat;
+  return clipped(text.replace(/\s+/g, ' ').trim(), WORDS_ON_CARD_MAX);
 }
 
 /**

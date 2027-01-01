@@ -50,14 +50,12 @@ export class TelegramAnswerResolver {
   ): Promise<Map<string, TelegramInboundAction>> {
     const actions = new Map<string, TelegramInboundAction>();
     for (const draft of drafts) {
-      const action = telegramInboundAction(account, draft, now);
-      const decided: TelegramInboundAction =
-        action.kind !== 'link'
-          ? action
-          : (await this.claim(account, action.code, draft, now))
-            ? { kind: 'reply', text: TELEGRAM_LINKED_LINE }
-            : { kind: 'stranger' };
-      actions.set(messageKey(draft), decided);
+      let action = telegramInboundAction(account, draft, now);
+      if (action.kind === 'link') {
+        const isClaimed = await this.claim(account, action.code, draft, now);
+        action = isClaimed ? { kind: 'reply', text: TELEGRAM_LINKED_LINE } : { kind: 'stranger' };
+      }
+      actions.set(messageKey(draft), action);
     }
     return actions;
   }

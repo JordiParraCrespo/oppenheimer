@@ -4,7 +4,7 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
-import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
+import { reviewSessionRepositoryFake } from '../../../__tests__/pull-requests-ports.spec-support';
 import { StartReviewSessionCommand } from '../start-review-session.command';
 import { StartReviewSessionCommandHandler } from '../start-review-session.command-handler';
 
@@ -43,10 +43,7 @@ function setup(fromFork = false) {
       },
     }),
   } satisfies Pick<PullRequestReadPort, 'pullRequest'>;
-  const reviews = {
-    link: vi.fn().mockResolvedValue(undefined),
-    startedIn: vi.fn(),
-  } satisfies ReviewSessionRepositoryPort;
+  const reviews = reviewSessionRepositoryFake({ link: async () => undefined });
   const commandBus = { execute: vi.fn().mockResolvedValue({ sessionId: 'session-1', hints: [] }) };
   const handler = new StartReviewSessionCommandHandler(
     pullRequestReadFake(reads),

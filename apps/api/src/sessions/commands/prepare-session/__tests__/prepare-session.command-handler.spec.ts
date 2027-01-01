@@ -4,7 +4,6 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repositories/repository-access.port';
 import { hostAccessFake, hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import type { HostKeyPort } from '../../../../hosts/application/credentials/host-key.port';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { RepositoryTokenFactory } from '../../../application/launch/repository-token.factory';
 import type { SessionDispatchPort } from '../../../application/launch/session-dispatch.port';
@@ -27,10 +26,7 @@ const SCOPE: AccessScope = {
 
 function harness() {
   const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
-  const keys: HostKeyPort = {
-    publicKeyOf: vi.fn().mockResolvedValue('key'),
-    sealFor: vi.fn().mockResolvedValue('c2VhbGVk'),
-  };
+  const keys = hostKeyFake({ publicKeyOf: async () => 'key', sealFor: async () => 'c2VhbGVk' });
   const repositories: Pick<RepositoryAccessPort, 'repositoryOf' | 'mintRepositoryToken'> = {
     repositoryOf: vi.fn().mockResolvedValue({ fullName: 'acme/xrp-mobile', defaultBranch: 'main' }),
     mintRepositoryToken: vi
@@ -46,7 +42,7 @@ function harness() {
     keys,
     repositoryAccessFake(repositories),
     sessionDispatchFake(dispatch),
-    new RepositoryTokenFactory(repositoryAccessFake(repositories), hostKeyFake(keys)),
+    new RepositoryTokenFactory(repositoryAccessFake(repositories), keys),
   );
   return { dispatch, handler };
 }

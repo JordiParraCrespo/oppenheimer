@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { cloudRunsFake } from '../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../cloud-agents/domain/cloud-agents.errors';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
@@ -176,12 +177,10 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
         outbox,
         systemClock,
       ),
-      {
+      cloudRunsFake({
         launch: (...asked) => cloud.launch(...asked),
         find: (...asked) => cloud.find(...asked),
-        read: () => Promise.reject(new Error('no run is read here')),
-        followUp: () => Promise.reject(new Error('no follow-up is sent here')),
-      },
+      }),
       plan,
       sessionNamingResolverFake({ propose: async () => null, record: async () => undefined }),
       systemClock,

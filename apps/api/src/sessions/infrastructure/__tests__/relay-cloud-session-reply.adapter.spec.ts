@@ -1,10 +1,11 @@
 import type { HostId } from '@oppenheimer/shared';
 import { testId } from '../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { cloudReplySchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import type { RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import {
   CLOUD_REPLY_TIMEOUT_MS,
@@ -26,12 +27,9 @@ function linkOf(hostId: HostId, capabilities: RunnerCapability[]) {
 }
 
 function harness(online: RunnerLink[]) {
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn((hostId: HostId) => online.find((link) => link.hostId === hostId)),
-  };
+  const links = linkRegistryFake({
+    find: (hostId) => online.find((link) => link.hostId === hostId),
+  });
   const replies = new InProcessLinkReplies();
   return { replies, adapter: new RelayCloudSessionReplyAdapter(links, replies) };
 }

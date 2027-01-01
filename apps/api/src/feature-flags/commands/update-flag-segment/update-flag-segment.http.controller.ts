@@ -41,6 +41,7 @@ export class UpdateFlagSegmentHttpController {
   @ApiResponse({ status: 200, type: FlagSegmentResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Segment not found', code: 'FLAG_004' })
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateFlagSegment(
     @Param('key') key: string,
     @Body() body: UpdateFlagSegmentRequest,

@@ -165,13 +165,18 @@ describe('bots (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = newId();
+    userId = await insertUser();
+  });
+
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
+      [id, `${id}@example.com`],
     );
-  });
+    return id;
+  }
 
   async function insertOrganization(): Promise<OrganizationId> {
     const id = newId<OrganizationId>();
@@ -1135,6 +1140,83 @@ describe('bots (integration)', () => {
     expect((await documents.findRevisions(scope(), theirs.id, 'soul', 50)).items).toEqual([]);
     expect(await memory.findAll(scope(), theirs.id)).toEqual([]);
     expect(await bots.findAll(scopeOf(null))).toEqual([]);
+  });
+
+  // What breaks this: a read, or a list's total, without the workspace's clause.
+  it('names, pages and finds by key no other workspace’s bot, and narrows a page by creator', async () => {
+    const other = await insertOrganization();
+    const colleague = await insertUser();
+    const theirs = await create('Theirs', { organization: other });
+    await dataSource.query(`UPDATE bot SET "idempotencyKey" = 'key' WHERE id = $1`, [theirs.id]);
+    await create('Ana');
+    await create('Bea', { createdBy: colleague });
+
+    expect(await bots.namesIn(scope())).toEqual(['Ana', 'Bea']);
+    expect((await bots.findOneByIdempotencyKey(scope(), 'key')).isNone()).toBe(true);
+    expect((await bots.findOneByIdempotencyKey(scopeOf(other), 'key')).unwrap().id).toBe(theirs.id);
+
+    const page = await bots.findPage(scope(), { createdByUserId: userId }, 0, 50);
+    expect([page.total, page.items.map((bot) => bot.name)]).toEqual([1, ['Ana']]);
+    expect((await bots.findPage(scope(), {}, 0, 50)).total).toBe(2);
+    expect((await bots.findPage(scope(), { ids: [theirs.id] }, 0, 50)).total).toBe(0);
+  });
+
+  it('finds a bot for its home host alone', async () => {
+    const [home, another] = [await insertHost(), await insertHost()];
+    const ana = await create('Ana', { homeHostId: home });
+    expect((await bots.findForHomeHost(home, ana.id)).unwrap().id).toBe(ana.id);
+    expect((await bots.findForHomeHost(another, ana.id)).isNone()).toBe(true);
+  });
+
+  // What breaks this: a write that goes by the bot's id alone.
+  it('writes and deletes a bot only in the workspace the caller loaded it from', async () => {
+    const theirs = await create('Theirs', { organization: await insertOrganization() });
+    const claimed = () =>
+      BotEntity.create({ id: theirs.id, props: { ...theirs.getProps(), organizationId } });
+    const renamed = claimed();
+    renamed.edit({ name: 'Mine' }, new Date());
+    expect(await bots.save(renamed)).toBe('missing');
+    await bots.delete(claimed());
+    expect([...(await bots.namesById(scopeOf(theirs.organizationId)))]).toEqual([
+      [theirs.id, 'Theirs'],
+    ]);
+  });
+
+  it('renumbers no other workspace’s ungrouped bots when one is placed', async () => {
+    const other = await insertOrganization();
+    await create('First of theirs', { organization: other });
+    await create('Second of theirs', { organization: other });
+    await create('Ana');
+    const bea = await create('Bea');
+    bea.moveTo(null, 0);
+    expect(await bots.save(bea)).toBe('saved');
+    expect(await order(null)).toEqual([
+      ['Bea', 0],
+      ['Ana', 1],
+    ]);
+    expect((await bots.findAll(scopeOf(other))).map((bot) => [bot.name, bot.position])).toEqual([
+      ['First of theirs', 0],
+      ['Second of theirs', 1],
+    ]);
+  });
+
+  it('makes no bot from a creator or a source of another workspace', async () => {
+    const theirs = await create('Theirs', { organization: await insertOrganization() });
+    const made = () =>
+      BotEntity.createNew({
+        organizationId,
+        createdByUserId: userId,
+        name: 'Ana',
+        description: '',
+        avatarColor: 'mint',
+        groupId: null,
+        homeHostId: null,
+        provider: 'anthropic',
+      });
+    const creator = { botId: theirs.id, permission: theirs.permission };
+    expect(await bots.insert(made(), [], { creator })).toBe('creator-changed');
+    expect(await bots.insert(made(), [], { copyOf: theirs.id })).toBe('missing');
+    expect(await bots.findAll(scope())).toEqual([]);
   });
 
   it('deletes a bot with its documents, history and memory', async () => {

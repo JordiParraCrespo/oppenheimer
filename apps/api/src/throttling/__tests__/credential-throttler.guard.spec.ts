@@ -1,20 +1,22 @@
 import { Reflector } from '@nestjs/core';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import { AppError } from '@oppenheimer/backend-core';
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpContext } from '../../__tests__/http-context.spec-support';
 import {
   type AuthFailureLimiterFake,
   authFailureLimiterFake,
+  type CredentialCutoffRepositoryFake,
   type CredentialOwnerFake,
+  type CredentialResolverFake,
   type CredentialVerifierFake,
+  credentialCutoffRepositoryFake,
   credentialOwnerFake,
+  credentialResolverFake,
   credentialVerifierFake,
 } from '../../auth/__tests__/auth-ports.spec-support';
-import type { CredentialResolverPort } from '../../auth/application/credential-resolver.port';
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { CredentialScopeResolver } from '../../auth/application/credential-scope.resolver';
-import type { CredentialCutoffRepositoryPort } from '../../auth/database/credential-cutoff.repository.port';
 import type { ScopedRequest } from '../../auth/domain/scope-context.types';
 import { CredentialThrottlerGuard } from '../guards/credential-throttler.guard';
 
@@ -70,8 +72,8 @@ describe('CredentialThrottlerGuard', () => {
   let owners: CredentialOwnerFake;
   let registry: CredentialResolverRegistry;
   let failures: AuthFailureLimiterFake;
-  let findCutoff: Mock<CredentialCutoffRepositoryPort['findCutoff']>;
-  let apiTokenResolve: Mock<CredentialResolverPort['resolve']>;
+  let cutoffs: CredentialCutoffRepositoryFake;
+  let apiTokens: CredentialResolverFake;
   let credentials: CredentialScopeResolver;
   let guard: SteppedGuard;
 
@@ -84,30 +86,27 @@ describe('CredentialThrottlerGuard', () => {
     });
     owners = credentialOwnerFake();
     failures = authFailureLimiterFake({ retryAfter: async () => 0 });
-    findCutoff = vi.fn();
+    cutoffs = credentialCutoffRepositoryFake();
     registry = new CredentialResolverRegistry();
-    apiTokenResolve = vi.fn();
-    registry.registerAll([
-      {
-        kind: 'api-token',
-        recognises: (presented) => presented.startsWith('oppenheimer_pat_'),
-        resolve: apiTokenResolve,
-      },
-    ]);
+    apiTokens = credentialResolverFake({
+      kind: 'api-token',
+      recognises: (presented) => presented.startsWith('oppenheimer_pat_'),
+    });
+    registry.registerAll([apiTokens]);
 
-    credentials = new CredentialScopeResolver(registry, verifier, owners, { findCutoff }, failures);
+    credentials = new CredentialScopeResolver(registry, verifier, owners, cutoffs, failures);
     guard = new SteppedGuard();
     // Property-injected in production; set directly here.
     Object.assign(guard, { credentials, failures });
   });
 
   const expectNoLookups = () => {
-    expect(apiTokenResolve).not.toHaveBeenCalled();
+    expect(apiTokens.resolve).not.toHaveBeenCalled();
     expect(verifier.verifyOAuthGrant).not.toHaveBeenCalled();
     expect(verifier.verifySession).not.toHaveBeenCalled();
     expect(owners.findActiveOwner).not.toHaveBeenCalled();
     expect(owners.requireActiveOwner).not.toHaveBeenCalled();
-    expect(findCutoff).not.toHaveBeenCalled();
+    expect(cutoffs.findCutoff).not.toHaveBeenCalled();
   };
 
   it('keys a credential on whatever rateLimitKey returned, without looking it up', async () => {

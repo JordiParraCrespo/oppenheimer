@@ -41,7 +41,11 @@ export class AddModelProviderKeyHttpController {
       'Stored after the keys there. A call tries them in order and moves to the next when one runs out of credit. Sealed, and never returned.',
   })
   @ApiResponse({ status: 204 })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 404, description: 'No such model provider', code: 'BOTS_012' })
   @ApiProblemResponse({
     status: 409,

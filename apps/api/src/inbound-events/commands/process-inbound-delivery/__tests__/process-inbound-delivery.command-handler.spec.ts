@@ -1,15 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import type { OrganizationId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testId } from '../../__tests__/ids.spec-support';
-import type { ExternalEventSourcePort } from '../application/external-event-source.port';
-import { ExternalEventSourceRegistry } from '../application/external-event-source.registry';
-import { ProcessInboundDeliveryCommand } from '../commands/process-inbound-delivery/process-inbound-delivery.command';
-import { ProcessInboundDeliveryCommandHandler } from '../commands/process-inbound-delivery/process-inbound-delivery.command-handler';
-import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
-import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import {
+  externalEventSourceFake,
+  inboundEventRepositoryFake,
+} from '../../../__tests__/inbound-events-ports.spec-support';
+import { ExternalEventSourceRegistry } from '../../../application/external-event-source.registry';
+import type { ExternalEvent, InboundDelivery } from '../../../domain/external-event.types';
+import { ProcessInboundDeliveryCommand } from '../process-inbound-delivery.command';
+import { ProcessInboundDeliveryCommandHandler } from '../process-inbound-delivery.command-handler';
 
 const RECEIVED_AT = new Date('2026-09-28T12:00:00Z');
 
@@ -47,12 +48,12 @@ function build(events: ExternalEvent[]) {
     ),
     markFailed: vi.fn(),
   };
-  const source = {
-    id: 'github' as const,
+  const source = externalEventSourceFake({
+    id: 'github',
     accepts: () => true,
     normalize: () => events,
-    resolveTenants: vi.fn(async () => [testId<OrganizationId>('org-1')]),
-  } satisfies ExternalEventSourcePort;
+    resolveTenants: async () => [testId('org-1')],
+  });
   const registry = new ExternalEventSourceRegistry();
   registry.registerAll([source]);
   const handler = new ProcessInboundDeliveryCommandHandler(

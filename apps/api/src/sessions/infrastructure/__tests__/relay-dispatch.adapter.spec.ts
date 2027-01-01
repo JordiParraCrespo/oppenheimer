@@ -1,5 +1,9 @@
 import type { HostId, OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  linkRegistryFake,
+  parkedFileFake,
+} from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -10,8 +14,6 @@ import {
   sessionInputSchema,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
-import type { ParkedFilePort } from '../../../links/application/parked-file.port';
 import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
@@ -27,7 +29,9 @@ const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 /** What the launch factory reads off the workspace. */
 const NAMES = { organizationSlug: 'jordi', workspaceId: ORG };
 
-function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEntity {
+function session(
+  agent: 'claude-code' | 'shell' | 'antigravity' = 'claude-code',
+): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
     organizationId: ORG,
     projectId: PROJECT,
@@ -59,18 +63,8 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const images = {
-    park: vi.fn(),
-    stage: vi.fn(),
-    claim: vi.fn(),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort;
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const images = parkedFileFake({ park: async () => undefined });
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   return { link, images, adapter: new RelayDispatchAdapter(links, images) };
 }
 
@@ -266,6 +260,39 @@ describe('RelayDispatchAdapter', () => {
       expect(vi.mocked(link.send).mock.calls[0]?.[0]).not.toHaveProperty('codexEnvironment');
     });
   });
+
+  // Breaks when an Antigravity cloud session is sent a conversation its host would look for,
+  // or an agent with no such cloud is sent a project it has no flag for.
+  it.each([
+    ['antigravity', 'App', { remote: { project: 'App' } }],
+    ['antigravity', null, {}],
+    ['claude-code', 'App', { conversation: 'its own' }],
+  ] as const)(
+    'opens the conversation of %s with the remote project %s',
+    async (agent, remoteProject, opened) => {
+      const { adapter, link } = harness(true, ['session.image', 'session.cloud.antigravity']);
+      const entity = session(agent);
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: { agent, launch: { remoteProject } },
+          occurredAt: new Date(),
+        },
+      ]);
+
+      await adapter.create(entity, {
+        ...NAMES,
+        branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k',
+      });
+
+      const { launch } = sessionCreateSchema.parse(vi.mocked(link.send).mock.calls[0]?.[0]);
+      const { remote, conversation } = launch ?? {};
+      expect({ ...(remote && { remote }), ...(conversation && { conversation }) }).toEqual(
+        'conversation' in opened ? { conversation: entity.id } : opened,
+      );
+    },
+  );
 
   describe('a session in a folder on the host', () => {
     const inFolder = () =>

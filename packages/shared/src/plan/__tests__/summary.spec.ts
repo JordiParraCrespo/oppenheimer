@@ -59,6 +59,22 @@ describe('summarizePlan', () => {
     expect(summary.nextMilestone?.name).toBe('Empty');
   });
 
+  it('picks the first listed of two milestones due the same day, and never an undated one', () => {
+    const milestone = (id: string, targetDate: string | null) => ({
+      id,
+      projectId: 'p1',
+      name: id,
+      targetDate,
+    });
+    const next = (...listed: ReturnType<typeof milestone>[]) =>
+      summarizePlan([], listed, '2026-10-13')[0].nextMilestone?.name;
+    const first = milestone('first', '2026-11-01');
+    expect(next(milestone('undated', null), first, milestone('second', '2026-11-01'))).toBe(
+      'first',
+    );
+    expect(next(milestone('undated', null))).toBeUndefined();
+  });
+
   it('names a project’s state from its tasks', () => {
     const states = summarizePlan(
       [

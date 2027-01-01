@@ -30,6 +30,12 @@ describe('resolveBotEngine', () => {
       { provider: 'openai', model: 'gpt-5.6-terra', effort: 'ultra' },
     ],
     [
+      'a new provider and model take no effort from the old ones, though the model offers it',
+      opusHigh,
+      { provider: 'openai', model: 'gpt-5.6-terra' },
+      { provider: 'openai', model: 'gpt-5.6-terra', effort: null },
+    ],
+    [
       'a new provider with an effort only checks it against its default model',
       defaults,
       { provider: 'glm', effort: 'low' },

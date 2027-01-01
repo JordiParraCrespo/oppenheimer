@@ -40,7 +40,11 @@ export class FindSessionAnalyticsBreakdownHttpController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiResponse({ status: 200, type: SessionAnalyticsBreakdownResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindSessionAnalyticsBreakdownRequest,

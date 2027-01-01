@@ -115,7 +115,7 @@ export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdow
   private connection(): Redis {
     if (this.subscriber) return this.subscriber;
     const subscriber = new Redis({
-      ...redisConnectionOptions(this.configService.get('redis') as RedisConfig),
+      ...redisConnectionOptions(this.configService.getOrThrow<RedisConfig>('redis')),
       autoResubscribe: false,
     });
     subscriber.on('error', (error: Error) => {

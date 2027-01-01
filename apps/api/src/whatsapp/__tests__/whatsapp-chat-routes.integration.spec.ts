@@ -372,10 +372,12 @@ describe('whatsapp chats list (integration)', () => {
         isOwner: false,
       });
     }
-    const byText = (a: string | null, b: string | null) =>
-      a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
-    const byId = (a: ModelChat, b: ModelChat) =>
-      a.chatId < b.chatId ? -1 : a.chatId > b.chatId ? 1 : 0;
+    const byText = (a: string | null, b: string | null) => {
+      if (a === b) return 0;
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return a < b ? -1 : 1;
+    };
     return chats
       .filter(
         (chat) => chat.isOwner || chat.kind === 'group' || !unroutable.has(digits(chat.chatId)),
@@ -389,18 +391,15 @@ describe('whatsapp chats list (integration)', () => {
           if (named !== 0) return named;
         }
         if (a.section === 3 && a.grantedAt !== b.grantedAt) return a.grantedAt - b.grantedAt;
-        return byId(a, b);
+        return byText(a.chatId, b.chatId);
       });
   }
 
-  const answerOf = (chat: ModelChat) =>
-    chat.isOwner
-      ? 'default'
-      : chat.botId === undefined
-        ? 'none'
-        : chat.botId === null
-          ? 'default'
-          : 'bot';
+  const answerOf = (chat: ModelChat) => {
+    if (chat.isOwner) return 'default';
+    if (chat.botId === undefined) return 'none';
+    return chat.botId === null ? 'default' : 'bot';
+  };
   const answered = (chat: ModelChat) => answerOf(chat) !== 'none';
   const phoneOf = (chatId: string) => {
     const [user, server] = chatId.split('@');
@@ -416,8 +415,10 @@ describe('whatsapp chats list (integration)', () => {
     if (by === 'none' || by === 'default') return answerOf(chat) === by;
     return answerOf(chat) === 'bot' && chat.botId === by;
   };
-  const kindOf = (tab: WhatsappChatTab | undefined) =>
-    tab === undefined ? null : tab === 'group' ? 'group' : 'direct';
+  const kindOf = (tab: WhatsappChatTab | undefined) => {
+    if (tab === undefined) return null;
+    return tab === 'group' ? 'group' : 'direct';
+  };
 
   /** What the model says the list answers for one narrowing. */
   function expected(tab: WhatsappChatTab | undefined, by: string, q: string) {

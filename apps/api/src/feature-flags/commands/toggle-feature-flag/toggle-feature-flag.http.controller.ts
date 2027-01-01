@@ -39,6 +39,7 @@ export class ToggleFeatureFlagHttpController {
   })
   @ApiResponse({ status: 200, type: FeatureFlagResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such flag in the catalog', code: 'FLAG_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async toggleFeatureFlag(
     @Param('key') key: string,
     @Body() body: ToggleFeatureFlagRequest,

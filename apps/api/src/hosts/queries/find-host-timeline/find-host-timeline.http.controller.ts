@@ -46,6 +46,7 @@ export class FindHostTimelineHttpController {
   })
   @ApiResponse({ status: 200, type: HostTimelinePageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: HostId,

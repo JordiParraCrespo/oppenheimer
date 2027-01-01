@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { CHANNEL_UNANSWERED_AFTER, type FindWhatsappChatRoutesDto } from '@oppenheimer/shared';
+import {
+  CHANNEL_UNANSWERED_AFTER,
+  type FindWhatsappChatRoutesDto,
+  type WhatsappChatTab,
+} from '@oppenheimer/shared';
 import type {
   WhatsappChatListing,
   WhatsappChatRouteRecord,
@@ -17,6 +21,11 @@ import {
 } from '../domain/whatsapp-chat-route.policy';
 import { WHATSAPP_CHAT_ROUTE_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../whatsapp.di-tokens';
 import { WhatsappChatResolver } from './whatsapp-chat.resolver';
+
+const KIND_OF_TAB = { group: 'group', person: 'direct' } as const satisfies Record<
+  WhatsappChatTab,
+  string
+>;
 
 /**
  * One of the caller's numbers and its chats as Settings lists them: the ones
@@ -44,7 +53,7 @@ export class WhatsappChatRoutesResolver {
     const account = await this.chats.account(scope, accountId);
     const listing = this.listingOf(account);
     const found = await this.routes.findPage(listing, {
-      kind: filter.tab === undefined ? null : filter.tab === 'group' ? 'group' : 'direct',
+      kind: filter.tab === undefined ? null : KIND_OF_TAB[filter.tab],
       by: filter.by,
       words: whatsappChatSearchWords(filter.q),
       except: filter.except ?? null,

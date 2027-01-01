@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_VOICE_SETTINGS, voiceSettingsSchema } from '../voice.schema.js';
+import {
+  DEFAULT_VOICE_SETTINGS,
+  SYNTHESIS_VOICE_ID_MAX,
+  synthesisVoiceFormSchema,
+  transcribeVoiceSchema,
+  VOICE_VOCABULARY_MAX_TERMS,
+  VOICE_VOCABULARY_TERM_MAX,
+  voiceSettingsSchema,
+} from '../voice.schema.js';
+import { heldAt, letters, limitsHeldBy, listOf } from './refused-at.spec-support.js';
 
 /**
  * The voice choices the API stores and the console sends. What breaks if this
@@ -56,4 +65,19 @@ describe('voiceSettingsSchema', () => {
     );
     expect(valid({ synthesisProvider: 'elevenlabs', synthesisVoice: '../voices' })).toBe(false);
   });
+});
+
+it('holds a voice to its id, and a transcription to the words it is given', () => {
+  expect(
+    limitsHeldBy(synthesisVoiceFormSchema, (over) => ({
+      voice: letters(SYNTHESIS_VOICE_ID_MAX + over),
+    })),
+  ).toEqual(heldAt('voice'));
+  const everyTerm = listOf(
+    VOICE_VOCABULARY_MAX_TERMS,
+    () => `${letters(VOICE_VOCABULARY_TERM_MAX)}\n`,
+  ).join('');
+  expect(
+    limitsHeldBy(transcribeVoiceSchema, (over) => ({ vocabulary: everyTerm + letters(over) })),
+  ).toEqual(heldAt('vocabulary'));
 });

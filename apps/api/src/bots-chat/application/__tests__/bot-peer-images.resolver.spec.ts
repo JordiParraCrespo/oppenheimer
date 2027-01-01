@@ -1,10 +1,12 @@
 import { BOT_IMAGE_MAX_BYTES, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { testId } from '../../../__tests__/ids.spec-support';
-import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
 import { BotPeerImagesResolver } from '../peers/bot-peer-images.resolver';
@@ -52,14 +54,14 @@ function setup(known: BotAttachmentEntity[], bytes: Buffer | null = PNG) {
     ),
     insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => undefined),
   };
-  const files = {
-    read: vi.fn<BotAttachmentFilesPort['read']>(async () => {
+  const files = botAttachmentFilesFake({
+    read: async () => {
       if (!bytes) throw new Error('gone');
       return bytes;
-    }),
-    store: vi.fn<BotAttachmentFilesPort['store']>(async () => undefined),
-    remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => undefined),
-  };
+    },
+    store: async () => undefined,
+    remove: async () => undefined,
+  });
   const repository = botAttachmentRepositoryFake(attachments);
   const resolver = new BotPeerImagesResolver(
     new BotAttachmentStorePolicy(repository, files),

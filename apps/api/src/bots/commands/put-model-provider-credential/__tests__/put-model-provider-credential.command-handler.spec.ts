@@ -1,10 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { newId } from '@oppenheimer/backend-ddd';
 import type { OrganizationId } from '@oppenheimer/shared';
-import { modelProviderCredentialRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
+import {
+  modelProviderCredentialRepositoryFake,
+  providerKeySealerFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
 import type { ModelProviderCredentialRepositoryPort } from '../../../database/model-provider-credential.repository.port';
-import type { ProviderKeySealerPort } from '../../../infrastructure/provider-key-sealer.port';
 import { PutModelProviderCredentialCommand } from '../put-model-provider-credential.command';
 import { PutModelProviderCredentialCommandHandler } from '../put-model-provider-credential.command-handler';
 
@@ -23,11 +25,11 @@ const scope = (organizationId: OrganizationId | null = newId()): AccessScope => 
 });
 
 function setup(configured = true) {
-  const sealer: ProviderKeySealerPort = {
+  const sealer = providerKeySealerFake({
     isConfigured: () => configured,
     seal: (plaintext) => Buffer.from(`sealed(${plaintext.length})`),
     open: () => '',
-  };
+  });
   const credentials: Pick<ModelProviderCredentialRepositoryPort, 'put'> = { put: vi.fn() };
   const handler = new PutModelProviderCredentialCommandHandler(
     new ModelProviderResolver(sealer),

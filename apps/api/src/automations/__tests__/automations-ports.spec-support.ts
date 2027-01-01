@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { AutomationRunTargetPort } from '../application/runs/automation-run-target.port';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
@@ -119,5 +120,21 @@ export function automationSettingsRepositoryFake(
     find: vi.fn(answers.find ?? fake.unexpected('find')),
     findMany: vi.fn(answers.findMany ?? fake.unexpected('findMany')),
     upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
+  });
+}
+
+export type AutomationRunTargetFake = PortFake<Required<AutomationRunTargetPort>, 'kind'>;
+
+export function automationRunTargetFake(
+  answers: Partial<AutomationRunTargetPort> = {},
+): AutomationRunTargetFake {
+  const fake = fakeOf<AutomationRunTargetPort>('AutomationRunTargetPort');
+  return fake.track({
+    kind: answers.kind ?? 'session',
+    findLaunched: vi.fn(answers.findLaunched ?? fake.unexpected('findLaunched')),
+    recover: vi.fn(answers.recover ?? fake.unexpected('recover')),
+    decide: vi.fn(answers.decide ?? fake.unexpected('decide')),
+    launch: vi.fn(answers.launch ?? fake.unexpected('launch')),
+    refusalOf: vi.fn(answers.refusalOf ?? fake.unexpected('refusalOf')),
   });
 }

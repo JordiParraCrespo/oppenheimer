@@ -27,7 +27,6 @@ import { CalendarEventEntity } from '../domain/calendar-event.entity';
 import {
   type CalendarGrant,
   CalendarGrantRevokedError,
-  type CalendarProviderPort,
   type CalendarReadGrant,
   GOOGLE_CALENDAR_SCOPE,
   type ProviderEventsRead,
@@ -35,7 +34,7 @@ import {
 import { googleEventsToProvider } from '../infrastructure/google-calendar-event.util';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import { googleConnectStateResolverFake } from './calendar-collaborators.spec-support';
-import { tokenSealerFake } from './calendar-ports.spec-support';
+import { calendarProviderFake, tokenSealerFake } from './calendar-ports.spec-support';
 
 /**
  * Plan's calendar against a real Postgres: the event times the database holds, the
@@ -154,7 +153,7 @@ describe('calendar (integration)', () => {
     seal: (token: string) => Buffer.from(`sealed:${token}`),
     open: (sealed: Buffer) => sealed.toString().replace(/^sealed:/, ''),
   });
-  const provider = {
+  const provider = calendarProviderFake({
     isConfigured: () => true,
     authorizationUrl: () => 'https://accounts.example.test',
     exchange: async (code: string) => grants.get(code) ?? nextGrant,
@@ -164,7 +163,7 @@ describe('calendar (integration)', () => {
         (async () => ({ events: [], stoppedShort: false, account: null }))
       )(),
     revoke: async () => undefined,
-  } satisfies CalendarProviderPort;
+  });
   const states = googleConnectStateResolverFake({ redeem: async () => undefined });
 
   async function connectAccount(subject: string, email = `${subject}@example.com`, user = userId) {
