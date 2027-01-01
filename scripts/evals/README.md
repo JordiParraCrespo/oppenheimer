@@ -115,6 +115,10 @@ Both of these are a `CaseEval` (`support/case-eval.mjs`). `--grade <report>` gra
 saved report again, so a change to the checks costs no agent, only the judge where
 there is one.
 
+One that sends its cases to the product on a running API extends `ApiEval`
+(`support/api-eval.mjs`): it brings `cases.json`, `turn` (what is asked and kept of the
+answer) and `checks`, and takes `--grade` too. `bot-session-launch` and `voice` are two.
+
 What an eval can test without a model is in its `run.test.mjs`. That runs on
 every branch, because a change elsewhere can break a case, so keep it quick. A
 slow test goes in another `*.test.mjs` beside it, which runs on `main` and where

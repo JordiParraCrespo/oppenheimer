@@ -39,17 +39,20 @@ language halfway.
 ## Running it
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk   # once
 node scripts/stack/stack.mjs up          # or any API with dictation set up
 export VOICE_EVAL_TOKEN=…                # an API token with sessions:write
 node scripts/evals/voice/run.mjs         # every case
 node scripts/evals/voice/run.mjs --case es-login-loop
+node scripts/evals/voice/run.mjs --runs 3   # each case three times
 node scripts/evals/voice/run.mjs --grade scripts/evals/voice/reports/<file>.json
 ```
 
 `VOICE_EVAL_API` points it elsewhere (default `http://localhost:3000/api`).
 The workspace behind the token needs `voice_dictation` on.
 
-It prints a table and writes the full answers to `reports/`:
+It prints each answer with these numbers, their mean over all of them in the line of
+totals, and writes the full answers to `reports/`:
 
 - **WER**: word error rate against `expected`, lowercased and without
   punctuation or backticks, so it counts the words the person would have had
@@ -59,7 +62,8 @@ It prints a table and writes the full answers to `reports/`:
 - **Latency**: the request, stop to text. The slice 0 target is 1.5 s at p50.
 
 A case passes when its WER is no worse than Wispr Flow's on the same clip
-(under 10 % when the case has no Wispr text) and every name is right.
+(under 10 % when the case has no Wispr text) and every name is right. A clip the
+API did not answer is unsure, and the exit code is then 2.
 
 ## Privacy
 

@@ -1,7 +1,7 @@
 import { arg, evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import { Checkout, ROOT } from '../../lib/checkout.mjs';
 import { askAgent, CODING_TOOLS } from './agent.mjs';
-import { log } from './run.mjs';
+import { log, orUndecided } from './run.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_TIMEOUT_MINUTES = 30;
@@ -57,14 +57,8 @@ export class AgentEval {
   }
 
   async start() {
-    try {
-      await this.run();
-    } catch (error) {
-      console.error(error);
-      process.exitCode = 2;
-    } finally {
-      if (this.checkout) this.putAway(this.checkout);
-    }
+    await orUndecided(() => this.run());
+    if (this.checkout) this.putAway(this.checkout);
   }
 
   putAway(checkout) {
