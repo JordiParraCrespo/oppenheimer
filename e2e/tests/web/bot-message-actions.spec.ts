@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test';
-import { insertBotActivity, query } from '../../support/db';
+import { insertBotActivity, insertBotTalk, markOpen, query } from '../../support/db';
+import { connectInstallation, createSession, pairHost } from '../../support/sessions';
 import { provisionedUser, signInAs } from '../../support/web';
 
 /**
@@ -108,6 +109,65 @@ test('keeps the bar in sight over an answer taller than the pane', async ({ page
   ]);
   expect(bar?.y ?? 0).toBeGreaterThan((face?.y ?? 0) + (face?.height ?? Number.POSITIVE_INFINITY));
   await copy.click();
+});
+
+test('keeps the bar off the “Steered in” line of a message you jump to', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const owner = await provisionedUser('botactionssteer');
+  await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Jango', provider: 'glm' } })
+  ).json()) as { id: string };
+  await insertBotTalk(
+    bot.id,
+    Array.from({ length: 12 }, (_, at) => ({
+      ask: `Question ${at}`,
+      answer: 'It went through every invoice of the month. '.repeat(20),
+    })),
+  );
+  // Steered into the third turn: your words inside the bot's answer.
+  await query(
+    `INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, content, position, "createdAt")
+     SELECT "organizationId", "botId", "conversationId", "turnId", 'user', 'Only the PDF', 2, "createdAt" + interval '2 seconds'
+       FROM bot_message WHERE "botId" = $1 AND content = 'Question 2'`,
+    [bot.id],
+  );
+  await signInAs(page, owner.user);
+  await page.goto(`/bots/${bot.id}`);
+  await page
+    .getByRole('navigation', { name: 'Messages in this chat' })
+    .getByRole('button', { name: 'Only the PDF', exact: true })
+    .click();
+  const steered = page
+    .locator('[data-slot="chat-message-actions"]')
+    .filter({ hasText: 'Only the PDF' });
+  await expect(steered.getByText('Steered in')).toBeInViewport();
+  await steered.getByText('Only the PDF').hover();
+  await expect(barOf(steered)).toHaveCSS('opacity', '1');
+  await expectOverTheCorner(steered);
+});
+
+test('shows the first message’s bar whole beside a session, where no face floats', async ({
+  page,
+}) => {
+  const { owner } = await botWithTwoAnswers('botactionsside');
+  const hostId = await pairHost(owner.api, 'Quiet box');
+  const sessionId = await createSession(owner.api, hostId, await connectInstallation(owner.api));
+  await markOpen(sessionId);
+  await signInAs(page, owner.user);
+  await page.goto(`/sessions/${sessionId}`);
+  await page.getByRole('button', { name: 'Show side pane' }).click();
+  const pane = page.getByRole('complementary', { name: 'Side pane' });
+  await pane.getByRole('button', { name: 'Side chats' }).click();
+  await pane.getByRole('button', { name: 'A bot' }).click();
+  await pane.getByRole('option', { name: /Jango/ }).click();
+  const first = pane
+    .locator('[data-slot="chat-message-actions"]')
+    .filter({ hasText: 'The first invoice is ready.' });
+  await first.hover();
+  await expect(barOf(first)).toHaveCSS('opacity', '1');
+  await expect(barOf(first)).toBeInViewport({ ratio: 1 });
+  await expectOverTheCorner(first);
 });
 
 test.describe('on a touch screen', () => {

@@ -25,13 +25,10 @@ export function BotSteerMessage({
       time={time}
       actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}
     >
-      <div data-slot="bot-steer" className="flex flex-col items-end">
+      {/* The jump mark is on the whole of it, so a jump lands on the line, which the bar stands over. */}
+      <div data-slot="bot-steer" data-sent-message={message.id} className="flex flex-col items-end">
         <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
-        <ChatUserMessage
-          data-message-id={message.id}
-          data-sent-message={message.id}
-          className="w-full"
-        >
+        <ChatUserMessage data-message-id={message.id} className="w-full">
           <BotMessageText text={message.content} describeCommand={describeCommand} />
         </ChatUserMessage>
       </div>

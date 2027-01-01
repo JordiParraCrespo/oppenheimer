@@ -7,6 +7,7 @@
 /* A spec ships nothing, so a word in one that reads as a class makes no CSS. */
 @source not "../../src/**/__tests__/**";
 @source not "../../../../packages/frontend/**/__tests__/**";
+@source not "../../../../packages/frontend/**/*.spec.{ts,tsx}";
 
 /* Dark mode is class-driven. `[data-theme='dark']` is accepted too so markup
    copied from the brand's reference pages themes correctly. */

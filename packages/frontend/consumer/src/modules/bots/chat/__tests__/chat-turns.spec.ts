@@ -277,7 +277,7 @@ describe('lastSaid', () => {
     const answer = [
       said('on-the-way', 'assistant', 'On it.'),
       said('answer', 'assistant', 'Done.'),
-      said('image', 'assistant', ''),
+      said('image', 'assistant', ' \n'),
       said('steered', 'user', 'thanks'),
       said('work', 'activity', ''),
     ];

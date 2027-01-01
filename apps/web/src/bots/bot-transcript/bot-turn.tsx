@@ -29,8 +29,7 @@ const sessionLine = (thread: SessionThread | null | undefined) =>
  * Work the turn started that still runs after it is the
  * caller's to draw (`working`), in place of the live line; a turn queued
  * behind the one the bot is on draws neither (`current`), so the chat shows
- * one live line at a time; a turn that never reached its model has no trail,
- * and neither does one that only ran tools while the chat hides them.
+ * one live line at a time; a turn that never reached its model has no trail.
  *
  * Hidden tool calls (the default) make the chat read like a messenger: no
  * trace, a live line that only says the bot is thinking (no call named, no

@@ -468,7 +468,8 @@ function ChatMessageActions({
   children: React.ReactNode;
 }) {
   return (
-    <div data-slot="chat-message-actions" className={cn('group/message relative min-w-0', className)}>
+    // Focusable by a press alone: iOS gives a tap no `:hover` on what answers to nothing.
+    <div data-slot="chat-message-actions" tabIndex={-1} className={cn('group/message relative min-w-0 outline-none', className)}>
       {children}
       {/* A sticky offset counts from inside the pane's padding: the same -6.5
           twice keeps the bar over the corner of a message that stands right under it. */}

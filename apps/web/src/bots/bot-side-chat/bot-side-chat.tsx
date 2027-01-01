@@ -16,7 +16,7 @@ export function BotSideChat({ botId }: { botId: string }) {
   return (
     <QueryState>
       <QueryState.Pending>
-        <div aria-busy className="min-h-0 flex-1 overflow-hidden px-4 pt-6">
+        <div aria-busy className="min-h-0 flex-1 overflow-hidden px-4 pt-7">
           <BotTranscriptSkeleton />
         </div>
       </QueryState.Pending>

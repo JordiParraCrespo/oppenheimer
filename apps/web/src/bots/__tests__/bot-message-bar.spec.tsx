@@ -63,7 +63,7 @@ function draw({
   asked?: BotMessageEntity[];
   answer?: BotMessageEntity[];
   shown?: boolean;
-} & Partial<Pick<ComponentProps<typeof BotTurn>, 'onRetry' | 'onReact' | 'retrying'>>) {
+} & Partial<Pick<ComponentProps<typeof BotTurn>, 'onRetry' | 'onReact' | 'retrying' | 'images'>>) {
   const turn = new BotTurnEntity('t1', status, 'glm', 'glm-5', null, tokens, 0, false, at, at, at);
   render(
     <ToolCallsShownContext value={shown}>
@@ -167,6 +167,51 @@ describe('the bar over a message', () => {
   });
 });
 
+describe('what is drawn of a message, beside its bar', () => {
+  const pills = () =>
+    [...document.querySelectorAll('[data-slot="chat-reaction"]')].map((pill) => pill.textContent);
+
+  it('draws no empty words under an image, and no images under words', () => {
+    draw({ answer: [message('m1', 'assistant', '', { attachments: [picture] })] });
+    expect(document.querySelector('[data-slot="chat-reply"]')).toBeNull();
+    cleanup();
+    const images = vi.fn(() => null);
+    draw({ answer: [message('m1', 'assistant', 'Done.')], images });
+    expect(images).not.toHaveBeenCalled();
+  });
+
+  it('draws the image you sent without words, with nothing to copy', () => {
+    draw({ asked: [message('q1', 'user', '', { attachments: [picture] })], onReact: vi.fn() });
+    expect(screen.getByText('invoice.png')).toBeTruthy();
+    expect(onlyBar().queryByRole('button', { name: 'bots.chat.copyMessage' })).toBeNull();
+  });
+
+  it('draws a reaction only where there is one, yours or the bot’s', () => {
+    draw({
+      asked: [message('q1', 'user', 'Thanks')],
+      answer: [message('m1', 'assistant', 'Done.')],
+      onReact: vi.fn(),
+    });
+    expect(pills()).toEqual([]);
+    cleanup();
+    draw({
+      asked: [message('q1', 'user', 'Thanks', { botReaction: '🎉' })],
+      answer: [message('m1', 'assistant', 'Done.', { reaction: QUICK })],
+      onReact: vi.fn(),
+    });
+    expect(pills()).toEqual(['🎉', QUICK]);
+    expect(screen.getByLabelText('bots.chat.botReacted 🎉')).toBeTruthy();
+    cleanup();
+    draw({ asked: [message('q1', 'user', 'Thanks', { reaction: QUICK })], onReact: vi.fn() });
+    expect(pills()).toEqual([QUICK]);
+  });
+
+  it('offers no reaction on your message where there is nobody to take it', () => {
+    draw({ asked: [message('q1', 'user', 'Thanks')] });
+    expect(onlyBar().queryByRole('button', { name: 'common.chat.emoji.react' })).toBeNull();
+  });
+});
+
 describe('Retry, once, wherever it stands', () => {
   const replied = [message('m1', 'assistant', 'Done.')];
 
@@ -183,6 +228,13 @@ describe('Retry, once, wherever it stands', () => {
     cleanup();
     draw({ ...turn, onRetry, retrying: true });
     expect(retries().map((button) => (button as HTMLButtonElement).disabled)).toEqual([true]);
+  });
+
+  it('is on the last words, not on a blank message after them, which has no bar', () => {
+    const blank = message('m2', 'assistant', ' \n', { attachments: [picture] });
+    draw({ answer: [...replied, blank], onRetry: vi.fn() });
+    expect(onlyBar().getByRole('button', { name: 'bots.chat.retry' })).toBeTruthy();
+    expect(retries()).toHaveLength(1);
   });
 
   it('is the failure’s own on a failed turn, in both views', () => {
