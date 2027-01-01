@@ -20,6 +20,15 @@ function office(files: Record<string, string>): Buffer {
   );
 }
 
+/** The archive with each file named in `sizes` listed as unpacking to that many bytes, which is what a reader goes by. */
+function listedAs(archive: Buffer, sizes: Record<string, number>): Buffer {
+  for (const [name, bytes] of Object.entries(sizes)) {
+    const nameInDirectory = archive.lastIndexOf(name);
+    archive.writeUInt32LE(bytes, nameInDirectory - 22);
+  }
+  return archive;
+}
+
 /** Far over what these readings take, and far under what reading the text again from every tag takes. */
 const QUICK_MS = 1_500;
 
@@ -361,17 +370,25 @@ describe('DocumentAttachmentReaderAdapter', () => {
   });
 
   describe('when a file inside is too big to open', () => {
-    const TOO_BIG = ' '.repeat(41 * 1024 * 1024);
+    const MIB = 1024 * 1024;
+    const TOO_BIG = 41 * MIB;
     const LEFT_OUT = '(left out: too big to open)';
-    const readOffice = (filename: string, files: Record<string, string>) =>
-      reader.read({ filename, mimeType: '', bytes: office(files) });
+    const readOffice = (
+      filename: string,
+      files: Record<string, string>,
+      sizes: Record<string, number>,
+    ) => reader.read({ filename, mimeType: '', bytes: listedAs(office(files), sizes) });
 
     it('says so in the place of a slide, and reads the next one', async () => {
       await expect(
-        readOffice('big.pptx', {
-          'ppt/slides/slide1.xml': TOO_BIG,
-          'ppt/slides/slide2.xml': '<a:t>kept</a:t>',
-        }),
+        readOffice(
+          'big.pptx',
+          {
+            'ppt/slides/slide1.xml': '<a:t>big</a:t>',
+            'ppt/slides/slide2.xml': '<a:t>kept</a:t>',
+          },
+          { 'ppt/slides/slide1.xml': TOO_BIG },
+        ),
       ).resolves.toMatchObject({
         text: `--- Slide 1 ---\n${LEFT_OUT}\n\n--- Slide 2 ---\nkept`,
         truncated: true,
@@ -379,46 +396,64 @@ describe('DocumentAttachmentReaderAdapter', () => {
     });
 
     it('says so for a whole document', async () => {
-      await expect(readOffice('big.docx', { 'word/document.xml': TOO_BIG })).resolves.toMatchObject(
-        { text: LEFT_OUT, truncated: true },
-      );
+      await expect(
+        readOffice(
+          'big.docx',
+          { 'word/document.xml': '<w:t>big</w:t>' },
+          { 'word/document.xml': TOO_BIG },
+        ),
+      ).resolves.toMatchObject({ text: LEFT_OUT, truncated: true });
     });
 
     // What breaks this: the cells read as empty, so a bot answers from a table with no words in it.
     it('says so in each cell that names a string of a table left out', async () => {
+      const strings = { 'xl/sharedStrings.xml': '<si>big</si>' };
+      const sizes = { 'xl/sharedStrings.xml': TOO_BIG };
       await expect(
-        readOffice('big.xlsx', {
-          'xl/worksheets/sheet1.xml': '<row><c t="s"><v>0</v></c><c><v>7</v></c></row>',
-          'xl/sharedStrings.xml': TOO_BIG,
-        }),
+        readOffice(
+          'big.xlsx',
+          {
+            'xl/worksheets/sheet1.xml': '<row><c t="s"><v>0</v></c><c><v>7</v></c></row>',
+            ...strings,
+          },
+          sizes,
+        ),
       ).resolves.toMatchObject({ text: `--- Sheet 1 ---\n${LEFT_OUT},7`, truncated: true });
       await expect(
-        readOffice('numbers.xlsx', {
-          'xl/worksheets/sheet1.xml': '<row><c><v>7</v></c></row>',
-          'xl/sharedStrings.xml': TOO_BIG,
-        }),
+        readOffice(
+          'numbers.xlsx',
+          { 'xl/worksheets/sheet1.xml': '<row><c><v>7</v></c></row>', ...strings },
+          sizes,
+        ),
       ).resolves.toMatchObject({ text: '--- Sheet 1 ---\n7', truncated: false });
     });
 
     it('reads a workbook whose sheet and strings are both large', async () => {
-      const padding = ' '.repeat(18 * 1024 * 1024);
       await expect(
-        readOffice('large.xlsx', {
-          'xl/worksheets/sheet1.xml': `<row><c t="s"><v>0</v></c></row>${padding}`,
-          'xl/sharedStrings.xml': `<si>word</si>${padding}`,
-        }),
+        readOffice(
+          'large.xlsx',
+          {
+            'xl/worksheets/sheet1.xml': '<row><c t="s"><v>0</v></c></row>',
+            'xl/sharedStrings.xml': '<si>word</si>',
+          },
+          { 'xl/worksheets/sheet1.xml': 18 * MIB, 'xl/sharedStrings.xml': 18 * MIB },
+        ),
       ).resolves.toMatchObject({ text: '--- Sheet 1 ---\nword', truncated: false });
     });
 
     // What breaks this: the limit spent in the archive's order, where the strings come last.
     it('opens the strings before the sheets, and keeps a sheet’s name when another is left out', async () => {
       await expect(
-        readOffice('big.xlsx', {
-          'xl/worksheets/sheet1.xml': ' '.repeat(30 * 1024 * 1024),
-          'xl/worksheets/sheet2.xml': '<row><c t="s"><v>0</v></c></row>',
-          'xl/sharedStrings.xml': `<si>word</si>${' '.repeat(15 * 1024 * 1024)}`,
-          'xl/workbook.xml': '<sheet name="Jan"/><sheet name="Feb"/>',
-        }),
+        readOffice(
+          'big.xlsx',
+          {
+            'xl/worksheets/sheet1.xml': '<row><c><v>7</v></c></row>',
+            'xl/worksheets/sheet2.xml': '<row><c t="s"><v>0</v></c></row>',
+            'xl/sharedStrings.xml': '<si>word</si>',
+            'xl/workbook.xml': '<sheet name="Jan"/><sheet name="Feb"/>',
+          },
+          { 'xl/worksheets/sheet1.xml': 30 * MIB, 'xl/sharedStrings.xml': 15 * MIB },
+        ),
       ).resolves.toMatchObject({
         text: `--- Sheet Jan ---\n${LEFT_OUT}\n\n--- Sheet Feb ---\nword`,
         truncated: true,
