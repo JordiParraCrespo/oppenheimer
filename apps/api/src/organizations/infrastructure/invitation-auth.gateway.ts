@@ -4,7 +4,11 @@ import type { InviteMemberDto, OrganizationId } from '@oppenheimer/shared';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
-import type { AcceptedInvitation, InvitationAuthPort } from './invitation-auth.port';
+import type {
+  AcceptedInvitation,
+  InvitationAuthPort,
+  RosterInvitation,
+} from './invitation-auth.port';
 import { OrganizationAuthMapper } from './organization-auth.mapper';
 import { invokeOrganizationApi } from './organization-error.util';
 
@@ -82,7 +86,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
     return OrganizationAuthMapper.toPendingInvitations(result);
   }
 
-  async listForCaller(headers: IncomingHttpHeaders): Promise<InvitationResponseDto[]> {
+  async listForCaller(headers: IncomingHttpHeaders): Promise<RosterInvitation[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listUserInvitations({ headers: betterAuthHeaders(headers) }),
     );

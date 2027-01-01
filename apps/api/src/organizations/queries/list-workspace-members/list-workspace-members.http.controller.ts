@@ -4,8 +4,10 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { WorkspaceProblemResponses } from '../../decorators/workspace-problem-responses.decorator';
@@ -36,9 +38,14 @@ export class ListWorkspaceMembersHttpController {
   listMembers(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
   ): Promise<WorkspaceMemberResponseDto[]> {
     return this.queryBus.execute<ListWorkspaceMembersQuery, WorkspaceMemberResponseDto[]>(
-      new ListWorkspaceMembersQuery({ headers: req.headers, workspaceId: id }),
+      new ListWorkspaceMembersQuery({
+        headers: req.headers,
+        workspaceId: id,
+        resourceScope: scope?.resourceScope,
+      }),
     );
   }
 }

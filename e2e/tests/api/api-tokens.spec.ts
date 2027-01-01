@@ -141,6 +141,67 @@ test.describe('API token scope ceiling', () => {
   });
 });
 
+test.describe('A token pinned to one organization', () => {
+  // What breaks this: a route that names a workspace by its id alone, where
+  // nothing but the credential's pin says which organizations it is for.
+  test('cannot read, rename or delete a workspace of another one of its owner', async () => {
+    const { api } = await signedUpContext('pinnedtoken', { verified: true });
+    const { session } = (await (await getSession(api)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    const pinnedTo = session.activeOrganizationId;
+    const created = await api.post('/api/v1/organizations', { data: { name: 'Other' } });
+    expect(created.status(), await created.text()).toBe(201);
+    const other = ((await created.json()) as { id: string }).id;
+    const workspaceIn = async (organizationId: string) => {
+      const response = await api.post('/api/v1/workspaces', {
+        data: { name: 'Before', organizationId },
+      });
+      expect(response.status(), await response.text()).toBe(201);
+      return `/api/v1/workspaces/${((await response.json()) as { id: string }).id}`;
+    };
+    const [inside, outside] = [await workspaceIn(pinnedTo), await workspaceIn(other)];
+
+    const minted = await api.post('/api/v1/tokens', {
+      data: { name: 'pinned', scopes: ['workspaces:write'], organizationIds: [pinnedTo] },
+    });
+    expect(minted.status(), await minted.text()).toBe(201);
+    const asToken = await tokenContext(((await minted.json()) as { token: string }).token);
+    const failOnStatusCode = false;
+    for (const refused of [
+      await asToken.get(`${outside}/members`, { failOnStatusCode }),
+      await asToken.patch(outside, { data: { name: 'After' }, failOnStatusCode }),
+      await asToken.post(`${outside}/set-active`, { failOnStatusCode }),
+      await asToken.delete(outside, { failOnStatusCode }),
+    ]) {
+      expect(refused.status(), refused.url()).toBe(404);
+      expect(((await refused.json()) as { code?: string }).code, refused.url()).toBe('ORG_012');
+    }
+    const kept = (await (
+      await api.get('/api/v1/workspaces', { params: { organizationId: other } })
+    ).json()) as { name: string }[];
+    expect(kept.map(({ name }) => name)).toContain('Before');
+
+    const renamed = await asToken.patch(inside, { data: { name: 'After' } });
+    expect(renamed.status(), await renamed.text()).toBe(200);
+    await asToken.dispose();
+  });
+});
+
+test.describe('A credential nobody issued', () => {
+  // What breaks this: a made-up value beside a real session is passed over, and
+  // the request goes on as the session's under a rate-limit bucket of its own.
+  test('is refused, also beside a valid session', async () => {
+    const { api } = await signedUpContext('madeupkey', { verified: true });
+    const statusWith = async (headers: Record<string, string>) =>
+      (await api.get('/api/v1/users/me', { headers, failOnStatusCode: false })).status();
+
+    expect(await statusWith({})).toBe(200);
+    expect(await statusWith({ 'x-api-key': 'made-up' })).toBe(401);
+    expect(await statusWith({ Authorization: 'Bearer made-up' })).toBe(401);
+  });
+});
+
 test.describe('Channel owners are named in a browser session only', () => {
   // What breaks this: a leaked token with telegram:write or whatsapp:write
   // makes its holder's phone the owner's line, whose turns get the bot's full

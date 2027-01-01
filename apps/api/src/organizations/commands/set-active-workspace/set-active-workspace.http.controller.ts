@@ -5,8 +5,10 @@ import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { WorkspaceProblemResponses } from '../../decorators/workspace-problem-responses.decorator';
@@ -39,9 +41,14 @@ export class SetActiveWorkspaceHttpController {
   async setActive(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
   ): Promise<WorkspaceResponseDto | null> {
     await this.commandBus.execute<SetActiveWorkspaceCommand, AggregateID>(
-      new SetActiveWorkspaceCommand({ headers: req.headers, workspaceId: id }),
+      new SetActiveWorkspaceCommand({
+        headers: req.headers,
+        workspaceId: id,
+        resourceScope: scope?.resourceScope,
+      }),
     );
     return this.queryBus.execute<FindWorkspaceQuery, WorkspaceResponseDto>(
       new FindWorkspaceQuery({ workspaceId: id }),

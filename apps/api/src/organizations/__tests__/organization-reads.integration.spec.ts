@@ -7,6 +7,8 @@ import { createTestDatabase } from '../../__tests__/integration-services';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
+import { InvitationOrmEntity } from '../database/invitation.orm-entity';
+import { InvitationRepository } from '../database/invitation.repository';
 import { MemberOrmEntity } from '../database/member.orm-entity';
 import { MemberRepository } from '../database/member.repository';
 import { OrganizationOrmEntity } from '../database/organization.orm-entity';
@@ -30,6 +32,7 @@ describe('reading organizations and members (integration)', () => {
       type: 'postgres',
       url,
       entities: [
+        InvitationOrmEntity,
         MemberOrmEntity,
         OrganizationOrmEntity,
         RoleOrmEntity,
@@ -110,6 +113,31 @@ describe('reading organizations and members (integration)', () => {
   }
 
   const idsOf = (rows: readonly { id: string }[]) => rows.map((row) => row.id).sort();
+
+  it('lists a person’s invitations, and only those to the organizations their credential is pinned to', async () => {
+    const inviter = await seedUser();
+    const [acme, globex] = [await seedOrganization(inviter), await seedOrganization(inviter)];
+    for (const organizationId of [acme, globex]) {
+      await dataSource.query(
+        `INSERT INTO "invitation" ("id", "organizationId", "email", "role", "status", "inviterId", "expiresAt")
+         VALUES ($1, $2, 'grace@example.com', 'member', 'pending', $3, now() + interval '1 day')`,
+        [randomUUID(), organizationId, inviter],
+      );
+    }
+    const invitations = new InvitationRepository(dataSource.getRepository(InvitationOrmEntity));
+    const seenBy = async (allowed: readonly string[] | null) => {
+      const page = await invitations.findPendingForEmail(
+        { email: 'Grace@example.com', allowed },
+        { limit: 10 },
+      );
+      expect(page.total).toBe(page.items.length);
+      return page.items.map(({ organizationId }) => organizationId).sort();
+    };
+
+    expect(await seenBy(null)).toEqual([acme, globex].sort());
+    expect(await seenBy([globex])).toEqual([globex]);
+    expect(await seenBy([])).toEqual([]);
+  });
 
   it('lists the organizations a person is in, and only those their credential is pinned to', async () => {
     const [ada, grace] = [await seedUser(), await seedUser()];

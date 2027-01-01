@@ -315,6 +315,48 @@ describe('CredentialScopeResolver', () => {
     await expect(refusal).rejects.toMatchObject({ code: 'TOKEN_003' });
   });
 
+  // Regression: Better Auth skips a bearer it cannot verify and answers with the
+  // cookie's session, so the made-up one was accepted and vouched for.
+  it('refuses an unknown bearer beside a valid cookie, which it does not pass on', async () => {
+    vi.mocked(credentials.verifySession).mockImplementation(async ({ cookie }) =>
+      cookie ? verifiedSession : null,
+    );
+    const request: ScopedRequest = {
+      headers: { authorization: 'Bearer made-up', cookie: 'session=valid' },
+      ip: '203.0.113.7',
+    };
+
+    await expect(resolver.resolve(request)).rejects.toMatchObject({ code: 'TOKEN_003' });
+    expect(failures.recordFailure).toHaveBeenCalledWith('203.0.113.7');
+    expect(failures.recordSuccess).not.toHaveBeenCalled();
+    // The request itself keeps its cookie: what runs after the guards reads it.
+    expect(request.headers.cookie).toBe('session=valid');
+  });
+
+  it('refuses an unknown x-api-key, whatever credential stands beside it', async () => {
+    vi.mocked(credentials.verifySession).mockResolvedValue(verifiedSession);
+    vi.mocked(credentials.verifyOAuthGrant).mockResolvedValue({
+      userId: owner.id,
+      accessToken: 'oauth-access-token',
+      scopes: 'users:read',
+      accessTokenExpiresAt: null,
+      issuedAt: '2025-12-31T23:00:00.000Z',
+    });
+
+    await expect(
+      resolver.resolve({
+        headers: {
+          'x-api-key': 'made-up',
+          authorization: 'Bearer oauth-access-token',
+          cookie: 'session=valid',
+        },
+        ip: '203.0.113.7',
+      }),
+    ).rejects.toMatchObject({ code: 'TOKEN_003' });
+    expect(failures.recordFailure).toHaveBeenCalledWith('203.0.113.7');
+    expect(failures.recordSuccess).not.toHaveBeenCalled();
+  });
+
   it('resolves once per request, however many guards ask', async () => {
     const contributed = contribute();
     const request = requestWith('Bearer test_abc');
@@ -379,6 +421,25 @@ describe('CredentialScopeResolver', () => {
       expect(bearer).not.toContain('opaque');
       expect(bearer).toBe(header);
       expect(credentials.verifyOAuthGrant).not.toHaveBeenCalled();
+    });
+
+    it('gives one session token one bucket, however the bearer writes it', async () => {
+      vi.mocked(credentials.verifySession).mockResolvedValue(verifiedSession);
+      const bare = requestWith('Bearer session-token');
+      const key = await resolver.rateLimitKey(bare);
+
+      for (const written of ['session-token.c2ln%3D', '%73ession-token.c2ln%3D']) {
+        await expect(resolver.rateLimitKey(requestWith(`Bearer ${written}`))).resolves.toBe(key);
+      }
+      await resolver.resolve(requestWith('Bearer session-token.c2ln%3D'));
+      expect(failures.recordSuccess).toHaveBeenCalledWith(key);
+    });
+
+    it('buckets a contributed secret whole, a dot in it included', async () => {
+      contribute();
+      const one = await resolver.rateLimitKey(requestWith('Bearer test_a.b'));
+
+      expect(one).not.toBe(await resolver.rateLimitKey(requestWith('Bearer test_a.c')));
     });
 
     it('buckets a signed session cookie by its digest', async () => {

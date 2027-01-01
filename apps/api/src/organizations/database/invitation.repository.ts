@@ -11,7 +11,7 @@ import {
 } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
 import { InvitationOrmEntity } from './invitation.orm-entity';
-import type { InvitationRepositoryPort } from './invitation.repository.port';
+import type { InvitationReader, InvitationRepositoryPort } from './invitation.repository.port';
 import { OrganizationMapper } from './organization.mapper';
 
 const INVITATIONS_ORDER = byInstant('invitation', 'DESC');
@@ -41,9 +41,17 @@ export class InvitationRepository implements InvitationRepositoryPort {
     );
   }
 
-  findPendingForEmail(email: string, page: ListPageRequest): Promise<ListPage<Invitation>> {
+  findPendingForEmail(
+    { email, allowed }: InvitationReader,
+    page: ListPageRequest,
+  ): Promise<ListPage<Invitation>> {
     // IDX_invitation_email. Better Auth stores the address in lower case.
-    return this.pendingPage('invitation.email = :email', { email: email.toLowerCase() }, page);
+    return this.pendingPage(
+      `invitation.email = :email
+       AND (:allowed::uuid[] IS NULL OR invitation.organizationId = ANY(:allowed::uuid[]))`,
+      { email: email.toLowerCase(), allowed: allowed && [...allowed] },
+      page,
+    );
   }
 
   async reopen(invitationId: string): Promise<void> {
@@ -57,7 +65,7 @@ export class InvitationRepository implements InvitationRepositoryPort {
   /** Better Auth keeps an answered or cancelled invitation; only a pending one is listed. */
   private pendingPage(
     where: string,
-    params: Record<string, string>,
+    params: Record<string, string | string[] | null>,
     page: ListPageRequest,
   ): Promise<ListPage<Invitation>> {
     const query = this.invitations

@@ -5,9 +5,11 @@ import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { InvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
@@ -42,10 +44,16 @@ export class AcceptInvitationHttpController {
   async accept(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
     @CurrentUser() caller: InvitationCaller | null,
   ): Promise<InvitationResponseDto> {
     await this.commandBus.execute<AcceptInvitationCommand, AggregateID>(
-      new AcceptInvitationCommand({ headers: req.headers, invitationId: id, caller }),
+      new AcceptInvitationCommand({
+        headers: req.headers,
+        invitationId: id,
+        resourceScope: scope?.resourceScope,
+        caller,
+      }),
     );
     return this.queryBus.execute<FindInvitationQuery, InvitationResponseDto>(
       new FindInvitationQuery({ invitationId: id }),

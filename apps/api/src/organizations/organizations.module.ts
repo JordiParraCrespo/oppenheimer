@@ -5,6 +5,7 @@ import { ORGANIZATION_ERASURE } from '../auth/auth.di-tokens';
 import { UserRoleOrmEntity } from '../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../users/database/user.orm-entity';
 import { UsersModule } from '../users/user.module';
+import { CredentialReachPolicy } from './application/credential-reach.policy';
 import { MembershipAccessPolicy } from './application/membership-access.policy';
 import { WorkspaceAccountErasure } from './application/workspace-account-erasure.resolver';
 import { AcceptInvitationCommandHandler } from './commands/accept-invitation/accept-invitation.command-handler';
@@ -251,6 +252,7 @@ const adapters: Provider[] = [
     ...repositories,
     ...adapters,
     MembershipAccessPolicy,
+    CredentialReachPolicy,
     ...UsersModule.contributeAccountErasure([WorkspaceAccountErasure]),
   ],
   // Facts about a workspace for the modules that put its slug on a host,

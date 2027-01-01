@@ -3,9 +3,10 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
-import type { CredentialOwner } from '../../../auth/domain/scope-context.types';
+import type { CredentialOwner, ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { ListPage } from '../../../config/list-page';
@@ -43,12 +44,14 @@ export class ListMyInvitationsPageHttpController {
   })
   async find(
     @CurrentUser() user: CredentialOwner,
+    @CurrentScope() scope: ScopeContext | null,
     @Query() query: ListPageRequestDto,
   ): Promise<InvitationPageResponseDto> {
     const page = await this.queryBus.execute<ListMyInvitationsPageQuery, ListPage<Invitation>>(
       new ListMyInvitationsPageQuery({
         email: user.email,
         emailVerified: user.emailVerified,
+        resourceScope: scope?.resourceScope,
         page: query,
       }),
     );

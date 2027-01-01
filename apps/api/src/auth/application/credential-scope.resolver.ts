@@ -12,7 +12,12 @@ import type { CredentialCutoffRepositoryPort } from '../database/credential-cuto
 import type { AccountSelectingRequest } from '../domain/acting-account.types';
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
-import { actorMatchesNamed, presentedCredential } from '../domain/presented-credential.policy';
+import {
+  actorMatchesNamed,
+  bearerIdentity,
+  type PresentedCredential,
+  presentedCredential,
+} from '../domain/presented-credential.policy';
 import {
   isHostCredential,
   type ScopeContext,
@@ -54,9 +59,10 @@ interface Resolution {
  * its granted scopes. Every other kind is a {@link CredentialResolverPort}
  * contribution, asked in registration order.
  *
- * A bearer credential that cannot be resolved is rejected, not ignored:
- * falling back to a cookie would let a stale token act with the browser
- * session's full rights. Each credential is verified once per request,
+ * A presented credential that cannot be resolved is rejected, not ignored: a
+ * cookie beside it is never asked. Falling back to one would let a stale token
+ * act with the browser session's full rights, and a made-up one open a new
+ * rate-limit bucket for it. Each credential is verified once per request,
  * whoever asks (the scopes guard, `ApiAuthGuard`, a host guard); a session
  * token presented as a bearer is verified while ruling out an OAuth grant, and
  * that verdict is the session `ApiAuthGuard` authenticates with.
@@ -102,11 +108,11 @@ export class CredentialScopeResolver implements CredentialScopePort {
       return cookie ? `session:${digest(cookie).slice(0, 32)}` : null;
     }
 
-    if (this.contributionFor(presented)?.singleUse) {
+    if (this.contributionFor(presented.secret)?.singleUse) {
       const scope = await this.resolve(request).catch(() => null);
       return scope ? `cred:${scope.credentialId}` : null;
     }
-    return credentialKey(presented);
+    return this.credentialKeyOf(presented);
   }
 
   private resolution(request: ScopedRequest): Promise<Resolution> {
@@ -121,9 +127,9 @@ export class CredentialScopeResolver implements CredentialScopePort {
       const resolution = await this.resolvePresented(presented, request);
       refuseAnotherAccount(request, resolution);
       this.failures?.recordSuccess(
-        this.contributionFor(presented)?.singleUse && resolution.scope
+        this.contributionFor(presented.secret)?.singleUse && resolution.scope
           ? `cred:${resolution.scope.credentialId}`
-          : credentialKey(presented),
+          : this.credentialKeyOf(presented),
       );
       return resolution;
     } catch (error) {
@@ -134,13 +140,16 @@ export class CredentialScopeResolver implements CredentialScopePort {
     }
   }
 
-  private async resolvePresented(presented: string, request: ScopedRequest): Promise<Resolution> {
+  private async resolvePresented(
+    presented: PresentedCredential,
+    request: ScopedRequest,
+  ): Promise<Resolution> {
     // First contribution that claims the string owns the outcome: a resolver
     // that recognises and then refuses throws, and that refusal is the answer.
-    const resolver = this.contributionFor(presented);
+    const resolver = this.contributionFor(presented.secret);
     const resolution = resolver
-      ? { scope: await resolver.resolve(presented, request) }
-      : await this.resolveOAuthToken(request);
+      ? { scope: await resolver.resolve(presented.secret, request) }
+      : await this.resolveOwnBearer(presented, request);
     await this.refuseIfIssuedBeforeCutoff(resolution.scope);
     return resolution;
   }
@@ -164,7 +173,21 @@ export class CredentialScopeResolver implements CredentialScopePort {
     return this.registry.all().find((candidate) => candidate.recognises(presented));
   }
 
-  private async resolveOAuthToken(request: ScopedRequest): Promise<Resolution> {
+  /**
+   * The rate-limit key of a presented secret: one bucket per secret, never the
+   * secret, and one for a session token however its bearer writes it.
+   */
+  private credentialKeyOf({ secret }: PresentedCredential): string {
+    const identity = this.contributionFor(secret) ? secret : bearerIdentity(secret);
+    return `cred:${digest(identity).slice(0, 32)}`;
+  }
+
+  /** A credential of the kernel's own kinds, which only `Authorization: Bearer` carries. */
+  private async resolveOwnBearer(
+    presented: PresentedCredential,
+    request: ScopedRequest,
+  ): Promise<Resolution> {
+    if (presented.header !== 'authorization') throw new AuthInvalidCredentialError();
     const grant = await this.credentials.verifyOAuthGrant(request.headers);
 
     // Not an OAuth access token. It may still be a session token presented as
@@ -203,18 +226,15 @@ export class CredentialScopeResolver implements CredentialScopePort {
   /**
    * A bearer credential no contribution recognised and that is not an OAuth
    * grant is only acceptable as a session token. The session is kept: it is
-   * the one `ApiAuthGuard` authenticates the request with.
+   * the one `ApiAuthGuard` authenticates the request with. It is looked for
+   * without the request's cookie: Better Auth skips a bearer it cannot verify
+   * and would answer with the cookie's session.
    */
   private async requireSession(request: ScopedRequest): Promise<VerifiedSession> {
-    const session = await this.credentials.verifySession(request.headers);
+    const session = await this.credentials.verifySession({ ...request.headers, cookie: undefined });
     if (!session) throw new AuthInvalidCredentialError();
     return session;
   }
-}
-
-/** The rate-limit key of a presented secret: one bucket per secret, never the secret. */
-function credentialKey(presented: string): string {
-  return `cred:${digest(presented).slice(0, 32)}`;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DEVICE_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { percentDecoded } from '../domain/presented-credential.policy';
 
 /** Length of a base64 HMAC-SHA256, as Better Auth signs its cookies. */
 const COOKIE_SIGNATURE_LENGTH = 44;
@@ -70,7 +71,7 @@ export function isMultiCookie(sessionCookieName: string, name: string): boolean 
  * constant time.
  */
 export function unsignCookieValue(raw: string, secret: string): string | null {
-  const value = safeDecode(raw);
+  const value = percentDecoded(raw);
   const dot = value.lastIndexOf('.');
   if (dot < 1) return null;
   const token = value.slice(0, dot);
@@ -194,12 +195,4 @@ export function appendDeviceCookies(response: ServerResponse, cookies: readonly 
 
 function signatureOf(token: string, secret: string): string {
   return createHmac('sha256', secret).update(token, 'utf8').digest('base64');
-}
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }

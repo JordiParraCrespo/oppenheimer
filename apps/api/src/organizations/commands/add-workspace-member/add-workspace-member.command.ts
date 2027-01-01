@@ -1,16 +1,18 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { UserId } from '@oppenheimer/shared';
+import type { ResourceScope, UserId } from '@oppenheimer/shared';
 
 export class AddWorkspaceMemberCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
   readonly workspaceId: string;
+  readonly resourceScope: ResourceScope | undefined;
   readonly userId: UserId;
 
   constructor(props: CommandProps<AddWorkspaceMemberCommand>) {
     super(props);
     this.headers = props.headers;
     this.workspaceId = props.workspaceId;
+    this.resourceScope = props.resourceScope;
     this.userId = props.userId;
   }
 }

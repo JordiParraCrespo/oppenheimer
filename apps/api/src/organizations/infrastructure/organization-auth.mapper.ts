@@ -4,12 +4,11 @@ import type { Invitation } from '../domain/invitation.types';
 import { organizationMetadataOf } from '../domain/organization-metadata.policy';
 import type {
   FullOrganizationResponseDto,
-  InvitationResponseDto,
   MemberUserResponseDto,
 } from '../dtos/organization.response.dto';
 import { OrganizationResponseMapper } from '../dtos/organization-response.mapper';
 import type { WorkspaceMemberResponseDto } from '../dtos/workspace.response.dto';
-import type { AcceptedInvitation } from './invitation-auth.port';
+import type { AcceptedInvitation, RosterInvitation } from './invitation-auth.port';
 import type { RosterMember, RosterOrganization } from './organization-auth.port';
 import { OrganizationUpstreamFailedError } from './organization-error.util';
 import type { RosterWorkspace } from './workspace-auth.port';
@@ -80,10 +79,12 @@ export class OrganizationAuthMapper {
     };
   }
 
-  static toInvitation(input: unknown): InvitationResponseDto {
-    return OrganizationResponseMapper.toInvitation(
-      OrganizationAuthMapper.toInvitationRecord(input),
-    );
+  static toInvitation(input: unknown): RosterInvitation {
+    const invitation = OrganizationAuthMapper.toInvitationRecord(input);
+    return {
+      ...OrganizationResponseMapper.toInvitation(invitation),
+      organizationId: invitation.organizationId,
+    };
   }
 
   static toInvitationRecord(input: unknown): Invitation {
@@ -109,7 +110,7 @@ export class OrganizationAuthMapper {
     };
   }
 
-  static toInvitations(input: unknown): InvitationResponseDto[] {
+  static toInvitations(input: unknown): RosterInvitation[] {
     return listOf(input).map(OrganizationAuthMapper.toInvitation);
   }
 
@@ -119,7 +120,7 @@ export class OrganizationAuthMapper {
    * every status from `listInvitations` — so the "pending invitations" endpoints
    * must drop anything already resolved, or a cancelled invite keeps coming back.
    */
-  static toPendingInvitations(input: unknown): InvitationResponseDto[] {
+  static toPendingInvitations(input: unknown): RosterInvitation[] {
     return OrganizationAuthMapper.toInvitations(input).filter(
       (invitation) => invitation.status === 'pending',
     );

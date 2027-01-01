@@ -4,8 +4,10 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { InvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
@@ -31,9 +33,12 @@ export class ListMyInvitationsHttpController {
     description: 'Those sent to the caller’s own email address that they have not answered.',
   })
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
-  listMine(@Req() req: Request): Promise<InvitationResponseDto[]> {
+  listMine(
+    @Req() req: Request,
+    @CurrentScope() scope: ScopeContext | null,
+  ): Promise<InvitationResponseDto[]> {
     return this.queryBus.execute<ListMyInvitationsQuery, InvitationResponseDto[]>(
-      new ListMyInvitationsQuery({ headers: req.headers }),
+      new ListMyInvitationsQuery({ headers: req.headers, resourceScope: scope?.resourceScope }),
     );
   }
 }

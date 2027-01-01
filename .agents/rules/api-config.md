@@ -263,7 +263,8 @@ would do its work before deciding whether to shed the request
 (`CredentialScopePort.rateLimitKey`):
 
 - a bearer or `x-api-key` → `cred:<sha256 prefix>`, one bucket per secret (a
-  host's single-use assertion is bucketed by the host it resolves to);
+  host's single-use assertion is bucketed by the host it resolves to, a session
+  token by the token, signed or not);
 - a Better Auth session cookie whose signature verifies → `session:<digest>`,
   one bucket per signed-in browser rather than one per office NAT;
 - otherwise the user id (when applied after authentication), then the IP.

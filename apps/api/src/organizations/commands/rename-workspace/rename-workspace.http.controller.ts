@@ -14,8 +14,10 @@ import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backen
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { WorkspaceProblemResponses } from '../../decorators/workspace-problem-responses.decorator';
@@ -54,10 +56,16 @@ export class RenameWorkspaceHttpController {
   async update(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
     @Body() body: UpdateWorkspaceRequest,
   ): Promise<WorkspaceResponseDto> {
     await this.commandBus.execute<RenameWorkspaceCommand, AggregateID>(
-      new RenameWorkspaceCommand({ headers: req.headers, workspaceId: id, name: body.name }),
+      new RenameWorkspaceCommand({
+        headers: req.headers,
+        workspaceId: id,
+        resourceScope: scope?.resourceScope,
+        name: body.name,
+      }),
     );
     return this.queryBus.execute<FindWorkspaceQuery, WorkspaceResponseDto>(
       new FindWorkspaceQuery({ workspaceId: id }),

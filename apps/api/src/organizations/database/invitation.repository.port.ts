@@ -4,6 +4,15 @@ import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
 
 /**
+ * Whose invitations to read, by their address in any case, and the
+ * organizations their credential is pinned to; null when it is not.
+ */
+export interface InvitationReader {
+  email: string;
+  allowed: readonly string[] | null;
+}
+
+/**
  * Reads Better Auth's `invitation` table. Invitations are issued and answered
  * through Better Auth's API, which owns the table; the writes here undo an
  * answer Better Auth has no way to take back.
@@ -17,8 +26,11 @@ export interface InvitationRepositoryPort {
     page: ListPageRequest,
   ): Promise<ListPage<Invitation>>;
 
-  /** One page of the pending invitations addressed to `email`, in any case, newest first. */
-  findPendingForEmail(email: string, page: ListPageRequest): Promise<ListPage<Invitation>>;
+  /** One page of the pending invitations addressed to the reader, newest first. */
+  findPendingForEmail(
+    reader: InvitationReader,
+    page: ListPageRequest,
+  ): Promise<ListPage<Invitation>>;
 
   /**
    * Put an accepted invitation back to `pending`, so it can be accepted again.

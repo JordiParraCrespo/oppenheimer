@@ -13,8 +13,10 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { WorkspaceProblemResponses } from '../../decorators/workspace-problem-responses.decorator';
@@ -41,9 +43,17 @@ export class DeleteWorkspaceHttpController {
       'Its members stay in the organization. The last workspace of an organization cannot be deleted.',
   })
   @ApiResponse({ status: 204 })
-  remove(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
+  ): Promise<void> {
     return this.commandBus.execute<DeleteWorkspaceCommand, void>(
-      new DeleteWorkspaceCommand({ headers: req.headers, workspaceId: id }),
+      new DeleteWorkspaceCommand({
+        headers: req.headers,
+        workspaceId: id,
+        resourceScope: scope?.resourceScope,
+      }),
     );
   }
 }

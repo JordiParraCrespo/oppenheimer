@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserId } from '@oppenheimer/shared';
+import { CredentialReachPolicy } from '../../application/credential-reach.policy';
 import {
   MembershipAccessPolicy,
   type RosterEntry,
@@ -48,9 +49,12 @@ export class AcceptInvitationCommandHandler
     @Inject(MEMBER_REPOSITORY)
     private readonly members: MemberRepositoryPort,
     private readonly membershipAccess: MembershipAccessPolicy,
+    private readonly reach: CredentialReachPolicy,
   ) {}
 
-  async execute({ headers, invitationId, caller }: AcceptInvitationCommand): Promise<AggregateID> {
+  async execute(command: AcceptInvitationCommand): Promise<AggregateID> {
+    const { headers, invitationId, caller, resourceScope } = command;
+    await this.reach.requireInvitation(resourceScope, invitationId);
     const replayed = await this.acceptedByCaller(invitationId, caller);
     if (replayed) {
       await this.organizations.setActive(headers, replayed.membership.organizationId);
