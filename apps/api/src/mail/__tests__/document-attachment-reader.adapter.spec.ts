@@ -153,10 +153,11 @@ describe('DocumentAttachmentReaderAdapter', () => {
       filename: 'a.docx',
       mimeType: '',
       bytes: office({
-        'word/document.xml': '<w:p><w:t>a  b </w:t><w:tab/></w:p><w:p><w:t>3 &lt; 4</w:t></w:p>',
+        'word/document.xml':
+          '<w:p><w:t>a  b </w:t><w:tab/></w:p><w:p><w:t>3 &lt; 4 &#8364;</w:t></w:p>',
       }),
     });
-    expect(reading).toMatchObject({ kind: 'text', text: 'a  b\n3 < 4' });
+    expect(reading).toMatchObject({ kind: 'text', text: 'a  b\n3 < 4 €' });
   });
 
   // What breaks this: a cell names a long shared string again and again, and the
@@ -209,6 +210,20 @@ describe('DocumentAttachmentReaderAdapter', () => {
     await spreadsheet(`<row>${tags}</row>`);
     await spreadsheet(tags);
     expect(performance.now() - started).toBeLessThan(QUICK_MS);
+  });
+
+  it('shows the start of a long document, and says it was cut', async () => {
+    const reading = await reader.read({
+      filename: 'a.docx',
+      mimeType: '',
+      bytes: office({
+        'word/document.xml': `${' '.repeat(2_000_000)}${'&#65;b '.repeat(300_000)}`,
+      }),
+    });
+    expect(reading).toMatchObject({
+      text: 'Ab '.repeat(ATTACHMENT_TEXT_MAX).slice(0, ATTACHMENT_TEXT_MAX),
+      truncated: true,
+    });
   });
 
   // What breaks this: a string of blanks fills nothing, so every cell that names it is read again.

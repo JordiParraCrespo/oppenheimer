@@ -21,6 +21,12 @@ const PDF_PAGES_MAX = 50;
 /** The most the files read inside an Office document may unpack to, together: a zip bomb stops here. */
 const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
 
+/**
+ * The most text of one part that is decoded, far over what a bot reads: decoding
+ * keeps a record of each entity, many times its size.
+ */
+const XML_TEXT_MAX = 100 * ATTACHMENT_TEXT_MAX;
+
 /** What stands where a file inside an Office document was too big to open, for the bot to read. */
 const LEFT_OUT = '(left out: too big to open)';
 
@@ -271,8 +277,8 @@ class SharedStrings {
 function xlsxText(archive: OfficeArchive): OfficeText {
   // What the cells point at is opened before the sheets, which have what is left.
   const workbook = archive.textOf('xl/workbook.xml') ?? '';
-  const names = [...workbook.matchAll(/<sheet\b[^<>]*\bname="([^"]*)"/g)].map((m) =>
-    decodeXml(m[1]),
+  const names = Array.from(workbook.matchAll(/<sheet\b[^<>]*\bname="([^"]*)"/g), (match) =>
+    decodeXml(match[1]),
   );
   const shared = new SharedStrings(archive.textOf('xl/sharedStrings.xml'));
   const csv = new CappedText();
@@ -327,10 +333,9 @@ function csvCell(value: string): CsvCell {
 }
 
 function xmlText(xml: string): string {
-  return decodeXml(replaceThrough(xml, '>', /<[^>]+>/g, ''))
-    .replace(/[ \t]+/g, (run, at: number, all: string) =>
-      all[at + run.length] === '\n' ? '' : run,
-    )
+  const shown = replaceThrough(xml, '>', /<[^>]+>/g, '').trimStart();
+  return decodeXml(shown.slice(0, XML_TEXT_MAX))
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n');
 }
 
