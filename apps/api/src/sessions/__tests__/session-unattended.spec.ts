@@ -371,6 +371,6 @@ describe('a muted session in its reader’s response', () => {
       now: NOW,
     });
     expect(theirs.muted).toBe(false);
-    expect(theirs.unattended?.key).toBe(`unattended:${theirs.id}:act:3`);
+    expect(theirs.unattended?.key).toBe('unattended:' + theirs.id + ':act:3');
   });
 });
