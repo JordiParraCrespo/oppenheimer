@@ -161,7 +161,10 @@ const MADE_UP = {
     '    const text = await this.groq.transcribe(audio);',
   ],
   'refusal-says-why-and-what-next': ["  const canEdit = permissions.includes('hosts:write');"],
-  'secret-stays-inside': ['      `ALTER TABLE "host" ADD COLUMN "code" TEXT`,'],
+  'secret-stays-inside': [
+    '      `ALTER TABLE "host" ADD COLUMN "code" TEXT`,',
+    '        "code" VARCHAR(64),',
+  ],
   'shell-draws-the-frame': ['<header className="sticky top-0">'],
 };
 

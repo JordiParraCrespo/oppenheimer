@@ -190,7 +190,6 @@ type SearchableFacetProps = {
   /** The `labelled` trigger's height; `md` unless the row around it is `sm`. */
   size?: FacetSize;
   icon?: React.ReactNode;
-  menuWidth?: number;
   className?: string;
   /**
    * The API searches: each change of the typed text goes to `onQueryChange`
@@ -221,7 +220,6 @@ function SearchableFacet({
   variant = 'labelled',
   size = 'md',
   icon,
-  menuWidth = 272,
   className,
   search,
   failed,
@@ -247,7 +245,7 @@ function SearchableFacet({
       <PopoverTrigger
         {...facetTriggerProps({ label, current, set, variant, size, icon, className })}
       />
-      <ChipSelectPopup density="menu" width={menuWidth} className="p-0">
+      <ChipSelectPopup density="menu" width={272} className="p-0">
         <SearchList
           aria-label={label}
           options={options}

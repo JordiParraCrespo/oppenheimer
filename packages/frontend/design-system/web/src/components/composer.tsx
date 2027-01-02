@@ -156,7 +156,6 @@ function Composer({
   engine,
   scope,
   above,
-  minRows = 3,
   labels,
   className,
   ...props
@@ -181,7 +180,6 @@ function Composer({
   scope?: React.ReactNode;
   /** A notice, fused to the field's top edge. */
   above?: React.ReactNode;
-  minRows?: number;
   /** The icon buttons' accessible names; any left out stay in English. */
   labels?: Partial<ComposerLabels>;
 }) {
@@ -232,7 +230,7 @@ function Composer({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          rows={minRows}
+          rows={3}
           // `min-h`, not `rows`: `field-sizing-content` overrides `rows`, so an
           // empty composer would collapse to one line. The floor is the export's
           // 112px (`.op-composer__input`); `rows` stays for the no-`field-sizing`
@@ -486,7 +484,7 @@ function ComposerChoices({
 /**
  * ComposerToolButton — the 28px text trigger in the composer's foot row: an
  * optional 14px leading mark set on the label's capitals (`ICON_ON_CAPS`),
- * the label, a 12px chevron when it opens a menu.
+ * the label, and the 12px chevron of the menu it opens.
  * Transparent at rest, the hover wash on hover and while its menu is open.
  * `tone="muted"` for a setting (permission level, effort) so the model, which
  * is the engine, reads darkest; `tone="warning"` for the one setting that
@@ -495,7 +493,6 @@ function ComposerChoices({
 function ComposerToolButton({
   icon,
   tone = 'default',
-  chevron = true,
   open,
   className,
   children,
@@ -503,7 +500,6 @@ function ComposerToolButton({
 }: React.ComponentProps<'button'> & {
   icon?: React.ReactNode;
   tone?: 'default' | 'muted' | 'warning';
-  chevron?: boolean;
   open?: boolean;
 }) {
   return (
@@ -530,9 +526,7 @@ function ComposerToolButton({
         ) : null}
         {children}
       </span>
-      {chevron ? (
-        <ChevronDownIcon className="size-3 opacity-60" strokeWidth={2.2} aria-hidden />
-      ) : null}
+      <ChevronDownIcon className="size-3 opacity-60" strokeWidth={2.2} aria-hidden />
     </button>
   );
 }

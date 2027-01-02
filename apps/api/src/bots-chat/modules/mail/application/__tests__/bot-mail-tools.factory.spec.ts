@@ -170,6 +170,22 @@ describe('BotMailToolsFactory', () => {
     expect(missing.content).toContain('"Work" <ana@acme.test>');
   });
 
+  // What breaks this: a bot answers from part of a contract as if it had read all of it.
+  it.each([true, false])('says that not all of an attachment is shown: %s', async (truncated) => {
+    const { tool } = setup(() => ({
+      filename: 'plan.pptx',
+      mimeType: 'application/pdf',
+      sizeBytes: 2048,
+      reading: { kind: 'text', format: 'slides', text: 'Plan', truncated },
+      bytes: Buffer.from(''),
+    }));
+    const { content } = await tool('read_mail_attachment').run(
+      { account: 'Work', message_id: 'm1', part_id: '1' },
+      { signal },
+    );
+    expect(content.includes('Not all of the file is shown')).toBe(truncated);
+  });
+
   it('reads an attachment as fenced text, and stops opening them at the turn’s limit', async () => {
     const { execute, tool } = setup(() => ({
       filename: 'invoice.pdf',
