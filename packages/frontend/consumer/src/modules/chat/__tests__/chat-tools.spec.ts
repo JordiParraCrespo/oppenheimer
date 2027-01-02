@@ -116,6 +116,7 @@ describe('humaniseToolName', () => {
     expect(humaniseToolName('fetch-URL')).toBe('Fetch URL');
     expect(humaniseToolName('mcp__my_server__list-events')).toBe('List events');
     expect(humaniseToolName('mcp__claude-in-chrome__tabs_context_mcp')).toBe('Tabs context');
+    expect(humaniseToolName('__')).toBe('__');
   });
 });
 

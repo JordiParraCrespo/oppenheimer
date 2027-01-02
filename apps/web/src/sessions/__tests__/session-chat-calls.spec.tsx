@@ -194,7 +194,7 @@ describe('a call in a session’s chat', () => {
   // Breaks if a mix wears its first call's glyph, or one sort of work loses its own.
   it('gives a group its work’s glyph, and a mix a plain one', () => {
     const glyph = (words: RegExp) =>
-      screen.getByText(words).closest('[data-slot="trace-step"]')?.querySelector('svg')?.outerHTML;
+      screen.getByText(words).closest('[data-slot="trace-group"]')?.querySelector('svg')?.outerHTML;
     show(
       call('a', 'Bash', { command: 'pnpm test' }),
       result('a', 'ok'),

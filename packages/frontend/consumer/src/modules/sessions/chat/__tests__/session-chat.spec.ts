@@ -7,6 +7,7 @@ import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatPermissionPrompt, readPermissionPrompt } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
+import { endLeftTurns } from '../session-chat-rest';
 import { latestTodos } from '../session-chat-tasks';
 import { toTurns } from '../session-chat-turns';
 import type { ChatStep } from '../session-chat-types';
@@ -2650,6 +2651,15 @@ describe('a turn the agent left without a word', () => {
     const last = chat.snapshot().turns.at(-1);
     expect(last?.working).toBe(false);
     expect(last?.steps.map((step) => step.kind)).toEqual(['reply', 'tool']);
+    expect(last?.steps[0]).toMatchObject({ note: true, truncated: false });
+  });
+
+  // Breaks if any last words, and not only a note, read as being cut off.
+  it('says nothing of a turn that ended on its answer', () => {
+    const said = assistant('a1', [{ type: 'text', text: 'Done.' }]);
+    const turns = toTurns([user('u1', 'Fix it'), said, user('u2', 'Thanks')]);
+    const ends = new Map([[turns[0]?.id ?? '', { stopped: false, failure: null, steps: 1 }]]);
+    expect(endLeftTurns(turns, ends, false)[0]?.steps).toHaveLength(1);
   });
 
   it('says a turn killed in the middle of a call was cut off, the call with it', () => {

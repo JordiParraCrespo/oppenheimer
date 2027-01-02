@@ -117,30 +117,34 @@ function sortOf(call: ChatToolCall): string {
 /** The kinds whose words count files, where a file worked on twice is one. */
 const FILE_KINDS: ReadonlySet<WordKind> = new Set(['read', 'edit', 'write']);
 
+/** One sort of work in a group: the first call of it, which names it, and all of them. */
+interface CallSort {
+  first: ChatToolCall;
+  calls: ChatToolCall[];
+}
+
 /** The sorts of work in a group, in the order the agent first came to each. */
-function sortsOf(calls: readonly ChatToolCall[]): ChatToolCall[][] {
-  const sorts = new Map<string, ChatToolCall[]>();
+function sortsOf(calls: readonly ChatToolCall[]): CallSort[] {
+  const sorts = new Map<string, CallSort>();
   for (const call of calls) {
     const sort = sorts.get(sortOf(call));
-    if (sort) sort.push(call);
-    else sorts.set(sortOf(call), [call]);
+    if (sort) sort.calls.push(call);
+    else sorts.set(sortOf(call), { first: call, calls: [call] });
   }
   return [...sorts.values()];
 }
 
 /** What the calls of one sort did: "Ran 3 commands", "Called Claude in Chrome 2 times", "Used Skill". */
-function countWords(calls: readonly ChatToolCall[], t: TFunction): string {
-  const [call] = calls;
-  if (!call) return '';
-  const kind = wordKindOf(call);
+function countWords({ first, calls }: CallSort, t: TFunction): string {
+  const kind = wordKindOf(first);
   const count = FILE_KINDS.has(kind)
     ? new Set(calls.map(({ target, id }) => target ?? id)).size
     : calls.length;
   if (isCounted(kind)) return t(COUNT_WORDS[kind], { count });
-  const app = mcpServerLabel(call.name);
+  const app = mcpServerLabel(first.name);
   return app
     ? t('sessions.chat.summary.called', { name: app, count })
-    : t('sessions.chat.summary.used', { name: call.label, count });
+    : t('sessions.chat.summary.used', { name: first.label, count });
 }
 
 /** Whether a group did one sort of work, and so wears that work's glyph. */
@@ -153,7 +157,7 @@ export const isOneSort = (calls: readonly ChatToolCall[]): boolean => sortsOf(ca
 export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
   const sorts = sortsOf(calls);
   const words = sorts.slice(0, NAMED_SORTS).map((sort) => countWords(sort, t));
-  const rest = sorts.slice(NAMED_SORTS).flat().length;
+  const rest = sorts.slice(NAMED_SORTS).flatMap((sort) => sort.calls).length;
   if (rest > 0) words.push(t('sessions.chat.summary.more', { count: rest }));
   return words.map((part, index) => (index === 0 ? part : uncapitalised(part))).join(', ');
 }
