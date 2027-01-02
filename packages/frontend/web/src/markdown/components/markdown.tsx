@@ -19,8 +19,8 @@ type Heading = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
 /**
  * What every node is rendered with: the page relative links resolve
- * against, and the write head for text still being written, which goes
- * after the last words (`tail`, the innermost block that ends the source).
+ * against, and what follows the last words (`caret`: a write head, a mark),
+ * which goes after them (`tail`, the innermost block that ends the source).
  * `line` reads the source as one line of words (`MarkdownLine`).
  */
 type Context = {
@@ -42,7 +42,7 @@ export interface MarkdownCodeBlock {
  * The block whose words end the source: the last paragraph, heading or
  * line of a list item, looked for inside the last list or quote. `null` when
  * the source ends on something with no running text (code, a table, a rule):
- * the write head then goes after it.
+ * the caret then goes after it.
  */
 function tailOf(tokens: readonly MarkdownToken[]): MarkdownToken | null {
   const last = [...tokens].reverse().find((token) => token.type !== 'space');

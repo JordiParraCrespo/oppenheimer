@@ -45,7 +45,8 @@ export function ChatToolGroup({
           icon={<Icon />}
           summary={explored ? <ChatExploredTitle live={running.length > 0} /> : summaryOf(done, t)}
           detail={explored ? exploredLine(exploredPartsOf(done)) : undefined}
-          failed={failed > 0 ? t('common.chat.tools.failedCount', { count: failed }) : undefined}
+          // Says calls, since the words beside it may count files.
+          failed={failed > 0 ? t('sessions.chat.summary.failed', { count: failed }) : undefined}
         >
           {done.map((call) => (
             <ChatToolRow key={call.id} call={call} />

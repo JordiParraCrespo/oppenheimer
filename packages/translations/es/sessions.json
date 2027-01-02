@@ -635,6 +635,9 @@
       "used_one": "Usó {{name}}",
       "used_other": "Usó {{name}} {{count}} veces",
       "used_many": "Usó {{name}} {{count}} veces",
+      "failed_one": "{{count}} llamada con error",
+      "failed_other": "{{count}} llamadas con error",
+      "failed_many": "{{count}} llamadas con error",
       "more_one": "{{count}} llamada más",
       "more_other": "{{count}} llamadas más",
       "more_many": "{{count}} llamadas más"

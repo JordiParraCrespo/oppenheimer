@@ -15,7 +15,8 @@ export function ChatNote({ text }: { text: string }) {
         code={(block) => <ChatCode code={block.code} language={block.language} />}
         caret={
           <span data-slot="chat-note-label" className="text-fg-subtle">
-            {` · ${t('sessions.chat.note')}`}
+            {/* Unbroken, so the mark never stands alone on a line. */}
+            {`\u00a0·\u00a0${t('sessions.chat.note')}`}
           </span>
         }
       />

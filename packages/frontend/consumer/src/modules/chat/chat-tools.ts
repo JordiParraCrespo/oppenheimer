@@ -319,7 +319,7 @@ export function humaniseBotToolName(name: string): string {
   if (rest.length > 0) object = [words.before, ...rest].filter(Boolean).join(' ');
   else if (PLURAL_VERBS.has(verb)) object = area.replaceAll('_', ' ');
   const sentence = [verb, object].filter(Boolean).join(' ');
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  return capitalised(sentence);
 }
 
 /** A text's first line, cut short, for a line that says what a call was pointed at. */

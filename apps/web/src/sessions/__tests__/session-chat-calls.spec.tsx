@@ -150,7 +150,7 @@ describe('a call in a session’s chat', () => {
       result('d', 'ok'),
     );
     const words = screen.getByText('fix').closest('p');
-    expect(words?.textContent).toBe('The fix is live. · sessions.chat.note');
+    expect(words?.textContent).toBe('The fix is live.\u00a0·\u00a0sessions.chat.note');
     expect(screen.queryByText(/^sessions\.chat\.thought/)).toBeNull();
     expect(
       screen.getByText(
@@ -182,7 +182,9 @@ describe('a call in a session’s chat', () => {
     expect(screen.getByRole('link', { name: 'PR 12' }).getAttribute('href')).toBe(
       'https://a.dev/12',
     );
-    expect(screen.getByText('Tests next.').textContent).toBe('Tests next. · sessions.chat.note');
+    expect(screen.getByText('Tests next.').textContent).toBe(
+      'Tests next.\u00a0·\u00a0sessions.chat.note',
+    );
   });
 
   // Breaks if every call of a connected app says the app and not what it acted on.

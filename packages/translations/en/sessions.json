@@ -620,6 +620,8 @@
       "called_other": "Called {{name}} {{count}} times",
       "used_one": "Used {{name}}",
       "used_other": "Used {{name}} {{count}} times",
+      "failed_one": "{{count}} call failed",
+      "failed_other": "{{count}} calls failed",
       "more_one": "{{count}} more call",
       "more_other": "{{count}} more calls"
     },

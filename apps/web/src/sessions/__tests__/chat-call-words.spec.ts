@@ -122,6 +122,10 @@ describe('summaryOf', () => {
     expect(summaryOf(callsOf(edit, edit, bash, bash), t)).toBe(
       'sessions.chat.summary.edit 1, common.chat.tools.group.command 2',
     );
+    const write: typeof edit = ['Write', { file_path: 'b.ts' }];
+    expect(summaryOf(callsOf(write, write), t)).toBe('sessions.chat.summary.write 1');
+    // Two that name no file are not known to be one.
+    expect(summaryOf(callsOf(['Edit', {}], ['Edit', {}]), t)).toBe('sessions.chat.summary.edit 2');
   });
 
   // Breaks if two apps, or two tools of no app, are counted as one.

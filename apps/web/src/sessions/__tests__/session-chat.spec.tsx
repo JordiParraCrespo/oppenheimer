@@ -2049,7 +2049,7 @@ describe('subagents', () => {
     expect(screen.getByText('common.chat.tools.live.agentsDone{"count":2,"done":1}')).toBeTruthy();
     const running = screen.getByText('Read the collector').closest('[data-slot="trace-step"]');
     expect(running?.hasAttribute('data-live')).toBe(true);
-    expect(screen.getByText('common.chat.tools.failedCount{"count":1}')).toBeTruthy();
+    expect(screen.getByText('sessions.chat.summary.failed{"count":1}')).toBeTruthy();
     // What it is doing now, on its line.
     expect(running?.textContent).toContain('sessions.chat.verbLive.search');
     expect(running?.textContent).toContain('Collector');
