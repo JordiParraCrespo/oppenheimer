@@ -10,7 +10,7 @@ import {
 
 /**
  * Asking a bot on GitHub, as rules: only a mention or a `bot:` label asks,
- * never one of our App's own; only the owner's login asks; the bot is the
+ * never one of our App's own; only the owner's GitHub account asks; the bot is the
  * one the ask names; what was written stays outside data; and the answer is
  * one comment GitHub will take.
  */

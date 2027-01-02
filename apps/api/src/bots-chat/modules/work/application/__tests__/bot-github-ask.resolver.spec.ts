@@ -76,6 +76,20 @@ describe('BotGithubAskResolver.owner', () => {
     expect(asked).toBeInstanceOf(FindGithubAccountIdQuery);
     expect(asked).toMatchObject({ userId: owner.userId });
   });
+
+  it('knows nobody without an owner, or once the owner left the workspace', async () => {
+    const execute = vi.fn(async (_query: unknown) => '583231');
+    const asks = (userId: string | null, scope: GithubAskOwner['scope'] | null) =>
+      new BotGithubAskResolver(
+        workspaceLookupFake({ ownerOf: async () => userId }),
+        botOwnerScopeResolverFake({ resolve: async () => scope }),
+        queryBusFake(execute),
+        botRepositoryLookupResolverFake(),
+      ).owner(testId('org-1'));
+    expect(await asks(null, owner.scope)).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+    expect(await asks(owner.userId, null)).toBeNull();
+  });
 });
 
 describe('BotGithubAskResolver.installationCovering', () => {
