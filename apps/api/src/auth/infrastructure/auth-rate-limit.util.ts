@@ -44,6 +44,8 @@ export function authRateLimit(env: AuthRateLimitEnv): NonNullable<BetterAuthOpti
       // twenty a minute is a room of clients behind one address, not a guess at
       // a client secret or a refresh token.
       '/mcp/token': { window: 60, max: 20 },
+      // Once per sign-in of the desktop app.
+      '/desktop-sign-in/exchange': { window: 60, max: 10 },
     },
   };
 }

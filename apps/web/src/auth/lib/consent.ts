@@ -1,7 +1,8 @@
-import { AppError, type SdkResult, unwrapBody } from '@oppenheimer/frontend-core';
+import { AppError, unwrapBody } from '@oppenheimer/frontend-core';
 import { searchText } from '@oppenheimer/frontend-web';
 import type { PermissionGroup, Scope } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { postAuth } from './post-auth';
 
 /** What the authorization server hands the consent screen, in its own snake_case. */
 export const consentSearchSchema = z.object({
@@ -53,42 +54,22 @@ const ConsentErrors = {
   NO_REDIRECT: { code: 'CONSENT_CLIENT_002', message: 'The consent answer carried no redirect' },
 } as const;
 
-/** The consent endpoint's answer, in the shape the generated SDK gives: it never throws. */
-async function postConsent(
-  accept: boolean,
-  consentCode: string,
-): Promise<SdkResult<{ redirectURI?: string }>> {
-  try {
-    const response = await fetch('/api/auth/oauth2/consent', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ accept, consent_code: consentCode }),
-    });
-    const body: unknown = await response.json().catch(() => undefined);
-    return response.ok
-      ? { data: body as { redirectURI?: string }, response }
-      : { error: body ?? response.statusText, response };
-  } catch (error) {
-    return { error };
-  }
-}
+const consentAnswerSchema = z.object({ redirectURI: z.string() });
 
 /**
  * Post the reader's answer and return where the OAuth client wants them next.
  *
- * Better Auth's plugin endpoint is not on the generated client, so the call is
- * made here — and then unwrapped by the same `unwrapBody` every repository
- * uses, so its failures are `AppError`s the screen resolves by code: never the
+ * The call is unwrapped by the same `unwrapBody` every repository uses, so its
+ * failures are `AppError`s the screen resolves by code: never the
  * server's English `message`, never a `TypeError`'s "Failed to fetch". A
  * request that got no answer keeps no status, which is what lets the resolver
  * say "could not reach the server" for exactly that case.
  */
 export async function submitConsent(accept: boolean, consentCode: string): Promise<string> {
-  const result = await postConsent(accept, consentCode);
-  const body = await unwrapBody(result, ConsentErrors.FAILED);
-  if (!body.redirectURI) {
+  const result = await postAuth('/oauth2/consent', { accept, consent_code: consentCode });
+  const answer = consentAnswerSchema.safeParse(await unwrapBody(result, ConsentErrors.FAILED));
+  if (!answer.data?.redirectURI) {
     throw new AppError(ConsentErrors.NO_REDIRECT, { status: result.response?.status });
   }
-  return body.redirectURI;
+  return answer.data.redirectURI;
 }
