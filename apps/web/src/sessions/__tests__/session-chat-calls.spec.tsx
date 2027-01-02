@@ -193,6 +193,19 @@ describe('a call in a session’s chat', () => {
     expect(lineOf('WEB-214')?.textContent).not.toContain('Linear');
   });
 
+  // Breaks if a retried edit reads as one file, and that one failed.
+  it('says it was a call that failed beside a count of files', () => {
+    const edit = { file_path: 'a.ts', old_string: 'a', new_string: 'b' };
+    show(
+      call('a', 'Edit', edit),
+      result('a', 'String to replace not found.', true),
+      call('b', 'Edit', edit),
+      result('b', 'ok'),
+    );
+    expect(screen.getByText('sessions.chat.summary.edit{"count":1}')).toBeTruthy();
+    expect(screen.getByText('sessions.chat.summary.failed{"count":1}')).toBeTruthy();
+  });
+
   // Breaks if a mix wears its first call's glyph, or one sort of work loses its own.
   it('gives a group its work’s glyph, and a mix a plain one', () => {
     const glyph = (words: RegExp) =>
