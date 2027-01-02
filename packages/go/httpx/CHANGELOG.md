@@ -1,5 +1,11 @@
 # @oppenheimer/go-httpx
 
+## 0.2.0
+
+### Minor Changes
+
+- 4f5a4df: `runner serve` is gone, with its container image and the `runner` service of the production compose file. It was the HTTP service the runner's starter template came with, and nothing in Oppenheimer called it. A host's runner is `runner run`, which opens no port. If you ran that container, remove it: `docker compose up -d --remove-orphans`.
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@oppenheimer/go-ws",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The one writer of a WebSocket: frames in order, with a keepalive ping beside them",
   "scripts": {

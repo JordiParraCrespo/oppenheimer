@@ -1,6 +1,6 @@
 {
   "name": "@oppenheimer/go-httpx",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "net/http router with a middleware stack, JSON helpers and server lifecycle",
   "scripts": {

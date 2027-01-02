@@ -1,5 +1,20 @@
 # @oppenheimer/go-ws
 
+## 0.3.0
+
+### Minor Changes
+
+- 4f5a4df: `runner serve` is gone, with its container image and the `runner` service of the production compose file. It was the HTTP service the runner's starter template came with, and nothing in Oppenheimer called it. A host's runner is `runner run`, which opens no port. If you ran that container, remove it: `docker compose up -d --remove-orphans`.
+
+### Patch Changes
+
+- d61b3d1: The runner stops holding everything up for one slow thing. Terminal output
+  keeps flowing while a ping waits for its pong, a parent that ends with stuck
+  children no longer freezes the state of the other sessions, sessions are looked
+  at as soon as the runner starts instead of ten seconds later, the host's tools
+  are asked for their versions side by side, and an open Claude Code chat no
+  longer lists every project folder three times a second.
+
 ## 0.2.0
 
 ### Minor Changes
