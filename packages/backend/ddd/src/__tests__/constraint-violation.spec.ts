@@ -5,7 +5,11 @@
  */
 import { QueryFailedError } from 'typeorm';
 import { describe, expect, it } from 'vitest';
-import { foreignKeyViolationOf, uniqueViolationOf } from '../constraint-violation';
+import {
+  foreignKeyViolationOf,
+  isRefusedStatement,
+  uniqueViolationOf,
+} from '../constraint-violation';
 
 const refused = (fields: Record<string, unknown>) =>
   Object.assign(new Error('duplicate key value violates unique constraint'), fields);
@@ -42,4 +46,27 @@ describe('foreignKeyViolationOf', () => {
     );
     expect(foreignKeyViolationOf(refused({ code: '23505', constraint: 'UQ_bot' }))).toBeNull();
   });
+});
+
+// A regression gives a write up while the database restarts, or sends it a value
+// that it refuses over and over.
+describe('isRefusedStatement', () => {
+  it.each(['22021', '23503', '23514', '42703'])('is a statement refused with %s', (code) => {
+    expect(isRefusedStatement(refused({ code }))).toBe(true);
+    expect(isRefusedStatement(new QueryFailedError('UPDATE', [], refused({ code })))).toBe(true);
+  });
+
+  it.each(['ECONNREFUSED', '08006', '57P01', '57P03', '53300', '40P01', '40001'])(
+    'is not a try that %s ended',
+    (code) => {
+      expect(isRefusedStatement(refused({ code }))).toBe(false);
+    },
+  );
+
+  it.each([null, 'a string', new Error('Connection terminated unexpectedly')])(
+    'is not %s',
+    (thrown) => {
+      expect(isRefusedStatement(thrown)).toBe(false);
+    },
+  );
 });

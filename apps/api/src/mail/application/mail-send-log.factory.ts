@@ -1,4 +1,4 @@
-import { loggedError, rootCauseOf } from '@oppenheimer/backend-core';
+import { AppError, loggedError, rootCauseOf } from '@oppenheimer/backend-core';
 import type { MailSendStatus } from '../domain/mail-send.entity';
 
 /**
@@ -35,14 +35,30 @@ export interface ScheduledMailFailedLog {
 /** `error` is an `AppError`'s catalog title, never its detail, or a fault's own message. */
 export function scheduledMailFailedLog(fields: {
   sendId: string;
-  code: string | undefined;
-  error: string;
+  failure: unknown;
 }): ScheduledMailFailedLog {
   return {
     message: 'A scheduled mail was not sent',
     sendId: fields.sendId,
-    code: fields.code,
-    error: fields.error,
+    code: fields.failure instanceof AppError ? fields.failure.code : undefined,
+    error: loggedError(fields.failure),
+  };
+}
+
+export interface ScheduledMailUnclaimedLog {
+  message: 'A scheduled mail could not be claimed';
+  sendId: string;
+  error: string;
+}
+
+export function scheduledMailUnclaimedLog(fields: {
+  sendId: string;
+  failure: unknown;
+}): ScheduledMailUnclaimedLog {
+  return {
+    message: 'A scheduled mail could not be claimed',
+    sendId: fields.sendId,
+    error: loggedError(fields.failure),
   };
 }
 

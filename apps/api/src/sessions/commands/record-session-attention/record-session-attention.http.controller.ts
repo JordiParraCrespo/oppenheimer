@@ -49,6 +49,11 @@ export class RecordSessionAttentionHttpController {
     description: 'Session not found, or the span is another person’s',
     code: 'SESSIONS_001',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or an hour that is off the hour, has not begun or is sent twice',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async recordAttention(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

@@ -1,8 +1,8 @@
 import { fitsPromptBound } from '@oppenheimer/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
+import { cloudFilesFake } from '../../__tests__/sessions-ports.spec-support';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import type { CloudFilesPort } from '../cloud/cloud-files.port';
 import { CloudTaskFactory } from '../cloud/cloud-task.factory';
 
 /**
@@ -14,13 +14,11 @@ import { CloudTaskFactory } from '../cloud/cloud-task.factory';
 
 function files(origin: string) {
   let minted = 0;
-  return {
-    keep: vi.fn(),
+  return cloudFilesFake({
     // Every link the same length as the sample, as the adapter's are.
-    link: vi.fn(async () => `${origin}/api/v1/cloud-files/${String(++minted).padStart(36, '0')}`),
+    link: async () => `${origin}/api/v1/cloud-files/${String(++minted).padStart(36, '0')}`,
     sampleLink: () => `${origin}/api/v1/cloud-files/${'0'.repeat(36)}`,
-    open: vi.fn(),
-  } satisfies CloudFilesPort;
+  });
 }
 
 function session(place: 'cloud' | 'worktree') {

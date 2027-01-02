@@ -140,4 +140,17 @@ describe('the OAuth grant gate', () => {
     ).toEqual({ userId: 'user-1', authorizedAt: signedInAt });
     expect(codeOwnerOfVerification({ value: 'user-1' })).toBeNull();
   });
+
+  // Breaks when a code is dated wrongly: one from before a reset would be redeemed after it.
+  it.each([
+    ['by its row when it keeps no sign-in time', undefined, signedInAt, signedInAt],
+    ['by its row when the sign-in time is no number', '1', signedInAt.toISOString(), signedInAt],
+    ['by nothing when neither is kept', undefined, undefined, null],
+  ])('dates a code %s', (_case, authTime, createdAt, authorizedAt) => {
+    const value = JSON.stringify({ userId: 'user-1', authTime });
+    expect(codeOwnerOfVerification({ value, createdAt })).toEqual({
+      userId: 'user-1',
+      authorizedAt,
+    });
+  });
 });

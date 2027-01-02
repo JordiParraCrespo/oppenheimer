@@ -9,10 +9,18 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
-import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import {
+  hostAccessFake,
+  hostAssertionFake,
+  hostKeyFake,
+  hostPresenceFake,
+  hostRemoteControlFake,
+} from '../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  recordSessionEventsFake,
   type SessionSpawnFake,
   sessionLookupFake,
+  sessionReconciliationFake,
   sessionSpawnFake,
 } from '../../sessions/__tests__/sessions-ports.spec-support';
 import {
@@ -37,19 +45,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
-import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
-import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import type { DesktopTicket } from '../../hosts/application/desktop/desktop-ticket.port';
 import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import type {
   RecordSessionEventsPort,
@@ -87,10 +95,7 @@ import {
 } from './relay-sockets.spec-support';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
-const remoteControl: HostRemoteControlPort = {
-  sendToHost: async () => {},
-  sendToOwner: async () => {},
-};
+const remoteControl = hostRemoteControlFake({ sendToHost: async () => undefined });
 
 /**
  * The two sockets, end to end, minus Postgres and Redis: a runner that dials
@@ -162,7 +167,7 @@ interface Harness {
 async function harness(options: { fingerprint?: string | null } = {}): Promise<Harness> {
   Logger.overrideLogger(false);
   const slowAssertion = held<void>(undefined);
-  const assertions: HostAssertionPort = {
+  const assertions = hostAssertionFake({
     recognises: (bearer) => bearer.startsWith('valid.'),
     verify: async (bearer) => {
       if (bearer === 'valid.host')
@@ -189,25 +194,24 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
       if (bearer === 'valid.outage') throw new Error('connect ECONNREFUSED 127.0.0.1:6379');
       throw new AppError(HostErrors.ASSERTION_REJECTED);
     },
-  };
-  const presence: HostPresencePort = {
-    observe: vi.fn().mockResolvedValue('recorded'),
-    connectedFrom: vi.fn().mockResolvedValue(undefined),
-  };
-  const events: RecordSessionEventsPort = {
-    record: vi.fn(async (batch: RunnerEventBatch) => ({
+  });
+  const presence = hostPresenceFake({
+    observe: async () => 'recorded',
+    connectedFrom: async () => undefined,
+  });
+  const events = recordSessionEventsFake({
+    record: async (batch) => ({
       batchId: batch.batchId,
       accepted: batch.events.map((event) => event.idempotencyKey),
       rejected: [],
-    })),
-  };
+    }),
+  });
   const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
-  const lookup: SessionLookupPort = {
-    findAttachTarget: vi.fn(async (id) =>
-      id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' as const } : null,
-    ),
-    findCredentialTarget: vi.fn().mockResolvedValue(null),
-  };
+  const lookup = sessionLookupFake({
+    findAttachTarget: async (id) =>
+      id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' } : null,
+    findCredentialTarget: async () => null,
+  });
   const tickets = new Map<string, AttachTicket | DesktopTicket>();
   const cache = memoryCacheFake();
   cache.take.mockImplementation(async (key) => {
@@ -215,13 +219,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     tickets.delete(key);
     return value;
   });
-  const workspaces: WorkspaceLookupPort = {
-    slugOf: vi.fn().mockResolvedValue('jordi'),
-    isMember: vi.fn().mockResolvedValue(true),
-    ownedBy: vi.fn().mockResolvedValue([]),
-    ownedOnlyBy: vi.fn().mockResolvedValue([]),
-    ownerOf: vi.fn().mockResolvedValue(null),
-  };
+  const workspaces = workspaceLookupFake({ isMember: async () => true });
   const config = new ConfigService({
     'hosts.signingKeyFingerprint':
       options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
@@ -231,37 +229,30 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   });
 
   const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
-  const reconciliation: SessionReconciliationPort = {
-    reconcile: vi
-      .fn()
-      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
-    settleStops: vi.fn().mockResolvedValue(undefined),
-  };
-  const scopes: ScopeResolverPort = {
-    resolve: vi.fn(async ({ userId, organizationId }) => ({
+  const reconciliation = sessionReconciliationFake({
+    reconcile: async () => ({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: async () => undefined,
+  });
+  const scopes = scopeResolverFake({
+    resolve: async ({ userId, organizationId }) => ({
       userId,
       organizationId,
       teamIds: [],
       grants: new Map(),
       bypass: false,
-    })),
-  };
-  const hostAccess: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-    requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-  };
+    }),
+  });
+  const hostAccess = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const owners = credentialOwnerFake({
+    findActiveOwner: async () => activeOwner({ id: USER }),
+  });
   // The workspace owner's rule, as the seeded `owner` role grants it.
-  const abilities: AbilityPort = {
-    forRequest: vi.fn(async () =>
+  const abilities = abilityFake({
+    forRequest: async () =>
       defineAbilitiesFromPermissions([
         { action: 'manage', subject: 'Session', conditions: { organizationId: ORG } },
       ]),
-    ),
-    permissionsForUser: vi.fn(),
-  };
+  });
   // `terminal_direct_path` off unless a test turns it on.
   const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
   const processor = new RelayEventsProcessor(
@@ -702,17 +693,17 @@ describe('runner link', () => {
     const gates: (() => void)[] = [];
 
     async function linkUp(): Promise<FakeSocket> {
-      const events: RecordSessionEventsPort = {
+      const events = recordSessionEventsFake({
         // The database is slow: nothing is answered until the test says so.
-        record: vi.fn(async (batch: RunnerEventBatch) => {
+        record: async (batch) => {
           await new Promise<void>((resolve) => gates.push(resolve));
           return {
             batchId: batch.batchId,
             accepted: batch.events.map((event) => event.idempotencyKey),
             rejected: [],
           };
-        }),
-      };
+        },
+      });
       const processor = new RelayEventsProcessor(
         events,
         h.presence,

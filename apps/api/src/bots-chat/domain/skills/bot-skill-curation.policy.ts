@@ -108,6 +108,11 @@ export function mergeable(candidates: readonly CurationSkill[]): CurationSkill[]
   return whole;
 }
 
+function whyNotMergeable(skill: CurationSkill): string {
+  if (skill.source !== 'bot') return "the person's";
+  return skill.pinned ? 'pinned' : 'too long';
+}
+
 /**
  * The curator's message: the skills it may merge, whole, then every other
  * skill the bot has in use by name and why it is left, so it neither merges
@@ -124,7 +129,7 @@ export function composeCurationRequest(
     .map((skill) =>
       promptText('skills/job-curate.other', {
         name: skill.name,
-        why: skill.source !== 'bot' ? "the person's" : skill.pinned ? 'pinned' : 'too long',
+        why: whyNotMergeable(skill),
         description: oneLine(skill.description),
       }),
     );

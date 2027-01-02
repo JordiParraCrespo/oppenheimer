@@ -93,8 +93,8 @@ import { turnTimeZone } from './bot-turn-time-zone.policy';
 /** An engine takes Claude's levels, whatever model it runs. */
 const ENGINE_EFFORTS: readonly BotEffort[] = CLAUDE_LEVELS;
 
-/** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
-export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
+/** What a turn is run with, but the abort signal and the steering its runner owns. */
+export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'steering'>;
 
 /** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
 export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };

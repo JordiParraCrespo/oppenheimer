@@ -38,6 +38,7 @@ export class DeleteFlagSegmentHttpController {
   @ApiResponse({ status: 204, description: 'Deleted' })
   @ApiProblemResponse({ status: 404, description: 'Segment not found', code: 'FLAG_004' })
   @ApiProblemResponse({ status: 409, description: 'Still targeted by a flag', code: 'FLAG_006' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async deleteFlagSegment(
     @Param('key') key: string,
     @Query() query: DeleteFlagSegmentRequest,

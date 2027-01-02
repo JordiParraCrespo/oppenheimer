@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Query, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CLIENT_FLAG_PLATFORMS, type ClientFeatureFlags } from '@oppenheimer/shared/feature-flags';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
@@ -38,6 +39,7 @@ export class GetClientFeatureFlagsHttpController {
     description: 'Client build, semver',
   })
   @ApiResponse({ status: 200, type: ClientFeatureFlagsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   getClientFeatureFlags(
     @Query() query: GetClientFeatureFlagsRequest,
     @Req() request: ScopedRequest,

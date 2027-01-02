@@ -81,6 +81,7 @@ export class StartTaskCloudSessionHttpController {
     code: ['RATE_001', 'CLOUD_AGENTS_007'],
   })
   @ApiProblemResponse({ status: 502, description: 'No answer', code: 'CLOUD_AGENTS_006' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
     @PlanCaller() caller: PlanCallerOf,
@@ -88,10 +89,7 @@ export class StartTaskCloudSessionHttpController {
     @Body() body: StartTaskCloudSessionRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<StartTaskSessionResponseDto> {
-    const { sessionId, hints } = await this.commandBus.execute<
-      StartTaskSessionCommand,
-      SessionCommandResult
-    >(
+    const { sessionId, hints }: SessionCommandResult = await this.commandBus.execute(
       new StartTaskSessionCommand({
         scope,
         ...caller,

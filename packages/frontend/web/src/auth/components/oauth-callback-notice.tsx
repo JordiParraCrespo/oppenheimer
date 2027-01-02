@@ -14,8 +14,8 @@ import { ErrorAlert } from '../../forms';
 const GUIDANCE = {
   /**
    * No account here for that provider identity. `disableImplicitSignUp` in the
-   * API refuses to mint one from a sign-in, and this renders on `/register`,
-   * the screen that can act on it.
+   * API refuses to mint one from a sign-in, and this renders on `/register`
+   * and on the desktop app's page, the screens that can act on it.
    */
   signup_disabled: 'auth.oauth.noAccount',
 } as const;
@@ -34,7 +34,16 @@ const FAILURES = {
  * Renders the `?error=` a social sign-in left behind, or nothing when the
  * screen was reached any other way.
  */
-export function OAuthCallbackNotice({ code, className }: { code?: string; className?: string }) {
+export function OAuthCallbackNotice({
+  code,
+  failed,
+  className,
+}: {
+  code?: string;
+  /** The screen's own sentence for a malfunction, where there is no email form to fall back on. */
+  failed?: string;
+  className?: string;
+}) {
   const { t } = useTranslation();
 
   if (!code) return null;
@@ -46,7 +55,9 @@ export function OAuthCallbackNotice({ code, className }: { code?: string; classN
   return (
     <ErrorAlert
       message={
-        code in FAILURES ? t(FAILURES[code as keyof typeof FAILURES]) : t('auth.oauth.failed')
+        code in FAILURES
+          ? t(FAILURES[code as keyof typeof FAILURES])
+          : (failed ?? t('auth.oauth.failed'))
       }
       className={className}
     />

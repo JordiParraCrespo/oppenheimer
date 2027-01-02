@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PullRequestSnapshot } from '../../github/application/pull-requests/pull-request-access.port';
-import type { GithubPullRequestReview } from '../../github/infrastructure/github-pulls.port';
+import type {
+  GithubPullRequestReview,
+  GithubTimelineItem,
+} from '../../github/infrastructure/github-pulls.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
 import type { WatchedRepositoryDto } from '../dtos/pull-request.response.dto';
 import { PullRequestLiveAnalyticsResponseMapper } from '../dtos/pull-request-live-analytics-response.mapper';
@@ -575,5 +578,21 @@ describe('the answers a pull request is only a part of', () => {
       ],
       meta: { page: 2, limit: 20, total: 41, totalPages: 3 },
     });
+  });
+});
+
+describe('an item of a pull request’s timeline', () => {
+  const mapper = new PullRequestResponseMapper();
+  const item = { id: 'i-1', login: 'bo', at: '2026-10-05T12:00:00Z' };
+  const said = { insider: true, body: 'Looks right' };
+
+  // Breaks when a commit loses its message, or an event is drawn with words nobody wrote.
+  it.each<[GithubTimelineItem, string | null]>([
+    [{ ...item, kind: 'comment', ...said }, 'Looks right'],
+    [{ ...item, kind: 'review', state: 'approved', ...said }, 'Looks right'],
+    [{ ...item, kind: 'commit', sha: 'abc', message: 'Tidy the guard' }, 'Tidy the guard'],
+    [{ ...item, kind: 'event', event: 'merged', subject: null }, null],
+  ])('says what $kind holds', (shown, body) => {
+    expect(mapper.toActivity(shown)).toMatchObject({ kind: shown.kind, body });
   });
 });

@@ -14,8 +14,7 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
 import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/model-access/utility-llm.resolver';
-import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
-import { turnCredentialsFake } from './bots-ports.spec-support';
+import { turnCredentialsFake, utilityModelSettingsRepositoryFake } from './bots-ports.spec-support';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
 
@@ -40,13 +39,12 @@ function resolverWith(options: {
   opens?: boolean;
   server?: boolean;
 }) {
-  const settings: UtilityModelSettingsRepositoryPort = {
-    find: vi.fn(async () => {
+  const settings = utilityModelSettingsRepositoryFake({
+    find: async () => {
       if (options.choice instanceof Error) throw options.choice;
       return options.choice ?? { provider: null, model: null };
-    }),
-    put: vi.fn(),
-  };
+    },
+  });
   const credentials: Pick<TurnCredentialsPort, 'has' | 'forTurn'> = {
     has: vi.fn(async () => options.held ?? false),
     forTurn: vi.fn(async () => {

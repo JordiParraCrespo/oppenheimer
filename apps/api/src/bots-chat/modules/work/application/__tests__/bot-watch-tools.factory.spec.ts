@@ -27,7 +27,10 @@ import type { BotApprovalRequesterPort } from '../../../../application/approvals
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
+import {
+  botStallChecksFake,
+  botSubscriptionRepositoryFake,
+} from '../../__tests__/work-ports.spec-support';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
@@ -35,7 +38,6 @@ import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
 } from '../../domain/subscriptions/bot-subscription.policy';
-import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
 import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
 import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
 import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
@@ -102,9 +104,9 @@ function setup(
         : undefined,
     ),
   };
-  const stallChecks = {
-    schedule: vi.fn<BotStallChecksPort['schedule']>(async () => undefined),
-  };
+  const stallChecks = botStallChecksFake({
+    schedule: async () => undefined,
+  });
   const resolver = new BotSessionWatchResolver(
     repository,
     stallChecks,

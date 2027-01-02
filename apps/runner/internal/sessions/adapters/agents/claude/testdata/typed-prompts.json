@@ -22,6 +22,11 @@
       "typed": "Read this:\n\nStep 1, api.env"
     },
     {
+      "case": "a paste whose tag has a < in it",
+      "text": "<pasted_content name=\"a<b\">words</pasted_content>",
+      "typed": "words"
+    },
+    {
       "case": "a paste that starts like a line of the CLI",
       "text": "<pasted_content id=\"x\">Caveat: a sample log</pasted_content>\nExplain it",
       "typed": "Caveat: a sample log\nExplain it"

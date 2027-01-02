@@ -9,6 +9,7 @@ import type { WatchedSubject } from '../../../../inbound-events/domain/watched-s
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
+  mailWatchStateRepositoryFake,
   tokenSealerFake,
 } from '../../../__tests__/mail-ports.spec-support';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
@@ -106,10 +107,10 @@ function connectionRows(read: GmailConnectionEntity[]) {
 }
 
 function ledger(): MailWatchStateRepositoryPort {
-  return {
-    findMany: vi.fn<MailWatchStateRepositoryPort['findMany']>(async () => []),
-    write: vi.fn<MailWatchStateRepositoryPort['write']>(async () => true),
-  };
+  return mailWatchStateRepositoryFake({
+    findMany: async () => [],
+    write: async () => true,
+  });
 }
 
 function subject(read: GmailConnectionEntity, tracked: WatchedSubject['tracked'] = []) {

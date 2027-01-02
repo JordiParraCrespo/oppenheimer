@@ -61,6 +61,11 @@ interface RawAccessToken {
   expires_at: string;
 }
 
+/** What GitHub answers, with a 200, for a refresh token that was used, revoked or has expired. */
+const SPENT_REFRESH_TOKEN = 'bad_refresh_token';
+/** And for the App's own id or secret, which is nobody's token. */
+const REFUSED_APP_CREDENTIALS = 'incorrect_client_credentials';
+
 /** The OAuth exchange answers 200 with an `error` code rather than a 4xx. */
 interface RawOauthToken {
   access_token?: string;
@@ -177,7 +182,24 @@ export class GithubRestAdapter implements GithubAppPort {
 
   async refreshUserToken(refreshToken: string): Promise<GithubUserTokens> {
     this.assertConfigured();
-    return this.exchangeCode({ grant_type: 'refresh_token', refresh_token: refreshToken });
+    try {
+      return await this.exchangeCode({ grant_type: 'refresh_token', refresh_token: refreshToken });
+    } catch (error) {
+      if (!(error instanceof GithubAuthorizationCodeRejectedError)) throw error;
+      const { upstreamError, upstreamStatus } = error.extensions;
+      if (upstreamError === SPENT_REFRESH_TOKEN) throw error;
+      if (upstreamError === REFUSED_APP_CREDENTIALS || upstreamStatus === 401) {
+        throw new GithubAppNotConfiguredError({
+          detail: 'GitHub refused the App’s own credentials.',
+          cause: error,
+        });
+      }
+      throw new GithubUpstreamFailedError({
+        detail: 'GitHub would not renew a user token, and did not say that the token is spent.',
+        extensions: { upstreamError, upstreamStatus },
+        cause: error,
+      });
+    }
   }
 
   async mintInstallationToken(githubInstallationId: number): Promise<GithubRepositoryToken> {

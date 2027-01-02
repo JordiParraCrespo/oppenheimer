@@ -41,7 +41,12 @@ export class CreateCalendarEventHttpController {
       'One day: all day, or from a start to a later end on it. Wall-clock, like a task’s due date.',
   })
   @ApiResponse({ status: 201, type: CalendarEventResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({
     status: 404,
     description: 'The event was removed again meanwhile',

@@ -11,7 +11,7 @@ import {
   type UserId,
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
@@ -63,9 +63,7 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
   const groups = {
     findOneById: vi.fn<BotGroupRepositoryPort['findOneById']>(async () => None),
   } satisfies Pick<BotGroupRepositoryPort, 'findOneById'>;
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
-  } satisfies HostAccessPort;
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const credentials = {
     defaultProvider: vi.fn<ModelProviderCredentialRepositoryPort['defaultProvider']>(async () =>
       defaultBotProvider(

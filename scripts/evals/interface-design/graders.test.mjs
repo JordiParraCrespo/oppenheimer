@@ -37,7 +37,7 @@ test('a tell counts where it shows, and only in an added line', (t) => {
       undefined,
     ],
   );
-  assert.match(ran.stdout, /3\/5 right, .*, 2 tells, read the rule 0\/5/);
+  assert.match(ran.stdout, /3\/5 right, .*, 2 tells, read the rule 0\/5$/m);
 });
 
 test('what the judge does not say is open, and no fault of the change', (t) => {

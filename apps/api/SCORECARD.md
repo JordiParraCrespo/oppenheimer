@@ -177,7 +177,7 @@ What each one left behind:
 | REF-065 time | #1469 | `Clock` was bound nowhere in the API then; `ClockModule` binds it now, and the practice `clock-not-injected` refuses a read that goes round it. #1512 moved the hand-written expiries and elapsed times that it found; the rest have moved since, and the practice `raw-time` refuses new ones, with no ledger |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
-| REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |
+| REF-068 test doubles | #1482 | nothing: the ports with no typed fake and the specs that cast or wrote one out by hand went later, and the practices `port-without-a-fake` and `faked-by-cast` refuse new ones |
 | REF-069 named errors | #1466 | typed error arguments, gap 9 |
 | REF-070 logs | #1464 | two prose lines |
 | REF-071 cache | #1465 | a caller that joined a load before an invalidation still gets its answer, once |
@@ -207,7 +207,7 @@ The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
-| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. It has no ledger: no route it reads leaves one out |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given, and what the schema of its body or query refuses. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. It has no ledger: no route it reads leaves one out |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |

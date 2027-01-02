@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { pickUp } from '../../support/drag';
 import { connectInstallation, createSession, pairHost } from '../../support/sessions';
 import { provisionedUser, signInAs } from '../../support/web';
 
@@ -23,7 +24,7 @@ async function boxOf(target: Locator) {
 }
 
 /** A pointer drag along the strip: past the drag layer's 5px start first, so the press is not a click. */
-async function drag(page: Page, from: Locator, to: Locator) {
+async function drag(page: Page, from: Locator, to: Locator, announced: string) {
   const start = await boxOf(from);
   const target = await boxOf(to);
   const y = start.y + start.height / 2;
@@ -31,6 +32,8 @@ async function drag(page: Page, from: Locator, to: Locator) {
   await page.mouse.down();
   await page.mouse.move(start.x + start.width / 2 - 10, y, { steps: 5 });
   await page.mouse.move(target.x + 8, y, { steps: 15 });
+  // The drop goes where the drag layer last saw the pointer, which it says a frame late.
+  await expect(page.getByRole('status').filter({ hasText: announced })).toBeAttached();
   await page.mouse.up();
 }
 
@@ -62,7 +65,7 @@ test('a tab dragged to the front of the strip stays there after a reload', async
   const order = () => strip.locator('[data-slot="chat-tab"]').allInnerTexts();
   await expect.poll(order).toEqual(names);
 
-  await drag(page, tab(names[2]), tab(names[0]));
+  await drag(page, tab(names[2]), tab(names[0]), `${names[2]} is over ${names[0]}.`);
   await expect.poll(order).toEqual([names[2], names[0], names[1]]);
   // The drop leaves the page where it was: the dragged tab is the one on screen.
   await expect(page).toHaveURL(new RegExp(`/sessions/${ids[2]}$`));
@@ -71,11 +74,7 @@ test('a tab dragged to the front of the strip stays there after a reload', async
   await expect.poll(order).toEqual([names[2], names[0], names[1]]);
 
   // From the keyboard, Space picks a tab up and a screen reader hears the name it draws.
-  await tab(names[1]).getByRole('link').focus();
-  await page.keyboard.press('Space');
-  await expect(
-    page.getByRole('status').filter({ hasText: `${names[1]} is over ${names[1]}.` }),
-  ).toBeAttached();
+  await pickUp(page, tab(names[1]).getByRole('link'), names[1]);
   await page.keyboard.press('Escape');
   await expect.poll(order).toEqual([names[2], names[0], names[1]]);
 

@@ -146,6 +146,17 @@ describe('title requests', () => {
  * readings cannot drift: a case added there holds the runner too.
  */
 describe('typedText', () => {
+  // What breaks this: a pattern that looks for its end again from every tag.
+  it.each(['<pasted_content ', '<command-args>', '<system-reminder>'])(
+    'reads a long run of "%s" in a moment',
+    (tag) => {
+      const started = performance.now();
+      typedText(tag.repeat(200_000 / tag.length));
+      typedText(`<command-name>/x</command-name>${tag.repeat(200_000 / tag.length)}`);
+      expect(performance.now() - started).toBeLessThan(1_500);
+    },
+  );
+
   const shared = JSON.parse(
     readFileSync(
       join(

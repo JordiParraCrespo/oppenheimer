@@ -13,6 +13,9 @@ type CarouselSlide = {
   position?: string;
 };
 
+/** How long a slide stays before the next fades in. */
+const SLIDE_MS = 5200;
+
 /**
  * ImageCarousel — the photo panel beside the auth forms: a 16px-radius frame,
  * slides cross-fading over 700ms every 5.2s, a caption per slide, and pill
@@ -25,14 +28,12 @@ type CarouselSlide = {
  */
 function ImageCarousel({
   slides,
-  interval = 5200,
   dotsLabel = 'Slides',
   slideLabel,
   className,
   ...props
 }: React.ComponentProps<'figure'> & {
   slides: CarouselSlide[];
-  interval?: number;
   /** The dot row's accessible name. */
   dotsLabel?: string;
   /** One dot's accessible name, from its position counted from 1. */
@@ -44,9 +45,9 @@ function ImageCarousel({
   React.useEffect(() => {
     if (paused || slides.length < 2) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setInterval(() => setIndex((i) => (i + 1) % slides.length), interval);
+    const id = setInterval(() => setIndex((i) => (i + 1) % slides.length), SLIDE_MS);
     return () => clearInterval(id);
-  }, [paused, slides.length, interval]);
+  }, [paused, slides.length]);
 
   const current = slides[index] ?? slides[0];
 

@@ -18,7 +18,7 @@ The runner holds one outbound connection to Oppenheimer. It opens no port, and n
 | A lasting machine | The runner refuses machines that look temporary (Docker or Podman containers, CI, Codespaces, dev containers, Kubernetes pods). |
 | Agent CLIs | Optional at install: Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi (`omp`, which needs Bun), Antigravity (`agy`), Vercel's fx, Muse (Meta's Muse Code), Qwen Code (`qwen`, from npm, which needs Node.js 22) and GitHub's `gh`. The default is Claude Code and `gh`. ZCode is not offered: Z.ai publishes no terminal release to install, so install it yourself and the runner finds `zcode` on your PATH. Hermes is not installed for you either: run Nous Research's installer on the host. |
 
-Sessions are capped at 20 per host by default.
+There is no limit on sessions per host. `oppenheimer-runner doctor` reports a problem when less than 2 GiB is free where they live.
 
 ## Adding a host
 
@@ -114,7 +114,7 @@ When a host stays offline or misbehaves, see [When a host is not well](host-prob
 
 ## Removing a host
 
-**Remove host** in Settings → Hosts stops every session running on it (their logs are kept), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.
+**Remove host** in Settings → Hosts stops every session running on it (their logs are kept, and you can still delete them: what they left on the machine stays there), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.
 
 On the host, `oppenheimer-runner uninstall` stops the service, unpairs the host and erases its identity. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.
 

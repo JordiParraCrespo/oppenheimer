@@ -53,6 +53,7 @@ export class LinkTaskSessionHttpController {
   @ApiResponse({ status: 200, type: TaskResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'TASKS_005' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async link(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

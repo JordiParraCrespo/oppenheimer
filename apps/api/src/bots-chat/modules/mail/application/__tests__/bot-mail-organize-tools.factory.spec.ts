@@ -132,6 +132,16 @@ describe('BotMailOrganizeToolsFactory', () => {
     expect(result.content).toContain('gone');
   });
 
+  it.each([
+    [{ read: true, starred: true }, 'read and starred'],
+    [{ read: false, starred: false, important: false }, 'unread and not starred and not important'],
+    [{ important: true }, 'important'],
+  ])('says on the card only the marks a call sets: %j', async (marks, words) => {
+    const { request, tool } = setup('ask');
+    await tool('mark_mail').run({ account: 'Personal', thread_ids: ['t1'], ...marks }, { signal });
+    expect(request.mock.calls[0]?.[0].summary).toMatch(new RegExp(`^Mark 1 thread ${words} in `));
+  });
+
   it('asks before trashing under Auto, on a card a yes can make standing, and never before bringing threads back', async () => {
     const { request, commands, tool } = setup('auto');
 

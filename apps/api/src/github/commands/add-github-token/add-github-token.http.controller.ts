@@ -56,6 +56,7 @@ export class AddGithubTokenHttpController {
     description: 'You already have a token with that label',
     code: 'GITHUB_020',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async add(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: AddGithubTokenRequest,

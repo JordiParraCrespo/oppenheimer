@@ -17,7 +17,7 @@ func sessionsClose() *Command {
 		Args:    one,
 		Flags: func(fs *flag.FlagSet) {
 			fs.BoolVar(&opts.NoPush, "no-push", false, "do not push the branch")
-			fs.BoolVar(&opts.Force, "force", false, "remove the worktree even with uncommitted changes")
+			fs.BoolVar(&opts.Force, "force", false, "remove the worktree even with uncommitted changes, or commits that are not on its branch or origin")
 		},
 		Run: func(ctx context.Context, env Env, args []string) (int, error) {
 			return withApp(ctx, env, func(ctx context.Context, app *cli.App) error {

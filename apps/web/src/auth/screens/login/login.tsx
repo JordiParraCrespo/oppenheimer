@@ -23,7 +23,7 @@ export function LoginScreen({
   redirectTo?: string;
   /** Prefills the form for an address the reader arrived with. */
   email?: string;
-  /** Better Auth's `?error=<code>` from a failed social round-trip. */
+  /** The `?error=<code>` of a failed social round trip, or of the desktop app's refused code. */
   oauthError?: string;
   /** Add another account: the tab is signed in, and this signs one more in beside it. */
   adding?: boolean;

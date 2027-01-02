@@ -182,3 +182,112 @@ test('a page previewed inside the console cannot read the clipboard, and the con
   await page.evaluate(() => window.focus());
   assert.equal(await page.evaluate(read), 'a password');
 });
+
+/** Main's shell, so no browser opens: the test is the browser, and comes back to the app's port. */
+async function pressProvider(app, page, path) {
+  await app.evaluate(({ shell }) => {
+    globalThis.opened = undefined;
+    shell.openExternal = async (url) => {
+      globalThis.opened = url;
+    };
+  });
+  await page.goto(new URL(path, page.url()).href);
+  await page.evaluate(() => {
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth';
+  });
+  const opened = new URL(
+    await app.evaluate(async () => {
+      while (!globalThis.opened) await new Promise((resolve) => setTimeout(resolve, 10));
+      return globalThis.opened;
+    }),
+  );
+  const { port, state } = Object.fromEntries(opened.searchParams);
+  const back = new URLSearchParams({ code: 'the-code', state });
+  return {
+    opened,
+    comeBack: () => fetch(`http://127.0.0.1:${port}/?${back}`, { redirect: 'manual' }),
+  };
+}
+
+test('a provider button signs in through the browser and the window finishes it', async (t) => {
+  const { app, page } = await desktop(t);
+  const { origin } = new URL(page.url());
+  const { opened, comeBack } = await pressProvider(app, page, '/login');
+  assert.equal(opened.origin + opened.pathname, `${origin}/desktop-sign-in`);
+  assert.equal(opened.searchParams.get('intent'), 'sign-in');
+  // The window kept its form, with the buttons to try again.
+  assert.equal(page.url(), `${origin}/login`);
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+  const finish = page.waitForURL(/\/desktop-sign-in\/finish#code=the-code/);
+  await comeBack();
+  await finish;
+  // The secret is where the page reads it, and nowhere in the address.
+  assert.match(
+    await page.evaluate(() => document.cookie),
+    /^oppenheimer-desktop-sign-in=[\w-]{43}$/,
+  );
+  const visible = ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible();
+  assert.equal(await app.evaluate(visible), true);
+});
+
+test('Create account in a window closed since still finishes, in a new one', async (t) => {
+  const { app, page } = await desktop(t);
+  const another = app.waitForEvent('window');
+  await app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu().getMenuItemById('new-console').click();
+  });
+  await another;
+  const { opened, comeBack } = await pressProvider(app, page, '/register');
+  assert.equal(opened.searchParams.get('intent'), 'sign-up');
+  await page.close();
+  const reopened = app.waitForEvent('window');
+  await comeBack();
+  await (await reopened).waitForURL(/\/desktop-sign-in\/finish#code=the-code/);
+});
+
+test('a browser that does not open is said, and the window keeps its form', async (t) => {
+  const { app, page } = await desktop(t);
+  await app.evaluate(({ dialog, shell }) => {
+    shell.openExternal = () => Promise.reject(new Error('no browser'));
+    dialog.showMessageBox = async (_window, { message }) => {
+      globalThis.said = message;
+      return { response: 0 };
+    };
+  });
+  await page.goto(new URL('/login', page.url()).href);
+  await page.evaluate(() => {
+    location.href = 'https://github.com/login/oauth/authorize';
+  });
+  const said = await app.evaluate(async () => {
+    while (!globalThis.said) await new Promise((resolve) => setTimeout(resolve, 10));
+    return globalThis.said;
+  });
+  assert.ok(said);
+  assert.equal(new URL(page.url()).pathname, '/login');
+});
+
+test('Retry after the console dropped the finish page opens that page again', async (t) => {
+  const { app, page, consoleServer } = await desktop(t);
+  const [answer] = consoleServer.listeners('request');
+  let down = true;
+  consoleServer.removeAllListeners('request');
+  consoleServer.on('request', (req, res) => {
+    if (down && req.url === '/desktop-sign-in/finish') req.socket.destroy();
+    else answer(req, res);
+  });
+  await app.evaluate(({ dialog }) => {
+    const asked = new Promise((resolve) => {
+      dialog.showMessageBox = () => new Promise((retry) => resolve(() => retry({ response: 0 })));
+    });
+    globalThis.asked = asked;
+  });
+  const { comeBack } = await pressProvider(app, page, '/login');
+  await comeBack();
+  // Chromium tries a dropped request again by itself, so it stays down until the app asks.
+  await app.evaluate(() => globalThis.asked.then(() => undefined));
+  down = false;
+  const reopened = app.waitForEvent('window');
+  await app.evaluate(async () => (await globalThis.asked)());
+  await (await reopened).waitForURL(/\/desktop-sign-in\/finish#code=the-code/);
+});

@@ -1,4 +1,4 @@
-import type { CodingAgentId } from '@oppenheimer/shared/agents';
+import type { CodingAgentId, SessionPermission } from '@oppenheimer/shared/agents';
 import { type LaunchCheckout, sessionLaunchBody } from '@oppenheimer/shared/sessions';
 import type { Host, Project } from './api-types';
 import type { ApiClient } from './client';
@@ -20,7 +20,7 @@ export interface LaunchOptions {
   base?: string;
   folder?: string;
   agent?: CodingAgentId;
-  permission?: 'ask' | 'auto' | 'full';
+  permission?: SessionPermission;
   model?: string;
   name?: string;
   hidden?: boolean;

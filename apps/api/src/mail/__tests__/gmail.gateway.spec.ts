@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GmailGateway, gmailUnitsOf } from '../infrastructure/gmail.gateway';
+import { messageSummaryOf } from '../infrastructure/gmail-message.util';
 import {
   GmailGrantRevokedError,
   GmailMatchIncompleteError,
@@ -671,6 +672,14 @@ describe('GmailGateway', () => {
     expect(whole.body).toBe(long);
     expect(whole.bcc).toBe('audit@acme.test');
     expect(thread.messages[0].body).toContain('was cut');
+  });
+});
+
+describe('messageSummaryOf', () => {
+  it('reads a date Gmail sends as a number as it does one sent as text', () => {
+    const asText = messageSummaryOf({ internalDate: '1793000000000' });
+    expect(asText.date).toEqual(new Date(1793000000000));
+    expect(messageSummaryOf({ internalDate: 1793000000000 })).toEqual(asText);
   });
 });
 

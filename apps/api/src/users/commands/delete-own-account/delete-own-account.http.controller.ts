@@ -43,8 +43,8 @@ export class DeleteOwnAccountHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'The confirmation is not the account’s email',
-    code: 'USER_003',
+    description: 'The confirmation is not the account’s email, or an invalid body',
+    code: ['USER_003', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({
     status: 409,

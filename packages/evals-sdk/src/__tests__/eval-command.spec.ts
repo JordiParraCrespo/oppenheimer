@@ -145,3 +145,23 @@ it('has each run in the report before the next one ends, so one that is stopped 
     results: [{}, { turn: 'did two' }],
   });
 });
+
+it('ends with the summary of every run, or of the variant it judges', async () => {
+  const lastLine = async (compared: boolean) => {
+    const printed = vi.spyOn(console, 'log').mockClear();
+    process.argv = ['node', 'run.ts', '--runs', '2'];
+    await evalCommand({
+      dir,
+      about: { model: 'test-model' },
+      cases: [{ id: 'one' }, { id: 'two' }],
+      variants: { before: 'wrong', after: 'right' },
+      ...(compared ? { compare: { before: 'before', after: 'after' } as const } : {}),
+      turn: async (_, answer: Answer) => answer,
+      grade: (answer) => [{ name: 'answer', answer }],
+      summary: (runs) => runs.map(({ variant }) => variant).join(' '),
+    });
+    return printed.mock.calls.flat().find((line) => String(line).startsWith('\ntest-model'));
+  };
+  expect(await lastLine(true)).toMatch(/\. after after after after$/);
+  expect((await lastLine(false))?.match(/before|after/g)).toHaveLength(8);
+});

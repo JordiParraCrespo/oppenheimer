@@ -19,8 +19,15 @@ Electron downloads its platform binary on the first launch. The window opens
 `OPPENHEIMER_CONSOLE_URL` in the launch environment to a trusted HTTPS console.
 That origin can access the local terminal bridge. Other web origins open in the
 system browser.
-Use email and password to sign into Electron. Google and GitHub sign-in are
-available in the web console only. Browser sign-in does not sign in the app.
+
+Email and password sign in inside the window. Google and GitHub open the system
+browser, because Google refuses to sign anyone in inside an app's own window.
+The browser signs in on the console's `/desktop-sign-in` page, then hands the app
+a code that works once, for a minute, and only with the secret that app kept
+(`src/sign-in.cjs`; the API's half is
+`apps/api/src/auth/infrastructure/desktop-sign-in.util.ts`). The app waits 15
+minutes on a port of `127.0.0.1`. Pressing either button again starts over. The
+console it opens must be at least as new as the app.
 
 The app looks for `run/runner.sock` under `RUNNER_HOME` (default `~/.oppenheimer`).
 Set `OPPENHEIMER_NO_BRIDGE=1` to use the console without local terminal access.
@@ -33,7 +40,7 @@ pnpm --filter @oppenheimer/desktop test
 pnpm --filter @oppenheimer/desktop test:electron
 ```
 
-The first command tests link routing, release settings, the signed manifest and update prompts. The second launches the workspace app with
+The first command tests link routing, the browser sign-in, release settings, the signed manifest and update prompts. The second launches the workspace app with
 a temporary profile, a loopback page and a simulated runner socket. It needs a
 display. On headless Linux prefix the second command with `xvfb-run -a`.
 The [research scripts](../../product/research/spikes/desktop-spike/) exercise

@@ -282,8 +282,9 @@ type Session struct {
 	// when it said one: why it is blocked, how far along it is, its message.
 	// It is read again on every refresh, so it is never saved.
 	Program *ProgramStatus `json:"-"`
-	// Dirty records that the worktree had uncommitted changes when it was
-	// closed, so the console can say so instead of silently dropping work.
+	// Dirty records that the worktree held work when it was closed (changes not
+	// committed, or a commit no push saved), so the console can say so instead
+	// of silently dropping it.
 	Dirty bool `json:"dirty,omitempty"`
 	// Unpushed records that closing the session could not push its branch.
 	Unpushed bool `json:"unpushed,omitempty"`

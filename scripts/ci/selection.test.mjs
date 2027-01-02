@@ -94,7 +94,7 @@ test('the practices, the review step, the hooks and their tests force no full ru
     'scripts/review/practice-review.test.mjs',
     'scripts/review/practice-review.second-look.test.mjs',
     'scripts/review/practice-review/reviews.mjs',
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
     'scripts/checks/repo/rules-held.mjs',
     'scripts/review/stale-sentences.mjs',
     'scripts/review/tests-prove/lane.mjs',

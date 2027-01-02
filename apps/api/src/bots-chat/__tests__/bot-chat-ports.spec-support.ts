@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BotApprovalRequesterPort } from '../application/approvals/bot-approval-requester.port';
+import type { BotOpeningMediaReaderPort } from '../application/messages/bot-opening-media-reader.port';
 import type { BotOwnImagesPort } from '../application/messages/bot-own-images.port';
 import type { BotShownImagesPort } from '../application/messages/bot-shown-images.port';
 import type { BotMailAccountsPort } from '../application/tools/bot-mail-accounts.port';
@@ -10,8 +12,10 @@ import type { BotApprovalRepositoryPort } from '../database/bot-approval.reposit
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotConversationRepositoryPort } from '../database/bot-conversation.repository.port';
 import type { BotConversationSummaryRepositoryPort } from '../database/bot-conversation-summary.repository.port';
+import type { BotFollowUpRepositoryPort } from '../database/bot-follow-up.repository.port';
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotGoalRepositoryPort } from '../database/bot-goal.repository.port';
+import type { BotHostConversationRepositoryPort } from '../database/bot-host-conversation.repository.port';
 import type { BotLoopRepositoryPort } from '../database/bot-loop.repository.port';
 import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
@@ -23,6 +27,7 @@ import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.po
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
 import type { BotSkillReviewsPort } from '../infrastructure/bot-skill-reviews.port';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
+import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 
 /**
  * The bots-chat module's ports as typed fakes: fresh per call, every method listed,
@@ -383,5 +388,65 @@ export function botWakeTurnsFake(answers: Partial<BotWakeTurnsPort> = {}): BotWa
   const fake = fakeOf<BotWakeTurnsPort>('BotWakeTurnsPort');
   return fake.track({
     queue: vi.fn(answers.queue ?? fake.unexpected('queue')),
+  });
+}
+
+export type BotApprovalRequesterFake = PortFake<BotApprovalRequesterPort>;
+
+export function botApprovalRequesterFake(
+  answers: Partial<BotApprovalRequesterPort> = {},
+): BotApprovalRequesterFake {
+  const fake = fakeOf<BotApprovalRequesterPort>('BotApprovalRequesterPort');
+  return fake.track({
+    request: vi.fn(answers.request ?? fake.unexpected('request')),
+  });
+}
+
+export type BotOpeningMediaReaderFake = PortFake<BotOpeningMediaReaderPort, 'kind'>;
+
+export function botOpeningMediaReaderFake(
+  answers: Partial<BotOpeningMediaReaderPort> = {},
+): BotOpeningMediaReaderFake {
+  const fake = fakeOf<BotOpeningMediaReaderPort>('BotOpeningMediaReaderPort');
+  return fake.track({
+    kind: answers.kind ?? 'whatsapp_voice_note',
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+  });
+}
+
+export type BotFollowUpRepositoryFake = PortFake<BotFollowUpRepositoryPort>;
+
+export function botFollowUpRepositoryFake(
+  answers: Partial<BotFollowUpRepositoryPort> = {},
+): BotFollowUpRepositoryFake {
+  const fake = fakeOf<BotFollowUpRepositoryPort>('BotFollowUpRepositoryPort');
+  return fake.track({
+    start: vi.fn(answers.start ?? fake.unexpected('start')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    findActive: vi.fn(answers.findActive ?? fake.unexpected('findActive')),
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
+    write: vi.fn(answers.write ?? fake.unexpected('write')),
+  });
+}
+
+export type BotHostConversationRepositoryFake = PortFake<BotHostConversationRepositoryPort>;
+
+export function botHostConversationRepositoryFake(
+  answers: Partial<BotHostConversationRepositoryPort> = {},
+): BotHostConversationRepositoryFake {
+  const fake = fakeOf<BotHostConversationRepositoryPort>('BotHostConversationRepositoryPort');
+  return fake.track({
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    remember: vi.fn(answers.remember ?? fake.unexpected('remember')),
+  });
+}
+
+export type OwnerHostsFake = PortFake<OwnerHostsPort>;
+
+export function ownerHostsFake(answers: Partial<OwnerHostsPort> = {}): OwnerHostsFake {
+  const fake = fakeOf<OwnerHostsPort>('OwnerHostsPort');
+  return fake.track({
+    hostsOf: vi.fn(answers.hostsOf ?? fake.unexpected('hostsOf')),
   });
 }

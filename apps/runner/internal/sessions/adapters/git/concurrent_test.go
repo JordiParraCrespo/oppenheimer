@@ -87,9 +87,15 @@ func TestAListLostToAnUnlockIsAskedForAgain(t *testing.T) {
 			layout := domain.Layout{Root: t.TempDir()}
 			asked := filepath.Join(t.TempDir(), "asked")
 			ctx := t.Context()
-			if err := gitadapter.New(gitadapter.Options{Layout: layout}).Ensure(ctx, repo, remote, "main"); err != nil {
+			first := gitadapter.New(gitadapter.Options{Layout: layout})
+			if err := first.Ensure(ctx, repo, remote, "main"); err != nil {
 				t.Fatal(err)
 			}
+			// The store's history is fetched in the background. It must land
+			// before the stand-in git is written, or a fork that holds the
+			// script open makes it "text file busy", and before the folders
+			// are removed, or it is still writing in them.
+			first.Wait()
 			flaky := executable(t, t.TempDir(), "git", fmt.Sprintf(`case "$*" in
 *"worktree list --porcelain"*)
 	echo >>%[1]q

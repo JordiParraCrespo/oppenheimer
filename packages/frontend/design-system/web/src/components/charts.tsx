@@ -497,7 +497,6 @@ function AreaChart({
   ticks,
   height = 200,
   format = plain,
-  area = true,
   className,
   'aria-label': ariaLabel,
 }: {
@@ -507,8 +506,6 @@ function AreaChart({
   ticks: readonly number[];
   height?: number;
   format?: (value: number) => string;
-  /** The wash under each curve; off leaves the curves alone. */
-  area?: boolean;
   className?: string;
   'aria-label': string;
 }) {
@@ -529,7 +526,7 @@ function AreaChart({
           const last = at[at.length - 1];
           return (
             <React.Fragment key={first?.[0]}>
-              {area && first && last && at.length > 1 ? (
+              {first && last && at.length > 1 ? (
                 <path d={`${line} L${last[0]} 100 L${first[0]} 100 Z`} fill={TONE_STROKE[s.tone]} opacity={wash} />
               ) : null}
               <SeriesLine d={line} tone={s.tone} />

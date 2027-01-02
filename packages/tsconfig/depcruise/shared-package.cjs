@@ -44,6 +44,7 @@ module.exports = function sharedPackage() {
             '^src/(schemas|protocol)/',
             '^src/feature-flags/(index|schema)\\.ts$',
           ],
+          pathNot: ['^src/protocol/folder-names\\.ts$'],
           dependencyTypesNot: ['type-only'],
         },
       },

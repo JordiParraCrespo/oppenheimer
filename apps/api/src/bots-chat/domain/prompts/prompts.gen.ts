@@ -3223,7 +3223,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "mail/tools.read-mail-attachment": "Opens one attachment of one Gmail message as text, or shows an image to the person.\n\nPDFs with a text layer, Word, Excel (CSV per sheet), PowerPoint, text, CSV and HTML come back as text. An image is kept in this chat and shown to the person under your reply; you do not see it, so describe it from the message or ask. Other files, archives and scanned PDFs are not opened. Take the message id and part id from search_mail or read_mail_thread.\n\nLimits: at most {{mailAttachmentsPerTurn}} attachments per turn.",
   "mail/tools.read-mail-attachment-message-id": "The message, from search_mail or read_mail_thread. Required.",
   "mail/tools.read-mail-attachment-refused-turn-has": "Refused: this turn has already opened {{mailAttachmentsPerTurn}} attachments, the limit. Answer with what you have, or open the rest in a later turn.",
-  "mail/tools.read-mail-attachment-file-longer-only": "The file was longer; only its start is shown.",
+  "mail/tools.read-mail-attachment-file-longer-only": "Not all of the file is shown: it was longer, or a part of it was too big to open.",
   "mail/tools.show-image": "\"{{filename}}\" is an image of {{formatSize}}, larger than the {{formatSize2}} the chat shows, so it was not shown. Describe it from the message, or ask the person for a smaller copy.",
   "mail/tools.show-image-content": "\"{{filename}}\" is an image; it is shown to the person under your reply. You do not see it: describe it from the message, or ask them.",
   "mail/tools.no-gmail": "No Gmail account is connected. The person connects one in Settings → Mail in the console; never ask them for a password or a token.",

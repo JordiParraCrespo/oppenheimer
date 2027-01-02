@@ -23,6 +23,12 @@ describe('describeHostCommand', () => {
     expect(text.match(/<\/command_output>/g)).toHaveLength(2);
   });
 
+  it('says a run a signal ended rather than an exit code of null', () => {
+    const text = describeHostCommand({ kind: 'ran', run: { ...run, exitCode: null } }, 'build-02');
+    expect(text).toContain('Ended by a signal.');
+    expect(text).not.toContain('Exit code');
+  });
+
   it('says a run stopped at its timeout rather than inventing an exit code', () => {
     const text = describeHostCommand(
       { kind: 'ran', run: { ...run, exitCode: null, timedOut: true, stdoutTruncated: true } },

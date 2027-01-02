@@ -48,6 +48,7 @@ export class CreateFlagSegmentHttpController {
     code: 'FLAG_004',
   })
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async createFlagSegment(
     @Body() body: CreateFlagSegmentRequest,
     @CurrentUser() actor: { id: UserId },

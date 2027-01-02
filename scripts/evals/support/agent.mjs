@@ -1,4 +1,4 @@
-import { run } from './run.mjs';
+import { runBeside } from './run.mjs';
 
 /** What an agent needs to change code in a checkout, less a commit. It is no sandbox. */
 export const CODING_TOOLS = [
@@ -55,18 +55,18 @@ export const hasUsed = ({ used }, tool, field, pattern) =>
 
 /**
  * Has Claude Code work in the checkout at `dir`, and says what it cost and which tools it
- * used. One that ran out of time is
- * graded as far as it came. One that never worked throws: what it left says nothing of the model.
+ * used. One that ran out of time is graded as far as it came. One that never worked throws: what it
+ * left says nothing of the model.
  */
-export function askAgent(dir, prompt, { model, tools, timeoutMinutes }) {
+export async function askAgent(dir, prompt, { model, tools, timeoutMinutes, env }) {
   const started = performance.now();
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model];
   const mayEdit = tools.includes('Edit') ? ['--permission-mode', 'acceptEdits'] : [];
-  const { ok, stdout, tail } = run(
+  const { ok, stdout, tail } = await runBeside(
     'claude',
     [...args, ...mayEdit, '--allowedTools', tools.join(',')],
     dir,
-    { timeoutMs: timeoutMinutes * 60_000, env: OUR_SESSION },
+    { timeoutMs: timeoutMinutes * 60_000, env: { ...OUR_SESSION, ...env } },
   );
   const seconds = Math.round((performance.now() - started) / 1000);
   const events = eventsIn(stdout);

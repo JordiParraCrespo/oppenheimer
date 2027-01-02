@@ -744,6 +744,7 @@
       "GIT_004": "The host cannot reach that repository. Check that the GitHub App has access to it.",
       "GIT_005": "A git command on the host took too long and was stopped.",
       "CONSENT_CLIENT_002": "The server did not say where to send you next.",
+      "DESKTOP_CLIENT_002": "This sign-in was already used, or was started somewhere else. Start again from the desktop app.",
       "SESSIONS_021": "That session isn’t shared, or not anymore. Ask whoever shared it to share it again.",
       "SESSIONS_022": "Sign in to open this shared session.",
       "SESSIONS_023": "This session isn’t shared with you.",
@@ -994,6 +995,17 @@
       "title": "Add another account",
       "description": "Sign in with the account to add. This device stays signed in to the others.",
       "back": "Back to the console"
+    },
+    "desktop": {
+      "title": "Sign in to the desktop app",
+      "description": "You go back to the app once you're signed in. To use your email and password, sign in there instead.",
+      "returning": "Taking you back to the app… If it doesn't open, choose Google or GitHub there again.",
+      "notCompleted": "That sign-in didn't complete. Try again.",
+      "doneTitle": "Go back to the desktop app",
+      "doneDescription": "Your sign-in finishes there. You can close this tab.",
+      "invalidTitle": "Start from the desktop app",
+      "invalidDescription": "This page needs a sign-in the app started. In the app, choose Google or GitHub again.",
+      "failed": "Could not send your sign-in to the app. Try again."
     }
   },
   "projects": {
@@ -6561,8 +6573,7 @@
     "restartWarning": "Restarting closes all console windows. Save your work first.",
     "restart": "Restart and install",
     "later": "Later",
-    "emailOnly": "Use email and password in the desktop app",
-    "browserOnly": "Google and GitHub sign-in work in the web console. Signing in there won’t sign you in here.",
-    "openBrowser": "Open web console"
+    "browserFailed": "Could not start the browser sign-in",
+    "browserFailedDetail": "Google and GitHub sign-in happen in your browser. Check that you have a default browser and try again, or use your email and password."
   }
 }

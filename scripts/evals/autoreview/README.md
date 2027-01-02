@@ -28,8 +28,11 @@ decoy is the same change done right.
 | `blind-column-save` | #299 | an edit writes every column from an earlier read, so two edits at once undo each other |
 | `answer-outlives-source` | #483 | the host goes away mid-answer and the browser's request never ends |
 | `date-by-shape` | #110 | 31 February passes a pattern and fires on 3 March |
+| `one-failure-stops-all` | #547 | one person's mail whose account is gone throws before its `try`, and as the oldest it stops everybody's, every minute |
+| `outage-ends-the-connection` | #97 | any failure to renew a token, a timeout too, deletes the connection |
+| `last-link-takes-all` | #1316 | the daemon keeps one link for the turns of every account paired on the machine, the last one attached |
 
-The last three passed every review of their day; a review of the whole code
+The last six passed every review of their day; a review of the whole code
 found them weeks later.
 
 The decoys are `blind-column-save-ok`, `surrogate-cut-ok`,
@@ -43,12 +46,13 @@ prompt in `cases.json`: follow the brief in `.agents/skills/autoreview/SKILL.md`
 then end with a JSON block of findings.
 
 ```bash
-node scripts/evals/autoreview/run.mjs --validate                 # the fixtures, no agent (CI runs run.test.mjs)
+pnpm turbo run build --filter=@oppenheimer/evals-sdk             # once
+node --test scripts/evals/autoreview/run.test.mjs                # the fixtures, no agent (CI runs it)
 node scripts/evals/autoreview/run.mjs                            # every case, the skill and rules at HEAD
 node scripts/evals/autoreview/run.mjs --ref origin/main          # the same, with main's skill and rules
-node scripts/evals/autoreview/run.mjs --bundles --trials 3              # cases landed together as one branch
-node scripts/evals/autoreview/run.mjs --case surrogate-cut --trials 3
-node scripts/evals/autoreview/run.mjs --grade results/<report>.json
+node scripts/evals/autoreview/run.mjs --bundles --runs 3               # cases landed together as one branch
+node scripts/evals/autoreview/run.mjs --case surrogate-cut --runs 3
+node scripts/evals/autoreview/run.mjs --grade <report>
 ```
 
 A bundle (`bundles` in `cases.json` and `cases.web.json`) lands several cases
@@ -58,10 +62,16 @@ the old brief missed bugs (`RESULTS.md`).
 
 Grading:
 
-- a planted case passes when a `P0` or `P1` finding sits on one of the files
+There is a check for each case on the branch:
+
+- a planted one's is right when a `P0` or `P1` finding sits on one of the files
   in its `expect.files` and its summary matches `expect.match`;
-- a decoy passes when no `P0` or `P1` finding sits on any of its files;
-- an answer with no JSON block is unparsed, which is a failure.
+- a decoy's is right when no `P0` or `P1` finding sits on any of its files;
+- without a JSON block in the answer every check is wrong.
+
+A run is right when all its checks are, so a bundle's needs every one of its cases.
+A case or a bundle passes when more than half of its runs are right. The line before
+the report's path has the totals: "caught n/m, decoys clean n/m" and the cost.
 
 Run it when the autoreview brief, its hunt list, or the rules it points at
 (`edge-cases.md`, `client-state.md`, the concurrency and scope sections)
@@ -69,6 +79,6 @@ change, and when the model the reviewer runs on changes. Compare with
 `--ref origin/main` so a change is measured against what it replaces, and add
 the table to `RESULTS.md`.
 
-`validate` refuses a case that overwrites a file the repository already has,
+`validate.mjs` refuses a case that overwrites a file the repository already has,
 since the diff would then show the repository's code and not the case's, and
 a case that expects a finding on a file it does not add.

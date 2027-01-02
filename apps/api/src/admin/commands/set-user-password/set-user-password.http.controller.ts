@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -43,6 +43,12 @@ export class SetUserPasswordHttpController {
       'Takes back what a password reset does: signs the account out everywhere, refuses its API tokens and OAuth grants issued before now, and unpairs the hosts and revokes the routine webhook URLs it was issued before its email was verified. ADMIN_008 here means the password was set but those could not be taken back: set it again.',
   })
   @ApiResponse({ status: 201, type: AdminSuccessResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The role is not assignable, or the request was otherwise rejected; or an invalid body',
+    code: ['ADMIN_005', 'ADMIN_007', 'VALIDATION_FAILED'],
+  })
   setPassword(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: UserId,

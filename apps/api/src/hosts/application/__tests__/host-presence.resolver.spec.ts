@@ -8,11 +8,11 @@ import { pairedHost } from '../../__tests__/host-rows.spec-support';
 import {
   hostMetadataRepositoryFake,
   hostRepositoryFake,
+  ipGeolocationFake,
 } from '../../__tests__/hosts-ports.spec-support';
 import type { HostMetadataRepositoryPort } from '../../database/host-metadata.repository.port';
 import type { HostProps } from '../../domain/host.entity';
 import type { HostNetwork } from '../../domain/inventory/host-metadata.types';
-import type { IpGeolocationPort } from '../../infrastructure/ip-geolocation.port';
 import { HostPresenceResolver, OWNER_RECHECK_MS } from '../presence/host-presence.resolver';
 
 const NOW = new Date('2026-12-01T10:00:00Z');
@@ -57,15 +57,15 @@ function setup(props: Partial<HostProps> | null) {
     recordInventory: vi.fn().mockResolvedValue([]),
     recordNetwork: async () => Some({ network: networkIn('ES', 3352), movedFrom: null }),
   });
-  const geolocation = {
-    lookup: vi.fn<IpGeolocationPort['lookup']>().mockResolvedValue({
+  const geolocation = ipGeolocationFake({
+    lookup: async () => ({
       countryCode: null,
       region: null,
       city: null,
       asn: null,
       asnOrg: null,
     }),
-  };
+  });
   const owners = { findActiveOwner: vi.fn().mockResolvedValue({ id: 'jordi' }) };
   const clock = new FakeClock(Time.fromDate(NOW));
   return {

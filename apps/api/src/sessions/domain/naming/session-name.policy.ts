@@ -1,10 +1,10 @@
 import {
-  COMMAND_ARGS,
   COMMAND_NAME,
   capitalised,
+  commandArgsOf,
   LEADING_REMINDERS,
-  PASTED_CONTENT,
   type SessionTranscriptEntry,
+  withoutPasteTags,
 } from '@oppenheimer/shared';
 import { sessionPromptText } from '../session-prompt-text.policy';
 
@@ -229,13 +229,13 @@ const REMINDER_CLOSE = '</system-reminder>';
  */
 export function typedText(text: string): string {
   const words = withoutTrailingReminders(text.replace(LEADING_REMINDERS, '')).trim();
-  return classified(words).replace(PASTED_CONTENT, '').trim();
+  return withoutPasteTags(classified(words)).trim();
 }
 
 function classified(text: string): string {
   if (!text || CLI_LINES.some((prefix) => text.startsWith(prefix))) return '';
   if (!text.startsWith('<command-')) return text;
-  const args = COMMAND_ARGS.exec(text)?.[1]?.trim();
+  const args = commandArgsOf(text);
   if (!args) return '';
   const name = COMMAND_NAME.exec(text)?.[1]?.trim();
   return name ? `${name} ${args}` : args;

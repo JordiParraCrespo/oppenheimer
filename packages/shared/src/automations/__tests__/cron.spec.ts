@@ -101,6 +101,12 @@ describe('what a schedule may store', () => {
     }
   });
 
+  it('reads one value with a step to the end of its field, and a range of names', () => {
+    expect(parseCron('0 20/2 * * *')?.hours).toEqual([20, 22]);
+    expect(parseCron('0 20 * * *')?.hours).toEqual([20]);
+    expect(parseCron('0 9 * JAN-MAR MON-WED')).toEqual(parseCron('0 9 * 1-3 1-3'));
+  });
+
   it('refuses two firings closer than five minutes, however few an hour', () => {
     expect(cronProblem('*/5 * * * *')).toBeNull();
     expect(cronProblem('0,55 * * * *')).toBeNull();

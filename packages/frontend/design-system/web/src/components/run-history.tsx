@@ -33,7 +33,6 @@ function RunHistory({
   title = 'Run history',
   range = 'Last 30 days',
   days,
-  legend = true,
   succeededLabel = 'Succeeded',
   failedLabel = 'Failed',
   link,
@@ -44,8 +43,6 @@ function RunHistory({
   title?: React.ReactNode;
   range?: React.ReactNode;
   days: RunHistoryDay[];
-  /** Show the succeeded / failed counts on the right. */
-  legend?: boolean;
   succeededLabel?: React.ReactNode;
   failedLabel?: React.ReactNode;
   /** Replaces the legend with a link, e.g. "65 runs". */
@@ -58,7 +55,7 @@ function RunHistory({
   const ok = days.reduce((n, d) => n + d.ok, 0);
   const failed = days.reduce((n, d) => n + d.failed, 0);
 
-  let aside: React.ReactNode = null;
+  let aside: React.ReactNode;
   if (link) {
     aside = (
       <button
@@ -70,7 +67,7 @@ function RunHistory({
         <ChevronRightIcon className="size-3.5" aria-hidden />
       </button>
     );
-  } else if (legend) {
+  } else {
     aside = (
       <>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-fg-muted">

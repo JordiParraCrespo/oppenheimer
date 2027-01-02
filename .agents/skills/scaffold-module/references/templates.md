@@ -537,7 +537,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -580,6 +580,7 @@ export class FindBookmarksHttpController {
     description: `Bookmarks per page: ${PAGINATION.DEFAULT_LIMIT} unless asked, at most ${PAGINATION.MAX_LIMIT}.`,
   })
   @ApiResponse({ status: 200, type: BookmarkPageResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindBookmarksRequest,
@@ -727,7 +728,7 @@ export class RenameBookmarkRequest extends createZodDto(renameBookmarkSchema) {}
 
 ## `commands/rename-bookmark/rename-bookmark.http.controller.ts`
 
-The command answers an id; the controller reads the bookmark back with a query and maps it. Every failure the handler can raise has an `@ApiProblemResponse`.
+The command answers an id; the controller reads the bookmark back with a query and maps it. Every failure the handler can raise, and the 400 of the body's schema, has an `@ApiProblemResponse`.
 
 ```typescript
 import {
@@ -781,6 +782,7 @@ export class RenameBookmarkHttpController {
       'Only the title changes: the address stays. Answers with the bookmark as it is now.',
   })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })
   @ApiProblemResponse({
     status: 409,

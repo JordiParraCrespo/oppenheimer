@@ -76,7 +76,8 @@ under a name that does not clash with the app's own `AuthModule`.
 ### Endpoints
 
 Better Auth exposes its own handler under `/api/auth/*` (sign-in/up, sign-out,
-OAuth callbacks, password reset, email verification, session). Sessions are
+OAuth callbacks, password reset, email verification, session, the desktop
+app's sign-in code). Sessions are
 **cookie-based**: an httpOnly cookie on the web.
 
 ### Sessions & guards

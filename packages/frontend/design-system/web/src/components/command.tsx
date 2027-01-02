@@ -35,13 +35,11 @@ function CommandDialog({
   description = "Search for a command to run...",
   children,
   className,
-  showCloseButton = false,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
   title?: string;
   description?: string;
   className?: string;
-  showCloseButton?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -55,7 +53,7 @@ function CommandDialog({
           "top-[14vh] translate-y-0 gap-0 overflow-hidden rounded-2xl! p-0 shadow-modal sm:max-w-[560px]",
           className,
         )}
-        showCloseButton={showCloseButton}
+        showCloseButton={false}
       >
         {/* The children are CommandInput/List/Item, which read cmdk's context —
             without this wrapper they throw on mount. */}
@@ -66,30 +64,17 @@ function CommandDialog({
 }
 
 /**
- * The palette's search row. Its default chrome is dialog chrome — a full-bleed
+ * The palette's search row. Its chrome is dialog chrome — a full-bleed
  * field over a hairline, with an `esc` badge — because that is what ⌘K is.
- *
- * A `Command` inside a popover wants neither: `esc` closes a dialog, and a
- * 280px menu reads better with the field inset. `wrapperClassName` restyles
- * the row and `hint={null}` drops the badge, mirroring how `Alert` takes
- * `icon={null}`. Both default to the dialog's look, so ⌘K is untouched.
  */
 function CommandInput({
   className,
-  wrapperClassName,
-  hint,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input> & {
-  wrapperClassName?: string;
-  hint?: React.ReactNode | null;
-}) {
+}: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div
       data-slot="command-input-wrapper"
-      className={cn(
-        "flex items-center gap-3 border-b border-border-subtle px-4 py-4",
-        wrapperClassName,
-      )}
+      className="flex items-center gap-3 border-b border-border-subtle px-4 py-4"
     >
       <SearchIcon className="size-4 shrink-0 text-ink-400" />
       <CommandPrimitive.Input
@@ -100,13 +85,9 @@ function CommandInput({
         )}
         {...props}
       />
-      {hint === null
-        ? null
-        : (hint ?? (
-            <kbd className="shrink-0 rounded-[6px] bg-surface-sunken px-2 py-1 text-[11px] text-ink-400">
-              esc
-            </kbd>
-          ))}
+      <kbd className="shrink-0 rounded-[6px] bg-surface-sunken px-2 py-1 text-[11px] text-ink-400">
+        esc
+      </kbd>
     </div>
   );
 }

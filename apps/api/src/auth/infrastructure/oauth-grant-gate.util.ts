@@ -132,12 +132,7 @@ export async function refuseUngrantable(
   lookups: GrantOwnerLookups,
   deployment: { emailDelivery: boolean },
 ): Promise<void> {
-  const owner =
-    step.by === 'session'
-      ? await sessionOwner(lookups)
-      : step.by === 'authorization-code'
-        ? await lookups.codeOwner(step.code)
-        : await lookups.refreshTokenOwner(step.refreshToken);
+  const owner = await ownerOf(step, lookups);
   if (!owner) return;
 
   const emailVerified = deployment.emailDelivery ? await lookups.emailVerified(owner.userId) : null;
@@ -178,13 +173,23 @@ export function codeOwnerOfVerification(row: {
   }
   const value = (parsed ?? {}) as { userId?: unknown; authTime?: unknown };
   if (!isUserId(value.userId)) return null;
-  const authorizedAt =
-    typeof value.authTime === 'number' && Number.isFinite(value.authTime)
-      ? new Date(value.authTime)
-      : row.createdAt
-        ? new Date(row.createdAt)
-        : null;
-  return { userId: value.userId, authorizedAt };
+  return { userId: value.userId, authorizedAt: authorizedAtOf(value.authTime, row.createdAt) };
+}
+
+function authorizedAtOf(authTime: unknown, createdAt?: Date | string | null): Date | null {
+  if (typeof authTime === 'number' && Number.isFinite(authTime)) return new Date(authTime);
+  return createdAt ? new Date(createdAt) : null;
+}
+
+async function ownerOf(step: GrantStep, lookups: GrantOwnerLookups): Promise<GrantOwner | null> {
+  switch (step.by) {
+    case 'session':
+      return sessionOwner(lookups);
+    case 'authorization-code':
+      return lookups.codeOwner(step.code);
+    case 'refresh-token':
+      return lookups.refreshTokenOwner(step.refreshToken);
+  }
 }
 
 async function sessionOwner(lookups: GrantOwnerLookups): Promise<GrantOwner | null> {

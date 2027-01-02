@@ -6,6 +6,7 @@ import type { InvitationRepositoryPort } from '../database/invitation.repository
 import type { MemberRepositoryPort } from '../database/member.repository.port';
 import type { OrganizationRepositoryPort } from '../database/organization.repository.port';
 import type { OrganizationAccessRepositoryPort } from '../database/organization-access.repository.port';
+import type { PersonalWorkspaceRepositoryPort } from '../database/personal-workspace.repository.port';
 import type { InvitationAuthPort } from '../infrastructure/invitation-auth.port';
 import type { OrganizationAuthPort } from '../infrastructure/organization-auth.port';
 import type { WorkspaceAuthPort } from '../infrastructure/workspace-auth.port';
@@ -159,5 +160,17 @@ export function memberRepositoryFake(
     findMembershipById: vi.fn(answers.findMembershipById ?? fake.unexpected('findMembershipById')),
     findMembers: vi.fn(answers.findMembers ?? fake.unexpected('findMembers')),
     findAccounts: vi.fn(answers.findAccounts ?? fake.unexpected('findAccounts')),
+  });
+}
+
+export type PersonalWorkspaceRepositoryFake = PortFake<PersonalWorkspaceRepositoryPort>;
+
+export function personalWorkspaceRepositoryFake(
+  answers: Partial<PersonalWorkspaceRepositoryPort> = {},
+): PersonalWorkspaceRepositoryFake {
+  const fake = fakeOf<PersonalWorkspaceRepositoryPort>('PersonalWorkspaceRepositoryPort');
+  return fake.track({
+    provision: vi.fn(answers.provision ?? fake.unexpected('provision')),
+    erase: vi.fn(answers.erase ?? fake.unexpected('erase')),
   });
 }

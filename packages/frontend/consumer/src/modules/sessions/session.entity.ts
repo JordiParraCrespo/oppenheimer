@@ -13,10 +13,19 @@ import {
   type CloudAgentStatus,
   cloudAgentIsActive,
 } from '@oppenheimer/shared/schemas/cloud-agent';
-import type { SessionAgentId, SessionPlace } from '@oppenheimer/shared/schemas/session';
+import type {
+  SessionAgentId,
+  SessionGroup,
+  SessionPlace,
+  SessionState,
+} from '@oppenheimer/shared/schemas/session';
 import type { SessionAgentReport } from '@oppenheimer/shared/schemas/session-agent-report';
 import type { SessionDecision } from '@oppenheimer/shared/schemas/session-decision';
 import type { SessionHostReadState } from '@oppenheimer/shared/schemas/session-host-read';
+import type {
+  SessionShareAccess,
+  SessionShareAudience,
+} from '@oppenheimer/shared/schemas/session-share';
 import type {
   OpenedSessionWindowResponse,
   SessionTerminalWindow,
@@ -52,30 +61,17 @@ export interface SessionCloudRun {
 }
 
 /**
- * The **derived group**: what the sidebar's dot shows, computed by the control
- * plane on every read and never stored.
+ * `SessionGroup` is what the sidebar's dot shows, computed by the control plane
+ * on every read and never stored. It is organised by what needs you: a session
+ * that failed, one whose agent is confirmed blocked and one whose launch has sat
+ * unready for a minute are all `waiting-on-you`, however they got there.
  *
- * It is organised by what needs you rather than by what the process is doing,
- * which is why it is not the lifecycle below: a session that failed, one whose
- * agent is confirmed blocked and one whose launch has sat unready
- * for a minute are all `waiting-on-you`, however differently they got there.
+ * `SessionState` is the stored lifecycle, the fold of the session's append-only
+ * log. It answers whether the work is finished, not whether a process is
+ * running: stopping a session does not move it, because the worktrees are still
+ * there and the work is exactly as unfinished as it was.
  */
-export type SessionGroup =
-  | 'working'
-  | 'waiting-on-you'
-  | 'ready-for-review'
-  | 'landing'
-  | 'idle'
-  | 'resolved';
-
-/**
- * The **stored lifecycle**: the fold of the session's append-only log.
- *
- * It answers whether the work is finished, not whether a process is running —
- * stopping a session does not move it, because the worktrees are still there and
- * the work is exactly as unfinished as it was.
- */
-export type SessionState = 'starting' | 'open' | 'failed' | 'resolved';
+export type { SessionGroup, SessionState };
 
 /** A delete asked for and not yet carried out by the host. */
 export interface SessionCloseRequest {
@@ -217,8 +213,8 @@ export interface SessionShare {
   id: string;
   slug: string;
   /** `people`, the accounts on `people`; `link`, anyone signed in with the address. */
-  audience: 'people' | 'link';
-  access: 'read' | 'write';
+  audience: SessionShareAudience;
+  access: SessionShareAccess;
   /** Lowercased emails; empty unless `audience` is `people`. */
   people: string[];
   /** `null` until its owner stops sharing. */
@@ -232,7 +228,7 @@ export interface SessionShare {
 export interface SharedSession {
   name: string;
   state: 'live' | 'stopped';
-  access: 'read' | 'write';
+  access: SessionShareAccess;
   sharedBy: string | null;
   expiresAt: Date | null;
 }

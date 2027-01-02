@@ -52,13 +52,13 @@ function setup(
 ) {
   const queryBus = { execute: vi.fn(async () => read()) };
   const commandBus = {
-    execute: vi.fn(async (command: unknown) =>
-      command instanceof StartReviewSessionCommand
-        ? { sessionId: 'session-1', hints: [] as string[] }
-        : command instanceof RecordCiFindingsCommand
-          ? HEAD
-          : { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' },
-    ),
+    execute: vi.fn(async (command: unknown) => {
+      if (command instanceof StartReviewSessionCommand) {
+        return { sessionId: 'session-1', hints: [] as string[] };
+      }
+      if (command instanceof RecordCiFindingsCommand) return HEAD;
+      return { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' };
+    }),
   };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
@@ -132,17 +132,19 @@ describe('BotPullRequestToolsFactory under Auto', () => {
     expect(moved.approvals.request).not.toHaveBeenCalled();
   });
 
-  it('says on a review card what the verdict is, and refuses a request for changes with nothing said', async () => {
+  it('says on a review card what the verdict is, and refuses any other with nothing said', async () => {
     const { call, approvals } = setup('auto');
 
     await call('review_pull_request', { ...PR, verdict: 'approve' });
     const empty = await call('review_pull_request', { ...PR, verdict: 'request_changes' });
+    const unsaid = await call('review_pull_request', { ...PR, verdict: 'comment', body: '  ' });
 
     expect(approvals.request).toHaveBeenCalledTimes(1);
     expect(approvals.request.mock.calls[0]?.[0].summary).toBe(
       'Approve acme/api#412 "Fix the thing"',
     );
     expect(empty.isError).toBe(true);
+    expect(unsaid.isError).toBe(true);
   });
 
   it.each(['auto', 'full'] as const)(
@@ -235,6 +237,26 @@ describe('BotPullRequestToolsFactory under Full access', () => {
       review: { verdict: 'request_changes', body: 'Add a test', comments: [] },
     });
     expect(merging.isError).toBe(true);
+  });
+
+  it('holds a review to its words and its comments, submitting nothing past a limit', async () => {
+    const { call, dispatched } = setup('full');
+    const comment = (length: number) => ({ path: 'src/a.ts', line: 1, body: 'a'.repeat(length) });
+    const review = (over: number) => ({
+      ...PR,
+      verdict: 'comment',
+      body: 'a'.repeat(65_000 + over),
+      comments: [comment(65_000 + over), ...Array.from({ length: 49 + over }, () => comment(4))],
+    });
+
+    const past = await call('review_pull_request', review(1));
+    expect(past.isError).toBe(true);
+    expect(past.content).toMatch(/^Invalid input: body: .*; comments\.0\.body: .*; comments: /);
+    expect(dispatched()).toEqual([]);
+
+    const held = await call('review_pull_request', review(0));
+    expect(held.isError).toBe(false);
+    expect(dispatched()).toHaveLength(1);
   });
 
   it('refuses a review session with no host to run on, starting nothing', async () => {

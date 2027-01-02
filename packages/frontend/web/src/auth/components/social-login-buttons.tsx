@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '../../forms';
 
 /**
- * The social sign-in row on the sign-in and create-account screens, showing
+ * The social sign-in row on the sign-in and create-account screens and the
+ * desktop app's page, showing
  * only providers the deployment configured (`GET /health/capabilities`).
  *
  * Until the capability read *succeeds*, every provider is assumed available:
@@ -13,9 +14,9 @@ import { ErrorAlert } from '../../forms';
  * hint, which names the env vars for the self-hoster, renders only from a
  * successful read reporting no providers.
  *
- * `intent` separates the two screens: the API refuses a provider identity it
- * has never seen unless the caller asks for a sign-up, so only the register
- * screen's buttons can create an account.
+ * `intent` says whether an unknown identity may become an account: the API
+ * refuses one unless the caller asks for a sign-up, which only the register
+ * screen does, and the desktop app's page on its behalf.
  */
 export function SocialLoginButtons({
   disabled,

@@ -22,6 +22,7 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
   botMessageRepositoryFake,
+  botOpeningMediaReaderFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -32,6 +33,7 @@ import {
   whatsappTurn,
 } from '../../domain/channels/bot-whatsapp-turn.policy';
 import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { BotWhatsappImageResolver } from '../channels/bot-whatsapp-image.resolver';
 import { BotWhatsappVoiceNoteResolver } from '../channels/bot-whatsapp-voice-note.resolver';
@@ -81,7 +83,7 @@ function setup(
     store: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
   };
-  const reader: BotOpeningMediaReaderPort = { kind, read: vi.fn(async () => reading) };
+  const reader = botOpeningMediaReaderFake({ kind, read: async () => reading });
   const resolver = new BotOpeningMediaResolver(
     botMessageRepositoryFake(messages),
     new BotAttachmentStorePolicy(
@@ -276,6 +278,17 @@ describe('BotWhatsappImageResolver', () => {
 
     await expect(reader.read(turn, opening)).resolves.toEqual({
       words: "Look\n\n[image, could not be seen: this bot's model reads no images]",
+    });
+    expect(commands.execute).not.toHaveBeenCalled();
+  });
+
+  it('says an image whose message the turn no longer names is gone, and fetches nothing', async () => {
+    const { commands, reader } = seeing({ seen: false, reason: 'never asked' });
+    const { opening } = queued('Look', false, true);
+    const unnamed = BotTurnEntity.queue({ ...props(), origin: 'whatsapp' });
+
+    await expect(reader.read(unnamed, opening)).resolves.toEqual({
+      words: 'Look\n\n[image, could not be seen: it is no longer kept]',
     });
     expect(commands.execute).not.toHaveBeenCalled();
   });

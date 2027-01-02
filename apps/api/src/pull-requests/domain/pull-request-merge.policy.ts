@@ -68,6 +68,14 @@ export function mergeBlocker(facts: MergeFacts): MergeBlocker | null {
 
 export type GateState = 'done' | 'failed' | 'pending';
 
+const CHECKS_GATE: Record<PullRequestCheckState, GateState> = {
+  failing: 'failed',
+  running: 'pending',
+  unavailable: 'pending',
+  passing: 'done',
+  none: 'done',
+};
+
 /**
  * The path to merge: checks, conflicts, merge, each met, failed or still to
  * come. Review is not a gate of its own: what a review holds is the merge's
@@ -75,15 +83,15 @@ export type GateState = 'done' | 'failed' | 'pending';
  */
 export function mergeGates(facts: MergeFacts): Record<'checks' | 'conflicts' | 'merge', GateState> {
   return {
-    checks:
-      facts.checks === 'failing'
-        ? 'failed'
-        : facts.checks === 'running' || facts.checks === 'unavailable'
-          ? 'pending'
-          : 'done',
-    conflicts: hasConflicts(facts) ? 'failed' : facts.mergeable === null ? 'pending' : 'done',
+    checks: CHECKS_GATE[facts.checks],
+    conflicts: conflictsGate(facts),
     merge: facts.merged ? 'done' : 'pending',
   };
+}
+
+function conflictsGate(facts: MergeFacts): GateState {
+  if (hasConflicts(facts)) return 'failed';
+  return facts.mergeable === null ? 'pending' : 'done';
 }
 
 /** Each reviewer's latest verdict, oldest review first in, dismissals and pending drafts left out. */

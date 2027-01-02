@@ -65,6 +65,7 @@ export class DecideBotApprovalHttpController {
     code: 'BOTS_030',
   })
   @ApiProblemResponse({ status: 409, description: 'Too many standing grants', code: 'BOTS_034' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async decide(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,

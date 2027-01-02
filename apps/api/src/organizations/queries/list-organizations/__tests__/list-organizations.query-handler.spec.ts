@@ -30,14 +30,14 @@ describe('ListOrganizationsQueryHandler', () => {
   });
 
   it('puts the session active organization first for organization-aware screens', async () => {
-    const result = await handlerListing(['org1', 'org2']).execute(
+    const result = await handlerListing(['org1', 'org2', 'org3']).execute(
       new ListOrganizationsQuery({
         headers,
         activeOrganizationId: testId('org2'),
         resourceScope: null,
       }),
     );
-    expect(result.map((o) => o.id)).toEqual(['org2', 'org1']);
+    expect(result.map((o) => o.id)).toEqual(['org2', 'org1', 'org3']);
   });
 
   it('shows a credential pinned to one organization only that one', async () => {
