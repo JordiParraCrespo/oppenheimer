@@ -1,7 +1,7 @@
 import { SessionChat } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { echoTranslator } from '@/__tests__/support/echo-translator';
-import { doneWords, liveWords, summaryOf } from '../lib/chat-call-words';
+import { doneWords, isOneSort, liveWords, summaryOf } from '../lib/chat-call-words';
 
 /**
  * How a session's chat words an agent's calls. What breaks this: a search of
@@ -106,6 +106,14 @@ describe('summaryOf', () => {
   it('names three sorts and counts the calls of the rest', () => {
     const calls = callsOf(bash, read, chrome('find'), ['Skill', {}], ['Skill', {}], ['Other', {}]);
     expect(summaryOf(calls, t)).toMatch(/Claude in Chrome 1, sessions\.chat\.summary\.more 3$/);
+  });
+
+  // Breaks if a kind is counted tool by tool, or a mix wears one of its kinds' glyphs.
+  it('counts two tools of one kind as one sort of work', () => {
+    const edits = callsOf(['Edit', { file_path: 'a' }], ['MultiEdit', { file_path: 'b' }]);
+    expect(summaryOf(edits, t)).toBe('sessions.chat.summary.edit 2');
+    expect(isOneSort(edits)).toBe(true);
+    expect(isOneSort(callsOf(bash, read))).toBe(false);
   });
 
   it('starts only the first sort with a capital', () => {

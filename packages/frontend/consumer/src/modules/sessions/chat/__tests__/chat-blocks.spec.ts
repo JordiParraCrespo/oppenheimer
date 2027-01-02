@@ -266,7 +266,7 @@ describe('answerTextOf', () => {
       { type: 'text', text: 'Fixed.' },
     ]);
     const blocks = blocksOf(turn);
-    expect(blocks[1]).toMatchObject({ kind: 'reply', note: true });
+    expect(blocks[1]).toMatchObject({ kind: 'reply', id: 'a:1', note: true });
     expect(answerTextOf(blocks)).toBe('Fixed.');
     expect(foldedBlocks(blocks).map((block) => block.kind)).toEqual(['reply']);
   });

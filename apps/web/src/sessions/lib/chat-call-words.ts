@@ -113,21 +113,25 @@ function sortOf(call: ChatToolCall): string {
   return `${kind}:${mcpServerLabel(call.name) ?? call.label}`;
 }
 
-/** A group's calls by sort, in the order the agent first made one of each. */
-function sortsOf(calls: readonly ChatToolCall[]): ChatToolCall[][] {
-  const sorts = new Map<string, ChatToolCall[]>();
+/** One sort of work in a group: a call of it, and how many there are. */
+interface CallSort {
+  call: ChatToolCall;
+  count: number;
+}
+
+/** The sorts of work in a group, in the order the agent first came to each. */
+function sortsOf(calls: readonly ChatToolCall[]): CallSort[] {
+  const sorts = new Map<string, CallSort>();
   for (const call of calls) {
-    const sort = sortOf(call);
-    sorts.set(sort, [...(sorts.get(sort) ?? []), call]);
+    const sort = sorts.get(sortOf(call));
+    if (sort) sort.count += 1;
+    else sorts.set(sortOf(call), { call, count: 1 });
   }
   return [...sorts.values()];
 }
 
 /** What the calls of one sort did: "Ran 3 commands", "Called Claude in Chrome 2 times", "Used Skill". */
-function countWords(calls: readonly ChatToolCall[], t: TFunction): string {
-  const [call] = calls;
-  if (!call) return '';
-  const count = calls.length;
+function countWords({ call, count }: CallSort, t: TFunction): string {
   const kind = wordKindOf(call);
   if (isCounted(kind)) return t(COUNT_WORDS[kind], { count });
   const app = mcpServerLabel(call.name);
@@ -146,9 +150,9 @@ export const isOneSort = (calls: readonly ChatToolCall[]): boolean => sortsOf(ca
  * in Chrome 2 times, ran 1 command". Past a few sorts the rest are a count.
  */
 export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
-  const sorts = sortsOf(calls);
-  const words = sorts.slice(0, NAMED_SORTS).map((sort) => countWords(sort, t));
-  const rest = sorts.slice(NAMED_SORTS).flat().length;
+  const named = sortsOf(calls).slice(0, NAMED_SORTS);
+  const words = named.map((sort) => countWords(sort, t));
+  const rest = calls.length - named.reduce((sum, { count }) => sum + count, 0);
   if (rest > 0) words.push(t('sessions.chat.summary.more', { count: rest }));
   return words.map((part, index) => (index === 0 ? part : lowerFirst(part))).join(', ');
 }

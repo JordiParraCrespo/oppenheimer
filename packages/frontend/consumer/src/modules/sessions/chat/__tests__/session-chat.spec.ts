@@ -2687,11 +2687,21 @@ describe('a turn the agent left without a word', () => {
   // and lets a held message go while the agent is on its way to the next call.
   it('keeps a turn at work on a note, as words, and says it was cut off there', () => {
     const chat = new SessionChat();
-    const note = { type: 'thinking', thinking: 'The fix is live. Next, the audio.', note: true };
+    const words = 'The fix is live. Next, the audio.';
+    const note = { type: 'thinking', thinking: words, note: true, truncated: true };
     chat.apply({ reset: true, entries: [sent, JSON.stringify(assistant('a1', [note]))] });
     expect(chat.snapshot().turns.at(-1)).toMatchObject({
       working: true,
-      steps: [{ kind: 'reply', text: 'The fix is live. Next, the audio.', note: true }],
+      steps: [
+        {
+          kind: 'reply',
+          id: 'a1:0',
+          at: new Date('2026-10-21T09:00:30.000Z'),
+          text: words,
+          truncated: true,
+          note: true,
+        },
+      ],
     });
     chat.setAtRest(true);
     vi.advanceTimersByTime(3000);
