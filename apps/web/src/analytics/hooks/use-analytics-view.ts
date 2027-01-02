@@ -49,14 +49,14 @@ export function useAnalyticsRange() {
   };
 }
 
-/** The AI tab's range and the grouping of its table, in the address. */
+/**
+ * The grouping of the AI tab's table, in the address. It reads no range, so
+ * the table's reader stays off the range's minute clock.
+ */
 export function useAnalyticsView() {
-  const { today, range } = useAnalyticsRange();
   const search = useSearch({ from: '/_authenticated/analytics/ai/' });
   const navigate = useNavigate({ from: '/analytics/ai/' });
   return {
-    today,
-    range,
     group: search.group ?? DEFAULT_GROUP,
     setGroup: (next: AnalyticsGroup) =>
       navigate({

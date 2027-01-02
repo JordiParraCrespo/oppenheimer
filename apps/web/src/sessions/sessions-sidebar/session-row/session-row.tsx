@@ -38,6 +38,13 @@ const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
   branch: undefined,
 };
 
+/** What a screen reader hears for the row's dot, in the reader's language. */
+const ATTENTION_LABEL = {
+  'needs-you': 'sessions.filters.statuses.needs-you',
+  done: 'sessions.filters.statuses.done',
+  unread: 'sessions.sidebar.unreadLabel',
+} as const;
+
 /**
  * What the row says in its age's place, first match wins: a delete the host
  * refused, a delete under way, the eye of a hidden session, then the bell of
@@ -141,7 +148,7 @@ export function SessionRow({
       title={sessionRowHint(session, t)}
       state={rowGlyphFor(session)}
       attention={attention}
-      attentionLabel={attention === 'unread' ? t('sessions.sidebar.unreadLabel') : undefined}
+      attentionLabel={attention ? t(ATTENTION_LABEL[attention]) : undefined}
       working={session.isWorking}
       // The branch is the row's own default glyph.
       icon={glyph === 'vendor' ? <AgentMark agent={session.agent} /> : GLYPHS[glyph]}

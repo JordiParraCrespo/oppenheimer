@@ -7,6 +7,7 @@
   "primaryNavigation": "Navegación principal",
   "home": "Inicio de Oppenheimer",
   "profile": "Perfil",
+  "profileOf": "Perfil: {{name}}",
   "search": "Buscar",
   "team": "Equipo",
   "users": "Usuarios",

@@ -7,6 +7,7 @@ export const command: readonly string[] = [
   '',
   '     for i in $(seq 1 14); do echo "step $i"; sleep 1; done',
   '',
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: Qwen Code's own words, copied off its screen
   '     ⚠ Contains command substitution ($(...), backticks, <(...), >(...), or ${parameter@P}).',
   '',
   "   Allow execution of: 'for, do, sleep, done'?",

@@ -129,7 +129,7 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
             render={
               <IconButton
                 variant="ghost"
-                aria-label={`${t('nav.profile')}: ${name}`}
+                aria-label={t('nav.profileOf', { name })}
                 className="cursor-pointer"
               />
             }

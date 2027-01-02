@@ -4,9 +4,9 @@ import { useRef } from 'react';
 import { TerminalColumn } from '../components/terminal-column';
 import { ToLatestChip } from '../components/to-latest-chip';
 import {
+  useChatHasSending,
   useChatLoading,
   useChatOlder,
-  useChatSending,
   useChatTurnIds,
 } from '../hooks/use-session-chat';
 import type { ChatAttach, ChatStart } from '../lib/chat-view';
@@ -80,7 +80,7 @@ export function SessionChat({
   const loading = useChatLoading(chat) || coming;
   const older = useChatOlder(chat);
   // Only whether there is any: a first message has no turn to stand under.
-  const sending = useChatSending(chat).length > 0;
+  const sending = useChatHasSending(chat);
   const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
 

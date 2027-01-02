@@ -87,6 +87,7 @@
     "images": {
       "open": "Open {{name}}",
       "unavailable": "This image couldn't be loaded.",
+      "retry": "Try again to load {{name}}",
       "previous": "Previous image",
       "next": "Next image",
       "download": "Download",

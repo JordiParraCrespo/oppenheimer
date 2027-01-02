@@ -117,11 +117,11 @@ it('offers an image that never came again, and says so of one the host does not 
   const { chat, asked } = drawChat();
   see();
   act(() => vi.advanceTimersByTime(15_000));
-  fireEvent.click(screen.getByRole('button', { name: /^common\.retry/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^common\.chat\.images\.retry/ }));
   expect(asked).toEqual([PASTED, PASTED]);
   act(() => chat.images.take(PASTED));
   expect(screen.getByText('common.chat.images.unavailable')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /^common\.retry/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^common\.chat\.images\.retry/ })).toBeNull();
 });
 
 it('asks over the stream it is connected to, takes its answers, and lets go of it', () => {

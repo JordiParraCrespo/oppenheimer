@@ -41,7 +41,7 @@ export function ChatImageGallery({
             <ChatImageRetry
               key={image.key}
               title={t('common.chat.images.unavailable')}
-              aria-label={`${t('common.retry')}, ${image.name}`}
+              aria-label={t('common.chat.images.retry', { name: image.name })}
               onClick={image.onRetry}
             >
               {t('common.retry')}
