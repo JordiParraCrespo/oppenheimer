@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotPlanWatchScope } from '@oppenheimer/shared';
+import type { BotPlanWatchScope, ProjectId } from '@oppenheimer/shared';
 import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
 import { ProjectErrors } from '../../../../../projects/domain/projects.errors';
 import { FindProjectQuery } from '../../../../../projects/queries/find-project/find-project.query';
@@ -51,10 +51,18 @@ export class BotPlanWatchResolver {
         promptText('plan/tools-watch.watch', { scope: watch.scope, id: watch.id }),
       );
     }
-    await this.assertRoom(context, watch);
+    // The limit is one for everything a bot follows.
     const subscription = await this.subscriptions.subscribe(
       BotSubscriptionEntity.subscribeToPlan(toPlanWatchProps(context, watch, purpose)),
+      BOT_SUBSCRIPTIONS_PER_BOT,
     );
+    if (subscription === 'full') {
+      throw new BotToolRefusal(
+        promptText('plan/tools-watch.assert-room', {
+          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+        }),
+      );
+    }
     return { subscription, name };
   }
 
@@ -69,42 +77,30 @@ export class BotPlanWatchResolver {
    * retry a wake.
    */
   async nameOf(owner: AccessScope, scope: BotPlanWatchScope, id: string): Promise<string | null> {
-    const read =
-      scope === 'project'
-        ? this.queries
-            .execute<FindProjectQuery, ProjectEntity>(
-              new FindProjectQuery({ scope: owner, projectId: id }),
-            )
-            .then((project) => project.name)
-        : this.queries
-            .execute<FindMilestoneQuery, MilestoneWithProgress>(
-              new FindMilestoneQuery({ scope: owner, milestoneId: id }),
-            )
-            .then(({ milestone }) => milestone.name);
+    const followed = { scope, id };
+    const read = isProject(followed)
+      ? this.queries
+          .execute<FindProjectQuery, ProjectEntity>(
+            new FindProjectQuery({ scope: owner, projectId: followed.id }),
+          )
+          .then((project) => project.name)
+      : this.queries
+          .execute<FindMilestoneQuery, MilestoneWithProgress>(
+            new FindMilestoneQuery({ scope: owner, milestoneId: id }),
+          )
+          .then(({ milestone }) => milestone.name);
     const notFound = scope === 'project' ? ProjectErrors.NOT_FOUND : TaskErrors.MILESTONE_NOT_FOUND;
     return read.catch((error: unknown) => {
       if (error instanceof AppError && error.code === notFound.code) return null;
       throw error;
     });
   }
+}
 
-  /** The limit is one for everything a bot follows; watching one again is not a new one. */
-  private async assertRoom(context: BotToolCallContext, watch: PlanWatch): Promise<void> {
-    const existing = await this.subscriptions.findForBot(
-      context.organizationId,
-      context.botId,
-      BOT_SUBSCRIPTIONS_PER_BOT,
-    );
-    const already = existing.some(
-      (subscription) =>
-        subscription.resourceKind === watch.scope && subscription.resourceId === watch.id,
-    );
-    if (!already && existing.length >= BOT_SUBSCRIPTIONS_PER_BOT) {
-      throw new BotToolRefusal(
-        promptText('plan/tools-watch.assert-room', {
-          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
-        }),
-      );
-    }
-  }
+/** The scope of a watch says what its id names. */
+function isProject(followed: {
+  scope: BotPlanWatchScope;
+  id: string;
+}): followed is { scope: 'project'; id: ProjectId } {
+  return followed.scope === 'project';
 }

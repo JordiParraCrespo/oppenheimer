@@ -1,23 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
-import type { MailPlan } from '@oppenheimer/shared';
+import type { BotId, MailPlan, MailPlanKind, OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * `scheduled` waits for its time; `sending` was claimed and Gmail asked;
  * `sent` and `failed` are how it ended; `cancelled` was stopped while it
  * waited.
  */
-export type MailSendStatus = 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled';
+export const MAIL_SEND_STATUSES = ['scheduled', 'sending', 'sent', 'failed', 'cancelled'] as const;
+export type MailSendStatus = (typeof MAIL_SEND_STATUSES)[number];
 
 export interface MailSendProps {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   /** Null once the account it went from is disconnected; the record stays. */
   connectionId: string | null;
-  botId: string | null;
+  botId: BotId | null;
   /** The approval it carries out: one send per approval, whatever retries. */
   approvalId: string;
-  kind: 'new' | 'reply' | 'reply_all' | 'forward' | 'draft';
+  kind: MailPlanKind;
   accountEmail: string;
   recipients: string[];
   subject: string;
@@ -29,7 +30,8 @@ export interface MailSendProps {
   scheduledFor: Date | null;
   /**
    * The message a scheduled send goes out as, kept until it is sent: nobody
-   * plans it again when its time comes. Null once sent, and for one sent at once.
+   * plans it again when its time comes. Null once Gmail was asked and what became
+   * of it is saved, once it is cancelled or past the daily cap, and for one sent at once.
    */
   plan: MailPlan | null;
 }
@@ -82,10 +84,10 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get approvalId(): string {
@@ -118,7 +120,7 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
   get connectionId(): string | null {
     return this.props.connectionId;
   }
-  get botId(): string | null {
+  get botId(): BotId | null {
     return this.props.botId;
   }
   get scheduledFor(): Date | null {
@@ -134,6 +136,18 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
     this.props.gmailMessageId = gmailMessageId;
     this.props.gmailThreadId = gmailThreadId;
     this.props.sentAt = at;
+    this.setUpdatedAt(at);
+  }
+
+  /**
+   * Gmail never said what became of it, so it may have gone: it stays
+   * `sending`, which the day's cap counts, and it is not sent again, so the
+   * message is dropped.
+   */
+  unconfirmed(at: Date): void {
+    // The claim moved the row alone: a scheduled send is still `scheduled` here.
+    this.props.status = 'sending';
+    this.props.plan = null;
     this.setUpdatedAt(at);
   }
 

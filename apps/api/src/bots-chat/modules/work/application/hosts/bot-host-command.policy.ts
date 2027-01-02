@@ -1,14 +1,28 @@
-import { createHash } from 'node:crypto';
-import type { HostExecOutcome } from '../../../../../sessions/modules/host-access/application/host-exec.port';
+import { commandLine } from '@oppenheimer/shared/text';
+import type {
+  HostExecOutcome,
+  HostExecRun,
+} from '../../../../../sessions/modules/host-access/application/host-exec.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  type HostRefusals,
+  hostFailure,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /**
  * What each of the runner's refusals means, said plainly, so the bot does
  * not guess (EXEC_001 read as "not on the list" sends the person to the
  * wrong fix), and the next step for it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice: string }> = {
   EXEC_001: {
     meaning: promptText('sessions/tools-host-command.refusals-exec-001'),
     advice: promptText('sessions/tools-host-command.refusals-exec-001-advice'),
@@ -34,15 +48,15 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice: string }>> = 
 /** How much of the command line a Needs input card shows. */
 const SUMMARY_MAX = 200;
 
-/** An argument as a shell would need it written, so the card reads as one line. */
-function quoted(arg: string): string {
-  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
-}
-
 /** The Needs input card's line for a `run_command` call: "Run `python3 report.py` on build-02". */
 export function hostCommandSummary(argv: readonly string[], host: string, cwd?: string): string {
-  const line = cut(argv.map(quoted).join(' '), SUMMARY_MAX);
+  const line = cut(commandLine(argv), SUMMARY_MAX);
   return `Run \`${line}\` on ${host}${cwd ? ` in ${cut(cwd, SUMMARY_MAX)}` : ''}`;
+}
+
+function howItEnded(run: HostExecRun): string {
+  if (run.timedOut) return promptText('sessions/tools-host-command.stopped-at-timeout');
+  return run.exitCode === null ? 'Ended by a signal.' : `Exit code ${run.exitCode}.`;
 }
 
 /**
@@ -55,12 +69,7 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
   switch (outcome.kind) {
     case 'ran': {
       const { run } = outcome;
-      const ended = run.timedOut
-        ? promptText('sessions/tools-host-command.stopped-at-timeout')
-        : run.exitCode === null
-          ? 'Ended by a signal.'
-          : `Exit code ${run.exitCode}.`;
-      const lines = [`Ran on ${host} in ${run.cwd} (${run.durationMs} ms). ${ended}`];
+      const lines = [`Ran on ${host} in ${run.cwd} (${run.durationMs} ms). ${howItEnded(run)}`];
       lines.push(stream('stdout', run.stdout, run.stdoutTruncated));
       lines.push(stream('stderr', run.stderr, run.stderrTruncated));
       return lines.join('\n\n');
@@ -76,7 +85,7 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
         host,
       });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       return promptText('sessions/tools-host-command.host-refused', {
         host,
         code: outcome.code,
@@ -88,19 +97,20 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
   }
 }
 
+/** Why a command did not do its work, for the person's chat; null when it ended well. */
+export function hostCommandFailure(outcome: HostExecOutcome, host: string): BotStepOutcome | null {
+  if (outcome.kind === 'failed') {
+    return hostFailure(outcome, host, refusalIn(REFUSALS, outcome));
+  }
+  if (outcome.kind !== 'ran') return hostFailure(outcome, host);
+  const { timedOut, exitCode } = outcome.run;
+  if (timedOut) return failedBecause(causeOf('timeLimit'));
+  if (exitCode === null) return failedBecause(causeOf('signal'));
+  return exitCode === 0 ? null : failedBecause(causeOf('exitCode', { exit: String(exitCode) }));
+}
+
 function stream(name: 'stdout' | 'stderr', text: string, truncated?: boolean): string {
   if (text === '') return `${name}: (empty)`;
   const note = truncated ? ' (only its last 32 KB)' : '';
   return `${name}${note}:\n${fenceUntrusted('command_output', text)}`;
-}
-
-/**
- * The `host.exec` command id of an approved call: the same for every retry
- * of that approval's job, so a worker that crashed after the host ran the
- * program gets that run's result back instead of running it a second time
- * with no second approval. UUID-shaped, as the link's command ids are.
- */
-export function hostCommandIdOf(approvalId: string): string {
-  const hex = createHash('sha256').update(`host.exec:${approvalId}`).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

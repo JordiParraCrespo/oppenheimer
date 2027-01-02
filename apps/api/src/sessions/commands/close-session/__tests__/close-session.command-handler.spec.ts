@@ -1,5 +1,11 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -20,8 +26,8 @@ import { CloseSessionCommandHandler } from '../close-session.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -31,15 +37,16 @@ const APPENDED = { accepted: [], rejected: [], appended: [] };
 describe('CloseSessionCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
   let dispatch: SessionDispatchFake;
+  let hosts: HostAccessFake;
   let handler: CloseSessionCommandHandler;
   let work: WorkSessionEntity;
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -48,10 +55,12 @@ describe('CloseSessionCommandHandler', () => {
       appendEvents: async () => APPENDED,
     });
     dispatch = sessionDispatchFake({ close: async () => ({ delivered: true, hints: [] }) });
+    hosts = hostAccessFake({ isRemoved: async () => false });
     handler = new CloseSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
       dispatch,
+      hosts,
     );
   });
 
@@ -73,10 +82,10 @@ describe('CloseSessionCommandHandler', () => {
 
   it('closes a cloud session at once, with nothing sent to its host', async () => {
     const cloud = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-heron-7c2b1d',
       agent: 'claude-code',
       place: 'cloud',
@@ -84,12 +93,14 @@ describe('CloseSessionCommandHandler', () => {
     sessions.findOneById.mockResolvedValue(Some(cloud));
     sessions.appendEvents.mockImplementation(async (target, events) => {
       for (const [index, event] of events.entries()) {
-        target.recordEvent({
-          seq: index + 1,
-          kind: event.kind,
-          payload: event.payload,
-          occurredAt: new Date(),
-        });
+        target.recordEvents([
+          {
+            seq: index + 1,
+            kind: event.kind,
+            payload: event.payload,
+            occurredAt: new Date(),
+          },
+        ]);
       }
       return APPENDED;
     });
@@ -98,7 +109,7 @@ describe('CloseSessionCommandHandler', () => {
       handler.execute(
         new CloseSessionCommand({ scope: SCOPE, sessionId: cloud.id, acceptUnpushedWork: false }),
       ),
-    ).resolves.toEqual({ sessionId: cloud.id, hints: [] });
+    ).resolves.toEqual({ sessionId: cloud.id, hints: [], settled: true });
     expect(sessions.appendEvents).toHaveBeenCalledWith(cloud, [
       expect.objectContaining({ kind: SESSION_EVENT_KINDS.CLOSE_REQUESTED }),
       expect.objectContaining({ kind: SESSION_EVENT_KINDS.CLOSED }),
@@ -107,15 +118,62 @@ describe('CloseSessionCommandHandler', () => {
     expect(cloud.isResolved).toBe(true);
   });
 
-  it('is a no-op on a session that is already closed', async () => {
-    work.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.CLOSED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+  // What breaks this: the session of a removed host asked to close for ever, so it
+  // can never be deleted and its project never archived.
+  it('closes a session whose host was removed at once, both entries in one write', async () => {
+    hosts.isRemoved.mockResolvedValue(true);
 
-    await expect(handler.execute(command())).resolves.toEqual({ sessionId: work.id, hints: [] });
+    await expect(handler.execute(command())).resolves.toEqual({
+      sessionId: work.id,
+      hints: [],
+      settled: true,
+    });
+    expect(hosts.isRemoved).toHaveBeenCalledWith(SCOPE, 'host-1');
+    expect(sessions.appendEvents.mock.calls).toEqual([
+      [
+        work,
+        [
+          expect.objectContaining({ kind: SESSION_EVENT_KINDS.CLOSE_REQUESTED }),
+          expect.objectContaining({ kind: SESSION_EVENT_KINDS.CLOSED, payload: { by: 'api' } }),
+        ],
+      ],
+    ]);
+    expect(dispatch.close).not.toHaveBeenCalled();
+  });
+
+  it('closes a session whose host is removed while the request is stored, with nobody left to answer', async () => {
+    // Removed while the request was being stored: read before it, this close is owed
+    // to a host that is gone.
+    hosts.isRemoved.mockImplementation(async () => sessions.appendEvents.mock.calls.length > 0);
+
+    await expect(handler.execute(command())).resolves.toEqual({
+      sessionId: work.id,
+      hints: [],
+      settled: true,
+    });
+    expect(hosts.isRemoved).toHaveBeenCalledWith(SCOPE, 'host-1');
+    expect(sessions.appendEvents.mock.calls.map(([, [{ kind }]]) => kind)).toEqual([
+      SESSION_EVENT_KINDS.CLOSE_REQUESTED,
+      SESSION_EVENT_KINDS.CLOSED,
+    ]);
+    expect(dispatch.close).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op on a session that is already closed', async () => {
+    work.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.CLOSED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
+
+    await expect(handler.execute(command())).resolves.toEqual({
+      sessionId: work.id,
+      hints: [],
+      settled: true,
+    });
     expect(sessions.appendEvents).not.toHaveBeenCalled();
     expect(dispatch.close).not.toHaveBeenCalled();
   });

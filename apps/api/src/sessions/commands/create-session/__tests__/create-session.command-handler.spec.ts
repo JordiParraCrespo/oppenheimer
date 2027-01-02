@@ -1,19 +1,30 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { CreateSessionDto, SessionCheckoutInputDto } from '@oppenheimer/shared';
+import type {
+  CreateSessionDto,
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionCheckoutInputDto,
+  SessionId,
+  UserId,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import {
   type HostAccessFake,
   hostAccessFake,
 } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type LinkRegistryFake,
+  linkRegistryFake,
+  parkedFileFake,
+  stagedFileReaderFake,
+} from '../../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../../links/__tests__/runner-link.spec-support';
-import type {
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../../../links/application/link-registry.port';
-import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
-import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
+import type { RunnerLink } from '../../../../links/application/link-registry.port';
+import type { StagedFile } from '../../../../links/application/parked-file.port';
 import { workspaceLookupFake } from '../../../../organizations/__tests__/organizations-ports.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -27,7 +38,10 @@ import {
   sessionNamingResolverFake,
   sessionPlanFactoryFake,
 } from '../../../__tests__/sessions-collaborators.spec-support';
-import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  cloudFilesFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { CloudAttachmentsResolver } from '../../../application/cloud/cloud-attachments.resolver';
 import type { CloudFilesPort } from '../../../application/cloud/cloud-files.port';
 import { CloudTaskFactory } from '../../../application/cloud/cloud-task.factory';
@@ -48,23 +62,23 @@ import { CreateSessionCommandHandler } from '../create-session.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
 const INPUT = {
-  hostId: 'host-1',
-  projectId: 'project-1',
+  hostId: testId<HostId>('host-1'),
+  projectId: testId<ProjectId>('project-1'),
   agent: 'claude-code' as const,
   checkouts: [{ installationId: 'installation-1', githubRepoId: 42 }],
 };
 
 function project() {
   return ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'xrp-mobile',
     slug: 'xrp-mobile',
     repositories: [
@@ -79,9 +93,9 @@ function project() {
   });
 }
 
-function checkoutOf(sessionId: string, input: SessionCheckoutInputDto): SessionCheckoutEntity {
+function checkoutOf(sessionId: SessionId, input: SessionCheckoutInputDto): SessionCheckoutEntity {
   return SessionCheckoutEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     sessionId,
     installationId: 'installation-1',
     githubRepoId: String(input.githubRepoId),
@@ -104,21 +118,22 @@ function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
 /** Where a cloud session's files are kept: ids in order, a link per launch. */
 function cloudStore() {
   let next = 0;
-  return {
-    keep: vi.fn(async (_owner, files: readonly { mediaType: StagedFile['mediaType'] }[]) =>
+  return cloudFilesFake({
+    keep: async (_owner, files) =>
       files.map((file) => ({ imageId: `kept-${++next}`, mediaType: file.mediaType })),
-    ),
-    link: vi.fn(async (_owner, file: { imageId: string }) => `https://api.test/f/${file.imageId}`),
+    link: async (_owner, file) => `https://api.test/f/${file.imageId}`,
     sampleLink: () => 'https://api.test/api/v1/cloud-files/00000000-0000-0000-0000-000000000000',
-    open: vi.fn(),
-  } satisfies CloudFilesPort;
+  });
 }
 
 /** The image store in memory: staged uploads by id, checked against their owner as the adapter does. */
 function imageStore(uploads: Record<string, StagedFile> = {}) {
   const staged = new Map(Object.entries(uploads));
   let next = 0;
-  const read = (ids: readonly string[], owner: { organizationId: string; userId: string }) => {
+  const read = (
+    ids: readonly string[],
+    owner: { organizationId: OrganizationId; userId: UserId },
+  ) => {
     const found = ids.map((id) => staged.get(id));
     return found.every(
       (image) => image?.organizationId === owner.organizationId && image.userId === owner.userId,
@@ -127,27 +142,22 @@ function imageStore(uploads: Record<string, StagedFile> = {}) {
       : undefined;
   };
   return {
-    park: vi.fn(),
-    stage: vi.fn(),
-    claim: vi.fn(async (ids: readonly string[], owner) =>
-      read(ids, owner)?.map((image) => ({
-        imageId: `parked-${++next}`,
-        mediaType: image.mediaType,
-      })),
-    ),
-    readStaged: vi.fn(async (ids: readonly string[], owner) => read(ids, owner)),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort & StagedFileReaderPort;
+    ...parkedFileFake({
+      claim: async (ids, owner) =>
+        read(ids, owner)?.map((image) => ({
+          imageId: `parked-${++next}`,
+          mediaType: image.mediaType,
+        })),
+    }),
+    ...stagedFileReaderFake({ readStaged: async (ids, owner) => read(ids, owner) }),
+  };
 }
 
 /** The link registry: the host linked with these capabilities, or not linked at all. */
-function linksWith(capabilities: RunnerLink['capabilities'] | null): LinkRegistryPort {
-  return {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn(() => (capabilities ? runnerLinkFake({ capabilities }) : undefined)),
-  };
+function linksWith(capabilities: RunnerLink['capabilities'] | null) {
+  return linkRegistryFake({
+    find: () => (capabilities ? runnerLinkFake({ capabilities }) : undefined),
+  });
 }
 
 describe('CreateSessionCommandHandler', () => {
@@ -158,7 +168,7 @@ describe('CreateSessionCommandHandler', () => {
   let naming: ReturnType<typeof sessionNamingResolverFake>;
   let store: ReturnType<typeof imageStore>;
   let cloudFiles: ReturnType<typeof cloudStore>;
-  let links: LinkRegistryPort;
+  let links: LinkRegistryFake;
   let handler: CreateSessionCommandHandler;
 
   beforeEach(() => {
@@ -207,7 +217,7 @@ describe('CreateSessionCommandHandler', () => {
   ) =>
     new CreateSessionCommand({
       scope: SCOPE,
-      userId: 'user-1',
+      userId: testId('user-1'),
       input: INPUT,
       idempotencyKey: 'key-1',
       origin: 'person',
@@ -246,10 +256,10 @@ describe('CreateSessionCommandHandler', () => {
     // decided rather than detected afterwards.
     vi.mocked(sessions.createIfUnclaimed).mockResolvedValue({
       session: WorkSessionEntity.request({
-        organizationId: 'org-acme',
-        projectId: 'project-1',
-        createdByUserId: 'user-1',
-        hostId: 'host-1',
+        organizationId: testId('org-acme'),
+        projectId: testId('project-1'),
+        createdByUserId: testId('user-1'),
+        hostId: testId('host-1'),
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',
       }),
@@ -264,10 +274,10 @@ describe('CreateSessionCommandHandler', () => {
   it('refuses when the host was unpaired while it was being planned', async () => {
     vi.mocked(sessions.createIfUnclaimed).mockResolvedValue({
       session: WorkSessionEntity.request({
-        organizationId: 'org-acme',
-        projectId: 'project-1',
-        createdByUserId: 'user-1',
-        hostId: 'host-1',
+        organizationId: testId('org-acme'),
+        projectId: testId('project-1'),
+        createdByUserId: testId('user-1'),
+        hostId: testId('host-1'),
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',
       }),
@@ -281,10 +291,10 @@ describe('CreateSessionCommandHandler', () => {
 
   it('returns the session a retry already created, and asks nobody anything', async () => {
     const existing = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
       idempotencyKey: 'key-1',
@@ -301,10 +311,10 @@ describe('CreateSessionCommandHandler', () => {
 
   it('does not dispatch again when the insert lost the race', async () => {
     const other = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'quiet-heron-b210c4',
       agent: 'claude-code',
       idempotencyKey: 'key-1',
@@ -347,7 +357,7 @@ describe('CreateSessionCommandHandler', () => {
     const inFolder = () =>
       command({
         input: {
-          hostId: 'host-1',
+          hostId: testId('host-1'),
           agent: 'claude-code',
           checkouts: [],
           folder: '/home/jordi/notes',
@@ -449,8 +459,8 @@ describe('CreateSessionCommandHandler', () => {
 
   describe('attached images', () => {
     const upload = (userId = 'user-1'): StagedFile => ({
-      organizationId: 'org-acme',
-      userId,
+      organizationId: testId('org-acme'),
+      userId: testId(userId),
       mediaType: 'image/png',
       data: Buffer.from('png'),
     });

@@ -1,4 +1,5 @@
 import type { BotMessageEvent, BotMessageRole } from '@oppenheimer/shared';
+import type { BotWordRole } from '../../../bots/domain/bot-words.policy';
 import { peerMessageNote, peerReplyNote } from '../peers/bot-peer-message.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
@@ -38,7 +39,7 @@ const HISTORY_ACTIVITY_MAX = 2_000;
 
 /** One entry of the history a turn is sent, oldest first. */
 export interface HistoryEntry {
-  role: 'user' | 'assistant';
+  role: BotWordRole;
   text: string;
 }
 
@@ -204,13 +205,17 @@ function eventText(message: HistoryMessage): string {
 export function activityText(steps: readonly HistoryToolStep[]): string {
   const lines = steps.map((step) => {
     const input = cut(JSON.stringify(step.input ?? {}), HISTORY_TOOL_INPUT_MAX);
-    const outcome = step.output === null ? 'did not finish' : step.isError ? 'error' : 'ok';
     const answer = step.output?.trim()
       ? `: ${cut(step.output.trim().replace(/\s+/g, ' '), HISTORY_TOOL_OUTPUT_MAX)}`
       : '';
-    return `- ${step.name} ${input} → ${outcome}${answer}`;
+    return `- ${step.name} ${input} → ${outcomeOf(step)}${answer}`;
   });
   return `${promptText('core/turn-history.tool-calls-note')}\n${fenceUntrusted('tool_calls', cut(lines.join('\n'), HISTORY_ACTIVITY_MAX))}`;
+}
+
+function outcomeOf(step: HistoryToolStep): string {
+  if (step.output === null) return 'did not finish';
+  return step.isError ? 'error' : 'ok';
 }
 
 /** An event Oppenheimer told the bot, as it reads it: on your side, never as your words. */

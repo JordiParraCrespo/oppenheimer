@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -14,9 +15,10 @@ import { BotFormMapper } from './bot-form.mapper';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
 import type { BotFormRepositoryPort } from './bot-form.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
+import { lockBot } from './bot-lock.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The insert broke `UQ_bot_form_pending`: the bot already has a form waiting. */
 function isPendingTaken(error: unknown): boolean {
@@ -37,7 +39,7 @@ export class BotFormRepository
     private readonly mapper: BotFormMapper,
     private readonly outbox: OutboxService,
     private readonly turns: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }
@@ -63,7 +65,7 @@ export class BotFormRepository
     }
   }
 
-  async findOne(scope: AccessScope, botId: string, formId: string): Promise<Option<BotFormEntity>> {
+  async findOne(scope: AccessScope, botId: BotId, formId: string): Promise<Option<BotFormEntity>> {
     const record = await this.scopedQuery(scope)
       .andWhere('form.botId = :botId AND form.id = :formId', { botId, formId })
       .getOne();
@@ -72,14 +74,14 @@ export class BotFormRepository
 
   async findPendingBotIds(scope: AccessScope): Promise<string[]> {
     // UQ_bot_form_pending: one pending form per bot at most.
-    const rows: { botId: string }[] = await this.scopedQuery(scope)
+    const rows: { botId: BotId }[] = await this.scopedQuery(scope)
       .select('form.botId', 'botId')
       .andWhere(`form.status = 'pending'`)
       .getRawMany();
     return rows.map((row) => row.botId);
   }
 
-  async findPending(organizationId: string, botId: string): Promise<Option<BotFormEntity>> {
+  async findPending(organizationId: OrganizationId, botId: BotId): Promise<Option<BotFormEntity>> {
     // UQ_bot_form_pending.
     const record = await this.repository.findOne({
       where: { organizationId, botId, status: 'pending' },

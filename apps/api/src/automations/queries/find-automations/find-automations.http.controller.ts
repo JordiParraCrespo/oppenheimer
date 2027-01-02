@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -39,6 +39,11 @@ export class FindAutomationsHttpController {
   })
   @ApiListFilterQueries('projectId', 'One project’s automations')
   @ApiResponse({ status: 200, type: AutomationPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'A filter is not one it takes, or `page` or `limit` is out of bounds',
+    code: 'VALIDATION_FAILED',
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindAutomationsRequest,
@@ -47,13 +52,6 @@ export class FindAutomationsHttpController {
     const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationPage>(
       new FindAutomationsQuery({ scope, filter: { projectId, status, trigger, q }, page, limit }),
     );
-    return {
-      data: listing.automations.map((automation) =>
-        this.mapper.toResponse(automation, scope.userId, listing.digests.get(automation.id)),
-      ),
-      meta: toPageMeta({ count: listing.total, page, limit }),
-      counts: listing.counts,
-      facets: listing.facets,
-    };
+    return this.mapper.toPageResponse(listing, scope.userId, { page, limit });
   }
 }

@@ -1,13 +1,17 @@
 import {
   BOT_TASK_WAKE_EVENTS,
+  type BotId,
   type BotPlanWatchScope,
   type BotTaskWakeEvent,
   type PlanTaskEventKind,
+  type ProjectId,
+  type TaskId,
   type TaskStatus,
+  type UserId,
 } from '@oppenheimer/shared';
 import { BotMessageEntity } from '../../../../domain/messages/bot-message.entity';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { fenceUntrusted, startOf } from '../../../../domain/tools/bot-tool-text.policy';
 import { BotTurnEntity } from '../../../../domain/turns/bot-turn.entity';
 
 /**
@@ -36,16 +40,16 @@ export function knownTaskEvents(stored: readonly string[] | null): PlanTaskEvent
 
 /** Who made a change, as the log names them. */
 export type TaskActivityActor =
-  | { type: 'user'; userId: string }
-  | { type: 'agent'; userId: string; agentId: string };
+  | { type: 'user'; userId: UserId }
+  | { type: 'agent'; userId: UserId; agentId: string };
 
 /** A logged change to a task as a wake reads it (`TaskActivityLoggedDomainEvent`). */
 export interface TaskActivityFields {
   /** The domain event's id: one turn per change, however often it is delivered. */
   eventId: string;
-  taskId: string;
+  taskId: TaskId;
   kind: BotTaskWakeEvent;
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   title: string;
   from: TaskStatus | null;
@@ -66,7 +70,7 @@ export type TaskWakeDecision =
  * person or another agent has to change something.
  */
 export function taskWakeFor(
-  subscription: { botId: string; taskEvents: readonly PlanTaskEventKind[] },
+  subscription: { botId: BotId; taskEvents: readonly PlanTaskEventKind[] },
   change: Pick<TaskActivityFields, 'kind' | 'actor'>,
 ): TaskWakeDecision {
   if (!subscription.taskEvents.includes(change.kind))
@@ -142,21 +146,14 @@ export function taskWakeText(wake: TaskWake): string {
         id: wake.followedId,
       })
     : promptText('plan/wake-task.followed-by-id', { scope: wake.scope, id: wake.followedId });
-  const who = promptText(
-    wake.byOwner
-      ? wake.actor.type === 'agent'
-        ? 'plan/wake-task.by-an-agent-for-the-person'
-        : 'plan/wake-task.by-the-person'
-      : 'plan/wake-task.by-someone-else',
-  );
   const lines = [
     promptText('plan/wake-task.headline', {
       followed,
       changed: taskChangePhrase(wake),
-      who,
+      who: changedBy(wake),
       taskId: wake.taskId,
     }),
-    fenceUntrusted('task_title', wake.title.slice(0, TITLE_QUOTE_MAX)),
+    fenceUntrusted('task_title', startOf(wake.title, TITLE_QUOTE_MAX)),
   ];
   if (wake.purpose) lines.push(promptText('plan/wake-task.followed-to', { purpose: wake.purpose }));
   lines.push(
@@ -196,7 +193,7 @@ export function taskWakeTurn(
       projectId: wake.projectId,
       milestoneId: wake.milestoneId,
       taskId: wake.taskId,
-      title: wake.title.slice(0, TITLE_QUOTE_MAX),
+      title: startOf(wake.title, TITLE_QUOTE_MAX),
       event: wake.kind,
       from: wake.from,
       to: wake.to,
@@ -205,4 +202,13 @@ export function taskWakeTurn(
     position: 0,
   });
   return { turn, opening };
+}
+
+function changedBy(wake: TaskWake): string {
+  if (!wake.byOwner) return promptText('plan/wake-task.by-someone-else');
+  return promptText(
+    wake.actor.type === 'agent'
+      ? 'plan/wake-task.by-an-agent-for-the-person'
+      : 'plan/wake-task.by-the-person',
+  );
 }

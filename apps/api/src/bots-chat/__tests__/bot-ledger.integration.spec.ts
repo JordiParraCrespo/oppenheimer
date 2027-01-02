@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { botFormSpecSchema } from '@oppenheimer/shared';
+import { botFormSpecSchema, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -49,9 +50,11 @@ import { takesSteer } from '../domain/turns/bot-steer.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
+  chatState,
   insertBot,
   insertOrganization,
   insertUser,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 
@@ -75,8 +78,8 @@ describe('bot ledger (integration)', () => {
   let goals: BotGoalRepository;
   let usage: BotUsageRepository;
   let ledger: BotLedgerRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -118,13 +121,15 @@ describe('bot ledger (integration)', () => {
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
       new BotMessageMapper(),
+      messageWrites,
+      chatState,
     );
     approvals = new BotApprovalRepository(
       dataSource.getRepository(BotApprovalOrmEntity),
       new BotApprovalMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     questions = new BotQuestionRepository(
@@ -132,20 +137,20 @@ describe('bot ledger (integration)', () => {
       new BotQuestionMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     forms = new BotFormRepository(
       dataSource.getRepository(BotFormOrmEntity),
       new BotFormMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     goals = new BotGoalRepository(
       dataSource.getRepository(BotGoalOrmEntity),
       dataSource,
       new BotGoalMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     usage = new BotUsageRepository(dataSource.getRepository(BotModelCallOrmEntity));
     ledger = new BotLedgerRepository(dataSource.getRepository(BotUsageOrmEntity));
@@ -188,6 +193,7 @@ describe('bot ledger (integration)', () => {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   });
 
   async function said(turn: BotTurnEntity, position: number, steps: BotToolStep[] = []) {
@@ -366,8 +372,20 @@ describe('bot ledger (integration)', () => {
     expect(await forms.insertPending(form)).toBe('inserted');
     asking.end('completed', new Date());
     await turns.finish(asking, null);
+    // Another bot's card, still waiting: its chat is not the one cleared.
+    const neighbour = await create('Neighbour');
+    const theirs = BotApprovalEntity.request({
+      organizationId,
+      botId: neighbour.id,
+      turnId: (await running(neighbour)).id,
+      tool: 'sessions_start',
+      input: {},
+      summary: 'Start a session',
+    });
+    expect(await approvals.insertPending(theirs)).toBe('inserted');
 
     expect(await turns.clearConversation(organizationId, bot.id)).toBe('cleared');
+    expect(await rows('SELECT 1 FROM bot_decision WHERE id = $1', [theirs.id])).toEqual([]);
 
     const decisions = await rows(
       `SELECT id, kind, tool, outcome FROM bot_decision WHERE "botId" = $1 ORDER BY kind`,
@@ -449,7 +467,7 @@ describe('bot ledger (integration)', () => {
           tool,
           outcome,
           new Date(asked),
-          new Date(asked + seconds * 1000),
+          Time.fromEpochMilliseconds(asked).add(Duration.seconds(seconds)).toDate(),
         ],
       );
     await card('run_command', 'approved', 10);

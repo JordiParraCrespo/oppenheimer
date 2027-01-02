@@ -7,7 +7,7 @@ import {
 } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import type { BotDocumentName } from '@oppenheimer/shared';
+import type { BotDocumentName, BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../bots.resource';
@@ -43,11 +43,11 @@ export class BotDocumentRepository
     super();
   }
 
-  async findAll(scope: AccessScope, botId: string): Promise<BotDocumentEntity[]> {
+  async findAll(scope: AccessScope, botId: BotId): Promise<BotDocumentEntity[]> {
     return this.soulFirst(this.scopedQuery(scope).andWhere('document.botId = :botId', { botId }));
   }
 
-  async findAllForTurn(organizationId: string, botId: string): Promise<BotDocumentEntity[]> {
+  async findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotDocumentEntity[]> {
     return this.soulFirst(
       this.repository
         .createQueryBuilder('document')
@@ -70,7 +70,7 @@ export class BotDocumentRepository
 
   async findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
   ): Promise<Option<BotDocumentEntity>> {
     const record = await this.scopedQuery(scope)
@@ -138,7 +138,7 @@ export class BotDocumentRepository
 
   async findRevisions(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
     limit: number,
     before?: number,
@@ -157,7 +157,7 @@ export class BotDocumentRepository
 
   async findRevision(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
     revision: number,
   ): Promise<Option<BotDocumentRevision>> {
@@ -170,7 +170,7 @@ export class BotDocumentRepository
   }
 
   /** Revisions carry the workspace too, so they are scoped by the same predicate. */
-  private revisionQuery(scope: AccessScope, botId: string, name: BotDocumentName) {
+  private revisionQuery(scope: AccessScope, botId: BotId, name: BotDocumentName) {
     return applyAccessScope(
       this.revisions.createQueryBuilder('revision'),
       this.resource,

@@ -8,10 +8,11 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -21,6 +22,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { BotMessageResponseDto } from '../../dtos/bot-message.response.dto';
 import { BotMessageResponseMapper } from '../../dtos/bot-message-response.mapper';
+import { FindBotMessageQuery } from '../../queries/find-bot-message/find-bot-message.query';
 import { ReactToBotMessageCommand } from './react-to-bot-message.command';
 import { ReactToBotMessageRequest } from './react-to-bot-message.request.dto';
 
@@ -33,6 +35,7 @@ import { ReactToBotMessageRequest } from './react-to-bot-message.request.dto';
 export class ReactToBotMessageHttpController {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly mapper: BotMessageResponseMapper,
   ) {}
 
@@ -52,14 +55,18 @@ export class ReactToBotMessageHttpController {
     description: 'This message takes no reaction',
     code: 'BOTS_045',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async react(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('messageId', new ParseUUIDPipe()) messageId: string,
     @Body() body: ReactToBotMessageRequest,
   ): Promise<BotMessageResponseDto> {
-    const message = await this.commandBus.execute<ReactToBotMessageCommand, BotMessageEntity>(
+    const reactedId = await this.commandBus.execute<ReactToBotMessageCommand, string>(
       new ReactToBotMessageCommand({ scope, botId, messageId, emoji: body.emoji }),
+    );
+    const message = await this.queryBus.execute<FindBotMessageQuery, BotMessageEntity>(
+      new FindBotMessageQuery(scope, botId, reactedId),
     );
     return this.mapper.toResponse(message);
   }

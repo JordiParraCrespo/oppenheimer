@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -51,8 +52,8 @@ export class UpdateRolePermissionsHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'A rule is malformed, or its conditions use something the permission engine ignores',
-    code: 'VALIDATION_FAILED',
+      'A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED'],
   })
   @ApiProblemResponse({
     status: 403,
@@ -64,7 +65,7 @@ export class UpdateRolePermissionsHttpController {
   async updatePermissions(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateRolePermissionsRequest,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest,
   ): Promise<RoleResponseDto> {
     const roleId = await this.commandBus.execute<UpdateRolePermissionsCommand, AggregateID>(

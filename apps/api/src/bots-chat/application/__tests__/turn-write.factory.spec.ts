@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import {
   botMessageRepositoryFake,
   botStreamFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   type BotMessageRepositoryPort,
   UnstorableStepsError,
@@ -28,9 +30,9 @@ const refused = () => new UnstorableStepsError(new Error('unsupported Unicode es
 
 function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'anthropic',
     model: 'claude-opus',
     effort: null,
@@ -52,6 +54,7 @@ function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
   const write = new TurnWriteFactory(
     botMessageRepositoryFake(messages),
     botStreamFake(stream),
+    CALL_CLOCK,
   ).writer(turn);
   const transcript = new TurnTranscript(turn);
   const started = transcript.apply({
@@ -88,7 +91,11 @@ describe('TurnWriteFactory', () => {
 
     expect(messages.saveSteps).toHaveBeenCalledTimes(2);
     const [line] = vi.mocked(messages.saveSteps).mock.calls[1];
-    expect(line.steps[0]).toMatchObject({ callId: 'c1', isError: true });
+    expect(line.steps[0]).toMatchObject({
+      callId: 'c1',
+      isError: true,
+      outcome: { cause: { code: 'resultNotSaved' } },
+    });
     expect(line.steps[0].output).toContain('could not be saved');
     expect(line.steps[0].output).toContain('unsupported Unicode escape sequence');
     expect(stream.publish).toHaveBeenLastCalledWith(line.botId, {

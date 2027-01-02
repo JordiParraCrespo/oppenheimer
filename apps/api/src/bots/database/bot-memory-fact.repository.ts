@@ -8,14 +8,22 @@ import {
   keysetAfter,
   keysetPage,
 } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { type BotId, type BotMemoryOrder, type OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
-import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
+import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
+import { BotMemoryClearRegistry } from '../application/bot-memory-clear.registry';
 import { BotResource } from '../bots.resource';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { placedLinesOf } from '../domain/memory/memory-place.policy';
+import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
-import { BotMemoryFactOrmEntity } from './bot-memory-fact.orm-entity';
-import type { BotMemoryFactRepositoryPort } from './bot-memory-fact.repository.port';
+import { BotMemoryFactOrmEntity, positionByDate } from './bot-memory-fact.orm-entity';
+import type {
+  BotCappedInsertOutcome,
+  BotMemoryFactRepositoryPort,
+} from './bot-memory-fact.repository.port';
 
 /**
  * A bot's facts, and the `person` facts its owner's other bots keep: what
@@ -39,6 +47,11 @@ const CALLERS_BOTS = `SELECT mine.id FROM bot mine
 /** A fact about the caller is theirs when one of their bots keeps it in the `person` scope. */
 const ABOUT_CALLER = `fact."scope" = 'person' AND fact."botId" IN (${CALLERS_BOTS})`;
 
+/** The room over a top line that is dated now or later, for one to go on top of it. */
+const ABOVE_TOP_SECONDS = 0.000001;
+
+const ID_CONSTRAINT = 'PK_bot_memory_fact';
+
 /** Facts newest first, whichever bots keep them. */
 const FACT_ORDER: KeysetOrder = {
   key: '"fact"."createdAt"',
@@ -46,6 +59,12 @@ const FACT_ORDER: KeysetOrder = {
   id: '"fact"."id"',
   idType: 'uuid',
   direction: 'DESC',
+};
+
+/** What each way to read a bot's memory goes by; `position` is `numeric`, so it is compared as one. */
+const MEMORY_ORDERS: Record<BotMemoryOrder, KeysetOrder> = {
+  newest: FACT_ORDER,
+  placed: { ...FACT_ORDER, key: '"fact"."position"', keyType: 'numeric' },
 };
 
 @Injectable()
@@ -61,21 +80,25 @@ export class BotMemoryFactRepository
     protected readonly repository: Repository<BotMemoryFactOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotMemoryFactMapper,
+    private readonly clears: BotMemoryClearRegistry,
   ) {
     super();
   }
 
-  async findAll(scope: AccessScope, botId: string): Promise<BotMemoryFactEntity[]> {
+  async findAll(scope: AccessScope, botId: BotId): Promise<BotMemoryFactEntity[]> {
     return this.newestFirst(this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId }));
   }
 
   findPageForBot(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
+    order: BotMemoryOrder,
     page: ListPageRequest,
   ): Promise<ListPage<BotMemoryFactEntity>> {
     const query = this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId });
-    return readListPage(query, FACT_ORDER, page, (record) => this.mapper.toDomain(record));
+    return readListPage(query, MEMORY_ORDERS[order], page, (record) =>
+      this.mapper.toDomain(record),
+    );
   }
 
   async findAboutPerson(
@@ -109,7 +132,10 @@ export class BotMemoryFactRepository
     return this.scopedQuery(scope).andWhere(ABOUT_CALLER, { userId: scope.userId }).getCount();
   }
 
-  async findAllForTurn(organizationId: string, botId: string): Promise<BotMemoryFactEntity[]> {
+  async findAllForTurn(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<BotMemoryFactEntity[]> {
     return this.newestFirst(
       this.repository
         .createQueryBuilder('fact')
@@ -131,7 +157,7 @@ export class BotMemoryFactRepository
 
   async findOneById(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     factId: string,
   ): Promise<Option<BotMemoryFactEntity>> {
     const record = await this.scopedQuery(scope)
@@ -144,18 +170,11 @@ export class BotMemoryFactRepository
     fact: BotMemoryFactEntity,
     max: number,
     makeRoom = false,
-  ): Promise<'inserted' | 'full' | 'missing'> {
+  ): Promise<BotCappedInsertOutcome> {
     return this.dataSource.transaction(async (manager) => {
-      const locked: unknown[] = await manager.query(
-        `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-        [fact.organizationId, fact.botId],
-      );
-      if (locked.length === 0) return 'missing' as const;
-      const [{ count }]: { count: number }[] = await manager.query(
-        `SELECT count(*)::int AS count FROM bot_memory_fact
-          WHERE "organizationId" = $1 AND "botId" = $2`,
-        [fact.organizationId, fact.botId],
-      );
+      const bot = { organizationId: fact.organizationId, id: fact.botId };
+      if (!(await this.lockBot(manager, bot))) return 'missing' as const;
+      const count = await this.countOwn(manager, bot);
       if (count >= max) {
         if (!makeRoom) return 'full' as const;
         // The oldest log fact, through IDX_bot_memory_fact_bot.
@@ -191,6 +210,164 @@ export class BotMemoryFactRepository
     return result.affected === 1 ? 'saved' : 'missing';
   }
 
+  async saveTogether(
+    bot: { organizationId: OrganizationId; id: string },
+    ids: readonly string[],
+    max: number,
+    decide: (kept: BotMemoryFactEntity[]) => MemoryWrites | { conflicts: string[] },
+  ): Promise<'saved' | 'full' | 'missing' | { conflicts: string[] }> {
+    let added: string[] = [];
+    const save = this.dataSource.transaction(async (manager) => {
+      if (!(await this.lockBot(manager, bot))) return 'missing' as const;
+      // Locked too: an edit or a forget of one fact does not take the bot's lock.
+      const kept = await manager
+        .getRepository(BotMemoryFactOrmEntity)
+        .createQueryBuilder('fact')
+        .where('fact.organizationId = :organizationId AND fact.botId = :botId', {
+          organizationId: bot.organizationId,
+          botId: bot.id,
+        })
+        .andWhere('fact.id = ANY(:ids)', { ids })
+        .orderBy('fact.id')
+        .setLock('pessimistic_write')
+        .getMany();
+      const writes = decide(kept.map((record) => this.mapper.toDomain(record)));
+      if ('conflicts' in writes) return writes;
+      added = writes.added.map((fact) => fact.id);
+      if (writes.added.length > 0) {
+        const count = await this.countOwn(manager, bot);
+        if (count - writes.removed.length + writes.added.length > max) return 'full' as const;
+      }
+      await this.write(manager, bot, writes);
+      return 'saved' as const;
+    });
+    try {
+      return await save;
+    } catch (error) {
+      // An id a client made that another bot's fact has: which bot is not said.
+      if (uniqueViolationOf(error) === ID_CONSTRAINT) return { conflicts: added };
+      throw error;
+    }
+  }
+
+  /** A statement for each kind of write, however many facts it holds. */
+  private async write(
+    manager: EntityManager,
+    bot: { organizationId: OrganizationId; id: string },
+    { added, edited, removed, places }: MemoryWrites,
+  ): Promise<void> {
+    const columnsOf = (facts: readonly BotMemoryFactEntity[]) => {
+      const records = facts.map((fact) => this.mapper.toPersistence(fact));
+      return [
+        records.map((record) => record.id),
+        records.map((record) => record.content),
+        records.map((record) => record.source),
+        records.map((record) => record.tier),
+        records.map((record) => record.scope),
+      ];
+    };
+    if (removed.length > 0) {
+      await manager.query(
+        `DELETE FROM bot_memory_fact
+          WHERE "organizationId" = $1 AND "botId" = $2 AND id = ANY($3::uuid[])`,
+        [bot.organizationId, bot.id, removed],
+      );
+    }
+    if (edited.length > 0) {
+      await manager.query(
+        `UPDATE bot_memory_fact fact
+            SET content = line.content, source = line.source, tier = line.tier,
+                scope = line.scope, "updatedAt" = now()
+           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[])
+             AS line(id, content, source, tier, scope)
+          WHERE fact."organizationId" = $1 AND fact."botId" = $2 AND fact.id = line.id`,
+        [bot.organizationId, bot.id, ...columnsOf(edited)],
+      );
+    }
+    if (added.length > 0) {
+      // A microsecond apart, the first of them newest: read newest first, they
+      // keep the order they were written in.
+      await manager.query(
+        `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
+         SELECT line.id, $1, $2, line.content, line.source, line.tier, line.scope, made.at, made.at, ${positionByDate('made.at')}
+           FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[]) WITH ORDINALITY
+                AS line(id, content, source, tier, scope, nth),
+                LATERAL (SELECT now() - line.nth * interval '1 microsecond' AS at) made`,
+        [bot.organizationId, bot.id, ...columnsOf(added)],
+      );
+    }
+    if (places.length > 0) await this.place(manager, bot, places);
+  }
+
+  /**
+   * The lines put where the person left them, each at a number between those
+   * of the two it stands between, as they were read: one of the two may be
+   * forgotten meanwhile, which takes no lock of the bot. On top is under this
+   * second, so what the bot learns next still comes first.
+   */
+  private async place(
+    manager: EntityManager,
+    bot: { organizationId: OrganizationId; id: string },
+    places: MemoryWrites['places'],
+  ): Promise<void> {
+    const lines = await manager
+      .getRepository(BotMemoryFactOrmEntity)
+      .createQueryBuilder('fact')
+      .select(['fact.id', 'fact.position'])
+      .where('fact.organizationId = :organizationId', { organizationId: bot.organizationId })
+      .andWhere(KEPT_BY_OR_SHARED_WITH, { botId: bot.id })
+      .orderBy('fact.position', 'DESC')
+      .addOrderBy('fact.id', 'DESC')
+      .getMany();
+    const placed = placedLinesOf(lines, places);
+    const positions = new Map(lines.map((line) => [line.id, line.position]));
+    const positionOf = (id: string | null) => (id && positions.get(id)) || null;
+    await manager.query(
+      `UPDATE bot_memory_fact fact
+          SET position = edge.low + (edge.high - edge.low) * (line.count + 1 - line.nth) / (line.count + 1)
+         FROM unnest($3::uuid[], $4::numeric[], $5::numeric[], $6::int[], $7::int[])
+                AS line(id, above, below, nth, count),
+              LATERAL (
+                SELECT coalesce(line.above, greatest(${positionByDate('now()')}, line.below + ${ABOVE_TOP_SECONDS})) AS high
+              ) AS upper,
+              LATERAL (SELECT upper.high, coalesce(line.below, upper.high - 1) AS low) AS edge
+        WHERE fact."organizationId" = $1 AND fact."botId" = $2 AND fact.id = line.id`,
+      [
+        bot.organizationId,
+        bot.id,
+        placed.map((line) => line.id),
+        placed.map((line) => positionOf(line.above)),
+        placed.map((line) => positionOf(line.below)),
+        placed.map((line) => line.nth),
+        placed.map((line) => line.count),
+      ],
+    );
+  }
+
+  /** Whether the bot is there, its row locked: what an insert, a save of the document, a clear, a dream and its undo take in turn. */
+  private async lockBot(
+    manager: EntityManager,
+    bot: { organizationId: OrganizationId; id: string },
+  ): Promise<boolean> {
+    const locked: unknown[] = await manager.query(
+      `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
+      [bot.organizationId, bot.id],
+    );
+    return locked.length > 0;
+  }
+
+  private async countOwn(
+    manager: EntityManager,
+    bot: { organizationId: OrganizationId; id: string },
+  ): Promise<number> {
+    const [{ count }]: { count: number }[] = await manager.query(
+      `SELECT count(*)::int AS count FROM bot_memory_fact
+        WHERE "organizationId" = $1 AND "botId" = $2`,
+      [bot.organizationId, bot.id],
+    );
+    return count;
+  }
+
   async delete(fact: BotMemoryFactEntity): Promise<void> {
     await this.repository.delete({
       id: fact.id,
@@ -199,23 +376,16 @@ export class BotMemoryFactRepository
     });
   }
 
-  async clear(bot: { organizationId: string; id: string }): Promise<void> {
+  async clear(bot: { organizationId: OrganizationId; id: BotId }): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The lock a dream and its undo take, so neither writes between these deletes.
-      await manager.query(
-        `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-        [bot.organizationId, bot.id],
-      );
+      await this.lockBot(manager, bot);
       // At most BOT_MEMORY_FACTS_MAX rows, through IDX_bot_memory_fact_bot.
       await manager.delete(BotMemoryFactOrmEntity, {
         organizationId: bot.organizationId,
         botId: bot.id,
       });
-      // The bot's latest dream, by its key: undoing it would bring cleared facts back.
-      await manager.query(
-        `DELETE FROM bot_memory_dream WHERE "organizationId" = $1 AND "botId" = $2`,
-        [bot.organizationId, bot.id],
-      );
+      await this.clears.clearWithin(manager, { organizationId: bot.organizationId, botId: bot.id });
     });
   }
 }

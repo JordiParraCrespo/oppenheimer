@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   modelProviderCredentialRepositoryFake,
   providerKeySealerFake,
@@ -13,7 +14,7 @@ import { AddModelProviderKeyCommandHandler } from '../add-model-provider-key.com
  * repository unsealed; a refused one, for a full provider, ChatGPT, or a
  * server that cannot seal, answered as added.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function setup(
   outcome: Awaited<ReturnType<ModelProviderCredentialRepositoryPort['add']>> = 'added',
@@ -59,7 +60,7 @@ describe('AddModelProviderKeyCommandHandler', () => {
     const working = setup();
     const unsealed = setup('added', false);
     await expect(working.run('chatgpt')).rejects.toMatchObject({ code: 'BOTS_017' });
-    await expect(working.run('glm', emptyScope('owner-1', null))).rejects.toMatchObject({
+    await expect(working.run('glm', emptyScope(testId('owner-1'), null))).rejects.toMatchObject({
       code: 'TENANT_001',
     });
     await expect(unsealed.run('glm')).rejects.toMatchObject({ code: 'BOTS_011' });

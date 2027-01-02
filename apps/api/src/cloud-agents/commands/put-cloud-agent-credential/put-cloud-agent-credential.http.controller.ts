@@ -60,6 +60,7 @@ export class PutCloudAgentCredentialHttpController {
     description: 'Cloud agents are not configured on this server',
     code: 'CLOUD_AGENTS_003',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async put(
     @CurrentAccessScope() scope: AccessScope,
     @Param('provider') provider: string,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { uuidSchema } from './scalars.js';
+import { botIdSchema, hostIdSchema } from './ids.js';
 
 /**
  * Telegram: a bot the person made with
@@ -31,16 +31,24 @@ export const TELEGRAM_ACCOUNT_STATUSES = [
 ] as const;
 export type TelegramAccountStatus = (typeof TELEGRAM_ACCOUNT_STATUSES)[number];
 
+/** How long a `start` link records the owner, in minutes. */
+export const TELEGRAM_OWNER_LINK_TTL_MINUTES = 10;
+
+/** What a chat is: one person, or a group (a supergroup is one too). */
+export const TELEGRAM_CHAT_KINDS = ['direct', 'group'] as const;
+export type TelegramChatKind = (typeof TELEGRAM_CHAT_KINDS)[number];
+
 /** A BotFather token: the bot's id, a colon, and its secret. */
 export const TELEGRAM_TOKEN_PATTERN = /^\d{1,20}:[A-Za-z0-9_-]{20,128}$/;
+export const TELEGRAM_TOKEN_MAX_CHARS = 160;
 
 /**
  * `POST /telegram/accounts`: connect a bot on one of the caller's hosts by its
  * token, or hand the bot already there a new one (after a revoke).
  */
 export const linkTelegramSchema = z.object({
-  hostId: uuidSchema,
-  token: z.string().trim().max(160).regex(TELEGRAM_TOKEN_PATTERN),
+  hostId: hostIdSchema,
+  token: z.string().trim().max(TELEGRAM_TOKEN_MAX_CHARS).regex(TELEGRAM_TOKEN_PATTERN),
   label: z.string().trim().max(TELEGRAM_LABEL_MAX).optional(),
 });
 
@@ -51,7 +59,7 @@ export type LinkTelegramDto = z.infer<typeof linkTelegramSchema>;
  * answers them on this Telegram bot; null for none.
  */
 export const updateTelegramAccountSchema = z.object({
-  answeringBotId: uuidSchema.nullable(),
+  answeringBotId: botIdSchema.nullable(),
 });
 
 export type UpdateTelegramAccountDto = z.infer<typeof updateTelegramAccountSchema>;

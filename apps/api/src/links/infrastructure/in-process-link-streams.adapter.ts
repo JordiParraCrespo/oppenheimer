@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type {
   LinkStream,
   LinkStreamFrame,
@@ -6,7 +7,7 @@ import type {
 } from '../application/link-streams.port';
 
 interface OpenStream {
-  hostId: string;
+  hostId: HostId;
   frames: LinkStreamFrame[];
   waiting: ((frame: LinkStreamFrame | null) => void) | null;
   closed: boolean;
@@ -20,7 +21,7 @@ interface OpenStream {
 export class InProcessLinkStreams implements LinkStreamsPort {
   private readonly streams = new Map<string, OpenStream>();
 
-  open(hostId: string, commandId: string): LinkStream {
+  open(hostId: HostId, commandId: string): LinkStream {
     const stream: OpenStream = { hostId, frames: [], waiting: null, closed: false };
     this.streams.set(commandId, stream);
     return {
@@ -43,7 +44,7 @@ export class InProcessLinkStreams implements LinkStreamsPort {
     };
   }
 
-  deliver(hostId: string, frame: LinkStreamFrame): boolean {
+  deliver(hostId: HostId, frame: LinkStreamFrame): boolean {
     const stream = this.streams.get(frame.commandId);
     if (!stream || stream.hostId !== hostId || stream.closed) return false;
     const waiting = stream.waiting;

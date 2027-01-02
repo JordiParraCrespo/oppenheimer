@@ -1,7 +1,9 @@
-import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
-import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
-import type { InboxReportEntity } from '../../../domain/inbox-report.entity';
-import type { InboxReportFilesPort } from '../../../infrastructure/inbox-report-files.port';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import {
+  inboxReportFilesFake,
+  inboxReportRepositoryFake,
+} from '../../../__tests__/inbox-ports.spec-support';
 import { PostInboxReportCommand } from '../post-inbox-report.command';
 import { PostInboxReportCommandHandler } from '../post-inbox-report.command-handler';
 
@@ -15,23 +17,20 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 
 function setup() {
-  const reports = {
-    insert: vi.fn(async (_report: InboxReportEntity) => undefined),
-  } satisfies Partial<InboxReportRepositoryPort>;
-  const files = {
-    store: vi.fn(async (_key: string, _file: Buffer, _mimeType: string) => undefined),
-    read: vi.fn(),
-    remove: vi.fn(async (_key: string) => undefined),
-  } satisfies InboxReportFilesPort;
-  const handler = new PostInboxReportCommandHandler(inboxReportRepositoryFake(reports), files);
+  const reports = inboxReportRepositoryFake({ insert: async () => undefined });
+  const files = inboxReportFilesFake({
+    store: async () => undefined,
+    remove: async () => undefined,
+  });
+  const handler = new PostInboxReportCommandHandler(reports, files);
   const post = (
     images: { data: Buffer; name: string }[],
-    organizationId: string | null = 'org-1',
+    organizationId: OrganizationId | null = testId('org-1'),
   ) =>
     handler.execute(
       new PostInboxReportCommand({
         organizationId,
-        userId: 'user-1',
+        userId: testId('user-1'),
         title: 'Checkout is down',
         body: 'Since 09:00',
         source: 'qa-explorer',

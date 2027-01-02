@@ -1,9 +1,10 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotMessageEntity, type BotMessageProps } from '../domain/messages/bot-message.entity';
 
 const line = (props: Partial<BotMessageProps>) =>
   BotMessageEntity.createNew({
-    organizationId: 'org',
-    botId: 'bot',
+    organizationId: testId('org'),
+    botId: testId('bot'),
     turnId: 'turn',
     role: 'assistant',
     content: 'Done.',
@@ -30,7 +31,12 @@ describe('BotMessageEntity.react', () => {
   it('refuses anything that is not one emoji', () => {
     const message = line({ role: 'user', content: 'hi' });
     for (const text of ['ok', '👍👍', '👍 ', '']) {
-      expect(() => message.react(text)).toThrow('A reaction is one emoji');
+      expect(() => message.react(text)).toThrow(
+        expect.objectContaining({
+          code: 'GENERIC.ARGUMENT_INVALID',
+          message: expect.stringContaining('A reaction is one emoji'),
+        }),
+      );
     }
     expect(message.reaction).toBeNull();
   });
@@ -38,7 +44,12 @@ describe('BotMessageEntity.react', () => {
   it('refuses a reaction on an activity line', () => {
     const activity = line({ role: 'activity', content: '' });
     expect(activity.reactable).toBe(false);
-    expect(() => activity.react('👍')).toThrow('takes a reaction');
+    expect(() => activity.react('👍')).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('takes a reaction'),
+      }),
+    );
   });
 });
 
@@ -59,7 +70,38 @@ describe('BotMessageEntity.reactAsBot', () => {
 
   it('refuses a bot reaction on its own words', () => {
     const reply = line({});
-    expect(() => reply.reactAsBot('👍')).toThrow('only to a message of yours');
+    expect(() => reply.reactAsBot('👍')).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('only to a message of yours'),
+      }),
+    );
     expect(reply.botReaction).toBeNull();
+  });
+});
+
+// What breaks this: your reaction and the bot's made at once, each from the
+// copy it read, and the later write putting the other's old one back.
+describe('BotMessageEntity.editedReactions', () => {
+  it('names the reaction set on this copy, a taken back one included, and no other', () => {
+    const yours = line({ role: 'user', content: 'hi', botReaction: '👍' });
+    expect([...yours.editedReactions]).toEqual([]);
+    yours.react('🙏');
+    expect([...yours.editedReactions]).toEqual(['reaction']);
+
+    const bots = line({ role: 'user', content: 'hi', botReaction: '👍' });
+    bots.reactAsBot(null);
+    expect([...bots.editedReactions]).toEqual(['botReaction']);
+  });
+
+  it('names none for a reaction it refused', () => {
+    const message = line({});
+    expect(() => message.react('ok')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => message.reactAsBot('👍')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect([...message.editedReactions]).toEqual([]);
   });
 });

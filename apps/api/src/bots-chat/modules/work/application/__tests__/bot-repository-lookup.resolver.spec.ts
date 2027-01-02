@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   listed,
@@ -20,7 +21,7 @@ import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.res
  * covered; a public repository read by id through an installation that does not
  * cover it, over the one that does; a failed read answered as "not there".
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const repository = (githubRepoId: number, fullName: string): GithubRepository => ({
   githubRepoId,
   name: fullName.split('/')[1],

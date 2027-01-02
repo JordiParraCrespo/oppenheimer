@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AutomationRunChangedDomainEvent } from '../domain/events/automation-run-changed.domain-event';
 import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 
 const props: Parameters<typeof AutomationRunEntity.fire>[0] = {
-  organizationId: 'org-1',
-  automationId: 'auto-1',
+  organizationId: testId('org-1'),
+  automationId: testId('auto-1'),
   revisionId: 'rev-1',
   triggerId: null,
   cause: 'manual',
@@ -12,7 +13,7 @@ const props: Parameters<typeof AutomationRunEntity.fire>[0] = {
   causeSummary: { label: 'Run now', text: 'Started from the automation page', eventType: 'manual' },
   inboundEventId: null,
   scheduledFor: null,
-  requestedByUserId: 'u-1',
+  requestedByUserId: testId('u-1'),
 };
 
 const changes = (run: AutomationRunEntity) =>
@@ -45,7 +46,7 @@ describe('AutomationRunEntity raises a change per write', () => {
       (run: AutomationRunEntity) => run.defer(now, now),
       (run: AutomationRunEntity) => run.expire(now),
       (run: AutomationRunEntity) =>
-        run.dispatched({ kind: 'session', sessionId: 's-1' }, 'rev-1', now),
+        run.dispatched({ kind: 'session', sessionId: testId('s-1') }, 'rev-1', now),
     ]) {
       const run = AutomationRunEntity.fire(props, now);
       run.clearEvents();

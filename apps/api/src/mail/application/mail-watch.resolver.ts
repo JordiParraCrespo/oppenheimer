@@ -69,7 +69,7 @@ export class MailWatchResolver {
       return {
         from,
         to: mail.historyId,
-        delivery: summaries.length > 0 ? toGmailDelivery(connection, summaries, taken) : null,
+        delivery: summaries.length > 0 ? toGmailDelivery(connection, summaries, taken, now) : null,
         arrived: { messageIds: mail.messageIds, inboxIds: mail.inboxIds },
         historyReset: false,
       };

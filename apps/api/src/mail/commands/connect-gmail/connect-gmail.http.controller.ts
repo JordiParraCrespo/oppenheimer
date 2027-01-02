@@ -10,10 +10,12 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
 import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
-import { FindGmailConnectionQuery } from '../../queries/find-gmail-connection/find-gmail-connection.query';
+import {
+  FindGmailConnectionQuery,
+  type GmailConnectionView,
+} from '../../queries/find-gmail-connection/find-gmail-connection.query';
 import { ConnectGmailCommand } from './connect-gmail.command';
 import { ConnectGmailRequest } from './connect-gmail.request.dto';
 
@@ -52,7 +54,16 @@ export class ConnectGmailHttpController {
     description: 'Five accounts already connected',
     code: 'MAIL_003',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The account was disconnected again meanwhile',
+    code: 'MAIL_001',
+  })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'MAIL_004' })
   async connect(
     @CurrentAccessScope() scope: AccessScope,
@@ -61,9 +72,9 @@ export class ConnectGmailHttpController {
     const id = await this.commandBus.execute<ConnectGmailCommand, AggregateID>(
       new ConnectGmailCommand({ scope, input: body }),
     );
-    const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionEntity>(
+    const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionView>(
       new FindGmailConnectionQuery({ scope, id }),
     );
-    return this.mapper.toResponse(connection, new Date());
+    return this.mapper.toResponse(connection);
   }
 }

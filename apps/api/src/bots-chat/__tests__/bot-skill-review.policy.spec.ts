@@ -8,6 +8,7 @@
  * skill. Whether the model answers the right change is the eval's
  * (`scripts/evals/bot-skill-review`).
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { BOT_SKILL_NUDGE_AFTER_STEPS } from '../domain/skills/bot-skill-learning.policy';
 import {
   BOT_SKILL_REVIEW_INTERVAL_MS,
@@ -107,8 +108,10 @@ describe('shouldReviewSkills', () => {
 
   it('waits out the interval after a review, but never for the turn after a skill', () => {
     const work = [message('t1', 'activity', '', calls(BOT_SKILL_NUDGE_AFTER_STEPS))];
-    const justNow = new Date(at.getTime() - 60_000);
-    const longAgo = new Date(at.getTime() - BOT_SKILL_REVIEW_INTERVAL_MS);
+    const justNow = Time.fromDate(at).subtract(Duration.minutes(1)).toDate();
+    const longAgo = Time.fromDate(at)
+      .subtract(Duration.milliseconds(BOT_SKILL_REVIEW_INTERVAL_MS))
+      .toDate();
     expect(shouldReviewSkills(work, 't1', [], justNow, at)).toBe(false);
     expect(shouldReviewSkills(work, 't1', [], longAgo, at)).toBe(true);
     const correction = [

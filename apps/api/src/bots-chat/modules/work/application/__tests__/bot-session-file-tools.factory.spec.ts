@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { SessionSharedFile } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   FindSessionSharedPreviewQuery,
@@ -9,6 +10,9 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
+import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import type { BotAttachmentRepositoryPort } from '../../../../database/bot-attachment.repository.port';
@@ -17,6 +21,10 @@ import {
   SHOWN_IMAGES_DATA_KEY,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
 import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
@@ -34,9 +42,9 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).toString('base64'
 const signal = new AbortController().signal;
 
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -44,6 +52,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
@@ -69,8 +78,10 @@ function setup(read: SessionSharedPreviewRead) {
   const [tool] = new BotSessionFileToolsFactory(
     queryBusFake(queryBus.execute),
     new BotShownImagesResolver(
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake(files),
+      new BotAttachmentStorePolicy(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake(files),
+      ),
     ),
   ).definitions();
   if (!tool) throw new Error('no show_session_file');
@@ -114,9 +125,22 @@ describe('show_session_file', () => {
     expect(JSON.parse(result.data?.[SHOWN_IMAGES_DATA_KEY] ?? '[]')).toHaveLength(1);
   });
 
+  it('keeps the preview under a long name cut before the emoji its limit falls in', async () => {
+    const { tool, attachments } = setup({
+      kind: 'preview',
+      file: file({ name: `${'a'.repeat(199)}📷.png` }),
+      mediaType: 'image/jpeg',
+      data: JPEG,
+    });
+    await tool.bind(context()).run({ session_id: SESSION, file_id: 'x1' }, { signal });
+    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: `${'a'.repeat(199)}… (cut)` }),
+    );
+  });
+
   // The regression: a text file or an unknown id answered as if it were
   // shown, or as an error the bot cannot act on, with an orphan stored.
-  it.each<[string, SessionSharedPreviewRead, string]>([
+  it.each<[string, SessionSharedPreviewRead, string, string]>([
     [
       'a text file',
       {
@@ -124,17 +148,62 @@ describe('show_session_file', () => {
         file: file({ name: 'notes.md', mediaType: 'text/markdown', hasPreview: false }),
       },
       'notes.md (text/markdown) is not an image',
+      'The file is not an image that can be shown',
     ],
-    ['an id the session never listed', { kind: 'unknown_file' }, 'get_session lists the files'],
-    ['a host that is away', { kind: 'host_offline', file: file() }, 'host is offline'],
-    ['a file the host cleaned up', { kind: 'gone', file: file(), code: 'SESS_016' }, 'SESS_016'],
-  ])('refuses %s in words and stores nothing', async (_name, read, said) => {
+    [
+      'a file with a preview that is no image',
+      {
+        kind: 'preview',
+        file: file({ name: 'plan.pdf', mediaType: 'application/pdf' }),
+        mediaType: 'image/jpeg',
+        data: JPEG,
+      },
+      'plan.pdf (application/pdf) is not an image',
+      'The file is not an image that can be shown',
+    ],
+    [
+      'a host that cannot hand files over',
+      { kind: 'not_supported', file: file() },
+      'too old',
+      'The runner on the session’s host is too old for this',
+    ],
+    [
+      'a host that went quiet',
+      { kind: 'timed_out', file: file() },
+      'in time',
+      'The session’s host did not answer in time',
+    ],
+    [
+      'an id the session never listed',
+      { kind: 'unknown_file' },
+      'get_session lists the files',
+      'The session lists no such file',
+    ],
+    [
+      'a host that is away',
+      { kind: 'host_offline', file: file() },
+      'host is offline',
+      'The session’s host is offline',
+    ],
+    [
+      'a file the host cleaned up',
+      { kind: 'gone', file: file(), code: 'SESS_016' },
+      'SESS_016',
+      'The host could not give the file',
+    ],
+  ])('refuses %s in words and stores nothing', async (_name, read, said, reason) => {
     const { tool, attachments, files } = setup(read);
     const result = await tool
       .bind(context())
       .run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain(said);
-    expect(result.data).toBeUndefined();
+    // The bot reads its own words for it, never the person's line.
+    expect(result.content).not.toContain(reason);
+    expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+      kind: 'failed',
+      reason,
+    });
     expect(attachments.insert).not.toHaveBeenCalled();
     expect(files.store).not.toHaveBeenCalled();
   });
@@ -152,6 +221,9 @@ describe('show_session_file', () => {
     }
     const result = await tool.bind(turn).run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain('the limit');
+    expect(codedReason(result.data)).toBe(
+      `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`,
+    );
     expect(attachments.insert).not.toHaveBeenCalled();
   });
 });

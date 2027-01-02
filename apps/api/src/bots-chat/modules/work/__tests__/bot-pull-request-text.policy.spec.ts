@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAILED, NOTE, read, refused } from '../../../__tests__/github-text.spec-support';
+import { context, FAILED, NOTE, read, refused } from '../../../__tests__/github-text.spec-support';
 import {
   describeFiles,
   describePullRequest,
@@ -228,7 +228,7 @@ describe('a pull request read whole', () => {
 describe('the files a pull request changes', () => {
   it('lists each with its status, its old path and its size', () => {
     const renamed = file({ path: 'src/auth.ts', previousPath: 'src/a.ts', status: 'renamed' });
-    expect(describeFiles(read([file(), renamed]))).toEqual([
+    expect(describeFiles(read([file(), renamed]), context())).toEqual([
       'Files (2):',
       '- modified src/login.ts +12 -3',
       '- renamed src/auth.ts (from src/a.ts) +12 -3',
@@ -237,17 +237,17 @@ describe('the files a pull request changes', () => {
 
   it('shows the first 30 and says how many there are', () => {
     const files = Array.from({ length: 31 }, (_, index) => file({ path: `f${index + 1}` }));
-    const lines = describeFiles(read(files));
+    const lines = describeFiles(read(files), context());
     expect(lines).toHaveLength(32);
     expect(lines[0]).toBe('Files (31):');
     expect(lines[30]).toBe('- modified f30 +12 -3');
     expect(lines[31]).toBe('(30 of 31 files shown; the rest are on GitHub.)');
-    expect(describeFiles(read(files.slice(0, 30)))).toHaveLength(31);
+    expect(describeFiles(read(files.slice(0, 30)), context())).toHaveLength(31);
   });
 
   it('tells no files apart from a read that failed', () => {
-    expect(describeFiles(read([]))).toEqual(['Files: none changed.']);
-    expect(describeFiles(refused(new Error('secret upstream words')))).toEqual([
+    expect(describeFiles(read([]), context())).toEqual(['Files: none changed.']);
+    expect(describeFiles(refused(new Error('secret upstream words')), context())).toEqual([
       `Files: could not be read. ${FAILED}`,
     ]);
   });

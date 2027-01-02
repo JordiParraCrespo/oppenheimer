@@ -1,10 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateAutomationCommand } from '../../../automations/commands/create-automation/create-automation.command';
 import { RunAutomationCommand } from '../../../automations/commands/run-automation/run-automation.command';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotAutomationWriteToolsFactory } from '../follow-ups/bot-automation-write-tools.factory';
@@ -17,7 +20,7 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * Both ask under Ask and Auto; an automation at full permission is a card of
  * its own there. What the commands do is the automations module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const AUTOMATION = '11111111-1111-4111-8111-111111111111';
 const PROJECT = '22222222-2222-4222-8222-222222222222';
 const HOST = '44444444-4444-4444-8444-444444444444';
@@ -40,8 +43,8 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
   }));
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -49,6 +52,7 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };
@@ -83,7 +87,7 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
     if (!found) throw new Error(`no tool ${name}`);
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
-  return { call, request, commandBus };
+  return { call, request, commandBus, queryBus, factory, context };
 }
 
 describe('automations_create', () => {
@@ -196,5 +200,17 @@ describe('automations_run', () => {
     expect(result.content).toContain(`No automation has the id ${AUTOMATION}`);
     expect(request).not.toHaveBeenCalled();
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // The bot reads the same words whatever failed; the cause is for whoever debugs it.
+  it('keeps why the automation could not be read under its refusal', async () => {
+    const { factory, queryBus, context } = setup('auto');
+    const failure = new Error('connection terminated');
+    queryBus.execute.mockRejectedValue(failure);
+    const run = factory.definitions().find((definition) => definition.name === 'automations_run');
+    const raised = await run
+      ?.ask({ automation_id: AUTOMATION }, context, causeOf('hostTooOld', { host: 'b2' }))
+      .catch((error: unknown) => error);
+    expect(raised).toHaveProperty('cause', failure);
   });
 });

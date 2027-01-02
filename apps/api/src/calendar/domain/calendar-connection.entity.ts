@@ -4,14 +4,18 @@ import {
   ArgumentOutOfRangeException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import {
+  GOOGLE_CALENDAR_ACCOUNTS_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 
 export type CalendarConnectionStatus = 'active' | 'revoked';
 
 export interface CalendarConnectionProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose Google account it is. Only they read it. */
-  userId: string;
+  userId: UserId;
   provider: 'google';
   accountEmail: string;
   /** Google's `sub`: what tells one account from another. Null on a row from before it was kept. */
@@ -51,10 +55,10 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get provider(): 'google' {
@@ -83,9 +87,9 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
   }
 
   /** Google said the grant is gone; the card offers Reconnect. */
-  revoke(): void {
+  revoke(now: Date): void {
     this.props.status = 'revoked';
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -93,17 +97,17 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
    * the new grant replaces the old one and the account is active again. Its
    * colour stays.
    */
-  reconnect(grant: CalendarGrantProps): void {
+  reconnect(grant: CalendarGrantProps, now: Date): void {
     this.props.accountEmail = grant.accountEmail;
     this.props.accountSubject = grant.accountSubject;
     this.props.refreshTokenSealed = grant.refreshTokenSealed;
     this.props.scopes = [...grant.scopes];
     this.props.status = 'active';
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** Whether a fresh grant is for this account: its subject, or its address on a row kept without one. */
-  isAccountOf(grant: Pick<CalendarGrantProps, 'accountEmail' | 'accountSubject'>): boolean {
+  isAccountOf(grant: Pick<CalendarConnectionProps, 'accountEmail' | 'accountSubject'>): boolean {
     if (this.props.accountSubject !== null)
       return this.props.accountSubject === grant.accountSubject;
     return this.props.accountEmail.toLowerCase() === grant.accountEmail.toLowerCase();

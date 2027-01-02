@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 /**
  * The three counters a user's role-derived permissions are cached on, read in
  * one round trip. Each is an opaque token: compare for equality, never do
@@ -22,5 +24,5 @@ export interface AuthzVersions {
 
 export interface AuthzVersionRepositoryPort {
   /** Three primary-key lookups in one query. */
-  read(userId: string | null, organizationId: string | null): Promise<AuthzVersions>;
+  read(userId: UserId | null, organizationId: OrganizationId | null): Promise<AuthzVersions>;
 }

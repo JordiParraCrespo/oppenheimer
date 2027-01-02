@@ -1,15 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type { Scope } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { callSettlesAt } from '../../domain/approvals/bot-approval.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import {
   type BotToolCallContext,
   type BotToolResult,
+  toolError,
   withFixAsked,
 } from '../tools/bot-tool.factory';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
@@ -48,6 +51,7 @@ export class BotApprovedCallResolver {
     private readonly settings: BotPermissionsResolver,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
     private readonly cards: BotApprovalRequestFactory,
+    private readonly clock: Clock,
   ) {}
 
   async resolve(
@@ -59,27 +63,25 @@ export class BotApprovedCallResolver {
     // Before anything that could refuse the call: "not run" would be untrue of one that was sent.
     if (approval.callStartedAt) {
       const settlesAt = callSettlesAt(approval.callStartedAt);
-      return settlesAt > new Date()
+      return settlesAt > this.clock.now().toDate()
         ? { comeBackAt: settlesAt }
-        : { content: promptText('github/tools.comment-unconfirmed'), isError: true };
+        : toolError(promptText('github/tools.comment-unconfirmed'), causeOf('commentUnconfirmed'));
     }
     const owner = await this.owners.resolve(bot.organizationId, bot.createdByUserId);
     if (!owner) {
-      return {
-        content: promptText('core/tools-toolbox.resolve-content'),
-        isError: true,
-      };
+      return toolError(promptText('core/tools-toolbox.resolve-content'), causeOf('ownerGone'));
     }
     // The tool turns whatever it catches into an answer, so a claim that failed is kept here.
     const claim: { comeBackAt?: Date; failure?: { error: unknown } } = {};
     const startWrite = async () => {
-      const at = new Date();
+      const at = this.clock.now().toDate();
       const claimed = await this.approvals.startCall(approval, at).catch((error: unknown) => {
         claim.failure = { error };
         throw error;
       });
       if (claimed) return;
       claim.comeBackAt = callSettlesAt(at);
+      // allow(plain-error): stops the tool, which catches it; `claim.comeBackAt` is the answer
       throw new Error('Another worker began this call');
     };
     const context: BotToolCallContext = {
@@ -93,6 +95,7 @@ export class BotApprovedCallResolver {
       timeZone: timeZone ?? 'UTC',
       permission: bot.permission,
       budget: new BotTurnBudget(),
+      clock: this.clock,
       credentialScopes: granted,
     };
     const held = () => this.permissions.heldScopes(owner);

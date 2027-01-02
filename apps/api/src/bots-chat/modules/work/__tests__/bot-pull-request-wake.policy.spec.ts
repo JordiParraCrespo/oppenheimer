@@ -6,7 +6,7 @@
  * of these is `wake-on-pull-request.command-handler.spec.ts`; the stored
  * row's checks are the integration suite's.
  */
-import { ArgumentInvalidException, ArgumentNotProvidedException } from '@oppenheimer/backend-ddd';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestWakePrompt } from '../../../domain/turns/bot-wake-prompt.policy';
 import {
   pullRequestWakeFor,
@@ -18,12 +18,14 @@ import {
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../domain/subscriptions/bot-subscription.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 type PullProps = Parameters<typeof BotSubscriptionEntity.subscribeToPullRequest>[0];
 
 function watching(overrides: Partial<PullProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPullRequest({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     pullRequest: { githubRepoId: '821374923', repository: 'acme-labs/app', number: 128 },
     originTurnId: 'turn-1',
     purpose: 'land the login fix',
@@ -67,10 +69,10 @@ describe('a pull request subscription', () => {
 
   it('refuses a repository id or a number that cannot name a pull request', () => {
     const bad = (pullRequest: PullProps['pullRequest']) => () => watching({ pullRequest });
-    expect(bad({ ...PULL, githubRepoId: '0' })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, githubRepoId: 'acme/app' })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, number: 0 })).toThrow(ArgumentInvalidException);
-    expect(bad({ ...PULL, repository: '' })).toThrow(ArgumentInvalidException);
+    expect(bad({ ...PULL, githubRepoId: '0' })).toThrow(INVALID);
+    expect(bad({ ...PULL, githubRepoId: 'acme/app' })).toThrow(INVALID);
+    expect(bad({ ...PULL, number: 0 })).toThrow(INVALID);
+    expect(bad({ ...PULL, repository: '' })).toThrow(INVALID);
   });
 
   it('refuses a session subscription that also names a pull request', () => {
@@ -83,7 +85,7 @@ describe('a pull request subscription', () => {
           resourceId: 'session-1',
         },
       }).validate(),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 });
 
@@ -159,9 +161,9 @@ describe('a pull request wake', () => {
   it('opens its turn in the background with an event line made of the same metadata', () => {
     const { turn, opening } = pullRequestWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude',
         effort: null,

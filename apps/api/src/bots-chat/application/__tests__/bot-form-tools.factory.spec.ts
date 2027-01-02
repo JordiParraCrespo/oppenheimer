@@ -7,7 +7,10 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../__tests__/coded-reason.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
@@ -34,9 +37,9 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const factory = new BotFormToolsFactory(botFormRepositoryFake(forms), stream);
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -45,6 +48,7 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const [askForm] = factory.definitions();
@@ -80,6 +84,7 @@ describe('BotFormToolsFactory', () => {
     expect(JSON.stringify(result)).toContain('Which repository?');
     expect(JSON.stringify(result)).toContain('only one can wait at a time');
     expect(stream.publish).not.toHaveBeenCalled();
+    expect(codedReason(result.data)).toBe('Another card is still waiting for an answer');
   });
 
   it('asks nothing of a form that does not hold together, and says what to fix', async () => {
@@ -92,11 +97,13 @@ describe('BotFormToolsFactory', () => {
       ],
     });
     expect(JSON.stringify(result)).toContain('Two fields share the id');
+    expect(codedReason(result.data)).toBe('The form it wrote was not valid');
     const noOptions = await call({
       title: 'Pick',
       fields: [{ id: 'c', kind: 'select', label: 'C' }],
     });
     expect(JSON.stringify(noOptions)).toContain('Not asked');
+    expect(codedReason(noOptions.data)).toBe('The form it wrote was not valid');
     expect(forms.insertPending).not.toHaveBeenCalled();
   });
 

@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { BotMemoryFactEntity, type PersonFactPage } from '../../modules/bots/bot.entity';
 import { botsKeys } from '../bots.keys';
-import { useDeleteBotFact, useSuspensePersonFacts } from '../bots.queries';
+import { useClearBotMemory, useDeleteBotFact, useSuspensePersonFacts } from '../bots.queries';
 import { fakeKernel } from './fake-kernel';
 
 const at = new Date('2026-10-01T00:00:00Z');
@@ -28,7 +28,11 @@ type FindPersonFacts = (cursor?: string) => Promise<PersonFactPage>;
 function setup(findPersonFacts: FindPersonFacts) {
   const removeFact = vi.fn(async () => {});
   const app = fakeKernel({
-    [TOKENS.BotsRepository]: { findPersonFacts: vi.fn(findPersonFacts), removeFact },
+    [TOKENS.BotsRepository]: {
+      findPersonFacts: vi.fn(findPersonFacts),
+      removeFact,
+      clearMemory: vi.fn(async () => {}),
+    },
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
@@ -42,9 +46,14 @@ function setup(findPersonFacts: FindPersonFacts) {
       </QueryClientProvider>
     );
   }
-  const view = renderHook(() => ({ list: useSuspensePersonFacts(), remove: useDeleteBotFact() }), {
-    wrapper,
-  });
+  const view = renderHook(
+    () => ({
+      list: useSuspensePersonFacts(),
+      remove: useDeleteBotFact(),
+      clear: useClearBotMemory(),
+    }),
+    { wrapper },
+  );
   return { ...view, queryClient };
 }
 
@@ -98,5 +107,17 @@ describe('useSuspensePersonFacts', () => {
 
     expect(queryClient.getQueryState(botsKeys.memoryList('bot-3'))?.isInvalidated).toBe(true);
     await waitFor(() => expect(findPersonFacts.mock.calls.length).toBeGreaterThan(reads));
+  });
+
+  // What breaks this: a cleared bot whose list is emptied whole, so what
+  // another bot shares with it is missing until the list is read again.
+  it('keeps what another bot shares when a bot forgets everything', async () => {
+    const { result, queryClient } = setup(async () => ({ facts: [], nextCursor: null, total: 0 }));
+    await waitFor(() => expect(result.current).not.toBeNull());
+    queryClient.setQueryData(botsKeys.memoryList('bot-1'), [fact('own'), fact('theirs', 'bot-2')]);
+    await act(() => result.current.clear.mutateAsync('bot-1'));
+    expect(
+      ids(queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1')) ?? []),
+    ).toEqual(['theirs']);
   });
 });

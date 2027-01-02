@@ -1,7 +1,10 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { type HostId, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import type { TelegramInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import {
   telegramAccountRepositoryFake,
@@ -18,7 +21,7 @@ import { ReceiveTelegramMessagesCommand } from '../receive-telegram-messages.com
 import { ReceiveTelegramMessagesCommandHandler } from '../receive-telegram-messages.command-handler';
 
 /**
- * What Telegram intake logs: answering the stored messages runs after intake
+ * What Telegram intake logs, and the one instant it reads a batch at: answering the stored messages runs after intake
  * answers, and when it fails it reports one error with the account and the
  * stack, never the messages; intake whose answering went logs nothing. What
  * breaks this: an error per message, the text or the sender in the record, a
@@ -33,12 +36,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 
 function account(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     hostId: HOST,
     label: 'Shop',
   });
@@ -70,6 +73,7 @@ const device = () => guarded(telegramDeviceFake());
 
 /** The intake over offline doubles, with what answering comes to set by the case. */
 function setup(answered: () => Promise<void>) {
+  const clock = new FakeClock(Time.fromDate(new Date('2026-04-01T09:00:00.000Z')));
   const linked = account();
   const accountRows = accounts(linked);
   const messageRows = messages();
@@ -78,11 +82,16 @@ function setup(answered: () => Promise<void>) {
     messageRows,
     new TelegramReplyResolver(device(), messageRows),
   );
-  vi.spyOn(answers, 'decide').mockResolvedValue(new Map());
+  const decide = vi.spyOn(answers, 'decide').mockResolvedValue(new Map());
   vi.spyOn(answers, 'quoted').mockResolvedValue(new Map());
   const answer = vi.spyOn(answers, 'answer').mockImplementation(answered);
-  const handler = new ReceiveTelegramMessagesCommandHandler(accountRows, messageRows, answers);
-  return { linked, handler, answer };
+  const handler = new ReceiveTelegramMessagesCommandHandler(
+    accountRows,
+    messageRows,
+    answers,
+    clock,
+  );
+  return { linked, handler, decide, answer, clock, messageRows };
 }
 
 const inbound = (id: string): TelegramInbound => ({
@@ -138,5 +147,30 @@ describe('what Telegram intake logs', () => {
     expect(logs.log).not.toHaveBeenCalled();
     expect(logs.warn).not.toHaveBeenCalled();
     expect(logs.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('the instant a batch is read at', () => {
+  // What breaks this: the clock read again for each step, so a batch stored slowly
+  // is late, pruned or answered by another instant than the one it was judged at.
+  it('judges, prunes and answers a batch at the one instant it came', async () => {
+    const { handler, decide, answer, clock, messageRows } = setup(async () => undefined);
+    const came = clock.now().toDate();
+    decide.mockImplementation(async () => {
+      clock.advance(Duration.minutes(5));
+      return new Map();
+    });
+
+    await handler.execute(
+      new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [inbound('42')] }),
+    );
+
+    expect(decide.mock.calls[0]?.[2]).toEqual(came);
+    expect(answer.mock.calls[0]?.[3]).toEqual(came);
+    expect(messageRows.pruneBefore).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      Time.fromDate(came).subtract(Duration.days(TELEGRAM_RETENTION_DAYS)).toDate(),
+      expect.any(Number),
+    );
   });
 });

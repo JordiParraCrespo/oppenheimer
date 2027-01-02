@@ -587,10 +587,6 @@
       "truncated": "Solo se muestra el principio de una edición larga: el host envía al chat las primeras líneas de lo escrito.",
       "empty": "El chat no trajo lo que escribió este cambio."
     },
-    "failedCall": "falló",
-    "failed_one": "{{count}} falló",
-    "failed_other": "{{count}} fallaron",
-    "failed_many": "{{count}} fallaron",
     "files_one": "{{count}} archivo adjunto",
     "files_other": "{{count}} archivos adjuntos",
     "files_many": "{{count}} archivos adjuntos",
@@ -612,62 +608,34 @@
       "unknown": "Tarea en segundo plano finalizada"
     },
     "verb": {
-      "command": "Ejecutó",
       "read": "Leyó",
       "edit": "Editó",
       "write": "Escribió",
       "search": "Buscó",
-      "web": "Consultó",
-      "todo": "Actualizó tareas",
       "agent": "Lanzó un subagente",
-      "plan": "Propuso un plan",
-      "question": "Preguntó",
-      "mcp": "Llamó",
-      "other": "Usó"
+      "question": "Preguntó"
     },
     "summary": {
-      "read_one": "leyó {{count}} archivo",
-      "read_other": "leyó {{count}} archivos",
-      "read_many": "leyó {{count}} archivos",
-      "search_one": "buscó {{count}} patrón",
-      "search_other": "buscó {{count}} patrones",
-      "search_many": "buscó {{count}} patrones",
-      "web_one": "consultó {{count}} página",
-      "web_other": "consultó {{count}} páginas",
-      "web_many": "consultó {{count}} páginas",
-      "edit_one": "editó {{count}} archivo",
-      "edit_other": "editó {{count}} archivos",
-      "edit_many": "editó {{count}} archivos",
-      "write_one": "escribió {{count}} archivo",
-      "write_other": "escribió {{count}} archivos",
-      "write_many": "escribió {{count}} archivos",
-      "command_one": "ejecutó {{count}} comando",
-      "command_other": "ejecutó {{count}} comandos",
-      "command_many": "ejecutó {{count}} comandos",
-      "agent_one": "lanzó {{count}} subagente",
-      "agent_other": "lanzó {{count}} subagentes",
-      "agent_many": "lanzó {{count}} subagentes",
-      "mcp_one": "llamó {{count}} herramienta",
-      "mcp_other": "llamó {{count}} herramientas",
-      "mcp_many": "llamó {{count}} herramientas",
-      "question_one": "hizo {{count}} pregunta",
-      "question_other": "hizo {{count}} preguntas",
-      "question_many": "hizo {{count}} preguntas",
-      "other_one": "usó {{count}} herramienta",
-      "other_other": "usó {{count}} herramientas",
-      "other_many": "usó {{count}} herramientas"
+      "read_one": "Leyó {{count}} archivo",
+      "read_other": "Leyó {{count}} archivos",
+      "read_many": "Leyó {{count}} archivos",
+      "search_one": "Buscó {{count}} patrón",
+      "search_other": "Buscó {{count}} patrones",
+      "search_many": "Buscó {{count}} patrones",
+      "edit_one": "Editó {{count}} archivo",
+      "edit_other": "Editó {{count}} archivos",
+      "edit_many": "Editó {{count}} archivos",
+      "write_one": "Escribió {{count}} archivo",
+      "write_other": "Escribió {{count}} archivos",
+      "write_many": "Escribió {{count}} archivos"
     },
     "verbLive": {
-      "command": "Ejecutando",
       "read": "Leyendo",
       "edit": "Editando",
       "write": "Escribiendo",
       "search": "Buscando",
-      "web": "Consultando",
       "agent": "Lanzando un subagente",
-      "question": "Preguntando",
-      "mcp": "Llamando",
-      "other": "Usando"
+      "question": "Preguntando"
     },
     "thought": "Pensó",
     "thoughtFor": "Pensó {{seconds}} s",
@@ -722,31 +690,18 @@
       "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
       "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
     },
-    "explored": {
-      "title": "Explorado"
-    },
-    "exploring": "Explorando",
     "file": {
       "onHost": "Se queda en el equipo: es demasiado grande para el chat, o no es una imagen ni texto."
     },
     "subagents": {
-      "count_one": "{{count}} subagente",
-      "count_other": "{{count}} subagentes",
-      "count_many": "{{count}} subagentes",
-      "running": "{{count}} en marcha",
-      "failed_one": "{{count}} fallido",
-      "failed_other": "{{count}} fallidos",
-      "failed_many": "{{count}} fallidos",
       "untitled": "Subagente",
       "calls_one": "{{count}} llamada",
       "calls_other": "{{count}} llamadas",
       "calls_many": "{{count}} llamadas",
       "tokens": "{{tokens}} tokens",
       "state": {
-        "running": "En marcha",
-        "completed": "Terminado",
-        "failed": "Falló",
-        "stopped": "Detenido"
+        "failed": "error",
+        "stopped": "detenido"
       }
     },
     "find": {

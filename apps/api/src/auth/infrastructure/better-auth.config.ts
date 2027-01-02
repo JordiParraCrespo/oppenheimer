@@ -6,6 +6,7 @@ import { Duration, loggedError } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
+  type OrganizationId,
   PASSWORD_MIN_LENGTH,
   PLATFORM_ADMIN_ROLES,
   PLATFORM_ROLES,
@@ -27,7 +28,7 @@ import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
 import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
-import { splitName } from './better-auth.util';
+import { organizationIdOf, splitName, userIdOf } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
 import { refuseBlankName } from './blank-name-gate.util';
 import {
@@ -230,17 +231,20 @@ export const auth = betterAuth({
     // link. That retry is safe: the command is idempotent, and the second
     // reset's success is what deletes the sessions.
     onPasswordReset: async ({ user }) => {
+      const userId = userIdOf(user.id);
       try {
         await dispatchFromAuthHookOrFail(
-          new CompletePasswordResetCommand({ userId: user.id, resetAt: new Date() }),
+          // allow(clock-not-injected): Better Auth is configured at module scope, where no Clock is injected
+          new CompletePasswordResetCommand({ userId, resetAt: new Date() }),
           {
             description: 'revoke the credentials of an account whose password was reset',
-            userId: user.id,
+            userId,
           },
         );
       } catch {
         // Logged with its stack by the dispatch; an `APIError` keeps Better
         // Auth from dumping it again and answers a body the client can read.
+        // allow(lost-cause): `dispatchFromAuthHookOrFail` has logged it, and an APIError's cause would sit in its answer's body
         throw new APIError('INTERNAL_SERVER_ERROR', {
           message:
             'The password was changed, but the credentials issued before it could not be revoked. Request a new reset link and reset it again.',
@@ -381,20 +385,21 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
+          const userId = userIdOf(user.id);
           await enqueueEmailBestEffort('welcome', {
             to: user.email,
-            userId: user.id,
+            userId,
             name: user.name,
           });
           // Names no module that fulfils sign-up; see `auth-command-bus.util.ts`
           // for why that seam exists and why the dispatch is best-effort.
           await dispatchFromAuthHook(
             new CompleteSignUpCommand({
-              userId: user.id,
+              userId,
               email: user.email,
               name: user.name,
             }),
-            { description: 'complete sign-up for a new account', userId: user.id },
+            { description: 'complete sign-up for a new account', userId },
           );
         },
       },
@@ -409,7 +414,7 @@ export const auth = betterAuth({
         before: async (session) => {
           try {
             const { rows } = await pool.query<{
-              organizationId: string;
+              organizationId: OrganizationId;
               teamId: string | null;
             }>(
               // Which organization a returning user lands in: the one they last
@@ -478,8 +483,9 @@ export const auth = betterAuth({
         // (`sessionDeleteHooks`). A failure here aborts the delete, so a
         // revocation that cannot reach Redis fails loudly instead of
         // succeeding in Postgres alone.
-        before: (session) => sessionDeletion.before(session),
-        after: async (session) => sessionDeletion.after(session),
+        before: (session) =>
+          sessionDeletion.before({ token: session.token, userId: userIdOf(session.userId) }),
+        after: async (session) => sessionDeletion.after({ userId: userIdOf(session.userId) }),
       },
     },
   },
@@ -526,8 +532,11 @@ export const auth = betterAuth({
         allowRemovingAllTeams: false,
       },
       organizationHooks: {
-        beforeDeleteOrganization: ({ organization }, ctx) =>
-          deleteOrganizationWhole(pool, organization.id, ctx),
+        beforeDeleteOrganization: ({ organization, user }, ctx) =>
+          deleteOrganizationWhole(
+            { organizationId: organizationIdOf(organization.id), userId: userIdOf(user.id) },
+            ctx,
+          ),
       },
       sendInvitationEmail: async (data) => {
         const acceptUrl = buildInvitationUrl(frontendUrl, {

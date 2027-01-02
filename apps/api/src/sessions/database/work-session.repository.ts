@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { likeContains } from '@oppenheimer/backend-core';
+import { Clock, likeContains } from '@oppenheimer/backend-core';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -11,13 +11,20 @@ import {
   OutboxService,
 } from '@oppenheimer/backend-ddd';
 import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
   SESSION_CHILD_MAX_RUNNING,
   SESSION_SEARCH_FIELDS,
+  type SessionId,
   type SessionSearchField,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { RecentFolder } from '../application/recent-folders.port';
+import { SessionNotFoundError } from '../application/session-errors.factory';
 import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
 import { type ConversationMark, conversationRenameDue } from '../domain/naming/session-name.policy';
@@ -28,7 +35,10 @@ import {
   SESSION_SEARCH_KINDS,
 } from '../domain/session-search.policy';
 import {
+  CLOSED_SESSION_STATE,
+  HELD_SESSION_STATES,
   isDerivedName,
+  RUNNING_SESSION_STATES,
   SESSION_EVENT_KINDS,
   type SessionFold,
 } from '../domain/session-state.policy';
@@ -62,7 +72,7 @@ import type {
   SessionSearchMatch,
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
-import { WorkSessionEventMapper } from './work-session-event.mapper';
+import { type SearchedRow, WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventRepository } from './work-session-event.repository';
 
 /** Sessions the system's own reads load at a time (`inBatches`). */
@@ -97,6 +107,7 @@ export class WorkSessionRepository
     private readonly dataSource: DataSource,
     private readonly mapper: WorkSessionMapper,
     private readonly outbox: OutboxService,
+    private readonly clock: Clock,
   ) {
     super();
     this.checkouts = new SessionCheckoutRepository(repository.manager);
@@ -165,9 +176,14 @@ export class WorkSessionRepository
         const [{ running }]: { running: number }[] = await manager.query(
           `SELECT count(*)::int AS "running" FROM "work_session"
             WHERE "parentSessionId" = $1 AND "organizationId" = $2
-              AND "state" IN ('starting', 'open') AND "stoppedAt" IS NULL
+              AND "state" = ANY($4) AND "stoppedAt" IS NULL
               AND "idempotencyKey" IS DISTINCT FROM $3`,
-          [record.parentSessionId, record.organizationId, record.idempotencyKey],
+          [
+            record.parentSessionId,
+            record.organizationId,
+            record.idempotencyKey,
+            [...RUNNING_SESSION_STATES],
+          ],
         );
         if (running >= SESSION_CHILD_MAX_RUNNING) return 'too-many-children' as const;
       }
@@ -219,9 +235,7 @@ export class WorkSessionRepository
       );
       if (inserted.length === 0) return 'taken' as const;
 
-      for (const checkout of session.checkouts) {
-        await this.checkouts.insert(manager, checkout);
-      }
+      await this.checkouts.insert(manager, session.checkouts);
       if (session.cloudRun) await this.cloudRuns.insert(manager, session.cloudRun);
       await this.appendWithin(manager, session, events);
       return 'created' as const;
@@ -241,8 +255,7 @@ export class WorkSessionRepository
       if (existing.isSome()) {
         return { session: existing.unwrap(), created: false, refused: null };
       }
-      // No key to read back by: the insert cannot have been refused for any other
-      // reason, so this is a fault rather than a retry.
+      // allow(plain-error): only a conflict on its key refuses the insert, and then that key's row is there
       throw new Error(`Session ${session.id} was neither inserted nor already present`);
     }
 
@@ -310,7 +323,7 @@ export class WorkSessionRepository
       const last = await new WorkSessionEventRepository(manager).findConversationNameMark(
         session.id,
       );
-      if (!conversationRenameDue(last, mark, Number.POSITIVE_INFINITY)) return null;
+      if (!conversationRenameDue(last.into(null), mark, Number.POSITIVE_INFINITY)) return null;
       return this.appendLocked(manager, session, [event]);
     });
     session.clearEvents();
@@ -318,8 +331,8 @@ export class WorkSessionRepository
   }
 
   async appendEventsForHost(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     events: NewSessionEvent[],
   ): Promise<Option<{ session: WorkSessionEntity; outcome: SessionAppendOutcome }>> {
     const appended = await this.outbox.transaction(async (manager) => {
@@ -343,7 +356,7 @@ export class WorkSessionRepository
 
   async appendMove(
     session: WorkSessionEntity,
-    targetProjectId: string,
+    targetProjectId: ProjectId,
     events: NewSessionEvent[],
   ): Promise<'moved' | 'project-archived'> {
     const outcome = await this.outbox.transaction(async (manager) => {
@@ -367,7 +380,7 @@ export class WorkSessionRepository
     events: NewSessionEvent[],
   ): Promise<SessionAppendOutcome> {
     const outcome = await this.outbox.transaction(async (manager) => {
-      await this.checkouts.insert(manager, checkout);
+      await this.checkouts.insert(manager, [checkout]);
       return this.appendWithin(manager, session, events);
     });
     session.clearEvents();
@@ -384,7 +397,7 @@ export class WorkSessionRepository
       // child and steps the agent out of it, so `removedAt` below is written from
       // what the log said rather than from a value the caller set beside it.
       const appended = await this.appendWithin(manager, session, events);
-      await this.checkouts.retire(manager, checkout);
+      await this.checkouts.retire(manager, checkout, this.clock.now().toDate());
       return appended;
     });
     session.clearEvents();
@@ -399,7 +412,7 @@ export class WorkSessionRepository
     if (filters.agent) query.andWhere('session.agent = :agent', filters);
     if (filters.resolved !== undefined) {
       query.andWhere(`session.state ${filters.resolved ? '=' : '<>'} :resolvedState`, {
-        resolvedState: 'resolved',
+        resolvedState: CLOSED_SESSION_STATE,
       });
     }
     if (filters.q) {
@@ -496,7 +509,7 @@ export class WorkSessionRepository
     // index's expression and predicate exactly. Every hit is ranked within its
     // session, each session is kept for its best hit, and only the best
     // few of a kept session come back.
-    const rows: unknown[] = await this.repository.manager.query(
+    const rows: SearchedRow[] = await this.repository.manager.query(
       `WITH hits AS (
          SELECT e."sessionId", e."kind", e."payload", NULL::varchar AS "name",
                 e."occurredAt" AS "at", e."seq", ts_rank(${eventWords}, ${words}) AS "rank"
@@ -571,7 +584,7 @@ export class WorkSessionRepository
     const records = await this.scopedQuery(scope)
       .andWhere(`session.place = 'cloud'`)
       .andWhere('session.agentSessionId IN (:...cloudIds)', { cloudIds })
-      .andWhere(`session.state <> 'resolved'`)
+      .andWhere('session.state <> :closed', { closed: CLOSED_SESSION_STATE })
       .getMany();
     return this.withCheckoutsAll(records);
   }
@@ -603,7 +616,7 @@ export class WorkSessionRepository
     return this.withCheckouts(record);
   }
 
-  async findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null> {
+  async findAttachTargetForMachine(id: string): Promise<Option<SessionAttachRow>> {
     const record = await this.unscopedQuery(
       'an attachment is checked against the access its opener holds on the host, by the caller; this read only says where the session runs and whether it still does',
     )
@@ -616,23 +629,17 @@ export class WorkSessionRepository
       ])
       .where('session.id = :id', { id })
       .getOne();
-    return record
-      ? {
-          id: record.id,
-          organizationId: record.organizationId,
-          hostId: record.hostId,
-          state: record.state,
-          stoppedAt: record.stoppedAt,
-        }
-      : null;
+    if (!record) return None;
+    const { organizationId, hostId, state, stoppedAt } = record;
+    return Some({ id: record.id, organizationId, hostId, state, stoppedAt });
   }
 
-  async findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]> {
+  async findUnresolvedForHostForMachine(hostId: HostId): Promise<HostSessionRow[]> {
     const records = await this.unscopedQuery(
       "the link reconciles a host's hello against what this host should hold; the host proved who it is with a signature and there is no person on the frame",
     )
       .where('session.hostId = :hostId', { hostId })
-      .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
+      .andWhere('session.state IN (:...states)', { states: HELD_SESSION_STATES })
       .orderBy('session.createdAt', 'ASC')
       .getMany();
     if (records.length === 0) return [];
@@ -657,15 +664,15 @@ export class WorkSessionRepository
   }
 
   async findStoppedToSettleForMachine(
-    hostId: string,
-    heldSessionIds: readonly string[],
+    hostId: HostId,
+    heldSessionIds: readonly SessionId[],
   ): Promise<WorkSessionEntity[]> {
     const records = await this.unscopedQuery(
       'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
     )
       .where('session.hostId = :hostId', { hostId })
       // The states spelled as the hello's read spells them, so it is the same index.
-      .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
+      .andWhere('session.state IN (:...states)', { states: HELD_SESSION_STATES })
       .andWhere(
         `(session.stopOwedSince IS NOT NULL OR
           (session.state = 'open' AND session.stoppedAt IS NOT NULL AND session.id = ANY(:held)))`,
@@ -678,26 +685,18 @@ export class WorkSessionRepository
     return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
   }
 
-  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
-    return this.inBatches(
-      this.running(
-        'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
-      ).andWhere('session.hostId = :hostId', { hostId }),
-    );
-  }
-
-  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+  findUnresolvedOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.unscopedQuery(
-        'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
+        'a removed host ends the sessions on it, and there is no person on a domain event to scope by',
       )
         .where('session.hostId = :hostId', { hostId })
-        .andWhere('session.state <> :resolved', { resolved: 'resolved' }),
+        .andWhere('session.state <> :closed', { closed: CLOSED_SESSION_STATE }),
     );
   }
 
   findWatchingPullForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: string,
     number: number,
   ): AsyncIterable<WorkSessionEntity[]> {
@@ -716,13 +715,13 @@ export class WorkSessionRepository
   }
 
   async findBotsOnBranchForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     repository: { githubRepoId: string; repositoryFullName: string; branch: string },
   ): Promise<string[]> {
     const { githubRepoId, repositoryFullName, branch } = repository;
     const reason =
       'a routine woken by a GitHub event asks whether its own bot started the branch, and a webhook has no person to scope by';
-    const onCheckout: { botId: string }[] = await this.unscopedQuery(reason)
+    const onCheckout: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCheckoutOrmEntity,
         'checkout',
@@ -737,7 +736,7 @@ export class WorkSessionRepository
       .getRawMany();
     // A cloud run names its repository the one way a plan writes it,
     // `https://github.com/<owner>/<name>`; GitHub compares names case-blind.
-    const onCloudRun: { botId: string }[] = await this.unscopedQuery(reason)
+    const onCloudRun: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCloudRunOrmEntity,
         'run',
@@ -752,12 +751,13 @@ export class WorkSessionRepository
       .select('session.botId', 'botId')
       .distinct(true)
       .getRawMany();
-    return [...new Set([...onCheckout, ...onCloudRun].map((row) => row.botId))];
+    const started = await Promise.all([onCheckout, onCloudRun]);
+    return [...new Set(started.flat().map((row) => row.botId))];
   }
 
-  async countRunningByHost(hostIds: readonly string[]): Promise<Map<string, number>> {
+  async countRunningByHost(hostIds: readonly HostId[]): Promise<Map<string, number>> {
     if (hostIds.length === 0) return new Map();
-    const rows: { hostId: string; count: string }[] = await this.running(
+    const rows: { hostId: HostId; count: string }[] = await this.running(
       'the hosts were read under the caller’s scope already, and this returns a count per host rather than a row',
     )
       .andWhere('session.hostId IN (:...hostIds)', { hostIds: [...hostIds] })
@@ -768,13 +768,16 @@ export class WorkSessionRepository
     return new Map(rows.map((row) => [row.hostId, Number(row.count)]));
   }
 
-  async countRunningChildrenForMachine(parentSessionId: string): Promise<number> {
+  async countRunningChildrenForMachine(parentSessionId: SessionId): Promise<number> {
     return this.running('a host asking for a child proved the parent runs on it; this is a count')
       .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
       .getCount();
   }
 
-  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+  async namesUserOutside(
+    userId: UserId,
+    organizationIds: readonly OrganizationId[],
+  ): Promise<boolean> {
     const [row]: { held: boolean }[] = await this.dataSource.query(
       `SELECT EXISTS (
          SELECT 1 FROM "work_session"
@@ -787,7 +790,7 @@ export class WorkSessionRepository
     return row.held;
   }
 
-  async eraseWorkspace(organizationId: string): Promise<void> {
+  async eraseWorkspace(organizationId: OrganizationId): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects
       // a create or a move holds `FOR SHARE`, then the rows an append holds.
@@ -814,7 +817,7 @@ export class WorkSessionRepository
     return this.log.findPage(session.id, afterSeq, limit);
   }
 
-  findConversationNameMark(session: WorkSessionEntity): Promise<ConversationMark | null> {
+  findConversationNameMark(session: WorkSessionEntity): Promise<Option<ConversationMark>> {
     return this.log.findConversationNameMark(session.id);
   }
 
@@ -824,8 +827,8 @@ export class WorkSessionRepository
 
   async findRecentFolders(
     scope: AccessScope,
-    hostId: string,
-    userId: string,
+    hostId: HostId,
+    userId: UserId,
     limit: number,
   ): Promise<RecentFolder[]> {
     const rows: unknown[] = await this.scopedQuery(scope)
@@ -842,10 +845,10 @@ export class WorkSessionRepository
     return rows.map((row) => HostFoldersMapper.recentFolderOf(row));
   }
 
-  async countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number> {
+  async countUnresolvedForProject(scope: AccessScope, projectId: ProjectId): Promise<number> {
     return this.scopedQuery(scope)
       .andWhere('session.projectId = :projectId', { projectId })
-      .andWhere("session.state <> 'resolved'")
+      .andWhere('session.state <> :closed', { closed: CLOSED_SESSION_STATE })
       .getCount();
   }
 
@@ -860,7 +863,8 @@ export class WorkSessionRepository
   ): Promise<SessionAppendOutcome> {
     const locked = await this.lock(manager, session.id);
     if (!locked) {
-      throw new Error(`Session ${session.id} disappeared while appending to its log`);
+      const detail = 'The session was deleted before its log could be written.';
+      throw new SessionNotFoundError({ detail, extensions: { sessionId: session.id } });
     }
     // Fold onto the **locked row**, not the instance the caller loaded: see
     // `reseatFold`.
@@ -871,7 +875,7 @@ export class WorkSessionRepository
   /** `SELECT … FOR UPDATE` on the session row; null when there is no such row. */
   private async lock(
     manager: EntityManager,
-    sessionId: string,
+    sessionId: SessionId,
   ): Promise<WorkSessionOrmEntity | null> {
     const locked: WorkSessionOrmEntity[] = await manager.query(
       `SELECT * FROM "work_session" WHERE "id" = $1 FOR UPDATE`,
@@ -920,7 +924,9 @@ export class WorkSessionRepository
     // `SessionAppendOutcome`.
     const accepted = candidates.map((event) => event.idempotencyKey);
 
-    const appended = fresh.length > 0 ? await this.log.insertBatch(manager, session.id, fresh) : [];
+    const now = this.clock.now().toDate();
+    const appended =
+      fresh.length > 0 ? await this.log.insertBatch(manager, session.id, fresh, now) : [];
     session.recordEvents(appended);
 
     if (appended.length > 0) {
@@ -1065,7 +1071,7 @@ export class WorkSessionRepository
   }
 
   private async findOneByKeyUnscoped(
-    organizationId: string,
+    organizationId: OrganizationId,
     idempotencyKey: string,
   ): Promise<Option<WorkSessionEntity>> {
     const record = await this.unscopedQuery(
@@ -1078,13 +1084,13 @@ export class WorkSessionRepository
   }
 
   /**
-   * "Running" as the host list and host removal mean it: the agent is up, so
+   * "Running" as the host list means it: the agent is up, so
    * the lifecycle is `starting` or `open` and nobody has stopped it. Served by
    * `IDX_work_session_host_state`.
    */
   private running(reason: string) {
     return this.unscopedQuery(reason)
-      .where('session.state IN (:...runningStates)', { runningStates: ['starting', 'open'] })
+      .where('session.state IN (:...runningStates)', { runningStates: RUNNING_SESSION_STATES })
       .andWhere('session.stoppedAt IS NULL');
   }
 }

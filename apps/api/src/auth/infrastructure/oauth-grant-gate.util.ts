@@ -1,9 +1,11 @@
+import type { UserId } from '@oppenheimer/shared';
 import { APIError, getSessionFromCtx } from 'better-auth/api';
 import type { Pool } from 'pg';
 import { CREDENTIAL_CUTOFF_SQL } from '../database/credential-cutoff.repository';
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
 import { mayIssueCredential } from '../domain/credential-issuance.policy';
+import { isUserId } from '../domain/stored-id.policy';
 
 /**
  * The step of the OAuth (MCP) flow that issues or approves a grant, and what
@@ -51,7 +53,7 @@ export function grantStepOf(path: string | undefined, body: unknown): GrantStep 
 
 /** The account a code or refresh token was issued to, and when that was authorized. */
 export interface GrantOwner {
-  userId: string;
+  userId: UserId;
   /**
    * When the sign-in behind the grant happened: a code's `authTime` (the
    * session that authorized it), a refresh token's row. `null` when unknown,
@@ -62,12 +64,12 @@ export interface GrantOwner {
 
 /** What the gate reads; each answers `null` when it finds nothing. */
 export interface GrantOwnerLookups {
-  sessionUserId(): Promise<string | null>;
+  sessionUserId(): Promise<UserId | null>;
   codeOwner(code: string): Promise<GrantOwner | null>;
   refreshTokenOwner(refreshToken: string): Promise<GrantOwner | null>;
-  emailVerified(userId: string): Promise<boolean | null>;
+  emailVerified(userId: UserId): Promise<boolean | null>;
   /** The account's credential cutoff (`credential_cutoff`), if a reset set one. */
-  credentialCutoff(userId: string): Promise<Date | null>;
+  credentialCutoff(userId: UserId): Promise<Date | null>;
 }
 
 /** The Better Auth request a `before` hook is handed. */
@@ -85,14 +87,17 @@ export function grantOwnerLookups(
   pool: Pick<Pool, 'query'>,
 ): GrantOwnerLookups {
   return {
-    sessionUserId: async () => (await getSessionFromCtx(ctx))?.user.id ?? null,
+    sessionUserId: async () => {
+      const userId = (await getSessionFromCtx(ctx))?.user.id;
+      return isUserId(userId) ? userId : null;
+    },
     codeOwner: async (code) => {
       const found = await ctx.context.internalAdapter.findVerificationValue(code);
       return found ? codeOwnerOfVerification(found) : null;
     },
     refreshTokenOwner: async (refreshToken) => {
       const row = (
-        await pool.query<{ userId: string | null; createdAt: Date }>(
+        await pool.query<{ userId: UserId | null; createdAt: Date }>(
           `SELECT "userId", "createdAt" FROM "oauthAccessToken" WHERE "refreshToken" = $1`,
           [refreshToken],
         )
@@ -127,12 +132,7 @@ export async function refuseUngrantable(
   lookups: GrantOwnerLookups,
   deployment: { emailDelivery: boolean },
 ): Promise<void> {
-  const owner =
-    step.by === 'session'
-      ? await sessionOwner(lookups)
-      : step.by === 'authorization-code'
-        ? await lookups.codeOwner(step.code)
-        : await lookups.refreshTokenOwner(step.refreshToken);
+  const owner = await ownerOf(step, lookups);
   if (!owner) return;
 
   const emailVerified = deployment.emailDelivery ? await lookups.emailVerified(owner.userId) : null;
@@ -172,14 +172,24 @@ export function codeOwnerOfVerification(row: {
     return null;
   }
   const value = (parsed ?? {}) as { userId?: unknown; authTime?: unknown };
-  if (typeof value.userId !== 'string') return null;
-  const authorizedAt =
-    typeof value.authTime === 'number' && Number.isFinite(value.authTime)
-      ? new Date(value.authTime)
-      : row.createdAt
-        ? new Date(row.createdAt)
-        : null;
-  return { userId: value.userId, authorizedAt };
+  if (!isUserId(value.userId)) return null;
+  return { userId: value.userId, authorizedAt: authorizedAtOf(value.authTime, row.createdAt) };
+}
+
+function authorizedAtOf(authTime: unknown, createdAt?: Date | string | null): Date | null {
+  if (typeof authTime === 'number' && Number.isFinite(authTime)) return new Date(authTime);
+  return createdAt ? new Date(createdAt) : null;
+}
+
+async function ownerOf(step: GrantStep, lookups: GrantOwnerLookups): Promise<GrantOwner | null> {
+  switch (step.by) {
+    case 'session':
+      return sessionOwner(lookups);
+    case 'authorization-code':
+      return lookups.codeOwner(step.code);
+    case 'refresh-token':
+      return lookups.refreshTokenOwner(step.refreshToken);
+  }
 }
 
 async function sessionOwner(lookups: GrantOwnerLookups): Promise<GrantOwner | null> {

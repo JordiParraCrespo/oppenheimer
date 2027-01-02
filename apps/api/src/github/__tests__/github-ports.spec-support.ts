@@ -1,14 +1,17 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { IssueAccessPort } from '../application/issues/issue-access.port';
 import type { PullRequestDirectoryPort } from '../application/pull-requests/pull-request-directory.port';
 import type { PullRequestListingPort } from '../application/pull-requests/pull-request-listing.port';
 import type { PullRequestReadPort } from '../application/pull-requests/pull-request-read.port';
+import type { PullRequestTouchesPort } from '../application/pull-requests/pull-request-touches.port';
 import type { PullRequestWritePort } from '../application/pull-requests/pull-request-write.port';
 import type { RepositoryAccessPort } from '../application/repositories/repository-access.port';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubTokenRepositoryPort } from '../database/github-token.repository.port';
 import type { GithubUserGrantRepositoryPort } from '../database/github-user-grant.repository.port';
 import type { GithubAppPort, GithubListRead } from '../infrastructure/github-app.port';
+import type { GithubIssuesPort } from '../infrastructure/github-issues.port';
 import type { GithubPullsPort } from '../infrastructure/github-pulls.port';
 import type { GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
@@ -43,6 +46,15 @@ export function githubInstallationRepositoryFake(
     applyStatusChange: vi.fn(answers.applyStatusChange ?? fake.unexpected('applyStatusChange')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
+}
+
+export type PullRequestTouchesFake = PortFake<PullRequestTouchesPort>;
+
+export function pullRequestTouchesFake(
+  answers: Partial<PullRequestTouchesPort> = {},
+): PullRequestTouchesFake {
+  const fake = fakeOf<PullRequestTouchesPort>('PullRequestTouchesPort');
+  return fake.track({ announce: vi.fn(answers.announce ?? fake.unexpected('announce')) });
 }
 
 export type GithubAppFake = PortFake<GithubAppPort>;
@@ -237,4 +249,31 @@ export function repositoryAccessFake(
 /** A capped listing GitHub gave to its end; with `stoppedShort`, one it held more of. */
 export function listed<T>(items: T[], stoppedShort = false): GithubListRead<T> {
   return { items, stoppedShort };
+}
+
+export type IssueAccessFake = PortFake<IssueAccessPort>;
+
+export function issueAccessFake(answers: Partial<IssueAccessPort> = {}): IssueAccessFake {
+  const fake = fakeOf<IssueAccessPort>('IssueAccessPort');
+  return fake.track({
+    issues: vi.fn(answers.issues ?? fake.unexpected('issues')),
+    issue: vi.fn(answers.issue ?? fake.unexpected('issue')),
+    issueComments: vi.fn(answers.issueComments ?? fake.unexpected('issueComments')),
+    createIssue: vi.fn(answers.createIssue ?? fake.unexpected('createIssue')),
+    addComment: vi.fn(answers.addComment ?? fake.unexpected('addComment')),
+    addAppComment: vi.fn(answers.addAppComment ?? fake.unexpected('addAppComment')),
+  });
+}
+
+export type GithubIssuesFake = PortFake<GithubIssuesPort>;
+
+export function githubIssuesFake(answers: Partial<GithubIssuesPort> = {}): GithubIssuesFake {
+  const fake = fakeOf<GithubIssuesPort>('GithubIssuesPort');
+  return fake.track({
+    listIssues: vi.fn(answers.listIssues ?? fake.unexpected('listIssues')),
+    readIssue: vi.fn(answers.readIssue ?? fake.unexpected('readIssue')),
+    listIssueComments: vi.fn(answers.listIssueComments ?? fake.unexpected('listIssueComments')),
+    createIssue: vi.fn(answers.createIssue ?? fake.unexpected('createIssue')),
+    createIssueComment: vi.fn(answers.createIssueComment ?? fake.unexpected('createIssueComment')),
+  });
 }

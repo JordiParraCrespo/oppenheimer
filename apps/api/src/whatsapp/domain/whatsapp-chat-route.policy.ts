@@ -1,7 +1,9 @@
-import {
-  WHATSAPP_CHAT_GRANTS_MAX,
-  type WhatsappChatHealth,
-  type WhatsappChatRoute,
+import type {
+  BotId,
+  OrganizationId,
+  WhatsappChatHealth,
+  WhatsappChatKind,
+  WhatsappChatRoute,
 } from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import type { WhatsappKnownChat } from './whatsapp-message.types';
@@ -10,7 +12,7 @@ import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.p
 /** One chat of a number as Settings lists it: what the number saw of it, and who answers it. */
 export interface WhatsappChatRouteRow {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   messageCount: number;
   /** When the number last saw a message in it; null for a chat allowed before any message. */
@@ -28,7 +30,7 @@ export interface WhatsappChatRouteRow {
 
 /** What the number knows of its owner, to keep the owner's own chat and its own out. */
 export interface WhatsappRouteAccount {
-  organizationId: string;
+  organizationId: OrganizationId;
   id: string;
   phone: string | null;
   isOwner(chatId: string): boolean;
@@ -58,7 +60,7 @@ export interface WhatsappChatFacets {
     none: number;
     default: number;
     /** Per bot that answers at least one of them by name; any other bot answers none. */
-    bots: { botId: string; count: number }[];
+    bots: { botId: BotId; count: number }[];
   };
   count: number;
   answeredCount: number;
@@ -107,7 +109,7 @@ export function unroutableWhatsappNumbers(account: {
  */
 export function whatsappKnownChats(
   account: WhatsappRouteAccount,
-  reported: readonly { chatId: string; chatKind: 'direct' | 'group'; chatName?: string }[],
+  reported: readonly { chatId: string; chatKind: WhatsappChatKind; chatName?: string }[],
 ): WhatsappKnownChat[] {
   const byId = new Map<string, WhatsappKnownChat>();
   for (const chat of reported) {
@@ -146,24 +148,23 @@ export interface WhatsappRouteChanges {
 /** Why a change of who answers was refused, for the handler to say. */
 export type WhatsappRouteRefusal =
   | { kind: 'unknown'; chatId: string }
-  | { kind: 'not_routable'; chatId: string }
-  | { kind: 'limit' };
+  | { kind: 'not_routable'; chatId: string };
 
 /**
  * Who answers `chatIds` from now on, as grants to write: `none` removes each
  * chat's grant (its messages are only kept); `default` and `bot` allow each
  * chat not allowed yet and set every one's bot (null: the number's default).
  * Only chats Settings lists may be named (`rows`: those of `chatIds` it
- * lists); the number, which allows `allowed` chats now, never allows more
- * than `WHATSAPP_CHAT_GRANTS_MAX`. A chat already as asked writes nothing.
+ * lists). A chat already as asked writes nothing. How many a number may allow
+ * is counted by the write (`WhatsappChatGrantRepositoryPort.route`).
  */
 export function whatsappRouteChanges(
   account: WhatsappRouteAccount,
   rows: readonly WhatsappChatRouteRow[],
   chatIds: readonly string[],
   route: WhatsappChatRoute,
-  botId: string | null,
-  allowed: number,
+  botId: BotId | null,
+  now: Date,
 ): WhatsappRouteChanges | WhatsappRouteRefusal {
   const rowOf = new Map(rows.map((row) => [row.chatId, row]));
   const changes: WhatsappRouteChanges = { insert: [], save: [], delete: [] };
@@ -182,7 +183,7 @@ export function whatsappRouteChanges(
     const answeredBy = route === 'bot' ? botId : null;
     if (grant) {
       if (grant.botId === answeredBy) continue;
-      grant.answerAs(answeredBy);
+      grant.answerAs(answeredBy, now);
       changes.save.push(grant);
       continue;
     }
@@ -198,13 +199,10 @@ export function whatsappRouteChanges(
       }),
     );
   }
-  if (allowed - changes.delete.length + changes.insert.length > WHATSAPP_CHAT_GRANTS_MAX) {
-    return { kind: 'limit' };
-  }
   return changes;
 }
 
-function routable(account: WhatsappRouteAccount, chatId: string, kind: 'direct' | 'group') {
+function routable(account: WhatsappRouteAccount, chatId: string, kind: WhatsappChatKind) {
   if (kind === 'group') return true;
   if (account.isOwner(chatId)) return false;
   return account.phone === null || !sameWhatsappNumber(account.phone, chatId);

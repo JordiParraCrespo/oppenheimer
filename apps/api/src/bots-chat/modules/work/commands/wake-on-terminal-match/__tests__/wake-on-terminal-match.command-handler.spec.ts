@@ -8,6 +8,8 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -33,15 +35,15 @@ import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-s
 import { WakeOnTerminalMatchCommand } from '../wake-on-terminal-match.command';
 import { WakeOnTerminalMatchCommandHandler } from '../wake-on-terminal-match.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'session',
       resourceId: 'session-1',
       pullRequest: null,
@@ -74,7 +76,7 @@ function session(): WorkSessionEntity {
 function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const subscriptions = watched(
     botSubscriptionRepositoryFake({
-      findForTerminalWatch: async () => stored,
+      findForTerminalWatch: async () => Option(stored),
       recordWake: async () => true,
       end: async () => true,
     }),
@@ -105,8 +107,8 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const run = (count: number) =>
     handler.execute(
       new WakeOnTerminalMatchCommand({
-        organizationId: 'org-1',
-        sessionId: 'session-1',
+        organizationId: testId('org-1'),
+        sessionId: testId('session-1'),
         watchId: 'watch-1',
         count,
       }),

@@ -1,8 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
+  botHomeFilesFake,
   botRepositoryFake,
 } from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
@@ -21,8 +25,8 @@ import { UpdateBotDocumentCommandHandler } from '../update-bot-document.command-
  * conditional write is told so. The conditional write itself is the
  * integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -39,10 +43,10 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: onHost ? 'host-1' : null,
+    homeHostId: onHost ? testId('host-1') : null,
     provider: 'anthropic',
   });
-  if (onHost) bot.edit({ runtime: 'host' });
+  if (onHost) bot.edit({ runtime: 'host' }, NOW);
   const document = BotDocumentEntity.create({
     id: `${bot.id}:instructions`,
     props: {
@@ -62,15 +66,14 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     findOne: vi.fn<BotDocumentRepositoryPort['findOne']>(async () => Some(document)),
     save: vi.fn<BotDocumentRepositoryPort['save']>(async () => 'saved'),
   } satisfies Pick<BotDocumentRepositoryPort, 'findOne' | 'save'>;
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
-    look: vi.fn<BotHomeFilesPort['look']>(),
-    read: vi.fn<BotHomeFilesPort['read']>(),
-  } satisfies BotHomeFilesPort;
+  const homes = botHomeFilesFake({
+    write: async () => onHost ?? { kind: 'written' },
+  });
   const handler = new UpdateBotDocumentCommandHandler(
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
+    CLOCK,
   );
   const save = (name: string, content: string, baseRevision: number) =>
     handler.execute(
@@ -89,7 +92,11 @@ describe('UpdateBotDocumentCommandHandler', () => {
     const { document, documents, save } = setup();
     await save('instructions', 'v3', 2);
     expect(documents.save).toHaveBeenCalledWith(document);
-    expect(document.pendingRevision).toMatchObject({ revision: 3, authorUserId: userId });
+    expect(document.pendingRevision).toMatchObject({
+      revision: 3,
+      authorUserId: userId,
+      createdAt: NOW,
+    });
   });
 
   it('refuses a save over an older revision with BOTS_006 and the current one, and writes nothing', async () => {

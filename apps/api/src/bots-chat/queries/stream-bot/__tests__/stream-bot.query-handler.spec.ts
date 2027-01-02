@@ -1,10 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { botStreamFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { StreamBotQuery } from '../stream-bot.query';
 import { type BotStreamFrame, StreamBotQueryHandler } from '../stream-bot.query-handler';
 
@@ -14,7 +15,7 @@ import { type BotStreamFrame, StreamBotQueryHandler } from '../stream-bot.query-
  * channel carried while that was read, then the channel live. The snapshot
  * read and the channel are the adapter's (`bot-stream.integration.spec.ts`).
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const snapshot: BotStreamSnapshot = {
   type: 'snapshot',
   turnId: 't1',
@@ -34,23 +35,17 @@ function setup() {
   let listener: (event: BotStreamEvent) => void = () => {};
   let readSnapshots: (snapshots: BotStreamSnapshot[]) => void = () => {};
   const unsubscribe = vi.fn();
-  const stream = {
-    publish: vi.fn(),
-    write: vi.fn(),
-    settle: vi.fn(),
-    forget: vi.fn(),
-    inFlight: vi.fn(
-      () =>
-        new Promise<BotStreamSnapshot[]>((resolve) => {
-          readSnapshots = resolve;
-        }),
-    ),
-    subscribe: vi.fn(async (_botId: string, heard: (event: BotStreamEvent) => void) => {
+  const stream = botStreamFake({
+    inFlight: () =>
+      new Promise<BotStreamSnapshot[]>((resolve) => {
+        readSnapshots = resolve;
+      }),
+    subscribe: async (_botId: string, heard: (event: BotStreamEvent) => void) => {
       listener = heard;
       return unsubscribe;
-    }),
-  } satisfies BotStreamPort;
-  const lookup = { bot: vi.fn(async () => storedBot()) } satisfies BotLookupPort;
+    },
+  });
+  const lookup = botLookupFake({ bot: async () => storedBot() });
   const handler = new StreamBotQueryHandler(lookup, stream);
   return {
     handler,
@@ -70,7 +65,7 @@ describe('StreamBotQueryHandler', () => {
   it('sends ready, then each running turn’s snapshot, then what was heard while reading them', async () => {
     const bot = setup();
     const frames: BotStreamFrame[] = [];
-    const observable = await bot.handler.execute(new StreamBotQuery(scope, 'bot-1'));
+    const observable = await bot.handler.execute(new StreamBotQuery(scope, testId('bot-1')));
     const subscription = observable.subscribe((frame) => frames.push(frame));
     await flush();
 
@@ -96,7 +91,9 @@ describe('StreamBotQueryHandler', () => {
   it('opens nothing on a bot the caller cannot read', async () => {
     const bot = setup();
     bot.lookup.bot.mockRejectedValueOnce(new AppError(BotErrors.NOT_FOUND));
-    await expect(bot.handler.execute(new StreamBotQuery(scope, 'bot-1'))).rejects.toMatchObject({
+    await expect(
+      bot.handler.execute(new StreamBotQuery(scope, testId('bot-1'))),
+    ).rejects.toMatchObject({
       code: 'BOTS_001',
     });
     expect(bot.stream.subscribe).not.toHaveBeenCalled();
@@ -105,7 +102,7 @@ describe('StreamBotQueryHandler', () => {
   it('lets go of the channel when the chat leaves while the snapshot is read', async () => {
     const bot = setup();
     const frames: BotStreamFrame[] = [];
-    const observable = await bot.handler.execute(new StreamBotQuery(scope, 'bot-1'));
+    const observable = await bot.handler.execute(new StreamBotQuery(scope, testId('bot-1')));
     observable.subscribe((frame) => frames.push(frame)).unsubscribe();
     await flush();
     bot.snapshots([snapshot]);

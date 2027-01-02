@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
 import {
   BOT_AVATAR_COLORS,
   type BotProvider,
   botDefaultModel,
   botSoulFor,
+  type HostId,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
@@ -34,8 +39,8 @@ import { CreateBotCommandHandler } from '../create-bot.command-handler';
  * and creates once per key. The write itself, and two racing creations, are the
  * integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
   userId,
   organizationId,
@@ -58,9 +63,7 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
   const groups = {
     findOneById: vi.fn<BotGroupRepositoryPort['findOneById']>(async () => None),
   } satisfies Pick<BotGroupRepositoryPort, 'findOneById'>;
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
-  } satisfies HostAccessPort;
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   const credentials = {
     defaultProvider: vi.fn<ModelProviderCredentialRepositoryPort['defaultProvider']>(async () =>
       defaultBotProvider(
@@ -81,6 +84,7 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
     botGroupRepositoryFake(groups),
     hosts,
     new NewBotProviderResolver(credentials),
+    CLOCK,
   );
   const written = () => {
     const [bot, documents] = bots.insert.mock.calls[0] as [BotEntity, BotDocumentEntity[]];
@@ -196,7 +200,7 @@ describe('CreateBotCommandHandler', () => {
 
   it('asks the hosts module whether the caller may use the home host, and writes nothing when not', async () => {
     const { handler, bots, hosts } = setup();
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
     hosts.assertUsable.mockRejectedValueOnce(Object.assign(new Error(), { code: 'HOSTS_001' }));
     await expect(
       handler.execute(new CreateBotCommand({ scope: scope(), input: { homeHostId: hostId } })),

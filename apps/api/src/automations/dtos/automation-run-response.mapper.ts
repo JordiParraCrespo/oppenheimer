@@ -1,21 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { Time } from '@oppenheimer/backend-core';
+import { Time, toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated } from '@oppenheimer/backend-ddd';
+import { textOf } from '@oppenheimer/shared/json';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
-import type { RunReadModel } from '../domain/automation-read.types';
+import type {
+  RunHistory,
+  RunPage,
+  RunReadModel,
+  TriggerPreview,
+} from '../domain/automation-read.types';
 import { routineRunReportOf } from '../domain/routines/routine-run-report.policy';
 import { runTitleOf } from '../domain/runs/run-title.policy';
 import { AutomationRunSummaryResponseDto } from './automation.response.dto';
+import type { AutomationRunPageResponseDto } from './automation-page.response.dto';
 import {
   AutomationRunResponseDto,
   RunCauseResponseDto,
+  RunHistoryResponseDto,
   RunTurnResponseDto,
   TriggerPreviewMatchResponseDto,
+  TriggerPreviewResponseDto,
 } from './automation-run.response.dto';
 import { BotRoutineRunResponseDto } from './bot-routine.response.dto';
-
-function optionalText(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
-}
 
 @Injectable()
 export class AutomationRunResponseMapper {
@@ -23,12 +29,40 @@ export class AutomationRunResponseMapper {
   toPreviewMatch(event: StoredExternalEvent): TriggerPreviewMatchResponseDto {
     const dto = new TriggerPreviewMatchResponseDto();
     dto.repository = event.subject.name;
-    dto.ref = optionalText(event.context.ref);
-    dto.title = optionalText(event.context.title);
+    dto.ref = textOf(event.context.ref) ?? undefined;
+    dto.title = textOf(event.context.title) ?? undefined;
     dto.actor = event.actor.login ?? undefined;
-    dto.url = optionalText(event.context.url);
+    dto.url = textOf(event.context.url) ?? undefined;
     dto.occurredAt = event.occurredAt.toISOString();
     return dto;
+  }
+
+  /** The events a trigger would have fired on, over the days that were looked at. */
+  toPreviewResponse(preview: TriggerPreview): TriggerPreviewResponseDto {
+    return {
+      count: preview.count,
+      days: preview.days,
+      matches: preview.matches.map((event) => this.toPreviewMatch(event)),
+    };
+  }
+
+  /** A page of the Runs tab, with each status tab's count. */
+  toPageResponse(
+    { items, total, counts }: RunPage,
+    { page, limit }: Pick<Paginated<unknown>, 'page' | 'limit'>,
+  ): AutomationRunPageResponseDto {
+    return {
+      data: items.map((run) => this.toResponse(run)),
+      meta: toPageMeta({ count: total, page, limit }),
+      counts,
+    };
+  }
+
+  /** The history chart's days, and what they add up to. */
+  toHistoryResponse(history: RunHistory): RunHistoryResponseDto {
+    const succeeded = history.days.reduce((sum, day) => sum + day.succeeded, 0);
+    const failed = history.days.reduce((sum, day) => sum + day.failed, 0);
+    return { ...history, succeeded, failed, total: succeeded + failed };
   }
 
   /** A routine run as its card's history reads it: whether it ran, its report and its notice. */

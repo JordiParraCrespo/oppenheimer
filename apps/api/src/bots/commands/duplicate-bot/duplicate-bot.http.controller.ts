@@ -11,6 +11,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -51,9 +52,9 @@ export class DuplicateBotHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot group not found', code: 'BOTS_003' })
   async duplicate(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) sourceId: string,
+    @Param('id', new ParseUUIDPipe()) sourceId: BotId,
   ): Promise<BotResponseDto> {
-    const botId = await this.commandBus.execute<DuplicateBotCommand, string>(
+    const botId = await this.commandBus.execute<DuplicateBotCommand, BotId>(
       new DuplicateBotCommand({ scope, botId: sourceId }),
     );
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(

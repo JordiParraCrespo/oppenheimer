@@ -97,12 +97,21 @@ export type ProfileResponseDto = {
     email: string;
     firstName: string;
     lastName: string;
+    /**
+     * Null when none is set.
+     */
     phone: string | null;
+    /**
+     * Null when none is set.
+     */
     jobTitle: string | null;
     /**
-     * The handle session logs and commit trailers carry; unique across accounts.
+     * The handle session logs and commit trailers carry; unique across accounts. Null until one is chosen.
      */
     username: string | null;
+    /**
+     * Where the picture is; null when there is none.
+     */
     avatarUrl: string | null;
     role: string;
     emailVerified: boolean;
@@ -116,7 +125,13 @@ export type ProfileResponseDto = {
 
 export type UserSessionResponseDto = {
     id: string;
+    /**
+     * The address the sign-in came from; null when none was recorded.
+     */
     ipAddress: string | null;
+    /**
+     * The browser or app that signed in; null when none was recorded.
+     */
     userAgent: string | null;
     /**
      * True for the session this request was made with.
@@ -224,7 +239,13 @@ export type DeviceAccountResponseDto = {
     userId: string;
     name: string;
     email: string;
+    /**
+     * The account’s picture; null when it has none.
+     */
     image: string | null;
+    /**
+     * The workspace its session is in; null when it is in none.
+     */
     workspace: DeviceAccountWorkspaceResponseDto | null;
     /**
      * The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).
@@ -305,6 +326,9 @@ export type AccessGrantResponseDto = {
      */
     resourceId?: string | null;
     grantedBy: string;
+    /**
+     * When it stops counting; null for a grant that never expires.
+     */
     expiresAt?: string | null;
     createdAt: string;
 };
@@ -348,6 +372,9 @@ export type CurrentCredentialResponseDto = {
      * Organizations the credential is restricted to, or null when unrestricted.
      */
     organizationIds: Array<string> | null;
+    /**
+     * When the credential stops working; null for a browser session, and for a token that never expires.
+     */
     expiresAt: string | null;
 };
 
@@ -367,11 +394,20 @@ export type ApiTokenResponseDto = {
      */
     organizationIds: Array<string> | null;
     /**
-     * Source addresses or CIDR blocks the token may be used from.
+     * Source addresses or CIDR blocks the token may be used from. Null for any address.
      */
     ipAllowlist: Array<string> | null;
+    /**
+     * When it stops working; null for a token that never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it last made a request, to the minute; null until it makes one.
+     */
     lastUsedAt: string | null;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt: string | null;
     createdAt: string;
 };
@@ -447,11 +483,20 @@ export type CreatedApiTokenResponseDto = {
      */
     organizationIds: Array<string> | null;
     /**
-     * Source addresses or CIDR blocks the token may be used from.
+     * Source addresses or CIDR blocks the token may be used from. Null for any address.
      */
     ipAllowlist: Array<string> | null;
+    /**
+     * When it stops working; null for a token that never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it last made a request, to the minute; null until it makes one.
+     */
     lastUsedAt: string | null;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt: string | null;
     createdAt: string;
     /**
@@ -463,6 +508,9 @@ export type CreatedApiTokenResponseDto = {
 export type RoleResponseDto = {
     id: string;
     name: string;
+    /**
+     * What the role is for; null when nobody wrote it.
+     */
     description: string | null;
     /**
      * System roles cannot be deleted or renamed.
@@ -555,9 +603,12 @@ export type OrganizationResponseDto = {
     id: string;
     name: string;
     slug: string;
+    /**
+     * Null when none is set.
+     */
     logo: string | null;
     /**
-     * Free-form JSON metadata.
+     * Free-form JSON metadata. Null when there is none.
      */
     metadata: {
         [key: string]: unknown;
@@ -609,6 +660,9 @@ export type MemberResponseDto = {
      */
     role: string;
     createdAt: string;
+    /**
+     * The account behind the membership; null when it was not found.
+     */
     user: MemberUserResponseDto | null;
 };
 
@@ -616,6 +670,9 @@ export type MemberUserResponseDto = {
     id: string;
     name: string;
     email: string;
+    /**
+     * The account’s picture; null when it has none.
+     */
     image: string | null;
     firstName: string;
     lastName: string;
@@ -627,11 +684,17 @@ export type InvitationResponseDto = {
     id: string;
     organizationId: string;
     email: string;
+    /**
+     * The role an acceptance gives; null when the invitation names none.
+     */
     role: string | null;
     /**
      * pending | accepted | rejected | canceled.
      */
     status: string;
+    /**
+     * The workspace it also invites to; null when it names none.
+     */
     teamId: string | null;
     inviterId: string;
     expiresAt: string;
@@ -642,9 +705,12 @@ export type FullOrganizationResponseDto = {
     id: string;
     name: string;
     slug: string;
+    /**
+     * Null when none is set.
+     */
     logo: string | null;
     /**
-     * Free-form JSON metadata.
+     * Free-form JSON metadata. Null when there is none.
      */
     metadata: {
         [key: string]: unknown;
@@ -692,6 +758,9 @@ export type WorkspaceResponseDto = {
     name: string;
     organizationId: string;
     createdAt: string;
+    /**
+     * When it last changed; null when no change was recorded.
+     */
     updatedAt: string | null;
 };
 
@@ -791,7 +860,7 @@ export type RepositoryResponseDto = {
      */
     archived: boolean;
     /**
-     * When GitHub last saw a push, for ordering the picker.
+     * When GitHub last saw a push, for ordering the picker; null when GitHub names none, as for a repository nobody has pushed to.
      */
     pushedAt: string | null;
 };
@@ -876,7 +945,7 @@ export type GithubTokenResponseDto = {
      */
     refusedAt: string | null;
     /**
-     * Not refused and not past its expiry: it can be chosen to read.
+     * Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does.
      */
     usable: boolean;
     /**
@@ -903,7 +972,7 @@ export type GithubTokenReadsResponseDto = {
     fullName: string;
     private: boolean;
     /**
-     * The token that reads it now; null when no token that still works opens it.
+     * The token chosen to read it now; null when no usable token opens it. One this server can no longer open may be named, and is passed over.
      */
     tokenId: string | null;
     /**
@@ -956,23 +1025,53 @@ export type RenameGithubTokenRequest = {
 export type HostStatus = 'running' | 'idle' | 'offline' | 'unpaired';
 
 export type HostMachineResponseDto = {
+    /**
+     * Null when the runner did not report it.
+     */
     osName?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     kernelVersion?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     cpuModel?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     cpuCount?: number | null;
+    /**
+     * Null when the runner did not report it.
+     */
     memoryTotalBytes?: number | null;
+    /**
+     * Null when the runner did not report it.
+     */
     diskTotalBytes?: number | null;
     /**
-     * `none`, `vm` or `container`, as the runner read it from local files.
+     * `none`, `vm` or `container`, as the runner read it from local files. Null when it did not report it.
      */
     virtualization?: string | null;
     /**
-     * The vendor the firmware names; never the answer of a metadata call.
+     * The vendor the firmware names; never the answer of a metadata call. Null when it names none.
      */
     cloudProvider?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     timezone?: string | null;
+    /**
+     * When the machine started; null when the runner did not report it.
+     */
     bootedAt?: string | null;
+    /**
+     * The release channel the runner follows; null until a heartbeat has said it.
+     */
     channel?: string | null;
+    /**
+     * What keeps the runner running; null when the runner did not report it.
+     */
     serviceManager?: string | null;
     /**
      * When the machine last changed, not when it last reported.
@@ -982,27 +1081,48 @@ export type HostMachineResponseDto = {
 
 export type HostVitalsResponseDto = {
     /**
-     * When the current (or last) link opened.
+     * When the current (or last) link opened. Null when none was recorded.
      */
     connectedAt?: string | null;
     /**
-     * The link’s last ping/pong.
+     * The link’s last ping/pong. Null until one has been measured.
      */
     roundTripMillis?: number | null;
     /**
-     * One-minute load average.
+     * One-minute load average. Null until the runner has reported it.
      */
     loadAverage?: number | null;
+    /**
+     * Null until the runner has reported it.
+     */
     memoryAvailableBytes?: number | null;
+    /**
+     * Null until the runner has reported it.
+     */
     diskFreeBytes?: number | null;
 };
 
 export type HostNetworkResponseDto = {
     ip: string;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     countryCode?: string | null;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     region?: string | null;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     city?: string | null;
+    /**
+     * The network the address belongs to; null when it is not known, as for a private one.
+     */
     asn?: number | null;
+    /**
+     * Who runs that network; null when it is not known, as for a private address.
+     */
     asnOrg?: string | null;
     firstSeenAt: string;
     lastSeenAt: string;
@@ -1015,12 +1135,24 @@ export type HostResponseDto = {
      */
     ownerUserId: string;
     name: string;
+    /**
+     * Null until the runner has reported it.
+     */
     hostname?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     os?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     arch?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     runnerVersion?: string | null;
     /**
-     * What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed.
+     * What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed. Null until it has reported.
      */
     capabilities?: {
         [key: string]: unknown;
@@ -1054,6 +1186,9 @@ export type HostResponseDto = {
      * The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.
      */
     claudeAccount?: string | null;
+    /**
+     * Its last heartbeat; null until the first.
+     */
     lastSeenAt?: string | null;
     /**
      * What the machine is. Null until the runner has reported its facts.
@@ -1068,7 +1203,7 @@ export type HostResponseDto = {
      */
     network?: HostNetworkResponseDto | null;
     /**
-     * When the host was unpaired. The row is kept so its history survives.
+     * When the host was unpaired. The row is kept so its history survives. Null while it is paired.
      */
     unpairedAt?: string | null;
     createdAt: string;
@@ -1091,18 +1226,24 @@ export type PairingTokenResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1124,18 +1265,24 @@ export type PairingTokenStatusResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1161,18 +1308,24 @@ export type MintedPairingTokenResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1256,7 +1409,7 @@ export type HostTimelineEntryResponseDto = {
     id: string;
     kind: 'paired' | 'renamed' | 'unpaired' | 'facts_changed' | 'network_changed' | 'runner_updated' | 'runner_rolled_back';
     /**
-     * `renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks. `runner_updated`: `{ from, to }` versions.
+     * `renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks, each without its `ip` once the host has not been seen on it for `RETENTION_HOST_NETWORK_DAYS` (90 by default). `runner_updated`: `{ from, to }` versions.
      */
     payload: {
         [key: string]: unknown;
@@ -1324,12 +1477,18 @@ export type AdminUserResponseDto = {
     email: string;
     name: string;
     /**
-     * Global role name(s).
+     * Global role name(s). Null for an account with none.
      */
     role: string | null;
     emailVerified: boolean;
     banned: boolean;
+    /**
+     * Why the account is banned; null when it is not.
+     */
     banReason: string | null;
+    /**
+     * When the ban ends; null when the account is not banned, and for a ban with no end.
+     */
     banExpires: string | null;
     createdAt: string;
 };
@@ -1337,7 +1496,13 @@ export type AdminUserResponseDto = {
 export type AdminUserListResponseDto = {
     users: Array<AdminUserResponseDto>;
     total: number;
+    /**
+     * The `limit` asked for; null when none was.
+     */
     limit: number | null;
+    /**
+     * The `offset` asked for; null when none was, or it was 0.
+     */
     offset: number | null;
 };
 
@@ -1376,7 +1541,13 @@ export type AdminSessionResponseDto = {
     id: string;
     userId: string;
     expiresAt: string;
+    /**
+     * The address the sign-in came from; null when none was recorded.
+     */
     ipAddress: string | null;
+    /**
+     * The browser or app that signed in; null when none was recorded.
+     */
     userAgent: string | null;
     createdAt: string;
 };
@@ -1408,14 +1579,23 @@ export type FlagChangeResponseDto = {
     subjectType: 'flag' | 'segment';
     subjectKey: string;
     action: 'targeting_updated' | 'toggled' | 'segment_created' | 'segment_updated' | 'segment_deleted';
+    /**
+     * The account that made the change; null when none was recorded.
+     */
     actorId: string | null;
     /**
-     * Why, in the author’s words.
+     * Why, in the author’s words. Null when none was given.
      */
     comment: string | null;
+    /**
+     * What it held before; null for a segment just created.
+     */
     before: {
         [key: string]: unknown;
     } | null;
+    /**
+     * What it held after; null for a segment just deleted.
+     */
     after: {
         [key: string]: unknown;
     } | null;
@@ -1443,6 +1623,9 @@ export type FlagConditionDto = {
 export type FlagSegmentResponseDto = {
     key: string;
     name: string;
+    /**
+     * What the segment is for; null when nobody wrote it.
+     */
     description: string | null;
     /**
      * ANDed.
@@ -1452,6 +1635,9 @@ export type FlagSegmentResponseDto = {
      * Flags whose rules target this segment.
      */
     usedBy: Array<string>;
+    /**
+     * The account that last changed it; null when none was recorded.
+     */
     updatedBy: string | null;
     updatedAt: string;
 };
@@ -1497,6 +1683,9 @@ export type FeatureFlagConfigResponseDto = {
      * Served when enabled and no rule matched.
      */
     fallthrough: FlagServeDto;
+    /**
+     * The account that last changed it; null until somebody has.
+     */
     updatedBy: string | null;
     updatedAt: string;
 };
@@ -1621,11 +1810,11 @@ export type ProjectResponseDto = {
     slug: string;
     repositories: Array<ProjectRepositoryResponseDto>;
     /**
-     * The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it.
+     * The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it. Null when none is set.
      */
     defaultHostId?: string | null;
     /**
-     * The agent a new session is offered, from the coding-agent catalog.
+     * The agent a new session is offered, from the coding-agent catalog. Null when none is set.
      */
     defaultAgent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | null;
     /**
@@ -2788,6 +2977,9 @@ export type BotDocumentResponseDto = {
      */
     revision: number;
     updatedBy: 'user' | 'bot';
+    /**
+     * The person who last wrote it; null when the bot did, and once that account is deleted.
+     */
     updatedByUserId: string | null;
     updatedAt: string;
 };
@@ -2807,6 +2999,9 @@ export type BotDocumentRevisionResponseDto = {
     revision: number;
     content: string;
     author: 'user' | 'bot';
+    /**
+     * The person who wrote it; null when the bot did, and once that account is deleted.
+     */
     authorUserId: string | null;
     /**
      * What the writer said about the change; may be empty.
@@ -2904,6 +3099,26 @@ export type CreateBotMemoryFactRequest = {
     scope?: 'bot' | 'person';
 };
 
+export type SaveBotMemoryRequest = {
+    changed: Array<{
+        id: string;
+        content: string;
+        tier: 'profile' | 'log';
+        seenAt: string;
+        after?: string | null;
+    }>;
+    added: Array<{
+        id: string;
+        content: string;
+        tier: 'profile' | 'log';
+        after?: string | null;
+    }>;
+    removed: Array<{
+        id: string;
+        seenAt: string;
+    }>;
+};
+
 export type UpdateBotMemoryFactRequest = {
     content?: string;
     tier?: 'profile' | 'log';
@@ -2976,7 +3191,13 @@ export type BotComputerJobDto = {
     command: string;
     state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
     startedAt: string;
+    /**
+     * When it ended; null while it runs.
+     */
     endedAt: string | null;
+    /**
+     * The exit code; null while it runs, and when its host has none, as for a lost job.
+     */
     exitCode: number | null;
     /**
      * Why it ended the way it did, when the host said; else empty.
@@ -2990,7 +3211,7 @@ export type BotComputerResponseDto = {
      */
     state: 'listed' | 'not_on_host' | 'not_laid_out' | 'host_offline' | 'not_supported';
     /**
-     * The home host.
+     * The home host. Null when the bot has none.
      */
     hostId: string | null;
     entries: Array<BotComputerEntryDto>;
@@ -3083,13 +3304,16 @@ export type ModelProviderCredentialResponseDto = {
      */
     configured: boolean;
     /**
-     * The first key's last four characters, so a person can tell which one is stored.
+     * The first key's last four characters, so a person can tell which one is stored. Null when no key is stored.
      */
     keyHint: string | null;
     /**
      * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
      */
     keys: Array<ModelProviderKeyResponseDto>;
+    /**
+     * When the credential last changed; null when none is stored.
+     */
     updatedAt: string | null;
     /**
      * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
@@ -3098,7 +3322,13 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
+    /**
+     * The provider the short calls use, or `off` for none; null for automatic: the server’s own model, when it has one.
+     */
     provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default, and when no provider is chosen.
+     */
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
@@ -3166,17 +3396,20 @@ export type CloudAgentProviderStatusDto = {
      */
     connected: boolean;
     /**
-     * The name the key has at the vendor.
+     * The name the key has at the vendor. Null while none is connected.
      */
     keyName: string | null;
     /**
-     * The key’s last four characters.
+     * The key’s last four characters. Null while none is connected.
      */
     keyHint: string | null;
     /**
-     * The vendor account it is.
+     * The vendor account it is. Null while none is connected, and when the vendor gives no address.
      */
     accountEmail: string | null;
+    /**
+     * When the key was last stored; null while none is connected.
+     */
     connectedAt: string | null;
 };
 
@@ -3478,7 +3711,13 @@ export type AutomationResponseDto = {
      * `running` while any run is live, else `active` or `paused`.
      */
     status: 'active' | 'paused' | 'running';
+    /**
+     * When it was paused; null while it is not.
+     */
     pausedAt?: string | null;
+    /**
+     * Why it is paused; null while it is not.
+     */
     pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
     /**
      * The earliest next slot of its schedule triggers. Null when paused or event-only.
@@ -3486,7 +3725,13 @@ export type AutomationResponseDto = {
     nextRunAt?: string | null;
     revision: AutomationRevisionResponseDto;
     triggers: Array<AutomationTriggerResponseDto>;
+    /**
+     * What it does when a run is still going; null for the workspace’s setting.
+     */
     overlap?: 'skip' | 'queue' | null;
+    /**
+     * The most runs it may start in an hour; null for the workspace’s setting.
+     */
     maxRunsPerHour?: number | null;
     /**
      * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
@@ -3519,8 +3764,14 @@ export type AutomationRevisionResponseDto = {
      */
     hostId: string | null;
     agent: string;
+    /**
+     * The model a run uses; null for the agent’s default.
+     */
     model?: string | null;
     permission: 'auto' | 'full';
+    /**
+     * The effort a run uses; null for the agent’s default.
+     */
     effort?: string | null;
     /**
      * The instructions every run is given.
@@ -3587,7 +3838,7 @@ export type AutomationTriggerResponseDto = {
      */
     threadReplies?: boolean;
     /**
-     * Schedule: the next slot, UTC.
+     * Schedule: the next slot, UTC. Null for any other source, while the automation is paused, and when no slot is left.
      */
     nextFireAt?: string | null;
 };
@@ -3710,6 +3961,9 @@ export type BotRoutineResponseDto = {
      * `running` while a run is queued or its turn runs, else `active` or `paused`.
      */
     status: 'active' | 'paused' | 'running';
+    /**
+     * Why it is paused; null while it is not.
+     */
     pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
     /**
      * The earliest next slot of its schedules. Null when paused or event-only.
@@ -3735,6 +3989,9 @@ export type BotRoutineResponseDto = {
 export type BotRoutineRunResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    /**
+     * Why it was skipped; null when it was not.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
     cause: 'schedule' | 'event' | 'manual';
     /**
@@ -3761,6 +4018,9 @@ export type RoutineWebhookResponseDto = {
      * When the current URL was issued.
      */
     issuedAt: string;
+    /**
+     * When a request last reached the current URL; null until one has.
+     */
     lastReceivedAt?: string | null;
 };
 
@@ -3941,19 +4201,25 @@ export type RunCauseResponseDto = {
 
 export type RunTurnResponseDto = {
     state: 'queued' | 'in_progress' | 'requires_action' | 'completed' | 'failed' | 'cancelled' | 'expired';
+    /**
+     * The agent’s exit code; null until its end is reported with one, which a turn typed into the terminal never is.
+     */
     exitCode?: number | null;
     /**
-     * The agent’s final message.
+     * The agent’s final message. Null when none was reported.
      */
     result?: string | null;
+    /**
+     * What went wrong in the session; null when nothing did, or no detail was reported.
+     */
     failureDetail?: string | null;
     /**
-     * The agent’s own estimate.
+     * The agent’s own estimate. Null when it reported none.
      */
     costUsd?: number | null;
     permissionDenials: number;
     /**
-     * The prompt the agent was given.
+     * The prompt the agent was given. Null when it was not recorded.
      */
     prompt?: string | null;
 };
@@ -3978,13 +4244,19 @@ export type AutomationRunResponseDto = {
      * What became of the firing before a session.
      */
     outcome: 'pending' | 'skipped' | 'expired' | 'dispatched';
+    /**
+     * Why it was skipped; null when it was not.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
     cause: 'schedule' | 'event' | 'manual';
     causeSummary: RunCauseResponseDto;
     title: string;
+    /**
+     * The session it started; null while queued, when it started none, and for a bot routine’s run.
+     */
     sessionId?: string | null;
     /**
-     * The session’s working branch.
+     * The session’s working branch. Null while it has no checkout, and for a run with no session.
      */
     branch?: string | null;
     revisionNumber: number;
@@ -3992,20 +4264,38 @@ export type AutomationRunResponseDto = {
      * Null for a bot routine’s run: the bot’s own provider runs it.
      */
     agent: string | null;
+    /**
+     * The model its revision names; null for the agent’s default, and for a bot routine’s run.
+     */
     model?: string | null;
     /**
      * Null for a bot routine’s run, which starts no session.
      */
     hostId: string | null;
     createdAt: string;
+    /**
+     * The slot it was due at; null when no schedule fired it.
+     */
     scheduledFor?: string | null;
+    /**
+     * When it started its session or its bot’s turn; null while it has not.
+     */
     dispatchedAt?: string | null;
+    /**
+     * When the agent began; null until it has, and for a run with no session.
+     */
     startedAt?: string | null;
+    /**
+     * When the agent finished; null until it has, and for a run with no session.
+     */
     endedAt?: string | null;
     /**
      * Milliseconds, once ended.
      */
     durationMs?: number | null;
+    /**
+     * What the agent made of the prompt; null until its session has a turn, and for a run with no session.
+     */
     turn?: RunTurnResponseDto | null;
 };
 
@@ -4099,6 +4389,9 @@ export type IssuedRoutineWebhookResponseDto = {
      * When the current URL was issued.
      */
     issuedAt: string;
+    /**
+     * When a request last reached the current URL; null until one has.
+     */
     lastReceivedAt?: string | null;
     url: string;
     /**
@@ -4113,6 +4406,9 @@ export type RoutineWebhookReceivedResponseDto = {
      * `queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.
      */
     status: 'queued' | 'skipped' | 'duplicate';
+    /**
+     * Why it was skipped; null when `status` is not `skipped`.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
 };
 
@@ -4122,6 +4418,9 @@ export type TaskResponseDto = {
      * Always set: a task with no project is filed under the Unassigned one.
      */
     projectId: string;
+    /**
+     * Null when it is in none.
+     */
     milestoneId?: string | null;
     status: 'todo' | 'doing' | 'review' | 'done';
     /**
@@ -4134,12 +4433,15 @@ export type TaskResponseDto = {
      */
     notes: string;
     /**
-     * A calendar day, read in the viewer’s timezone.
+     * A calendar day, read in the viewer’s timezone. Null when none is set.
      */
     dueDate?: string | null;
+    /**
+     * The time of day it is due, `HH:MM`; null when none is set.
+     */
     dueTime?: string | null;
     /**
-     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.
+     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done. Null when it has none.
      */
     focusDate?: string | null;
     /**
@@ -4150,11 +4452,17 @@ export type TaskResponseDto = {
      * How much it matters, most first: urgent, high, medium or low; null when it has none. It never changes the order of a column.
      */
     priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
+    /**
+     * When it was completed; null while it is not Done.
+     */
     completedAt?: string | null;
     /**
      * Why the task waits on a person; null when it does not. Done clears it.
      */
     blockedReason?: string | null;
+    /**
+     * When it was blocked; null while it is not.
+     */
     blockedAt?: string | null;
     /**
      * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
@@ -4303,11 +4611,11 @@ export type MilestoneResponseDto = {
     projectId: string;
     name: string;
     /**
-     * The day it starts; on or before `targetDate` when both are set.
+     * The day it starts; on or before `targetDate` when both are set. Null when none is set.
      */
     startDate?: string | null;
     /**
-     * The day it ends.
+     * The day it ends. Null when none is set.
      */
     targetDate?: string | null;
     /**
@@ -4377,7 +4685,13 @@ export type PlanStatsPeriodDto = {
     pullRequestsMerged?: number | null;
     completedByWeek: Array<number>;
     createdByWeek: Array<number>;
+    /**
+     * The model with most tokens first; null when no turn reported usage.
+     */
     tokensByModel?: Array<PlanStatsModelTokensDto> | null;
+    /**
+     * US dollars per week, in the order of `weeks`; null when no turn reported usage.
+     */
     costByWeek?: Array<number> | null;
 };
 
@@ -4416,8 +4730,17 @@ export type PlanStatsTotalsDto = {
 export type PlanStatsProjectDto = {
     projectId: string;
     tasksCompleted: number;
+    /**
+     * Input plus output tokens; null when no turn in the period reported usage, whatever its project.
+     */
     tokens?: number | null;
+    /**
+     * In US dollars; null when no turn in the period reported usage, whatever its project.
+     */
     costUsd?: number | null;
+    /**
+     * Null while pull requests are not counted on Plan.
+     */
     pullRequestsMerged?: number | null;
 };
 
@@ -4431,10 +4754,16 @@ export type PlanStatsResponseDto = {
     weeks: Array<string>;
     current: PlanStatsPeriodDto;
     /**
-     * The period of the same length just before `from`; null without `compare`.
+     * The period of the same length just before `from`; null with `compare=false`.
      */
     previous?: PlanStatsTotalsDto | null;
+    /**
+     * The first day of the period before; null with `compare=false`.
+     */
     previousFrom?: string | null;
+    /**
+     * The last day of the period before; null with `compare=false`.
+     */
     previousTo?: string | null;
     /**
      * Projects with any activity in the period, the most tasks completed first, then by id.
@@ -4467,7 +4796,13 @@ export type WorkTilesDto = {
 };
 
 export type WorkDurationDto = {
+    /**
+     * Null when nothing was measured.
+     */
     medianHours?: number | null;
+    /**
+     * Null when nothing was measured.
+     */
     p75Hours?: number | null;
     /**
      * How many durations the figures are of.
@@ -4488,11 +4823,11 @@ export type WorkOnTimeDto = {
 
 export type WorkCostPerCompletedDto = {
     /**
-     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed.
+     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed. Null when `reason` says why there is no figure.
      */
     costUsd?: number | null;
     /**
-     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
+     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price. Null when there is one.
      */
     reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
 };
@@ -4503,10 +4838,16 @@ export type WorkStageWeekDto = {
      */
     weekStart: string;
     /**
-     * Median hours in To do of the tasks that left it that week.
+     * Median hours in To do of the tasks that left it that week. Null when none did.
      */
     todo?: number | null;
+    /**
+     * The same for Doing; null when none left it.
+     */
     doing?: number | null;
+    /**
+     * The same for Review; null when none left it.
+     */
     review?: number | null;
     /**
      * How many moves out of a column the week’s medians are of.
@@ -4521,7 +4862,7 @@ export type WorkTodoDayDto = {
      */
     planned?: number | null;
     /**
-     * Of those, done that day.
+     * Of those, done that day. Null when `planned` is.
      */
     done?: number | null;
 };
@@ -4558,6 +4899,9 @@ export type WorkRowDto = {
      * Its sessions’ cost at API prices; null when no tokens had a price.
      */
     costUsd?: number | null;
+    /**
+     * That cost per task completed; null when nothing was completed or there is no cost.
+     */
     costPerCompletedUsd?: number | null;
 };
 
@@ -4565,6 +4909,9 @@ export type WorkAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, oldest first.
@@ -4604,6 +4951,9 @@ export type WorkMilestoneDto = {
     projectId: string;
     done: number;
     total: number;
+    /**
+     * The day it should end; null when none is set.
+     */
     targetDate?: string | null;
     /**
      * When it reaches 100% at the last four weeks’ pace; null with no pace.
@@ -4920,6 +5270,9 @@ export type AnalyticsModelSourceDto = {
      * Input plus output.
      */
     tokens: number;
+    /**
+     * At API list prices; null when none of its tokens has a price.
+     */
     costUsd?: number | null;
     /**
      * Model responses for sessions; assistant messages for bots.
@@ -4937,7 +5290,7 @@ export type AnalyticsToolDto = {
      */
     tool: string;
     /**
-     * The MCP server of an MCP tool.
+     * The MCP server of an MCP tool. Null for an agent’s own tools and every bot’s.
      */
     server?: string | null;
     calls: number;
@@ -4955,6 +5308,9 @@ export type AnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
@@ -4996,7 +5352,13 @@ export type AnalyticsResponseDto = {
      * The range before; null without `compare=true`.
      */
     previous?: AnalyticsTotalsDto | null;
+    /**
+     * The first day of the range before; null without `compare=true`.
+     */
     previousFrom?: string | null;
+    /**
+     * The last day of the range before; null without `compare=true`.
+     */
     previousTo?: string | null;
 };
 
@@ -5072,11 +5434,11 @@ export type SessionAnalyticsTotalsDto = {
      */
     workingSeconds?: number | null;
     /**
-     * Seconds the agents were blocked on you: a question or a permission.
+     * Seconds the agents were blocked on you: a question or a permission. Null when no agent reported a state.
      */
     blockedSeconds?: number | null;
     /**
-     * Seconds the agents sat at their prompt, idle or done.
+     * Seconds the agents sat at their prompt, idle or done. Null when no agent reported a state.
      */
     idleSeconds?: number | null;
     /**
@@ -5084,11 +5446,11 @@ export type SessionAnalyticsTotalsDto = {
      */
     answers: number;
     /**
-     * Median seconds from an agent becoming blocked to it working again.
+     * Median seconds from an agent becoming blocked to it working again. Null when no wait was answered.
      */
     answerMedianSeconds?: number | null;
     /**
-     * The 75th percentile of the same.
+     * The 75th percentile of the same. Null when no wait was answered.
      */
     answerP75Seconds?: number | null;
     /**
@@ -5106,7 +5468,13 @@ export type SessionAnalyticsTotalsDto = {
 };
 
 export type SessionWaitingDayDto = {
+    /**
+     * Median seconds the day’s waits took to be answered; null on a day with none.
+     */
     medianSeconds?: number | null;
+    /**
+     * The 75th percentile of the same; null on a day with none.
+     */
     p75Seconds?: number | null;
     /**
      * Answered waits that began that day.
@@ -5158,6 +5526,9 @@ export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
@@ -5272,6 +5643,9 @@ export type ToolCallsDto = {
 
 export type ToolCallsByDayDto = {
     sessions: Array<number>;
+    /**
+     * The bots’ calls; null when a project is picked, since a bot has none.
+     */
     bots?: Array<number> | null;
 };
 
@@ -5329,6 +5703,9 @@ export type ToolAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * The range before starts here.
@@ -5398,32 +5775,35 @@ export type LimitPaceDto = {
     agent: string;
     status: 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
     /**
-     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
+     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, under an hour into it, or a last reading so old that the pace would have used it all up by now. Null unless `status` is `notMeasured`.
      */
     gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale' | null;
+    /**
+     * Percent of the window used at the last reading; null with no reading.
+     */
     usedPercent?: number | null;
     /**
-     * Epoch milliseconds.
+     * When it was last read, epoch milliseconds; null with no reading.
      */
     observedAt?: number | null;
     /**
-     * Epoch milliseconds.
+     * Epoch milliseconds; null with no reading, with no reset time from the agent, and once the window has ended.
      */
     windowStartsAt?: number | null;
     /**
-     * Epoch milliseconds.
+     * Epoch milliseconds; null with no reading, and with no reset time from the agent.
      */
     resetsAt?: number | null;
     /**
-     * Percentage points a day.
+     * Percentage points a day; null when there is no pace, and once the window is used up.
      */
     perDay?: number | null;
     /**
-     * The use at the reset at this pace.
+     * The use at the reset at this pace; null when there is no pace, and once the window is used up.
      */
     projectedPercent?: number | null;
     /**
-     * When it reaches 100% at this pace, or when it did; epoch milliseconds.
+     * When it reaches 100% at this pace, or when it did; epoch milliseconds. Null when there is no pace, and when it lasts until the reset.
      */
     runsOutAt?: number | null;
 };
@@ -5502,7 +5882,7 @@ export type BotAnalyticsTotalsDto = {
      */
     decideMedianMs?: number | null;
     /**
-     * The 75th percentile.
+     * The 75th percentile. Null when none was decided.
      */
     decideP75Ms?: number | null;
     /**
@@ -5532,12 +5912,18 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
+    /**
+     * Why the turns failed; null for any status but `failed`.
+     */
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'host_blocked' | 'other' | null;
     turns: number;
 };
 
 export type BotAnalyticsWaitingDto = {
     botId: string;
+    /**
+     * Null for a bot the workspace no longer has.
+     */
     botName?: string | null;
     kind: 'approval' | 'question' | 'form';
     /**
@@ -5547,7 +5933,13 @@ export type BotAnalyticsWaitingDto = {
     asked: number;
     approved: number;
     decided: number;
+    /**
+     * Median milliseconds from a card asked to your answer; null when none was decided.
+     */
     medianDecideMs?: number | null;
+    /**
+     * The 75th percentile of the same; null when none was decided.
+     */
     p75DecideMs?: number | null;
     /**
      * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
@@ -5565,6 +5957,9 @@ export type BotAnalyticsAutomationDto = {
     automationId: string;
     name: string;
     target: 'bot' | 'session';
+    /**
+     * The bot it wakes; null for an automation that starts sessions.
+     */
     botId?: string | null;
     deleted: boolean;
     dispatched: number;
@@ -5589,8 +5984,14 @@ export type BotAnalyticsRowDto = {
     name?: string | null;
     turns: number;
     completed: number;
+    /**
+     * Completed turns over every turn that ended, 0 to 1; null when none ended.
+     */
     endedWell?: number | null;
     tokens: number;
+    /**
+     * At API prices; null when none of its tokens has a price.
+     */
     costUsd?: number | null;
     unpricedTokens: number;
     toolCalls: number;
@@ -5602,6 +6003,9 @@ export type BotAnalyticsRowDto = {
      * Median milliseconds its turns ran; null when none ran.
      */
     turnMedianMs?: number | null;
+    /**
+     * The 75th percentile of the same; null when none ran.
+     */
     turnP75Ms?: number | null;
 };
 
@@ -5690,7 +6094,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`sessions_start`); null for any other call.
+     * The session the call started, showed, wrote to, answered or waited on; null for any other call, one still running and one that failed.
      */
     sessionId: string | null;
     /**
@@ -5717,6 +6121,10 @@ export type BotToolStepResponseDto = {
      * The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.
      */
     rateLimit: BotToolStepRateLimitResponseDto | null;
+    /**
+     * What became of a call that did not do its work, or may not have; null when it did, while it runs, when only the output says why (`isError` with no code), and when `rateLimit` says what stopped it.
+     */
+    outcome: BotToolStepOutcomeResponseDto | null;
 };
 
 export type BotSubagentRunResponseDto = {
@@ -5726,9 +6134,17 @@ export type BotSubagentRunResponseDto = {
     task: string;
     status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
     /**
-     * Its answer, cut short; on a failure, why. Empty when it said nothing.
+     * Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing.
      */
     result: string;
+    /**
+     * Why it did not finish, as a code; absent when it did, when only `result` says it, and on older runs.
+     */
+    cause?: BotStepCauseResponseDto;
+    /**
+     * With `cause`: what it had written, without why. Empty when it wrote nothing.
+     */
+    written?: string;
     /**
      * The tools it called, in order.
      */
@@ -5749,6 +6165,34 @@ export type BotSubagentRunResponseDto = {
     durationMs: number;
 };
 
+export type BotStepCauseResponseDto = {
+    /**
+     * Which cause.
+     */
+    code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionStopped' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoLeftUnsaid' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
+    /**
+     * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
+     */
+    values: {
+        [key: string]: string;
+    };
+    /**
+     * The cause behind it, when it has one: what a host refused with.
+     */
+    because?: {
+        /**
+         * Which cause.
+         */
+        code: 'EXEC_001' | 'EXEC_002' | 'EXEC_003' | 'EXEC_004' | 'EXEC_005' | 'EXEC_006' | 'EXEC_007' | 'SESS_001' | 'SESS_003' | 'INVALID_PATTERN' | 'BROWSER_001' | 'BROWSER_002' | 'BROWSER_003' | 'BROWSER_005' | 'BROWSER_006' | 'BROWSER_007' | 'BROWSER_008' | 'BROWSER_009' | 'COMPUTER_001' | 'COMPUTER_002' | 'COMPUTER_003' | 'COMPUTER_005' | 'hostOffline' | 'hostTooOld' | 'hostSilent' | 'hostRefused' | 'hostUnsure' | 'hostFailed' | 'sessionStopped' | 'sessionHostOffline' | 'sessionHostTooOld' | 'sessionHostSilent' | 'sessionHostQuiet' | 'sessionHostUnsure' | 'sessionHostUnread' | 'fileUnknown' | 'fileNotImage' | 'fileNotGiven' | 'cloudVendor' | 'agentKeepsNone' | 'timeLimit' | 'signal' | 'exitCode' | 'unconfirmed' | 'cardWaiting' | 'formInvalid' | 'rateLimited' | 'forecastsSpent' | 'placeSearchesSpent' | 'placeLookupsSpent' | 'pagesSpent' | 'imagesSpent' | 'attachmentsSpent' | 'placeAmbiguous' | 'placeUnknown' | 'notATime' | 'windowOrder' | 'windowWide' | 'windowPast' | 'forecastStale' | 'forecastOutside' | 'forecastEmpty' | 'placesNoKey' | 'freeSearchesUsed' | 'freeLookupsUsed' | 'freeHoursUsed' | 'placeNotFound' | 'urlInvalid' | 'urlNotWeb' | 'urlHasPassword' | 'addressPrivate' | 'nameUnresolved' | 'webNoAnswer' | 'connectionFailed' | 'connectionFailedCode' | 'tooManyRedirects' | 'addressAnswered' | 'pageAnswered' | 'pageNotText' | 'imageTooLarge' | 'imageWrongType' | 'noPageRead' | 'noPageReadBecause' | 'noImageShown' | 'noImageShownBecause' | 'pricesNotCovered' | 'attachmentDamaged' | 'attachmentType' | 'attachmentScan' | 'refusedUnnamed' | 'attachmentNoType' | 'pageNoType' | 'catalogError' | 'inputInvalid' | 'unexpected' | 'toolGone' | 'toolOff' | 'toolNoPlace' | 'ownerGone' | 'ownerLacksScope' | 'credentialLacksScope' | 'needsOwner' | 'commentUnconfirmed' | 'approvalRunning' | 'loopGuard' | 'resultNotSaved' | 'sendUnconfirmed' | 'changedMeanwhile' | 'notFound' | 'rulePaused' | 'rulesUnchecked' | 'autoLeft' | 'autoLeftUnsaid' | 'autoTooLong' | 'autoUnchecked' | 'stoppedWithTurn' | 'notStarted' | 'failedUnsaid';
+        /**
+         * What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).
+         */
+        values: {
+            [key: string]: string;
+        };
+    };
+};
+
 export type BotToolStepRateLimitResponseDto = {
     /**
      * The system limiting our requests ("Gmail", "GitHub").
@@ -5758,6 +6202,21 @@ export type BotToolStepRateLimitResponseDto = {
      * When it may be called again.
      */
     resetAt: string;
+};
+
+export type BotToolStepOutcomeResponseDto = {
+    /**
+     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).
+     */
+    kind: 'asked' | 'failed';
+    /**
+     * Why it failed, on one line ("Exit code 1"); null when it was asked for.
+     */
+    reason: string | null;
+    /**
+     * The same as a code; absent when only the words say it (a system’s own), and on older steps.
+     */
+    cause?: BotStepCauseResponseDto;
 };
 
 export type BotApprovalEventResponseDto = {
@@ -5772,13 +6231,21 @@ export type BotApprovalEventResponseDto = {
      */
     summary: string;
     /**
-     * The session the approved call started; null when it started none.
+     * The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed; null for any other call, and until it has run.
      */
     sessionId: string | null;
     /**
      * The card it decided, as the stream’s `approval_resolved` named it; absent on older lines.
      */
     approvalId?: string;
+    /**
+     * Why an approved call did not do its work, on one line; absent when it did, and on older lines.
+     */
+    reason?: string;
+    /**
+     * The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older lines.
+     */
+    cause?: BotStepCauseResponseDto;
     /**
      * Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.
      */
@@ -6174,7 +6641,7 @@ export type BotTurnResponseDto = {
     /**
      * What kind of failure it was, so a client can say whether sending it again can help; null unless it failed.
      */
-    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
+    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'host_blocked' | 'other' | null;
     inputTokens: number;
     outputTokens: number;
     /**
@@ -6567,9 +7034,13 @@ export type BotApprovalResponseDto = {
      */
     sharesOutside: boolean;
     /**
-     * Why a rule paused the call, when one did.
+     * Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.
      */
     reviewNote: string | null;
+    /**
+     * The same as a code; null when `reviewNote` is, and on older cards.
+     */
+    reviewCause: BotStepCauseResponseDto | null;
     /**
      * How far a yes may reach: this call, its subject, the tool.
      */
@@ -6651,9 +7122,13 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     sharesOutside: boolean;
     /**
-     * Why a rule paused the call, when one did.
+     * Why the card is up: a rule that paused it, what Auto left to the owner, a check that could not be made, or what a host refused. Null when the call alone says it.
      */
     reviewNote: string | null;
+    /**
+     * The same as a code; null when `reviewNote` is, and on older cards.
+     */
+    reviewCause: BotStepCauseResponseDto | null;
     /**
      * How far a yes may reach: this call, its subject, the tool.
      */
@@ -6684,7 +7159,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     botName: string;
     /**
-     * The session the call started when it ran on a yes; null before, and when it started none.
+     * The session the call started, wrote to or answered when it ran on a yes, or may have when it `failed` unconfirmed; null before, and when it reached none.
      */
     sessionId: string | null;
 };
@@ -6969,6 +7444,9 @@ export type ArtifactSummaryResponseDto = {
      * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
      */
     shareSlug: string | null;
+    /**
+     * When its link was made public; null while it is not shared.
+     */
     sharedAt: string | null;
     createdAt: string;
     /**
@@ -6993,6 +7471,9 @@ export type ArtifactResponseDto = {
      * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
      */
     shareSlug: string | null;
+    /**
+     * When its link was made public; null while it is not shared.
+     */
     sharedAt: string | null;
     createdAt: string;
     /**
@@ -7039,7 +7520,13 @@ export type CalendarEventResponseDto = {
     notes: string;
     date: string;
     allDay: boolean;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     startTime?: string | null;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     endTime?: string | null;
     /**
      * Busy, or free time drawn muted.
@@ -7127,7 +7614,13 @@ export type GoogleCalendarEventResponseDto = {
     notes: string;
     date: string;
     allDay: boolean;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     startTime?: string | null;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     endTime?: string | null;
     /**
      * Busy, or free time drawn muted.
@@ -7175,11 +7668,20 @@ export type GmailWatchResponseDto = {
      * `ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.
      */
     state: 'ok' | 'unchecked' | 'disconnected' | 'failing' | 'history_reset';
+    /**
+     * The last read of the mailbox that worked; null until one has.
+     */
     checkedAt?: string | null;
+    /**
+     * The last read that failed, kept after a later one works; null until one has failed.
+     */
     failedAt?: string | null;
+    /**
+     * Why that read failed; null until one has failed.
+     */
     failure?: 'disconnected' | 'rate_limited' | 'unavailable' | null;
     /**
-     * The last time the poll had to start again from now; mail from the gap woke nothing.
+     * The last time the poll had to start again from now; mail from the gap woke nothing. Null when it never had to.
      */
     historyResetAt?: string | null;
 };
@@ -7287,16 +7789,19 @@ export type WhatsappAccountResponseDto = {
      */
     phone: string | null;
     /**
-     * The paired account’s own WhatsApp name.
+     * The paired account’s own WhatsApp name. Null until its host has reported it.
      */
     displayName: string | null;
     /**
      * While pairing, the QR code’s text, to draw and scan from the phone’s Linked devices.
      */
     qr: string | null;
+    /**
+     * When the QR code stops working; null while there is none to scan, and when the host gave no time.
+     */
     qrExpiresAt: string | null;
     /**
-     * Why the device is logged out or unlinked, in the host’s words.
+     * Why the device is logged out or unlinked, in the host’s words. Null while it pairs, connects or is connected, and when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -7312,11 +7817,11 @@ export type WhatsappAccountResponseDto = {
      */
     ownerNumber: string | null;
     /**
-     * The number a code was sent to, waiting for the code to be entered.
+     * The number a code was sent to, waiting for the code to be entered. Null while no code is waiting.
      */
     ownerPendingNumber: string | null;
     /**
-     * When the waiting code stops working.
+     * When the waiting code stops working. Null while no code is waiting.
      */
     ownerCodeExpiresAt: string | null;
     /**
@@ -7358,7 +7863,7 @@ export type WhatsappChatGrantResponseDto = {
     chatId: string;
     chatKind: 'direct' | 'group';
     /**
-     * The group’s or person’s name as the number last saw it.
+     * The group’s or person’s name as the number last saw it. Null when it has seen none.
      */
     chatName: string | null;
     /**
@@ -7379,7 +7884,7 @@ export type WhatsappChatRouteResponseDto = {
     chatId: string;
     chatKind: 'direct' | 'group';
     /**
-     * The group’s or person’s name as the number last saw it.
+     * The group’s or person’s name as the number last saw it. Null when it has seen none.
      */
     chatName: string | null;
     /**
@@ -7504,15 +8009,15 @@ export type TelegramAccountResponseDto = {
      */
     botId: string | null;
     /**
-     * The Telegram bot’s `@username`, without the `@`.
+     * The Telegram bot’s `@username`, without the `@`. Null until its host has reported it.
      */
     username: string | null;
     /**
-     * The Telegram bot’s name, as @BotFather has it.
+     * The Telegram bot’s name, as @BotFather has it. Null until its host has reported it.
      */
     displayName: string | null;
     /**
-     * Why the bot is revoked or unlinked, in the host’s words.
+     * Why the bot is revoked or unlinked, or why a bot that stays connected did not take its new token. Null while it connects, while nothing is wrong, and when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -7541,7 +8046,7 @@ export type TelegramOwnerLinkResponseDto = {
      */
     url: string;
     /**
-     * When the link stops working: ten minutes after it was made.
+     * When the link stops working: 10 minutes after it was made.
      */
     expiresAt: string;
 };
@@ -7561,7 +8066,7 @@ export type SlackAccountResponseDto = {
      */
     status: 'connected' | 'revoked';
     /**
-     * Why it is revoked, in Slack’s words.
+     * Why it is revoked, in Slack’s words. Null while it is connected.
      */
     statusReason: string | null;
     /**
@@ -7624,7 +8129,7 @@ export type SlackOwnerLinkResponseDto = {
      */
     url: string;
     /**
-     * When the code stops working: ten minutes after it was made.
+     * When the code stops working: 10 minutes after it was made.
      */
     expiresAt: string;
 };
@@ -7750,6 +8255,9 @@ export type PullRequestQueueResponseDto = {
      */
     readyToMerge: number;
     withConflicts: number;
+    /**
+     * Seconds since the oldest open pull request in the scope asked for was opened; null when it has none.
+     */
     oldestWaitingSeconds?: number | null;
     /**
      * The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name.
@@ -7775,7 +8283,13 @@ export type AnalyticsFigureDto = {
 };
 
 export type AnalyticsMedianDto = {
+    /**
+     * Null when nothing was measured in the period.
+     */
     value?: number | null;
+    /**
+     * The same for the period before; null when nothing was measured in it.
+     */
     previous?: number | null;
 };
 
@@ -7798,7 +8312,7 @@ export type AnalyticsWaitingDto = {
      */
     value: number;
     /**
-     * Median hours they have been open.
+     * Median hours they have been open. Null if nothing is held by it, and such a reason is not listed.
      */
     medianHours?: number | null;
 };
@@ -7911,11 +8425,11 @@ export type AnalyticsReviewSessionsDto = {
      */
     open: number;
     /**
-     * In hours.
+     * In hours. Null when none finished.
      */
     medianHours?: number | null;
     /**
-     * In hours.
+     * In hours. Null when none finished.
      */
     p75Hours?: number | null;
     /**
@@ -8126,12 +8640,33 @@ export type VoiceSettingsAvailableDto = {
 };
 
 export type VoiceSettingsResponseDto = {
+    /**
+     * Who turns speech into text; null for automatic: the first one available.
+     */
     transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     transcriptionModel: string | null;
+    /**
+     * Who speaks; null for automatic: the first one available.
+     */
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     synthesisModel: string | null;
+    /**
+     * The chosen provider’s voice; null for that provider’s default.
+     */
     synthesisVoice: string | null;
+    /**
+     * Who cleans up a transcript, or `off` for nobody; null for automatic: the sign-in that heard the clip, else the deployment’s own model.
+     */
     polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -8194,7 +8729,7 @@ export type InboxReportResponseDto = {
      */
     source: string;
     /**
-     * Where the problem can be seen.
+     * Where the problem can be seen. Null when the report gave none.
      */
     link: string | null;
     images: Array<InboxReportImageResponseDto>;
@@ -8203,6 +8738,9 @@ export type InboxReportResponseDto = {
      * What the person answered; null while the report is open.
      */
     answer: string | null;
+    /**
+     * When it was answered; null while it is open.
+     */
     answeredAt: string | null;
     createdAt: string;
 };
@@ -8366,6 +8904,10 @@ export type UpdateUserSettingsData = {
 
 export type UpdateUserSettingsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8392,6 +8934,10 @@ export type SetClaudeRemoteControlData = {
 
 export type SetClaudeRemoteControlErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8417,6 +8963,10 @@ export type SetAttentionIdleData = {
 };
 
 export type SetAttentionIdleErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -8578,6 +9128,10 @@ export type FindProfileSessionsPageData = {
 
 export type FindProfileSessionsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8643,7 +9197,7 @@ export type ChangePasswordData = {
 
 export type ChangePasswordErrors = {
     /**
-     * PROFILE_006 — The new password does not meet the password policy
+     * PROFILE_006 / VALIDATION_FAILED — The new password does not meet the password policy, or an invalid body
      *
      * PROFILE_002 — The current password is incorrect
      */
@@ -8682,7 +9236,7 @@ export type ChangeEmailData = {
 
 export type ChangeEmailErrors = {
     /**
-     * PROFILE_009 — The new address is the current one
+     * PROFILE_009 / VALIDATION_FAILED — The new address is the current one, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -8721,7 +9275,7 @@ export type DeleteOwnAccountData = {
 
 export type DeleteOwnAccountErrors = {
     /**
-     * USER_003 — The confirmation is not the account’s email
+     * USER_003 / VALIDATION_FAILED — The confirmation is not the account’s email, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -8732,6 +9286,10 @@ export type DeleteOwnAccountErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * USER_001 — The account is already gone
+     */
+    404: ProblemDetailsDto;
     /**
      * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
@@ -8792,6 +9350,10 @@ export type UpdateProfileData = {
 
 export type UpdateProfileErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8839,6 +9401,10 @@ export type FindUsersData = {
 
 export type FindUsersErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -8872,6 +9438,10 @@ export type GetMeErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * USER_001 — The account no longer exists
+     */
+    404: ProblemDetailsDto;
 };
 
 export type GetMeError = GetMeErrors[keyof GetMeErrors];
@@ -8986,6 +9556,10 @@ export type UpdateUserData = {
 };
 
 export type UpdateUserErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9135,7 +9709,7 @@ export type FindAccessGrantsData = {
 
 export type FindAccessGrantsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -9167,7 +9741,7 @@ export type CreateAccessGrantErrors = {
     /**
      * GRANT_003 — The named principal does not belong to this organization
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -9180,6 +9754,10 @@ export type CreateAccessGrantErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * GRANT_001 — The grant was removed before it could be read back
+     */
+    404: ProblemDetailsDto;
 };
 
 export type CreateAccessGrantError = CreateAccessGrantErrors[keyof CreateAccessGrantErrors];
@@ -9290,6 +9868,10 @@ export type CreateApiTokenData = {
 
 export type CreateApiTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9301,6 +9883,10 @@ export type CreateApiTokenErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * TOKEN_001 — The account was deleted, and the token with it, before it could be read back
+     */
+    404: ProblemDetailsDto;
     /**
      * TOKEN_009 — Active token limit reached
      */
@@ -9340,6 +9926,10 @@ export type FindApiTokensPageData = {
 };
 
 export type FindApiTokensPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9441,6 +10031,10 @@ export type FindRolesData = {
 
 export type FindRolesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9467,7 +10061,7 @@ export type CreateRoleData = {
 
 export type CreateRoleErrors = {
     /**
-     * VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / ROLE_008 — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces; or there is no active organization, and the caller cannot create a global role
      */
     400: ProblemDetailsDto;
     /**
@@ -9480,6 +10074,10 @@ export type CreateRoleErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * ROLE_001 — The role was deleted before it could be read back
+     */
+    404: ProblemDetailsDto;
     /**
      * ROLE_002 — A role with this name already exists
      */
@@ -9569,7 +10167,7 @@ export type UpdateRoleData = {
 
 export type UpdateRoleErrors = {
     /**
-     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -9607,7 +10205,7 @@ export type UpdateRolePermissionsData = {
 
 export type UpdateRolePermissionsErrors = {
     /**
-     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -9677,6 +10275,10 @@ export type AssignUserRolesData = {
 
 export type AssignUserRolesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9720,7 +10322,7 @@ export type FindUserRolesPageData = {
 
 export type FindUserRolesPageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -9790,6 +10392,10 @@ export type CreateOrganizationData = {
 
 export type CreateOrganizationErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9839,6 +10445,10 @@ export type ListOrganizationsPageData = {
 
 export type ListOrganizationsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9878,6 +10488,10 @@ export type CheckSlugData = {
 };
 
 export type CheckSlugErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10004,6 +10618,10 @@ export type UpdateOrganizationData = {
 };
 
 export type UpdateOrganizationErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10132,6 +10750,10 @@ export type ListMembersData = {
 
 export type ListMembersErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10173,6 +10795,10 @@ export type AddMemberData = {
 };
 
 export type AddMemberErrors = {
+    /**
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or no account has that user id
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10216,6 +10842,10 @@ export type UpdateMemberRoleData = {
 };
 
 export type UpdateMemberRoleErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10386,6 +11016,10 @@ export type InviteMemberData = {
 
 export type InviteMemberErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10440,6 +11074,10 @@ export type ListOrganizationInvitationsPageData = {
 };
 
 export type ListOrganizationInvitationsPageErrors = {
+    /**
+     * AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The organization id is not a UUID, the limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10529,6 +11167,10 @@ export type ListMyInvitationsPageData = {
 };
 
 export type ListMyInvitationsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -10787,6 +11429,10 @@ export type ListMyWorkspacesPageData = {
 
 export type ListMyWorkspacesPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10869,6 +11515,10 @@ export type CreateWorkspaceData = {
 
 export type CreateWorkspaceErrors = {
     /**
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or neither the body nor the session names an organization
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -10919,7 +11569,7 @@ export type ListWorkspacesPageData = {
 
 export type ListWorkspacesPageErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / AUTHZ_003 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -11006,6 +11656,10 @@ export type RenameWorkspaceData = {
 };
 
 export type RenameWorkspaceErrors = {
+    /**
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -11133,6 +11787,10 @@ export type AddWorkspaceMemberData = {
 
 export type AddWorkspaceMemberErrors = {
     /**
+     * VALIDATION_FAILED / ORG_015 — Invalid body, or the session has no active organization
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11242,7 +11900,7 @@ export type ConnectInstallationData = {
 
 export type ConnectInstallationErrors = {
     /**
-     * GITHUB_005 / GITHUB_006 / GITHUB_011 — The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active
+     * GITHUB_005 / GITHUB_006 / GITHUB_011 / VALIDATION_FAILED — The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -11298,6 +11956,10 @@ export type FindInstallationsPageData = {
 };
 
 export type FindInstallationsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -11378,6 +12040,10 @@ export type ListInstallationRepositoriesData = {
 
 export type ListInstallationRepositoriesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11439,6 +12105,10 @@ export type ListRepositoryBranchesData = {
 };
 
 export type ListRepositoryBranchesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -11555,6 +12225,10 @@ export type AddGithubTokenData = {
 
 export type AddGithubTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11613,6 +12287,10 @@ export type FindGithubTokensPageData = {
 };
 
 export type FindGithubTokensPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -11691,6 +12369,10 @@ export type FindGithubTokenReadsPageData = {
 
 export type FindGithubTokenReadsPageErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11763,6 +12445,10 @@ export type PinGithubTokenData = {
 
 export type PinGithubTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11811,6 +12497,8 @@ export type CheckGithubTokenErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * GITHUB_018 — The token was sealed under a key this server no longer has: remove it and add it again. Nothing is changed
+     *
      * GITHUB_018 — GitHub did not accept the token
      */
     422: ProblemDetailsDto;
@@ -11886,6 +12574,10 @@ export type RenameGithubTokenData = {
 
 export type RenameGithubTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11929,6 +12621,10 @@ export type FindHostsData = {
 
 export type FindHostsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11967,6 +12663,10 @@ export type FindHostsPageData = {
 };
 
 export type FindHostsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12020,6 +12720,10 @@ export type MintPairingTokenData = {
 
 export type MintPairingTokenErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12068,6 +12772,10 @@ export type FindPairingTokensPageData = {
 };
 
 export type FindPairingTokensPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12161,6 +12869,10 @@ export type RegisterHostData = {
 };
 
 export type RegisterHostErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a public key that is not a 32-byte Ed25519 key
+     */
+    400: ProblemDetailsDto;
     /**
      * HOSTS_003 — The registration token was rejected — used, expired, revoked or unknown
      */
@@ -12323,6 +13035,10 @@ export type RenameHostData = {
 
 export type RenameHostErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12361,6 +13077,10 @@ export type FindHostTimelineData = {
 };
 
 export type FindHostTimelineErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -12599,7 +13319,7 @@ export type CreateUserData = {
 
 export type CreateUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -12689,7 +13409,7 @@ export type RevokeUserSessionData = {
 
 export type RevokeUserSessionErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -12827,7 +13547,7 @@ export type AdminUpdateUserData = {
 
 export type AdminUpdateUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -12873,7 +13593,7 @@ export type SetUserRoleData = {
 
 export type SetUserRoleErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -12919,7 +13639,7 @@ export type BanUserData = {
 
 export type BanUserErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13112,7 +13832,7 @@ export type ListUserSessionsPageData = {
 
 export type ListUserSessionsPageErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**
@@ -13204,7 +13924,7 @@ export type SetUserPasswordData = {
 
 export type SetUserPasswordErrors = {
     /**
-     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     * ADMIN_005 / ADMIN_007 / VALIDATION_FAILED — The role is not assignable, or the request was otherwise rejected; or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -13252,6 +13972,15 @@ export type GetClientFeatureFlagsData = {
     url: '/api/v1/feature-flags';
 };
 
+export type GetClientFeatureFlagsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+};
+
+export type GetClientFeatureFlagsError = GetClientFeatureFlagsErrors[keyof GetClientFeatureFlagsErrors];
+
 export type GetClientFeatureFlagsResponses = {
     200: ClientFeatureFlagsResponseDto;
 };
@@ -13271,6 +14000,10 @@ export type FindFlagChangesData = {
 };
 
 export type FindFlagChangesErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13324,6 +14057,10 @@ export type CreateFlagSegmentData = {
 
 export type CreateFlagSegmentErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13371,6 +14108,10 @@ export type FindFlagSegmentsPageData = {
 
 export type FindFlagSegmentsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13403,6 +14144,10 @@ export type DeleteFlagSegmentData = {
 };
 
 export type DeleteFlagSegmentErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13442,6 +14187,10 @@ export type UpdateFlagSegmentData = {
 };
 
 export type UpdateFlagSegmentErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13512,6 +14261,10 @@ export type EvaluateFeatureFlagData = {
 
 export type EvaluateFeatureFlagErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13576,6 +14329,10 @@ export type ToggleFeatureFlagData = {
 
 export type ToggleFeatureFlagErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13607,6 +14364,10 @@ export type UpdateFeatureFlagData = {
 };
 
 export type UpdateFeatureFlagErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13671,6 +14432,10 @@ export type FindProjectsData = {
 
 export type FindProjectsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13697,7 +14462,7 @@ export type CreateProjectData = {
 
 export type CreateProjectErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — No active workspace, an invalid body, or a name of only spaces
      *
      * PROJECTS_006 — The repository list is not one a project can hold
      */
@@ -13711,6 +14476,8 @@ export type CreateProjectErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The workspace was erased before this answered
+     *
      * HOSTS_001 — Host not found
      */
     404: ProblemDetailsDto;
@@ -13819,7 +14586,7 @@ export type UpdateProjectData = {
 
 export type UpdateProjectErrors = {
     /**
-     * PROJECTS_006 — The repository list is not one a project can hold
+     * PROJECTS_006 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED — The repository list is not one a project can hold, an invalid body, or a name of only spaces
      */
     400: ProblemDetailsDto;
     /**
@@ -13941,6 +14708,10 @@ export type FindSessionsData = {
 
 export type FindSessionsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13973,6 +14744,10 @@ export type CreateSessionData = {
 
 export type CreateSessionErrors = {
     /**
+     * SESSIONS_040 — Cloud prompt too long
+     *
+     * VALIDATION_FAILED — Invalid body
+     *
      * SESSIONS_002 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -14035,6 +14810,8 @@ export type StartCloudSessionData = {
 
 export type StartCloudSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     *
      * SESSIONS_002 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -14144,6 +14921,10 @@ export type FindSessionEventsData = {
 
 export type FindSessionEventsErrors = {
     /**
+     * VALIDATION_FAILED — `afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14189,6 +14970,8 @@ export type FindSessionTranscriptData = {
 
 export type FindSessionTranscriptErrors = {
     /**
+     * VALIDATION_FAILED — `cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code
+     *
      * SESSIONS_049 — Invalid cursor
      */
     400: ProblemDetailsDto;
@@ -14228,6 +15011,10 @@ export type IssueAttachTicketData = {
 };
 
 export type IssueAttachTicketErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14281,7 +15068,7 @@ export type PasteSessionImageData = {
 
 export type PasteSessionImageErrors = {
     /**
-     * SESSIONS_015 — No file attached
+     * SESSIONS_015 / VALIDATION_FAILED — No file attached, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14342,6 +15129,10 @@ export type AnswerSessionDecisionData = {
 
 export type AnswerSessionDecisionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14393,6 +15184,10 @@ export type SendSessionPromptData = {
 };
 
 export type SendSessionPromptErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14492,6 +15287,10 @@ export type RecordCloudStatusData = {
 
 export type RecordCloudStatusErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14499,6 +15298,10 @@ export type RecordCloudStatusErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type RecordCloudStatusError = RecordCloudStatusErrors[keyof RecordCloudStatusErrors];
@@ -14517,6 +15320,10 @@ export type AppendCloudTranscriptData = {
 };
 
 export type AppendCloudTranscriptErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14552,7 +15359,7 @@ export type RecordCloudEventsData = {
 
 export type RecordCloudEventsErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14590,7 +15397,7 @@ export type ClaimCloudRepliesData = {
 
 export type ClaimCloudRepliesErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14626,7 +15433,7 @@ export type ReleaseCloudReplyData = {
 
 export type ReleaseCloudReplyErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14688,6 +15495,10 @@ export type CollectCloudReplyData = {
 
 export type CollectCloudReplyErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14723,6 +15534,10 @@ export type SendCloudReplyData = {
 };
 
 export type SendCloudReplyErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14775,6 +15590,10 @@ export type FindCloudChatData = {
 
 export type FindCloudChatErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14813,7 +15632,7 @@ export type PrepareSessionData = {
 
 export type PrepareSessionErrors = {
     /**
-     * SESSIONS_002 — No active workspace
+     * SESSIONS_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -14863,12 +15682,16 @@ export type RestartSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * HOSTS_001 — Host not found
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
@@ -14901,12 +15724,16 @@ export type RetrySessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * HOSTS_001 — Host not found
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_052 — Only a session whose start failed can be tried again
      *
      * SESSIONS_039 — That session runs at its vendor, not on a host
@@ -14935,6 +15762,10 @@ export type AddCheckoutData = {
 
 export type AddCheckoutErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14943,12 +15774,16 @@ export type AddCheckoutErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The session’s project was deleted
+     *
      * GITHUB_010 — That repository is not one this GitHub installation covers
      *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
     /**
+     * SESSIONS_006 — The session’s project is archived
+     *
      * SESSIONS_010 — A running session keeps the repositories it was created with
      *
      * SESSIONS_005 — That session is closed
@@ -15021,6 +15856,10 @@ export type CloseSessionData = {
 
 export type CloseSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15085,6 +15924,10 @@ export type RenameSessionData = {
 
 export type RenameSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15121,6 +15964,10 @@ export type SetSessionMuteData = {
 
 export type SetSessionMuteErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15153,6 +16000,10 @@ export type RecordSessionAttentionData = {
 };
 
 export type RecordSessionAttentionErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or an hour that is off the hour, has not begun or is sent twice
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15188,6 +16039,10 @@ export type SetSessionVisibilityData = {
 };
 
 export type SetSessionVisibilityErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15253,6 +16108,10 @@ export type MoveSessionData = {
 
 export type MoveSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15261,6 +16120,8 @@ export type MoveSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — Project not found
+     *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
@@ -15309,6 +16170,10 @@ export type FindSessionWindowsErrors = {
      */
     409: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * SESSIONS_031 — No answer in time
      */
     504: ProblemDetailsDto;
@@ -15332,6 +16197,10 @@ export type OpenSessionWindowData = {
 };
 
 export type OpenSessionWindowErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15394,6 +16263,10 @@ export type FindSessionChangesData = {
 
 export type FindSessionChangesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15411,6 +16284,10 @@ export type FindSessionChangesErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_031 — No answer in time
      */
@@ -15540,6 +16417,10 @@ export type KeepBotHomeErrors = {
      * BOTS_001 — No such bot works on this host
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.PAYLOAD_TOO_LARGE — The bundle is over the size limit
+     */
+    413: ProblemDetailsDto;
 };
 
 export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];
@@ -15575,6 +16456,10 @@ export type FindBotsData = {
 
 export type FindBotsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15601,7 +16486,7 @@ export type CreateBotData = {
 
 export type CreateBotErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -15747,6 +16632,10 @@ export type UpdateBotData = {
 
 export type UpdateBotErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15855,6 +16744,10 @@ export type UpdateBotDocumentData = {
 
 export type UpdateBotDocumentErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -15898,6 +16791,10 @@ export type FindBotDocumentRevisionsData = {
 };
 
 export type FindBotDocumentRevisionsErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16028,6 +16925,50 @@ export type FindBotMemoryResponses = {
 
 export type FindBotMemoryResponse = FindBotMemoryResponses[keyof FindBotMemoryResponses];
 
+export type SaveBotMemoryData = {
+    body: SaveBotMemoryRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory';
+};
+
+export type SaveBotMemoryErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_057 — Some of the facts were changed or forgotten since they were read, or this bot does not keep them; `factIds` names them
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_009 — The bot would remember more than it can
+     */
+    422: ProblemDetailsDto;
+};
+
+export type SaveBotMemoryError = SaveBotMemoryErrors[keyof SaveBotMemoryErrors];
+
+export type SaveBotMemoryResponses = {
+    200: Array<BotMemoryFactResponseDto>;
+};
+
+export type SaveBotMemoryResponse = SaveBotMemoryResponses[keyof SaveBotMemoryResponses];
+
 export type CreateBotMemoryFactData = {
     body: CreateBotMemoryFactRequest;
     path: {
@@ -16039,6 +16980,10 @@ export type CreateBotMemoryFactData = {
 
 export type CreateBotMemoryFactErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16047,6 +16992,8 @@ export type CreateBotMemoryFactErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_008 — The fact was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -16078,11 +17025,19 @@ export type FindBotMemoryPageData = {
          * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
          */
         cursor?: string;
+        /**
+         * `newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.
+         */
+        order?: 'newest' | 'placed';
     };
     url: '/api/v1/bots/{id}/memory/page';
 };
 
 export type FindBotMemoryPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16144,7 +17099,7 @@ export type UpdatePersonAboutData = {
 
 export type UpdatePersonAboutErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16176,6 +17131,10 @@ export type FindPersonFactsData = {
 };
 
 export type FindPersonFactsErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16238,6 +17197,10 @@ export type UpdateBotMemoryFactData = {
 };
 
 export type UpdateBotMemoryFactErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16303,6 +17266,10 @@ export type CreateBotSkillData = {
 
 export type CreateBotSkillErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16311,6 +17278,8 @@ export type CreateBotSkillErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_038 — The skill was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -16357,6 +17326,10 @@ export type FindBotComputerErrors = {
      */
     404: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * BOTS_056 — The host did not answer
      */
     503: ProblemDetailsDto;
@@ -16386,6 +17359,10 @@ export type FindBotComputerFileData = {
 
 export type FindBotComputerFileErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16401,6 +17378,10 @@ export type FindBotComputerFileErrors = {
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * BOTS_056 — The host could not be read
      */
@@ -16442,6 +17423,10 @@ export type FindBotJobLogErrors = {
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * BOTS_056 — The host could not be read
      */
@@ -16501,6 +17486,10 @@ export type UpdateBotSkillData = {
 
 export type UpdateBotSkillErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a reserved name, a pinned skill archived, a skill that nobody could invoke, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16548,6 +17537,10 @@ export type FindBotGroupsData = {
 
 export type FindBotGroupsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16574,7 +17567,7 @@ export type CreateBotGroupData = {
 
 export type CreateBotGroupErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -16585,6 +17578,10 @@ export type CreateBotGroupErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — The group was removed before it could be read back
+     */
+    404: ProblemDetailsDto;
     /**
      * BOTS_004 — A group with that name already exists
      */
@@ -16641,6 +17638,10 @@ export type UpdateBotGroupData = {
 };
 
 export type UpdateBotGroupErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16732,7 +17733,7 @@ export type UpdateUtilityModelData = {
 
 export type UpdateUtilityModelErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16796,7 +17797,7 @@ export type PutModelProviderCredentialData = {
 
 export type PutModelProviderCredentialErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16840,7 +17841,7 @@ export type AddModelProviderKeyData = {
 
 export type AddModelProviderKeyErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -16922,7 +17923,7 @@ export type ReplaceModelProviderKeyData = {
 
 export type ReplaceModelProviderKeyErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17048,7 +18049,7 @@ export type PollChatgptLoginData = {
 
 export type PollChatgptLoginErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -17162,6 +18163,8 @@ export type PutCloudAgentCredentialData = {
 
 export type PutCloudAgentCredentialErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -17327,6 +18330,8 @@ export type FindCloudAgentRepositoriesPageData = {
 
 export type FindCloudAgentRepositoriesPageErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -17427,6 +18432,10 @@ export type UpdateHostPreferencesData = {
 
 export type UpdateHostPreferencesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17480,6 +18489,10 @@ export type FindHostFoldersData = {
 
 export type FindHostFoldersErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17501,6 +18514,10 @@ export type FindHostFoldersErrors = {
      * SESSIONS_029 — Not a folder
      */
     422: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_027 — The host is offline
      */
@@ -17535,6 +18552,10 @@ export type SearchHostFoldersData = {
 
 export type SearchHostFoldersErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17552,6 +18573,10 @@ export type SearchHostFoldersErrors = {
      * SESSIONS_026 — Runner cannot search
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
     /**
      * SESSIONS_027 — The host is offline
      */
@@ -17601,6 +18626,10 @@ export type FindSessionPortsErrors = {
      */
     409: ProblemDetailsDto;
     /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
      * SESSIONS_031 — No answer in time
      */
     504: ProblemDetailsDto;
@@ -17624,6 +18653,10 @@ export type IssueSessionPreviewData = {
 };
 
 export type IssueSessionPreviewErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17674,6 +18707,10 @@ export type IssueSharedAttachTicketData = {
 };
 
 export type IssueSharedAttachTicketErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * SESSIONS_022 — Sign in to open it
      */
@@ -17779,6 +18816,10 @@ export type PutSessionShareData = {
 
 export type PutSessionShareErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17798,6 +18839,10 @@ export type PutSessionShareErrors = {
      * SESSIONS_005 — That session is closed
      */
     409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type PutSessionShareError = PutSessionShareErrors[keyof PutSessionShareErrors];
@@ -17818,6 +18863,10 @@ export type SetSessionSharePeopleData = {
 };
 
 export type SetSessionSharePeopleErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or the share is a link, which names no people
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17850,6 +18899,10 @@ export type FindSharedSessionData = {
 };
 
 export type FindSharedSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * SESSIONS_022 — Sign in to open it
      */
@@ -17910,6 +18963,10 @@ export type FindAutomationsData = {
 
 export type FindAutomationsErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17936,7 +18993,7 @@ export type CreateAutomationData = {
 
 export type CreateAutomationErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name of only spaces, or a trigger a session automation does not take
      */
     400: ProblemDetailsDto;
     /**
@@ -17948,6 +19005,8 @@ export type CreateAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * AUTOMATIONS_001 — The automation was deleted meanwhile
+     *
      * HOSTS_001 — Host not found
      */
     404: ProblemDetailsDto;
@@ -18007,6 +19066,10 @@ export type FindRoutinesData = {
 
 export type FindRoutinesErrors = {
     /**
+     * VALIDATION_FAILED — A filter is not one it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18033,7 +19096,7 @@ export type PreviewTriggerData = {
 
 export type PreviewTriggerErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -18133,6 +19196,10 @@ export type UpdateAutomationData = {
 
 export type UpdateAutomationErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_NOT_PROVIDED / GENERIC.ARGUMENT_INVALID — Invalid body, or a name of only spaces, or a trigger the automation does not take
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18217,6 +19284,8 @@ export type ResumeAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
@@ -18228,6 +19297,18 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
@@ -18295,6 +19376,8 @@ export type RunAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * AUTOMATIONS_008 — The run was deleted meanwhile
+     *
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
@@ -18333,7 +19416,7 @@ export type FindAutomationRunsData = {
          */
         from?: string;
         /**
-         * Last day, included; at most 90 days after `from`
+         * Last day, included; `from` to `to` is 90 days at most
          */
         to?: string;
         /**
@@ -18353,6 +19436,10 @@ export type FindAutomationRunsData = {
 };
 
 export type FindAutomationRunsErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, `from` and `to` are not a range it takes, or `page` or `limit` is out of bounds
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18404,6 +19491,10 @@ export type FindRunHistoryData = {
 };
 
 export type FindRunHistoryErrors = {
+    /**
+     * VALIDATION_FAILED — A filter is not one it takes, `days` is out of bounds, or `from` and `to` are not a range it takes
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18493,7 +19584,7 @@ export type UpdateAutomationSettingsData = {
 
 export type UpdateAutomationSettingsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -18608,6 +19699,10 @@ export type UpdateBotRoutineData = {
 
 export type UpdateBotRoutineErrors = {
     /**
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18616,6 +19711,8 @@ export type UpdateBotRoutineErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Routine not found
      */
     404: ProblemDetailsDto;
@@ -18627,6 +19724,18 @@ export type UpdateBotRoutineErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
@@ -18718,6 +19827,10 @@ export type IssueRoutineWebhookData = {
 };
 
 export type IssueRoutineWebhookErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18891,6 +20004,10 @@ export type FindTasksData = {
 
 export type FindTasksErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18923,7 +20040,7 @@ export type CreateTaskData = {
 
 export type CreateTaskErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -18935,6 +20052,8 @@ export type CreateTaskErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TASKS_001 — The task was deleted meanwhile
+     *
      * TASKS_002 — Milestone not found
      */
     404: ProblemDetailsDto;
@@ -19039,6 +20158,10 @@ export type UpdateTaskData = {
 
 export type UpdateTaskErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a due time on a task with no due date, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19113,6 +20236,10 @@ export type MoveTaskData = {
 
 export type MoveTaskErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19156,6 +20283,10 @@ export type StartTaskSessionData = {
 };
 
 export type StartTaskSessionErrors = {
+    /**
+     * VALIDATION_FAILED / SESSIONS_040 — Invalid body, or a cloud session’s prompt is too long for its link once the attached files are added
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -19204,6 +20335,10 @@ export type StartTaskCloudSessionData = {
 };
 
 export type StartTaskCloudSessionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -19287,6 +20422,10 @@ export type LinkTaskSessionData = {
 
 export type LinkTaskSessionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19340,6 +20479,10 @@ export type FindMilestonesData = {
 
 export type FindMilestonesErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19372,7 +20515,7 @@ export type CreateMilestoneData = {
 
 export type CreateMilestoneErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -19383,6 +20526,10 @@ export type CreateMilestoneErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — The milestone was deleted meanwhile
+     */
+    404: ProblemDetailsDto;
     /**
      * TASKS_004 — Project archived or missing
      */
@@ -19482,6 +20629,10 @@ export type UpdateMilestoneData = {
 
 export type UpdateMilestoneErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, a milestone that would start after it ends, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19524,7 +20675,7 @@ export type FindPlanStatsData = {
 
 export type FindPlanStatsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19559,7 +20710,7 @@ export type FindWorkAnalyticsData = {
 
 export type FindWorkAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19599,7 +20750,7 @@ export type FindWorkMilestonesData = {
 
 export type FindWorkMilestonesErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19679,6 +20830,10 @@ export type FindTaskCountsData = {
 
 export type FindTaskCountsErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19739,7 +20894,7 @@ export type FindAnalyticsBreakdownData = {
 
 export type FindAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19775,7 +20930,7 @@ export type FindAnalyticsData = {
 
 export type FindAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19813,7 +20968,7 @@ export type FindSessionAnalyticsBreakdownData = {
 
 export type FindSessionAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19848,7 +21003,7 @@ export type FindSessionAnalyticsData = {
 
 export type FindSessionAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19885,7 +21040,7 @@ export type FindToolAnalyticsBreakdownData = {
 
 export type FindToolAnalyticsBreakdownErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19920,7 +21075,7 @@ export type FindToolAnalyticsData = {
 
 export type FindToolAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19954,7 +21109,7 @@ export type FindLimitAnalyticsData = {
 
 export type FindLimitAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -19988,7 +21143,7 @@ export type FindBotAnalyticsData = {
 
 export type FindBotAnalyticsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -20098,6 +21253,10 @@ export type FindBotConversationData = {
 
 export type FindBotConversationErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20130,6 +21289,10 @@ export type SendBotMessageData = {
 
 export type SendBotMessageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20138,15 +21301,15 @@ export type SendBotMessageErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_014 — The turn was removed before it could be read back
+     *
      * BOTS_026 — Image not found
      *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
     /**
-     * BOTS_027 — The image can no longer be sent
-     *
-     * BOTS_013 — The bot's model provider has no key
+     * BOTS_013 / BOTS_027 — The bot's model provider has no key, or the image can no longer be sent
      */
     409: ProblemDetailsDto;
     /**
@@ -20188,6 +21351,8 @@ export type UploadBotAttachmentErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * BOTS_026 — The image was removed before it could be read back
+     *
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
@@ -20311,6 +21476,10 @@ export type CancelBotFollowUpErrors = {
      * BOTS_001 — Bot not found
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.VERSION_CONFLICT — The follow-up kept changing; nothing was cancelled, so try again
+     */
+    409: ProblemDetailsDto;
 };
 
 export type CancelBotFollowUpError = CancelBotFollowUpErrors[keyof CancelBotFollowUpErrors];
@@ -20440,6 +21609,10 @@ export type FindBotFollowUpsData = {
 };
 
 export type FindBotFollowUpsErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20737,6 +21910,10 @@ export type FindBotApprovalsData = {
 
 export type FindBotApprovalsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20768,6 +21945,10 @@ export type FindWorkspaceBotApprovalsData = {
 };
 
 export type FindWorkspaceBotApprovalsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20804,6 +21985,10 @@ export type FindWorkspaceBotApprovalsPageData = {
 };
 
 export type FindWorkspaceBotApprovalsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20859,6 +22044,10 @@ export type DecideBotApprovalData = {
 };
 
 export type DecideBotApprovalErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20937,6 +22126,10 @@ export type AnswerBotQuestionData = {
 
 export type AnswerBotQuestionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20979,6 +22172,10 @@ export type DismissBotQuestionData = {
 };
 
 export type DismissBotQuestionErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21051,6 +22248,10 @@ export type SubmitBotFormData = {
 
 export type SubmitBotFormErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21094,6 +22295,10 @@ export type DismissBotFormData = {
 
 export type DismissBotFormErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21132,6 +22337,10 @@ export type ReactToBotMessageData = {
 };
 
 export type ReactToBotMessageErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21202,6 +22411,10 @@ export type SetBotToolDecisionData = {
 
 export type SetBotToolDecisionErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21239,6 +22452,10 @@ export type CreateBotPermissionRuleData = {
 };
 
 export type CreateBotPermissionRuleErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a text that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21395,6 +22612,10 @@ export type DeleteArtifactErrors = {
      * ARTIFACTS_001 — Artifact not found
      */
     404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
 };
 
 export type DeleteArtifactError = DeleteArtifactErrors[keyof DeleteArtifactErrors];
@@ -21538,6 +22759,10 @@ export type FindSharedArtifactData = {
 
 export type FindSharedArtifactErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * ARTIFACTS_003 — This link opens nothing
      */
     404: ProblemDetailsDto;
@@ -21573,7 +22798,7 @@ export type FindCalendarEventsData = {
 
 export type FindCalendarEventsErrors = {
     /**
-     * CALENDAR_003 — Range too wide
+     * CALENDAR_003 / VALIDATION_FAILED — Range too wide, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -21603,7 +22828,7 @@ export type CreateCalendarEventData = {
 
 export type CreateCalendarEventErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -21614,6 +22839,10 @@ export type CreateCalendarEventErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * CALENDAR_001 — The event was removed again meanwhile
+     */
+    404: ProblemDetailsDto;
 };
 
 export type CreateCalendarEventError = CreateCalendarEventErrors[keyof CreateCalendarEventErrors];
@@ -21650,6 +22879,8 @@ export type FindCalendarEventsPageData = {
 
 export type FindCalendarEventsPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * CALENDAR_003 — Range too wide
      */
     400: ProblemDetailsDto;
@@ -21714,7 +22945,7 @@ export type UpdateCalendarEventData = {
 
 export type UpdateCalendarEventErrors = {
     /**
-     * CALENDAR_009 — Times do not fit the day
+     * CALENDAR_009 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Times do not fit the day, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -21778,7 +23009,7 @@ export type StartGoogleCalendarConnectionData = {
 
 export type StartGoogleCalendarConnectionErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -21816,7 +23047,7 @@ export type ConnectGoogleCalendarData = {
 
 export type ConnectGoogleCalendarErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      *
      * CALENDAR_006 — Google refused
      *
@@ -21832,6 +23063,8 @@ export type ConnectGoogleCalendarErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * CALENDAR_007 — The account was disconnected again meanwhile
+     *
      * CALENDAR_011 — Five accounts already connected
      */
     409: ProblemDetailsDto;
@@ -21909,7 +23142,7 @@ export type FindGoogleCalendarEventsData = {
 
 export type FindGoogleCalendarEventsErrors = {
     /**
-     * CALENDAR_003 — Range too wide
+     * CALENDAR_003 / VALIDATION_FAILED — Range too wide, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -21973,7 +23206,7 @@ export type StartGmailConnectionData = {
 
 export type StartGmailConnectionErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -22011,7 +23244,7 @@ export type ConnectGmailData = {
 
 export type ConnectGmailErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      *
      * MAIL_006 — Google refused
      *
@@ -22027,6 +23260,8 @@ export type ConnectGmailErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * MAIL_001 — The account was disconnected again meanwhile
+     *
      * MAIL_003 — Five accounts already connected
      */
     409: ProblemDetailsDto;
@@ -22096,6 +23331,10 @@ export type UpdateGmailConnectionData = {
 
 export type UpdateGmailConnectionErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Invalid body, or a label that its emoji, which count double, take past the limit
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22128,6 +23367,10 @@ export type FindScheduledMailData = {
 };
 
 export type FindScheduledMailErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22216,7 +23459,7 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
-     * WHATSAPP_002 — No active workspace
+     * WHATSAPP_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -22302,6 +23545,10 @@ export type UpdateWhatsappAccountData = {
 
 export type UpdateWhatsappAccountErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22339,6 +23586,10 @@ export type RequestWhatsappOwnerData = {
 
 export type RequestWhatsappOwnerErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22359,7 +23610,7 @@ export type RequestWhatsappOwnerErrors = {
      */
     422: ProblemDetailsDto;
     /**
-     * WHATSAPP_009 — The host’s send budget is spent
+     * WHATSAPP_009 / RATE_001 — The host’s send budget is spent, or too many codes were asked for
      */
     429: ProblemDetailsDto;
     /**
@@ -22389,6 +23640,10 @@ export type ConfirmWhatsappOwnerData = {
 };
 
 export type ConfirmWhatsappOwnerErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22511,6 +23766,10 @@ export type AllowWhatsappChatData = {
 
 export type AllowWhatsappChatErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22581,6 +23840,10 @@ export type FindWhatsappChatRoutesData = {
 
 export type FindWhatsappChatRoutesErrors = {
     /**
+     * VALIDATION_FAILED — Invalid query
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22615,6 +23878,10 @@ export type RouteWhatsappChatsData = {
 };
 
 export type RouteWhatsappChatsErrors = {
+    /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22710,6 +23977,10 @@ export type UpdateWhatsappChatGrantData = {
 
 export type UpdateWhatsappChatGrantErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22770,7 +24041,7 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
-     * TELEGRAM_002 — No active workspace
+     * TELEGRAM_002 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a label that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -22895,6 +24166,10 @@ export type UpdateTelegramAccountData = {
 
 export type UpdateTelegramAccountErrors = {
     /**
+     * VALIDATION_FAILED — Invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22953,7 +24228,7 @@ export type ConnectSlackData = {
 
 export type ConnectSlackErrors = {
     /**
-     * SLACK_002 — No active workspace
+     * SLACK_002 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23021,6 +24296,10 @@ export type FindSlackAccountsPageData = {
 };
 
 export type FindSlackAccountsPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -23178,7 +24457,7 @@ export type FindPullRequestsData = {
 
 export type FindPullRequestsErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -23243,7 +24522,7 @@ export type FindPullRequestAnalyticsData = {
 
 export type FindPullRequestAnalyticsErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -23312,7 +24591,7 @@ export type FindWatchedRepositoriesData = {
 
 export type FindWatchedRepositoriesErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid query
      */
     400: ProblemDetailsDto;
     /**
@@ -23370,7 +24649,7 @@ export type SetRepositoryWatchData = {
 
 export type SetRepositoryWatchErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23429,7 +24708,7 @@ export type MergePullRequestData = {
 
 export type MergePullRequestErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * PULLS_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23546,6 +24825,10 @@ export type FindWorkspaceBotNoticesPageData = {
 
 export type FindWorkspaceBotNoticesPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -23584,7 +24867,7 @@ export type TranscribeVoiceErrors = {
     /**
      * VOICE_002 — No audio attached
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23694,7 +24977,7 @@ export type UpdateVoiceSettingsData = {
 
 export type UpdateVoiceSettingsErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23763,6 +25046,8 @@ export type FindInboxMarksPageData = {
 
 export type FindInboxMarksPageErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -23793,7 +25078,7 @@ export type LookupInboxMarksData = {
 
 export type LookupInboxMarksErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23870,7 +25155,7 @@ export type PutInboxMarkErrors = {
     /**
      * INBOX_002 — Not an Inbox item key
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23881,6 +25166,10 @@ export type PutInboxMarkErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * INBOX_004 — The mark was cleared again
+     */
+    404: ProblemDetailsDto;
     /**
      * INBOX_003 — Snooze not in the future
      */
@@ -23906,7 +25195,7 @@ export type PutInboxMarksErrors = {
     /**
      * INBOX_002 — Not an Inbox item key
      *
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED — No active workspace, or an invalid body
      */
     400: ProblemDetailsDto;
     /**
@@ -23944,6 +25233,8 @@ export type FindInboxReportsData = {
 
 export type FindInboxReportsErrors = {
     /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
+     *
      * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
@@ -23986,7 +25277,7 @@ export type PostInboxReportData = {
 
 export type PostInboxReportErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**
@@ -23997,6 +25288,10 @@ export type PostInboxReportErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * INBOX_005 — The report is gone again
+     */
+    404: ProblemDetailsDto;
     /**
      * INBOX_008 — Picture too large
      */
@@ -24108,7 +25403,7 @@ export type AnswerInboxReportData = {
 
 export type AnswerInboxReportErrors = {
     /**
-     * TENANT_001 — No active workspace
+     * TENANT_001 / VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit
      */
     400: ProblemDetailsDto;
     /**

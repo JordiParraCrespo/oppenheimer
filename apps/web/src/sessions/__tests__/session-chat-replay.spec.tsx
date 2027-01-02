@@ -50,10 +50,8 @@ afterEach(() => {
 /** What each part of a turn is, as the outline names it. */
 const PARTS: Record<string, string> = {
   'turn-header': 'header',
-  'reasoning-row': 'thinking',
-  'tool-call-group': 'calls',
-  'tool-call-row': 'call',
-  'tool-call-live': 'running',
+  'trace-group': 'steps',
+  'trace-step': 'step',
   'chat-reply': 'reply',
   'message-trail': 'trail',
   'answered-questions': 'answered',
@@ -64,7 +62,8 @@ const PARTS: Record<string, string> = {
 /**
  * The chat as a reader scans it, top to bottom: each prompt, then the
  * agent's turn under its header (`▾` open, `▸` folded, `…` working), and
- * each part of the turn that is drawn, a call inside a group indented.
+ * each part of the turn that is drawn, a call inside a group indented,
+ * one in flight as running.
  */
 function outline(root: HTMLElement): string[] {
   const selector = ['chat-user-message', ...Object.keys(PARTS)]
@@ -79,10 +78,11 @@ function outline(root: HTMLElement): string[] {
       return `${state} ${words(part)}`;
     }
     const nested =
-      slot === 'tool-call-row' && part.parentElement?.closest('[data-slot="tool-call-group"]');
+      slot === 'trace-step' && part.parentElement?.closest('[data-slot="trace-group"]');
     // A group's line is its summary; the calls it opens to are lines of their own.
-    const shown = slot === 'tool-call-group' ? part.querySelector('button') : part;
-    return `${nested ? '    ' : '  '}${PARTS[slot]}: ${words(shown)}`;
+    const shown = slot === 'trace-group' ? part.querySelector('button') : part;
+    const name = part.hasAttribute('data-live') ? 'running' : PARTS[slot];
+    return `${nested ? '    ' : '  '}${name}: ${words(shown)}`;
   });
 }
 
@@ -104,9 +104,9 @@ describe('a session replayed from its transcript', () => {
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
       '… sessions.chat.turn.working 50s · sessions.chat.turn.speed{"rate":40}',
-      '  thinking: sessions.chat.thoughtFor{"seconds":4}',
-      '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
+      '  step: sessions.chat.thoughtFor{"seconds":4}',
+      '  step: sessions.chat.verb.read sign-in.spec.ts tests',
+      '  step: Run it twenty times pnpm test sign-in --repeat 20 common.chat.tools.failed 3 of 20 runs failed',
       '  note: sessions.chat.question.waiting',
     ]);
     // The picker holds the terminal's input: a message typed now would land in it.
@@ -133,11 +133,11 @@ describe('a session replayed from its transcript', () => {
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
       '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
-      '  thinking: sessions.chat.thoughtFor{"seconds":4}',
-      '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
+      '  step: sessions.chat.thoughtFor{"seconds":4}',
+      '  step: sessions.chat.verb.read sign-in.spec.ts tests',
+      '  step: Run it twenty times pnpm test sign-in --repeat 20 common.chat.tools.failed 3 of 20 runs failed',
       '  answered: Which fix? Wait for the toast',
-      '  call: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
+      '  step: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',
       '  changes: sign-in.spec.ts tests +2 −1',
       `  trail: ${clock('2026-10-30T10:01:20.000Z')}`,
@@ -154,10 +154,10 @@ describe('a session replayed from its transcript', () => {
 
     // A read alone is its own row, and the failed command ends any run of reads.
     expect(outline(chat.container).slice(3, 5)).toEqual([
-      '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
+      '  step: sessions.chat.verb.read sign-in.spec.ts tests',
+      '  step: Run it twenty times pnpm test sign-in --repeat 20 common.chat.tools.failed 3 of 20 runs failed',
     ]);
-    expect(screen.queryByRole('button', { name: /sessions\.chat\.explored/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /common\.chat\.tools\.explored/ })).toBeNull();
     // Its first line in red under the row, and the whole output once it opens.
     expect(screen.getByText('3 of 20 runs failed')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /pnpm test sign-in --repeat 20/ }));
@@ -202,7 +202,7 @@ describe('a session replayed from its transcript', () => {
       'you: Now run the whole suite',
       '▾ sessions.chat.turn.worked 1m 32s · sessions.chat.turn.speed{"rate":54}',
       '  reply: Running the suite.',
-      '  call: Run the suite pnpm test',
+      '  step: Run the suite pnpm test',
       '  reply: All 212 tests pass.',
       `  trail: ${clock('2026-10-30T10:06:32.000Z')}`,
     ]);
@@ -212,11 +212,11 @@ describe('a session replayed from its transcript', () => {
     expect(outline(chat.container).slice(0, 9)).toEqual([
       'you: The sign-in test is flaky — find out why',
       '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
-      '  thinking: sessions.chat.thoughtFor{"seconds":4}',
-      '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
+      '  step: sessions.chat.thoughtFor{"seconds":4}',
+      '  step: sessions.chat.verb.read sign-in.spec.ts tests',
+      '  step: Run it twenty times pnpm test sign-in --repeat 20 common.chat.tools.failed 3 of 20 runs failed',
       '  answered: Which fix? Wait for the toast',
-      '  call: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
+      '  step: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',
       '  changes: sign-in.spec.ts tests +2 −1',
     ]);

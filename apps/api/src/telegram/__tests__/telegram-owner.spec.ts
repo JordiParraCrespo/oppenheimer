@@ -1,4 +1,7 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   TELEGRAM_OWNER_LINK_TTL_MS,
   TelegramAccountEntity,
@@ -10,22 +13,24 @@ import {
 } from '../domain/telegram-inbound.policy';
 import { splitTelegramText } from '../domain/telegram-text.policy';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 /**
  * Who a Telegram bot answers: only the owner the one-time `start` link
  * recorded, in their own direct chat; nobody else's message reaches a bot.
  */
 
 const OWNER = '111';
-const BOT = 'bot-1';
+const BOT = testId<BotId>('bot-1');
 
 function connected(): TelegramAccountEntity {
   const account = TelegramAccountEntity.link({
-    organizationId: 'org',
-    userId: 'user',
-    hostId: 'host',
+    organizationId: testId('org'),
+    userId: testId('user'),
+    hostId: testId('host'),
     label: 'Shop',
   });
-  account.report({ state: 'connected', botId: '7000', username: 'shop_bot' });
+  account.report({ state: 'connected', botId: '7000', username: 'shop_bot' }, NOW);
   return account;
 }
 
@@ -47,7 +52,9 @@ describe('the owner link', () => {
     const account = connected();
     const { code, expiresAt } = account.openOwnerLink(now);
 
-    expect(expiresAt.getTime() - now.getTime()).toBe(TELEGRAM_OWNER_LINK_TTL_MS);
+    expect(Time.fromDate(expiresAt).since(Time.fromDate(now)).toMilliseconds()).toBe(
+      TELEGRAM_OWNER_LINK_TTL_MS,
+    );
     expect(account.ownerLinkCodeHash).not.toContain(code);
     expect(account.claimOwner('not-the-code', OWNER, now)).toBe(false);
     expect(account.claimOwner(code, OWNER, now)).toBe(true);
@@ -60,7 +67,7 @@ describe('the owner link', () => {
     const now = new Date('2026-11-09T10:00:00Z');
     const account = connected();
     const { code } = account.openOwnerLink(now);
-    const late = new Date(now.getTime() + TELEGRAM_OWNER_LINK_TTL_MS);
+    const late = Time.fromDate(now).add(Duration.milliseconds(TELEGRAM_OWNER_LINK_TTL_MS)).toDate();
     expect(account.claimOwner(code, OWNER, late)).toBe(false);
     expect(account.ownerTelegramId).toBeNull();
   });
@@ -68,11 +75,11 @@ describe('the owner link', () => {
   // What breaks this: a new token for another Telegram bot keeping the old owner.
   it('forgets the owner when the account now holds a different Telegram bot', () => {
     const account = connected();
-    const { code } = account.openOwnerLink(new Date());
-    account.claimOwner(code, OWNER, new Date());
-    account.report({ state: 'connected', botId: '7000' });
+    const { code } = account.openOwnerLink(NOW);
+    account.claimOwner(code, OWNER, NOW);
+    account.report({ state: 'connected', botId: '7000' }, NOW);
     expect(account.isOwner(OWNER)).toBe(true);
-    account.report({ state: 'connected', botId: '8000' });
+    account.report({ state: 'connected', botId: '8000' }, NOW);
     expect(account.ownerTelegramId).toBeNull();
   });
 });

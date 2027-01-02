@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
+import type { HostId, ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import {
   type ProjectRepositoryFake,
@@ -17,8 +18,8 @@ import { CreateProjectCommand } from '../create-project.command';
 import { CreateProjectCommandHandler } from '../create-project.command-handler';
 
 const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
-  userId: 'member-1',
-  organizationId: 'org-acme',
+  userId: testId('member-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -31,7 +32,7 @@ const INPUT = {
     { installationId: 'installation-1', githubRepoId: 7, baseBranch: 'main', isDefault: true },
     { installationId: 'installation-1', githubRepoId: 42, baseBranch: 'dev', isDefault: false },
   ],
-  defaultHostId: 'host-1',
+  defaultHostId: testId<HostId>('host-1'),
   defaultAgent: 'claude-code' as const,
 };
 
@@ -66,11 +67,18 @@ describe('CreateProjectCommandHandler', () => {
     handler = new CreateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
   });
 
-  it('creates the project with its repositories and defaults', async () => {
-    const project = await handler.execute(
-      new CreateProjectCommand({ scope: scope(), input: INPUT }),
-    );
+  /** The project of the last insert, the one that landed. */
+  const inserted = () => {
+    const last = vi.mocked(projects.insert).mock.lastCall;
+    if (!last) throw new Error('no project was inserted');
+    return last[0];
+  };
 
+  it('creates the project with its repositories and defaults', async () => {
+    const id = await handler.execute(new CreateProjectCommand({ scope: scope(), input: INPUT }));
+
+    const project = inserted();
+    expect(id).toBe(project.id);
     expect(project.name).toBe('Client sites');
     expect(project.slug).toBe('client-sites');
     expect(project.organizationId).toBe('org-acme');
@@ -84,12 +92,10 @@ describe('CreateProjectCommandHandler', () => {
   it('takes the id-suffixed slug when the plain one is held', async () => {
     taken.add('client-sites');
 
-    const project = await handler.execute(
-      new CreateProjectCommand({ scope: scope(), input: INPUT }),
-    );
+    const id = await handler.execute(new CreateProjectCommand({ scope: scope(), input: INPUT }));
 
     // Derived from the row itself, so it can be read back to the project.
-    expect(project.slug).toBe(`client-sites-${project.id.replace(/-/g, '').slice(0, 8)}`);
+    expect(inserted().slug).toBe(`client-sites-${id.replace(/-/g, '').slice(0, 8)}`);
   });
 
   it('refuses when the caller has no active workspace', async () => {

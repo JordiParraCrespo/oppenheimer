@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, loggedStack } from '@oppenheimer/backend-core';
-import type { VoiceTranscriptionDto } from '@oppenheimer/shared';
+import type { OrganizationId, VoiceTranscriptionDto } from '@oppenheimer/shared';
 import { TranscribeVoiceCommand } from '../../../voice/commands/transcribe-voice/transcribe-voice.command';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
@@ -58,7 +58,7 @@ export class TranscribeWhatsappVoiceNoteCommandHandler
     }
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const message = await this.messages.findById(ref, command.messageRowId);
+    const message = (await this.messages.findById(ref, command.messageRowId)).into();
     if (!message || !isWhatsappVoiceNote(message)) {
       return whatsappVoiceNoteText(null, { heard: false, reason: 'it is no longer kept' });
     }
@@ -83,7 +83,10 @@ export class TranscribeWhatsappVoiceNoteCommandHandler
     return whatsappVoiceNoteText(seconds, heard);
   }
 
-  private async hear(organizationId: string, audio: Buffer): Promise<WhatsappVoiceNoteHearing> {
+  private async hear(
+    organizationId: OrganizationId,
+    audio: Buffer,
+  ): Promise<WhatsappVoiceNoteHearing> {
     try {
       const { text } = await this.commandBus.execute<TranscribeVoiceCommand, VoiceTranscriptionDto>(
         new TranscribeVoiceCommand({

@@ -1,6 +1,9 @@
+import type { UserId } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
+
 /** A person's stored GitHub user grant, its tokens still sealed. */
 export interface GithubUserGrantRecord {
-  userId: string;
+  userId: UserId;
   githubUserId: number;
   login: string;
   accessTokenSealed: Buffer;
@@ -15,7 +18,7 @@ export interface GithubUserGrantRecord {
  * GitHub module's own resolvers are its only readers.
  */
 export interface GithubUserGrantRepositoryPort {
-  findByUserId(userId: string): Promise<GithubUserGrantRecord | null>;
+  findByUserId(userId: UserId): Promise<Option<GithubUserGrantRecord>>;
   /** Keeps a grant the person just gave, over whatever they had. */
   upsert(grant: GithubUserGrantRecord): Promise<void>;
   /**

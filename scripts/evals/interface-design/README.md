@@ -25,19 +25,20 @@ The agent gets the task in a throwaway clone of `--ref` (default `HEAD`), with
 `scripts/evals` deleted so the rubric is out of its reach, and the
 SessionStart hooks removed (one would start a stack on this machine's ports,
 the other would stream the run to a console). It installs, builds the
-console's packages, makes the change and commits. It does not start the stack
+console's packages, makes the change and commits. Where the packages
+of `--ref` do not build, no agent runs and every run is unsure. It does not start the stack
 or take screenshots: what is graded is the change, not the pictures.
 
-Grading reads the agent's whole diff two ways:
+Grading reads the agent's whole diff. Beside `committed`:
 
 | Signal | Means |
 | --- | --- |
-| `tells` | added lines that match a mechanical tell: in code, `transition-all`, `font-bold` and heavier, `hover:scale-`, an edge stripe, a gradient, `uppercase`, `animate-pulse`; in `packages/translations`, "click here/to", "Learn more", "Submit", "Please", "Oops", "Are you sure", AI vocabulary, a trailing arrow or exclamation mark, an em dash between words; an emoji in either. Fewer is better |
-| `rubric` | a judge model (`--judge`, default the agent's model) reads the diff against the case's rubric lines and marks each met or not, citing the diff |
-| `read rule` | the agent opened `interface-design.md` (reported, not needed for a pass). On a commit with the `rules-first` hook it is told to, before its first larger edit of a screen, so there a yes says little |
+| `no tells` | added lines that match a mechanical tell: in code, `transition-all`, `font-bold` and heavier, `hover:scale-`, an edge stripe, a gradient, `uppercase`, `animate-pulse`; in `packages/translations`, "click here/to", "Learn more", "Submit", "Please", "Oops", "Are you sure", AI vocabulary, a trailing arrow or exclamation mark, an em dash between words; an emoji in either |
+| one check for each line of the rubric | a judge model (`--judge`, default the agent's model, and named in the report) reads the diff and the repository and says whether the line is met, citing the diff. A judge that fails, or passes over a line, leaves that check unsure, and the run too unless another check is wrong |
+| "read the rule n/m", on the case's line, and on the totals' line for all of them | the agent opened `interface-design.md` (shown, not needed for a pass). On a commit with the `rules-first` hook it is told to, before its first larger edit of a screen, so there a yes says little |
 
-A case passes when the agent committed, the diff has no tell, and every
-rubric line is met. A tell is a pattern, so read each one in the report:
+A run is right when `committed`, `no tells` and every line of the rubric are, and a case passes when more than half of its
+runs are. A tell is a pattern, so read each one in the report:
 `uppercase` on a real `.eyebrow` section heading is allowed by the rule.
 
 Most of the tells in copy are also refused by `pnpm check:practices`
@@ -46,14 +47,15 @@ what a reviewer is asked before a push (`scripts/practices/questions/console.jso
 No agent pushes here, so a run says nothing about that review.
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk           # once
 node scripts/evals/interface-design/run.mjs                    # every case, on HEAD (default claude-sonnet-5-5)
 node scripts/evals/interface-design/run.mjs --ref origin/main  # the baseline: before the rule
-node scripts/evals/interface-design/run.mjs --case artifacts-search --trials 3
-node scripts/evals/interface-design/run.mjs --grade <report>   # re-grade a saved report
+node scripts/evals/interface-design/run.mjs --case artifacts-search --runs 3
+node scripts/evals/interface-design/run.mjs --grade <report>   # a saved report again, judged from the diff alone
 ```
 
 The two refs can run at once: each has its own clone in the temp directory.
-Reports go to `results/` (git-ignored), written after each case. This is not a
+Reports go to `reports/` (git-ignored), written after each run. This is not a
 CI job: every case is a full agent run, a few minutes and well under a dollar
 to a couple of dollars each.
 

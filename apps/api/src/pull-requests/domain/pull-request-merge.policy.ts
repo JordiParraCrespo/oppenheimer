@@ -1,4 +1,8 @@
-import type { PullRequestMergeBlocker, PullRequestScope } from '@oppenheimer/shared';
+import type {
+  PullRequestCheckState,
+  PullRequestMergeBlocker,
+  PullRequestScope,
+} from '@oppenheimer/shared';
 import { Time } from '@oppenheimer/shared/time';
 import { type ReviewVerdict, verdictsByReviewer } from './pull-request-reviewer.policy';
 
@@ -11,9 +15,31 @@ export interface MergeFacts {
   mergeable: boolean | null;
   mergeableState: string;
   /** `unavailable`: GitHub would not show them, so nothing says the merge would pass. */
-  checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+  checks: PullRequestCheckState;
   /** Each reviewer's latest verdict. */
   verdicts: readonly ReviewVerdict[];
+}
+
+/** What GitHub said of the head's checks, as far as a tally of them reads. */
+export interface CheckTally {
+  state: PullRequestCheckState;
+  total: number;
+  passed: number;
+  failed: number;
+  pending: number;
+}
+
+/** How the checks stand. None read is `unavailable`, never `none`: GitHub would not show them. */
+export function checkStateOf(checks: Pick<CheckTally, 'state'> | null): PullRequestCheckState {
+  return checks?.state ?? 'unavailable';
+}
+
+/** The checks counted, with the ones that failed; nothing counted where GitHub would not show them. */
+export function checkTallyOf<TFailing>(
+  checks: (CheckTally & { failing?: TFailing[] }) | null,
+): CheckTally & { failing: TFailing[] } {
+  if (checks) return { ...checks, failing: checks.failing ?? [] };
+  return { state: checkStateOf(null), total: 0, passed: 0, failed: 0, pending: 0, failing: [] };
 }
 
 /** What holds a pull request, first match wins, so the queue names the one thing to do next. */
@@ -42,6 +68,14 @@ export function mergeBlocker(facts: MergeFacts): MergeBlocker | null {
 
 export type GateState = 'done' | 'failed' | 'pending';
 
+const CHECKS_GATE: Record<PullRequestCheckState, GateState> = {
+  failing: 'failed',
+  running: 'pending',
+  unavailable: 'pending',
+  passing: 'done',
+  none: 'done',
+};
+
 /**
  * The path to merge: checks, conflicts, merge, each met, failed or still to
  * come. Review is not a gate of its own: what a review holds is the merge's
@@ -49,15 +83,15 @@ export type GateState = 'done' | 'failed' | 'pending';
  */
 export function mergeGates(facts: MergeFacts): Record<'checks' | 'conflicts' | 'merge', GateState> {
   return {
-    checks:
-      facts.checks === 'failing'
-        ? 'failed'
-        : facts.checks === 'running' || facts.checks === 'unavailable'
-          ? 'pending'
-          : 'done',
-    conflicts: hasConflicts(facts) ? 'failed' : facts.mergeable === null ? 'pending' : 'done',
+    checks: CHECKS_GATE[facts.checks],
+    conflicts: conflictsGate(facts),
     merge: facts.merged ? 'done' : 'pending',
   };
+}
+
+function conflictsGate(facts: MergeFacts): GateState {
+  if (hasConflicts(facts)) return 'failed';
+  return facts.mergeable === null ? 'pending' : 'done';
 }
 
 /** Each reviewer's latest verdict, oldest review first in, dismissals and pending drafts left out. */

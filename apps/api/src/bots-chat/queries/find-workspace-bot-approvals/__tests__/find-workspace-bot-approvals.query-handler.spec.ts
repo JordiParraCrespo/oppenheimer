@@ -1,8 +1,8 @@
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
-import { WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
+import { type BotId, WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
-import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
+import type { BotNameReader } from '../../../../bots/database/bot.repository.port';
 import { botApprovalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
@@ -15,11 +15,11 @@ import { FindWorkspaceBotApprovalsQueryHandler } from '../find-workspace-bot-app
  * whose bot the caller cannot see is left out rather than shown nameless.
  * The SQL (status, order, workspace) is the integration suite's.
  */
-const scope: AccessScope = emptyScope('user-1', 'org-1');
+const scope: AccessScope = emptyScope(testId('user-1'), testId('org-1'));
 
-function approval(botId: string) {
+function approval(botId: BotId) {
   return BotApprovalEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     botId,
     turnId: 'turn-1',
     tool: 'sessions_start',
@@ -32,8 +32,8 @@ function setup(found: BotApprovalEntity[], bots: { id: string; name: string }[])
   const approvals: Pick<BotApprovalRepositoryPort, 'findInWorkspace'> = {
     findInWorkspace: vi.fn(async () => found),
   };
-  const botRepo: Pick<BotRepositoryPort, 'findAll'> = {
-    findAll: vi.fn(async () => bots.map(storedBot)),
+  const botRepo: BotNameReader = {
+    namesById: vi.fn(async () => new Map(bots.map((bot) => [bot.id, bot.name]))),
   };
   const handler = new FindWorkspaceBotApprovalsQueryHandler(
     botRepositoryFake(botRepo),
@@ -44,8 +44,8 @@ function setup(found: BotApprovalEntity[], bots: { id: string; name: string }[])
 
 describe('FindWorkspaceBotApprovalsQueryHandler', () => {
   it("names each card's bot, in the order the store read them, through the caller's scope", async () => {
-    const ops = approval('bot-ops');
-    const docs = approval('bot-docs');
+    const ops = approval(testId('bot-ops'));
+    const docs = approval(testId('bot-docs'));
     const { handler, botRepo } = setup(
       [ops, docs],
       [
@@ -60,7 +60,7 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
       { approval: ops, botName: 'Ops' },
       { approval: docs, botName: 'Docs' },
     ]);
-    expect(botRepo.findAll).toHaveBeenCalledWith(scope);
+    expect(botRepo.namesById).toHaveBeenCalledWith(scope);
   });
 
   /**
@@ -80,7 +80,7 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
   });
 
   it('leaves out a card whose bot the caller cannot read', async () => {
-    const { handler } = setup([approval('bot-hidden')], [{ id: 'bot-ops', name: 'Ops' }]);
+    const { handler } = setup([approval(testId('bot-hidden'))], [{ id: 'bot-ops', name: 'Ops' }]);
     await expect(
       handler.execute(new FindWorkspaceBotApprovalsQuery(scope, 'pending')),
     ).resolves.toEqual([]);

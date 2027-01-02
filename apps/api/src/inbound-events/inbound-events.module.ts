@@ -9,6 +9,7 @@ import type { WatchedSubjectsPort } from './application/watched-subjects.port';
 import { WatchedSubjectsRegistry } from './application/watched-subjects.registry';
 import { ProcessInboundDeliveryCommandHandler } from './commands/process-inbound-delivery/process-inbound-delivery.command-handler';
 import { ReceiveInboundDeliveryCommandHandler } from './commands/receive-inbound-delivery/receive-inbound-delivery.command-handler';
+import { RestageUnprocessedDeliveriesCommandHandler } from './commands/restage-unprocessed-deliveries/restage-unprocessed-deliveries.command-handler';
 import { InboundDeliveryOrmEntity } from './database/inbound-delivery.orm-entity';
 import { InboundEventMapper } from './database/inbound-event.mapper';
 import { InboundEventOrmEntity } from './database/inbound-event.orm-entity';
@@ -41,6 +42,7 @@ import { InboundEventsProcessor } from './infrastructure/inbound-events.processo
   providers: [
     ReceiveInboundDeliveryCommandHandler,
     ProcessInboundDeliveryCommandHandler,
+    RestageUnprocessedDeliveriesCommandHandler,
     InboundEventMapper,
     ExternalEventSourceRegistry,
     WatchedSubjectsRegistry,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { utf8ByteLength } from '../text/utf8-byte-length.js';
 import { absoluteUrlSchema } from './scalars.js';
 
 /**
@@ -19,6 +20,14 @@ export const VISUAL_SERIES_MAX = 5;
 
 /** A spec's ceiling, in bytes of its JSON: what one transcript entry may carry. */
 export const VISUAL_BYTES_MAX = 60 * 1024;
+
+/** The title of a visual, or of a block in it. */
+export const VISUAL_TITLE_MAX = 120;
+export const VISUAL_SUBTITLE_MAX = 240;
+
+/** The most bars a `progress` block holds, and the most links a `links` block does. */
+export const VISUAL_PROGRESS_ITEMS_MAX = 12;
+export const VISUAL_LINKS_MAX = 12;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const label = text(80);
@@ -80,7 +89,7 @@ const seriesSchema = z
   .strict();
 
 const chartFields = {
-  title: z.string().max(120).optional(),
+  title: z.string().max(VISUAL_TITLE_MAX).optional(),
   /** The x axis: a label per point ("Mon", "Sep 5", "v1.2"). */
   labels: z.array(z.string().max(40)).min(1).max(200),
   series: z.array(seriesSchema).min(1).max(VISUAL_SERIES_MAX),
@@ -96,7 +105,7 @@ const areaBlock = z.object({ type: z.literal('area'), ...chartFields }).strict()
 const ringBlock = z
   .object({
     type: z.literal('ring'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     /** Over the total, in the middle: "Merged". */
     total: z.string().max(40).optional(),
     segments: z
@@ -110,7 +119,7 @@ const ringBlock = z
 const rankingBlock = z
   .object({
     type: z.literal('ranking'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     items: z
       .array(
         z
@@ -128,7 +137,7 @@ const cellSchema = z.union([finite, z.string().max(200), z.null()]);
 const tableBlock = z
   .object({
     type: z.literal('table'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     columns: z
       .array(
         z
@@ -148,7 +157,7 @@ const tableBlock = z
 const checklistBlock = z
   .object({
     type: z.literal('checklist'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     items: z
       .array(
         z
@@ -163,7 +172,7 @@ const checklistBlock = z
 const progressBlock = z
   .object({
     type: z.literal('progress'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     items: z
       .array(
         z
@@ -176,7 +185,7 @@ const progressBlock = z
           .strict(),
       )
       .min(1)
-      .max(12),
+      .max(VISUAL_PROGRESS_ITEMS_MAX),
     format: numberFormatSchema.optional(),
   })
   .strict();
@@ -188,7 +197,7 @@ export type VisualTone = (typeof visualTones)[number];
 const recordBlock = z
   .object({
     type: z.literal('record'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     status: z
       .object({ label: text(40), tone: z.enum(visualTones).optional() })
       .strict()
@@ -204,7 +213,7 @@ const calloutBlock = z
   .object({
     type: z.literal('callout'),
     tone: z.enum(visualTones).optional(),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     text: text(1000),
   })
   .strict();
@@ -225,7 +234,7 @@ export const VISUAL_HTML_MAX = 50_000;
 const htmlBlock = z
   .object({
     type: z.literal('html'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     html: text(VISUAL_HTML_MAX),
     /** A first height, in pixels, until the page reports its own. */
     height: z.number().int().min(80).max(1200).optional(),
@@ -235,13 +244,13 @@ const htmlBlock = z
 const linksBlock = z
   .object({
     type: z.literal('links'),
-    title: z.string().max(120).optional(),
+    title: z.string().max(VISUAL_TITLE_MAX).optional(),
     items: z
       .array(
         z.object({ label, url: httpsUrl, description: z.string().max(200).optional() }).strict(),
       )
       .min(1)
-      .max(12),
+      .max(VISUAL_LINKS_MAX),
   })
   .strict();
 
@@ -286,8 +295,8 @@ export const visualBlockTypes = [
 
 export const visualSchema = z
   .object({
-    title: text(120),
-    subtitle: z.string().max(240).optional(),
+    title: text(VISUAL_TITLE_MAX),
+    subtitle: z.string().max(VISUAL_SUBTITLE_MAX).optional(),
     blocks: z.array(blockSchema).min(1).max(VISUAL_BLOCKS_MAX),
   })
   .strict()
@@ -322,11 +331,10 @@ export type Visual = z.infer<typeof visualSchema>;
 
 /** A path as the agent wrote it: `blocks[2].series[0].values`. */
 function pathOf(path: readonly PropertyKey[]): string {
-  return path.reduce<string>(
-    (out, part) =>
-      typeof part === 'number' ? `${out}[${part}]` : out ? `${out}.${String(part)}` : String(part),
-    '',
-  );
+  return path.reduce<string>((out, part) => {
+    if (typeof part === 'number') return `${out}[${part}]`;
+    return out ? `${out}.${String(part)}` : String(part);
+  }, '');
 }
 
 /**
@@ -355,21 +363,11 @@ export function visualErrors(error: z.ZodError): string[] {
   });
 }
 
-/** A string's length in UTF-8, counted by code point: what the transcript stores. */
-function utf8Bytes(value: string): number {
-  let bytes = 0;
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
-}
-
 export type VisualParse = { ok: true; visual: Visual } | { ok: false; errors: string[] };
 
 /** A spec read and checked: the visual, or the faults with their paths. */
 export function parseVisual(input: unknown): VisualParse {
-  const bytes = utf8Bytes(JSON.stringify(input) ?? '');
+  const bytes = utf8ByteLength(JSON.stringify(input) ?? '');
   if (bytes > VISUAL_BYTES_MAX) {
     return {
       ok: false,

@@ -1,11 +1,15 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { TelegramAccountEntity } from '../../../telegram/domain/telegram-account.entity';
 import type { TelegramMessage } from '../../../telegram/domain/telegram-message.types';
 import { FindTelegramAccountsQuery } from '../../../telegram/queries/find-telegram-accounts/find-telegram-accounts.query';
 import { ReadTelegramChatQuery } from '../../../telegram/queries/read-telegram-chat/read-telegram-chat.query';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { describeTelegramAccount } from '../channels/bot-telegram-text.policy';
 import { BotTelegramToolsFactory } from '../channels/bot-telegram-tools.factory';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
@@ -18,9 +22,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * are its specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -28,22 +32,26 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
 const SHOP = TelegramAccountEntity.link({
-  organizationId: 'org-1',
-  userId: 'owner-1',
-  hostId: 'host-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
+  hostId: testId('host-1'),
   label: 'Shop',
 });
-SHOP.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+SHOP.report(
+  { state: 'connected', botId: '7012345678', username: 'shop_helper_bot' },
+  CALL_CLOCK.now().toDate(),
+);
 
 const HOSTILE: TelegramMessage = {
   id: 'm1',
   accountId: SHOP.id,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   externalId: '42',
   chatId: '123456789',
   chatKind: 'direct',
@@ -168,5 +176,23 @@ describe('BotTelegramToolsFactory', () => {
       .run({ chat: 'Marta', text: 'Green since 10:12.' }, { signal });
     expect(ctx.approvals.request).toHaveBeenCalled();
     expect(command).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['connected', true, 'connected)'],
+    ['connecting', true, 'connecting)'],
+    ['revoked', true, promptText('telegram/tools.account-needs-reconnect', { status: 'revoked' })],
+    ['connected', false, promptText('telegram/tools.account-host-offline')],
+  ] as const)('names a %s bot’s state with its host online %s', (state, hostOnline, words) => {
+    const account = TelegramAccountEntity.link({
+      organizationId: testId('org-1'),
+      userId: testId('owner-1'),
+      hostId: testId('host-1'),
+      label: 'Shop',
+    });
+    account.report({ state }, CALL_CLOCK.now().toDate());
+    expect(describeTelegramAccount(account, hostOnline)).toContain(
+      `"Shop" not checked yet (account id ${account.id}, ${words}`,
+    );
   });
 });

@@ -44,6 +44,7 @@ export class IssueSharedAttachTicketHttpController {
     code: 'SESSIONS_008',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   issue(
     @Body() body: IssueSharedAttachTicketRequest,
     @CurrentShareViewer() viewer: SessionShareViewer | null,

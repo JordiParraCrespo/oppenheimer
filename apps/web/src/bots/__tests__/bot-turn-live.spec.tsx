@@ -35,6 +35,7 @@ const delegate: BotToolStep = {
   mailDraft: null,
   visual: null,
   rateLimit: null,
+  outcome: null,
 };
 
 const child = (
@@ -59,6 +60,7 @@ describe('BotTurnLive', () => {
           child('Check acme/api#12', 'completed', ['get_pull_request']),
           child('Check acme/api#13', 'running', ['list_pull_requests', 'get_pull_request']),
           child('Check acme/api#14', 'timed_out'),
+          child('Check acme/api#15', 'queued'),
         ]}
         writing={false}
         provider="Anthropic"
@@ -67,17 +69,20 @@ describe('BotTurnLive', () => {
     );
 
     expect(screen.getByRole('status').textContent).toContain(
-      'bots.chat.activity.delegatingDone {"count":3,"done":2}',
+      'common.chat.tools.live.agentsDone {"count":4,"done":2}',
     );
-    const [, running, timedOut] = screen.getAllByRole('listitem');
+    const [ended, running, timedOut, waiting] = screen.getAllByRole('listitem');
+    expect([ended, running, waiting].map((line) => line?.hasAttribute('data-live'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(waiting?.textContent).toContain('subagent.queued');
     fireEvent.click(within(running as HTMLElement).getByRole('button'));
     expect(running?.textContent).toContain('Check acme/api#13');
     expect(running?.textContent).toContain('List pull requests, Get pull request');
-    expect(timedOut?.getAttribute('data-tone')).toBe('danger');
-    // A line too narrow for the state still says it whole in its tooltip.
-    expect(
-      within(timedOut as HTMLElement).getByTitle(/subagent\.timed_out · .*seconds/),
-    ).toBeTruthy();
+    expect(within(timedOut as HTMLElement).getByText(/subagent\.timed_out/)).toBeTruthy();
+    expect(within(timedOut as HTMLElement).getByText(/activity\.seconds/)).toBeTruthy();
   });
 
   it('says only what the call is doing when the stream has not told of its children', () => {
@@ -92,8 +97,28 @@ describe('BotTurnLive', () => {
       />,
     );
 
-    expect(screen.getByRole('status').textContent).toContain('bots.chat.activity.delegating');
-    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByRole('status').textContent).toContain('common.chat.tools.live.agents');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  // What breaks this: "Using Run command" for the minutes a build takes, with
+  // no word of which command is running.
+  it('names the command that is running', () => {
+    render(
+      <BotTurnLive
+        queued={false}
+        step={{ ...delegate, name: 'hosts_run', input: { host: 'h', argv: ['pnpm', 'build'] } }}
+        subagents={undefined}
+        writing={false}
+        provider="Anthropic"
+        since={new Date(Date.now() - 26_000)}
+      />,
+    );
+    // The clock is on the line and outside the status, so it is not read out every second.
+    expect(screen.getByRole('status').textContent).toBe(
+      'common.chat.tools.live.command {} pnpm build',
+    );
+    expect(screen.getByRole('listitem').textContent).toMatch(/2[67]/);
   });
 
   it('says the provider is limiting requests while the engine waits on it', () => {
@@ -111,6 +136,23 @@ describe('BotTurnLive', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'bots.chat.turn.retrying.rate_limit {"provider":"Anthropic"}',
     );
+  });
+
+  it('runs no clock while the turn waits in the queue', () => {
+    const line = (queued: boolean) => (
+      <BotTurnLive
+        queued={queued}
+        step={undefined}
+        subagents={undefined}
+        writing={false}
+        provider="Anthropic"
+        since={new Date(Date.now() - 26_000)}
+      />
+    );
+    const { rerender } = render(line(true));
+    expect(screen.getByRole('status').textContent).not.toMatch(/2[67]/);
+    rerender(line(false));
+    expect(screen.getByRole('status').textContent).toMatch(/2[67]/);
   });
 
   it('says the turn’s thinking word once it no longer waits', () => {

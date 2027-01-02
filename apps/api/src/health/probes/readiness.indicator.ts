@@ -43,6 +43,7 @@ export class ReadinessIndicator {
 
   private async checkDatabase(): Promise<DependencyStatusDto> {
     try {
+      // allow(plain-error): the `catch` below logs it, and the probe answers that the dependency is down
       if (!this.dataSource.isInitialized) throw new Error('the data source is not initialized');
       await withDeadline('PostgreSQL', this.databaseTimeoutMs, () =>
         this.dataSource.query('SELECT 1'),
@@ -65,12 +66,13 @@ export class ReadinessIndicator {
   private failed(dependency: string, error: unknown): DependencyStatusDto {
     if (error instanceof DependencyTimeoutError) {
       this.logger.error({
-        message: `Readiness: ${dependency} timed out`,
+        message: 'Readiness check timed out',
+        dependency,
         timeoutMs: error.timeoutMs,
       });
     } else {
       this.logger.error(
-        { message: `Readiness: ${dependency} failed`, error: loggedError(error) },
+        { message: 'Readiness check failed', dependency, error: loggedError(error) },
         loggedStack(error),
       );
     }

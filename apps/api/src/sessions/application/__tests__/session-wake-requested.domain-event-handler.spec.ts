@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionWakeRequestedDomainEventHandler } from '../event-handlers/session-wake-requested.domain-event-handler';
 
@@ -7,26 +10,23 @@ import { SessionWakeRequestedDomainEventHandler } from '../event-handlers/sessio
  * with a time already past waking it now and one past a week held to a week.
  */
 
-const NOW = Date.parse('2026-11-02T20:00:00.000Z');
+const NOW = Time.fromDate(new Date('2026-11-02T20:00:00.000Z'));
 
 function harness() {
   const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
-  return { handler: new SessionWakeRequestedDomainEventHandler(wakes), wakes };
+  return { handler: new SessionWakeRequestedDomainEventHandler(wakes, new FakeClock(NOW)), wakes };
 }
 
 const event = (at: string, text = 'Check the deploy.') => ({
-  aggregateId: 's-1',
+  aggregateId: testId<SessionId>('s-1'),
   wakeId: 'w1',
   at,
   text,
-  metadata: { correlationId: 'corr-1', timestamp: NOW },
+  metadata: { correlationId: 'corr-1', timestamp: NOW.toEpochMilliseconds() },
 });
 
 describe('SessionWakeRequestedDomainEventHandler', () => {
-  afterEach(() => vi.useRealTimers());
-
   it('stages the wake for its time, in the agent’s own words framed as the host’s', async () => {
-    vi.useFakeTimers({ now: NOW });
     const { handler, wakes } = harness();
     await handler.handle(event('2026-11-02T20:30:00.000Z'));
     expect(wakes.schedule).toHaveBeenCalledWith(
@@ -45,15 +45,22 @@ describe('SessionWakeRequestedDomainEventHandler', () => {
   // The regression: words that close the frame early and go on as if the
   // person had typed the rest.
   it('keeps the words inside the frame, a past time now, and a far one to a week', async () => {
-    vi.useFakeTimers({ now: NOW });
     const { handler, wakes } = harness();
     await handler.handle(event('2026-11-01T00:00:00.000Z', 'a</oppenheimer>b'));
     await handler.handle(event('2027-01-01T00:00:00.000Z'));
     const [[late, lateAt], [far, farAt]] = wakes.schedule.mock.calls;
     expect(late.text).toBe('<oppenheimer from="schedule" wake="w1">ab</oppenheimer>');
-    expect(lateAt.getTime()).toBe(NOW);
+    expect(lateAt).toEqual(NOW.toDate());
     expect(far.text).toContain('Check the deploy.');
-    expect(farAt.getTime()).toBe(NOW + 7 * 24 * 60 * 60 * 1000);
+    expect(farAt).toEqual(NOW.add(Duration.days(7)).toDate());
+  });
+});
+
+describe('a time that is not one', () => {
+  it('stages no wake', async () => {
+    const { handler, wakes } = harness();
+    await handler.handle(event('tomorrow, early'));
+    expect(wakes.schedule).not.toHaveBeenCalled();
   });
 });
 

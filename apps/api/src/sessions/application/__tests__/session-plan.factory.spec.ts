@@ -1,4 +1,6 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import { projectLookupFake } from '../../../projects/__tests__/projects-ports.spec-support';
 import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
@@ -12,22 +14,22 @@ import { SessionPlanFactory } from '../launch/session-plan.factory';
  */
 function session() {
   return WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
   });
 }
 
-function checkout(sessionId: string, githubRepoId: string, directoryName: string) {
+function checkout(sessionId: SessionId, githubRepoId: string, directoryName: string) {
   return SessionCheckoutEntity.create({
     id: `checkout-${githubRepoId}`,
     createdAt: new Date(),
     updatedAt: new Date(),
     props: {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       sessionId,
       installationId: 'installation-1',
       githubRepoId,

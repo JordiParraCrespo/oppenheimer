@@ -1,4 +1,6 @@
 import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type {
   WhatsappChat,
   WhatsappChatPlace,
@@ -9,7 +11,7 @@ import type {
 
 /** Which account's messages: the account and its workspace, always together. */
 export interface WhatsappAccountRef {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
 }
 
@@ -20,7 +22,7 @@ export interface WhatsappAccountRef {
  */
 export interface WhatsappMessagesOwed {
   /** The number's default bot, for a chat with no switch at or before a message. */
-  answeringBotId: string | null;
+  answeringBotId: BotId | null;
   /** Whether a new message is the owner's, to be placed. */
   isOwners: (message: WhatsappMessageDraft) => boolean;
   eventFor: (message: WhatsappStoredMessage, place: WhatsappChatPlace) => DomainEvent | null;
@@ -75,14 +77,14 @@ export interface WhatsappMessageRepositoryPort {
     messages: readonly Pick<WhatsappMessage, 'chatId' | 'externalId'>[],
   ): Promise<WhatsappMessage[]>;
   /** One stored message by its row id: what a reply quotes. */
-  findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null>;
+  findById(account: WhatsappAccountRef, id: string): Promise<Option<WhatsappMessage>>;
   /** Keeps what a voice note says on its row, unless one is already there. */
   saveTranscript(account: WhatsappAccountRef, id: string, transcript: string): Promise<void>;
   /**
-   * The chat's bot now: the bot of its latest switch by name, or null when
+   * The chat's bot now: the bot of its latest switch by name, or none when
    * none was made (the number's default then answers).
    */
-  findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null>;
+  findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<Option<string>>;
   /** Of `messages`, those already kept (same chat and id), as `chat/id`. */
   findStored(
     account: WhatsappAccountRef,

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 /** One normalized event in one workspace. Append-only. */
@@ -19,7 +20,7 @@ export class InboundEventOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid', nullable: true })
   inboundDeliveryId!: string | null;

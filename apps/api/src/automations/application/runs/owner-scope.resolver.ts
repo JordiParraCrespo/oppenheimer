@@ -4,6 +4,7 @@ import {
   SCOPE_RESOLVER,
   type ScopeResolverPort,
 } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
 
@@ -23,7 +24,7 @@ export class OwnerScopeResolver {
   ) {}
 
   /** The owner's scope, or null when they are no longer a member of the workspace. */
-  async resolve(organizationId: string, ownerUserId: string): Promise<AccessScope | null> {
+  async resolve(organizationId: OrganizationId, ownerUserId: UserId): Promise<AccessScope | null> {
     if (!(await this.workspaces.isMember(organizationId, ownerUserId))) return null;
     return this.scopes.resolve({
       userId: ownerUserId,

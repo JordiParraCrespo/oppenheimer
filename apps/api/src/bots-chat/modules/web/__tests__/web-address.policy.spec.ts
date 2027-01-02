@@ -1,3 +1,4 @@
+import { causeWords } from '../../../domain/messages/bot-step-cause.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 
 /**
@@ -47,6 +48,7 @@ describe('refuseUrl', () => {
     ['file:///etc/hostname', 'Only http and https'],
     ['ftp://example.com/', 'Only http and https'],
     ['https://user:secret@example.com/', 'user name or password'],
+    ['https://:secret@example.com/', 'user name or password'],
     ['http://localhost:3001/api', 'not on the public internet'],
     ['http://api.localhost/', 'not on the public internet'],
     ['http://metadata.google.internal/', 'not on the public internet'],
@@ -54,7 +56,10 @@ describe('refuseUrl', () => {
     ['http://[::1]/', 'not on the public internet'],
     ['http://169.254.169.254/latest/meta-data/', 'not on the public internet'],
   ])('refuses %s', (url, reason) => {
-    expect(refuseUrl(new URL(url))).toContain(reason);
+    const refusal = refuseUrl(new URL(url));
+    expect(refusal?.reason).toContain(reason);
+    // The person is told the same, in words of their own language.
+    expect(refusal && causeWords(refusal.cause)).toContain(reason);
   });
 
   it('lets a public https URL through to be resolved', () => {

@@ -1,5 +1,6 @@
 import type { BotChannelOrigin, BotMemoryScope } from '@oppenheimer/shared';
 import { isValidTimeZone } from '@oppenheimer/shared/automations';
+import { calendarDayIn, Time } from '@oppenheimer/shared/time';
 import { type PlainPromptId, promptText } from '../tools/bot-prompt-text.policy';
 import type { BotContactChat } from './bot-turn.entity';
 
@@ -180,10 +181,9 @@ function describeLog(
   zone: string,
 ): string | null {
   if (!log.length) return null;
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone });
   const entries = log.map(
     (entry) =>
-      `- ${day.format(entry.createdAt)}${entry.scope === 'person' ? ' (general memory)' : ''}: ${asOneLogLine(entry.content)}`,
+      `- ${calendarDayIn(entry.createdAt, zone)}${entry.scope === 'person' ? ' (general memory)' : ''}: ${asOneLogLine(entry.content)}`,
   );
   return [
     promptText('core/turn-context.log'),
@@ -310,7 +310,10 @@ function offsetLabel(now: Date, timeZone: string): string {
     field('hour'),
     field('minute'),
   );
-  const minutes = Math.round((wallAsUtc - Math.floor(now.getTime() / 60_000) * 60_000) / 60_000);
+  // The wall clock was read to the minute, so it is short of the offset by now's seconds.
+  const minutes = Math.ceil(
+    Time.fromEpochMilliseconds(wallAsUtc).since(Time.fromDate(now)).toMinutes(),
+  );
   const sign = minutes < 0 ? '-' : '+';
   const hh = String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0');
   const mm = String(Math.abs(minutes) % 60).padStart(2, '0');

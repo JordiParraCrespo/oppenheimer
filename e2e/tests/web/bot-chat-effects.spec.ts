@@ -20,6 +20,7 @@ const played = (callId: string, effect: string) => ({
   allowedBy: null,
   mailDraft: null,
   rateLimit: null,
+  outcome: null,
   visual: null,
 });
 

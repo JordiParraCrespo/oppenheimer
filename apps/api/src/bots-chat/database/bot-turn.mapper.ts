@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import { type BotProvider, type BotTurnStatus, type Scope } from '@oppenheimer/shared';
+import { type BotProvider, type BotTurnStatus, knownScopes } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 import {
   BOT_CONTACT_CHATS,
   BotTurnEntity,
@@ -63,7 +65,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
     record.steer = entity.steer;
     record.contact = entity.contact;
     record.answersTurnId = entity.answersTurnId;
-    record.error = entity.error;
+    record.error = entity.error === null ? null : storableText(entity.error);
     record.failure = entity.failure;
     record.inputTokens = entity.inputTokens;
     record.outputTokens = entity.outputTokens;
@@ -95,7 +97,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
         model: record.model,
         effort: (record.effort ?? null) as SessionEffort | null,
         timeZone: record.timeZone ?? null,
-        credentialScopes: (record.credentialScopes ?? null) as Scope[] | null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         lane: turnLaneOf(record.lane),
         chainId: record.chainId ?? null,
         chainDepth: record.chainDepth ?? 0,
@@ -103,7 +105,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
         askedByTurnId: record.askedByTurnId ?? null,
         replyRequested: record.replyRequested === true,
         steer: record.steer === true,
-        contact: BOT_CONTACT_CHATS.find((kind) => kind === record.contact) ?? null,
+        contact: oneOf(BOT_CONTACT_CHATS, record.contact),
         answersTurnId: record.answersTurnId ?? null,
         heldForTurnId: record.heldForTurnId ?? null,
         error: record.error ?? null,

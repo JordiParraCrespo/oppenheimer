@@ -1,10 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { ResourceScope, Scope } from '@oppenheimer/shared';
+import type { HostId, OrganizationId, ResourceScope, Scope, UserId } from '@oppenheimer/shared';
 import type { RequestTenant } from './request-tenant.types';
 
 /** The principal a credential acts on behalf of, as put on `request.user`. */
 export interface CredentialOwner {
-  id: string;
+  id: UserId;
   email: string;
   firstName: string;
   lastName: string;
@@ -43,7 +43,7 @@ export interface UserCredentialContext {
   kind: string;
   /** Id of the token record (API token id, or a digest of the OAuth token). */
   credentialId: string;
-  userId: string;
+  userId: UserId;
   /**
    * The owner's current record. Resolved with the credential so that a
    * deactivated or deleted owner takes every credential they issued down with
@@ -86,7 +86,7 @@ export interface HostCredentialContext {
   kind: 'host';
   /** Rate-limit and log identity: the host, since there is no token record. */
   credentialId: string;
-  hostId: string;
+  hostId: HostId;
   /** Always empty. A machine holds no permissions of its own. */
   scopes: Scope[];
   resourceScope: ResourceScope;
@@ -143,7 +143,9 @@ export interface ScopedRequest {
  * one it is restricted to, if it is restricted to exactly one. A host
  * credential, or a credential restricted to several or none, has none.
  */
-export function pinnedOrganizationIdOf(context: ScopeContext | null | undefined): string | null {
+export function pinnedOrganizationIdOf(
+  context: ScopeContext | null | undefined,
+): OrganizationId | null {
   if (!context || isHostCredential(context)) return null;
   const organizationIds = context.resourceScope.organizationIds;
   return organizationIds?.length === 1 ? organizationIds[0] : null;

@@ -14,8 +14,8 @@ import { ClearMemoryDialog } from '../../../dialogs/clear-memory';
 
 /**
  * The bot's facts, with those another of the person's bots shared about them:
- * the count and Clear all (its own facts only) over a card of them, newest first,
- * then the row where one is added. Each fact is a row that owns its edit and
+ * the count and Clear all (its own facts only) over a card of them, in the order
+ * of its `MEMORY.md`, then the row where one is added. Each fact is a row that owns its edit and
  * its delete; this owns the add, whose draft is the add row's.
  */
 export function BotMemory({ botId }: { botId: string }) {

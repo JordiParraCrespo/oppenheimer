@@ -1,12 +1,14 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { Check, CircleAlert, OctagonX, X } from '@oppenheimer/design-system-web/icons';
-import { showsApprovalLine } from '@oppenheimer/frontend-consumer';
+import { sessionToOpen, showsApprovalLine } from '@oppenheimer/frontend-consumer';
+import { useLocale } from '@oppenheimer/frontend-web';
 import type { BotApprovalEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../components/open-session-button';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { approvalLineKey } from '../lib/approval-event';
+import { causeText, chatCauseFormat } from '../lib/cause-text';
 
 const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
   approved: <Check />,
@@ -18,28 +20,27 @@ const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
 /**
  * A decided approval as a trace line (the AI Elements export's decided
  * Confirmation): "You approved: Start Claude Code on build-02…" with a
- * check, a denial in red with a cross, a denial that stopped the turn in red
- * with a stop sign, an approved call that failed in red; one that started a
+ * check, a red cross for a denial, a red stop sign for one that stopped the
+ * turn, a red alert for an approved call that failed; one that started a
  * session carries Open session. An approved call has two lines: the yes
  * ("You approved: …") when it starts, and "Done: …" (or "It failed: …")
- * over the turn that reports it. While the tool calls are hidden, a call
+ * over the turn that reports it, with why it failed. While the tool calls are hidden, a call
  * that went through draws nothing (`showsApprovalLine`).
  */
 export function ApprovalEventLine({ event }: { event: BotApprovalEvent }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const toolCallsShown = useToolCallsShownInChat();
   if (!showsApprovalLine(event, toolCallsShown)) return null;
-  const icon = ICONS[event.outcome];
+  const opens = sessionToOpen(event.tool, event.sessionId);
 
   return (
-    <TranscriptDivider
-      icon={icon}
+    <TraceEvent
+      icon={ICONS[event.outcome]}
       tone={event.outcome === 'approved' ? 'default' : 'danger'}
-      action={event.sessionId ? <OpenSessionButton sessionId={event.sessionId} /> : undefined}
-    >
-      <span className="max-w-xl truncate" title={event.summary}>
-        {t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
-      </span>
-    </TranscriptDivider>
+      title={t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
+      detail={causeText(event, t, chatCauseFormat(locale))}
+      action={opens ? <OpenSessionButton sessionId={opens} /> : undefined}
+    />
   );
 }

@@ -1,4 +1,4 @@
-import { FIELD_BOUNDS, promptByteLength } from '@oppenheimer/shared';
+import { FIELD_BOUNDS, promptByteLength, type UserId } from '@oppenheimer/shared';
 import {
   externalEventDefinition,
   type RunCheckoutRule,
@@ -7,6 +7,7 @@ import {
 import type { StoredExternalEvent } from '../../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from '../automation.entity';
 import type { AutomationRepository, AutomationTriggerProps } from '../automation.types';
+import { keptPrefix } from '../routines/routine-webhook.policy';
 import type { NewRunProps, RunCauseSummary, RunWebhookPayload } from './automation-run.entity';
 
 /**
@@ -114,7 +115,7 @@ export function manualCauseSummary(): RunCauseSummary {
  */
 export function manualFiring(
   automation: AutomationEntity,
-  requestedByUserId: string,
+  requestedByUserId: UserId,
   attemptKey: string,
 ): NewRunProps {
   return {
@@ -258,7 +259,7 @@ function fitBody(body: string, attempt: (cut: string) => string | null): string 
   let best: string | null = null;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    const prompt = attempt(`${body.slice(0, middle)}…`);
+    const prompt = attempt(`${keptPrefix(body, middle)}…`);
     if (prompt) {
       best = prompt;
       low = middle;

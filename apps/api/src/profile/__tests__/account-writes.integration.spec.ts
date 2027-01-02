@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
@@ -32,7 +34,7 @@ describe('writes to an account (integration)', () => {
   const READ = /FROM "user"/;
 
   let writes: InterleavedWrites;
-  let userId: string;
+  let userId: UserId;
   let removed: (string | null)[];
   let uploads: number;
 
@@ -47,7 +49,7 @@ describe('writes to an account (integration)', () => {
   beforeEach(async () => {
     removed = [];
     uploads = 0;
-    userId = randomUUID();
+    userId = newId();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName", "phone", "image", "role", "isActive", "emailVerified")
        VALUES ($1, 'Ada Lovelace', $2, 'Ada', 'Lovelace', '+34 600', 'avatars/old.png', 'admin', true, false)`,
@@ -74,18 +76,21 @@ describe('writes to an account (integration)', () => {
     });
     return {
       updateUser: (props: { firstName?: string; lastName?: string; isActive?: boolean }) =>
-        new UpdateUserCommandHandler(users, sessions, accountChangePolicyFake()).execute(
-          new UpdateUserCommand({ userId, ...props }),
-        ),
+        new UpdateUserCommandHandler(
+          users,
+          sessions,
+          accountChangePolicyFake(),
+          systemClock,
+        ).execute(new UpdateUserCommand({ userId, ...props })),
       updateProfile: (
         props: { firstName?: string; phone?: string | null; username?: string },
         id = userId,
       ) =>
-        new UpdateProfileCommandHandler(users, sessions).execute(
+        new UpdateProfileCommandHandler(users, sessions, systemClock).execute(
           new UpdateProfileCommand({ userId: id, ...props }),
         ),
       uploadAvatar: () =>
-        new UploadAvatarCommandHandler(users, avatars, sessions).execute(
+        new UploadAvatarCommandHandler(users, avatars, sessions, systemClock).execute(
           new UploadAvatarCommand({
             userId,
             buffer: Buffer.from('png'),
@@ -94,7 +99,7 @@ describe('writes to an account (integration)', () => {
           }),
         ),
       deleteAvatar: () =>
-        new DeleteAvatarCommandHandler(users, avatars, sessions).execute(
+        new DeleteAvatarCommandHandler(users, avatars, sessions, systemClock).execute(
           new DeleteAvatarCommand({ userId }),
         ),
       deleteAccount: () =>

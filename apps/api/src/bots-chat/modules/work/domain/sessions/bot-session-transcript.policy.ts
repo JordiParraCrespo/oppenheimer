@@ -1,4 +1,9 @@
 import type { SessionTranscriptEntry, SessionTranscriptPage } from '@oppenheimer/shared';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import {
   BOT_TOOL_OUTPUT_MAX,
@@ -76,6 +81,22 @@ const REASON_PHRASES = {
   timed_out: promptText('sessions/tools-transcript.unreadable-timed-out'),
   host_refused: promptText('sessions/tools-transcript.unreadable-host-refused'),
 } as const satisfies Record<NonNullable<SessionTranscriptPage['reason']>, string>;
+
+/** The same, for the person's chat. */
+const UNREAD: Record<NonNullable<SessionTranscriptPage['reason']>, BotStepCause> = {
+  cloud_vendor: causeOf('cloudVendor'),
+  agent_keeps_none: causeOf('agentKeepsNone'),
+  runner_too_old: causeOf('sessionHostTooOld'),
+  host_offline: causeOf('sessionHostOffline'),
+  timed_out: causeOf('sessionHostQuiet'),
+  host_refused: causeOf('sessionHostUnread'),
+};
+
+/** Why a page holds no conversation, on the step's line; null for one that was read. */
+export const unreadTranscript = ({
+  reason,
+}: Pick<SessionTranscriptPage, 'reason'>): BotStepOutcome | null =>
+  reason ? failedBecause(UNREAD[reason]) : null;
 
 /** What a part says before its text. */
 function partLabel(part: SessionTranscriptEntry['parts'][number]): string {

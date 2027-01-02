@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * What goes with an account, answered by whoever owns it. Deleting a user is this
  * module's use case, but the hosts, sessions, projects and personal workspace that
@@ -14,7 +16,7 @@ export interface AccountErasurePort {
    * delete that failed part way is retried from the start, and a step that
    * already ran finds nothing left.
    */
-  eraseFor(userId: string): Promise<void>;
+  eraseFor(userId: UserId): Promise<void>;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface AccountErasurePort {
  * its foreign keys would refuse once the rest was gone.
  */
 export interface AccountHoldPort {
-  holdsAccount(userId: string): Promise<boolean>;
+  holdsAccount(userId: UserId): Promise<boolean>;
 }
 
 /**

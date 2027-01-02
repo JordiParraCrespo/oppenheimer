@@ -1,11 +1,11 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { fsFindSchema, fsListSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../../../../links/application/link-registry.port';
+import type { RunnerLink } from '../../../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../../../links/infrastructure/in-process-link-replies.adapter';
 import { FS_LIST_TIMEOUT_MS, RelayHostFoldersAdapter } from '../relay-host-folders.adapter';
 
@@ -17,8 +17,8 @@ import { FS_LIST_TIMEOUT_MS, RelayHostFoldersAdapter } from '../relay-host-folde
  * routing) is `relay.gateways.spec.ts`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const OTHER_HOST = 'e1d7f503-4152-4d6e-9f70-8192a3b4c5d6';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const OTHER_HOST = testId<HostId>('e1d7f503-4152-4d6e-9f70-8192a3b4c5d6');
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['fs.list']) {
   const link = runnerLinkFake({
@@ -26,12 +26,7 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['fs.list
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelayHostFoldersAdapter(links, replies) };
 }

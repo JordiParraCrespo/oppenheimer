@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { BOT_IMAGE_MAX_BYTES, MAIL_MESSAGE_ID_MAX, MAIL_PART_ID_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type {
   GmailDraftPage,
@@ -25,9 +25,13 @@ import {
   BotToolRefusal,
   defineBotTool,
   describeToolFailure,
+  notDone,
   toolLimit,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { isImageTooLarge } from '../../../domain/messages/bot-attachment.entity';
+import { mailImageName } from '../../../domain/messages/bot-shown-image.policy';
+import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../../domain/tools/bot-tool-text.policy';
@@ -39,6 +43,7 @@ import {
   fenceMail,
   formatSize,
   MAIL_UNTRUSTED_NOTE,
+  unreadCause,
 } from './bot-mail-text.policy';
 
 /** Results one search call asks each account for. */
@@ -158,7 +163,7 @@ export class BotMailToolsFactory implements BotToolArea {
                 .join('\n'),
             );
           } catch (error) {
-            sections.push(`${describeAccount(connection)}: ${describeToolFailure(error)}`);
+            sections.push(`${describeAccount(connection)}: ${describeToolFailure(error, context)}`);
           }
         }
         return [MAIL_UNTRUSTED_NOTE, ...sections].join('\n\n');
@@ -213,9 +218,7 @@ export class BotMailToolsFactory implements BotToolArea {
         const labels = await this.queryBus.execute<FindMailLabelsQuery, GmailLabel[]>(
           new FindMailLabelsQuery({ scope: context.owner, connectionId: connection.id }),
         );
-        const ordered = [...labels].sort((a, b) =>
-          a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'user' ? -1 : 1,
-        );
+        const ordered = [...labels].sort(ownLabelsFirst);
         return `${describeAccount(connection)}\n${formatToolList(
           'Labels',
           ordered.map(describeLabel),
@@ -273,20 +276,23 @@ export class BotMailToolsFactory implements BotToolArea {
           .string()
           .trim()
           .min(1)
-          .max(100)
+          .max(MAIL_MESSAGE_ID_MAX)
           .describe(promptText('mail/tools.read-mail-attachment-message-id')),
         part_id: z
           .string()
           .trim()
           .min(1)
-          .max(50)
+          .max(MAIL_PART_ID_MAX)
           .describe(promptText('mail/tools.read-mail-attachment-part-id')),
       }),
       run: async (input, context) => {
         if (!context.budget.take('read_mail_attachment', MAIL_ATTACHMENTS_PER_TURN)) {
-          return promptText('mail/tools.read-mail-attachment-refused-turn-has', {
-            mailAttachmentsPerTurn: String(MAIL_ATTACHMENTS_PER_TURN),
-          });
+          return notDone(
+            promptText('mail/tools.read-mail-attachment-refused-turn-has', {
+              mailAttachmentsPerTurn: String(MAIL_ATTACHMENTS_PER_TURN),
+            }),
+            causeOf('attachmentsSpent', { max: String(MAIL_ATTACHMENTS_PER_TURN) }),
+          );
         }
         const connection = await this.accounts.one(context.owner, input.account);
         const file = await this.queryBus.execute<ReadMailAttachmentQuery, MailAttachmentRead>(
@@ -298,9 +304,10 @@ export class BotMailToolsFactory implements BotToolArea {
           }),
         );
         const named = `"${file.filename}" (${file.mimeType}, ${formatSize(file.sizeBytes)})`;
-        if (file.reading.kind === 'unreadable')
-          return `${named}: not opened. ${file.reading.reason}`;
-        if (file.reading.kind === 'image') return this.showImage(file, context);
+        if (file.reading.kind === 'unreadable') {
+          return notDone(`${named}: not opened. ${file.reading.reason}`, unreadCause(file.reading));
+        }
+        if (file.reading.kind === 'image') return this.showImage(file, file.reading, context);
         return [
           `${named}, read as ${file.reading.format}. ${MAIL_UNTRUSTED_NOTE}`,
           fenceMail(file.reading.text),
@@ -315,27 +322,38 @@ export class BotMailToolsFactory implements BotToolArea {
   }
 
   /** An image attachment, stored as the chat's own and shown to the person under the reply. */
-  private async showImage(file: MailAttachmentRead, context: BotToolCallContext) {
-    if (file.reading.kind !== 'image') throw new Error('Not an image');
-    if (file.bytes.length > BOT_IMAGE_MAX_BYTES) {
-      return promptText('mail/tools.show-image', {
-        filename: file.filename,
-        formatSize: formatSize(file.bytes.length),
-        formatSize2: formatSize(BOT_IMAGE_MAX_BYTES),
-      });
+  private async showImage(
+    file: MailAttachmentRead,
+    { mimeType }: Extract<MailAttachmentRead['reading'], { kind: 'image' }>,
+    context: BotToolCallContext,
+  ) {
+    if (isImageTooLarge(file.bytes.length)) {
+      return notDone(
+        promptText('mail/tools.show-image', {
+          filename: file.filename,
+          formatSize: formatSize(file.bytes.length),
+          formatSize2: formatSize(BOT_IMAGE_MAX_BYTES),
+        }),
+        causeOf('imageTooLarge'),
+      );
     }
-    const mimeType = file.reading.mimeType;
     const shown = await this.shownImages.store({
       organizationId: context.organizationId,
       botId: context.botId,
       bytes: file.bytes,
       mimeType,
       extension: mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
-      name: file.filename.slice(0, 200) || 'image',
+      name: mailImageName(file.filename),
     });
     return {
       content: promptText('mail/tools.show-image-content', { filename: file.filename }),
       images: [shown],
     };
   }
+}
+
+/** The person's own labels before Gmail's, each by name. */
+function ownLabelsFirst(a: GmailLabel, b: GmailLabel): number {
+  if (a.type === b.type) return a.name.localeCompare(b.name);
+  return a.type === 'user' ? -1 : 1;
 }

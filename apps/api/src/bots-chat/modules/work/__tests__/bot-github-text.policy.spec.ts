@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { GithubInstallationEntity } from '../../../../github/domain/github-installation.entity';
 import { context } from '../../../__tests__/github-text.spec-support';
 import {
@@ -26,12 +27,12 @@ describe('a repository’s line', () => {
     GithubInstallationEntity.create({
       id: 'inst-1',
       props: {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         githubInstallationId: 55,
         accountLogin: 'acme',
         accountType: 'Organization',
         repositorySelection: 'all',
-        installedByUserId: 'user-1',
+        installedByUserId: testId('user-1'),
         suspendedAt: null,
         deletedAt: null,
       },

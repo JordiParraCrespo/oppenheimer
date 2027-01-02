@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -71,9 +72,20 @@ export class AddCheckoutHttpController {
     description: 'A running session keeps the repositories it was created with',
     code: 'SESSIONS_010',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The session’s project was deleted',
+    code: 'PROJECTS_001',
+  })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The session’s project is archived',
+    code: 'SESSIONS_006',
+  })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async add(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Body() body: AddCheckoutRequest,
   ): Promise<SessionResponseDto> {
     const { sessionId, hints } = await this.commandBus.execute<

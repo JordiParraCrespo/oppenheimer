@@ -7,15 +7,20 @@ import {
   BOT_MEMORY_FACTS_MAX,
   type BotAuthor,
   type BotDreamActivity,
+  type BotId,
   type BotMemoryScope,
   type BotMemoryTier,
   type BotMessageRole,
+  type OrganizationId,
+  oneLine,
 } from '@oppenheimer/shared';
-import { Duration, Time } from '@oppenheimer/shared/time';
+import { calendarDayIn, Duration, Time } from '@oppenheimer/shared/time';
 import { uuidV5 } from '../follow-ups/bot-routine.policy';
 import { estimateTokens } from '../messages/bot-history.policy';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import { startOf } from '../tools/bot-tool-text.policy';
+import { fencedAnswer } from '../turns/bot-job-answer.policy';
 import {
   MEMORY_CHOICE_RULE,
   memoryNameOf,
@@ -28,7 +33,7 @@ import {
 export interface DreamFact {
   id: string;
   /** The bot that keeps it: the dreaming bot, or another bot of its owner for a shared `person` fact. */
-  botId: string;
+  botId: BotId;
   content: string;
   tier: BotMemoryTier;
   scope: BotMemoryScope;
@@ -38,13 +43,15 @@ export interface DreamFact {
   updatedAt: Date;
 }
 
-/** A fact the dream writes in place of the ones it read. */
+/** A fact of the memory the dream leaves in place of the ones it read: one it wrote, or one of them as it was. */
 export interface DreamedFact {
   content: string;
   tier: BotMemoryTier;
   scope: BotMemoryScope;
   /** The newest of the facts it was made from, so a dated `log` entry keeps its day; now for a new one. */
   createdAt: Date;
+  /** The fact this one is, in the same words, part and memory: it is left where it is. Null for one the dream wrote. */
+  keeps: string | null;
 }
 
 /** What a dream's answer says to write. */
@@ -97,7 +104,7 @@ export function shouldDream(trigger: DreamTrigger, now: Date): boolean {
  * fact another bot shares is that bot's to change; the dream reads both, so
  * it neither repeats nor contradicts them.
  */
-export function rewritableFacts(facts: readonly DreamFact[], botId: string): DreamFact[] {
+export function rewritableFacts(facts: readonly DreamFact[], botId: BotId): DreamFact[] {
   return facts.filter((fact) => fact.botId === botId && fact.source === 'bot');
 }
 
@@ -149,7 +156,7 @@ export function composeDreamRequest(input: {
 }): string {
   const rewrite = [...input.rewrite].map(
     ([ref, fact]) =>
-      `[${ref}] (${fact.tier}, ${memoryNameOf(fact.scope)}, ${day(fact.createdAt)}) ${oneLine(fact.content)}`,
+      `[${ref}] (${fact.tier}, ${memoryNameOf(fact.scope)}, ${calendarDayIn(fact.createdAt, 'UTC')}) ${oneLine(fact.content)}`,
   );
   const keep = input.keep.map(
     (fact) => `- (${fact.tier}, ${memoryNameOf(fact.scope)}) ${oneLine(fact.content)}`,
@@ -184,7 +191,7 @@ export function dreamTranscript(messages: readonly DreamMessage[]): string {
     const message = messages[index];
     const speaker = SPEAKERS[message.role];
     if (!speaker || !message.content.trim()) continue;
-    const line = `${speaker} (${day(message.createdAt)}): ${message.content.trim()}`;
+    const line = `${speaker} (${calendarDayIn(message.createdAt, 'UTC')}): ${message.content.trim()}`;
     used += estimateTokens(line);
     if (used > BOT_DREAM_TRANSCRIPT_TOKENS) break;
     lines.push(line);
@@ -198,7 +205,8 @@ export function dreamTranscript(messages: readonly DreamMessage[]): string {
  * checked: an empty one, one past `BOT_MEMORY_FACT_MAX`, or one with a tier
  * or a memory the store does not know is left out, as is an exact repeat.
  * A note's `from` keeps only references the request gave; a note with none
- * is new, and past `BOT_DREAM_NEW_MAX` new ones the rest are left out.
+ * is new, unless it repeats a fact word for word, and past
+ * `BOT_DREAM_NEW_MAX` new ones the rest are left out.
  *
  * The whole answer is refused when it keeps fewer than `BOT_DREAM_KEEP_MIN`
  * of the facts it rewrites, keeps none, or would hold more than the bot may
@@ -235,6 +243,7 @@ export function readDream(
       tier: note.tier,
       scope: note.scope,
       createdAt: newest ?? now,
+      keeps: note.kept?.id ?? null,
     });
   }
   if (facts.length === 0) return null;
@@ -242,15 +251,24 @@ export function readDream(
   if (facts.length + left > BOT_MEMORY_FACTS_MAX) return null;
   const summary =
     typeof parsed.summary === 'string' && parsed.summary.trim()
-      ? oneLine(parsed.summary).slice(0, BOT_DREAM_NOTE_MAX)
+      ? startOf(oneLine(parsed.summary), BOT_DREAM_NOTE_MAX)
       : null;
   return { facts, note: summary };
+}
+
+/** Compared as the dream was shown it, on one line. */
+function isLeftAsItWas(fact: DreamFact, note: Omit<DreamedFact, 'createdAt' | 'keeps'>): boolean {
+  return (
+    oneLine(fact.content) === note.content && fact.tier === note.tier && fact.scope === note.scope
+  );
 }
 
 function readNote(
   raw: unknown,
   refs: Map<string, DreamFact>,
-): { content: string; tier: BotMemoryTier; scope: BotMemoryScope; sources: DreamFact[] } | null {
+):
+  | (Omit<DreamedFact, 'createdAt' | 'keeps'> & { kept: DreamFact | null; sources: DreamFact[] })
+  | null {
   if (!raw || typeof raw !== 'object') return null;
   const note = raw as Record<string, unknown>;
   if (typeof note.content !== 'string') return null;
@@ -262,17 +280,19 @@ function readNote(
   const sources = from
     .map((ref) => (typeof ref === 'string' ? refs.get(ref.replace(/^\[|\]$/g, '')) : undefined))
     .filter((fact): fact is DreamFact => fact !== undefined);
-  return {
+  const line: Omit<DreamedFact, 'createdAt' | 'keeps'> = {
     content,
     tier: note.tier,
     scope: memoryScopeOf(note.memory as (typeof REMEMBER_MEMORY)[number]),
-    sources,
   };
+  // A fact repeated word for word is that fact, whether or not the note says it is from it.
+  const kept = [...sources, ...refs.values()].find((fact) => isLeftAsItWas(fact, line)) ?? null;
+  return { ...line, kept, sources: kept && !sources.includes(kept) ? [...sources, kept] : sources };
 }
 
 function parseAnswer(answer: string): { notes?: unknown; summary?: unknown } | null {
   const whole = answer.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(whole)?.[1];
+  const fenced = fencedAnswer(whole);
   for (const candidate of [whole, ...(fenced ? [fenced] : [])]) {
     try {
       const parsed: unknown = JSON.parse(candidate);
@@ -287,8 +307,8 @@ function parseAnswer(answer: string): { notes?: unknown; summary?: unknown } | n
 /** What the bot reads, and the chat draws, when a dream rewrote its memory or was undone. */
 export function dreamLine(dream: {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   activity: BotDreamActivity;
   factsBefore: number;
   factsAfter: number;
@@ -347,19 +367,11 @@ function dreamText(dream: {
   });
 }
 
-function day(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
-}
-
 /** A bot's latest dream as stored. */
 export interface StoredDream {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   factsBefore: number;
   factsAfter: number;
   note: string | null;

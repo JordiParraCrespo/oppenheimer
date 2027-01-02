@@ -1,7 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
-import { parseBotSlashCommand } from '@oppenheimer/shared';
-import { None, Some } from 'oxide.ts';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import {
+  type HostId,
+  type OrganizationId,
+  parseBotSlashCommand,
+  type UserId,
+} from '@oppenheimer/shared';
+import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
@@ -12,14 +18,20 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
+import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
+import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
   botApprovalRepositoryFake,
   botConversationRepositoryFake,
   botConversationSummaryRepositoryFake,
+  botHostConversationRepositoryFake,
   botMessageRepositoryFake,
   botTurnRepositoryFake,
+  ownerHostsFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
@@ -34,8 +46,8 @@ import {
   botSubagentRunnerFactoryFake,
   botTurnOpeningResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
-import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import {
@@ -65,7 +77,7 @@ import { BotTurnHoldPolicy } from '../turns/bot-turn-hold.policy';
  * unchanged bot and the provider's prompt cache hits. The reads of the bot's
  * own rows are the integration spec's.
  */
-const HOME = '11111111-1111-4111-8111-111111111111';
+const HOME = testId<HostId>('11111111-1111-4111-8111-111111111111');
 
 const watched = watchUnexpectedCalls();
 
@@ -74,7 +86,13 @@ function whatsappChat(
   chatId: string,
   whatsappAccountId = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5',
 ): BotChannelChat {
-  return { kind: 'whatsapp', organizationId: 'org-1', botId: 'bot-1', whatsappAccountId, chatId };
+  return {
+    kind: 'whatsapp',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    whatsappAccountId,
+    chatId,
+  };
 }
 
 function skill(
@@ -82,13 +100,13 @@ function skill(
   invocable: { userInvocable?: boolean; modelInvocable?: boolean } = {},
 ): BotSkillEntity {
   return BotSkillEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     name,
     description: `Does ${name}.`,
     body: `Steps for ${name}.`,
     ...invocable,
-    actor: { kind: 'user', userId: 'owner-1' },
+    actor: { kind: 'user', userId: testId('owner-1') },
   });
 }
 
@@ -120,7 +138,7 @@ function setup(
     /** Where the bot's owner turns run; in the API by default. */
     runtime?: 'oppenheimer' | 'host';
     /** Its home host; `HOME` by default. */
-    homeHostId?: string | null;
+    homeHostId?: HostId | null;
     /** The Claude Code conversation its chat continues on the host; none by default. */
     hostConversation?: string;
     /** Whether the bot's owner can still act; they can by default. */
@@ -129,12 +147,18 @@ function setup(
     lastTimeZone?: string;
     /** The loop `bot_engine` names for the workspace; the agent SDK by default. */
     engine?: 'sdk' | 'own';
+    /** The bot as it is read; there by default. */
+    findBot?: BotRepositoryPort['findForTurn'];
+    /** The provider's credential as it is read; a key by default. */
+    credentialOf?: TurnCredentialsPort['forTurn'];
+    /** What the read of the owner waits on; nothing by default. */
+    ownerRead?: Promise<void>;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
   const skills = conversation.skills ?? [];
   const offered = (conversation.offered ?? []).map((name) => ({ name, description: `${name}.` }));
-  const owner = emptyScope('owner-1', 'org-1');
+  const owner = emptyScope(testId('owner-1'), testId('org-1'));
   const bot = botOf({
     name: 'Ops',
     homeHostId: conversation.homeHostId === undefined ? HOME : conversation.homeHostId,
@@ -142,49 +166,54 @@ function setup(
     runtime: conversation.runtime ?? 'oppenheimer',
   });
   const approval = BotApprovalEntity.request({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: 't-1',
     tool: 'archive_mail',
     input: {},
     summary: 'Archive 25 threads',
   });
-  approval.approve('owner-1', new Date('2026-10-15T08:59:00Z'));
+  approval.approve(testId('owner-1'), new Date('2026-10-15T08:59:00Z'));
   if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
-  const hostConversations = {
-    find: vi.fn(async () => conversation.hostConversation ?? null),
-    remember: vi.fn(async () => {}),
-  } satisfies BotHostConversationRepositoryPort;
+  const hostConversations = botHostConversationRepositoryFake({
+    find: async () => Option(conversation.hostConversation),
+    remember: async () => {},
+  });
   const conversations = watched(
     botConversationRepositoryFake({
-      findChannelChat: async () => conversation.channelChat ?? null,
+      findChannelChat: async () => Option(conversation.channelChat),
     }),
   );
   const access = new BotModelAccessResolver(
-    botRepositoryFake({ findForTurn: async () => Some(bot) }),
-    turnCredentialsFake({
-      forTurn: async () => ({ apiKey: 'key' }),
-      has: async () => true,
-    }),
+    botRepositoryFake({ findForTurn: conversation.findBot ?? (async () => Some(bot)) }),
+    {
+      ...turnCredentialsFake({ has: async () => true }),
+      // Not a mock, which would take the rejection that nobody waits on yet.
+      forTurn: conversation.credentialOf ?? (async () => ({ apiKey: 'key' })),
+    },
   );
   const turns = watched(
     botTurnRepositoryFake({
-      findLastContext: async () => conversation.lastContext ?? null,
-      findLastOnProvider: async () => conversation.lastOnProvider ?? null,
+      findLastContext: async () => Option(conversation.lastContext),
+      findLastOnProvider: async () => Option(conversation.lastOnProvider),
       findLastTimeZone: async (_organizationId, userId) =>
-        userId === 'owner-1' ? (conversation.lastTimeZone ?? null) : 'Asia/Tokyo',
+        userId === 'owner-1' ? Option(conversation.lastTimeZone) : Some('Asia/Tokyo'),
     }),
   );
+  const summaries = botConversationSummaryRepositoryFake({
+    findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
+  });
+  const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
   const resolver = new BotTurnContextResolver(
     access,
     botDocumentRepositoryFake({ findAllForTurn: async () => [] }),
     botMemoryFactRepositoryFake({ findAllForTurn: async () => [] }),
     botSkillRepositoryFake({
       findAllForTurn: async () => skills,
-      markUsed: async () => undefined,
+      markUsed,
     }),
     personMemoryRepositoryFake({
-      find: async (organizationId: string, userId: string) => ({
+      find: async (organizationId: OrganizationId, userId: UserId) => ({
         organizationId,
         userId,
         about: userId === 'owner-1' ? (conversation.about ?? '') : 'Not the owner.',
@@ -194,13 +223,14 @@ function setup(
     watched(
       botMessageRepositoryFake({ findHistory: conversation.findHistory ?? (async () => []) }),
     ),
-    botConversationSummaryRepositoryFake({
-      findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
-    }),
+    summaries,
     botOwnerScopeResolverFake({
-      resolve: async () => (conversation.ownerLeft ? null : owner),
+      resolve: async () => {
+        await conversation.ownerRead;
+        return conversation.ownerLeft ? null : owner;
+      },
     }),
-    { hostsOf: vi.fn(hostsOf) },
+    ownerHostsFake({ hostsOf }),
     turns,
     new BotTurnChannelPolicy(conversations),
     Object.assign(botToolboxOver(), {
@@ -268,12 +298,13 @@ function setup(
     botHeldReplyResolverFake({ before: async () => null }),
     hostConversations,
     flagEvaluatorFake({}, { bot_engine: conversation.engine ?? 'sdk' }),
+    CALL_CLOCK,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: conversation.model ?? 'model-1',
       effort: null,
@@ -284,6 +315,8 @@ function setup(
   return {
     shape,
     resolver,
+    summaries,
+    markUsed,
     hostConversations,
     conversations,
     /** What the engine is sent, for a turn that runs. */
@@ -318,8 +351,8 @@ describe('BotTurnContextResolver', () => {
     expect(usual?.request.maxSteps).toBeUndefined();
 
     const started = BotMessageEntity.createNew({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: 't-1',
       role: 'event',
       content: 'Ana approved: Archive 25 threads\nIt is running now.',
@@ -460,9 +493,9 @@ describe('BotTurnContextResolver', () => {
     });
     const { turn } = whatsappContactTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -507,9 +540,9 @@ describe('BotTurnContextResolver', () => {
     });
     const { turn } = whatsappContactTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -560,9 +593,9 @@ describe('BotTurnContextResolver', () => {
       });
       const { turn } = whatsappContactTurn(
         {
-          organizationId: 'org-1',
-          botId: 'bot-1',
-          requestedByUserId: 'owner-1',
+          organizationId: testId('org-1'),
+          botId: testId('bot-1'),
+          requestedByUserId: testId('owner-1'),
           provider: 'glm',
           model: 'model-1',
           effort: null,
@@ -595,9 +628,9 @@ describe('BotTurnContextResolver', () => {
     const { resolver, conversations } = setup(async () => []);
     const { turn } = telegramTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -623,23 +656,23 @@ describe('BotTurnContextResolver', () => {
   it('ends a routine run at once after the provider refused the account, but runs your message', async () => {
     const at = new Date('2026-10-15T09:00:00Z');
     const refused = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: 'model-1',
       effort: null,
     });
-    refused.start(new Date(at.getTime() - 60_000));
-    refused.end('failed', new Date(at.getTime() - 60_000), {
+    refused.start(Time.fromDate(at).subtract(Duration.minutes(1)).toDate());
+    refused.end('failed', Time.fromDate(at).subtract(Duration.minutes(1)).toDate(), {
       error: 'Credit balance is too low',
       failure: 'usage_limit',
     });
     const { resolver, shape } = setup(async () => [], { lastOnProvider: refused });
     const routine = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: 'model-1',
       effort: null,
@@ -721,17 +754,66 @@ describe('BotTurnContextResolver', () => {
     });
     await expect(resolve()).rejects.toThrow('broken');
   });
+
+  // What breaks this: a turn of a deleted bot failed as one with no provider
+  // key, which sends its owner to Settings for nothing.
+  it('fails for the bot that is gone before the key that is missing, both read at once', async () => {
+    let finishBot = (): void => undefined;
+    const botRead = new Promise<void>((resolve) => {
+      finishBot = resolve;
+    });
+    let credentialReads = 0;
+    const credentialOf: TurnCredentialsPort['forTurn'] = async () => {
+      credentialReads += 1;
+      throw new AppError(BotErrors.PROVIDER_KEY_MISSING);
+    };
+    const { resolve } = setup(async () => [], {
+      findBot: async () => {
+        await botRead;
+        return None;
+      },
+      credentialOf,
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    onTestFinished(() => void process.off('unhandledRejection', unhandled));
+    const failed = expect(resolve()).rejects.toMatchObject({ code: 'BOTS_001' });
+    await vi.waitFor(() => expect(credentialReads).toBe(1));
+    // The key is refused while the bot is still being read: nobody waits on it yet.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(unhandled).not.toHaveBeenCalled();
+    finishBot();
+    await failed;
+
+    const { resolve: keyless } = setup(async () => [], { credentialOf });
+    await expect(keyless()).rejects.toMatchObject({ code: 'BOTS_013' });
+  });
+
+  // What breaks this: the two reads put back one after the other, which adds
+  // the slower one to the start of every turn.
+  it('reads the summary while the owner is still being read', async () => {
+    let finishOwner = (): void => undefined;
+    const ownerRead = new Promise<void>((resolve) => {
+      finishOwner = resolve;
+    });
+    const { resolve, summaries } = setup(async () => [], { ownerRead });
+    const resolved = resolve();
+    await vi.waitFor(() => expect(summaries.findForBot).toHaveBeenCalledWith('org-1', 'bot-1'));
+    finishOwner();
+    expect(await resolved).not.toBeNull();
+  });
+
   it('sends the summary first, then the messages after its cutoff, read from there', async () => {
     const summary = BotConversationSummaryEntity.first({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       content: 'The person deploys from build-01.',
       through: { id: 'm-cut', createdAt: new Date('2026-10-14T09:00:00Z') },
     });
     const findHistory = vi.fn<BotMessageRepositoryPort['findHistory']>(async () => [
       BotMessageEntity.createNew({
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         turnId: 'turn-0',
         role: 'user',
         content: 'Deploy again?',
@@ -780,11 +862,13 @@ describe('BotTurnContextResolver', () => {
     });
 
     it('runs the skill a person names with /<name>: its body opens the message, their words after it', async () => {
-      const { resolve } = setup(async () => [], {
+      const { resolve, markUsed } = setup(async () => [], {
         opening: '/release-notes v2.3',
         skills: [skill('release-notes', { modelInvocable: false })],
       });
       const { message, systemPrompt } = await resolve();
+      // The curator reads it as used now, so it is not archived for want of use.
+      expect(markUsed).toHaveBeenCalledWith('org-1', 'bot-1', 'release-notes', CALL_AT);
       expect(message).toContain(
         'The person ran your skill /release-notes. Follow it for this request. What they wrote after the command is its input.\n\n<skill name="release-notes">\nSteps for release-notes.\n</skill>\n\n/release-notes v2.3',
       );

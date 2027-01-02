@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   type BotCompletionFor,
   BotCompletionResolver,
@@ -46,6 +47,7 @@ export class SummarizeBotConversationCommandHandler
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     private readonly completions: BotCompletionResolver,
     private readonly access: BotModelAccessResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -53,7 +55,7 @@ export class SummarizeBotConversationCommandHandler
     botId,
     metadata,
   }: SummarizeBotConversationCommand): Promise<void> {
-    const target = await this.access.ownModel(organizationId, botId, new Date());
+    const target = await this.access.ownModel(organizationId, botId, this.clock.now().toDate());
     if (!target) return;
     const found = await this.summaries.findForBot(organizationId, botId);
     const summary = found.isSome() ? found.unwrap() : null;
@@ -71,6 +73,7 @@ export class SummarizeBotConversationCommandHandler
       composeSummaryRequest(summary?.content ?? null, plan.fold),
       { organizationId, botId, purpose: 'summary' },
     );
+    // allow(plain-error): a queue's job, which nobody waits for; the throw has it tried again
     if (!content) throw new Error(`The summary of bot ${botId} came back empty`);
     summary?.revise(content, plan.through);
     const next =

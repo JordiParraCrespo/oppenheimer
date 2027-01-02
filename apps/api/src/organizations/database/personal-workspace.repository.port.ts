@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
 
 /**
@@ -28,7 +29,9 @@ export interface PersonalWorkspaceRepositoryPort {
   /**
    * Delete the given workspaces. Members, roles, invitations and GitHub
    * installations cascade; the sessions and projects in them are their
-   * modules' to remove first (they refuse to lose their workspace).
+   * modules' to remove first (they refuse to lose their workspace). Raises
+   * `OrganizationDeletedDomainEvent` for each one that was there, in the same
+   * transaction.
    */
-  erase(organizationIds: readonly string[]): Promise<void>;
+  erase(organizationIds: readonly OrganizationId[]): Promise<void>;
 }

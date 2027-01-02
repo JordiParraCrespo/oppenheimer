@@ -177,7 +177,11 @@ export interface FlagSegment {
 
 // Evaluation
 
-export const FLAG_PLATFORMS = ['web', 'ios', 'android', 'server'] as const;
+/** What a client may say it is. */
+export const CLIENT_FLAG_PLATFORMS = ['web', 'ios', 'android'] as const;
+
+/** Where a flag can be read: in a client, or in the API itself. */
+export const FLAG_PLATFORMS = [...CLIENT_FLAG_PLATFORMS, 'server'] as const;
 export type FlagPlatform = (typeof FLAG_PLATFORMS)[number];
 
 /** Who a flag is being evaluated for. Every field is optional: anonymous callers have none. */

@@ -12,7 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
+import { BOT_DOCUMENT_NAMES, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -62,13 +62,18 @@ export class UpdateBotDocumentHttpController {
     description: 'The document was changed since it was loaded',
     code: 'BOTS_006',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async save(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('name') name: string,
     @Body() body: UpdateBotDocumentRequest,
   ): Promise<BotDocumentResponseDto> {
-    await this.commandBus.execute<UpdateBotDocumentCommand, string>(
+    await this.commandBus.execute<UpdateBotDocumentCommand, BotId>(
       new UpdateBotDocumentCommand({
         scope,
         botId,

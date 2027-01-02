@@ -40,8 +40,7 @@ export class SessionLaunchSpecFactory {
     extra: { prompt?: string; images?: SessionLaunchFile[] } = {},
   ): Promise<SessionLaunchSpec> {
     const organizationSlug = await this.workspaces.slugOf(session.organizationId);
-    // The session row was written in this workspace; a missing slug is a broken
-    // invariant, not a request error.
+    // allow(plain-error): the session keeps its workspace from being deleted, and each has a slug
     if (!organizationSlug) throw new Error(`workspace ${session.organizationId} has no slug`);
     const task = await this.tasks.forLaunch(session, extra);
     const creator = await this.users.findOneById(session.createdByUserId);

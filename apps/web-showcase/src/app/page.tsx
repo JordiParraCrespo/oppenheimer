@@ -162,7 +162,7 @@ export default function Page() {
       <PageHead
         eyebrow="Design system · MVP"
         title="The product is the work. The design system is the silence around it."
-        sub={`Achromatic by default, colour rationed to one blue for actions, one for links and a pastel of it for your own messages, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii and no others. ${TOC_COUNT} components, every one of them on an MVP screen.`}
+        sub={`Achromatic by default, colour rationed to one blue for actions, one for links and a pastel of it for your own messages, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii, with a softer one for a bot's character and one for its covers. ${TOC_COUNT} components, every one of them on an MVP screen.`}
       />
 
       <GroupHead>Foundations</GroupHead>
@@ -203,7 +203,7 @@ export default function Page() {
         id="radius"
         title="Radii"
         meta="rounded-xs · sm · md · lg · xl · pill"
-        desc="Six radii and no others, but for a bot's whole character, whose corner is 30% of its side. The rule reads: type into a 10, press a pill, read inside a 12. Any other value is wrong."
+        desc="Six radii and no others, but for a bot's whole character, whose corner is 30% of its side, and the covers of its soul and memory, at 24px. The rule reads: type into a 10, press a pill, read inside a 12. Any other value is wrong."
       >
         <Radii />
       </Spec>
@@ -849,7 +849,7 @@ export default function Page() {
         id="segmented"
         title="SegmentedControl"
         meta="segmented-control.tsx"
-        desc="Two or three ways to read the same thing, one always on: Command / Agent prompt in the Add host dialog. A pill on the hover surface with 2px of inset; the active segment lifts onto the card colour. Never a form value; that is RadioGroup. Never tabs; a row that switches views is PillTabs. Sizes on the control ramp, the track's height: sm (28px) labels a panel, md (34px) sets how a pane reads (Unified / Split); an item's count rides after its label in mono."
+        desc="Two or three ways to read the same thing, one always on: Command / Agent prompt in the Add host dialog. A pill on the hover surface with 2px of inset; the active segment lifts onto the card colour. Never a form value; that is RadioGroup. Never tabs; a row that switches views is PillTabs. Sizes on the control ramp, the track's height: sm (28px) labels a panel, md (34px) sets how a pane reads (Unified / Split)."
         code={`<SegmentedControl value={tab} onValueChange={setTab}><SegmentedControlItem value="cmd">Command</SegmentedControlItem>…</SegmentedControl>`}
       >
         <SegmentedDemo />
@@ -1617,7 +1617,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="keepsakecard"
         title="KeepsakeCard"
         meta="keepsake-card.tsx"
-        desc="The cover of something a bot keeps about itself: its soul (clay) and its memory (tide). A toned ground with soft folds and a film grain, the system's one two-hue gradient, the same in both themes. The name, a spaced mono caption, and at the foot the date it last changed and a filled glyph. The whole card opens the page it stands for."
+        desc="The cover of something a bot keeps about itself: its soul (clay) and its memory (tide). A toned ground with soft folds and a film grain, the system's one two-hue gradient, the same in both themes. The name, a spaced mono caption, and at the foot the date it last changed and a filled glyph. The whole card opens what it stands for, a page or a file."
         code={`<KeepsakeCardGrid><KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} /><KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} /></KeepsakeCardGrid>`}
       >
         <KeepsakeCardGrid className="max-w-[460px]">

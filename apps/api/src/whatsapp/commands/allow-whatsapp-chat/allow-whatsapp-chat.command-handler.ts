@@ -1,7 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
+import { type BotId, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatResolver } from '../../application/whatsapp-chat.resolver';
 import {
@@ -33,6 +34,7 @@ export class AllowWhatsappChatCommandHandler
     @Inject(WHATSAPP_CHAT_GRANT_REPOSITORY)
     private readonly grants: WhatsappChatGrantRepositoryPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: AllowWhatsappChatCommand): Promise<AggregateID> {
@@ -55,9 +57,6 @@ export class AllowWhatsappChatCommandHandler
 
     const existing = await this.grants.findByChat(of, target.chatId);
     if (existing.isSome()) return this.update(existing.unwrap(), target.chatName, botId);
-    if ((await this.grants.count(of)) >= WHATSAPP_CHAT_GRANTS_MAX) {
-      throw new WhatsappGrantLimitReachedError();
-    }
     const grant = WhatsappChatGrantEntity.allow({
       ...of,
       chatId: target.chatId,
@@ -66,7 +65,9 @@ export class AllowWhatsappChatCommandHandler
       botId: botId ?? null,
       grantedByBotId: command.grantedByBotId,
     });
-    if ((await this.grants.insert(grant)) === 'inserted') return grant.id;
+    const outcome = await this.grants.insert(grant, WHATSAPP_CHAT_GRANTS_MAX);
+    if (outcome === 'inserted') return grant.id;
+    if (outcome === 'limit_reached') throw new WhatsappGrantLimitReachedError();
     // Allowed at the same moment by another call: that one stands, with this bot.
     const raced = await this.grants.findByChat(of, target.chatId);
     if (raced.isNone()) throw new WhatsappGrantNotFoundError();
@@ -76,10 +77,10 @@ export class AllowWhatsappChatCommandHandler
   private async update(
     grant: WhatsappChatGrantEntity,
     chatName: string | null,
-    botId: string | null | undefined,
+    botId: BotId | null | undefined,
   ): Promise<AggregateID> {
     grant.seenAs(chatName);
-    if (botId !== undefined) grant.answerAs(botId);
+    if (botId !== undefined) grant.answerAs(botId, this.clock.now().toDate());
     await this.grants.save(grant, botId === undefined ? ['chatName'] : ['chatName', 'botId']);
     return grant.id;
   }

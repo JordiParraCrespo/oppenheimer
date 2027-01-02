@@ -1,14 +1,14 @@
-import type { TriggerInputDto } from '@oppenheimer/shared';
+import type { HostId, ProjectId, TriggerInputDto } from '@oppenheimer/shared';
 
 /** An `automations_create` call as the bot writes it, its triggers already mapped. */
 export interface AutomationCreateCall {
   name: string;
   prompt: string;
-  project_id: string;
+  project_id: ProjectId;
   agent: string;
   model?: string;
   place: string;
-  host_id?: string;
+  host_id?: HostId;
   repositories: { installation_id: string; github_repo_id: number }[];
   permission: string;
   overlap?: string;

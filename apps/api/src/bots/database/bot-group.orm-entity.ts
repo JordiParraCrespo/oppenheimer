@@ -1,4 +1,6 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { BOT_GROUP_NAME_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -25,9 +27,9 @@ export class BotGroupOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
-  @Column({ type: 'varchar', length: 60 })
+  @Column({ type: 'varchar', length: BOT_GROUP_NAME_MAX })
   name!: string;
 
   @Column({ type: 'integer', default: 0 })

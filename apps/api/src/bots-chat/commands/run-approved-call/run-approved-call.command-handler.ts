@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { botDefaultModel } from '@oppenheimer/shared';
-import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_TURN_READER } from '../../../bots/bots.di-tokens';
+import type { BotTurnReader } from '../../../bots/database/bot.repository.port';
 import { BotApprovedCallResolver } from '../../application/approvals/bot-approved-call.resolver';
 import { turnTimeZone } from '../../application/turns/bot-turn-time-zone.policy';
 import {
@@ -14,6 +14,7 @@ import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repo
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import {
   approvalFinishedTurn,
+  approvedCallFailure,
   claimSettlesAt,
   intersectScopes,
 } from '../../domain/approvals/bot-approval.policy';
@@ -42,7 +43,7 @@ export class RunApprovedCallCommandHandler
 {
   constructor(
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_TURN_READER) private readonly bots: BotTurnReader,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly calls: BotApprovedCallResolver,
@@ -70,7 +71,11 @@ export class RunApprovedCallCommandHandler
       : null;
     const answer = await this.calls.resolve(bot.unwrap(), approval, granted, timeZone);
     if ('comeBackAt' in answer) return answer;
-    approval.recordResult(answer.content, answer.isError, answer.sessionId ?? null);
+    approval.recordResult(
+      answer.content,
+      approvedCallFailure(answer) !== null,
+      answer.sessionId ?? null,
+    );
     const owner = bot.unwrap();
     // An approver whose account is gone gets no report: there is nobody to send it as.
     const continuation = approval.decidedByUserId
@@ -87,6 +92,7 @@ export class RunApprovedCallCommandHandler
           },
           approval,
           by,
+          answer,
         )
       : undefined;
     if (

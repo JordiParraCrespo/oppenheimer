@@ -1,6 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
@@ -10,9 +11,11 @@ import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborato
 import { UploadAvatarCommand } from '../upload-avatar.command';
 import { UploadAvatarCommandHandler } from '../upload-avatar.command-handler';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 function makeUser(avatarUrl: string | null): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -32,7 +35,7 @@ function makeUser(avatarUrl: string | null): UserEntity {
 
 function command(): UploadAvatarCommand {
   return new UploadAvatarCommand({
-    userId: 'user-uuid',
+    userId: testId('user-uuid'),
     buffer: Buffer.from('png'),
     mimeType: 'image/png',
     size: 3,
@@ -63,6 +66,7 @@ describe('UploadAvatarCommandHandler', () => {
       userRepositoryFake(repo),
       avatars,
       sessionCacheFake(sessionCache),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -92,6 +96,7 @@ describe('UploadAvatarCommandHandler', () => {
 
     expect(avatars.store).toHaveBeenCalledWith('user-uuid', expect.any(Buffer), 'image/png', 3);
     expect(user.avatarUrl).toBe('avatars/user-uuid.png');
+    expect(user.updatedAt).toEqual(NOW);
     expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
   });
 

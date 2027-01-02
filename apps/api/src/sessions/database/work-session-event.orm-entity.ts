@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { SessionId } from '@oppenheimer/shared';
 import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import type { SessionEventSource } from '../domain/work-session-event.entity';
 
@@ -31,7 +32,7 @@ export class WorkSessionEventOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /** Dense and monotonic per session. Assigned here, never on the wire. */
   @Column({ type: 'integer' })

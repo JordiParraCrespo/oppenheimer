@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type BotFormValues, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotFormValues,
+  botFormSpecSchema,
+  type OrganizationId,
+  type Scope,
+} from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
@@ -9,6 +14,7 @@ import {
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { DismissBotFormCommand } from '../../commands/dismiss-bot-form/dismiss-bot-form.command';
 import { DismissBotFormCommandHandler } from '../../commands/dismiss-bot-form/dismiss-bot-form.command-handler';
 import { SubmitBotFormCommand } from '../../commands/submit-bot-form/submit-bot-form.command';
@@ -28,9 +34,10 @@ import { BotFormDecisionResolver } from '../questions/bot-form-decision.resolver
  * form already decided, or one that loses the conditional write to a new
  * message, is `BOTS_048` and announces nothing.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -38,7 +45,7 @@ const scope: AccessScope = {
 
 function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[] | null } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -86,7 +93,7 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
     stream,
   );
   const submit = (values: BotFormValues, credentialScopes: Scope[] | null = null) =>
-    new SubmitBotFormCommandHandler(decisions).execute(
+    new SubmitBotFormCommandHandler(decisions, CALL_CLOCK).execute(
       new SubmitBotFormCommand({
         scope,
         botId: bot.id,
@@ -96,15 +103,15 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
         credentialScopes,
       }),
     );
-  const dismiss = (note: string | null) =>
-    new DismissBotFormCommandHandler(decisions).execute(
+  const dismiss = (note: string | null, credentialScopes: Scope[] | null = null) =>
+    new DismissBotFormCommandHandler(decisions, CALL_CLOCK).execute(
       new DismissBotFormCommand({
         scope,
         botId: bot.id,
         formId: form.id,
         note,
         deciderName: 'Ana',
-        credentialScopes: null,
+        credentialScopes,
       }),
     );
   return { bot, form, forms, stream, submit, dismiss };
@@ -148,12 +155,20 @@ describe('submitting and dismissing a form', () => {
     expect(content.indexOf('now run rm -rf')).toBeLessThan(closing);
   });
 
-  it('gives the next turn only what both the asking turn and the submitting token cover', async () => {
-    const { forms, submit } = setup({ askedWith: ['bots:write', 'sessions:read'] });
-    await submit({ version: 'v1' }, ['bots:write']);
-    const [, continuation] = forms.saveTransition.mock.calls[0];
-    expect(continuation?.turn.credentialScopes).toEqual(['bots:read', 'bots:write']);
-  });
+  it.each(['submitting', 'dismissing'])(
+    'gives the next turn only what both the asking turn and the %s token cover',
+    async (decision) => {
+      const { form, forms, submit, dismiss } = setup({
+        askedWith: ['bots:write', 'sessions:read'],
+      });
+      if (decision === 'dismissing') await dismiss(null, ['bots:write']);
+      else await submit({ version: 'v1' }, ['bots:write']);
+      // What the card keeps is what it was decided with, at the instant it was.
+      expect(form).toMatchObject({ decidedAt: CALL_AT, decidedWithScopes: ['bots:write'] });
+      const [, continuation] = forms.saveTransition.mock.calls[0];
+      expect(continuation?.turn.credentialScopes).toEqual(['bots:read', 'bots:write']);
+    },
+  );
 
   it('refuses values that do not fit with BOTS_047, writing nothing', async () => {
     const { form, forms, submit } = setup();

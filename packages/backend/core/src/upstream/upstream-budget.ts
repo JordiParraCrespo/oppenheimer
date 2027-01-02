@@ -36,6 +36,7 @@ export class UpstreamBudget {
     private readonly options: UpstreamBudgetOptions,
   ) {
     if (!(options.units > 0) || !(options.windowMs > 0)) {
+      // allow(plain-error): a budget is a number of our own code, never one a client sends
       throw new RangeError(`A ${system} budget needs positive units and a window`);
     }
   }
@@ -68,7 +69,8 @@ export class UpstreamBudget {
       return await this.store.incrementBy(this.key(bucket, window), cost, ttlSeconds);
     } catch (error) {
       this.logger.warn({
-        message: `Could not count the shared ${this.system} budget; counting in this process only`,
+        message: 'Could not count a shared upstream budget; counting in this process only',
+        system: this.system,
         bucket,
         error: loggedError(error),
       });

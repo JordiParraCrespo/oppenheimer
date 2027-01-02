@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
+import { hostIdSchema } from './ids.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   codingAgentSchema,
   displayNameSchema,
@@ -7,7 +9,6 @@ import {
   gitRefSchema,
   installationIdSchema,
 } from './primitives.js';
-import { uuidSchema } from './scalars.js';
 
 /**
  * A project is a **saved scope a person creates**: the repositories its
@@ -66,7 +67,7 @@ const projectFields = {
   name: displayNameSchema,
   repositories: projectRepositoriesSchema,
   /** A host the caller can use. Null clears it. A suggestion, never a grant. */
-  defaultHostId: uuidSchema.nullable(),
+  defaultHostId: hostIdSchema.nullable(),
   /** An agent from the catalog. Null clears it. */
   defaultAgent: codingAgentSchema.nullable(),
 };
@@ -151,7 +152,7 @@ export const listProjectsQuerySchema = z.object({
       z.array(z.string().trim().guid()).min(1).max(PROJECT_IDS_MAX),
     )
     .optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   limit: z.coerce
     .number<number>()
     .int()

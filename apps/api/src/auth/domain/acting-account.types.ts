@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * The account a request acts as when it names one of the accounts signed in
  * on the device (`X-Oppenheimer-Account`, or `?account=` on a stream), as the
@@ -9,7 +11,7 @@
  * it always has.
  */
 export interface ActingAccount {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly sessionToken: string;
 }
 

@@ -6,25 +6,32 @@ import {
   runsOnOwnLoop,
 } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import {
   BOT_MEMORY_LOG_IN_PROMPT_CHARS,
   BOT_MEMORY_PROFILE_IN_PROMPT_CHARS,
+  type BotId,
   botModelContextWindow,
   botTakesImages,
+  type HostId,
   isChannelOrigin,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
+import { CLAUDE_LEVELS } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
-  BOT_DOCUMENT_REPOSITORY,
-  BOT_MEMORY_FACT_REPOSITORY,
+  BOT_DOCUMENT_READER,
+  BOT_MEMORY_FACT_READER,
   BOT_SKILL_REPOSITORY,
   PERSON_MEMORY_REPOSITORY,
 } from '../../../bots/bots.di-tokens';
-import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
+import type { BotDocumentReader } from '../../../bots/database/bot-document.repository.port';
+import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
+import { botHomeName } from '../../../bots/domain/home/bot-home.policy';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
 import {
@@ -60,7 +67,7 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../../domain/turns/bot-turn-context.policy';
 import { turnReach } from '../../domain/turns/bot-turn-reach.policy';
-import { botHomeFolder, turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
+import { turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from '../approvals/bot-approval-request.factory';
 import {
@@ -83,10 +90,11 @@ import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
 import { turnTimeZone } from './bot-turn-time-zone.policy';
 
-const ENGINE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+/** An engine takes Claude's levels, whatever model it runs. */
+const ENGINE_EFFORTS: readonly BotEffort[] = CLAUDE_LEVELS;
 
-/** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
-export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
+/** What a turn is run with, but the abort signal and the steering its runner owns. */
+export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'steering'>;
 
 /** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
 export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };
@@ -111,8 +119,8 @@ export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnC
 export class BotTurnContextResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
-    @Inject(BOT_DOCUMENT_REPOSITORY) private readonly documents: BotDocumentRepositoryPort,
-    @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
+    @Inject(BOT_DOCUMENT_READER) private readonly documents: BotDocumentReader,
+    @Inject(BOT_MEMORY_FACT_READER) private readonly memory: BotMemoryFactReader,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
     @Inject(PERSON_MEMORY_REPOSITORY) private readonly people: PersonMemoryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
@@ -137,6 +145,7 @@ export class BotTurnContextResolver {
     @Inject(BOT_HOST_CONVERSATION_REPOSITORY)
     private readonly hostConversations: BotHostConversationRepositoryPort,
     @Inject(FLAG_EVALUATOR) private readonly flags: FlagEvaluatorPort,
+    private readonly clock: Clock,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
@@ -145,9 +154,16 @@ export class BotTurnContextResolver {
     if (!(await this.channels.answerable(turn))) return null;
     if (await this.hold.held(turn, now)) return null;
     const { prompt, images, command, message } = await this.opening.resolve(turn);
+    const credentialRead = this.access.credential(turn.organizationId, turn.provider, now);
+    // Awaited after the bot: with neither there, the turn fails for the bot that is gone.
+    credentialRead.catch(() => undefined);
     const bot = await this.access.bot(turn.organizationId, turn.botId);
-    const credential = await this.access.credential(turn.organizationId, turn.provider, now);
-    const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
+    const credential = await credentialRead;
+    const [owner, summarized] = await Promise.all([
+      this.owners.resolve(turn.organizationId, bot.createdByUserId),
+      // The summary covers the console chat; a channel's conversation is read without one.
+      turn.inConsole ? this.summaries.findForBot(turn.organizationId, bot.id) : null,
+    ]);
     const reach = turnReach(turn);
     // In its home the bot has Claude Code's own tools and ours, through the
     // runner (`runner mcp`), less those whose work the home keeps as files; a
@@ -156,12 +172,8 @@ export class BotTurnContextResolver {
     const place =
       owner === null ? 'api' : turnPlace(bot.runtime, turn.provider, reach, images.length);
     const onHost = place === 'home';
-    // The summary covers the console chat; a channel's conversation is read without one.
-    const summarized = turn.inConsole
-      ? await this.summaries.findForBot(turn.organizationId, bot.id)
-      : null;
     const summary = summarized?.isSome() ? summarized.unwrap() : null;
-    const [documents, facts, skills, earlier, hosts, lastContext, permissions, about, timeZone] =
+    const [documents, facts, skills, earlier, hosts, reported, permissions, about, timeZone] =
       await Promise.all([
         this.documents.findAllForTurn(turn.organizationId, bot.id),
         this.memory.findAllForTurn(turn.organizationId, bot.id),
@@ -180,9 +192,11 @@ export class BotTurnContextResolver {
         this.aboutOf(turn.organizationId, bot.createdByUserId),
         turnTimeZone(this.turns, turn, bot.createdByUserId),
       ]);
+    const lastContext = reported.isSome() ? reported.unwrap() : null;
     // A skill the person ran as a command is used now: what the curator reads as unused.
     const ran = reach.skills && command ? invokedSkill(command, skills) : null;
-    if (ran) await this.skills.markUsed(turn.organizationId, bot.id, ran.name, new Date());
+    if (ran)
+      await this.skills.markUsed(turn.organizationId, bot.id, ran.name, this.clock.now().toDate());
     const voiceReplyMaxChars = await this.voiceReplies.maxChars(turn, {
       preset: bot.permission,
       permissions,
@@ -192,7 +206,7 @@ export class BotTurnContextResolver {
       provider: turn.provider,
       ...access,
       model: turn.model,
-      effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
+      effort: oneOf(ENGINE_EFFORTS, turn.effort),
       // A turn on a host runs as Claude Code there, whatever the workspace's loop.
       engine:
         place === 'api'
@@ -213,6 +227,7 @@ export class BotTurnContextResolver {
         timeZone: timeZone ?? 'UTC',
         permission: bot.permission,
         budget: new BotTurnBudget(),
+        clock: this.clock,
         credentialScopes: turn.credentialScopes,
         origin: turn.origin,
         lane: turn.lane,
@@ -360,11 +375,11 @@ export class BotTurnContextResolver {
    */
   private async hostTurn(
     turn: BotTurnEntity,
-    botId: string,
-    hostId: string | null,
+    botId: BotId,
+    hostId: HostId | null,
     guest: boolean,
   ): Promise<NonNullable<BotTurnContext['host']>> {
-    const home = botHomeFolder(botId);
+    const home = botHomeName(botId);
     const as = guest ? { guest: true } : {};
     if (!hostId || guest) return { hostId, home, ...as, remember: async () => {} };
     const chat = {
@@ -373,12 +388,12 @@ export class BotTurnContextResolver {
       conversationId: turn.conversationId,
       hostId,
     };
-    const conversation = await this.hostConversations.find(chat);
+    const found = await this.hostConversations.find(chat);
     return {
       hostId,
       home,
       ...as,
-      ...(conversation ? { conversation } : {}),
+      ...(found.isSome() ? { conversation: found.unwrap() } : {}),
       remember: (claudeConversationId) =>
         this.hostConversations.remember(chat, claudeConversationId),
     };
@@ -388,7 +403,7 @@ export class BotTurnContextResolver {
    * What the bot's owner wrote about themselves in Settings → Memory, or
    * nothing: a bot with no owner has nobody to read about.
    */
-  private async aboutOf(organizationId: string, ownerId: string | null): Promise<string> {
+  private async aboutOf(organizationId: OrganizationId, ownerId: UserId | null): Promise<string> {
     if (!ownerId) return '';
     return (await this.people.find(organizationId, ownerId)).about;
   }

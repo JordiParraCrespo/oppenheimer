@@ -19,7 +19,6 @@ import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { laneOf } from './run.mjs';
-import { isTool } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -77,6 +76,7 @@ const STACK_UP = 'services/stack up';
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files that the lint job reads and that force
  *   no full run), apiSuites (false when nothing that the API's suites check has
+ *   changed), toolTests (false when nothing that the tests of our own tools read has
  *   changed), go (false when nothing the Go job reads changed, though a package
  *   it covers is affected), auditEval (false when nothing the frontend audit
  *   eval runs changed),
@@ -95,6 +95,7 @@ export function plan(
     filters,
     lintOnly = [],
     apiSuites = true,
+    toolTests = true,
     go = true,
     auditEval = true,
     consoleFiles = null,
@@ -147,12 +148,12 @@ export function plan(
   // and the client side can each go stale alone.
   const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
 
-  // The tests of our own tools take minutes, and only a change of a tool breaks them.
-  const toolsChanged = scope === 'all' || lintOnly.some(isTool);
   // The evals start some of the tools, and this pipeline's own tests read both, and the scripts
   // of the root package.json.
   const evalsChanged =
-    toolsChanged || lintOnly.some((file) => /^(scripts\/evals\/|package\.json$)/.test(file));
+    scope === 'all' ||
+    toolTests ||
+    lintOnly.some((file) => /^(scripts\/evals\/|package\.json$)/.test(file));
 
   // The review, the run on the stack, the evals and the screenshots. The push guards ask for them
   // too, but no hook runs in a session that was started outside the checkout. A job of its own, and
@@ -183,7 +184,8 @@ export function plan(
   // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
   // With them, the tests of our tools that read the repository: any branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
-  if (toolsChanged) {
+  // The other tests of our tools take minutes, and only a change of what they read breaks them.
+  if (toolTests) {
     // The practices one by one, the review step and the list of sentences that may be out of date.
     add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });
     // The tool that breaks each new line to see whether a spec notices, on fixtures of its own.
@@ -295,7 +297,7 @@ export function plan(
       'evals',
       'Frontend audit eval fixtures',
       'node',
-      ['scripts/evals/frontend-audit/run.mjs', '--validate'],
+      ['scripts/evals/frontend-audit/validate.mjs'],
       any && !skip.has('test') ? { after: [unitTests(consoleFiles)] } : {},
     );
   }

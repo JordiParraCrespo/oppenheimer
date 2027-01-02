@@ -6,6 +6,7 @@ import type {
 } from '../../../telegram/domain/telegram-message.types';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
+import type { BotContactChat } from '../../domain/turns/bot-turn.entity';
 
 /**
  * How a bot's Telegram tools write a
@@ -30,16 +31,14 @@ export function describeTelegramAccount(
   hostOnline: boolean,
 ): string {
   const handle = account.username ? `@${account.username}` : 'not checked yet';
-  const state = !hostOnline
-    ? promptText('telegram/tools.account-host-offline')
-    : account.isConnected
-      ? 'connected'
-      : account.status === 'connecting'
-        ? 'connecting'
-        : promptText('telegram/tools.account-needs-reconnect', {
-            status: account.status,
-          });
-  return `"${account.label}" ${handle} (account id ${account.id}, ${state})`;
+  return `"${account.label}" ${handle} (account id ${account.id}, ${connectionState(account, hostOnline)})`;
+}
+
+function connectionState(account: TelegramAccountEntity, hostOnline: boolean): string {
+  if (!hostOnline) return promptText('telegram/tools.account-host-offline');
+  if (account.isConnected) return 'connected';
+  if (account.status === 'connecting') return 'connecting';
+  return promptText('telegram/tools.account-needs-reconnect', { status: account.status });
 }
 
 /** Who wrote a message, as the model reads it. */
@@ -87,7 +86,7 @@ export function plannedTelegramSend(
   accountId: string;
   accountLabel: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: BotContactChat;
   chatName: string | null;
 } {
   return {

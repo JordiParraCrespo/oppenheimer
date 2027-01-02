@@ -5,19 +5,24 @@
  * breaks it: a cutoff read per batch, or counted in calendar days. Which rows
  * a cutoff deletes is `inbound-events.integration.spec.ts`.
  */
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Job } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
+import type { RestageUnprocessedDeliveriesCommand } from '../commands/restage-unprocessed-deliveries/restage-unprocessed-deliveries.command';
+import { RestageUnprocessedDeliveriesCommandHandler } from '../commands/restage-unprocessed-deliveries/restage-unprocessed-deliveries.command-handler';
 import { InboundEventsProcessor } from '../infrastructure/inbound-events.processor';
 import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
 
+const STARTED = Time.fromDate(new Date('2026-03-30T04:23:00.000Z'));
+const clock = new FakeClock(STARTED);
 const BATCH = configDefaults().retention.batchSize;
 
-/** A batch that takes an hour of wall clock, then deletes `rows`. */
+/** A batch that takes an hour of the clock, then deletes `rows`. */
 const slowly = (rows: number) => async () => {
-  vi.setSystemTime(Date.now() + 3_600_000);
+  clock.advance(Duration.hours(1));
   return rows;
 };
 
@@ -25,10 +30,14 @@ function processor() {
   const store = inboundEventRepositoryFake({
     deleteDeliveriesBefore: async () => 0,
     deleteEventsBefore: async () => 0,
-    restageUnprocessed: async () => ({ restaged: 0, abandoned: 0 }),
+    restageUnprocessed: async () => ({ restaged: 3, abandoned: 1 }),
   });
   const queue = queueFake({});
-  const subject = new InboundEventsProcessor(commandBusFake(), store, queue, configStub());
+  const sweep = new RestageUnprocessedDeliveriesCommandHandler(store);
+  const bus = commandBusFake((command: RestageUnprocessedDeliveriesCommand) =>
+    sweep.execute(command),
+  );
+  const subject = new InboundEventsProcessor(bus, store, queue, configStub(), clock);
   return { store, run: (name: string) => subject.process(new Job(queue, name, {})) };
 }
 
@@ -36,11 +45,10 @@ describe('InboundEventsProcessor', () => {
   beforeEach(() => {
     // Madrid's clocks went forward on 29 March 2026, inside both windows.
     vi.stubEnv('TZ', 'Europe/Madrid');
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-30T04:23:00.000Z') });
+    clock.set(STARTED);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
@@ -70,12 +78,12 @@ describe('InboundEventsProcessor', () => {
   it('sweeps deliveries between fifteen minutes and a day old, both from one instant', async () => {
     const { store, run } = processor();
 
-    await run('sweep');
+    await expect(run('sweep')).resolves.toEqual({ restaged: 3, abandoned: 1 });
 
     expect(store.restageUnprocessed).toHaveBeenCalledWith(
       new Date('2026-03-30T04:08:00.000Z'),
       new Date('2026-03-29T04:23:00.000Z'),
-      expect.any(Number),
+      500,
     );
   });
 });

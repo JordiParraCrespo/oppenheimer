@@ -39,16 +39,6 @@ export class HostRegisteredDomainEventHandler {
   // `suppressErrors: false`: nothing else tells the owner, so a refused add is tried again.
   @OnEvent(HostRegisteredDomainEvent.name, { suppressErrors: false })
   async handle(event: RegisteredHost): Promise<void> {
-    // Fail closed: a security notice whose button goes nowhere is worse than
-    // none, and the log says why it was not sent.
-    const url = this.frontendUrl;
-    if (!url) {
-      this.logger.warn({
-        message: 'no frontend URL is configured; the new-host notice was not queued',
-        hostId: event.aggregateId,
-      });
-      return;
-    }
     const owner = await this.users.findOneById(event.ownerUserId);
     if (owner.isNone()) return;
 
@@ -62,14 +52,14 @@ export class HostRegisteredDomainEventHandler {
         hostname: event.hostname,
         os: event.os,
         fingerprint: event.publicKeyFingerprint,
-        url,
+        url: this.frontendUrl,
       },
       { jobId: `host-paired-${event.aggregateId}` },
     );
     this.logger.log({ message: 'queued the new-host notice', hostId: event.aggregateId });
   }
 
-  private get frontendUrl(): string | undefined {
-    return this.configService.get<string>('app.frontendUrl') || undefined;
+  private get frontendUrl(): string {
+    return this.configService.getOrThrow<string>('app.frontendUrl');
   }
 }

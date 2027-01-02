@@ -1,4 +1,4 @@
-import type { HostPreferencesDto } from '@oppenheimer/shared';
+import type { HostId, HostPreferencesDto } from '@oppenheimer/shared';
 import type { HostSettingsOutcome } from '../../../../hosts/application/settings/host-settings.port';
 import {
   SessionHostPreferencesOfflineError,
@@ -14,7 +14,7 @@ import {
  */
 export function preferencesOrThrow(
   outcome: HostSettingsOutcome,
-  hostId: string,
+  hostId: HostId,
 ): HostPreferencesDto {
   switch (outcome.kind) {
     case 'set': {

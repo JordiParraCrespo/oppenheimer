@@ -1,3 +1,9 @@
+import type { HostId, OrganizationId, ProjectId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  linkRegistryFake,
+  parkedFileFake,
+} from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -8,8 +14,6 @@ import {
   sessionInputSchema,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
-import type { ParkedFilePort } from '../../../links/application/parked-file.port';
 import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
@@ -19,17 +23,19 @@ import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
  * the runner's schema accepts, and never a write.
  */
 
-const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
-const PROJECT = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+const PROJECT = testId<ProjectId>('c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4');
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 /** What the launch factory reads off the workspace. */
 const NAMES = { organizationSlug: 'jordi', workspaceId: ORG };
 
-function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEntity {
+function session(
+  agent: 'claude-code' | 'shell' | 'antigravity' = 'claude-code',
+): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
     organizationId: ORG,
     projectId: PROJECT,
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     hostId: HOST,
     slug: 'bold-otter-3f9a7k',
     agent,
@@ -57,18 +63,8 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const images = {
-    park: vi.fn(),
-    stage: vi.fn(),
-    claim: vi.fn(),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort;
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const images = parkedFileFake({ park: async () => undefined });
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   return { link, images, adapter: new RelayDispatchAdapter(links, images) };
 }
 
@@ -132,7 +128,7 @@ describe('RelayDispatchAdapter', () => {
     const entity = WorkSessionEntity.request({
       organizationId: ORG,
       projectId: PROJECT,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       hostId: HOST,
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
@@ -172,15 +168,17 @@ describe('RelayDispatchAdapter', () => {
   describe('a session that continues a cloud session', () => {
     const teleported = () => {
       const entity = session('claude-code');
-      entity.recordEvent({
-        seq: 1,
-        kind: 'session.requested',
-        payload: {
-          agent: 'claude-code',
-          launch: { permission: 'auto', teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM' },
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: {
+            agent: 'claude-code',
+            launch: { permission: 'auto', teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM' },
+          },
+          occurredAt: new Date(),
         },
-        occurredAt: new Date(),
-      });
+      ]);
       return entity;
     };
     const spec = { ...NAMES, branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k' };
@@ -210,18 +208,20 @@ describe('RelayDispatchAdapter', () => {
       const entity = WorkSessionEntity.request({
         organizationId: ORG,
         projectId: PROJECT,
-        createdByUserId: 'user-1',
+        createdByUserId: testId('user-1'),
         hostId: HOST,
         slug: 'bold-otter-3f9a7k',
         agent: 'codex',
         place: 'cloud',
       });
-      entity.recordEvent({
-        seq: 1,
-        kind: 'session.requested',
-        payload: { agent: 'codex', place: 'cloud', launch: { environment } },
-        occurredAt: new Date(),
-      });
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: { agent: 'codex', place: 'cloud', launch: { environment } },
+          occurredAt: new Date(),
+        },
+      ]);
       (entity.checkouts as SessionCheckoutEntity[]).push(
         SessionCheckoutEntity.createNew({
           organizationId: ORG,
@@ -261,12 +261,45 @@ describe('RelayDispatchAdapter', () => {
     });
   });
 
+  // Breaks when an Antigravity cloud session is sent a conversation its host would look for,
+  // or an agent with no such cloud is sent a project it has no flag for.
+  it.each([
+    ['antigravity', 'App', { remote: { project: 'App' } }],
+    ['antigravity', null, {}],
+    ['claude-code', 'App', { conversation: 'its own' }],
+  ] as const)(
+    'opens the conversation of %s with the remote project %s',
+    async (agent, remoteProject, opened) => {
+      const { adapter, link } = harness(true, ['session.image', 'session.cloud.antigravity']);
+      const entity = session(agent);
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: { agent, launch: { remoteProject } },
+          occurredAt: new Date(),
+        },
+      ]);
+
+      await adapter.create(entity, {
+        ...NAMES,
+        branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k',
+      });
+
+      const { launch } = sessionCreateSchema.parse(vi.mocked(link.send).mock.calls[0]?.[0]);
+      const { remote, conversation } = launch ?? {};
+      expect({ ...(remote && { remote }), ...(conversation && { conversation }) }).toEqual(
+        'conversation' in opened ? { conversation: entity.id } : opened,
+      );
+    },
+  );
+
   describe('a session in a folder on the host', () => {
     const inFolder = () =>
       WorkSessionEntity.request({
         organizationId: ORG,
         projectId: PROJECT,
-        createdByUserId: 'user-1',
+        createdByUserId: testId('user-1'),
         hostId: HOST,
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',

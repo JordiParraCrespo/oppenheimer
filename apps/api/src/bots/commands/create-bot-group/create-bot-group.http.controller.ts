@@ -37,13 +37,19 @@ export class CreateBotGroupHttpController {
   @ApiResponse({ status: 201, type: BotGroupResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace',
-    code: 'TENANT_001',
+    description:
+      'No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 409,
     description: 'A group with that name already exists',
     code: 'BOTS_004',
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The group was removed before it could be read back',
+    code: 'BOTS_003',
   })
   async create(
     @CurrentAccessScope() scope: AccessScope,

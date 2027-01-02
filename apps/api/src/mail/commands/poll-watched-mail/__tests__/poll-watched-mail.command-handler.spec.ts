@@ -1,4 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
@@ -7,6 +9,7 @@ import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spe
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
+  mailWatchStateRepositoryFake,
 } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -32,10 +35,10 @@ import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-hand
  * also records the account's health once: what breaks it is a
  * failed or reset read left looking like a mailbox where nothing arrived.
  */
-const account = (overrides: { historyId?: string | null; organizationId?: string } = {}) =>
+const account = (overrides: { historyId?: string | null; organizationId?: OrganizationId } = {}) =>
   GmailConnectionEntity.connect({
-    organizationId: overrides.organizationId ?? 'org-1',
-    userId: 'owner-1',
+    organizationId: overrides.organizationId ?? testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -109,10 +112,14 @@ function setup(
     subjects,
     commandBusFake(commands),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, commandBusFake(commands), {
-      findMany: vi.fn(async () => []),
-      write: vi.fn(async () => true),
-    }),
+    new MailTrackResolver(
+      gmail,
+      commandBusFake(commands),
+      mailWatchStateRepositoryFake({
+        findMany: async () => [],
+        write: async () => true,
+      }),
+    ),
     gmailConnectionRepositoryFake(repository),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
@@ -122,7 +129,7 @@ function setup(
 const watching =
   (filters: (string | null)[]) =>
   ([first]: GmailConnectionEntity[]): WatchedSubject[] => [
-    { organizationId: 'org-1', subjectRef: first.id, filters, tracked: [] },
+    { organizationId: testId('org-1'), subjectRef: first.id, filters, tracked: [] },
   ];
 
 describe('PollWatchedMailCommandHandler', () => {
@@ -140,10 +147,10 @@ describe('PollWatchedMailCommandHandler', () => {
 
   it('keeps the marks of the accounts it reads and only those', async () => {
     const read = account();
-    const elsewhere = account({ organizationId: 'org-2' });
+    const elsewhere = account({ organizationId: testId('org-2') });
     const { poll, repository } = setup([read, elsewhere], (connections) =>
       connections.map((connection) => ({
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         subjectRef: connection.id,
         filters: [null],
         tracked: [],
@@ -314,7 +321,7 @@ describe('PollWatchedMailCommandHandler', () => {
   });
 
   it("never reads an account for another workspace's trigger", async () => {
-    const connection = account({ organizationId: 'org-2' });
+    const connection = account({ organizationId: testId('org-2') });
     const { poll, gmailCalled } = setup([connection], watching([null]));
 
     expect(await poll()).toBe(0);
@@ -326,7 +333,7 @@ describe('PollWatchedMailCommandHandler', () => {
     const working = account();
     const { poll, provider, repository, commands } = setup([broken, working], (connections) =>
       connections.map((connection) => ({
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         subjectRef: connection.id,
         filters: [null],
         tracked: [],

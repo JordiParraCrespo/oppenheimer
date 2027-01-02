@@ -44,14 +44,20 @@ const BEFORE_TIME = [
 const AFTER_TIME = [
   'ClockModule',
   'GUARD_FORBIDDEN',
+  'accountOfIdToken',
   'appErrorOf',
   'escapeLike',
   'fetchUpstream',
+  'ifMatchVersion',
+  'isUploadTooLarge',
   'loggedError',
   'loggedStack',
   'namedCatalogErrors',
   'namedErrorClass',
+  'rootCauseOf',
+  'secretBucket',
   'untilAborted',
+  'unmappedIpAddress',
 ];
 
 describe('the package surface', () => {

@@ -1,3 +1,6 @@
+import type { UserId } from '@oppenheimer/shared';
+import { isUserId } from '../domain/stored-id.policy';
+
 /** The admin plugin's endpoints that change whether an account may act. */
 const STANDING_PATHS = new Set(['/admin/ban-user', '/admin/unban-user']);
 
@@ -15,9 +18,9 @@ export interface AfterHookCall {
  * whose answer is an error rather than a result. Why: see
  * `RotateDelegatedSessionsCommand`.
  */
-export function standingChangeOf(call: AfterHookCall): string | null {
+export function standingChangeOf(call: AfterHookCall): UserId | null {
   if (!call.path || !STANDING_PATHS.has(call.path)) return null;
   if (call.returned === undefined || call.returned instanceof Error) return null;
   const userId = (call.body as { userId?: unknown } | null | undefined)?.userId;
-  return typeof userId === 'string' && userId.length > 0 ? userId : null;
+  return isUserId(userId) ? userId : null;
 }

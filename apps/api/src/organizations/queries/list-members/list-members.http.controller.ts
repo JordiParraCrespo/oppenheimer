@@ -1,7 +1,8 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -48,8 +49,9 @@ export class ListMembersHttpController {
   })
   // Bounded: Better Auth's membershipLimit, 100 members per organization
   @ApiResponse({ status: 200, type: [MemberResponseDto] })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   list(
-    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,
     @Query() query: ListMembersRequest,
   ): Promise<MemberResponseDto[]> {
     return this.queryBus.execute<ListMembersQuery, MemberResponseDto[]>(

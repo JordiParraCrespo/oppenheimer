@@ -17,6 +17,8 @@ import {
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
+  selectionIn,
+  toolTestsNeeded,
 } from './selection.mjs';
 
 // Regression: some seventy checks and helpers lay loose beside one another, and nobody found the one they needed.
@@ -92,7 +94,7 @@ test('the practices, the review step, the hooks and their tests force no full ru
     'scripts/review/practice-review.test.mjs',
     'scripts/review/practice-review.second-look.test.mjs',
     'scripts/review/practice-review/reviews.mjs',
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
     'scripts/checks/repo/rules-held.mjs',
     'scripts/review/stale-sentences.mjs',
     'scripts/review/tests-prove/lane.mjs',
@@ -267,6 +269,56 @@ test('one global file in a mixed diff is enough for a full run', () => {
   ]);
   assert.deepEqual(global, ['pnpm-lock.yaml']);
   assert.deepEqual(lintOnly, ['scripts/checks/repo/feature-flags.mjs']);
+});
+
+test('the tests of the tools are needed for a tool, and for what they may read of the rest', () => {
+  const needed = (...changed) => toolTestsNeeded(changed, classify(changed).global);
+  assert.equal(needed('.github/workflows/ci.yml', 'docker/Dockerfile.api', '.dockerignore'), false);
+  assert.equal(needed('apps/api/src/main.ts', 'scripts/checks/repo/feature-flags.mjs'), false);
+  // One that they read is enough, beside however many that they do not.
+  assert.equal(needed('scripts/ci/plan.mjs', 'pnpm-lock.yaml'), true);
+  assert.equal(needed('scripts/ci/plan.mjs', '.agents/hooks/branch.mjs'), true);
+  assert.equal(needed('scripts/ci/run.mjs'), true);
+  // Whoever adds a folder to `scripts/` has not said yet that no tool reads it.
+  assert.equal(needed('scripts/new/tool.mjs'), true);
+});
+
+// A name that one side misspells would read as its default: a step that runs for nothing, or one that never runs.
+test('what the selection wrote reaches the plan, and a step that it says nothing of runs', () => {
+  const written = 'scope=affected\npackages=["@oppenheimer/web"]\nfilters=\n';
+  assert.deepEqual(selectionIn(written), {
+    scope: 'affected',
+    packages: ['@oppenheimer/web'],
+    filters: [],
+    lintOnly: [],
+    apiSuites: true,
+    toolTests: true,
+    go: true,
+    auditEval: true,
+    consoleFiles: null,
+  });
+  const lines = [
+    'scope=affected',
+    'packages=["@oppenheimer/docs","@oppenheimer/web"]',
+    'filters=--filter=@oppenheimer/docs --filter=@oppenheimer/web',
+    'lint_only=["scripts/checks/api/structure.mjs"]',
+    'api_suites=false',
+    'tool_tests=false',
+    'go=false',
+    'audit_eval=false',
+    'console_files=["apps/web/src/main.tsx"]',
+  ];
+  assert.deepEqual(selectionIn(lines.join('\n')), {
+    scope: 'affected',
+    packages: ['@oppenheimer/docs', '@oppenheimer/web'],
+    filters: ['--filter=@oppenheimer/docs', '--filter=@oppenheimer/web'],
+    lintOnly: ['scripts/checks/api/structure.mjs'],
+    apiSuites: false,
+    toolTests: false,
+    go: false,
+    auditEval: false,
+    consoleFiles: ['apps/web/src/main.tsx'],
+  });
 });
 
 test("a package's own file is left to Turborepo", () => {

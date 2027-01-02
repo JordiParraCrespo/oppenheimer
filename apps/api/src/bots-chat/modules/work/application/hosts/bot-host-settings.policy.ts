@@ -1,15 +1,22 @@
+import type { HostExecMode } from '@oppenheimer/shared/protocol';
 import type {
   HostSettingsChange,
   HostSettingsOutcome,
 } from '../../../../../hosts/application/settings/host-settings.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, WORDS_ON_CARD_MAX } from '../../../../domain/tools/bot-tool-text.policy';
+import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `set_host_settings` call as its words are drawn from. */
 export interface HostSettingsCall {
   browser?: 'on' | 'off';
   computer?: 'on' | 'off';
-  exec_mode?: 'off' | 'allowlist' | 'full';
+  exec_mode?: HostExecMode;
   exec_allow?: readonly string[];
 }
 
@@ -34,9 +41,26 @@ export function hostSettingsSummary(call: HostSettingsCall, host: string): strin
   if (call.browser) parts.push(`turn the browser for bots ${call.browser}`);
   if (call.computer) parts.push(`turn the screen for bots ${call.computer}`);
   if (call.exec_mode) parts.push(`set commands to ${call.exec_mode}`);
-  if (call.exec_allow?.length) parts.push(`allow ${cut(call.exec_allow.join(', '), 200)}`);
+  if (call.exec_allow?.length)
+    parts.push(`allow ${cut(call.exec_allow.join(', '), WORDS_ON_CARD_MAX)}`);
   return `On ${host}: ${parts.join(', ')}`;
 }
+
+/** How the runner ends a failure when it knows what it had written by then. */
+const SAYS_WHAT_WAS_SAVED = /nothing changed|already saved/i;
+
+/**
+ * Why a change failed, for the person's chat; null when it was made. The
+ * host's own words are enough when they say what was saved. Otherwise it may
+ * have been: a failure reading the switches back comes after they are written.
+ */
+export const hostSettingsFailure = (
+  outcome: HostSettingsOutcome,
+  host: string,
+): BotStepOutcome | null =>
+  outcome.kind === 'failed' && outcome.detail && SAYS_WHAT_WAS_SAVED.test(outcome.detail)
+    ? failedBecause(causeOf('hostFailed', { host, detail: outcome.detail }))
+    : hostFailure(outcome, host);
 
 /** What a `set_host_settings` call came to, in words the model reads. */
 export function describeHostSettings(outcome: HostSettingsOutcome, host: string): string {

@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
 import type {
@@ -8,13 +9,13 @@ import type {
 } from '../dtos/workspace.response.dto';
 import { OrganizationAuthMapper } from './organization-auth.mapper';
 import { invokeOrganizationApi } from './organization-error.util';
-import type { WorkspaceAuthPort } from './workspace-auth.port';
+import type { RosterWorkspace, WorkspaceAuthPort } from './workspace-auth.port';
 
 @Injectable()
 export class WorkspaceAuthGateway implements WorkspaceAuthPort {
   async create(
     headers: IncomingHttpHeaders,
-    input: { name: string; organizationId?: string },
+    input: { name: string; organizationId?: OrganizationId },
   ): Promise<WorkspaceResponseDto> {
     const result = await invokeOrganizationApi(() =>
       auth.api.createTeam({
@@ -60,7 +61,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
 
   async listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId?: string,
+    organizationId?: OrganizationId,
   ): Promise<WorkspaceResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listOrganizationTeams({
@@ -71,7 +72,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
     return OrganizationAuthMapper.toWorkspaces(result);
   }
 
-  async listForCaller(headers: IncomingHttpHeaders): Promise<WorkspaceResponseDto[]> {
+  async listForCaller(headers: IncomingHttpHeaders): Promise<RosterWorkspace[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listUserTeams({ headers: betterAuthHeaders(headers) }),
     );
@@ -94,7 +95,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
   async addMember(
     headers: IncomingHttpHeaders,
     teamId: string,
-    userId: string,
+    userId: UserId,
   ): Promise<WorkspaceMemberResponseDto> {
     const result = await invokeOrganizationApi(() =>
       auth.api.addTeamMember({
@@ -105,7 +106,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
     return OrganizationAuthMapper.toWorkspaceMember(result);
   }
 
-  async removeMember(headers: IncomingHttpHeaders, teamId: string, userId: string): Promise<void> {
+  async removeMember(headers: IncomingHttpHeaders, teamId: string, userId: UserId): Promise<void> {
     await invokeOrganizationApi(() =>
       auth.api.removeTeamMember({
         body: { teamId, userId },

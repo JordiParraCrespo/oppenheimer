@@ -7,6 +7,7 @@ import {
   OutboxService,
   uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import {
@@ -68,7 +69,7 @@ export class SlackAccountRepository
 
   findOwnPage(
     scope: AccessScope,
-    filter: { botId?: string },
+    filter: { botId?: BotId },
     page: ListPageRequest,
   ): Promise<ListPage<SlackAccountEntity>> {
     // IDX_slack_account_owner; one bot's app by UQ_slack_account_bot.
@@ -82,20 +83,23 @@ export class SlackAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOwnByBot(scope: AccessScope, botId: string): Promise<Option<SlackAccountEntity>> {
+  async findOwnByBot(scope: AccessScope, botId: BotId): Promise<Option<SlackAccountEntity>> {
     const record = await this.ownQuery(scope)
       .andWhere('account.botId = :botId', { botId })
       .getOne();
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByBotForSystem(botId: string): Promise<Option<SlackAccountEntity>> {
+  async findByBotForSystem(botId: BotId): Promise<Option<SlackAccountEntity>> {
     // UQ_slack_account_bot.
     const record = await this.repository.findOneBy({ botId });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByIdForSystem(organizationId: string, id: string): Promise<Option<SlackAccountEntity>> {
+  async findByIdForSystem(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<Option<SlackAccountEntity>> {
     const record = await this.repository.findOneBy({ organizationId, id });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }

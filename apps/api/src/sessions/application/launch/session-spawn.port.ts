@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 
 /**
@@ -7,5 +8,5 @@ import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
  * code the relay sends back as `command.failed`.
  */
 export interface SessionSpawnPort {
-  spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }>;
+  spawn(hostId: HostId, ask: SessionSpawnMessage): Promise<{ sessionId: SessionId }>;
 }

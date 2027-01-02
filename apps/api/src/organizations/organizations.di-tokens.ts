@@ -14,3 +14,5 @@ export const INVITATION_AUTH = Symbol('INVITATION_AUTH');
 export const WORKSPACE_AUTH = Symbol('WORKSPACE_AUTH');
 /** Better Auth's organization and team rows, read to answer with what was just written. */
 export const ORGANIZATION_REPOSITORY = Symbol('ORGANIZATION_REPOSITORY');
+/** The events owed for an organization Better Auth made (`OrganizationAnnouncementsPort`). */
+export const ORGANIZATION_ANNOUNCEMENTS = Symbol('ORGANIZATION_ANNOUNCEMENTS');

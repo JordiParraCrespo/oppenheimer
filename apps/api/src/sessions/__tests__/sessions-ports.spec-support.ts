@@ -1,20 +1,28 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { SessionIdleChecksPort } from '../application/activity/session-idle-checks.port';
+import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import type { SessionWakesPort } from '../application/activity/session-wakes.port';
 import type { SessionChangesPort } from '../application/checkouts/session-changes.port';
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
+import type { CloudSessionReplyPort } from '../application/cloud/cloud-session-reply.port';
 import type { SessionDispatchPort } from '../application/launch/session-dispatch.port';
 import type { SessionSpawnPort } from '../application/launch/session-spawn.port';
 import type { RecentFoldersPort } from '../application/recent-folders.port';
+import type { RecordSessionEventsPort } from '../application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../application/runner-events/session-reconciliation.port';
 import type { SessionLoaderPort } from '../application/session-loader.port';
 import type { SessionLookupPort } from '../application/session-lookup.port';
 import type { AttachTicketIssuerPort } from '../application/terminal/attach-ticket-issuer.port';
+import type { SessionTerminalPort } from '../application/terminal/session-terminal.port';
 import type { SessionWindowsPort } from '../application/terminal/session-windows.port';
 import type { SessionSharedFilesPort } from '../application/transcript/session-shared-files.port';
 import type { SessionTranscriptPort } from '../application/transcript/session-transcript.port';
 import type { SessionAnalyticsReader } from '../database/session-analytics.repository.port';
+import type { SessionAttentionRepositoryPort } from '../database/session-attention.repository.port';
 import type { SessionCloudChatRepositoryPort } from '../database/session-cloud-chat.repository.port';
 import { type SessionMeterRepositoryPort } from '../database/session-meter.repository.port';
+import type { SessionMuteRepositoryPort } from '../database/session-mute.repository.port';
 
 /**
  * The sessions module's ports as typed fakes: fresh per call, every method listed,
@@ -217,5 +225,101 @@ export function recentFoldersFake(answers: Partial<RecentFoldersPort> = {}): Rec
   const fake = fakeOf<RecentFoldersPort>('RecentFoldersPort');
   return fake.track({
     findRecentFolders: vi.fn(answers.findRecentFolders ?? fake.unexpected('findRecentFolders')),
+  });
+}
+
+export type SessionIdleChecksFake = PortFake<SessionIdleChecksPort>;
+
+export function sessionIdleChecksFake(
+  answers: Partial<SessionIdleChecksPort> = {},
+): SessionIdleChecksFake {
+  const fake = fakeOf<SessionIdleChecksPort>('SessionIdleChecksPort');
+  return fake.track({
+    schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
+    announce: vi.fn(answers.announce ?? fake.unexpected('announce')),
+  });
+}
+
+export type SessionMuteRepositoryFake = PortFake<SessionMuteRepositoryPort>;
+
+export function sessionMuteRepositoryFake(
+  answers: Partial<SessionMuteRepositoryPort> = {},
+): SessionMuteRepositoryFake {
+  const fake = fakeOf<SessionMuteRepositoryPort>('SessionMuteRepositoryPort');
+  return fake.track({
+    set: vi.fn(answers.set ?? fake.unexpected('set')),
+    mutedAmong: vi.fn(answers.mutedAmong ?? fake.unexpected('mutedAmong')),
+  });
+}
+
+export type SessionInteractionFake = PortFake<SessionInteractionPort>;
+
+export function sessionInteractionFake(
+  answers: Partial<SessionInteractionPort> = {},
+): SessionInteractionFake {
+  const fake = fakeOf<SessionInteractionPort>('SessionInteractionPort');
+  return fake.track({
+    recordTerminalInput: vi.fn(
+      answers.recordTerminalInput ?? fake.unexpected('recordTerminalInput'),
+    ),
+    recordCloudActivity: vi.fn(
+      answers.recordCloudActivity ?? fake.unexpected('recordCloudActivity'),
+    ),
+  });
+}
+
+export type CloudSessionReplyFake = PortFake<CloudSessionReplyPort>;
+
+export function cloudSessionReplyFake(
+  answers: Partial<CloudSessionReplyPort> = {},
+): CloudSessionReplyFake {
+  const fake = fakeOf<CloudSessionReplyPort>('CloudSessionReplyPort');
+  return fake.track({
+    send: vi.fn(answers.send ?? fake.unexpected('send')),
+  });
+}
+
+export type RecordSessionEventsFake = PortFake<RecordSessionEventsPort>;
+
+export function recordSessionEventsFake(
+  answers: Partial<RecordSessionEventsPort> = {},
+): RecordSessionEventsFake {
+  const fake = fakeOf<RecordSessionEventsPort>('RecordSessionEventsPort');
+  return fake.track({
+    record: vi.fn(answers.record ?? fake.unexpected('record')),
+  });
+}
+
+export type SessionReconciliationFake = PortFake<SessionReconciliationPort>;
+
+export function sessionReconciliationFake(
+  answers: Partial<SessionReconciliationPort> = {},
+): SessionReconciliationFake {
+  const fake = fakeOf<SessionReconciliationPort>('SessionReconciliationPort');
+  return fake.track({
+    reconcile: vi.fn(answers.reconcile ?? fake.unexpected('reconcile')),
+    settleStops: vi.fn(answers.settleStops ?? fake.unexpected('settleStops')),
+  });
+}
+
+export type SessionTerminalFake = PortFake<SessionTerminalPort>;
+
+export function sessionTerminalFake(
+  answers: Partial<SessionTerminalPort> = {},
+): SessionTerminalFake {
+  const fake = fakeOf<SessionTerminalPort>('SessionTerminalPort');
+  return fake.track({
+    drive: vi.fn(answers.drive ?? fake.unexpected('drive')),
+  });
+}
+
+export type SessionAttentionRepositoryFake = PortFake<SessionAttentionRepositoryPort>;
+
+export function sessionAttentionRepositoryFake(
+  answers: Partial<SessionAttentionRepositoryPort> = {},
+): SessionAttentionRepositoryFake {
+  const fake = fakeOf<SessionAttentionRepositoryPort>('SessionAttentionRepositoryPort');
+  return fake.track({
+    record: vi.fn(answers.record ?? fake.unexpected('record')),
   });
 }

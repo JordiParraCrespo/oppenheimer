@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { Clock } from '@oppenheimer/backend-core';
+import { botDefaultModel, type UserId } from '@oppenheimer/shared';
 import { BOT_CONVERSATION_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type {
   BotChannelChat,
   BotConversationRepositoryPort,
 } from '../../database/bot-conversation.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { ChannelTurnProps } from '../../domain/channels/bot-channel-turn.policy';
+import type {
+  BotChannelCommand,
+  ChannelTurnProps,
+} from '../../domain/channels/bot-channel-turn.policy';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
@@ -18,9 +22,9 @@ export interface BotChannelWake {
   startsAt: string;
   /** The message's place in the chat's order (Telegram's id, `whatsapp_message.seq`). */
   messageId: string;
-  command: 'message' | 'new' | 'stop';
+  command: BotChannelCommand;
   /** The owner who wrote it, or whose number a contact wrote to: only a bot they made answers. */
-  userId: string;
+  userId: UserId;
   /**
    * The turn the message queues, and its opening, in the conversation that
    * holds it; made only once the bot is known to answer, so what it fetches
@@ -57,6 +61,7 @@ export class BotChannelWakeResolver {
     private readonly conversations: BotConversationRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     private readonly access: BotModelAccessResolver,
+    private readonly clock: Clock,
   ) {}
 
   async wake(wake: BotChannelWake): Promise<void> {
@@ -72,7 +77,9 @@ export class BotChannelWakeResolver {
     if (wake.command === 'new') return;
     if (wake.command === 'stop') {
       const running = await this.turns.findRunningIn(wake.chat.organizationId, conversationId);
-      if (running) await this.turns.requestCancel(running, new Date());
+      if (running.isSome()) {
+        await this.turns.requestCancel(running.unwrap(), this.clock.now().toDate());
+      }
       return;
     }
     const props: ChannelTurnProps = {

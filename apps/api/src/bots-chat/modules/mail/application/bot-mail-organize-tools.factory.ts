@@ -28,6 +28,7 @@ import {
 import { BOT_MAIL_ACCOUNTS } from '../../../bots-chat.di-tokens';
 import { describeAccount } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { organizesTooMany } from '../domain/mail-organize.policy';
 import { describeLabel, labelChangeOf, organizeAnswer, targetCount } from './bot-mail-text.policy';
 
 const account = z
@@ -133,6 +134,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
         organized(
           `Marked ${marksOf(call)}`,
           await this.change(call, changeOf(markChange(call)), context),
+          context,
         ),
     });
   }
@@ -180,6 +182,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
         organized(
           'Labels changed',
           await this.change(call, await this.labelChange(call, context), context),
+          context,
         ),
     });
   }
@@ -197,7 +200,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       summarize: async (call, context) =>
         `Archive ${targetCount(call)} in ${describeAccount(await this.connection(call, context))}`,
       run: async (call, context) =>
-        organized('Archived', await this.change(call, ARCHIVE_CHANGE, context)),
+        organized('Archived', await this.change(call, ARCHIVE_CHANGE, context), context),
     });
   }
 
@@ -214,7 +217,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       summarize: async (call, context) =>
         `Move ${targetCount(call)} to Trash in ${describeAccount(await this.connection(call, context))} (Gmail empties Trash after 30 days)`,
       run: async (call, context) =>
-        organized('Moved to Trash', await this.trash(call, true, context)),
+        organized('Moved to Trash', await this.trash(call, true, context), context),
     });
   }
 
@@ -227,7 +230,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       }),
       input: threadsOnly,
       run: async (call, context) =>
-        organized('Brought back from Trash', await this.trash(call, false, context)),
+        organized('Brought back from Trash', await this.trash(call, false, context), context),
     });
   }
 
@@ -354,9 +357,13 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
 }
 
 /** An organizing write's answer, carrying the limit that stopped it partway so the turn waits for it. */
-function organized(done: string, outcome: GmailBulkOutcome): BotToolAnswer {
+function organized(
+  done: string,
+  outcome: GmailBulkOutcome,
+  { clock }: BotToolCallContext,
+): BotToolAnswer {
   return {
-    content: `${done}: ${organizeAnswer(outcome, new Date())}`,
+    content: `${done}: ${organizeAnswer(outcome, clock.now().toDate())}`,
     ...(outcome.limited && { rateLimit: outcome.limited }),
   };
 }
@@ -387,7 +394,7 @@ function assertTargets(call: Targets): void {
     throw new BotToolRefusal(
       promptText('mail/tools-organize.assert-targets-name-threads-messages'),
     );
-  if (count > MAIL_ORGANIZE_MAX) {
+  if (organizesTooMany(count)) {
     throw new BotToolRefusal(
       promptText('mail/tools-organize.assert-targets-once-one-call', {
         count: String(count),
@@ -400,9 +407,15 @@ function assertTargets(call: Targets): void {
 /** "read and starred", "unread and not important". */
 function marksOf(marks: MailMarks): string {
   const words = [
-    marks.read === undefined ? null : marks.read ? 'read' : 'unread',
-    marks.starred === undefined ? null : marks.starred ? 'starred' : 'not starred',
-    marks.important === undefined ? null : marks.important ? 'important' : 'not important',
+    markWord(marks.read, 'read', 'unread'),
+    markWord(marks.starred, 'starred', 'not starred'),
+    markWord(marks.important, 'important', 'not important'),
   ].filter(Boolean);
   return words.join(' and ') || 'as they are';
+}
+
+/** The word for one mark; null when the call leaves it alone. */
+function markWord(mark: boolean | undefined, set: string, cleared: string): string | null {
+  if (mark === undefined) return null;
+  return mark ? set : cleared;
 }

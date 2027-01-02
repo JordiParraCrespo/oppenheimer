@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { InboxMarkRepositoryPort } from '../database/inbox-mark.repository.port';
 import type { InboxReportRepositoryPort } from '../database/inbox-report.repository.port';
+import type { InboxReportFilesPort } from '../infrastructure/inbox-report-files.port';
 
 /**
  * The inbox module's ports as typed fakes: fresh per call, every method listed,
@@ -37,5 +38,18 @@ export function inboxMarkRepositoryFake(
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     clear: vi.fn(answers.clear ?? fake.unexpected('clear')),
     findInForcePage: vi.fn(answers.findInForcePage ?? fake.unexpected('findInForcePage')),
+  });
+}
+
+export type InboxReportFilesFake = PortFake<InboxReportFilesPort>;
+
+export function inboxReportFilesFake(
+  answers: Partial<InboxReportFilesPort> = {},
+): InboxReportFilesFake {
+  const fake = fakeOf<InboxReportFilesPort>('InboxReportFilesPort');
+  return fake.track({
+    store: vi.fn(answers.store ?? fake.unexpected('store')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+    remove: vi.fn(answers.remove ?? fake.unexpected('remove')),
   });
 }

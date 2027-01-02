@@ -4,6 +4,9 @@
  * The row's transitions are `bot-follow-up.entity.spec.ts`; the wake that
  * runs a job is `wake-on-follow-up.command-handler.spec.ts`.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   BOT_FOLLOW_UP_EXPIRY_GRACE_MS,
   firstFollowUpJob,
@@ -11,14 +14,19 @@ import {
   followUpDeadline,
   followUpExpiryIsHeard,
   followUpJobAction,
+  followUpNotifyOf,
   followUpOutcomeIsHeard,
+  followUpStatusOf,
   nextFollowUpJob,
 } from '../domain/follow-ups/bot-follow-up.policy';
 
 const NOW = new Date('2026-11-29T15:00:00Z');
-const MINUTE = 60_000;
-const at = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
-const FOLLOW_UP = { id: 'f-1', organizationId: 'org-1', deadlineAt: at(180) };
+const at = (minutes: number) => Time.fromDate(NOW).add(Duration.minutes(minutes)).toDate();
+const FOLLOW_UP = {
+  id: 'f-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  deadlineAt: at(180),
+};
 
 describe('followUpConditionKey', () => {
   // What breaks this: "any news?" answered by a second promise of the same
@@ -74,13 +82,19 @@ describe('firstFollowUpJob and nextFollowUpJob', () => {
   it('stages the expiry a grace after the look at the deadline', () => {
     const job = nextFollowUpJob(FOLLOW_UP, 6, at(180));
     expect(job).toMatchObject({ step: 7, kind: 'expire' });
-    expect(job.at).toEqual(new Date(at(180).getTime() + BOT_FOLLOW_UP_EXPIRY_GRACE_MS));
+    expect(job.at).toEqual(
+      Time.fromDate(at(180)).add(Duration.milliseconds(BOT_FOLLOW_UP_EXPIRY_GRACE_MS)).toDate(),
+    );
   });
 });
 
 describe('how close to its deadline a look counts as the last', () => {
   const deadlineAt = new Date('2026-06-01T12:00:00.000Z');
-  const followUp = { id: 'follow-up-1', organizationId: 'org-1', deadlineAt };
+  const followUp = {
+    id: 'follow-up-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    deadlineAt,
+  };
   const jobAt = (iso: string) => nextFollowUpJob(followUp, 0, new Date(iso));
 
   it('stages the expiry from exactly a minute before, a grace after the later of the two', () => {
@@ -155,5 +169,15 @@ describe('who hears what', () => {
     expect(followUpOutcomeIsHeard('changed', 'outcome')).toBe(false);
     expect(followUpExpiryIsHeard('outcome')).toBe(true);
     expect(followUpExpiryIsHeard('success')).toBe(false);
+  });
+});
+
+describe('a stored follow-up', () => {
+  // What breaks this: a row a later build wrote, read here as one still checked.
+  it('reads the words this build knows, and any other as over and told of changes', () => {
+    expect(followUpStatusOf('active')).toBe('active');
+    expect(followUpStatusOf('snoozed')).toBe('cancelled');
+    expect(followUpNotifyOf('success')).toBe('success');
+    expect(followUpNotifyOf('never')).toBe('changes');
   });
 });

@@ -1,4 +1,5 @@
-import type { SessionPlace } from '@oppenheimer/shared';
+import type { HostId, ProjectId, SessionId, SessionPlace } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import type { ActivityEvent, ActivitySession } from '../domain/activity/session-activity.policy';
 import type { SessionOrigin } from '../domain/transcript/session-turn.policy';
@@ -11,15 +12,20 @@ import type {
   SessionToolTotal,
 } from './session-analytics.repository.port';
 
-function record(row: unknown): Record<string, unknown> {
-  return typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
-}
+/** Aggregate rows carry our ids as the statement selected them, and figures as the driver sent them. */
+export type Row<Ids> = Ids & Record<string, unknown>;
 
-function key(r: Record<string, unknown>) {
+export type SessionKeyRow = Row<{
+  sessionId: SessionId;
+  projectId: ProjectId;
+  hostId: HostId | null;
+}>;
+
+function key(r: SessionKeyRow) {
   return {
-    sessionId: String(r.sessionId),
-    projectId: String(r.projectId),
-    hostId: typeof r.hostId === 'string' ? r.hostId : null,
+    sessionId: r.sessionId,
+    projectId: r.projectId,
+    hostId: r.hostId ?? null,
     agent: String(r.agent),
   };
 }
@@ -39,8 +45,7 @@ function instant(value: unknown): number {
  * timestamp as a `Date`, so each figure is read here once.
  */
 export class SessionAnalyticsMapper {
-  static toAttentionDay(row: unknown): SessionAttentionDay {
-    const r = record(row);
+  static toAttentionDay(r: SessionKeyRow): SessionAttentionDay {
     return {
       ...key(r),
       day: String(r.day),
@@ -49,8 +54,7 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toTokenHour(row: unknown): SessionTokenHour {
-    const r = record(row);
+  static toTokenHour(r: SessionKeyRow): SessionTokenHour {
     return {
       ...key(r),
       hourStart: instant(r.hourStart),
@@ -65,8 +69,7 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toToolTotal(row: unknown): SessionToolTotal {
-    const r = record(row);
+  static toToolTotal(r: SessionKeyRow): SessionToolTotal {
     return {
       ...key(r),
       tool: String(r.tool),
@@ -75,10 +78,9 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toToolDay(row: unknown): SessionToolDay {
-    const r = record(row);
+  static toToolDay(r: Row<{ projectId: ProjectId }>): SessionToolDay {
     return {
-      projectId: String(r.projectId),
+      projectId: r.projectId,
       day: String(r.day),
       tool: String(r.tool),
       calls: count(r.calls),
@@ -86,10 +88,9 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toPlanReading(row: unknown): PlanLimitReading {
-    const r = record(row);
+  static toPlanReading(r: Row<{ hostId: HostId }>): PlanLimitReading {
     return {
-      hostId: String(r.hostId),
+      hostId: r.hostId,
       agent: String(r.agent),
       window: String(r.window) as PlanLimitWindow,
       observedAt: instant(r.observedAt),
@@ -99,17 +100,16 @@ export class SessionAnalyticsMapper {
   }
 
   static toBounds(row: unknown): { start: number; end: number } {
-    const r = record(row);
+    const r = recordOf(row);
     return { start: instant(r.start), end: instant(r.end) };
   }
 
   /** A session as the activity read lists it, its log still to be attached. */
-  static toActivitySession(row: unknown): ActivitySession {
-    const r = record(row);
+  static toActivitySession(r: SessionKeyRow): ActivitySession {
     return {
-      sessionId: String(r.sessionId),
-      projectId: String(r.projectId),
-      hostId: typeof r.hostId === 'string' ? r.hostId : null,
+      sessionId: r.sessionId,
+      projectId: r.projectId,
+      hostId: r.hostId ?? null,
       agent: String(r.agent),
       place: String(r.place) as SessionPlace,
       origin: String(r.origin) as SessionOrigin,
@@ -119,10 +119,12 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toActivityEvent(row: unknown): { sessionId: string; event: ActivityEvent } {
-    const r = record(row);
+  static toActivityEvent(r: Row<{ sessionId: SessionId }>): {
+    sessionId: SessionId;
+    event: ActivityEvent;
+  } {
     return {
-      sessionId: String(r.sessionId),
+      sessionId: r.sessionId,
       event: {
         kind: String(r.kind),
         at: instant(r.occurredAt),
@@ -132,12 +134,11 @@ export class SessionAnalyticsMapper {
     };
   }
 
-  static toLabel(row: unknown): SessionLabel {
-    const r = record(row);
+  static toLabel(r: Row<{ sessionId: SessionId; projectId: ProjectId }>): SessionLabel {
     return {
-      sessionId: String(r.sessionId),
+      sessionId: r.sessionId,
       name: String(r.name ?? ''),
-      projectId: String(r.projectId),
+      projectId: r.projectId,
       agent: String(r.agent),
     };
   }

@@ -1,4 +1,5 @@
 import type { Paginated } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type {
   FlagChangeAction,
   FlagChangeSubject,
@@ -10,7 +11,7 @@ export interface FlagChangeRecord {
   subjectType: FlagChangeSubject;
   subjectKey: string;
   action: FlagChangeAction;
-  actorId: string | null;
+  actorId: UserId | null;
   comment: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;

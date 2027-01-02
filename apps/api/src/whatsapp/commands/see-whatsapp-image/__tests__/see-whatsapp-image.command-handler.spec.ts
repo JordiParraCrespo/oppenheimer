@@ -5,8 +5,10 @@
  * reader that sends it to the turn is `bot-opening-media.resolver.spec.ts`.
  */
 
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   whatsappAccountRepositoryFake,
   whatsappDeviceFake,
@@ -20,12 +22,12 @@ import type { WhatsappMessage } from '../../../domain/whatsapp-message.types';
 import { SeeWhatsappImageCommand } from '../see-whatsapp-image.command';
 import { SeeWhatsappImageCommandHandler } from '../see-whatsapp-image.command-handler';
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
 
 const account = WhatsappAccountEntity.link({
   organizationId: ORG,
-  userId: '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5',
-  hostId: '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5',
+  userId: testId('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5'),
+  hostId: testId('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5'),
   label: 'Spare',
 });
 
@@ -62,7 +64,7 @@ function setup(opts: {
       organizationId === ORG && id === account.id ? Some(account) : None,
   };
   const messages: Pick<WhatsappMessageRepositoryPort, 'findById'> = {
-    findById: vi.fn(async () => (opts.message === undefined ? photo() : opts.message)),
+    findById: vi.fn(async () => (opts.message === null ? None : Some(opts.message ?? photo()))),
   };
   const device: Pick<WhatsappDevicePort, 'image'> = {
     image: vi.fn(
@@ -87,20 +89,21 @@ function setup(opts: {
         messageRowId: 'row-1',
       }),
     );
-  return { run, device };
+  return { run, device, messages };
 }
 
 describe('SeeWhatsappImageCommandHandler', () => {
   // What breaks this: the host asked for another chat's message, or the image
   // answered as something the bot cannot be sent.
   it('asks the number’s host for the stored message’s image and answers its bytes', async () => {
-    const { run, device } = setup({});
+    const { run, device, messages } = setup({});
 
     await expect(run()).resolves.toEqual({
       seen: true,
       data: Buffer.from('jpeg'),
       mimeType: 'image/jpeg',
     });
+    expect(messages.findById).toHaveBeenCalledWith(expect.anything(), 'row-1');
     expect(device.image).toHaveBeenCalledWith(
       account.hostId,
       '34600999888@s.whatsapp.net',

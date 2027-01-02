@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { SESSION_TRANSCRIPT_FROM, type SessionTranscriptPage } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -60,11 +61,17 @@ export class FindSessionTranscriptHttpController {
   })
   @ApiResponse({ status: 200, type: SessionTranscriptPageResponseDto })
   @ApiProblemResponse({ status: 400, description: 'Invalid cursor', code: 'SESSIONS_049' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      '`cursor` is empty or too long, `limit` is out of bounds, or `from` is not one it takes. An id that is not a UUID is a 400 with no code',
+    code: 'VALIDATION_FAILED',
+  })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Query() query: FindSessionTranscriptRequest,
   ): Promise<SessionTranscriptPageResponseDto> {
     return this.queryBus.execute<FindSessionTranscriptQuery, SessionTranscriptPage>(

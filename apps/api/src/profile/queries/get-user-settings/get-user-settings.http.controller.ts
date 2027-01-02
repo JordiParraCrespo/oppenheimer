@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -30,7 +31,7 @@ export class GetUserSettingsHttpController {
     description: 'Answers with the defaults when the user has never saved any.',
   })
   @ApiResponse({ status: 200, type: UserSettingsResponseDto })
-  async getSettings(@CurrentUser('id') userId: string): Promise<UserSettingsResponseDto> {
+  async getSettings(@CurrentUser('id') userId: UserId): Promise<UserSettingsResponseDto> {
     const settings = await this.queryBus.execute(new GetUserSettingsQuery(userId));
     return this.mapper.toResponse(settings);
   }

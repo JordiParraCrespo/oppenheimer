@@ -1,4 +1,5 @@
 import type {
+  ProjectId,
   SessionAgentId,
   SessionAgentReport,
   SessionDecision,
@@ -32,7 +33,13 @@ import {
   WAKE_REQUESTED_EVENT_KIND,
 } from '@oppenheimer/shared';
 import { CODING_AGENTS, effortLevelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
-import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
+import { oneOf } from '@oppenheimer/shared/json';
+import {
+  OBSERVED_AGENT_STATES,
+  type ObservedAgentState,
+  SESSION_FIRST_PROMPT_EVENT_KIND,
+} from '@oppenheimer/shared/protocol';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 
 /**
  * The fold: `(fold, event) → fold`.
@@ -45,7 +52,7 @@ import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
  * Every input the console needs is folded here, lifecycle or not: the agent's last
  * observed activity and since when, the report hashes behind "finished and you have
  * not looked", the launch checkout. They are columns so a list never walks a log, and
- * folded because anything written outside `recordEvent` is a second truth a replay
+ * folded because anything written outside `recordEvents` is a second truth a replay
  * disagrees with.
  */
 
@@ -55,14 +62,33 @@ import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
  */
 export type SessionAgent = SessionAgentId;
 
-/**
- * What the screen manifest reports. An **input** to the derived group, never a
- * session state. `done` folds in with `idle` as "ready for a prompt";
- * `unknown` counts as not-ready and is what makes a launch look stuck.
- */
-export const AGENT_OBSERVED_STATES = ['working', 'blocked', 'idle', 'done', 'unknown'] as const;
+/** The states of a session whose agent is up, or coming up, unless somebody stopped it. */
+export const RUNNING_SESSION_STATES = [
+  'starting',
+  'open',
+] as const satisfies readonly SessionState[];
 
-export type AgentObservedState = (typeof AGENT_OBSERVED_STATES)[number];
+/** The state of a session that is closed: nothing of it is left on a host we still reach. */
+export const CLOSED_SESSION_STATE = 'resolved' satisfies SessionState;
+
+/** The states of a session its host still holds something of: every one but the closed. */
+export const HELD_SESSION_STATES = [
+  ...RUNNING_SESSION_STATES,
+  'failed',
+] as const satisfies readonly SessionState[];
+
+/** The states in which a session runs no agent, whatever was last seen of it. */
+export const ENDED_SESSION_STATES = [
+  CLOSED_SESSION_STATE,
+  'failed',
+] as const satisfies readonly SessionState[];
+
+/** What an agent whose screen the manifest could read was seen doing: every observation but `unknown`. */
+export type ReadableAgentState = Exclude<ObservedAgentState, 'unknown'>;
+
+export const READABLE_AGENT_STATES = OBSERVED_AGENT_STATES.filter(
+  (state): state is ReadableAgentState => state !== 'unknown',
+);
 
 /**
  * The kinds this fold acts on. `kind` is a free-form string on purpose: a runner
@@ -340,7 +366,7 @@ export interface SessionFold {
   /** Which checkout the agent was launched in. Null is the session directory itself. */
   cwdCheckoutId: string | null;
   /** What the agent was last observed doing. Null until a runner says. */
-  lastObservedState: AgentObservedState | null;
+  lastObservedState: ObservedAgentState | null;
   /**
    * When the **transition into** that state was recorded, or null when the log has
    * only ever seen it once — which is what makes the group's debounce unfakeable.
@@ -365,7 +391,7 @@ export interface SessionFold {
    * The project the session is listed under, once a move has said so. Null in a
    * fold that has seen no move, where the row's own `projectId` stands.
    */
-  projectId: string | null;
+  projectId: ProjectId | null;
   /**
    * The close owed to the host, or null. Folded rather than read off the log, so the
    * console's "Deleting…" and the hello reconciliation read a column, never a walk.
@@ -482,6 +508,11 @@ function stringField(payload: unknown, field: string): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+function projectIdField(payload: unknown, field: string): ProjectId | null {
+  const value = stringField(payload, field);
+  return isProjectId(value) ? value : null;
+}
+
 /** A `session.visibility_set` payload's `hidden`, or null when it carries none. */
 export function hiddenOf(payload: unknown): boolean | null {
   if (typeof payload !== 'object' || payload === null) return null;
@@ -595,11 +626,8 @@ export function readAgentReport(value: unknown): SessionAgentReport | null {
   return parsed.success ? parsed.data : null;
 }
 
-function observedStateOf(payload: unknown): AgentObservedState | null {
-  const value = stringField(payload, 'state');
-  return AGENT_OBSERVED_STATES.includes(value as AgentObservedState)
-    ? (value as AgentObservedState)
-    : null;
+function observedStateOf(payload: unknown): ObservedAgentState | null {
+  return oneOf(OBSERVED_AGENT_STATES, stringField(payload, 'state'));
 }
 
 /**
@@ -748,8 +776,8 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // `{ from, to }`; an entry written before the payload was settled carries
       // `{ projectId, fromProjectId }`, and a replay still has to read it.
       next.projectId =
-        stringField(event.payload, 'to') ??
-        stringField(event.payload, 'projectId') ??
+        projectIdField(event.payload, 'to') ??
+        projectIdField(event.payload, 'projectId') ??
         next.projectId;
       return next;
     case SESSION_EVENT_KINDS.CWD_SET:
@@ -877,8 +905,8 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
  * report however the last one was read.
  */
 function turnEndReport(
-  previous: AgentObservedState | null,
-  state: AgentObservedState,
+  previous: ObservedAgentState | null,
+  state: ObservedAgentState,
   seq: number,
 ): string | null {
   const wasAtWork = previous === 'working' || previous === 'blocked';

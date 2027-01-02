@@ -1,7 +1,8 @@
 import { Body, Controller, Put, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -36,8 +37,9 @@ export class SetClaudeRemoteControlHttpController {
       'Every host of the account starts its Claude Code sessions with Remote Control from their next start or restart. Hosts online now are sent it at once; the others when they next connect.',
   })
   @ApiResponse({ status: 200, type: UserSettingsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async setClaudeRemoteControl(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: SetClaudeRemoteControlRequest,
   ): Promise<UserSettingsResponseDto> {
     await this.commandBus.execute(

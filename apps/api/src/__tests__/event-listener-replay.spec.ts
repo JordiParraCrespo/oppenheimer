@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { systemClock } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionAutomation } from '../automations/__tests__/automation-rows.spec-support';
@@ -24,7 +25,9 @@ import { HostUnpairedStopsSessionsDomainEventHandler } from '../sessions/applica
 import { HostUnpairedClosesSessionsDomainEventHandler } from '../sessions/application/event-handlers/host-unpaired-wipe.domain-event-handler';
 import { storedUser } from '../users/__tests__/user-rows.spec-support';
 import { userRepositoryFake } from '../users/__tests__/users-ports.spec-support';
+import { workspaceEventBusFake } from '../workspace-events/__tests__/workspace-events-ports.spec-support';
 import { HostChangesDomainEventHandler } from '../workspace-events/application/event-handlers/host-changes.domain-event-handler';
+import { testId } from './ids.spec-support';
 import { queueFake } from './store-fakes.spec-support';
 
 /**
@@ -34,7 +37,7 @@ import { queueFake } from './store-fakes.spec-support';
  * the failure reaches the relay (or the lost effect is never repaired), and what the
  * siblings already did is not done twice.
  */
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const down = () => new Error('down for a moment');
 
 let close: (() => Promise<void>) | undefined;
@@ -71,12 +74,11 @@ async function relayTo(...listeners: object[]) {
 
 /** Sessions on one host whose log refuses the first entry of `failing`, and keys entries as the table does. */
 function sessionsOnHost(failing: string) {
-  const all = ['s1', 's2', 's3'].map((id) => storedSession(id, { hostId: HOST }));
+  const all = ['s1', 's2', 's3'].map((id) => storedSession(testId(id), { hostId: HOST }));
   const entries = new Map<string, string>();
   let refusals = 1;
   const open = () => sessionBatches(all.filter(({ id }) => ![...entries.values()].includes(id)));
   const repository = workSessionRepositoryFake({
-    findRunningOnHostForSystem: open,
     findUnresolvedOnHostForSystem: open,
     appendEvents: async (session, [event]) => {
       if (session.id === failing && refusals-- > 0) throw down();
@@ -93,7 +95,7 @@ describe('a removed host, delivered again after some of its listeners failed', (
     ['closes', true],
   ])('%s every session once and pauses every automation once', async (_what, wipe) => {
     const { repository, ended } = sessionsOnHost('s1');
-    const routines = [sessionAutomation({}, 'a1'), sessionAutomation({}, 'a2')];
+    const routines = [sessionAutomation({}, testId('a1')), sessionAutomation({}, testId('a2'))];
     const saved: string[] = [];
     let conflicts = 1;
     const automations = automationRepositoryFake({
@@ -125,11 +127,11 @@ describe('a removed host, delivered again after some of its listeners failed', (
       new HostUnpairedDomainEventHandler(
         linkRegistryFake({ find: () => (linked ? link : undefined) }),
       ),
-      new HostChangesDomainEventHandler({ publish, subscribe: vi.fn() }),
+      new HostChangesDomainEventHandler(workspaceEventBusFake({ publish })),
     );
     const event = new HostUnpairedDomainEvent({
       aggregateId: HOST,
-      ownerUserId: 'user-1',
+      ownerUserId: testId('user-1'),
       wipe,
       reason: 'removed',
     });
@@ -150,7 +152,7 @@ describe('a removed host, delivered again after some of its listeners failed', (
 describe('a paired host, delivered again after some of its listeners failed', () => {
   const registered = new HostRegisteredDomainEvent({
     aggregateId: HOST,
-    ownerUserId: 'user-1',
+    ownerUserId: testId('user-1'),
     pairingTokenId: 'token-1',
     publicKeyFingerprint: 'f'.repeat(64),
     name: 'Dev box',
@@ -175,11 +177,11 @@ describe('a paired host, delivered again after some of its listeners failed', ()
       announce,
       listeners: [
         new HostRegisteredDomainEventHandler(
-          userRepositoryFake({ findOneById: async () => Some(storedUser('user-1')) }),
+          userRepositoryFake({ findOneById: async () => Some(storedUser(testId('user-1'))) }),
           queueFake({ add }),
           new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' }),
         ),
-        new HostChangesDomainEventHandler({ publish: announce, subscribe: vi.fn() }),
+        new HostChangesDomainEventHandler(workspaceEventBusFake({ publish: announce })),
       ],
     };
   }

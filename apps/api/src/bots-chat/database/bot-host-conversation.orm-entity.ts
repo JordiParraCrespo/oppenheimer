@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -10,16 +11,16 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColum
 @Index('IDX_bot_host_conversation_host', ['hostId'])
 export class BotHostConversationOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_host_conversation' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_host_conversation' })
   conversationId!: string;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_host_conversation' })
-  hostId!: string;
+  hostId!: HostId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   claudeConversationId!: string;

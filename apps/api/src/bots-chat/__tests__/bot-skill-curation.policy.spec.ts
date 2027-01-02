@@ -7,6 +7,7 @@
  * merges than the cap. Whether the model merges the right skills is the
  * eval's (`scripts/evals/bot-skill-curation`).
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_SKILL_MERGES_MAX,
   BOT_SKILL_UNUSED_MS,
@@ -20,7 +21,7 @@ import {
 } from '../domain/skills/bot-skill-curation.policy';
 
 const now = new Date('2026-12-19T10:00:00Z');
-const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60_000);
+const daysAgo = (days: number) => Time.fromDate(now).subtract(Duration.days(days)).toDate();
 
 function skill(name: string, over: Partial<CurationSkill> = {}): CurationSkill {
   return {
@@ -58,7 +59,7 @@ describe('curationCandidates', () => {
 
 describe('unusedSkills', () => {
   it('archives a skill unused for the whole window, measured from its save when never used', () => {
-    const window = BOT_SKILL_UNUSED_MS / (24 * 60 * 60_000);
+    const window = BOT_SKILL_UNUSED_MS / Duration.days(1).toMilliseconds();
     const skills = [
       skill('used-lately', { lastUsedAt: daysAgo(window - 1) }),
       skill('stale', { lastUsedAt: daysAgo(window) }),
@@ -92,6 +93,12 @@ describe('composeCurationRequest', () => {
     expect(text).toContain('<skill name="a">');
     expect(text).toContain("- theirs (the person's)");
     expect(text).toContain('- kept (pinned)');
+  });
+
+  it('lists one of its own it was not sent whole as too long to merge', () => {
+    expect(composeCurationRequest([skill('a'), skill('long')], [skill('a')])).toContain(
+      '- long (too long)',
+    );
   });
 });
 

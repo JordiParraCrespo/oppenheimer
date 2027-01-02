@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { type OrganizationId, PLACES_SKUS } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -7,14 +8,11 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
  * free calls. Written only by the reservation's upsert.
  */
 @Entity('places_usage')
-@Check(
-  'CHK_places_usage_sku',
-  `"sku" IN ('text_search_pro', 'place_details_pro', 'place_details_enterprise')`,
-)
+@Check('CHK_places_usage_sku', `"sku" IN (${sqlList(PLACES_SKUS)})`)
 @Check('CHK_places_usage_calls', `"calls" >= 0`)
 export class PlacesUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_places_usage' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'date', primaryKeyConstraintName: 'PK_places_usage' })
   month!: string;

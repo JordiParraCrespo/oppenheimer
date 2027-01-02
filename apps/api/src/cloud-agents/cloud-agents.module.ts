@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { cloudAgentsSealKeyOf } from '../config/cloud-agents.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { CloudAgentResolver } from './application/cloud-agent.resolver';
 import { CloudAgentProviderRegistry } from './application/cloud-agent-provider.registry';
 import { CloudRunsResolver } from './application/cloud-runs.resolver';
@@ -23,6 +23,7 @@ import { CloudAgentCredentialMapper } from './database/cloud-agent-credential.ma
 import { CloudAgentCredentialOrmEntity } from './database/cloud-agent-credential.orm-entity';
 import { CloudAgentCredentialRepository } from './database/cloud-agent-credential.repository';
 import { CloudAgentCredentialResponseMapper } from './dtos/cloud-agent-credential-response.mapper';
+import { CloudAgentModelResponseMapper } from './dtos/cloud-agent-model-response.mapper';
 import { CloudAgentRepositoryResponseMapper } from './dtos/cloud-agent-repository-response.mapper';
 
 import { CursorCloudAgentsGateway } from './infrastructure/cursor-cloud-agents.gateway';
@@ -77,6 +78,7 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     CloudAgentCredentialMapper,
     CloudAgentCredentialResponseMapper,
+    CloudAgentModelResponseMapper,
     CloudAgentRepositoryResponseMapper,
     CloudAgentResolver,
     CursorCloudAgentResolver,
@@ -91,7 +93,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(KEY_SEALER, {
       configKey: 'cloudAgents.sealKey',
       envName: 'CLOUD_AGENTS_KEY',
-      keyOf: cloudAgentsSealKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: CURSOR_CLOUD_AGENTS, useClass: CursorCloudAgentsGateway },
     { provide: CLOUD_RUNS, useClass: CloudRunsResolver },

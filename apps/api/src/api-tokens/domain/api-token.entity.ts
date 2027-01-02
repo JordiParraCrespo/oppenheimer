@@ -5,7 +5,14 @@ import {
   ArgumentOutOfRangeException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { type ResourceScope, type Scope, sortScopes, toResourceScope } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  type ResourceScope,
+  type Scope,
+  sortScopes,
+  toResourceScope,
+  type UserId,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { generateApiTokenSecret } from './api-token-secret.factory';
 import { ApiTokenRevokedDomainEvent } from './events/api-token-revoked.domain-event';
@@ -30,14 +37,14 @@ export function isLastUseStale(lastUsedAt: Date | null, now: Date): boolean {
 
 export interface ApiTokenProps {
   /** Owner. The token's reach is re-derived from this user on every request. */
-  userId: string;
+  userId: UserId;
   name: string;
   prefix: string;
   /** SHA-256 digest of the secret. The secret itself is never stored. */
   tokenHash: string;
   scopes: Scope[];
   /** `null` — follow the owner's memberships; otherwise a fixed allowlist. */
-  organizationIds: string[] | null;
+  organizationIds: OrganizationId[] | null;
   ipAllowlist: string[] | null;
   expiresAt: Date | null;
   /**
@@ -58,10 +65,10 @@ export interface ApiTokenProps {
 }
 
 export interface IssueApiTokenProps {
-  userId: string;
+  userId: UserId;
   name: string;
   scopes: Scope[];
-  organizationIds?: string[] | null;
+  organizationIds?: OrganizationId[] | null;
   ipAllowlist?: string[] | null;
   /** `null`/omitted mints a token that does not expire. */
   expiresInDays?: number | null;
@@ -143,7 +150,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
     return { token, secret };
   }
 
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
 
@@ -163,7 +170,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
     return this.props.scopes;
   }
 
-  get organizationIds(): string[] | null {
+  get organizationIds(): OrganizationId[] | null {
     return this.props.organizationIds;
   }
 

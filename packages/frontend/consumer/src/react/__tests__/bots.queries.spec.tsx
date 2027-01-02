@@ -5,21 +5,34 @@
  * share write in place, which `query-keys.spec.ts` and the screens cover.
  * A fact about the person is read by every bot of theirs, so a change to one
  * refreshes the other bots' memory too, and a bot's own fact only its own.
+ * A read of the files that left before a save never puts the old text back.
  */
 
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { SaveBotMemoryDto } from '@oppenheimer/shared/schemas/bot';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import { BotEntity, BotMemoryFactEntity, type UpdateBotInput } from '../../modules/bots/bot.entity';
+import {
+  BotDocumentEntity,
+  BotEntity,
+  BotMemoryFactEntity,
+  type UpdateBotInput,
+} from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
+  useAddBotFact,
+  useBotDocumentSave,
+  useBotMemorySave,
   useDeleteBotFact,
+  useRevertBotDocument,
+  useSaveBotDocument,
   useSuspenseBot,
+  useSuspenseBotDocuments,
   useUpdateBotFact,
   useUpdateBotOptimistically,
 } from '../bots.queries';
@@ -163,5 +176,195 @@ describe('a fact about the person', () => {
       own.result.current.update.mutateAsync({ id: 'bot-1', factId: 'f-1', content: 'Rebase.' }),
     );
     expect(own.stale('bot-2')).toBe(false);
+  });
+});
+
+// What breaks this: a new fact drawn last, and a line then typed under it stored on top with it.
+it('has a fact that was just added on top, as the API reads it', async () => {
+  const fact = (id: string) =>
+    new BotMemoryFactEntity(id, id, 'user', 'profile', 'bot', 'bot-1', at, at);
+  const app = fakeKernel({ [TOKENS.BotsRepository]: { addFact: async () => fact('new') } });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(botsKeys.memoryList('bot-1'), [fact('a'), fact('b')]);
+  const { result } = renderHook(() => useAddBotFact(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    ),
+  });
+  await act(() => result.current.mutateAsync({ id: 'bot-1', content: 'new' }));
+  const facts = queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1'));
+  expect(facts?.map(({ id }) => id)).toEqual(['new', 'a', 'b']);
+});
+
+describe('the memory saved as one document', () => {
+  const fact = (id: string, scope: 'bot' | 'person' = 'bot') =>
+    new BotMemoryFactEntity(id, id, 'user', 'profile', scope, 'bot-1', at, at);
+
+  const saved = (removed: string) =>
+    savedAs([fact('left')], [fact('own'), fact('shared', 'person')], removed);
+
+  async function savedAs(
+    answer: BotMemoryFactEntity[],
+    cached: BotMemoryFactEntity[],
+    removed: string,
+    lines: Partial<SaveBotMemoryDto> = {},
+  ) {
+    const app = fakeKernel({
+      [TOKENS.BotsRepository]: { saveMemory: async () => answer },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    queryClient.setQueryData(botsKeys.memoryList('bot-1'), cached);
+    queryClient.setQueryData(botsKeys.memoryList('bot-2'), cached);
+    const { result } = renderHook(() => useBotMemorySave('bot-1'), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+        </QueryClientProvider>
+      ),
+    });
+    const save = {
+      changed: [],
+      added: [],
+      removed: [{ id: removed, seenAt: at.toISOString() }],
+      ...lines,
+    };
+    await act(() => result.current.save.mutateAsync({ id: 'bot-1', save }));
+    return {
+      kept: queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList('bot-1')),
+      siblingStale: queryClient.getQueryState(botsKeys.memoryList('bot-2'))?.isInvalidated,
+    };
+  }
+
+  it('is what the API answered, and read again on the other bots only for a shared fact', async () => {
+    const own = await saved('own');
+    expect(own.kept?.map(({ id }) => id)).toEqual(['left', 'shared']);
+    expect(own.siblingStale).toBe(false);
+    expect((await saved('shared')).siblingStale).toBe(true);
+  });
+
+  // What breaks this: a changed fact listed twice or moved to the top, or one the bot learned meanwhile dropped.
+  it('puts a changed fact in its place and what was added first', async () => {
+    const reworded = new BotMemoryFactEntity('b', 'New', 'user', 'log', 'bot', 'bot-1', at, at);
+    const now = await savedAs([fact('n'), reworded], [fact('a'), fact('b'), fact('c')], 'c');
+    expect(now.kept?.map(({ content }) => content)).toEqual(['n', 'a', 'New']);
+  });
+
+  // What breaks this: a saved line that jumps to the top, and is back in its place only at the next read.
+  it('has each line where the save put it', async () => {
+    const line = { tier: 'profile', content: 'x' } as const;
+    const now = await savedAs([fact('n'), fact('a')], [fact('a'), fact('b'), fact('c')], 'c', {
+      changed: [{ ...line, id: 'a', seenAt: at.toISOString(), after: 'b' }],
+      added: [{ ...line, id: 'n', after: 'a' }],
+    });
+    expect(now.kept?.map(({ id }) => id)).toEqual(['b', 'a', 'n']);
+  });
+});
+
+describe('a bot’s files, saved and reverted', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  const file = (name: 'soul' | 'instructions', content: string, revision: number) =>
+    new BotDocumentEntity(name, content, revision, 'user', at);
+  const list = botsKeys.documentList('bot-1');
+  const read = [file('soul', 'Old', 3), file('instructions', '# Job', 9)];
+  const input = { id: 'bot-1', name: 'soul', input: { content: 'New', baseRevision: 3 } } as const;
+
+  function setupFiles(repository: Partial<BotsRepository>) {
+    const app = fakeKernel({ [TOKENS.BotsRepository]: repository });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    queryClient.setQueryData(list, read);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    );
+    return { queryClient, wrapper };
+  }
+
+  it('keeps the saved text when a read that left before it answers after it', async () => {
+    const early = deferred<BotDocumentEntity[]>();
+    const later = deferred<BotDocumentEntity[]>();
+    const findDocuments = vi.fn().mockReturnValueOnce(early.promise).mockReturnValue(later.promise);
+    const { queryClient, wrapper } = setupFiles({
+      findDocuments,
+      saveDocument: async () => file('soul', 'New', 4),
+    });
+    const { result } = renderHook(
+      () => ({ files: useSuspenseBotDocuments('bot-1').data, save: useSaveBotDocument() }),
+      { wrapper },
+    );
+    const texts = () => result.current.files.map((each) => each.content);
+    act(() => void queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(findDocuments).toHaveBeenCalledTimes(1));
+
+    await act(() => result.current.save.mutateAsync(input));
+    await waitFor(() => expect(texts()).toEqual(['New', '# Job']));
+    await act(async () => early.resolve(read));
+    expect(texts()).toEqual(['New', '# Job']);
+
+    // What the dropped read would have told of the other file still comes.
+    await act(async () =>
+      later.resolve([file('soul', 'New', 4), file('instructions', '# Jobs', 10)]),
+    );
+    await waitFor(() => expect(texts()).toEqual(['New', '# Jobs']));
+  });
+
+  it('keeps it too when the file was closed by then, and reads it again once opened', async () => {
+    const early = deferred<BotDocumentEntity[]>();
+    const findDocuments = vi.fn(() => early.promise);
+    const { queryClient, wrapper } = setupFiles({
+      findDocuments,
+      saveDocument: async () => file('soul', 'New', 4),
+    });
+    const files = renderHook(() => useSuspenseBotDocuments('bot-1'), { wrapper });
+    const { result } = renderHook(() => useSaveBotDocument(), { wrapper });
+    act(() => void queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(findDocuments).toHaveBeenCalledTimes(1));
+    files.unmount();
+
+    await act(() => result.current.mutateAsync(input));
+    await act(async () => early.resolve(read));
+    expect(queryClient.getQueryData<BotDocumentEntity[]>(list)?.[0]?.content).toBe('New');
+    expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
+  });
+
+  it('reads the files again as the connection returns, after a read that failed without it', async () => {
+    const findDocuments = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([file('soul', 'New', 4)]);
+    const { queryClient, wrapper } = setupFiles({ findDocuments });
+    const { result } = renderHook(() => useSuspenseBotDocuments('bot-1'), { wrapper });
+    onlineManager.setOnline(false);
+    await act(() => queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.data[0]?.content).toBe('New'));
+    expect(result.current.error).toBeNull();
+  });
+
+  // What breaks this: a write that waits, said to be on its way, and sent later over newer words.
+  it('fails at once with the connection down, saving or reverting', async () => {
+    onlineManager.setOnline(false);
+    const offline = () => Promise.reject(new Error('offline'));
+    const { wrapper } = setupFiles({ saveDocument: offline, revert: offline });
+    const { result } = renderHook(
+      () => ({ file: useBotDocumentSave('bot-1', 'soul'), revert: useRevertBotDocument() }),
+      { wrapper },
+    );
+    act(() => {
+      result.current.file.save.mutate(input);
+      result.current.revert.mutate({ id: 'bot-1', name: 'soul', revision: 1 });
+    });
+    await waitFor(() => expect(result.current.file.save.isError).toBe(true));
+    await waitFor(() => expect(result.current.revert.isError).toBe(true));
+    expect(result.current.file.saving).toBe(false);
   });
 });

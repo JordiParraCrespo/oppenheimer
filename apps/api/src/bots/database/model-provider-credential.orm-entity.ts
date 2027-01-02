@@ -1,4 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { MODEL_PROVIDERS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -8,6 +10,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { KEY_HINT_LENGTH } from '../domain/model-access/model-provider-credential.entity';
 
 /**
  * A workspace's key for a model provider (`1791001700000-AddBotProviders`).
@@ -23,16 +26,13 @@ import {
   unique: true,
   where: '"markedDefault"',
 })
-@Check(
-  'CHK_model_provider_credential_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek', 'groq', 'elevenlabs', 'google_places')`,
-)
+@Check('CHK_model_provider_credential_provider', `"provider" IN (${sqlList(MODEL_PROVIDERS)})`)
 export class ModelProviderCredentialOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16 })
   provider!: string;
@@ -40,7 +40,7 @@ export class ModelProviderCredentialOrmEntity {
   @Column({ type: 'bytea' })
   sealedKey!: Buffer;
 
-  @Column({ type: 'varchar', length: 4 })
+  @Column({ type: 'varchar', length: KEY_HINT_LENGTH })
   keyHint!: string;
 
   /** The provider new bots start on (`1791002800000-AddModelProviderDefault`); one per workspace at most. */
@@ -56,7 +56,7 @@ export class ModelProviderCredentialOrmEntity {
   spentAt!: Date | null;
 
   @Column({ type: 'uuid', nullable: true })
-  updatedByUserId!: string | null;
+  updatedByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

@@ -1,11 +1,11 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostExecSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../../../../links/application/link-registry.port';
+import type { RunnerLink } from '../../../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../../../links/infrastructure/in-process-link-replies.adapter';
 import { HOST_EXEC_REPLY_GRACE_MS, RelayHostExecAdapter } from '../relay-host-exec.adapter';
 
@@ -15,7 +15,7 @@ import { HOST_EXEC_REPLY_GRACE_MS, RelayHostExecAdapter } from '../relay-host-ex
  * once the run's own timeout and the grace after it have passed.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const REQUEST = { argv: ['python3', 'report.py'], home: 'bot-1', timeoutSeconds: 30 };
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['host.exec']) {
@@ -24,12 +24,7 @@ function harness(withLink: boolean, capabilities: RunnerCapability[] = ['host.ex
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(withLink ? link : undefined),
-  };
+  const links = linkRegistryFake({ find: () => (withLink ? link : undefined) });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelayHostExecAdapter(links, replies) };
 }

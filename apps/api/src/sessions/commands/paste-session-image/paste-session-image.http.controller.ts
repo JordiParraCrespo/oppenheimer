@@ -25,6 +25,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -80,13 +81,17 @@ export class PasteSessionImageHttpController {
   @ApiProblemResponse({ status: 409, description: 'That session is stopped', code: 'SESSIONS_014' })
   @ApiProblemResponse({ status: 413, description: 'File too large', code: 'SESSIONS_012' })
   @ApiProblemResponse({ status: 415, description: 'Not a file it takes', code: 'SESSIONS_013' })
-  @ApiProblemResponse({ status: 400, description: 'No file attached', code: 'SESSIONS_015' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No file attached, or an invalid body',
+    code: ['SESSIONS_015', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_016' })
   @ApiProblemResponse({ status: 409, description: 'Runner cannot take it', code: 'SESSIONS_017' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async paste(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: PasteSessionImageRequest,
   ): Promise<void> {

@@ -5,17 +5,22 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { MODEL_PROVIDERS, type ModelProvider } from '@oppenheimer/shared';
+import {
+  MODEL_PROVIDERS,
+  type ModelProvider,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 
 export interface ModelProviderCredentialProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   provider: ModelProvider;
   /** The key, sealed by `ProviderKeySealerPort`; never the key itself. */
   sealedKey: Buffer;
   /** The key's last four characters, so a person can tell which one is stored. */
   keyHint: string;
   /** Who stored it last; null once that account is gone. */
-  updatedByUserId: string | null;
+  updatedByUserId: UserId | null;
   /**
    * The workspace marked this key's provider as the one new bots start on. Not
    * the resolved default: with none marked, `defaultBotProvider` falls back.
@@ -27,18 +32,13 @@ export interface ModelProviderCredentialProps {
   spentAt: Date | null;
 }
 
-/** How many of a key's last characters the console may show. */
+/** The longest hint of a key that is stored: `lastFourOf` answers no more. */
 export const KEY_HINT_LENGTH = 4;
-
-/** The visible end of `key`: its last four characters, or less of a shorter one. */
-export function keyHintOf(key: string): string {
-  return key.slice(-KEY_HINT_LENGTH);
-}
 
 /**
  * One of a workspace's keys for a model provider. A provider may hold several,
  * in order (`position`): a turn runs on the first that is not spent
- * (`keysInTurnOrder`). A key is replaced whole, and read only by the worker
+ * (`keysInTurnOrder`) and that this server can open. A key is replaced whole, and read only by the worker
  * that runs a call on it. A sign-in (ChatGPT) is one row, and only one.
  */
 export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCredentialProps> {
@@ -49,11 +49,11 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
   }
 
   static createNew(props: {
-    organizationId: string;
+    organizationId: OrganizationId;
     provider: ModelProvider;
     sealedKey: Buffer;
     keyHint: string;
-    updatedByUserId: string;
+    updatedByUserId: UserId;
     position?: number;
   }): ModelProviderCredentialEntity {
     const credential = new ModelProviderCredentialEntity({
@@ -64,7 +64,7 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
     return credential;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -80,7 +80,7 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
     return this.props.keyHint;
   }
 
-  get updatedByUserId(): string | null {
+  get updatedByUserId(): UserId | null {
     return this.props.updatedByUserId;
   }
 

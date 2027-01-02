@@ -1,10 +1,20 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import {
+  type BotId,
+  FIELD_BOUNDS,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
+import { FindProjectQuery } from '../../../../../projects/queries/find-project/find-project.query';
 import { AnswerSessionDecisionCommand } from '../../../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../../../sessions/commands/close-session/close-session.command';
 import { CreateSessionCommand } from '../../../../../sessions/commands/create-session/create-session.command';
@@ -20,6 +30,8 @@ import { FindSessionQuery } from '../../../../../sessions/queries/find-session/f
 import { LinkTaskSessionCommand } from '../../../../../tasks/commands/link-task-session/link-task-session.command';
 import { FindTaskQuery } from '../../../../../tasks/queries/find-task/find-task.query';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { BOT_APPROVAL_RESULT_MAX } from '../../../../domain/approvals/bot-approval.entity';
@@ -28,6 +40,10 @@ import {
   NO_PERMISSIONS,
   permissionsOf,
 } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { botSessionWatchResolverFake } from '../../__tests__/work-collaborators.spec-support';
 import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
@@ -47,9 +63,9 @@ const watch = watchUnexpectedCalls();
  * the session marked as the bot's, and the same call in the same turn
  * starts one session. The commands themselves are the sessions module's.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const HOME = '11111111-1111-4111-8111-111111111111';
-const PROJECT = '22222222-2222-4222-8222-222222222222';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const HOME = testId<HostId>('11111111-1111-4111-8111-111111111111');
+const PROJECT = testId<ProjectId>('22222222-2222-4222-8222-222222222222');
 const INSTALLATION = '44444444-4444-4444-8444-444444444444';
 
 const context = (
@@ -58,8 +74,8 @@ const context = (
   conversationId = 'bot-1',
 ): BotToolContext => ({
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId,
   turnId: 'turn-1',
   homeHostId: HOME,
@@ -68,6 +84,7 @@ const context = (
   permissions: NO_PERMISSIONS,
   approvals,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
 });
 
@@ -90,9 +107,9 @@ const project = {
 /** A running session whose agent waits on a permission dialog. */
 function blockedSession(): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
@@ -122,33 +139,35 @@ function blockedSession(): WorkSessionEntity {
 /** A running session whose agent asks to delete a folder recursively. */
 function destructiveSession(): WorkSessionEntity {
   const session = blockedSession();
-  session.recordEvent({
-    seq: 4,
-    kind: SESSION_EVENT_KINDS.AGENT_DECISION,
-    payload: {
-      decision: {
-        kind: 'permission',
-        id: 'perm-2',
-        title: 'Do you want to proceed?',
-        detail: 'Bash command\n  rm -rf ./node_modules ../shared',
-        options: [
-          { label: 'Yes' },
-          { label: "Yes, and don't ask again for rm commands" },
-          { label: 'No, and tell Claude what to do differently (esc)' },
-        ],
+  session.recordEvents([
+    {
+      seq: 4,
+      kind: SESSION_EVENT_KINDS.AGENT_DECISION,
+      payload: {
+        decision: {
+          kind: 'permission',
+          id: 'perm-2',
+          title: 'Do you want to proceed?',
+          detail: 'Bash command\n  rm -rf ./node_modules ../shared',
+          options: [
+            { label: 'Yes' },
+            { label: "Yes, and don't ask again for rm commands" },
+            { label: 'No, and tell Claude what to do differently (esc)' },
+          ],
+        },
       },
+      occurredAt: new Date(),
     },
-    occurredAt: new Date(),
-  });
+  ]);
   return session;
 }
 
 /** A session a bot started whose host could not start it: this bot (`bot-1`) by default. */
-function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
+function failedBotSession(botId = testId<BotId>('bot-1')): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'grey-finch-4m2p8x',
     agent: 'claude-code',
@@ -156,23 +175,25 @@ function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
     origin: 'bot',
     botId,
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.FAILED,
-    payload: { reason: 'worktree_failed' },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.FAILED,
+      payload: { reason: 'worktree_failed' },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 
 /** A session Cursor launched on the owner's key, its agent's page at Cursor. */
 function cursorSession(): WorkSessionEntity {
   return WorkSessionEntity.requestCloud({
-    id: 'session-1',
+    id: testId('session-1'),
     cloudRun: SessionCloudRunEntity.launched(
       {
-        organizationId: 'org-1',
-        sessionId: 'session-1',
+        organizationId: testId('org-1'),
+        sessionId: testId('session-1'),
         provider: 'cursor',
         externalId: 'bc-session-1',
         url: 'https://cursor.com/agents?id=bc-session-1',
@@ -187,9 +208,9 @@ function cursorSession(): WorkSessionEntity {
       },
       new Date(),
     ),
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     slug: 'calm-heron-2k8d4q',
     agent: 'cursor',
   });
@@ -202,23 +223,25 @@ function cloudSession(
   origin: 'person' | 'bot' = 'person',
 ): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'bold-otter-3f9a7k',
     agent,
     place: 'cloud',
     origin,
-    ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
+    ...(origin === 'bot' ? { botId: testId('bot-1') } : {}),
   });
   if (cloudSessionId) {
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: cloudSessionId, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: cloudSessionId, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
   }
   return session;
 }
@@ -245,21 +268,20 @@ function setup(
   const commandBus = {
     // A prompt or an answer comes back with the log entry it was recorded as.
     execute: vi.fn(
-      async (_command: unknown): Promise<{ sessionId: string; hints: string[]; seq?: number }> => ({
-        sessionId: 'session-1',
+      async (
+        _command: unknown,
+      ): Promise<{ sessionId: SessionId; hints: string[]; seq?: number; settled?: true }> => ({
+        sessionId: testId('session-1'),
         hints: [],
         seq: 7,
       }),
     ),
   };
   const watches = {
-    follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) =>
-      watch === false
-        ? 'You are not watching it.'
-        : from === 'first_task'
-          ? 'You are subscribed to it.'
-          : 'You follow its task.',
-    ),
+    follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) => {
+      if (watch === false) return 'You are not watching it.';
+      return from === 'first_task' ? 'You are subscribed to it.' : 'You follow its task.';
+    }),
   };
   const factory = new BotSessionToolsFactory(
     queryBusFake(queryBus.execute),
@@ -309,10 +331,19 @@ describe('BotSessionToolsFactory', () => {
       subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
       sharesOutside: false,
       perCallOnly: false,
-      reviewNote: null,
+      because: null,
     });
     expect(result.content).toContain('End your turn now');
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('offers no standing yes for a start outside any project', async () => {
+    const { approvals, call, queryBus } = setup('auto');
+    await call('sessions_start', { where: 'host', task: 'Tidy up', folder: '/srv/app' });
+    expect(approvals.request.mock.calls[0][0].subject).toBeNull();
+    expect(
+      queryBus.execute.mock.calls.filter(([query]) => query instanceof FindProjectQuery),
+    ).toEqual([]);
   });
 
   it('still names a project the owner cannot read on the card, by its id', async () => {
@@ -603,7 +634,10 @@ describe('BotSessionToolsFactory', () => {
 
   it('says it is queued when the host is offline', async () => {
     const { commandBus, call } = setup('full');
-    commandBus.execute.mockResolvedValueOnce({ sessionId: 'session-2', hints: ['host_offline'] });
+    commandBus.execute.mockResolvedValueOnce({
+      sessionId: testId('session-2'),
+      hints: ['host_offline'],
+    });
     const result = await call('sessions_start', { where: 'host', task: 'x', folder: '/srv/app' });
     expect(result.content).toContain('The host is offline: the session is queued');
   });
@@ -647,7 +681,7 @@ describe('BotSessionToolsFactory', () => {
       );
       commandBus.execute.mockImplementation(async (command: unknown) => {
         if (command instanceof LinkTaskSessionCommand) throw new Error('TASKS_009');
-        return { sessionId: 'session-1', hints: [] as string[], seq: 0 };
+        return { sessionId: testId<SessionId>('session-1'), hints: [] as string[], seq: 0 };
       });
       const result = await call('sessions_start', {
         where: 'host',
@@ -729,7 +763,11 @@ describe('BotSessionToolsFactory', () => {
   // unasked (or the reverse), as start_cloud_session and start_session never did.
   describe('sessions_start’s permission, kept apart per place', () => {
     const allowed = (setting: BotToolPermissionEntity) => permissionsOf([setting], []);
-    const base = { organizationId: 'org-1', botId: 'bot-1', userId: 'owner-1' };
+    const base = {
+      organizationId: testId<OrganizationId>('org-1'),
+      botId: testId<BotId>('bot-1'),
+      userId: testId<UserId>('owner-1'),
+    };
 
     it('runs a cloud start the owner allowed for the cloud, and still asks for a host start', async () => {
       const permissions = allowed(
@@ -899,7 +937,10 @@ describe('BotSessionToolsFactory', () => {
 
     it('does not wait on a host that is offline', async () => {
       const { commandBus, queryBus, call } = setup('full');
-      commandBus.execute.mockResolvedValueOnce({ sessionId: 'session-2', hints: ['host_offline'] });
+      commandBus.execute.mockResolvedValueOnce({
+        sessionId: testId('session-2'),
+        hints: ['host_offline'],
+      });
       const result = await call('sessions_start', { task: 'x', project_id: PROJECT });
       expect(result.content).toContain('is offline');
       expect(queryBus.execute).not.toHaveBeenCalledWith(expect.any(FindSessionQuery));
@@ -1157,7 +1198,7 @@ describe('BotSessionToolsFactory', () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         running.now -= 1;
         if (number === failing) throw new Error('Host build-02 refused the checkout');
-        return { sessionId: `session-${number}`, hints: [] as string[], seq: 0 };
+        return { sessionId: testId<SessionId>(`session-${number}`), hints: [] as string[], seq: 0 };
       });
       setupResult.queryBus.execute.mockImplementation(async (query: unknown) => {
         if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
@@ -1172,8 +1213,12 @@ describe('BotSessionToolsFactory', () => {
     // What breaks this: a batch that raises one card per session again, so
     // the person approves seven cards to start seven sessions.
     it('asks once under Auto, one card naming every session, and starts nothing', async () => {
-      const { commandBus, approvals, call } = setup('auto');
+      const { queryBus, commandBus, approvals, call } = setup('auto');
       await call('sessions_start', { sessions: batch(3) });
+      // The host they share is asked its name once.
+      expect(
+        queryBus.execute.mock.calls.filter(([query]) => query instanceof FindHostQuery),
+      ).toHaveLength(1);
       expect(approvals.request).toHaveBeenCalledTimes(1);
       expect(approvals.request.mock.calls[0][0]).toMatchObject({
         tool: 'sessions_start',
@@ -1228,6 +1273,32 @@ describe('BotSessionToolsFactory', () => {
         'You are subscribed to it.',
       ]);
       expect(started.watches.follow).toHaveBeenCalledTimes(3);
+    });
+
+    it('names on the card the host each entry starts from', async () => {
+      const { queryBus, approvals, call } = setup('auto');
+      const answer = queryBus.execute.getMockImplementation();
+      queryBus.execute.mockImplementation(async (query: unknown) =>
+        query instanceof FindHostQuery
+          ? { host: { name: query.hostId === HOME ? 'build-02' : 'studio' }, online: true }
+          : answer?.(query),
+      );
+      const [first, second] = batch(2);
+      const sessions = [first, { ...second, host_id: '88888888-8888-4888-8888-888888888888' }];
+      await call('sessions_start', { sessions });
+      const { summary } = approvals.request.mock.calls[0][0];
+      expect(summary).toBe(
+        'Start 2 cloud sessions: Claude Code from build-02 in acme/xrp-mobile (1); Claude Code from studio in acme/xrp-mobile (2): 1. Payments-02; 2. Payments-03',
+      );
+    });
+
+    it('asks no host its name for the entries that run on none', async () => {
+      const { queryBus, approvals, call } = setup('auto');
+      await call('sessions_start', {
+        sessions: batch(2).map((entry) => ({ ...entry, agent: 'cursor' })),
+      });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(queryBus.execute).not.toHaveBeenCalledWith(expect.any(FindHostQuery));
     });
 
     it('refuses the whole call before any card when one entry cannot start, naming it', async () => {
@@ -1386,26 +1457,69 @@ describe('BotSessionToolsFactory', () => {
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: HOME });
   });
 
-  // What breaks this: an offline host's stop was answered "sent when it comes
-  // back", but the API sends again only owed launches and closes, never a stop.
+  // The API does send an owed stop again, so the person's chat marks no
+  // failure; the bot's words still say otherwise.
   it('does not promise a stop to an offline host, and tells the bot to check and stop again', async () => {
     const { commandBus, call, session } = setup('full');
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const result = await call('stop_session', { session_id: session.id });
     expect(result.content).toContain('the stop did not reach it and is not sent again');
     expect(result.content).not.toContain('when it comes back');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+  });
+
+  // What breaks this: a restart that never reached its host drawn as done.
+  it('marks a restart its offline host never heard as failed for the chat', async () => {
+    const { commandBus, call, session } = setup('full');
+    session.recordEvents([
+      { seq: 5, kind: SESSION_EVENT_KINDS.STARTED, payload: {}, occurredAt: new Date() },
+      { seq: 6, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+    ]);
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(codedReason(data)).toBe('The session’s host is offline');
+  });
+
+  // What breaks this: a launch the API still sends marked as lost.
+  it('marks no failure on a restart of a session its offline host never started', async () => {
+    const { commandBus, queryBus, call } = setup('full');
+    const session = WorkSessionEntity.request({
+      organizationId: testId('org-1'),
+      projectId: PROJECT,
+      createdByUserId: testId('owner-1'),
+      hostId: HOME,
+      slug: 'swift-wren-7gyezw',
+      agent: 'claude-code',
+    });
+    queryBus.execute.mockImplementation(async (query: unknown) => {
+      if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: false };
+      return query instanceof FindSessionQuery ? session : null;
+    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
   // What breaks this: a session stopped idle could be brought back only by the
   // person opening it in the console, so a bot that followed it stalled there.
   it('restarts a stopped session through the sessions’ own command, and says to prompt once it is back', async () => {
     const { commandBus, call, session } = setup('full');
-    session.recordEvent({
-      seq: 5,
-      kind: SESSION_EVENT_KINDS.STOPPED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 5,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     const result = await call('restart_session', { session_id: session.id });
     expect(commandBus.execute).toHaveBeenCalledWith(expect.any(RestartSessionCommand));
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({
@@ -1418,12 +1532,14 @@ describe('BotSessionToolsFactory', () => {
 
   it('turns a prompt to a stopped session away with the way back, before any card', async () => {
     const { commandBus, approvals, call, session } = setup('auto');
-    session.recordEvent({
-      seq: 5,
-      kind: SESSION_EVENT_KINDS.STOPPED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 5,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     const result = await call('send_to_session', { session_id: session.id, text: 'Go on' });
     expect(result.isError).toBe(true);
     expect(result.content).toContain('Call restart_session to bring it back');
@@ -1458,7 +1574,12 @@ describe('BotSessionToolsFactory', () => {
 
   it('asks before prompting a session, the card naming the session and the words', async () => {
     const { commandBus, approvals, call, session } = setup('auto');
-    await call('send_to_session', { session_id: session.id, text: 'Now run the tests' });
+    const result = await call('send_to_session', {
+      session_id: session.id,
+      text: 'Now run the tests',
+    });
+    // Only on a card: nothing reached the session, so the chat names none.
+    expect(result.data?.sessionId).toBeUndefined();
     expect(approvals.request.mock.calls[0][0]).toMatchObject({
       tool: 'send_to_session',
       summary: 'Tell the session "Fix login": Now run the tests',
@@ -1485,6 +1606,8 @@ describe('BotSessionToolsFactory', () => {
       undefined,
     );
     expect(result.content).toContain('You follow its task.');
+    // What breaks this: words about a session with no line in the chat saying which.
+    expect(result.data?.sessionId).toBe(session.id);
     // Where the log stood once the prompt was in, so the next read starts after it.
     expect(result.content).toContain('sessions_read with after_seq 7 reads only what followed');
   });
@@ -1512,7 +1635,12 @@ describe('BotSessionToolsFactory', () => {
 
   it('answers through the sessions’ own command, in the owner’s scope', async () => {
     const { commandBus, call, session } = setup('full');
-    await call('answer_session', { session_id: session.id, decision_id: 'perm-1', option: 0 });
+    const result = await call('answer_session', {
+      session_id: session.id,
+      decision_id: 'perm-1',
+      option: 0,
+    });
+    expect(result.data?.sessionId).toBe(session.id);
     const command = commandBus.execute.mock.calls[0][0] as AnswerSessionDecisionCommand;
     expect(command).toBeInstanceOf(AnswerSessionDecisionCommand);
     expect(command).toMatchObject({
@@ -1638,12 +1766,13 @@ describe('BotSessionToolsFactory', () => {
       expect(result.content).toContain(`Asked session ${failed.id} to close.`);
     });
 
-    // What breaks this: a cloud session's close was answered "closes once its
-    // host hears it", though it has no host and was already closed.
-    it('says a cloud session is closed, not that it waits on a host', async () => {
-      const { queryBus, call } = setup('full');
+    // What breaks this: a close that is over already (a cloud session's, or one whose
+    // host was removed) answered "closes once its host hears it".
+    it('says a session is closed when nothing waits on a host', async () => {
+      const { queryBus, commandBus, call } = setup('full');
       const cloud = cloudSession(null, 'claude-code', 'bot');
       queryBus.execute.mockResolvedValue(cloud);
+      commandBus.execute.mockResolvedValue({ sessionId: cloud.id, hints: [], settled: true });
       const result = await call('close_session', { session_id: cloud.id });
       expect(result.content).toBe(`Session ${cloud.id} is closed.`);
     });
@@ -1653,7 +1782,7 @@ describe('BotSessionToolsFactory', () => {
     it('refuses a session another bot started, under either permission, closing nothing', async () => {
       for (const permission of ['auto', 'full'] as const) {
         const { queryBus, commandBus, approvals, call } = setup(permission);
-        const theirs = failedBotSession('bot-2');
+        const theirs = failedBotSession(testId('bot-2'));
         queryBus.execute.mockResolvedValue(theirs);
         const result = await call('close_session', { session_id: theirs.id });
         expect(result.isError).toBe(true);

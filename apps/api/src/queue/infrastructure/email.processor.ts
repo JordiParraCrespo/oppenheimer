@@ -1,6 +1,6 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { Time } from '@oppenheimer/backend-core';
+import { Clock, Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError, EmailService } from '@oppenheimer/backend-email';
 import { I18nService, type LocalizedFormatter } from '@oppenheimer/backend-i18n';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
@@ -45,12 +45,13 @@ export class EmailProcessor extends WorkerHost {
     private readonly mapper: EmailJobMapper,
     @InjectQueue(QUEUE_NAMES.EMAIL)
     private readonly queue: Queue,
+    private readonly clock: Clock,
   ) {
     super();
   }
 
   async process(job: Job): Promise<void> {
-    this.logger.log(`Processing email job ${job.id}: ${job.name}`);
+    this.logger.log({ message: 'Processing an email job', jobId: job.id, jobName: job.name });
     try {
       await this.send(job);
     } catch (error) {
@@ -65,7 +66,7 @@ export class EmailProcessor extends WorkerHost {
    * for it. `Worker.RateLimitError` is how BullMQ is told the job did not fail.
    */
   private async holdQueue(job: Job, resetAt: Date): Promise<never> {
-    const ms = Math.max(1_000, Time.fromDate(resetAt).since(Time.now()).toMilliseconds());
+    const ms = Math.max(1_000, Time.fromDate(resetAt).since(this.clock.now()).toMilliseconds());
     this.logger.warn(emailQueueHeldLog({ jobId: job.id, jobName: job.name, holdMs: ms, resetAt }));
     await this.queue.rateLimit(ms);
     throw Worker.RateLimitError();

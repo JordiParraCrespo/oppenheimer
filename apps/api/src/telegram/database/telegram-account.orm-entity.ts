@@ -1,5 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { TelegramAccountStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
+import {
+  TELEGRAM_ACCOUNT_STATUSES,
+  TELEGRAM_LABEL_MAX,
+  type TelegramAccountStatus,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -26,29 +31,27 @@ import {
   'CHK_telegram_account_owner_link',
   `("ownerLinkCodeHash" IS NULL) = ("ownerLinkExpiresAt" IS NULL)`,
 )
-@Check(
-  'CHK_telegram_account_status',
-  `"status" IN ('connecting', 'connected', 'revoked', 'unlinked')`,
-)
+@Check('CHK_telegram_account_status', `"status" IN (${sqlList(TELEGRAM_ACCOUNT_STATUSES)})`)
 export class TelegramAccountOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'uuid' })
-  hostId!: string;
+  hostId!: HostId;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: TELEGRAM_LABEL_MAX })
   label!: string;
 
   @Column({ type: 'varchar', length: 16, default: 'connecting' })
   status!: TelegramAccountStatus;
 
+  // allow(raw-id): Telegram’s number for the account it runs as a bot.
   @Column({ type: 'varchar', length: 21, nullable: true })
   botId!: string | null;
 
@@ -63,7 +66,7 @@ export class TelegramAccountOrmEntity {
 
   /** The Oppenheimer bot that answers here (`1794241820830-AnswerOnTelegram`). */
   @Column({ type: 'uuid', nullable: true })
-  answeringBotId!: string | null;
+  answeringBotId!: BotId | null;
 
   @Column({ type: 'varchar', length: 21, nullable: true })
   ownerTelegramId!: string | null;

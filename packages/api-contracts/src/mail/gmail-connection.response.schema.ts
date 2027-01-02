@@ -12,12 +12,22 @@ export const gmailWatchResponseSchema = z
       description:
         '`ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.',
     }),
-    checkedAt: instantSchema.nullable().optional(),
-    failedAt: instantSchema.nullable().optional(),
-    failure: z.enum(GMAIL_WATCH_FAILURES).nullable().optional(),
+    checkedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The last read of the mailbox that worked; null until one has.' }),
+    failedAt: instantSchema.nullable().optional().meta({
+      description:
+        'The last read that failed, kept after a later one works; null until one has failed.',
+    }),
+    failure: z
+      .enum(GMAIL_WATCH_FAILURES)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why that read failed; null until one has failed.' }),
     historyResetAt: instantSchema.nullable().optional().meta({
       description:
-        'The last time the poll had to start again from now; mail from the gap woke nothing.',
+        'The last time the poll had to start again from now; mail from the gap woke nothing. Null when it never had to.',
     }),
   })
   .meta({ id: 'GmailWatchResponseDto' });

@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { SessionWakesPort } from '../../application/activity/session-wakes.port';
 import { SessionPromptTyperResolver } from '../../application/terminal/session-prompt-typer.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -34,6 +35,7 @@ export class DeliverSessionWakeCommandHandler
     @Inject(SESSION_WAKES)
     private readonly wakes: SessionWakesPort,
     private readonly typer: SessionPromptTyperResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DeliverSessionWakeCommand): Promise<void> {
@@ -62,13 +64,13 @@ export class DeliverSessionWakeCommandHandler
     }
     await this.wakes.schedule(
       { ...wake, attempt: wake.attempt + 1 },
-      Time.now().add(Duration.milliseconds(WAKE_RETRY_MS)).toDate(),
+      this.clock.now().add(Duration.milliseconds(WAKE_RETRY_MS)).toDate(),
       command.metadata.correlationId,
     );
   }
 }
 
-function ids(wake: { sessionId: string; wakeId: string; source: string; attempt: number }) {
+function ids(wake: { sessionId: SessionId; wakeId: string; source: string; attempt: number }) {
   return {
     sessionId: wake.sessionId,
     wakeId: wake.wakeId,

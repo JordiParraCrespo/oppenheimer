@@ -14,10 +14,13 @@ import {
   levels,
 } from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
-import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
-import { listPageSchema } from './pagination.schema.js';
+import { timeZoneSchema } from './automation.schema.js';
+import type { BotStepCause } from './bot-step-cause.schema.js';
+import { botIdSchema, hostIdSchema } from './ids.js';
+import { listPageSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
+import { MODEL_ID_MAX } from './primitives.js';
 import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
@@ -131,6 +134,14 @@ export type BotMemoryTier = (typeof BOT_MEMORY_TIERS)[number];
 export const BOT_MEMORY_SCOPES = ['bot', 'person'] as const;
 export type BotMemoryScope = (typeof BOT_MEMORY_SCOPES)[number];
 
+/**
+ * The orders a bot's memory is read in: `newest`, by when each fact was first
+ * kept, or `placed`, as its document shows them. A fact the bot learns stands
+ * on top until a person puts it somewhere else.
+ */
+export const BOT_MEMORY_ORDERS = ['newest', 'placed'] as const;
+export type BotMemoryOrder = (typeof BOT_MEMORY_ORDERS)[number];
+
 /** The characters of `profile` facts one turn is given, newest first: the rest wait for `recall`. */
 export const BOT_MEMORY_PROFILE_IN_PROMPT_CHARS = 4_000;
 /** The characters of the newest `log` facts one turn is given, each with its date. */
@@ -146,7 +157,7 @@ export const BOT_MEMORY_LOG_IN_PROMPT_CHARS = 2_000;
  * It runs after a turn once the bot has written `BOT_DREAM_WRITES_MIN` facts
  * since its last dream (or since it began) and keeps at least
  * `BOT_DREAM_FACTS_MIN`, at most once every `BOT_DREAM_INTERVAL_MS`; and
- * when the owner asks, from Settings → Memory.
+ * when the owner asks.
  */
 export const BOT_DREAM_FACTS_MIN = 8;
 export const BOT_DREAM_WRITES_MIN = 10;
@@ -158,7 +169,7 @@ export const BOT_DREAM_NOTE_MAX = 300;
 export const BOT_DREAM_ACTIVITIES = ['dreamed', 'undone'] as const;
 export type BotDreamActivity = (typeof BOT_DREAM_ACTIVITIES)[number];
 
-/** A bot's latest dream, as Settings → Memory reads it. */
+/** A bot's latest dream, as its owner reads it. */
 export interface BotMemoryDream {
   id: string;
   /** The bot's own facts before and after it. */
@@ -562,7 +573,7 @@ export const createBotSchema = z.object({
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
   groupId: uuidSchema.nullable().optional(),
-  homeHostId: uuidSchema.nullable().optional(),
+  homeHostId: hostIdSchema.nullable().optional(),
   /**
    * Unless named, the workspace's default provider (Settings → Model providers),
    * else the one it stored a key for first, else Anthropic. The model is then
@@ -616,11 +627,11 @@ export const updateBotSchema = z.object({
   avatarFace: botFaceSchema.nullable().optional(),
   groupId: uuidSchema.nullable().optional(),
   position: positionSchema.optional(),
-  homeHostId: uuidSchema.nullable().optional(),
+  homeHostId: hostIdSchema.nullable().optional(),
   /** Who answers the bot. A change of provider resets the model to that provider's default. */
   provider: botProviderSchema.optional(),
   /** A model id the provider's catalog lists; `null` is the provider's default. */
-  model: z.string().min(1).max(128).nullable().optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).nullable().optional(),
   /** Recorded only when the model offers it; otherwise the CLI's own default. */
   effort: z.enum(SESSION_EFFORTS).nullable().optional(),
   permission: botPermissionSchema.optional(),
@@ -672,9 +683,14 @@ export const findBotDocumentRevisionsSchema = z.object({
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
     .default(BOT_REVISIONS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
+
+/** `GET /bots/:id/memory/page`: one page of what a bot remembers. */
+export const findBotMemoryPageSchema = listPageSchema.extend({
+  order: z.enum(BOT_MEMORY_ORDERS).default('newest'),
+});
 
 /** `POST /bots/:id/memory`: one fact, in a sentence, kept in mind for this bot unless said. */
 export const botMemoryFactSchema = z.object({
@@ -698,12 +714,54 @@ export const updateBotMemoryFactSchema = z
   );
 export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
 
+// As the database prints it, so one fact is not named twice.
+const memoryFactIdSchema = uuidSchema.toLowerCase();
+const memoryLineSchema = z.object({
+  id: memoryFactIdSchema,
+  content: memoryFactContentSchema,
+  tier: z.enum(BOT_MEMORY_TIERS),
+});
+const memoryLinesMax = <Line extends z.ZodType>(line: Line) =>
+  z.array(line).max(BOT_MEMORY_FACTS_MAX);
+
+/**
+ * `PATCH /bots/:id/memory`: the lines of the memory's document that the person
+ * touched, saved together or not at all. A changed or removed fact names the
+ * `updatedAt` it was read at (`seenAt`); an added one brings its own new id,
+ * so a save sent twice adds it once. `after` is the line that one stands
+ * under, null for the top; without it a changed line stays where it is, and an
+ * added one goes on top.
+ */
+export const saveBotMemorySchema = z
+  .object({
+    changed: memoryLinesMax(
+      memoryLineSchema.extend({
+        seenAt: instantSchema,
+        after: memoryFactIdSchema.nullable().optional(),
+      }),
+    ),
+    added: memoryLinesMax(
+      memoryLineSchema.extend({ after: memoryFactIdSchema.nullable().default(null) }),
+    ),
+    removed: memoryLinesMax(z.object({ id: memoryFactIdSchema, seenAt: instantSchema })),
+  })
+  .refine(
+    ({ changed, added, removed }) => {
+      const ids = [...changed, ...added, ...removed].map((line) => line.id);
+      return new Set(ids).size === ids.length;
+    },
+    { params: { i18nKey: 'validation.invalid' } },
+  );
+export type SaveBotMemoryDto = z.infer<typeof saveBotMemorySchema>;
+
 /**
  * A bot's turn: one message of yours and what the bot did with it. `queued`
  * waits for the bot's turn before it; one turn per bot runs at a time.
  */
 export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
+/** How a turn ended. */
+export type BotTurnEndedStatus = Exclude<BotTurnStatus, 'queued' | 'running'>;
 
 /** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
 export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
@@ -736,6 +794,9 @@ export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
  * - `interrupted`: the worker running it stopped; sending it again runs it.
  * - `storage`: we could not save what the turn did (a write Postgres
  *   refused); ours, not the provider's, and sending it again may pass.
+ * - `host_blocked`: the bot works on its home host, and that host's exec mode
+ *   does not let a bot run there; it helps once the host allows it or the bot
+ *   works in Oppenheimer.
  * - `other`: none of these, or not known.
  */
 export const BOT_TURN_FAILURES = [
@@ -752,6 +813,7 @@ export const BOT_TURN_FAILURES = [
   'adrift',
   'interrupted',
   'storage',
+  'host_blocked',
   'other',
 ] as const;
 export type BotTurnFailure = (typeof BOT_TURN_FAILURES)[number];
@@ -771,6 +833,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
   adrift: false,
   interrupted: true,
   storage: true,
+  host_blocked: false,
   other: true,
 };
 
@@ -809,6 +872,16 @@ export type BotMessageRole = (typeof BOT_MESSAGE_ROLES)[number];
 export const BOT_EVENT_OUTCOMES = ['approved', 'denied', 'stopped', 'failed'] as const;
 export type BotEventOutcome = (typeof BOT_EVENT_OUTCOMES)[number];
 
+/**
+ * What became of a tool call that answered without an error and still did not
+ * do what its name says, or may not have: `asked`, it is on a card and has not
+ * run; `failed`, it was refused, never reached its host, ran and failed, came
+ * back without what it went for (a page, a forecast), or nothing said whether
+ * it went through (a silent host, a page that did not confirm).
+ */
+export const BOT_STEP_OUTCOMES = ['asked', 'failed'] as const;
+export type BotStepOutcomeKind = (typeof BOT_STEP_OUTCOMES)[number];
+
 export interface BotApprovalEvent {
   kind: 'approval';
   outcome: BotEventOutcome;
@@ -816,7 +889,7 @@ export interface BotApprovalEvent {
   tool: string;
   /** The card's line: what the call does, in words. */
   summary: string;
-  /** The session the approved call started, for the chat to link to; null when it started none. */
+  /** The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed, for the chat to link to; null when it reached none, and until it has run. */
   sessionId: string | null;
   /**
    * The card it decided, so a chat that drew the decision early (from the
@@ -824,6 +897,10 @@ export interface BotApprovalEvent {
    * Absent on lines written before it was kept.
    */
   approvalId?: string;
+  /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
+  reason?: string;
+  /** The same as a code, to say in the reader's language; absent when only the words say it: a system's own, or a tool's refusal. */
+  cause?: BotStepCause;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call
@@ -1083,8 +1160,8 @@ export const BOT_GOAL_IDLE_TURNS = 3;
 export const BOT_GOAL_TOKEN_BUDGET_MIN = 50_000;
 
 /**
- * Why a goal is paused: the bot said it cannot go on without the person
- * (`blocked`); its provider refused for a limit, quota or sign-in
+ * Why a goal is paused: the bot said it cannot go on without the person, or
+ * its home host does not let it run (`blocked`); its provider refused for a limit, quota or sign-in
  * (`usage_limit`); its turns stopped calling tools (`no_progress`); it spent
  * its token budget (`budget`); the person pressed Stop on a turn of it
  * (`stopped`); or a turn of it failed otherwise (`failed`).
@@ -1214,7 +1291,7 @@ export const findBotFollowUpsSchema = z.object({
     .min(1)
     .max(BOT_FOLLOW_UPS_PAGE_MAX)
     .default(BOT_FOLLOW_UPS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotFollowUpsDto = z.infer<typeof findBotFollowUpsSchema>;
 
@@ -1463,14 +1540,18 @@ export type BotSubagentStatus = (typeof BOT_SUBAGENT_STATUSES)[number];
 
 /**
  * One subagent a `delegate` call ran inside the turn: the task it was given,
- * how it ended, what it answered (or why it failed), the tools it called, in
+ * how it ended and why, what it answered, the tools it called, in
  * order, and what it cost.
  */
 export interface BotSubagentRun {
   task: string;
   status: BotSubagentStatus;
-  /** Its answer, cut short; on a failure, why. Empty when it said nothing. */
+  /** Its answer, cut short; on a failure, why in English, then what it had written. Empty when it said nothing. */
   result: string;
+  /** Why it did not finish, as a code; absent when only `result` says it. */
+  cause?: BotStepCause;
+  /** With `cause`: what it had written, without why. */
+  written?: string;
   /** The tools it called, by name, in the order it called them. */
   toolCalls: string[];
   inputTokens: number;
@@ -1622,7 +1703,7 @@ export const sendBotMessageSchema = z
      * The sender's IANA time zone, from their browser. The turn tells the bot
      * the time there, so "tomorrow at 9" means the sender's 9. UTC when absent.
      */
-    timeZone: z.string().min(1).max(64).refine(isValidTimeZone).optional(),
+    timeZone: timeZoneSchema.optional(),
     /**
      * Steer the turn under way (Codex's `turn/steer`): the running turn takes
      * the message at its next tool call, rather than it waiting for its own
@@ -1695,8 +1776,8 @@ export type IssueRoutineWebhookDto = z.infer<typeof issueRoutineWebhookSchema>;
 
 /**
  * A Needs input card: one call of an asking tool, waiting for the owner.
- * `pending` until they decide; `approved` once the call ran on their yes,
- * `failed` when it ran and failed; `denied`; `expired` when they wrote to the
+ * `pending` until they decide; `approved` once the call did its work on their
+ * yes, `failed` when it did not or nothing confirmed that it did; `denied`; `expired` when they wrote to the
  * bot instead of answering.
  */
 export const BOT_APPROVAL_STATUSES = [
@@ -2106,7 +2187,7 @@ export const findBotApprovalsSchema = z.object({
     .min(1)
     .max(BOT_APPROVALS_PAGE_MAX)
     .default(BOT_APPROVALS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
 
@@ -2144,7 +2225,7 @@ export const BOT_NOTICE_TEXT_MAX = 500;
 /** One bot's latest notice, as the workspace read answers it. */
 export const workspaceBotNoticeSchema = z.object({
   id: uuidSchema,
-  botId: uuidSchema,
+  botId: botIdSchema,
   botName: z.string(),
   text: z.string().min(1).max(BOT_NOTICE_TEXT_MAX),
   /** When it came. */
@@ -2272,7 +2353,7 @@ export const findPersonFactsSchema = z.object({
     .min(1)
     .max(PERSON_FACTS_PAGE_MAX)
     .default(PERSON_FACTS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindPersonFactsDto = z.infer<typeof findPersonFactsSchema>;
 

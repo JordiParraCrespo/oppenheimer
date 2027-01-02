@@ -2,7 +2,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -29,7 +31,6 @@ import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
-import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
@@ -49,6 +50,7 @@ import {
   insertBot,
   insertOrganization,
   insertUser,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
@@ -70,7 +72,6 @@ import {
  */
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
 const ADDRESS = { installation_id: INSTALLATION, github_repo_id: 7, number: 3 };
-const MINUTE = 60_000;
 
 type Answer = 'ok' | 'cut' | 'garbled' | 'bad-gateway' | 'forbidden';
 
@@ -79,8 +80,8 @@ describe('an approved GitHub comment (integration)', () => {
   let bots: BotRepository;
   let turns: BotTurnRepository;
   let approvals: BotApprovalRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   let bot: BotEntity;
   let github: Server;
   let config: ConfigService;
@@ -123,7 +124,7 @@ describe('an approved GitHub comment (integration)', () => {
       new BotApprovalMapper(),
       outbox,
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     github = createServer((request, response) => {
@@ -231,6 +232,7 @@ describe('an approved GitHub comment (integration)', () => {
         botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
         store,
         botApprovalRequestFactoryFake(),
+        systemClock,
       ),
     );
     return (approvalId: string) =>
@@ -270,7 +272,10 @@ describe('an approved GitHub comment (integration)', () => {
 
   /** Every later attempt of the queue's, long enough after that nothing is still in flight. */
   async function retryLater(id: string): Promise<void> {
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * MINUTE });
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: systemClock.now().add(Duration.minutes(10)).toEpochMilliseconds(),
+    });
     await worker()(id);
     await worker()(id);
   }
@@ -308,6 +313,11 @@ describe('an approved GitHub comment (integration)', () => {
       expect(after.result).toContain('may already be on GitHub');
       // The bot is told once, whatever the queue repeats.
       expect(await reports(id)).toHaveLength(1);
+      const [report] = await dataSource.query(
+        `SELECT event->'cause'->>'code' AS code FROM bot_message WHERE event->>'approvalId' = $1`,
+        [id],
+      );
+      expect(report).toEqual({ code: 'commentUnconfirmed' });
     },
   );
 

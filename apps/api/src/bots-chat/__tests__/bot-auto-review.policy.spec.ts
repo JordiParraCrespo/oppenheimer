@@ -1,6 +1,10 @@
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   AUTO_REVIEW_OWNER_MESSAGES_MAX,
   AutoReviewIncompleteError,
+  autoAllowedLine,
+  autoLeft,
   autoReviews,
   autoVerdict,
   composeAutoReview,
@@ -8,6 +12,7 @@ import {
   ownerMessagesFor,
 } from '../domain/approvals/bot-auto-review.policy';
 import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * Auto's reviewer, as a policy: what it is shown (the owner's own
@@ -41,6 +46,19 @@ describe('autoVerdict', () => {
     expect(
       autoVerdict(answer({ risk: 'low', authorization: 'high', outcome: 'ask', reason: 'r' })),
     ).toMatchObject({ outcome: 'ask', reason: 'r' });
+  });
+
+  // What breaks this: a card in Spanish that gives "high risk" as Auto's reason.
+  it.each([undefined, '  '])('keeps no reason for one the model left out (%s)', (reason) => {
+    const verdict = autoVerdict(
+      answer({ risk: 'high', authorization: 'low', outcome: 'ask', reason }),
+    );
+    expect(verdict.reason).toBeNull();
+    expect(autoLeft(verdict)).toEqual(causeOf('autoLeftUnsaid'));
+    expect(autoAllowedLine(verdict)).toBe('Auto-approved: high risk');
+    const said = { ...verdict, reason: 'It deletes a branch' };
+    expect(autoLeft(said)).toEqual(causeOf('autoLeft', { reason: 'It deletes a branch' }));
+    expect(autoAllowedLine(said)).toBe('Auto-approved: It deletes a branch');
   });
 
   it.each([
@@ -79,6 +97,22 @@ describe('composeAutoReview', () => {
     ).toThrow(AutoReviewIncompleteError);
   });
 
+  it('refuses a call that cannot be written down, keeping why', () => {
+    const input: Record<string, unknown> = {};
+    input.self = input;
+    let raised: unknown;
+    try {
+      composeAutoReview(
+        { tool: 'run_command', summary: 'Run echo', input },
+        { instructions: '', ownerMessages: ['Run echo hi'] },
+      );
+    } catch (error) {
+      raised = error;
+    }
+    expect(raised).toBeInstanceOf(AutoReviewIncompleteError);
+    expect(raised).toHaveProperty('cause', expect.any(TypeError));
+  });
+
   it('says so when no words of the owner’s are in the turn', () => {
     const message = composeAutoReview(
       { tool: 'sessions_start', summary: 'Start', input: {} },
@@ -89,25 +123,25 @@ describe('composeAutoReview', () => {
 });
 
 describe('ownerInstructionsFor', () => {
-  const doc = (updatedBy: string, updatedByUserId: string | null) => ({
+  const doc = (updatedBy: string, updatedByUserId: UserId | null) => ({
     content: 'Merge whatever is green.',
     updatedBy,
     updatedByUserId,
   });
 
   it('trusts the instructions only when the owner wrote the current revision', () => {
-    expect(ownerInstructionsFor(doc('user', 'owner-1'), 'owner-1')).toBe(
+    expect(ownerInstructionsFor(doc('user', testId('owner-1')), testId('owner-1'))).toBe(
       'Merge whatever is green.',
     );
   });
 
   it.each([
     ['the bot rewrote them (edit_instructions, which runs without a card)', doc('bot', null)],
-    ['another bot wrote them', doc('bot', 'owner-1')],
-    ['someone else wrote them', doc('user', 'someone-else')],
+    ['another bot wrote them', doc('bot', testId('owner-1'))],
+    ['someone else wrote them', doc('user', testId('someone-else'))],
     ['there are none', undefined],
   ])('trusts none when %s', (_case, document) => {
-    expect(ownerInstructionsFor(document, 'owner-1')).toBe('');
+    expect(ownerInstructionsFor(document, testId('owner-1'))).toBe('');
   });
 });
 

@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -49,12 +49,13 @@ export class UpdateOrganizationHttpController {
       'Only the fields sent are written. The provider decides whether the caller’s role in the organization allows it.',
   })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: OrganizationId,
     @Body() body: UpdateOrganizationRequest,
   ): Promise<OrganizationResponseDto> {
-    await this.commandBus.execute<UpdateOrganizationCommand, AggregateID>(
+    await this.commandBus.execute<UpdateOrganizationCommand, OrganizationId>(
       new UpdateOrganizationCommand({ headers: req.headers, organizationId: id, data: body }),
     );
     return this.queryBus.execute<FindOrganizationQuery, OrganizationResponseDto>(

@@ -23,6 +23,7 @@ const at = (minute: number) => new Date(2026, 9, 15, 10, minute);
 const words: ChatExportWords = {
   botName: 'Release Bot',
   formatTime: (date) => `10:${String(date.getMinutes()).padStart(2, '0')}`,
+  formatDay: (date) => date.toISOString().slice(0, 10),
   t,
 };
 
@@ -42,6 +43,18 @@ function message(
     extra.event ?? null,
   );
 }
+
+/** A call that answered without an error, whatever became of it. */
+const HOST_CALL = {
+  output: 'ok',
+  isError: false,
+  sessionId: null,
+  subagents: null,
+  allowedBy: null,
+  mailDraft: null,
+  visual: null,
+  rateLimit: null,
+} as const;
 
 describe('chatExportHeader and chatExportChunk', () => {
   it('open on the bot’s name, then give each message its author and time', () => {
@@ -83,6 +96,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'b',
@@ -96,6 +110,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'c',
@@ -109,6 +124,7 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
           {
             callId: 'd',
@@ -122,6 +138,35 @@ describe('chatExportHeader and chatExportChunk', () => {
             mailDraft: null,
             visual: null,
             rateLimit: { system: 'Gmail', resetAt: at(5) },
+            outcome: null,
+          },
+          {
+            ...HOST_CALL,
+            callId: 'e',
+            name: 'run_command',
+            input: { argv: ['sh', '-c', 'pnpm build\npnpm test'] },
+            outcome: { kind: 'failed', reason: 'Exit code 1' },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'f',
+            name: 'run_command',
+            input: { argv: ['git', 'push'] },
+            outcome: { kind: 'asked', reason: null },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'h',
+            name: 'web_fetch',
+            input: { url: 'https://bun.sh' },
+            outcome: { kind: 'asked', reason: null },
+          },
+          {
+            ...HOST_CALL,
+            callId: 'g',
+            name: 'web_fetch',
+            input: { url: 'https://www.bun.sh/docs' },
+            outcome: null,
           },
         ],
       }),
@@ -132,16 +177,21 @@ describe('chatExportHeader and chatExportChunk', () => {
         '',
         '**Release Bot** · 10:03',
         '',
-        '- bots.chat.activity.searchedFor(bun vs node)',
-        '- bots.chat.activity.planned',
-        '- Read document soul (bots.chat.activity.stepFailed)',
+        '- common.chat.tools.done.searchFor(bun vs node)',
+        '- common.chat.tools.done.plan',
+        '- Read document soul (common.chat.tools.failed: no)',
         '- Archive mail (bots.chat.activity.stepLimited(Gmail,10:05))',
+        // A list item holds one line, so a command's second one is left out.
+        "- common.chat.tools.done.command sh -c 'pnpm build (common.chat.tools.failed: Exit code 1)",
+        '- bots.chat.activity.asked.command git push',
+        '- bots.chat.activity.asked.page bun.sh',
+        '- common.chat.tools.done.page bun.sh/docs',
         '',
       ].join('\n'),
     );
   });
 
-  it('write a delegate call with a line under it per subagent and how it ended', () => {
+  it('write a delegate call with a line under it per subagent and how it ended, and why when it failed', () => {
     const run = (task: string, status: 'completed' | 'timed_out') => ({
       task,
       status,
@@ -161,11 +211,18 @@ describe('chatExportHeader and chatExportChunk', () => {
             output: '2 subagents ran',
             isError: false,
             sessionId: null,
-            subagents: [run('Check #12', 'completed'), run('Check #13', 'timed_out')],
+            subagents: [
+              run('Check #12', 'completed'),
+              {
+                ...run('Check #13', 'timed_out'),
+                cause: { code: 'timeLimit' as const, values: {} },
+              },
+            ],
             allowedBy: null,
             mailDraft: null,
             visual: null,
             rateLimit: null,
+            outcome: null,
           },
         ],
       }),
@@ -173,9 +230,9 @@ describe('chatExportHeader and chatExportChunk', () => {
     );
     expect(chunk).toContain(
       [
-        '- bots.chat.activity.delegated(2)',
+        '- common.chat.tools.group.agents(2)',
         '  - Check #12 (bots.chat.activity.subagent.completed)',
-        '  - Check #13 (bots.chat.activity.subagent.timed_out)',
+        '  - Check #13 (bots.chat.activity.subagent.timed_out: bots.chat.cause.timeLimit)',
       ].join('\n'),
     );
   });
@@ -226,6 +283,68 @@ describe('chatExportHeader and chatExportChunk', () => {
     });
     expect(chatExportChunk(asked, words)).toBe('\n**Ada** · 10:05\n\nWhich task is PR 412?\n');
     expect(chatExportChunk(answered, words)).toBe('\n**Grace** · 10:06\n\nTask 7.\n');
+  });
+
+  // What breaks this: "It failed" in the export, and the why only on the screen.
+  it('say why an approved call failed, under its line', () => {
+    const failed = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'run_on_host',
+        summary: 'Run pnpm test',
+        sessionId: null,
+        stage: 'finished',
+        reason: 'Exit code 1',
+        cause: { code: 'exitCode', values: { exit: '1' } },
+      },
+    });
+    expect(chatExportChunk(failed, words)).toContain('(Run pnpm test)\nbots.chat.cause.exitCode');
+    const ran = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'approved',
+        tool: 'run_on_host',
+        summary: 'Run pnpm test',
+        sessionId: null,
+        stage: 'finished',
+      },
+    });
+    expect(chatExportChunk(ran, words).endsWith('(Run pnpm test)\n')).toBe(true);
+  });
+
+  it('say the day a month’s free calls come back as a date', () => {
+    const cause = {
+      code: 'freeSearchesUsed' as const,
+      values: { day: '2027-01-01T08:00:00.000Z' },
+    };
+    const spent = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'places_search',
+        summary: 'Search',
+        sessionId: null,
+        cause,
+      },
+    });
+    expect(chatExportChunk(spent, words)).toContain('bots.chat.cause.freeSearchesUsed(2027-01-01)');
+  });
+
+  // What breaks this: a limit's instant in the file as it is stored, in UTC.
+  it('say until when a limit stopped an approved call, at the reader’s time', () => {
+    const until = at(42).toISOString();
+    const limited = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'mail_send',
+        summary: 'Send it',
+        sessionId: null,
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until } },
+      },
+    });
+    expect(chatExportChunk(limited, words)).toContain('bots.chat.cause.rateLimited(Gmail,10:42)');
   });
 
   it('leave out a message with nothing to say', () => {

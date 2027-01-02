@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Put an Oppenheimer bot's reaction on a message in the chat it answers on a
@@ -8,7 +9,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * (only the host's own send budget). An empty emoji takes it back.
  */
 export class ReactOnWhatsappCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   /** The chat, as its JID: the owner's, or one the number allows. */
   readonly chatId: string;
@@ -17,7 +18,7 @@ export class ReactOnWhatsappCommand extends CommandBase {
   /** One emoji, or empty to take the reaction back. */
   readonly emoji: string;
   /** The Oppenheimer bot reacting: it must still be the chat's bot. */
-  readonly botId: string;
+  readonly botId: BotId;
 
   constructor(props: CommandProps<ReactOnWhatsappCommand>) {
     super(props);

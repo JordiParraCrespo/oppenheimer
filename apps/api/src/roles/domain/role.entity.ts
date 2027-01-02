@@ -4,6 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { RoleDeletedDomainEvent } from './events/role-deleted.domain-event';
 import { Permission } from './value-objects/permission.value-object';
 
@@ -14,14 +15,14 @@ export interface RoleProps {
   /** The `SYSTEM_ROLES`, installed by the migrations; they cannot be deleted. */
   isSystem: boolean;
   /** Owning organization, or `null` for a global/system role template. */
-  organizationId: string | null;
+  organizationId: OrganizationId | null;
   permissions: Permission[];
 }
 
 export interface CreateRoleProps {
   name: string;
   description?: string | null;
-  organizationId?: string | null;
+  organizationId?: OrganizationId | null;
   permissions?: Permission[];
 }
 
@@ -62,7 +63,7 @@ export class RoleEntity extends AggregateRoot<RoleProps> {
     return this.props.isSystem;
   }
 
-  get organizationId(): string | null {
+  get organizationId(): OrganizationId | null {
     return this.props.organizationId;
   }
 
@@ -97,15 +98,15 @@ export class RoleEntity extends AggregateRoot<RoleProps> {
     return RoleEntity.grantsFullAccess(this.props.permissions);
   }
 
-  updateDescription(description: string | null): void {
+  updateDescription(description: string | null, now: Date): void {
     this.props.description = description ?? null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 
-  replacePermissions(permissions: Permission[]): void {
+  replacePermissions(permissions: Permission[], now: Date): void {
     this.props.permissions = permissions;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

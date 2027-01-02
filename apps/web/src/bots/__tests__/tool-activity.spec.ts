@@ -1,22 +1,5 @@
-import { botStep } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  groupSummary,
-  liveLabel,
-  liveOrb,
-  liveWords,
-  MUSINGS,
-  musing,
-  readableOutput,
-} from '../lib/tool-activity';
-
-describe('readableOutput', () => {
-  it('indents JSON and leaves anything else as it came', () => {
-    expect(readableOutput('{"a":1}')).toBe('{\n  "a": 1\n}');
-    expect(readableOutput('PASS 40 tests')).toBe('PASS 40 tests');
-    expect(readableOutput('{not json')).toBe('{not json');
-  });
-});
+import { groupSummary, liveLabel, liveWords, MUSINGS, musing } from '../lib/tool-activity';
 
 /**
  * How the chat words a bot's tool calls: plain verbs, never the tools' own
@@ -27,34 +10,23 @@ describe('readableOutput', () => {
 describe('liveWords', () => {
   it('says what a running call is doing, by its kind, with what it was pointed at', () => {
     expect(liveWords({ kind: 'search', query: 'bun' })).toEqual({
-      key: 'bots.chat.activity.searchingFor',
+      key: 'common.chat.tools.live.searchFor',
       values: { query: 'bun' },
     });
     expect(liveWords({ kind: 'search', query: undefined }).key).toBe(
-      'bots.chat.activity.searching',
+      'common.chat.tools.live.search',
     );
-    expect(liveWords({ kind: 'plan' }).key).toBe('bots.chat.activity.planning');
+    expect(liveWords({ kind: 'plan' }).key).toBe('common.chat.tools.live.plan');
     expect(liveWords({ kind: 'delegate', tasks: 3 })).toEqual({
-      key: 'bots.chat.activity.delegating',
+      key: 'common.chat.tools.live.agents',
       values: { count: 3 },
     });
-    expect(liveWords({ kind: 'tool', label: 'Get session', target: 'x' })).toEqual({
-      key: 'bots.chat.activity.using',
+    expect(
+      liveWords({ kind: 'tool', label: 'Get session', target: 'x', connected: false }),
+    ).toEqual({
+      key: 'common.chat.tools.live.tool',
       values: { name: 'Get session' },
     });
-  });
-});
-
-describe('liveOrb', () => {
-  const step = (name: string, input: Record<string, unknown> = {}) => botStep({ name, input });
-
-  // What breaks this: a read or a search showing the solving orb, or a call
-  // that changes something showing the searching globe.
-  it('searches while the running call only looks around, and solves otherwise', () => {
-    expect(liveOrb(step('get_session'))).toBe('searching');
-    expect(liveOrb(step('mcp__github__list_issues'))).toBe('searching');
-    expect(liveOrb(step('sessions_start'))).toBe('solving');
-    expect(liveOrb(undefined)).toBe('solving');
   });
 });
 
@@ -71,6 +43,7 @@ describe('liveLabel', () => {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   };
   const run = (state: 'running' | 'completed' | 'failed') => ({
     task: 'x',
@@ -89,12 +62,12 @@ describe('liveLabel', () => {
         writing: false,
         seed: 0,
       }),
-    ).toEqual({ key: 'bots.chat.activity.delegatingDone', values: { count: 3, done: 2 } });
+    ).toEqual({ key: 'common.chat.tools.live.agentsDone', values: { count: 3, done: 2 } });
   });
 
   it('says what the call is doing while none has ended, and Waiting before anything while queued', () => {
     const live = { step: delegate, subagents: [run('running')], writing: false, seed: 0 };
-    expect(liveLabel({ queued: false, ...live }).key).toBe('bots.chat.activity.delegating');
+    expect(liveLabel({ queued: false, ...live }).key).toBe('common.chat.tools.live.agents');
     expect(liveLabel({ queued: true, ...live }).key).toBe('bots.chat.turn.queued');
     expect(
       liveLabel({ queued: false, step: undefined, subagents: undefined, writing: true, seed: 0 })
@@ -116,12 +89,22 @@ describe('liveLabel', () => {
 
 describe('groupSummary', () => {
   const search = { kind: 'search', query: 'x' } as const;
-  const tool = { kind: 'tool', label: 'Read document', target: undefined } as const;
+  const tool = {
+    kind: 'tool',
+    label: 'Read document',
+    target: undefined,
+    connected: false,
+  } as const;
 
-  it('says what a run of searches did, and "used tools" for a mix or any other kind', () => {
-    expect(groupSummary([search, search])).toBe('bots.chat.activity.groupSearched');
-    expect(groupSummary([search, tool])).toBe('bots.chat.activity.group');
-    expect(groupSummary([tool, tool])).toBe('bots.chat.activity.group');
-    expect(groupSummary([{ kind: 'plan' }, { kind: 'plan' }])).toBe('bots.chat.activity.group');
+  it('says how many commands ran, and "used tools" for a mix or any other kind', () => {
+    const command = { kind: 'command', command: 'ls' } as const;
+    const page = { kind: 'page', address: 'bun.sh', url: 'https://bun.sh' } as const;
+    expect(groupSummary([command, command])).toBe('common.chat.tools.group.command');
+    expect(groupSummary([command, page])).toBe('common.chat.tools.group.tools');
+    expect(groupSummary([search, tool])).toBe('common.chat.tools.group.tools');
+    expect(groupSummary([tool, tool])).toBe('common.chat.tools.group.tools');
+    expect(groupSummary([{ kind: 'plan' }, { kind: 'plan' }])).toBe(
+      'common.chat.tools.group.tools',
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { VoiceProvider } from '@oppenheimer/shared';
+import type { OrganizationId, VoiceProvider } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import { ChatgptSpeechResolver } from '../application/transcription/chatgpt-speech.resolver';
@@ -10,7 +11,7 @@ import type {
 import { SpeechProviderRegistry } from '../application/transcription/speech-provider.registry';
 import { VoiceTranscriptionResolver } from '../application/transcription/voice-transcription.resolver';
 import { VoiceErrors } from '../domain/voice.errors';
-import type { ChatgptSpeechPort } from '../infrastructure/speech-to-text.port';
+import { chatgptSpeechFake } from './voice-ports.spec-support';
 
 /**
  * Who hears a workspace's clip, over the registry's list: the first provider
@@ -21,7 +22,7 @@ import type { ChatgptSpeechPort } from '../infrastructure/speech-to-text.port';
  * gateway's spec.
  */
 
-const ORG = 'org-placeholder';
+const ORG = testId<OrganizationId>('org-placeholder');
 const CLIP = { data: Buffer.from('wav') };
 const NOW = new Date('2026-10-17T10:00:00Z');
 
@@ -135,7 +136,7 @@ describe('ChatgptSpeechResolver', () => {
       has: async () => signedIn,
       forTurn: async () => ({ apiKey: 'access-placeholder', accountId: 'acct-1' }),
     });
-    const gateway: ChatgptSpeechPort = { transcribe: vi.fn().mockResolvedValue('heard') };
+    const gateway = chatgptSpeechFake({ transcribe: async () => 'heard' });
     return {
       speech: new ChatgptSpeechResolver(credentials, gateway),
       credentials,

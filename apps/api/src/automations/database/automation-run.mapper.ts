@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { AutomationId, HostId, ProjectId, SessionId } from '@oppenheimer/shared';
 import {
   AUTOMATION_RUN_CAUSES,
   AUTOMATION_RUN_OUTCOMES,
@@ -9,13 +10,19 @@ import {
   type AutomationRunStatus,
   type AutomationSkipReason,
 } from '@oppenheimer/shared/automations';
+import { recordOf, textOf } from '@oppenheimer/shared/json';
 import type { RunReadModel } from '../domain/automation-read.types';
 import { AutomationRunEntity, type RunWebhookPayload } from '../domain/runs/automation-run.entity';
 import { persistedCauseSummaryOf } from '../domain/runs/run-cause.policy';
-import { asRecord } from '../infrastructure/stored-json.util';
 import type { AutomationRunOrmEntity } from './automation-run.orm-entity';
 
-type Json = Record<string, unknown>;
+/** A row of the runs read model's select: its ids, and the rest as the driver sent it. */
+export interface RunReadRow extends Record<string, unknown> {
+  automationId: AutomationId;
+  projectId: ProjectId | null;
+  sessionId: SessionId | null;
+  hostId: HostId | null;
+}
 
 /**
  * A stored value narrowed to its vocabulary, failing closed: the columns carry
@@ -24,11 +31,8 @@ type Json = Record<string, unknown>;
  */
 function known<T extends string>(values: readonly T[], value: unknown, what: string): T {
   if ((values as readonly unknown[]).includes(value)) return value as T;
+  // allow(plain-error): the column’s CHECK admits no other value
   throw new Error(`An automation run has an unknown ${what}: ${String(value)}`);
-}
-
-function optionalText(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
 }
 
 function date(value: unknown): Date | null {
@@ -110,9 +114,9 @@ export class AutomationRunMapper {
 
   private webhookPayloadOf(value: unknown): RunWebhookPayload | null {
     if (value === null || value === undefined) return null;
-    const payload = asRecord(value);
+    const payload = recordOf(value);
     return {
-      contentType: optionalText(payload.contentType) ?? null,
+      contentType: textOf(payload.contentType),
       body: typeof payload.body === 'string' ? payload.body : '',
       bodyTruncated: payload.bodyTruncated === true,
     };
@@ -122,14 +126,14 @@ export class AutomationRunMapper {
    * A raw row of the runs read model (`AutomationRunRepository`'s one select)
    * into its typed shape. The status is already derived in SQL.
    */
-  readModelOf(row: Json): RunReadModel {
-    const turnState = optionalText(row.turnState);
+  readModelOf(row: RunReadRow): RunReadModel {
+    const turnState = textOf(row.turnState);
     return {
       id: String(row.id),
-      automationId: String(row.automationId),
+      automationId: row.automationId,
       automationName: String(row.automationName ?? ''),
       automationDeleted: row.automationDeletedAt !== null && row.automationDeletedAt !== undefined,
-      projectId: optionalText(row.projectId) ?? null,
+      projectId: row.projectId ?? null,
       status: known<AutomationRunStatus>(AUTOMATION_RUN_STATUSES, row.status, 'status'),
       outcome: known<AutomationRunOutcome>(AUTOMATION_RUN_OUTCOMES, row.outcome, 'outcome'),
       skipReason: row.skipReason
@@ -137,14 +141,14 @@ export class AutomationRunMapper {
         : null,
       cause: known<AutomationRunCause>(AUTOMATION_RUN_CAUSES, row.cause, 'cause'),
       causeSummary: persistedCauseSummaryOf(row.causeSummary),
-      sessionId: optionalText(row.sessionId) ?? null,
-      sessionName: optionalText(row.sessionName) ?? null,
+      sessionId: row.sessionId ?? null,
+      sessionName: textOf(row.sessionName),
       sessionNamed: row.sessionNameSource !== null && row.sessionNameSource !== undefined,
-      branch: optionalText(row.branch) ?? null,
-      revisionNumber: Number(row.revisionNumber ?? 1),
-      agent: optionalText(row.agent) ?? null,
-      model: optionalText(row.model) ?? null,
-      hostId: optionalText(row.hostId) ?? null,
+      branch: textOf(row.branch),
+      revisionNumber: Number(row.revisionNumber),
+      agent: textOf(row.agent),
+      model: textOf(row.model),
+      hostId: row.hostId ?? null,
       createdAt: required(date(row.createdAt), 'creation time'),
       scheduledFor: date(row.scheduledFor),
       dispatchedAt: date(row.dispatchedAt),
@@ -154,14 +158,14 @@ export class AutomationRunMapper {
             startedAt: date(row.turnStartedAt),
             endedAt: date(row.turnEndedAt),
             exitCode: typeof row.turnExitCode === 'number' ? row.turnExitCode : null,
-            result: optionalText(row.turnResult) ?? null,
-            failureDetail: optionalText(row.turnFailureDetail) ?? null,
+            result: textOf(row.turnResult),
+            failureDetail: textOf(row.turnFailureDetail),
             costUsd:
               row.turnCostUsd === null || row.turnCostUsd === undefined
                 ? null
                 : String(row.turnCostUsd),
             permissionDenials: Number(row.turnPermissionDenials ?? 0),
-            prompt: optionalText(row.turnPrompt) ?? null,
+            prompt: textOf(row.turnPrompt),
           }
         : null,
       routineTrace:

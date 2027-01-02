@@ -1,8 +1,12 @@
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DelayedError, Job } from 'bullmq';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { SummarizeBotConversationCommand } from '../../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../bot-summaries.processor';
@@ -20,13 +24,13 @@ function setup(...outcomes: (() => Promise<unknown>)[]) {
     new Job(
       queueFake({}),
       SUMMARIZE_BOT_CONVERSATION_JOB,
-      { organizationId: 'org-1', botId: 'bot-1' },
+      { organizationId: testId<OrganizationId>('org-1'), botId: testId<BotId>('bot-1') },
       {},
       'job-1',
     ),
     { moveToDelayed: vi.fn<Job['moveToDelayed']>(async () => undefined) },
   );
-  const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute));
+  const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute), CALL_CLOCK);
   return {
     commandBus,
     job,
@@ -47,7 +51,7 @@ describe('BotSummariesProcessor', () => {
   });
 
   it('delays the job until the provider’s reset on a refusal for rate, spending no attempt', async () => {
-    const resetAt = new Date(Date.now() + 5 * 60_000);
+    const resetAt = Time.fromDate(CALL_AT).add(Duration.minutes(5)).toDate();
     const { process, job } = setup(async () => {
       throw new LlmRateLimitError('anthropic', '429 rate limit reached', resetAt);
     });
@@ -56,13 +60,12 @@ describe('BotSummariesProcessor', () => {
   });
 
   it('delays a minute when the refusal named no reset', async () => {
-    const before = Date.now();
     const { process, job } = setup(async () => {
       throw new LlmRateLimitError('chatgpt', 'quota exceeded', null);
     });
     await expect(process()).rejects.toBeInstanceOf(DelayedError);
     const [at] = job.moveToDelayed.mock.calls[0];
-    expect(at).toBeGreaterThanOrEqual(before + 60_000);
+    expect(at).toBe(Time.fromDate(CALL_AT).add(Duration.minutes(1)).toEpochMilliseconds());
   });
 
   it('hands any other failure back to the queue’s retries', async () => {

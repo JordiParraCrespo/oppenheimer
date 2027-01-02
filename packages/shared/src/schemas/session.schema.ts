@@ -15,7 +15,8 @@ import {
   type SessionFileMediaType,
 } from '../protocol/session-file.js';
 import { CLOUD_AGENT_IDS, cloudAgentProviderSchema } from './cloud-agent.schema.js';
-import { paginationSchema } from './pagination.schema.js';
+import { hostIdSchema, projectIdSchema } from './ids.js';
+import { paginationSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   CLOUD_SESSION_ID_PATTERN,
   codexEnvironmentSchema,
@@ -25,6 +26,7 @@ import {
   gitRefSchema,
   hostPathSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
   windowIndexSchema,
 } from './primitives.js';
@@ -66,7 +68,7 @@ export type SessionEffortDto = z.infer<typeof sessionEffortSchema>;
  */
 export const sessionLaunchSchema = z.object({
   /** An id or alias the agent's own CLI takes; absent runs that agent's default. */
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   /** Absent is `ask` for an agent with approvals, and nothing for one without. */
   permission: sessionPermissionSchema.optional(),
   /**
@@ -142,13 +144,13 @@ export const SESSION_CHILD_MAX_RUNNING = 8;
 export const cloudSessionIdSchema = z.string().regex(CLOUD_SESSION_ID_PATTERN);
 
 const createSessionFields = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   agent: codingAgentSchema,
   /**
    * The project the session is listed under. Absent lists it in the workspace's
    * Unassigned project; a project is never derived from a repository.
    */
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
   name: displayNameSchema.optional(),
   /**
    * A worktree session's repositories, each a worktree of its own in the session's
@@ -295,12 +297,12 @@ export type CreateSessionDto = z.infer<typeof createSessionSchema>;
 export const startCloudSessionSchema = z.object({
   provider: cloudAgentProviderSchema,
   /** Absent lists it in the workspace's Unassigned project, as a host session. */
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
   name: displayNameSchema.optional(),
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
   prompt: promptSchema,
-  model: z.string().trim().min(1).max(128).optional(),
+  model: z.string().trim().min(1).max(MODEL_ID_MAX).optional(),
   /** Start it hidden from the console's sidebar, as `POST /sessions`'s `hidden`. */
   hidden: z.boolean().optional(),
 });
@@ -364,7 +366,7 @@ export const addCheckoutSchema = sessionCheckoutInputSchema;
  * repository are picked. Nothing is recorded.
  */
 export const prepareSessionSchema = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   checkouts: z.array(sessionCheckoutInputSchema).min(1).max(MAX_SESSION_CHECKOUTS),
 });
 
@@ -500,6 +502,9 @@ export const issueAttachTicketSchema = z.object({
 
 export type IssueAttachTicketDto = z.infer<typeof issueAttachTicketSchema>;
 
+/** The longest path in the app that a preview opens on, in characters. */
+export const SESSION_PREVIEW_PATH_MAX = 2048;
+
 /**
  * `POST /sessions/{id}/previews` — open one of the session's ports in the
  * console's Browser tab.
@@ -508,7 +513,7 @@ export const issueSessionPreviewSchema = z.object({
   /** A port the session's own processes listen on; never a system one. */
   port: z.number().int().min(1024).max(65535),
   /** The path in the app to open on; the app's root when absent. */
-  path: z.string().max(2048).optional(),
+  path: z.string().max(SESSION_PREVIEW_PATH_MAX).optional(),
   /** Whether the console frames the preview (the Browser tab) or opens it in a tab of its own. */
   embed: z.boolean().optional(),
 });
@@ -574,7 +579,7 @@ export type CloseSessionDto = z.infer<typeof closeSessionSchema>;
  * never name it.
  */
 export const moveSessionSchema = z.object({
-  projectId: uuidSchema,
+  projectId: projectIdSchema,
 });
 
 export type MoveSessionDto = z.infer<typeof moveSessionSchema>;
@@ -620,13 +625,13 @@ export type SessionSortDto = z.infer<typeof sessionSortSchema>;
  * sidebar's search, asked of the API for the closed sessions it does not hold.
  */
 export const listSessionsQuerySchema = paginationSchema.extend({
-  projectId: uuidSchema.optional(),
-  hostId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
+  hostId: hostIdSchema.optional(),
   state: sessionStateSchema.optional(),
   githubRepoId: z.coerce.number<number>().int().positive().optional(),
   agent: codingAgentSchema.optional(),
   sort: sessionSortSchema.optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   /**
    * `false` leaves resolved sessions out, `true` keeps only them; absent, both.
    * The two literals, parsed as themselves: `z.coerce.boolean()` would read

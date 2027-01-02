@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import type { SessionWakeSource } from '../../domain/terminal/session-prompt.policy';
 
 /**
@@ -6,7 +7,7 @@ import type { SessionWakeSource } from '../../domain/terminal/session-prompt.pol
  * its attempts: the prompt it types is claimed by it, so it types once.
  */
 export interface SessionWake {
-  sessionId: string;
+  sessionId: SessionId;
   wakeId: string;
   source: SessionWakeSource;
   text: string;

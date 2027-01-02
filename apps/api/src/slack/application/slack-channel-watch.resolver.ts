@@ -19,6 +19,9 @@ import {
 } from '../infrastructure/slack-event-normalizer.util';
 import { SLACK_ACCOUNT_REPOSITORY } from '../slack.di-tokens';
 
+/** The most characters of Slack's event id a delivery is named by: after the app's id, it fits the column. */
+const EVENT_ID_MAX = 64;
+
 /**
  * A new message in a channel (`slackWatchedMessage`), handed to the
  * inbound-events hub when a live routine of the app's bot watches that
@@ -42,11 +45,12 @@ export class SlackChannelWatchResolver {
     event: SlackEvent,
     eventId: unknown,
     correlationId: string | undefined,
+    now: Date,
   ): Promise<void> {
     if (slackAppGone(account, event)) {
       // Recorded as a refused token is: the app reads `revoked`, and its routines pause.
       if (account.isConnected) {
-        account.revoke('Slack says the app was uninstalled or its token revoked');
+        account.revoke('Slack says the app was uninstalled or its token revoked', now);
         await this.accounts.saveStatus(account);
       }
       return;
@@ -70,7 +74,7 @@ export class SlackChannelWatchResolver {
         // and the column holds 128 characters.
         deliveryId:
           typeof eventId === 'string' && eventId
-            ? `${account.id}:${eventId.slice(0, 64)}`
+            ? `${account.id}:${eventId.slice(0, EVENT_ID_MAX)}`
             : identity,
         eventName: SLACK_DELIVERY_EVENT,
         payload: { ...toSlackDelivery(account, message) },

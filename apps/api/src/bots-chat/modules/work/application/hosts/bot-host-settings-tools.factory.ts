@@ -18,6 +18,7 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import {
   changesSomething,
   describeHostSettings,
+  hostSettingsFailure,
   hostSettingsSummary,
   toHostSettingsChange,
 } from './bot-host-settings.policy';
@@ -74,6 +75,7 @@ export class BotHostSettingsToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-host-settings.set-host-settings-exec-allow')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-host-settings.set-host-settings-host-id')),
       }),
@@ -94,7 +96,11 @@ export class BotHostSettingsToolsFactory implements BotToolArea {
             change: toHostSettingsChange(input),
           }),
         );
-        return describeHostSettings(outcome, await this.hosts.name(context, hostId));
+        const host = await this.hosts.name(context, hostId);
+        return {
+          content: describeHostSettings(outcome, host),
+          outcome: hostSettingsFailure(outcome, host),
+        };
       },
     });
   }

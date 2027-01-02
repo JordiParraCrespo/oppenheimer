@@ -1,19 +1,20 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { loggedStack } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import { missingSystemRole } from '../../roles/application/missing-system-role.factory';
-import type { RoleRepositoryPort } from '../../roles/database/role.repository.port';
+import type { RoleByNameReader } from '../../roles/database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
-import { ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
+import { ROLE_BY_NAME_READER, USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
 import type { OrganizationAccessRepositoryPort } from '../database/organization-access.repository.port';
 import { applicationRoleFor } from '../domain/application-role.policy';
 import { ORGANIZATION_ACCESS } from '../organizations.di-tokens';
 
 /** A membership as Better Auth wrote it: who, where, in which organization role. */
 export interface RosterEntry {
-  userId: string;
-  organizationId: string;
+  userId: UserId;
+  organizationId: OrganizationId;
   role: string;
 }
 
@@ -30,8 +31,8 @@ export class MembershipAccessPolicy {
   private readonly logger = new Logger(MembershipAccessPolicy.name);
 
   constructor(
-    @Inject(ROLE_REPOSITORY)
-    private readonly roles: RoleRepositoryPort,
+    @Inject(ROLE_BY_NAME_READER)
+    private readonly roles: RoleByNameReader,
     @Inject(USER_ROLE_REPOSITORY)
     private readonly userRoles: UserRoleRepositoryPort,
     @Inject(ORGANIZATION_ACCESS)
@@ -89,7 +90,7 @@ export class MembershipAccessPolicy {
    * Auth removes the membership, then Better Auth's cached copies of those
    * sessions refreshed, since the rows were written behind its back.
    */
-  async revoke(userId: string, organizationId: string): Promise<void> {
+  async revoke(userId: UserId, organizationId: OrganizationId): Promise<void> {
     await this.access.revokeFor(userId, organizationId);
     await this.sessionCache.refreshUser(userId);
   }

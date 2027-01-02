@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import type { HostId } from '@oppenheimer/shared';
 import {
   BROWSER_REF_PATTERN,
   BROWSER_SNAPSHOT_PATTERN,
@@ -15,6 +16,7 @@ import {
   COMPUTER_WAIT_MAX_SECONDS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
+import { botHomeName } from '../../../../../bots/domain/home/bot-home.policy';
 import type { HostBrowserOutcome } from '../../../../../sessions/modules/host-access/application/host-browser.port';
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import {
@@ -25,13 +27,15 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
 import {
   type BrowserCall,
   browserCallProblem,
-  browserCommandIdOf,
+  browserRefusal,
   browserSummary,
   describeBrowser,
   describeSubmit,
+  submitFailure,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
 import { toHostBrowserRequest } from './bot-browser-request.factory';
@@ -139,7 +143,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
               maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
             }),
           ),
-        host_id: z.uuid().optional().describe(promptText('browser/tools.use-browser-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('browser/tools.use-browser-host-id')),
       }),
       normalize: async (input, context) => {
         this.refuseUnusable(input, context, true);
@@ -169,7 +177,12 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const host = await this.hosts.name(context, hostId);
         const content = describeBrowser(outcome, host, image !== undefined, input.action);
         return {
-          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...hostAnswer(
+            content,
+            outcome,
+            { id: hostId, name: host },
+            { refusal: browserRefusal(outcome) },
+          ),
           ...(image ? { modelImages: [{ mimeType: 'image/jpeg', data: image }] } : {}),
         };
       },
@@ -206,7 +219,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
           .max(BROWSER_SUBMIT_DETAILS_MAX)
           .describe(promptText('browser/tools.submit-in-browser-details')),
         confirm: text.describe(promptText('browser/tools.submit-in-browser-confirm')),
-        host_id: z.uuid().optional().describe(promptText('browser/tools.use-browser-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('browser/tools.use-browser-host-id')),
       }),
       normalize: async (input, context) => ({
         ...input,
@@ -222,10 +239,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
         const host = await this.hosts.name(context, hostId);
-        return hostAnswer(describeSubmit(outcome, host, call), outcome, {
-          id: hostId,
-          name: host,
-        });
+        return {
+          ...hostAnswer(describeSubmit(outcome, host, call), outcome, { id: hostId, name: host }),
+          outcome: submitFailure(outcome, host),
+        };
       },
     });
   }
@@ -238,15 +255,17 @@ export class BotBrowserToolsFactory implements BotToolArea {
   private act(
     call: BrowserCall,
     context: BotToolCallContext & { approvalId?: string },
-    hostId: string,
+    hostId: HostId,
     picture: boolean,
   ): Promise<HostBrowserOutcome> {
     return this.commandBus.execute<UseHostBrowserCommand, HostBrowserOutcome>(
       new UseHostBrowserCommand({
         scope: context.owner,
         hostId,
-        ...(context.approvalId ? { commandId: browserCommandIdOf(context.approvalId) } : {}),
-        request: toHostBrowserRequest(call, context.botId.toLowerCase(), picture),
+        ...(context.approvalId
+          ? { commandId: approvedCommandIdOf('browser.act', context.approvalId) }
+          : {}),
+        request: toHostBrowserRequest(call, botHomeName(context.botId), picture),
       }),
     );
   }

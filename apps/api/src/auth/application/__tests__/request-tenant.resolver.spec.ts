@@ -1,23 +1,24 @@
 import { SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
-import { toResourceScope } from '@oppenheimer/shared';
+import { type OrganizationId, toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import type { ScopeContext } from '../../domain/scope-context.types';
 import { ORGANIZATION_PARAM_KEY, type OrganizationScope } from '../request-tenant.port';
 import { RequestTenantResolver } from '../request-tenant.resolver';
 
-const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ORG_A = testId<OrganizationId>('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+const ORG_B = testId<OrganizationId>('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 /** A token restricted to `organizationIds`. */
-const tokenFor = (organizationIds: string[]): ScopeContext => ({
+const tokenFor = (organizationIds: OrganizationId[]): ScopeContext => ({
   kind: 'api-token',
   credentialId: 'token-1',
-  userId: 'u1',
+  userId: testId('u1'),
   owner: {
-    id: 'u1',
+    id: testId('u1'),
     email: 'u1@example.com',
     firstName: 'U',
     lastName: 'One',

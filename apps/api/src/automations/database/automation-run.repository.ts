@@ -1,17 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { OutboxService, sqlList } from '@oppenheimer/backend-ddd';
+import {
+  type AutomationId,
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  QUEUE_NAMES,
+  type SessionId,
+} from '@oppenheimer/shared';
 import {
   AUTOMATION_PLACES,
   type AutomationRunStatus,
   type AutomationSkipReason,
   isVendorPlace,
   LISTED_RUN_STATUSES,
+  UNFINISHED_RUN_STATUSES,
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
+import { RUNNING_SESSION_STATES } from '../../sessions/domain/session-state.policy';
+import {
+  LIVE_TURN_STATES,
+  STARTED_TURN_STATES,
+} from '../../sessions/domain/transcript/session-turn.policy';
 import { AutomationResource } from '../automations.resource';
 import type {
   AutomationRunDigest,
@@ -19,8 +32,13 @@ import type {
   RunPage,
   RunReadModel,
 } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
-import { AutomationRunMapper } from './automation-run.mapper';
+import { FAILED_RUN_STATUS } from '../domain/automation-status.policy';
+import {
+  type AutomationRunEntity,
+  COUNTED_RUN_OUTCOMES,
+  outcomesGivingWayTo,
+} from '../domain/runs/automation-run.entity';
+import { AutomationRunMapper, type RunReadRow } from './automation-run.mapper';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
   AutomationRunDayCount,
@@ -35,8 +53,6 @@ import type {
 export const DISPATCH_RUN_JOB = 'dispatch';
 
 const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
-
-const LIVE_TURN = `('queued', 'in_progress', 'requires_action')`;
 
 /**
  * A dispatched run is live while its session's first turn has not ended —
@@ -59,8 +75,8 @@ const LIVE_JOINS = `
  * host stopped dispatching, deferring for ever behind panes that had not
  * existed for hours.
  */
-const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN ${LIVE_TURN}
-  OR (turn."state" IS NULL AND ws."state" IN ('starting', 'open'))))`;
+const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN (${sqlList(LIVE_TURN_STATES)})
+  OR (turn."state" IS NULL AND ws."state" IN (${sqlList(RUNNING_SESSION_STATES)}))))`;
 
 /**
  * A run's status, derived once, here: the firing's own outcome until it
@@ -81,9 +97,15 @@ const STATUS_SQL = `
     WHEN turn."state" IS NULL THEN
       CASE ws."state" WHEN 'failed' THEN 'failed' WHEN 'resolved' THEN 'completed' ELSE 'running' END
     WHEN turn."state" = 'queued' THEN 'queued'
-    WHEN turn."state" IN ('in_progress', 'requires_action') THEN 'running'
+    WHEN turn."state" IN (${sqlList(STARTED_TURN_STATES)}) THEN 'running'
     ELSE turn."state"
   END`;
+
+/** A row of the runs' counts by day: its ids, and the rest as the driver sent it. */
+interface RunDayCountRow extends Record<string, unknown> {
+  automationId: AutomationId;
+  botId: BotId | null;
+}
 
 /** The rows `STATUS_SQL` reads a run's status from, joined onto `run`. */
 const STATUS_JOINS = `
@@ -207,9 +229,6 @@ async function stageDispatch(
   });
 }
 
-/** What the hourly caps count: firings in the window that were not skipped or expired. */
-const COUNTED_OUTCOMES = `('pending', 'dispatched')`;
-
 /**
  * Take the firing lock of each workspace, for the rest of the caller's
  * transaction: every path that weighs a firing against the hourly caps — the
@@ -221,7 +240,7 @@ const COUNTED_OUTCOMES = `('pending', 'dispatched')`;
  */
 export async function lockWorkspaceFiring(
   manager: EntityManager,
-  organizationIds: readonly string[],
+  organizationIds: readonly OrganizationId[],
 ): Promise<void> {
   if (organizationIds.length === 0) return;
   await manager.query(
@@ -232,38 +251,50 @@ export async function lockWorkspaceFiring(
 }
 
 /**
- * Take a host's dispatch lock for the rest of the caller's transaction.
+ * Take the dispatch locks of an automation and of the host its run would start
+ * on, for the rest of the caller's transaction.
  *
  * The firing lock above keeps two firings from taking the same hourly slot.
  * This is its counterpart one step later: the overlap and capacity guards
- * count what is live on a host, and without a lock every dispatch the queue
- * runs at once reads the same count and every one of them passes. Measured, a
- * cap of one live run per automation let four through — the processor's
- * concurrency, exactly.
+ * count what is live, and without a lock every dispatch the queue runs at once
+ * reads the same count and every one of them passes. Measured, a cap of one
+ * live run per automation let four through — the processor's concurrency,
+ * exactly.
  *
- * The host is the scope because `liveRunsPerHost` is the host-wide guard and a
- * run carries its revision's host, so two runs that could contend always share
- * one. Dispatch to other hosts is untouched. Same namespaced, transaction
- * scoped advisory lock, for the same reasons written above it.
+ * The host's is for `liveRunsPerHost`, which is the machine's. The
+ * automation's own is for overlap, which the host's cannot hold alone: an
+ * automation moved between two of its runs starts them in different places, and
+ * one in the cloud has no host. The automation's is always taken first, so two
+ * dispatches never wait for each other. Same namespaced, transaction scoped
+ * advisory lock, for the same reasons written above it.
  */
-export async function lockHostDispatch(manager: EntityManager, hostId: string): Promise<void> {
+async function lockDispatch(
+  manager: EntityManager,
+  automationId: AutomationId,
+  hostId: HostId | null,
+): Promise<void> {
+  await takeDispatchLock(manager, `automation:${automationId}`);
+  if (hostId) await takeDispatchLock(manager, hostId);
+}
+
+async function takeDispatchLock(manager: EntityManager, subject: string): Promise<void> {
   await manager.query(
     `SELECT pg_advisory_xact_lock(hashtext('automation-dispatch:' || $1::text))`,
-    [hostId],
+    [subject],
   );
 }
 
 /** The last hour's counted firings, for the rate guards — inside the caller's transaction. */
 export async function countRecentWithin(
   manager: EntityManager,
-  organizationId: string,
-  automationId: string,
+  organizationId: OrganizationId,
+  automationId: AutomationId,
   since: Date,
 ): Promise<{ automation: number; workspace: number }> {
   const [row]: { automation: string; workspace: string }[] = await manager.query(
     `SELECT count(*) FILTER (WHERE "automationId" = $2) AS "automation", count(*) AS "workspace"
        FROM "automation_run"
-      WHERE "organizationId" = $1 AND "createdAt" >= $3 AND "outcome" IN ${COUNTED_OUTCOMES}`,
+      WHERE "organizationId" = $1 AND "createdAt" >= $3 AND "outcome" IN (${sqlList(COUNTED_RUN_OUTCOMES)})`,
     [organizationId, automationId, since],
   );
   return { automation: Number(row.automation), workspace: Number(row.workspace) };
@@ -275,23 +306,26 @@ export async function countRecentWithin(
  */
 export async function countRecentByWorkspaceWithin(
   manager: EntityManager,
-  organizationIds: readonly string[],
+  organizationIds: readonly OrganizationId[],
   since: Date,
 ): Promise<{ byAutomation: Map<string, number>; byWorkspace: Map<string, number> }> {
   const byAutomation = new Map<string, number>();
   const byWorkspace = new Map<string, number>();
   if (organizationIds.length === 0) return { byAutomation, byWorkspace };
-  const rows: { organizationId: string; automationId: string | null; count: string }[] =
-    await manager.query(
-      `SELECT "organizationId",
+  const rows: {
+    organizationId: OrganizationId;
+    automationId: AutomationId | null;
+    count: string;
+  }[] = await manager.query(
+    `SELECT "organizationId",
               CASE WHEN GROUPING("automationId") = 0 THEN "automationId" END AS "automationId",
               count(*) AS "count"
          FROM "automation_run"
         WHERE "organizationId" = ANY($1::uuid[]) AND "createdAt" >= $2
-          AND "outcome" IN ${COUNTED_OUTCOMES}
+          AND "outcome" IN (${sqlList(COUNTED_RUN_OUTCOMES)})
         GROUP BY GROUPING SETS (("organizationId", "automationId"), ("organizationId"))`,
-      [[...organizationIds], since],
-    );
+    [[...organizationIds], since],
+  );
   for (const row of rows) {
     if (row.automationId === null) byWorkspace.set(row.organizationId, Number(row.count));
     else byAutomation.set(row.automationId, Number(row.count));
@@ -359,8 +393,8 @@ export class AutomationRunRepository
    * transaction-scoped, so it needs no cleanup.
    */
   async fireUnderCaps(
-    organizationId: string,
-    automationId: string,
+    organizationId: OrganizationId,
+    automationId: AutomationId,
     since: Date,
     decide: (recent: { automation: number; workspace: number }) => AutomationRunEntity,
     correlationId: string,
@@ -395,7 +429,7 @@ export class AutomationRunRepository
       // IDX_automation_run_pending; SKIP LOCKED so replicas sweep disjoint rows.
       // Destructured: TypeORM answers an UPDATE with `[rows, affected]`, not the
       // rows (`PostgresQueryRunner.query`); the restage-stalled spec guards it.
-      const [due]: [{ id: string; automationId: string; cause: string }[], number] =
+      const [due]: [{ id: string; automationId: AutomationId; cause: string }[], number] =
         await manager.query(
           `UPDATE "automation_run" r SET "availableAt" = $3, "updatedAt" = $3
            FROM (SELECT "id" FROM "automation_run"
@@ -426,7 +460,7 @@ export class AutomationRunRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>> {
+  async findOneBySessionForSystem(sessionId: SessionId): Promise<Option<AutomationRunEntity>> {
     const record = await this.repository.findOneBy({ sessionId });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
@@ -479,9 +513,7 @@ export class AutomationRunRepository
           // Until it is launched, the revision is the slot claim's to write.
           record.outcome === 'dispatched' ? record.revisionId : null,
           record.botTurnId,
-          // Another job may have settled the run first, and that stands, except
-          // that a session that did start is recorded over a skip or an expiry.
-          record.outcome === 'dispatched' ? ['pending', 'skipped', 'expired'] : ['pending'],
+          outcomesGivingWayTo(run.outcome),
           record.updatedAt,
         ],
       );
@@ -494,14 +526,14 @@ export class AutomationRunRepository
   }
 
   async countLiveForAutomation(
-    automationId: string,
+    automationId: AutomationId,
     excludingRunId: string,
     since: Date,
   ): Promise<number> {
     return this.countLive(`run."automationId" = $1`, [automationId, excludingRunId, since]);
   }
 
-  async countLiveOnHost(hostId: string, excludingRunId: string, since: Date): Promise<number> {
+  async countLiveOnHost(hostId: HostId, excludingRunId: string, since: Date): Promise<number> {
     // A cloud session holds no place on the host that started it.
     return this.countLive(`rev."hostId" = $1 AND rev."place" = 'host'`, [
       hostId,
@@ -513,9 +545,9 @@ export class AutomationRunRepository
   async findLiveDispatchedBefore(before: Date, notBefore: Date, batch: number): Promise<LiveRun[]> {
     const rows: {
       id: string;
-      organizationId: string;
-      automationId: string;
-      sessionId: string;
+      organizationId: OrganizationId;
+      automationId: AutomationId;
+      sessionId: SessionId;
       dispatchedAt: Date;
     }[] = await this.dataSource.query(
       `SELECT run."id", run."organizationId", run."automationId", run."sessionId", run."dispatchedAt"
@@ -544,35 +576,37 @@ export class AutomationRunRepository
    * passed. Ten manual runs of an automation capped at one live run started
    * four sessions; the number was the worker count.
    *
-   * So the counts are read again here, under the host's lock, and the run
-   * writes `claimedAt` before its session exists. A claim counts towards both
-   * guards from that moment, so whoever loses the race sees the winner. The run
-   * stays `pending`: the reservation is not a state, so every client's view of
+   * So the counts are read again here, under the automation's lock and its
+   * host's, and the run writes `claimedAt` before its session exists. A claim
+   * counts towards both guards from that moment, so whoever loses the race sees
+   * the winner. The run stays `pending`: the reservation is not a state, so every client's view of
    * the run — and "dispatched implies a session" — is untouched.
    *
    * `claimFloor` is how fresh a claim has to be to count, which is what makes a
    * process dying between the claim and the session self-correcting.
    *
-   * Nothing here leaves the process, so the lock is held for one count and one
-   * update.
+   * Another run of the automation, live or claimed, refuses the slot whichever
+   * overlap policy it has: both keep two from running at once, and differ only
+   * in what `overlapGuard` then does with the one refused.
+   *
+   * Nothing here leaves the process, so the locks are held for one count and
+   * one update.
    */
   async claimSlot(params: {
     revisionId: string;
     runId: string;
-    automationId: string;
-    hostId: string | null;
+    automationId: AutomationId;
+    hostId: HostId | null;
     liveRunsPerHost: number;
-    overlap: string;
     liveSince: Date;
     claimFloor: Date;
     now: Date;
   }): Promise<boolean> {
     return this.outbox.transaction(async (manager) => {
-      // With no host, the runs that could contend are the automation's own.
-      await lockHostDispatch(manager, params.hostId ?? `automation:${params.automationId}`);
+      await lockDispatch(manager, params.automationId, params.hostId);
       // Each arm names its outcome, which is what lets Postgres answer it from
       // IDX_automation_run_dispatched and IDX_automation_run_claimed instead of
-      // reading every run ever kept, under the host's lock. A run is dispatched
+      // reading every run ever kept, under the automation's lock and its host's. A run is dispatched
       // after its claim, so one a fresh claim admits was dispatched since the
       // earlier of the two floors; the two floors themselves still decide.
       const countable = `(${LIVE_WHERE} OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))`;
@@ -591,7 +625,7 @@ export class AutomationRunRepository
             AND ${countable}`,
         [params.automationId, params.hostId, params.runId, params.liveSince, params.claimFloor],
       );
-      if (params.overlap === 'skip' && Number(counts.automation) > 0) return false;
+      if (Number(counts.automation) > 0) return false;
       if (Number(counts.host) >= params.liveRunsPerHost) return false;
 
       // Two jobs for one run can both have read it before either claimed it. A
@@ -676,16 +710,18 @@ export class AutomationRunRepository
   ): Promise<RunPage> {
     const { cte, values } = this.scopedRuns(scope, filters);
     const statuses = [...(filters.statuses ?? LISTED_RUN_STATUSES)];
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
-      `${cte} SELECT * FROM runs WHERE "status" = ANY($${values.length + 1})
+    const [rows, grouped]: [RunReadRow[], { status: string; count: string }[]] = await Promise.all([
+      this.dataSource.query(
+        `${cte} SELECT * FROM runs WHERE "status" = ANY($${values.length + 1})
         ORDER BY "createdAt" DESC, "id" DESC
         LIMIT $${values.length + 2} OFFSET $${values.length + 3}`,
-      [...values, statuses, limit, (page - 1) * limit],
-    );
-    const grouped: { status: string; count: string }[] = await this.dataSource.query(
-      `${cte} SELECT "status", count(*) AS "count" FROM runs GROUP BY "status"`,
-      values,
-    );
+        [...values, statuses, limit, (page - 1) * limit],
+      ),
+      this.dataSource.query(
+        `${cte} SELECT "status", count(*) AS "count" FROM runs GROUP BY "status"`,
+        values,
+      ),
+    ]);
     const counted = new Map(grouped.map((row) => [row.status, Number(row.count)]));
     const sum = (of: readonly string[]) =>
       of.reduce((total, status) => total + (counted.get(status) ?? 0), 0);
@@ -696,7 +732,7 @@ export class AutomationRunRepository
         all: sum(LISTED_RUN_STATUSES),
         completed: counted.get('completed') ?? 0,
         failed: counted.get('failed') ?? 0,
-        running: (counted.get('running') ?? 0) + (counted.get('queued') ?? 0),
+        running: sum(UNFINISHED_RUN_STATUSES),
       },
     };
   }
@@ -710,11 +746,11 @@ export class AutomationRunRepository
     const rows: { date: string; succeeded: string; failed: string }[] = await this.dataSource.query(
       `${cte}
        SELECT to_char(("createdAt" AT TIME ZONE $${values.length + 1})::date, 'YYYY-MM-DD') AS "date",
-              count(*) FILTER (WHERE "status" <> 'failed') AS "succeeded",
-              count(*) FILTER (WHERE "status" = 'failed') AS "failed"
+              count(*) FILTER (WHERE "status" <> $${values.length + 3}) AS "succeeded",
+              count(*) FILTER (WHERE "status" = $${values.length + 3}) AS "failed"
          FROM runs WHERE "status" = ANY($${values.length + 2})
         GROUP BY 1 ORDER BY 1`,
-      [...values, timezone, [...LISTED_RUN_STATUSES]],
+      [...values, timezone, [...LISTED_RUN_STATUSES], FAILED_RUN_STATUS],
     );
     return rows.map((row) => ({
       date: row.date,
@@ -728,7 +764,7 @@ export class AutomationRunRepository
       .select(`${this.alias}.id`)
       .andWhere(`${this.alias}.id = :runId`, { runId: id })
       .getQueryAndParameters();
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunReadRow[] = await this.dataSource.query(
       `${READ_MODEL_SQL} WHERE run."id" IN (${reachable})`,
       parameters,
     );
@@ -752,7 +788,7 @@ export class AutomationRunRepository
       values.push(...tenant.values);
       where.push(tenant.clause);
     }
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunDayCountRow[] = await this.dataSource.query(
       `SELECT to_char((run."createdAt" AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS "day",
               run."automationId", a."name" AS "automationName", a."runTarget", a."botId",
               a."deletedAt" IS NOT NULL AS "deleted", ${STATUS_SQL} AS "status",
@@ -767,10 +803,10 @@ export class AutomationRunRepository
     );
     return rows.map((row) => ({
       day: String(row.day),
-      automationId: String(row.automationId),
+      automationId: row.automationId,
       automationName: String(row.automationName),
       runTarget: row.runTarget === 'bot' ? 'bot' : 'session',
-      botId: row.botId ? String(row.botId) : null,
+      botId: row.botId,
       deleted: Boolean(row.deleted),
       status: String(row.status) as AutomationRunStatus,
       skipReason: row.skipReason ? (String(row.skipReason) as AutomationSkipReason) : null,
@@ -780,14 +816,14 @@ export class AutomationRunRepository
 
   async digests(
     scope: AccessScope,
-    automationIds: readonly string[],
+    automationIds: readonly AutomationId[],
     since: Date,
     statuses: readonly AutomationRunStatus[] = LISTED_RUN_STATUSES,
   ): Promise<Map<string, AutomationRunDigest>> {
     const digests = new Map<string, AutomationRunDigest>();
     if (automationIds.length === 0) return digests;
     const { cte, values } = this.scopedRuns(scope, { since }, 'any');
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunReadRow[] = await this.dataSource.query(
       `${cte}
        SELECT ranked.*, trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
               trace."noticeFailed" AS "turnNoticeFailed"
@@ -795,17 +831,17 @@ export class AutomationRunRepository
          SELECT runs.*,
                 row_number() OVER (PARTITION BY "automationId" ORDER BY "createdAt" DESC, "id" DESC) AS "rank",
                 count(*) OVER (PARTITION BY "automationId") AS "runCount",
-                bool_or("status" IN ('queued', 'running')) OVER (PARTITION BY "automationId") AS "running"
+                bool_or("status" = ANY($${values.length + 3})) OVER (PARTITION BY "automationId") AS "running"
            FROM runs
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
        ) ranked
        ${ROUTINE_TRACE_JOIN}
        WHERE ranked."rank" <= 6
        ORDER BY ranked."automationId", ranked."rank"`,
-      [...values, [...automationIds], [...statuses]],
+      [...values, [...automationIds], [...statuses], [...UNFINISHED_RUN_STATUSES]],
     );
     for (const row of rows) {
-      const automationId = String(row.automationId);
+      const automationId = row.automationId;
       const digest = digests.get(automationId) ?? {
         running: Boolean(row.running),
         runCount: Number(row.runCount),

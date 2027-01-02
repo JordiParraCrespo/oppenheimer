@@ -1,4 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_PERMISSION_RULE_EFFECTS,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,17 +24,17 @@ import {
 @Index('IDX_bot_permission_rule_created_by', ['createdByUserId'], {
   where: `"createdByUserId" IS NOT NULL`,
 })
-@Check('CHK_bot_permission_rule_effect', `"effect" IN ('allow', 'ask')`)
+@Check('CHK_bot_permission_rule_effect', `"effect" IN (${sqlList(BOT_PERMISSION_RULE_EFFECTS)})`)
 @Check('CHK_bot_permission_rule_text', `char_length("text") > 0`)
 export class BotPermissionRuleOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 8 })
   effect!: string;
@@ -37,7 +43,7 @@ export class BotPermissionRuleOrmEntity {
   text!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

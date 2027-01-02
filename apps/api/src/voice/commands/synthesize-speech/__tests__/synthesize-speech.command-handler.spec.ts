@@ -1,6 +1,12 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
+import {
+  spokenAudioFake,
+  voiceSettingsRepositoryFake,
+} from '../../../__tests__/voice-ports.spec-support';
 import type { Synthesizer } from '../../../application/synthesis/synthesis-provider.port';
 import { SynthesisProviderRegistry } from '../../../application/synthesis/synthesis-provider.registry';
 import { VoiceSynthesisResolver } from '../../../application/synthesis/voice-synthesis.resolver';
@@ -8,10 +14,12 @@ import {
   VoiceSynthesisTextInvalidError,
   VoiceSynthesisUnavailableError,
 } from '../../../application/voice-errors.factory';
-import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { SynthesizeSpeechCommand } from '../synthesize-speech.command';
 import { SynthesizeSpeechCommandHandler } from '../synthesize-speech.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Speaking a bot's text over a double of one voice and the workspace's
@@ -37,17 +45,20 @@ function speech(
       return answer;
     }),
   };
-  const repository: VoiceSettingsRepositoryPort = {
+  const repository = voiceSettingsRepositoryFake({
     find: async () => settings,
-    put: vi.fn(),
-  };
-  const resolver = new VoiceSynthesisResolver(new SynthesisProviderRegistry([voice]), {
-    peak: async () => peak,
   });
-  return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository) };
+  const resolver = new VoiceSynthesisResolver(
+    new SynthesisProviderRegistry([voice]),
+    spokenAudioFake({
+      peak: async () => peak,
+    }),
+  );
+  return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository, clock) };
 }
 
-const speak = (text: string) => new SynthesizeSpeechCommand({ organizationId: 'org-1', text });
+const speak = (text: string) =>
+  new SynthesizeSpeechCommand({ organizationId: testId('org-1'), text });
 
 describe('SynthesizeSpeechCommandHandler', () => {
   it('speaks the trimmed text and answers the audio with how long it runs', async () => {

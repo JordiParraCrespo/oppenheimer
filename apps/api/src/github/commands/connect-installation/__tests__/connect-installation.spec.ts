@@ -1,7 +1,9 @@
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { githubUserGrantResolverFake } from '../../../__tests__/github-collaborators.spec-support';
 import {
   githubAppFake,
@@ -143,8 +145,8 @@ function build(rows: Rows = {}) {
 
 function command(overrides: Partial<ConnectInstallationCommand> = {}) {
   return new ConnectInstallationCommand({
-    organizationId: 'org-acme',
-    userId: 'ana',
+    organizationId: testId('org-acme'),
+    userId: testId('ana'),
     githubInstallationId: CLAIM.githubInstallationId,
     code: 'the-oauth-code',
     state: STATE,
@@ -152,7 +154,7 @@ function command(overrides: Partial<ConnectInstallationCommand> = {}) {
   });
 }
 
-function connected(organizationId: string, suspendedAt: Date | null = null) {
+function connected(organizationId: OrganizationId, suspendedAt: Date | null = null) {
   return GithubInstallationEntity.connect(
     {
       organizationId,
@@ -160,7 +162,7 @@ function connected(organizationId: string, suspendedAt: Date | null = null) {
       accountLogin: 'acme-labs',
       accountType: 'Organization',
       repositorySelection: 'all',
-      installedByUserId: 'someone',
+      installedByUserId: testId('someone'),
       suspendedAt,
     },
     EARLIER,
@@ -172,8 +174,11 @@ describe('the install state', () => {
     // The regression: Mallory's stopped callback carries her code and no state
     // of Victor's, and used to connect her installation to his workspace.
     ['a state this console never minted', { state: 'never-minted-state-nonce' }],
-    ['a state minted for someone else', { userId: 'mallory' }],
-    ['a state minted in another workspace', { organizationId: 'org-rival' }],
+    ['a state minted for someone else', { userId: testId<UserId>('mallory') }],
+    [
+      'a state minted in another workspace',
+      { organizationId: testId<OrganizationId>('org-rival') },
+    ],
   ])('refuses %s, before GitHub is called', async (_case, overrides) => {
     const subject = build();
 
@@ -268,11 +273,11 @@ describe('the claim proof', () => {
 describe('the claim proof: control of the installation’s account', () => {
   /** Each place a proven claim can land: a new row, a live row here, a disconnected row here. */
   const landings = (): [string, Pick<Rows, 'live' | 'disconnected'>][] => {
-    const disconnected = connected('org-acme');
+    const disconnected = connected(testId('org-acme'));
     disconnected.disconnect(EARLIER);
     return [
       ['a new connect', {}],
-      ['a refresh of this workspace’s live row', { live: connected('org-acme') }],
+      ['a refresh of this workspace’s live row', { live: connected(testId('org-acme')) }],
       ['a reconnect of this workspace’s disconnected row', { disconnected }],
     ];
   };
@@ -353,7 +358,7 @@ describe('the claim proof: control of the installation’s account', () => {
 
 describe('which row the claim lands on', () => {
   it('refuses an installation another workspace holds right now', async () => {
-    const taken = build({ live: connected('org-rival') });
+    const taken = build({ live: connected(testId('org-rival')) });
 
     await expect(taken.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_003' });
     expect(taken.installations.saveReconnect).not.toHaveBeenCalled();
@@ -361,7 +366,7 @@ describe('which row the claim lands on', () => {
   });
 
   it('refreshes this workspace’s own live row instead of duplicating it', async () => {
-    const existing = connected('org-acme');
+    const existing = connected(testId('org-acme'));
     const subject = build({ live: existing });
 
     const id = await subject.handler.execute(command());
@@ -374,7 +379,7 @@ describe('which row the claim lands on', () => {
   });
 
   it('revives this workspace’s own disconnected row', async () => {
-    const existing = connected('org-acme');
+    const existing = connected(testId('org-acme'));
     existing.disconnect(EARLIER);
     const subject = build({ disconnected: existing });
 
@@ -388,7 +393,7 @@ describe('which row the claim lands on', () => {
 
   // What breaks this: a suspension that came while GitHub was asked overwritten by the older claim.
   it('saves a claim as of before GitHub was asked, and dates the row by the answer', async () => {
-    const existing = connected('org-acme');
+    const existing = connected(testId('org-acme'));
     const subject = build({ live: existing });
     subject.github.readInstallation.mockImplementation(async () => {
       subject.clock.advance(Duration.minutes(1));
@@ -405,9 +410,9 @@ describe('which row the claim lands on', () => {
   });
 
   it('refreshes the live row when another reconnect revived it first', async () => {
-    const existing = connected('org-acme');
+    const existing = connected(testId('org-acme'));
     existing.disconnect(EARLIER);
-    const revived = connected('org-acme');
+    const revived = connected(testId('org-acme'));
     const subject = build({ disconnected: existing });
     subject.installations.saveReconnect.mockResolvedValueOnce(false);
     subject.installations.findLiveByGithubInstallationId
@@ -424,10 +429,10 @@ describe('which row the claim lands on', () => {
   });
 
   it('does not bring back a row disconnected while the claim was proven', async () => {
-    const subject = build({ live: connected('org-acme') });
+    const subject = build({ live: connected(testId('org-acme')) });
     subject.installations.saveReconnect.mockResolvedValueOnce(false);
     subject.installations.findLiveByGithubInstallationId
-      .mockResolvedValueOnce(Some(connected('org-acme')))
+      .mockResolvedValueOnce(Some(connected(testId('org-acme'))))
       .mockResolvedValueOnce(None);
 
     await expect(subject.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_001' });
@@ -435,7 +440,7 @@ describe('which row the claim lands on', () => {
   });
 
   it('never silently unsuspends on a reconnect', async () => {
-    const existing = connected('org-acme');
+    const existing = connected(testId('org-acme'));
     const stillSuspended = new Date('2026-09-19T09:00:00.000Z');
     const subject = build({
       live: existing,

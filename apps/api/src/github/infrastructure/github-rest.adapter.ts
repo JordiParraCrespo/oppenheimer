@@ -21,6 +21,7 @@ import type {
 } from './github-app.port';
 import { GithubHttp, type GithubRequest, type StatusMap } from './github-http.adapter';
 import type { GithubBucket } from './github-pulls.port';
+import { type RawRepository, toRepository } from './github-repository.util';
 
 const OAUTH_TOKEN_PATH = '/login/oauth/access_token';
 
@@ -49,16 +50,6 @@ interface RawInstallation {
   suspended_at?: string | null;
 }
 
-interface RawRepository {
-  id: number;
-  name: string;
-  full_name: string;
-  default_branch: string;
-  private: boolean;
-  archived: boolean;
-  pushed_at: string | null;
-}
-
 interface RawBranch {
   name: string;
   commit: { sha: string };
@@ -69,6 +60,11 @@ interface RawAccessToken {
   token: string;
   expires_at: string;
 }
+
+/** What GitHub answers, with a 200, for a refresh token that was used, revoked or has expired. */
+const SPENT_REFRESH_TOKEN = 'bad_refresh_token';
+/** And for the App's own id or secret, which is nobody's token. */
+const REFUSED_APP_CREDENTIALS = 'incorrect_client_credentials';
 
 /** The OAuth exchange answers 200 with an `error` code rather than a 4xx. */
 interface RawOauthToken {
@@ -132,9 +128,9 @@ export class GithubRestAdapter implements GithubAppPort {
   }
 
   private get oauthTokenUrl(): string {
-    const base = (
-      this.configService.get<string>('githubApp.oauthBaseUrl') ?? 'https://github.com'
-    ).replace(/\/+$/, '');
+    const base = this.configService
+      .getOrThrow<string>('githubApp.oauthBaseUrl')
+      .replace(/\/+$/, '');
     return `${base}${OAUTH_TOKEN_PATH}`;
   }
 
@@ -186,7 +182,24 @@ export class GithubRestAdapter implements GithubAppPort {
 
   async refreshUserToken(refreshToken: string): Promise<GithubUserTokens> {
     this.assertConfigured();
-    return this.exchangeCode({ grant_type: 'refresh_token', refresh_token: refreshToken });
+    try {
+      return await this.exchangeCode({ grant_type: 'refresh_token', refresh_token: refreshToken });
+    } catch (error) {
+      if (!(error instanceof GithubAuthorizationCodeRejectedError)) throw error;
+      const { upstreamError, upstreamStatus } = error.extensions;
+      if (upstreamError === SPENT_REFRESH_TOKEN) throw error;
+      if (upstreamError === REFUSED_APP_CREDENTIALS || upstreamStatus === 401) {
+        throw new GithubAppNotConfiguredError({
+          detail: 'GitHub refused the App’s own credentials.',
+          cause: error,
+        });
+      }
+      throw new GithubUpstreamFailedError({
+        detail: 'GitHub would not renew a user token, and did not say that the token is spent.',
+        extensions: { upstreamError, upstreamStatus },
+        cause: error,
+      });
+    }
   }
 
   async mintInstallationToken(githubInstallationId: number): Promise<GithubRepositoryToken> {
@@ -492,18 +505,6 @@ function collectionOf<T>(body: unknown, field: string): T[] {
   if (Array.isArray(body)) return body as T[];
   const wrapped = (body as Record<string, unknown> | null)?.[field];
   return Array.isArray(wrapped) ? (wrapped as T[]) : [];
-}
-
-function toRepository(repository: RawRepository): GithubRepository {
-  return {
-    githubRepoId: repository.id,
-    name: repository.name,
-    fullName: repository.full_name,
-    defaultBranch: repository.default_branch,
-    private: repository.private,
-    archived: repository.archived,
-    pushedAt: repository.pushed_at ?? null,
-  };
 }
 
 /**

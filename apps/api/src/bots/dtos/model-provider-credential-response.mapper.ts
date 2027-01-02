@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { ResponseMapper } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDERS, type ModelProvider } from '@oppenheimer/shared';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { defaultBotProvider } from '../domain/model-access/model-provider-default.policy';
@@ -10,26 +9,13 @@ import {
 } from './model-provider-credential.response.dto';
 
 @Injectable()
-export class ModelProviderCredentialResponseMapper
-  implements ResponseMapper<ModelProviderCredentialEntity, ModelProviderCredentialResponseDto>
-{
-  /**
-   * What the console may know of a key: that it is there, its last characters,
-   * when, and whether new bots start on it. Never the key. `isDefault` is the
-   * resolved default (`defaultBotProvider`), never the stored mark: the list
-   * passes it, and a key read on its own is resolved as the only one.
-   */
-  toResponse(
-    entity: ModelProviderCredentialEntity,
-    isDefault = defaultBotProvider([entity]) === entity.provider,
-  ): ModelProviderCredentialResponseDto {
-    return this.toProviderResponse([entity], isDefault);
-  }
-
+export class ModelProviderCredentialResponseMapper {
   /**
    * Every provider, the speech-only ones after the bots', in catalog order, each with the
    * workspace's stored keys when it has any and as "no key" when it has none. Exactly one is
-   * the default: the provider a new bot starts on (`defaultBotProvider`).
+   * the default: the provider a new bot starts on (`defaultBotProvider`), never the stored mark.
+   * What the console may know of a key is that it is there, its last characters and when;
+   * never the key.
    */
   toResponseList(
     credentials: readonly ModelProviderCredentialEntity[],

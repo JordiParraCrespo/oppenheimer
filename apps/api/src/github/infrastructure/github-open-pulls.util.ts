@@ -1,4 +1,5 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import {
   GithubPullRequestNotFoundError,
   GithubRateLimitedError,
@@ -15,7 +16,6 @@ import type {
   GithubOpenPullRequest,
   GithubPart,
   GithubPullRequestReview,
-  GithubRefusal,
 } from './github-pulls.port';
 
 /** A page of open pull requests: fifty keeps one answer well inside GitHub's ten seconds. */
@@ -236,8 +236,7 @@ function openPullRequestOf(
       additions: raw.additions,
       deletions: raw.deletions,
       changedFiles: raw.changedFiles,
-      mergeable:
-        raw.mergeable === 'MERGEABLE' ? true : raw.mergeable === 'CONFLICTING' ? false : null,
+      mergeable: mergeableOf(raw.mergeable),
       // GitHub's REST `mergeable_state` is this enum in lower case.
       mergeableState: raw.mergeStateStatus.toLowerCase(),
       fromFork: fromForkOf(raw.headRepository?.id, raw.baseRepository?.id),
@@ -341,4 +340,10 @@ function refusedRead(errors: GraphError[]): AppError {
     ...refused,
     extensions: { upstreamStatus: types.includes('FORBIDDEN') ? 403 : 200 },
   });
+}
+
+/** As REST answers it: null while GitHub is still computing it. */
+function mergeableOf(state: string): boolean | null {
+  if (state === 'MERGEABLE') return true;
+  return state === 'CONFLICTING' ? false : null;
 }

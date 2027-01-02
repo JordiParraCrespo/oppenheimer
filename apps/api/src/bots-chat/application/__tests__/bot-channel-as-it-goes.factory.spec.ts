@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { botChannelReplyResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { whatsappContactTurn, whatsappTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
 import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
@@ -14,7 +16,11 @@ import { type TranscriptWrite, TurnTranscript } from '../turns/turn-transcript.p
  * stay where they are; a send that does not go is owed to the next and never
  * fails the turn.
  */
-const ids = { organizationId: randomUUID(), botId: randomUUID(), userId: randomUUID() };
+const ids = {
+  organizationId: newId<OrganizationId>(),
+  botId: newId<BotId>(),
+  userId: newId<UserId>(),
+};
 const engine = { provider: 'anthropic' as const, model: 'claude-opus', effort: null };
 
 function owners(): BotTurnEntity {

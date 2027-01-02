@@ -1,8 +1,10 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   hostPairingTokenRepositoryFake,
   hostRepositoryFake,
@@ -40,9 +42,9 @@ function keypair() {
 /** What the burn hands back about the row it claimed. */
 const REDEEMED = {
   id: 'token-1',
-  ownerUserId: 'jordi',
+  ownerUserId: testId<UserId>('jordi'),
   intendedName: 'Dev box',
-  redeemedHostId: 'host-new',
+  redeemedHostId: testId<HostId>('host-new'),
   issuedVerified: true,
 };
 
@@ -52,13 +54,13 @@ function token(
   return HostPairingTokenEntity.create({
     id: 'token-1',
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       intendedName: 'Dev box',
       prefix: 'opr_reg_abcdef',
       tokenHash: TOKEN_HASH,
       createdFromIp: '203.0.113.7',
       redeemedFromIp: null,
-      expiresAt: new Date(Date.now() + 3_600_000),
+      expiresAt: Time.now().add(Duration.hours(1)).toDate(),
       revokedAt: null,
       redeemedAt: null,
       redeemedHostId: null,
@@ -70,9 +72,9 @@ function token(
 
 function existingHost(fingerprint: string, publicKey: string) {
   return HostEntity.create({
-    id: 'host-existing',
+    id: testId('host-existing'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: null,
       os: null,
@@ -204,7 +206,7 @@ describe('RegisterHostCommandHandler', () => {
       // The burn claims nothing the second time: the row is already spent.
       vi.mocked(hosts.redeemAndRegister).mockResolvedValue(None);
       vi.mocked(tokens.findOneByHash).mockResolvedValue(
-        Some(token({ redeemedAt: new Date(), redeemedHostId: 'host-existing' })),
+        Some(token({ redeemedAt: new Date(), redeemedHostId: testId('host-existing') })),
       );
     });
 

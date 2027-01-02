@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { PortListMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../../../links/application/link-replies.port';
@@ -27,7 +28,7 @@ export class RelaySessionPortsAdapter implements SessionPortsPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  async list(hostId: string, sessionId: string): Promise<SessionPortsOutcome> {
+  async list(hostId: HostId, sessionId: SessionId): Promise<SessionPortsOutcome> {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('port.forward')) return { kind: 'not_supported' };

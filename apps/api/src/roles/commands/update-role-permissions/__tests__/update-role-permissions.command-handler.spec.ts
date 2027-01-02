@@ -1,6 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
@@ -9,6 +10,8 @@ import { RoleErrors } from '../../../domain/role.errors';
 import { Permission } from '../../../domain/value-objects/permission.value-object';
 import { UpdateRolePermissionsCommand } from '../update-role-permissions.command';
 import { UpdateRolePermissionsCommandHandler } from '../update-role-permissions.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const MANAGE_ALL = { action: 'manage', subject: 'all' } as const;
 
@@ -41,7 +44,7 @@ describe('UpdateRolePermissionsCommandHandler', () => {
     role = makeRole();
     repo = {
       findOneById: vi.fn(async () => Some(role)),
-      edit: vi.fn(async (_id, change) => {
+      edit: vi.fn(async (_role, change) => {
         change(role);
         return Some(role);
       }),
@@ -50,7 +53,11 @@ describe('UpdateRolePermissionsCommandHandler', () => {
       assertGrantable: async () => undefined,
       assertCanModify: async () => undefined,
     });
-    service = new UpdateRolePermissionsCommandHandler(roleRepositoryFake(repo), policy);
+    service = new UpdateRolePermissionsCommandHandler(
+      roleRepositoryFake(repo),
+      policy,
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const ACTOR = { id: 'actor-1', role: 'admin', organizationId: 'org-1' };
@@ -60,9 +67,9 @@ describe('UpdateRolePermissionsCommandHandler', () => {
       new UpdateRolePermissionsCommand({
         roleId: 'role-1',
         permissions: [MANAGE_ALL],
-        actorId: 'actor-1',
+        actorId: testId('actor-1'),
         actorRole: 'admin',
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
       }),
     );
   }
@@ -106,8 +113,12 @@ describe('UpdateRolePermissionsCommandHandler', () => {
     );
 
     expect(id).toBe('role-1');
+    expect(role.updatedAt).toEqual(NOW);
     expect(role.permissions).toHaveLength(2);
-    expect(repo.edit).toHaveBeenCalledWith('role-1', expect.any(Function));
+    expect(repo.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'role-1' }),
+      expect.any(Function),
+    );
   });
 
   it('throws NOT_FOUND when the role does not exist', async () => {

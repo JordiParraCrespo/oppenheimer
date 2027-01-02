@@ -9,7 +9,8 @@
  * main), or a change to something no package owns but every job relies on
  * (the workflow itself, the lockfile, the Docker context), runs everything —
  * the safety net that keeps a selection mistake on a branch from reaching
- * main.
+ * main. Such a change still leaves out what reads none of the files: the tests
+ * of our own tools (`tool_tests`) and the frontend audit eval (`audit_eval`).
  *
  * Outputs, written to $GITHUB_OUTPUT (and printed when run by hand):
  *
@@ -22,9 +23,11 @@
  *             force no full run
  *   api_suites "false" when the API is affected only by files that neither suite
  *             reads, so its integration and e2e suites have nothing to check
+ *   tool_tests "false" when nothing that the tests of our own tools read changed;
+ *             always "true" without a base
  *   go        "false" when nothing the Go job reads changed; always "true"
  *             without a base
- *   audit_eval "false" when neither the frontend audit eval nor a check it
+ *   audit_eval "false" when neither the frontend audit eval nor a script it
  *             uses changed; always "true" without a base
  *   console_files JSON array of the files whose reach decides which of the
  *             console's tests run, or null for its whole suite
@@ -46,6 +49,7 @@ import {
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
+  toolTestsNeeded,
 } from './selection.mjs';
 
 /** App directory under apps/ → the workspace package the image is built from. */
@@ -103,6 +107,7 @@ let packages;
 let lintOnly = [];
 let apiSuites = true;
 let go = true;
+let toolTests = true;
 /** The scheduled run has no base, and always validates the audit eval. */
 let auditEval = true;
 /** Null: the console's whole suite, when it runs at all. */
@@ -150,6 +155,7 @@ if (base) {
   const sorted = classify(changed, { manifest: manifestChange(changed) });
   auditEval = auditEvalNeeded(changed);
   lintOnly = sorted.lintOnly;
+  toolTests = toolTestsNeeded(changed, sorted.global);
   if (sorted.global.length > 0) {
     const { global } = sorted;
     reason = `a change outside every package: ${global.slice(0, 5).join(', ')}${global.length > 5 ? ', …' : ''}`;
@@ -187,6 +193,7 @@ const outputs = {
   images: JSON.stringify(images),
   lint_only: JSON.stringify(lintOnly),
   api_suites: String(apiSuites),
+  tool_tests: String(toolTests),
   go: String(go),
   audit_eval: String(auditEval),
   console_files: JSON.stringify(consoleFiles),
@@ -197,6 +204,7 @@ const summary = [
   `**Packages (${packages.length}):** ${packages.join(', ') || 'none'}`,
   `**Images:** ${images.join(', ') || 'none'}`,
   ...(apiSuites ? [] : ['**API suites:** skipped; nothing that they check has changed']),
+  ...(toolTests ? [] : ['**Tests of our tools:** skipped; nothing that they read has changed']),
 ].join('\n\n');
 console.log(summary);
 

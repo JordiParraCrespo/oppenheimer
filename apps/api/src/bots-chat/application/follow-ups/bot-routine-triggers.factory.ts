@@ -81,51 +81,7 @@ export function routineTriggers(
     return { refusal: promptText('routines/tools.webhook-trigger-twice') };
   }
   for (const [index, input] of inputs.entries()) {
-    const candidate =
-      input.source === 'schedule'
-        ? {
-            source: 'schedule',
-            frequency: input.frequency,
-            hour: input.hour,
-            minute: input.minute,
-            ...(input.frequency === 'weekly' ? { days: input.days } : {}),
-            ...(input.frequency === 'monthly' ? { dayOfMonth: input.day_of_month } : {}),
-            ...(input.frequency === 'once' ? { date: input.date } : {}),
-            ...(input.frequency === 'cron' ? { expression: input.cron } : {}),
-            timezone: input.timezone ?? timeZone,
-          }
-        : input.source === 'webhook'
-          ? { source: 'webhook', event: 'webhook_received' }
-          : input.source === 'slack'
-            ? {
-                source: 'slack',
-                event: 'channel_message',
-                channels: input.channels,
-                author: input.author || null,
-                threadReplies: input.thread_replies ?? false,
-              }
-            : input.source === 'github'
-              ? {
-                  source: 'github',
-                  event: input.event,
-                  repositories: input.repositories,
-                  filter: input.branch ? { op: 'equals', value: input.branch } : { op: 'any' },
-                }
-              : {
-                  source: 'gmail',
-                  event: 'mail_received',
-                  connectionId: input.account,
-                  query: input.query || null,
-                  track: input.track
-                    ? {
-                        keyAfter: input.track.key_after,
-                        states: input.track.states,
-                        reconcileDays:
-                          input.track.reconcile_days ?? GMAIL_TRACK_RECONCILE_DAYS_DEFAULT,
-                      }
-                    : null,
-                };
-    const parsed = triggerInputSchema.safeParse(candidate);
+    const parsed = triggerInputSchema.safeParse(candidateOf(input, timeZone));
     if (!parsed.success) {
       const fields = parsed.error.issues.map((issue) => issue.path.join('.') || 'trigger');
       return {
@@ -140,4 +96,53 @@ export function routineTriggers(
     triggers.push(parsed.data);
   }
   return { triggers };
+}
+
+/** The trigger as the automations take it, still to be checked. */
+function candidateOf(input: RoutineTriggerInput, timeZone: string) {
+  switch (input.source) {
+    case 'schedule':
+      return {
+        source: 'schedule',
+        frequency: input.frequency,
+        hour: input.hour,
+        minute: input.minute,
+        ...(input.frequency === 'weekly' ? { days: input.days } : {}),
+        ...(input.frequency === 'monthly' ? { dayOfMonth: input.day_of_month } : {}),
+        ...(input.frequency === 'once' ? { date: input.date } : {}),
+        ...(input.frequency === 'cron' ? { expression: input.cron } : {}),
+        timezone: input.timezone ?? timeZone,
+      };
+    case 'webhook':
+      return { source: 'webhook', event: 'webhook_received' };
+    case 'slack':
+      return {
+        source: 'slack',
+        event: 'channel_message',
+        channels: input.channels,
+        author: input.author || null,
+        threadReplies: input.thread_replies ?? false,
+      };
+    case 'github':
+      return {
+        source: 'github',
+        event: input.event,
+        repositories: input.repositories,
+        filter: input.branch ? { op: 'equals', value: input.branch } : { op: 'any' },
+      };
+    case 'gmail':
+      return {
+        source: 'gmail',
+        event: 'mail_received',
+        connectionId: input.account,
+        query: input.query || null,
+        track: input.track
+          ? {
+              keyAfter: input.track.key_after,
+              states: input.track.states,
+              reconcileDays: input.track.reconcile_days ?? GMAIL_TRACK_RECONCILE_DAYS_DEFAULT,
+            }
+          : null,
+      };
+  }
 }

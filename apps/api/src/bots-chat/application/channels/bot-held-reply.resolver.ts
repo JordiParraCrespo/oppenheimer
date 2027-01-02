@@ -67,8 +67,10 @@ export class BotHeldReplyResolver {
   /** The answer held for this turn, as the chat would have read it; null when none was. */
   async before(turn: BotTurnEntity): Promise<string | null> {
     if (!sendsAsItGoes(turn)) return null;
-    const held = await this.turns.findHeldFor(turn);
-    if (!held || !sendsAsItGoes(held) || !held.ended) return null;
+    const found = await this.turns.findHeldFor(turn);
+    if (found.isNone()) return null;
+    const held = found.unwrap();
+    if (!sendsAsItGoes(held) || !held.ended) return null;
     return (await this.replyOf(held)).text || null;
   }
 
@@ -78,8 +80,10 @@ export class BotHeldReplyResolver {
     let next = turn;
     let replacedByNext = replaces;
     for (let at = 0; at < HELD_CHAIN_MAX && sendsAsItGoes(next); at += 1) {
-      const held = await this.turns.findHeldFor(next);
-      if (!held || !sendsAsItGoes(held) || !held.ended) break;
+      const found = await this.turns.findHeldFor(next);
+      if (found.isNone()) break;
+      const held = found.unwrap();
+      if (!sendsAsItGoes(held) || !held.ended) break;
       const reply = await this.replyOf(held);
       links.push({ held: reply.text, replacedByNext });
       next = held;
@@ -90,16 +94,14 @@ export class BotHeldReplyResolver {
 
   /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet; empty after a reaction alone. */
   async replyOf(turn: BotTurnEntity): Promise<OwnerChannelReply> {
-    const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
+    const [lines, opening, notice] = await Promise.all([
+      this.messages.findTurnLines(turn.organizationId, turn.id),
+      this.messages.findOpening(turn.organizationId, turn.id),
+      this.notice(turn),
+    ]);
     const texts = unsentTexts(lines, sendsAsItGoes(turn));
-    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
-    const reacted = (opening?.botReaction ?? null) !== null;
-    const reply = channelReplyOf(
-      turn,
-      texts.map(withoutHeldMark),
-      await this.notice(turn),
-      reacted,
-    );
+    const reacted = opening.isSome() && opening.unwrap().botReaction !== null;
+    const reply = channelReplyOf(turn, texts.map(withoutHeldMark), notice, reacted);
     const written = lines.filter((line) => line.role === 'assistant').map((line) => line.content);
     return { text: reply, replaces: replacesHeld(written) };
   }
@@ -123,6 +125,6 @@ export class BotHeldReplyResolver {
   }
 
   private get consoleOrigin(): string {
-    return this.config.get<string>('app.frontendUrl') ?? 'http://localhost:3000';
+    return this.config.getOrThrow<string>('app.frontendUrl');
   }
 }

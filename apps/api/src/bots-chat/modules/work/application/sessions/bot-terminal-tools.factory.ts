@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { createSessionSchema } from '@oppenheimer/shared';
+import { createSessionSchema, type SessionId } from '@oppenheimer/shared';
 import {
   TERMINAL_HISTORY_MAX_LINES,
   TERMINAL_KEYS,
+  TERMINAL_KEYS_MAX,
   TERMINAL_TEXT_MAX,
   TERMINAL_WAIT_MAX_SECONDS,
   TERMINAL_WATCH_PATTERN_MAX,
@@ -23,19 +24,28 @@ import {
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
+import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
-import { describeTerminal, terminalTypeSummary } from './bot-terminal.policy';
+import {
+  describeTerminal,
+  mayHaveTyped,
+  terminalRefusal,
+  terminalTypeSummary,
+} from './bot-terminal.policy';
 import {
   DEFAULT_TERMINAL_WAIT_SECONDS,
   type TerminalToolInput,
-  terminalCommandIdOf,
   toTerminalDriveRequest,
 } from './bot-terminal-request.factory';
 
-const sessionId = z.uuid().describe(promptText('sessions/tools-terminal.session-id'));
+const sessionId = z
+  .uuid()
+  .brand<'SessionId'>()
+  .describe(promptText('sessions/tools-terminal.session-id'));
 
 const waitFields = {
   wait_for: z
@@ -68,9 +78,6 @@ const waitFields = {
       }),
     ),
 };
-
-/** The most keys one type_in_terminal call may press. */
-const TERMINAL_KEYS_MAX = 32;
 
 /**
  * Driving a terminal: a bot opens a blank terminal (a session whose window 0 is
@@ -108,6 +115,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-terminal.open-terminal-folder')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-terminal.open-terminal-host-id')),
         name: z
@@ -122,7 +130,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
         host_id: await this.hosts.usable(input, context),
       }),
       summarize: async (input, context) =>
-        `Open a terminal on ${await this.hosts.name(context, input.host_id ?? '')} in ${input.folder}`,
+        `Open a terminal on ${await this.hosts.name(context, this.hosts.idOf(input, context))} in ${input.folder}`,
       run: async (input, context) => {
         const hostId = await this.hosts.usable(input, context);
         const parsed = createSessionSchema.safeParse({
@@ -199,7 +207,9 @@ export class BotTerminalToolsFactory implements BotToolArea {
             promptText('sessions/tools-terminal.type-in-terminal-nothing-type-give'),
           );
         }
-        return this.answer(context, input);
+        const outcome = await this.drive(context, input);
+        const answer = await this.answer(context, input.session_id, outcome);
+        return mayHaveTyped(outcome) ? { ...answer, sessionId: input.session_id } : answer;
       },
     });
   }
@@ -213,32 +223,38 @@ export class BotTerminalToolsFactory implements BotToolArea {
         terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
       }),
       input: z.object({ session_id: sessionId, ...waitFields }),
-      run: (input, context) => this.answer(context, input),
+      run: async (input, context) =>
+        this.answer(context, input.session_id, await this.drive(context, input)),
     });
   }
 
-  /** A drive's answer, with the host's switch that would let it through when that is what refused it. */
+  /** A drive's answer, with why its host did not do it, and the switch that would let it through when that is what refused it. */
   private async answer(
-    context: BotToolCallContext & { approvalId?: string },
-    input: TerminalToolInput & { session_id: string },
+    context: BotToolCallContext,
+    sessionId: SessionId,
+    outcome: SessionTerminalOutcome,
   ): Promise<BotToolAnswer> {
-    const outcome = await this.drive(context, input);
-    const content = describeTerminal(outcome, input.session_id);
-    if (outcome.kind !== 'failed') return { content };
-    const host = await this.hosts.ofSession(context, input.session_id);
-    return host ? hostAnswer(content, outcome, host) : { content };
+    const content = describeTerminal(outcome, sessionId);
+    if (outcome.kind === 'screen') return { content };
+    const host = await this.hosts.ofSession(context, sessionId);
+    const refusal = terminalRefusal(outcome);
+    if (host) return hostAnswer(content, outcome, host, { refusal });
+    // No host to name: it has none and was refused here, or it cannot be read any more.
+    return { content, outcome: hostFailure(outcome, null, refusal) };
   }
 
   private drive(
     context: BotToolCallContext & { approvalId?: string },
-    input: TerminalToolInput & { session_id: string },
+    input: TerminalToolInput & { session_id: SessionId },
   ): Promise<SessionTerminalOutcome> {
     return this.commandBus.execute<DriveSessionTerminalCommand, SessionTerminalOutcome>(
       new DriveSessionTerminalCommand({
         scope: context.owner,
         sessionId: input.session_id,
         request: toTerminalDriveRequest(input),
-        ...(context.approvalId ? { commandId: terminalCommandIdOf(context.approvalId) } : {}),
+        ...(context.approvalId
+          ? { commandId: approvedCommandIdOf('terminal.drive', context.approvalId) }
+          : {}),
       }),
     );
   }

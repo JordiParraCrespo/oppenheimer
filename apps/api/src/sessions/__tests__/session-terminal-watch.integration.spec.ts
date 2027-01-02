@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -25,10 +28,10 @@ describe('sessions: terminal watches (integration)', () => {
   let dataSource: DataSource;
   let watches: SessionTerminalWatchRepository;
   let sessions: WorkSessionRepository;
-  let organizationId: string;
-  let projectId: string;
-  let hostId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let projectId: ProjectId;
+  let hostId: HostId;
+  let userId: UserId;
 
   const outbox = () =>
     outboxServiceFake({
@@ -58,7 +61,7 @@ describe('sessions: terminal watches (integration)', () => {
     return work;
   }
 
-  const watch = (sessionId: string, pattern = 'FAIL', organization = organizationId) =>
+  const watch = (sessionId: SessionId, pattern = 'FAIL', organization = organizationId) =>
     SessionTerminalWatchEntity.watch({ organizationId: organization, sessionId, pattern });
 
   beforeAll(async () => {
@@ -82,6 +85,7 @@ describe('sessions: terminal watches (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
     watches = new SessionTerminalWatchRepository(
       dataSource.getRepository(SessionTerminalWatchOrmEntity),
@@ -94,10 +98,10 @@ describe('sessions: terminal watches (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
-    projectId = randomUUID();
+    organizationId = newId();
+    userId = newId();
+    hostId = newId();
+    projectId = newId();
 
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
@@ -135,17 +139,18 @@ describe('sessions: terminal watches (integration)', () => {
 
   it("refuses a watch for a session that is not there, or is another workspace's", async () => {
     const work = await liveSession();
-    expect(await watches.insert(watch(randomUUID()), 10)).toBe('missing');
-    expect(await watches.insert(watch(work.id, 'x', randomUUID()), 10)).toBe('missing');
+    expect(await watches.insert(watch(newId()), 10)).toBe('missing');
+    expect(await watches.insert(watch(work.id, 'x', newId()), 10)).toBe('missing');
   });
 
   it('reads and deletes by the workspace, and goes with its session', async () => {
     const work = await liveSession();
     const made = watch(work.id);
     await watches.insert(made, 10);
-    expect(await watches.findOne(randomUUID(), work.id, made.id)).toBeNull();
-    expect((await watches.findOne(organizationId, work.id, made.id))?.pattern).toBe('FAIL');
-    expect(await watches.delete(randomUUID(), work.id, made.id)).toBe(false);
+    expect(await watches.findForSessions(newId(), [work.id])).toEqual([]);
+    const [held] = await watches.findForSessions(organizationId, [work.id]);
+    expect(held.pattern).toBe('FAIL');
+    expect(await watches.delete(newId(), work.id, made.id)).toBe(false);
     expect(await watches.delete(organizationId, work.id, made.id)).toBe(true);
 
     await watches.insert(watch(work.id), 10);
@@ -162,7 +167,8 @@ describe('sessions: terminal watches (integration)', () => {
     await watches.insert(made, 10);
     await watches.recordMatches(organizationId, made.id, 5);
     await watches.recordMatches(organizationId, made.id, 3);
-    await watches.recordMatches(randomUUID(), made.id, 9);
-    expect((await watches.findOne(organizationId, work.id, made.id))?.matches).toBe(5);
+    await watches.recordMatches(newId(), made.id, 9);
+    const [held] = await watches.findForSessions(organizationId, [work.id]);
+    expect(held.matches).toBe(5);
   });
 });

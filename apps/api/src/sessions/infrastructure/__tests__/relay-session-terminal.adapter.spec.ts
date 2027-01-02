@@ -1,16 +1,18 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { type RunnerCapability, terminalDriveSchema } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import {
   RelaySessionTerminalAdapter,
   TERMINAL_REPLY_GRACE_MS,
 } from '../relay-session-terminal.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SESSION = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 
 function harness(capabilities: RunnerCapability[] = ['terminal.drive']) {
   const link = runnerLinkFake({
@@ -18,12 +20,7 @@ function harness(capabilities: RunnerCapability[] = ['terminal.drive']) {
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(link),
-  };
+  const links = linkRegistryFake({ find: () => link });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelaySessionTerminalAdapter(links, replies) };
 }

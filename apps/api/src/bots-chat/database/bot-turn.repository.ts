@@ -5,13 +5,17 @@ import {
   applyAccessScope,
   ScopedRepositoryBase,
 } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import {
   BOT_ACTIVE_TURN_STATUSES,
+  type BotId,
   type BotProvider,
   type BotTurnLane,
+  type OrganizationId,
   QUEUE_NAMES,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
@@ -47,6 +51,7 @@ import {
   setGoalWithin,
 } from './bot-goal.repository';
 import { recordTurnWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotLoopMapper } from './bot-loop.mapper';
 import {
   claimLoopWithin,
@@ -54,14 +59,22 @@ import {
   setLoopWithin,
   stageLoopRunWithin,
 } from './bot-loop.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { ensureConsoleWithin, insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository, ensureConsoleWithin } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
 import type {
+  BotAnswerOutcome,
+  BotContinuationOutcome,
+  BotConversationClearOutcome,
+  BotLoopRunOutcome,
   BotLoopRunTimes,
   BotPeerEnqueueOutcome,
+  BotSentOutcome,
+  BotSettingQueued,
   BotSteerTaken,
+  BotTurnClaimOutcome,
+  BotTurnQueuedOnce,
+  BotTurnQueueOutcome,
   BotTurnRepositoryPort,
 } from './bot-turn.repository.port';
 
@@ -128,10 +141,11 @@ function claimAttachmentsTo(
   manager: EntityManager,
   turn: BotTurnEntity,
   message: BotMessageEntity,
+  now: Date,
 ): Promise<boolean> {
   if (message.attachments.length === 0) return Promise.resolve(true);
   if (!turn.requestedByUserId) return Promise.resolve(false);
-  return claimAttachmentsWithin(manager, message, turn.requestedByUserId, new Date());
+  return claimAttachmentsWithin(manager, message, turn.requestedByUserId, now);
 }
 
 /**
@@ -157,11 +171,12 @@ export class BotTurnRepository
     protected readonly repository: Repository<BotTurnOrmEntity>,
     private readonly outbox: OutboxService,
     private readonly mapper: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
     @Inject(BOT_CONVERSATION_REPOSITORY)
     private readonly conversations: BotConversationRepositoryPort,
     private readonly goals: BotGoalMapper,
     private readonly loops: BotLoopMapper,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -170,7 +185,7 @@ export class BotTurnRepository
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'attachments_taken'> {
+  ): Promise<BotSentOutcome> {
     return (await this.enqueueSetting(turn, message, correlationId, async () => null)).outcome;
   }
 
@@ -179,10 +194,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     goal: BotGoalEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotGoalEntity | null;
-  }> {
+  ): Promise<BotSettingQueued<BotGoalEntity>> {
     return this.enqueueSetting(turn, message, correlationId, (manager) =>
       setGoalWithin(manager, this.goals, goal),
     );
@@ -193,10 +205,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     loop: BotLoopEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotLoopEntity | null;
-  }> {
+  ): Promise<BotSettingQueued<BotLoopEntity>> {
     return this.enqueueSetting(turn, message, correlationId, (manager) =>
       setLoopWithin(this.outbox, manager, this.loops, loop, correlationId),
     );
@@ -211,10 +220,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     correlationId: string | null,
     settle: (manager: EntityManager) => Promise<Replaced | null>,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: Replaced | null;
-  }> {
+  ): Promise<BotSettingQueued<Replaced>> {
     try {
       return await this.outbox.transaction(async (manager) => {
         const outcome = await enqueueWithin(
@@ -227,7 +233,8 @@ export class BotTurnRepository
           correlationId,
         );
         if (outcome === 'missing') return { outcome, replaced: null };
-        if (!(await claimAttachmentsTo(manager, turn, message))) throw new AttachmentsTaken();
+        if (!(await claimAttachmentsTo(manager, turn, message, this.clock.now().toDate())))
+          throw new AttachmentsTaken();
         return { outcome, replaced: await settle(manager) };
       });
     } catch (error) {
@@ -244,7 +251,8 @@ export class BotTurnRepository
     correlationId: string | null,
     busyPrefix: string | null,
     perHour?: number,
-  ): Promise<{ outcome: 'staged' | 'waiting' | 'existing' | 'busy' | 'missing'; turnId: string }> {
+  ): Promise<BotTurnQueuedOnce> {
+    // allow(plain-error): every turn handed here is built by a wake, which gives it its key
     if (!turn.sourceKey) throw new Error('A turn queued once carries its source key');
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return { outcome: 'missing' as const, turnId: turn.id };
@@ -259,10 +267,10 @@ export class BotTurnRepository
         // IDX_bot_turn_active: a bot's queued and running turns are a handful.
         const [active]: unknown[] = await manager.query(
           `SELECT 1 FROM bot_turn
-            WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')
+            WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($4)
               AND starts_with("sourceKey", $3)
             LIMIT 1`,
-          [turn.organizationId, turn.botId, busyPrefix],
+          [turn.organizationId, turn.botId, busyPrefix, BOT_ACTIVE_TURN_STATUSES],
         );
         if (active) return { outcome: 'busy' as const, turnId: turn.id };
       }
@@ -287,7 +295,8 @@ export class BotTurnRepository
         correlationId,
       );
       // A channel message's images (Slack's) were stored as the owner's uploads just before.
-      if (!(await claimAttachmentsTo(manager, turn, message))) throw new AttachmentsTaken();
+      if (!(await claimAttachmentsTo(manager, turn, message, this.clock.now().toDate())))
+        throw new AttachmentsTaken();
       return { outcome, turnId: turn.id };
     });
   }
@@ -299,7 +308,7 @@ export class BotTurnRepository
     goal: BotGoalEntity,
     /** The owner's resume line, written with the claim; it claims a paused goal instead of a running one. */
     resumed?: BotMessageEntity | null,
-  ): Promise<'staged' | 'waiting' | 'existing' | 'lost' | 'missing'> {
+  ): Promise<BotContinuationOutcome> {
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return 'missing';
       // UQ_bot_turn_source: this continuation was queued, and counted, already.
@@ -312,7 +321,7 @@ export class BotTurnRepository
       if (!(await claimContinuationWithin(manager, this.goals, goal, Boolean(resumed)))) {
         return 'lost';
       }
-      if (resumed) await insertMessageWithin(manager, this.messages, resumed);
+      if (resumed) await this.messages.insertWithin(manager, resumed);
       return enqueueLocked(
         manager,
         this.outbox,
@@ -331,16 +340,22 @@ export class BotTurnRepository
     correlationId: string | null,
     loop: BotLoopEntity,
     times: BotLoopRunTimes,
-  ): Promise<'staged' | 'waiting' | 'busy' | 'lost' | 'missing'> {
+  ): Promise<BotLoopRunOutcome> {
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return 'missing';
       // IDX_bot_turn_active: a bot's queued and running turns are a handful.
       const [busy]: unknown[] = await manager.query(
         `SELECT 1 FROM bot_turn
-          WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')
+          WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($5)
             AND (starts_with("sourceKey", $3) OR id = $4)
           LIMIT 1`,
-        [turn.organizationId, turn.botId, loopKeyPrefix(loop.id), loop.originTurnId],
+        [
+          turn.organizationId,
+          turn.botId,
+          loopKeyPrefix(loop.id),
+          loop.originTurnId,
+          BOT_ACTIVE_TURN_STATUSES,
+        ],
       );
       if (busy) {
         // The run is not queued: it moves, and its count stays for the run that is.
@@ -372,6 +387,7 @@ export class BotTurnRepository
     decide: (state: BotChainState) => BotChainVerdict,
   ): Promise<BotPeerEnqueueOutcome> {
     const chainId = turn.chainId;
+    // allow(plain-error): the entity refuses a turn on the bots' lane that has no chain
     if (!chainId) throw new Error('A turn a bot queues belongs to a chain');
     return this.outbox.transaction(async (manager) => {
       // The chain's lock: two asks of one chain decide one after the other.
@@ -402,7 +418,7 @@ export class BotTurnRepository
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'duplicate'> {
+  ): Promise<BotAnswerOutcome> {
     try {
       return await this.outbox.transaction((manager) =>
         enqueueWithin(
@@ -421,7 +437,7 @@ export class BotTurnRepository
     }
   }
 
-  async findOne(scope: AccessScope, botId: string, turnId: string): Promise<Option<BotTurnEntity>> {
+  async findOne(scope: AccessScope, botId: BotId, turnId: string): Promise<Option<BotTurnEntity>> {
     const record = await this.scopedQuery(scope)
       .andWhere('turn.botId = :botId AND turn.id = :turnId', { botId, turnId })
       .getOne();
@@ -430,7 +446,7 @@ export class BotTurnRepository
 
   async findHolding(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     messageId: string,
   ): Promise<Option<BotTurnEntity>> {
     // PK_bot_message, then PK_bot_turn.
@@ -450,8 +466,8 @@ export class BotTurnRepository
   }
 
   async findQueuedBySourcePrefix(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     prefix: string,
   ): Promise<BotTurnEntity[]> {
     // IDX_bot_turn_bot narrows to the bot; its queued turns are a handful.
@@ -466,7 +482,10 @@ export class BotTurnRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null> {
+  async findLastContext(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<Option<BotTurnContext>> {
     // IDX_bot_turn_bot, read backwards from the newest turn to the first that
     // has a context. `getOne` sends no LIMIT of its own.
     const record = await this.repository
@@ -480,14 +499,15 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record ? this.mapper.toDomain(record).context : null;
+    const context = record ? this.mapper.toDomain(record).context : null;
+    return context ? Some(context) : None;
   }
 
   async findLastTimeZone(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     until: Date,
-  ): Promise<string | null> {
+  ): Promise<Option<string>> {
     // One person's turns, through IDX_bot_turn_requested_by.
     const record = await this.repository
       .createQueryBuilder('turn')
@@ -503,12 +523,12 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record?.timeZone ?? null;
+    return record?.timeZone ? Some(record.timeZone) : None;
   }
 
   async findHeartbeatView(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     routinePrefix: string,
     ownSourceKey: string,
   ): Promise<HeartbeatView> {
@@ -529,10 +549,10 @@ export class BotTurnRepository
   }
 
   async findLastOnProvider(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     provider: BotProvider,
-  ): Promise<BotTurnEntity | null> {
+  ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_ended, read backwards to the first match: an ended turn
     // always has `endedAt`, and saying so is what lets the partial index serve.
     const record = await this.repository
@@ -551,12 +571,12 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findForConversation(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     turnIds: string[],
   ): Promise<BotTurnEntity[]> {
     // IDX_bot_turn_bot, and IDX_bot_turn_active for the second half: the
@@ -573,7 +593,7 @@ export class BotTurnRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async claim(turn: BotTurnEntity): Promise<'claimed' | 'busy' | 'lost'> {
+  async claim(turn: BotTurnEntity): Promise<BotTurnClaimOutcome> {
     try {
       const result = await this.repository
         .createQueryBuilder()
@@ -590,10 +610,10 @@ export class BotTurnRepository
     }
   }
 
-  finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean> {
+  async finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean> {
     // The stored shape of what the turn ended with is the mapper's.
     const record = this.mapper.toPersistence(turn);
-    return this.outbox.transaction(async (manager) => {
+    const won = await this.outbox.transaction(async (manager) => {
       // The same lock a send takes, first: a send either commits before this
       // looks for the next queued turn, or counts this one as ended.
       await lockBot(manager, turn);
@@ -602,7 +622,7 @@ export class BotTurnRepository
         .update(BotTurnOrmEntity)
         .set({
           status: turn.status,
-          error: turn.error,
+          error: record.error,
           failure: turn.failure,
           inputTokens: turn.inputTokens,
           outputTokens: turn.outputTokens,
@@ -616,24 +636,23 @@ export class BotTurnRepository
         .where('id = :id AND "status" = :at', { id: turn.id, at: turn.statusAtLoad })
         .execute();
       if (result.affected !== 1) return false;
-      turn.markPersisted();
+      const now = this.clock.now().toDate();
       // The ledger counts the turn with its end, once: only the write that won gets here.
-      await recordTurnWithin(manager, turnLedgerEntry(turn, new Date()));
+      await recordTurnWithin(manager, turnLedgerEntry(turn, now));
       if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
-      turn.clearEvents();
       await stageNext(this.outbox, manager, turn, correlationId);
-      for (const delivery of turnEndDeliveries(turn)) {
-        const job = TURN_END_JOBS[delivery];
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        turnEndDeliveries(turn).map((delivery) => ({
           queue: QUEUE_NAMES.BOT_TURNS,
-          jobName: job.name,
+          jobName: TURN_END_JOBS[delivery].name,
           payload: { turnId: turn.id },
-          reason: `bot ${turn.botId}: turn ${turn.id} ${job.reason(turn)}`,
+          reason: `bot ${turn.botId}: turn ${turn.id} ${TURN_END_JOBS[delivery].reason(turn)}`,
           aggregateId: turn.id,
           correlationId,
-        });
-      }
+        })),
+      );
       // A loop's own run owes it a decision too: whether it ends.
       if (await owesLoopWithin(manager, turn)) {
         await this.outbox.stageJob(manager, {
@@ -645,9 +664,15 @@ export class BotTurnRepository
           correlationId,
         });
       }
-      await stageGoalDecisionWithin(this.outbox, manager, this.goals, turn, correlationId);
+      await stageGoalDecisionWithin(this.outbox, manager, this.goals, turn, now, correlationId);
       return true;
     });
+    // Once it is committed: a transaction that fails is tried again with the same turn.
+    if (won) {
+      turn.markPersisted();
+      turn.clearEvents();
+    }
+    return won;
   }
 
   async takeSteers(
@@ -688,31 +713,31 @@ export class BotTurnRepository
     });
   }
 
-  async findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
+  async findHeldFor(turn: BotTurnEntity): Promise<Option<BotTurnEntity>> {
     // UQ_bot_turn_held_for.
     const record = await this.repository.findOneBy({
       organizationId: turn.organizationId,
       heldForTurnId: turn.id,
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findRunningIn(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
-  ): Promise<BotTurnEntity | null> {
+  ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_conversation.
     const record = await this.repository.findOneBy({
       organizationId,
       conversationId,
       status: 'running',
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findWorkingBotIds(scope: AccessScope): Promise<string[]> {
     // IDX_bot_turn_active: a workspace's queued and running turns are a handful per bot.
-    const rows: { botId: string }[] = await this.scopedQuery(scope)
+    const rows: { botId: BotId }[] = await this.scopedQuery(scope)
       .select('turn.botId', 'botId')
       .distinct(true)
       .andWhere('turn.status IN (:...active)', { active: BOT_ACTIVE_TURN_STATUSES })
@@ -723,7 +748,7 @@ export class BotTurnRepository
   async findBotIdsWithUnreadFailure(scope: AccessScope): Promise<string[]> {
     // From the workspace's bots (a handful), each one's last ended turn through
     // IDX_bot_turn_ended: never the turns' history.
-    const rows: { botId: string }[] = await applyAccessScope(
+    const rows: { botId: BotId }[] = await applyAccessScope(
       this.repository.manager.createQueryBuilder(BotOrmEntity, 'bot'),
       BotResource,
       scope,
@@ -761,9 +786,9 @@ export class BotTurnRepository
   }
 
   clearConversation(
-    organizationId: string,
-    botId: string,
-  ): Promise<'cleared' | 'busy' | 'missing'> {
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<BotConversationClearOutcome> {
     return this.outbox.transaction(async (manager) => {
       // The lock a send takes: no turn can be queued between the check and the deletes.
       if (!(await lockBot(manager, { organizationId, botId }))) return 'missing';
@@ -772,8 +797,8 @@ export class BotTurnRepository
       const [{ active }]: { active: number }[] = await manager.query(
         `SELECT count(*)::int AS active FROM bot_turn
           WHERE "organizationId" = $1 AND "botId" = $2 AND "conversationId" = $2
-            AND "status" IN ('queued', 'running')`,
-        [organizationId, botId],
+            AND "status" = ANY($3)`,
+        [organizationId, botId, BOT_ACTIVE_TURN_STATUSES],
       );
       if (active > 0) return 'busy';
       await clearConsoleChatWithin(manager, this.conversations, organizationId, botId);
@@ -792,11 +817,11 @@ export async function enqueueWithin(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
-): Promise<'staged' | 'waiting' | 'missing'> {
+): Promise<BotTurnQueueOutcome> {
   if (!(await lockBot(manager, turn))) return 'missing';
   return enqueueLocked(manager, outbox, turns, messages, turn, message, correlationId);
 }
@@ -812,10 +837,11 @@ async function stageGoalDecisionWithin(
   manager: EntityManager,
   goals: BotGoalMapper,
   turn: BotTurnEntity,
+  now: Date,
   correlationId: string | null,
 ): Promise<void> {
   if (!(await owesGoalWithin(manager, turn))) return;
-  const held = heldBy(turn.limitAtEnd, new Date());
+  const held = heldBy(turn.limitAtEnd, now);
   if (held) await holdGoalWithin(manager, goals, turn, held);
   await outbox.stageJob(manager, {
     queue: QUEUE_NAMES.BOT_TURNS,
@@ -835,7 +861,7 @@ export async function enqueueLocked(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
@@ -843,12 +869,12 @@ export async function enqueueLocked(
   // IDX_bot_turn_active.
   const [{ active }]: { active: number }[] = await manager.query(
     `SELECT count(*)::int AS active FROM bot_turn
-      WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')`,
-    [turn.organizationId, turn.botId],
+      WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($3)`,
+    [turn.organizationId, turn.botId, BOT_ACTIVE_TURN_STATUSES],
   );
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));
-  await insertMessageWithin(manager, messages, message);
+  await messages.insertWithin(manager, message);
   await outbox.stageEvents(manager, turn.domainEvents);
   turn.clearEvents();
   if (active > 0) return 'waiting';
@@ -859,7 +885,7 @@ export async function enqueueLocked(
 /**
  * One steer moved into the running turn, in one statement under the caller's
  * lock on the bot: its message becomes the turn's newest (after the turn's
- * last stored position, as of now), so a worker that dies before the
+ * last stored position, as of now, with when it was said kept beside), so a worker that dies before the
  * transcript places it still reads it in order, and its queued turn is
  * deleted. A queued turn with a source key (a channel's message) is ended
  * instead, empty, so its key still makes a delivery twice of that message
@@ -875,7 +901,7 @@ async function moveSteerWithin(
   // for the delete, whose cascade finds the message gone from the steer's turn.
   const [moved]: { id: string; content: string }[] = await manager.query(
     `WITH moved AS (
-       UPDATE bot_message SET "turnId" = $3, "createdAt" = now(),
+       UPDATE bot_message SET "turnId" = $3, "saidAt" = "createdAt", "createdAt" = now(),
               "position" = (SELECT coalesce(max(m."position"), 0) + 1 FROM bot_message m
                              WHERE m."organizationId" = $1 AND m."turnId" = $3)
         WHERE "organizationId" = $1 AND "turnId" = $2 AND "role" = 'user'
@@ -929,25 +955,8 @@ async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Pro
       RETURNING next.id`,
     [turn.organizationId, turn.id, turn.requestedByUserId],
   );
-  const next = held[0]?.id;
-  if (next) turn.holdReplyFor(next);
-}
-
-/**
- * Locks the bot's row for the rest of the transaction: the one lock a send
- * and the end of a turn take turns on, so only one of them decides which
- * turn is due. `FOR NO KEY UPDATE` leaves the bot's turns free to reference
- * it. Whether the bot is still there.
- */
-export async function lockBot(
-  manager: EntityManager,
-  turn: Pick<BotTurnEntity, 'organizationId' | 'botId'>,
-): Promise<boolean> {
-  const bot: unknown[] = await manager.query(
-    `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-    [turn.organizationId, turn.botId],
-  );
-  return bot.length > 0;
+  // Said either way: an earlier try that did not commit may have found another.
+  turn.holdReplyFor(held[0]?.id ?? null);
 }
 
 /**
@@ -957,8 +966,8 @@ export async function lockBot(
  */
 export async function waitingCardWithin(
   manager: EntityManager,
-  organizationId: string,
-  botId: string,
+  organizationId: OrganizationId,
+  botId: BotId,
 ): Promise<string | null> {
   // UQ_bot_approval_pending, UQ_bot_question_pending, UQ_bot_form_pending.
   const rows: { summary: string }[] = await manager.query(
@@ -981,7 +990,7 @@ export async function waitingCardWithin(
 async function stageRun(
   outbox: OutboxService,
   manager: EntityManager,
-  botId: string,
+  botId: BotId,
   turnId: string,
   lane: BotTurnLane,
   correlationId: string | null,
@@ -1031,12 +1040,12 @@ async function stageNext(
  */
 async function chainStateWithin(
   manager: EntityManager,
-  organizationId: string,
+  organizationId: OrganizationId,
   chainId: string,
 ): Promise<BotChainState> {
   // PK_bot_turn for the first turn, IDX_bot_turn_chain for the rest; an OR
   // of the two would scan the workspace's turns instead.
-  const bots: { botId: string }[] = await manager.query(
+  const bots: { botId: BotId }[] = await manager.query(
     `SELECT "botId" FROM bot_turn WHERE id = $2 AND "organizationId" = $1
      UNION
      SELECT "botId" FROM bot_turn WHERE "organizationId" = $1 AND "chainId" = $2`,

@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { Session } from '../../auth/database/session.orm-entity';
@@ -19,15 +22,15 @@ describe('AccountSessionRepository (integration)', () => {
   beforeAll(async () => {
     const { url } = await createTestDatabase();
     dataSource = await new DataSource({ type: 'postgres', url, entities: [Session] }).initialize();
-    sessions = new AccountSessionRepository(dataSource.getRepository(Session));
+    sessions = new AccountSessionRepository(dataSource.getRepository(Session), systemClock);
   }, 180000);
 
   afterAll(async () => {
     await dataSource?.destroy();
   });
 
-  async function seedUser(): Promise<string> {
-    const id = randomUUID();
+  async function seedUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ada', $2, 'Ada', 'L')`,
@@ -36,7 +39,7 @@ describe('AccountSessionRepository (integration)', () => {
     return id;
   }
 
-  async function signIn(userId: string, lasts: string): Promise<string> {
+  async function signIn(userId: UserId, lasts: string): Promise<string> {
     const id = randomUUID();
     await dataSource.query(
       `INSERT INTO "session" ("id", "userId", "token", "expiresAt", "createdAt")

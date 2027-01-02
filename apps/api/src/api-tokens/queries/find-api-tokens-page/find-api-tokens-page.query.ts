@@ -1,14 +1,14 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { ApiTokenListState } from '@oppenheimer/shared';
+import type { ApiTokenListState, UserId } from '@oppenheimer/shared';
 import type { ListPageParams } from '../../../config/list-page';
 
 export class FindApiTokensPageQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly state: ApiTokenListState | undefined;
   readonly page: ListPageParams;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     state: ApiTokenListState | undefined;
     page: ListPageParams;
   }) {

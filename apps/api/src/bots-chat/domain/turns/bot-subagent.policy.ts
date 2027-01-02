@@ -6,8 +6,10 @@ import {
   type BotSubagentStatus,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
+import { type BotStepCause, causeOf, causeOfRecord } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
+import { BOT_TOOL_OUTPUT_MAX, clipped, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
+import type { EngineEndReason } from './bot-turn.entity';
 
 /**
  * A bot's subagents (`delegate`): children the turn runs
@@ -53,7 +55,7 @@ export function composeSubagentTask(task: string, context: string | undefined): 
  * is `timed_out`, and running out of steps still answered.
  */
 export function subagentStatusOf(
-  reason: 'completed' | 'cancelled' | 'max_steps' | 'failed',
+  reason: EngineEndReason,
   stopped: 'turn' | 'time_limit' | null,
 ): BotSubagentStatus {
   if (stopped === 'turn') return 'cancelled';
@@ -62,14 +64,47 @@ export function subagentStatusOf(
   return reason;
 }
 
-/** Why a child answered nothing, in words the bot can pass on. */
-export function subagentFailure(status: BotSubagentStatus, error: string | null): string {
-  if (status === 'timed_out')
-    return promptText('web/tools-subagents.stopped-at-limit', {
+/**
+ * What a child leaves behind. `result` says why it did not finish, then what
+ * it had written: what the bot reads, and a client that does not know the
+ * code. When why is ours to say it is a code too, with what the child had
+ * written apart.
+ */
+export function subagentEnd(
+  status: BotSubagentStatus,
+  said: string,
+  failure: { error: string | null; started: boolean },
+): Pick<BotSubagentRun, 'result' | 'cause' | 'written'> {
+  if (status === 'completed') return { result: cut(said, SUBAGENT_RESULT_MAX) };
+  const ours = status === 'failed' && failure.error ? null : ownEnd(status, failure.started);
+  const why = ours?.words ?? failure.error;
+  const result = said ? `${why}\n\nWhat it had written:\n${said}` : (why ?? '');
+  return {
+    result: cut(result, SUBAGENT_RESULT_MAX),
+    ...(ours && { cause: ours.cause, written: cut(said, SUBAGENT_RESULT_MAX) }),
+  };
+}
+
+/** An end of ours, as the person's code and in the bot's words. */
+function ownEnd(
+  status: Exclude<BotSubagentStatus, 'completed'>,
+  started: boolean,
+): { cause: BotStepCause; words: string } {
+  if (status === 'timed_out') {
+    const words = promptText('web/tools-subagents.stopped-at-limit', {
       subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
     });
-  if (status === 'cancelled') return 'Stopped with the turn.';
-  return error ?? promptText('web/tools-subagents.failed-without-saying');
+    return { cause: causeOf('timeLimit'), words };
+  }
+  if (status === 'cancelled') {
+    return { cause: causeOf('stoppedWithTurn'), words: 'Stopped with the turn.' };
+  }
+  return started
+    ? {
+        cause: causeOf('failedUnsaid'),
+        words: promptText('web/tools-subagents.failed-without-saying'),
+      }
+    : { cause: causeOf('notStarted'), words: 'It could not start.' };
 }
 
 /**
@@ -78,6 +113,9 @@ export function subagentFailure(status: BotSubagentStatus, error: string | null)
  * and the closing line.
  */
 const REPORT_FRAME_MAX = 2_000;
+
+/** How much of a child's task, and of the names of the tools it called, the report shows, in characters. */
+const REPORT_LINE_MAX = 200;
 
 /**
  * What the bot reads back from a `delegate` call: one block per child, its
@@ -90,9 +128,9 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
   const share = Math.floor((BOT_TOOL_OUTPUT_MAX - REPORT_FRAME_MAX) / Math.max(1, runs.length));
   const failed = runs.filter((run) => run.status !== 'completed').length;
   const blocks = runs.map((run, index) => {
-    const tools = run.toolCalls.length ? cut(run.toolCalls.join(', '), 200) : 'none';
+    const tools = run.toolCalls.length ? cut(run.toolCalls.join(', '), REPORT_LINE_MAX) : 'none';
     return [
-      `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
+      `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, REPORT_LINE_MAX)}`,
       `Tools called: ${tools}.`,
       fenceUntrusted('subagent_result', cut(run.result, share) || '(it said nothing)'),
     ].join('\n');
@@ -132,11 +170,13 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
     const row = item as Record<string, unknown>;
     const status = BOT_SUBAGENT_STATUSES.find((known) => known === row.status);
     if (!status || typeof row.task !== 'string') return [];
+    const cause = causeOfRecord(row.cause);
     return [
       {
         task: row.task,
         status,
         result: typeof row.result === 'string' ? row.result : '',
+        ...(cause && { cause, written: typeof row.written === 'string' ? row.written : '' }),
         toolCalls: Array.isArray(row.toolCalls)
           ? row.toolCalls.filter((name): name is string => typeof name === 'string')
           : [],
@@ -157,10 +197,7 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
  */
 export function toQueuedSubagentProgress(task: string): BotSubagentProgress {
   return {
-    task:
-      task.length > BOT_SUBAGENT_PROGRESS_TASK_MAX
-        ? `${task.slice(0, BOT_SUBAGENT_PROGRESS_TASK_MAX - 1)}…`
-        : task,
+    task: clipped(task, BOT_SUBAGENT_PROGRESS_TASK_MAX),
     state: 'queued',
     toolCalls: [],
     startedAt: null,

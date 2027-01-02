@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, Post, Req, UseGuards, Version } from '@nest
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -38,12 +39,16 @@ export class PutInboxMarksHttpController {
       'A bulk action on a selection: the same mark on every occurrence, replacing whatever the caller had on each, or `mark: null` to clear each one’s mark. Every key and the snooze’s end are checked before anything is written, and the marks are written in one transaction. Answers the caller’s marks in force on the selection afterwards, as `POST /inbox/marks/lookup` would for its keys: none for a selection cleared.',
   })
   @ApiResponse({ status: 200, type: [InboxMarkResponseDto] })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 400, description: 'Not an Inbox item key', code: 'INBOX_002' })
   @ApiProblemResponse({ status: 422, description: 'Snooze not in the future', code: 'INBOX_003' })
   async putAll(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: PutInboxMarksRequest,
   ): Promise<InboxMarkResponseDto[]> {
     const organizationId = tenantOrganizationIdOf(request);

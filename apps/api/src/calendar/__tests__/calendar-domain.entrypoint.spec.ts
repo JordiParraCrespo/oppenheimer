@@ -8,11 +8,12 @@
  */
 import * as dddRoot from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
 import { CalendarEventEntity } from '../domain/calendar-event.entity';
 
 const EVENT: Parameters<typeof CalendarEventEntity.createNew>[0] = {
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   title: 'Dentist',
   notes: '',
   date: '2030-03-30',
@@ -20,12 +21,12 @@ const EVENT: Parameters<typeof CalendarEventEntity.createNew>[0] = {
   startTime: '09:00',
   endTime: '10:00',
   busy: true,
-  createdByUserId: 'user-1',
+  createdByUserId: testId('user-1'),
 };
 
 const CONNECTION: Parameters<typeof CalendarConnectionEntity.connect>[0] = {
-  organizationId: 'org-1',
-  userId: 'user-1',
+  organizationId: testId('org-1'),
+  userId: testId('user-1'),
   accountEmail: 'a@example.com',
   accountSubject: 'sub-1',
   colorIndex: 0,

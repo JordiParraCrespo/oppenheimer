@@ -8,6 +8,7 @@ import {
 import { runState } from '@oppenheimer/frontend-consumer';
 import { useSuspenseAutomationRuns } from '@oppenheimer/frontend-consumer/react';
 import { clock, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { RUNS_PAGE_SIZE } from '@oppenheimer/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { runTitle } from '../../lib/automation-view';
 import { monthDay } from '../../lib/time';
 import { FilterClear } from '../filter-clear';
 import { FilterRow } from '../filter-row';
-import { RUNS_PAGE_SIZE, useRunsFilters } from './hooks/use-runs-filters';
+import { useRunsFilters } from './hooks/use-runs-filters';
 import { RUN_STATUS_TABS } from './lib/runs-search';
 import { RunsFacets } from './runs-facets';
 import { RunsPeriod } from './runs-period';

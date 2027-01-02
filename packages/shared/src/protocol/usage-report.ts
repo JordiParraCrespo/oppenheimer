@@ -40,7 +40,7 @@ export const USAGE_REPORT_LIMITS = {
 
 const count = z.number().int().nonnegative();
 const unixSeconds = z.number().int().nonnegative();
-const hour = unixSeconds.refine((seconds) => seconds % 3600 === 0, 'an hour starts on the hour');
+const hour = unixSeconds.refine((seconds) => seconds % 3600 === 0);
 const source = z.string().min(1).max(USAGE_REPORT_LIMITS.source);
 
 export const usageTokensBucketSchema = z.object({
@@ -69,7 +69,6 @@ export const usageToolBucketSchema = z
     errors: count.optional(),
   })
   .refine((bucket) => bucket.errors === undefined || bucket.errors <= bucket.calls, {
-    message: 'a tool cannot fail more often than it was called',
     path: ['errors'],
   });
 

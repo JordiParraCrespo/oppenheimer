@@ -5,6 +5,7 @@ import {
   SYSTEM_ROLE_PERMISSIONS,
 } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { abilityFactoryFake } from '../../../../roles/__tests__/roles-collaborators.spec-support';
 import { FindAuthzCatalogQuery } from '../find-catalog.query';
 import { FindAuthzCatalogQueryHandler } from '../find-catalog.query-handler';
@@ -30,7 +31,11 @@ describe('FindAuthzCatalogQueryHandler', () => {
         defineAbilitiesFromPermissions(held, { user, activeOrganizationId: organizationId }),
     });
     const catalog = await new FindAuthzCatalogQueryHandler(registry, abilities).execute(
-      new FindAuthzCatalogQuery({ userId: 'user-1', role: 'user', organizationId: 'org-1' }),
+      new FindAuthzCatalogQuery({
+        userId: testId('user-1'),
+        role: 'user',
+        organizationId: testId('org-1'),
+      }),
     );
     expect(abilities.createForUser).toHaveBeenCalledWith(
       { id: 'user-1', role: 'user' },

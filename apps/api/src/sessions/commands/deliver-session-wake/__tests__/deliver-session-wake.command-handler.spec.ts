@@ -1,5 +1,7 @@
+import { systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import {
   sessionDispatchFake,
@@ -25,10 +27,10 @@ import {
 
 function sessionAt(observed: string | null, stopped = false) {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -67,6 +69,7 @@ function harness(
               ? []
               : [
                   WorkSessionEventEntity.createNew({
+                    occurredAt: new Date(),
                     sessionId: session.id,
                     seq: 9,
                     idempotencyKey: 'claimed',
@@ -84,13 +87,14 @@ function harness(
   const handler = new DeliverSessionWakeCommandHandler(
     sessions,
     wakes,
-    new SessionPromptTyperResolver(sessions, dispatch),
+    new SessionPromptTyperResolver(sessions, dispatch, systemClock),
+    systemClock,
   );
   return { handler, sessions, dispatch, wakes };
 }
 
 const wake = (overrides: Partial<SessionWake> = {}): SessionWake => ({
-  sessionId: 's-1',
+  sessionId: testId('s-1'),
   wakeId: 'gh-evt-1',
   source: 'github',
   text: '<oppenheimer from="github">Pull request #12: checks passed.</oppenheimer>',
@@ -144,12 +148,16 @@ describe('DeliverSessionWakeCommandHandler', () => {
 
   it('asks a working agent again a minute later, and gives up after four hours', async () => {
     const busy = harness(sessionAt('working'));
-    const before = Date.now();
+    const before = Time.now();
     await busy.handler.execute(new DeliverSessionWakeCommand({ wake: wake({ attempt: 3 }) }));
     expect(busy.dispatch.typeKeys).not.toHaveBeenCalled();
     const [again, at] = vi.mocked(busy.wakes.schedule).mock.calls[0] ?? [];
     expect(again).toMatchObject({ wakeId: 'gh-evt-1', attempt: 4 });
-    expect((at as Date).getTime()).toBeGreaterThanOrEqual(before + 59_000);
+    expect(
+      Time.fromDate(at as Date)
+        .since(before)
+        .toSeconds(),
+    ).toBeGreaterThanOrEqual(59);
 
     const tired = harness(sessionAt('working'));
     await tired.handler.execute(

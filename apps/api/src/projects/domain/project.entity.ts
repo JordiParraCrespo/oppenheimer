@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
+  newId,
 } from '@oppenheimer/backend-ddd/domain';
+import type { HostId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { ProjectArchivedDomainEvent } from './events/project-archived.domain-event';
 import { ProjectChangedDomainEvent } from './events/project-changed.domain-event';
 import {
@@ -42,7 +43,7 @@ export function isReservedProjectName(name: string): boolean {
 
 export interface ProjectProps {
   /** Tenant the project belongs to. Immutable — a project never moves workspace. */
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Display name. Free to change. */
   name: string;
   /** The project's stable handle, derived from its first name. There is no setter. */
@@ -54,7 +55,7 @@ export interface ProjectProps {
    */
   archivedAt: Date | null;
   /** Who created the project. Audit only; null once that account is gone. */
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   /**
    * The repositories the project holds, in the order a person put them. It may
    * be empty for any project; a list that is not holds a default, no repository
@@ -65,7 +66,7 @@ export interface ProjectProps {
    * The host a new session is offered. A suggestion, never a grant: creating a
    * session still loads the host through the caller's own-or-grant scope.
    */
-  defaultHostId: string | null;
+  defaultHostId: HostId | null;
   /** The agent a new session is offered, from the closed catalog. */
   defaultAgent: string | null;
   /**
@@ -76,15 +77,15 @@ export interface ProjectProps {
 }
 
 export interface CreateProjectProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   name: string;
   slug: string;
   /** May be empty; a list that is not holds a default among them. */
   repositories: ProjectRepositoryProps[];
   /** The id to create the row under, when the slug was derived from it. */
-  id?: string;
-  createdByUserId?: string | null;
-  defaultHostId?: string | null;
+  id?: ProjectId;
+  createdByUserId?: UserId | null;
+  defaultHostId?: HostId | null;
   defaultAgent?: string | null;
 }
 
@@ -92,7 +93,7 @@ export interface CreateProjectProps {
 export interface ProjectSettings {
   name?: string;
   repositories?: ProjectRepositoryProps[];
-  defaultHostId?: string | null;
+  defaultHostId?: HostId | null;
   defaultAgent?: string | null;
 }
 
@@ -115,7 +116,7 @@ export type ProjectSetting = (typeof PROJECT_SETTINGS)[number];
  * is free. The slug is a stable handle derived from the first name; archiving
  * keeps it, so it is never reissued.
  */
-export class ProjectEntity extends AggregateRoot<ProjectProps> {
+export class ProjectEntity extends AggregateRoot<ProjectProps, ProjectId> {
   /**
    * The settings an edit changed, and only those: of two edits made at once (a
    * new name, a default agent) each writes what it changed, so the later never
@@ -124,7 +125,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
   private readonly edited = new Set<ProjectSetting>();
 
   /** Rehydrate an existing project (used by the mapper). */
-  static create(create: CreateEntityProps<ProjectProps>): ProjectEntity {
+  static create(create: CreateEntityProps<ProjectProps, ProjectId>): ProjectEntity {
     return new ProjectEntity(create);
   }
 
@@ -132,7 +133,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     assertNameFree(props.name);
     assertHoldable(props.repositories);
     const project = new ProjectEntity({
-      id: props.id ?? randomUUID(),
+      id: props.id ?? newId(),
       props: {
         organizationId: props.organizationId,
         name: props.name,
@@ -149,7 +150,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     return project;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -169,7 +170,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     return this.props.archivedAt !== null;
   }
 
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
 
@@ -178,7 +179,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     return this.props.repositories.map((repository) => ({ ...repository }));
   }
 
-  get defaultHostId(): string | null {
+  get defaultHostId(): HostId | null {
     return this.props.defaultHostId;
   }
 

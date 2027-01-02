@@ -1,23 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
-import {
-  BOT_FOLLOW_UP_NOTIFY,
-  BOT_FOLLOW_UP_OUTCOMES,
-  BOT_FOLLOW_UP_STATUSES,
-  SCOPES,
-  type Scope,
-} from '@oppenheimer/shared';
+import { BOT_FOLLOW_UP_OUTCOMES, knownScopes } from '@oppenheimer/shared';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
+import { isOrganizationId } from '../../auth/domain/stored-id.policy';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
-import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
+import {
+  type FollowUpJob,
+  followUpNotifyOf,
+  followUpStatusOf,
+} from '../domain/follow-ups/bot-follow-up.policy';
 import { BotFollowUpOrmEntity } from './bot-follow-up.orm-entity';
-
-function oneOf<T extends string>(values: readonly T[], value: string | null): T | null {
-  return values.find((candidate) => candidate === value) ?? null;
-}
-
-function scopesOf(stored: readonly string[]): Scope[] {
-  return stored.filter((scope): scope is Scope => (SCOPES as readonly string[]).includes(scope));
-}
 
 @Injectable()
 export class BotFollowUpMapper {
@@ -65,8 +57,8 @@ export class BotFollowUpMapper {
         target: record.target,
         condition: record.condition,
         conditionKey: record.conditionKey,
-        notify: oneOf(BOT_FOLLOW_UP_NOTIFY, record.notify) ?? 'changes',
-        status: oneOf(BOT_FOLLOW_UP_STATUSES, record.status) ?? 'cancelled',
+        notify: followUpNotifyOf(record.notify),
+        status: followUpStatusOf(record.status),
         looks: record.looks,
         nextCheckAt: record.nextCheckAt,
         deadlineAt: record.deadlineAt,
@@ -75,7 +67,7 @@ export class BotFollowUpMapper {
         lastVerifiedState: record.lastVerifiedState,
         lastVerifiedAt: record.lastVerifiedAt,
         evidence: record.evidence,
-        credentialScopes: record.credentialScopes ? scopesOf(record.credentialScopes) : null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         timeZone: record.timeZone,
         endedAt: record.endedAt,
       },
@@ -95,11 +87,10 @@ export class BotFollowUpMapper {
 
   /** A job's payload read back as a follow-up's job; null for one that is not (a look staged before follow-ups were rows). */
   toJob(input: unknown): FollowUpJob | null {
-    const data =
-      typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+    const data = recordOf(input);
     const { followUpId, organizationId, step, kind } = data;
     const at = new Date(typeof data.at === 'string' ? data.at : Number.NaN);
-    if (typeof followUpId !== 'string' || typeof organizationId !== 'string') return null;
+    if (typeof followUpId !== 'string' || !isOrganizationId(organizationId)) return null;
     if (typeof step !== 'number' || !Number.isInteger(step) || step < 0) return null;
     if (kind !== 'look' && kind !== 'expire') return null;
     if (Number.isNaN(at.getTime())) return null;

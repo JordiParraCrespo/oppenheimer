@@ -7,7 +7,7 @@ import { isRank, rankBetween } from '../domain/task-rank.policy';
  * between, the new key sorts strictly between them and can be split again.
  */
 describe('rankBetween', () => {
-  const sorted = (keys: string[]) => [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const sorted = (keys: string[]) => [...keys].sort();
 
   it('finds a key between any two neighbours, however many times a gap is split', () => {
     let lower = '';
@@ -37,5 +37,10 @@ describe('rankBetween', () => {
   it('refuses neighbours that are out of order, rather than inventing an order', () => {
     expect(() => rankBetween('b', 'a')).toThrow(RangeError);
     expect(() => rankBetween('a', 'a')).toThrow(RangeError);
+  });
+
+  it('refuses a neighbour that ends in 0, below which no key can be found', () => {
+    expect(() => rankBetween('a0', null)).toThrow(RangeError);
+    expect(() => rankBetween('', 'a0')).toThrow(RangeError);
   });
 });

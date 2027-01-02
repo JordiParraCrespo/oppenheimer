@@ -8,8 +8,22 @@
  * limit it was promised; a continuation keyed so that an end delivered twice
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
-import { BOT_GOAL_IDLE_TURNS, type BotTurnFailure } from '@oppenheimer/shared';
-import { BotGoalEntity, type BotGoalProps } from '../domain/follow-ups/bot-goal.entity';
+import {
+  BOT_GOAL_IDLE_TURNS,
+  type BotId,
+  type BotTurnFailure,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
+
+import {
+  BOT_GOAL_CLAIM_MAX,
+  BOT_GOAL_PAUSE_NOTE_MAX,
+  BOT_GOAL_WAITING_FOR_MAX,
+  BotGoalEntity,
+  type BotGoalProps,
+} from '../domain/follow-ups/bot-goal.entity';
 import {
   type EndedTurn,
   goalContinuationTurn,
@@ -21,15 +35,18 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
+  mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { heldBy } from '../domain/turns/bot-rate-limit.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({
     id: 'goal-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Get the release branch green',
       limit: null,
@@ -62,9 +79,9 @@ function own(
 }
 
 const CONTINUATION_PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -119,6 +136,9 @@ describe('goalDecision', () => {
       reason: 'usage_limit',
     });
     expect(goalDecision(goal(), own('failed', 'loop'))).toMatchObject({ reason: 'blocked' });
+    expect(goalDecision(goal(), own('failed', 'host_blocked'))).toMatchObject({
+      reason: 'blocked',
+    });
     expect(goalDecision(goal(), own('failed', 'refused'))).toMatchObject({ reason: 'failed' });
   });
 
@@ -298,8 +318,8 @@ describe('goalOutcome', () => {
 
 describe('goalFromMessage', () => {
   const turn = {
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
     id: 'turn-9',
     credentialScopes: null,
     timeZone: 'UTC',
@@ -367,17 +387,36 @@ describe('a continuation', () => {
 });
 
 describe('BotGoalEntity', () => {
+  it('cuts a claim and the note of a pause before an emoji, not inside it', () => {
+    const subject = goal();
+    const upTo = (max: number) => 'x'.repeat(max - 1);
+    subject.claimMet(`${upTo(BOT_GOAL_CLAIM_MAX)}😀`);
+    subject.pause('failed', `${upTo(BOT_GOAL_PAUSE_NOTE_MAX)}😀`, new Date('2026-11-09T10:00:00Z'));
+    expect(subject.getProps()).toMatchObject({
+      claim: upTo(BOT_GOAL_CLAIM_MAX),
+      paused: { note: upTo(BOT_GOAL_PAUSE_NOTE_MAX) },
+    });
+  });
+
   it('counts continuations up to the limit of a goal set with one, and no further', () => {
     const open = goal({ limit: 3, continuations: 2 });
     expect(open.advance()).toBe(3);
     expect(open.exhausted).toBe(true);
-    expect(() => open.advance()).toThrow();
+    expect(() => open.advance()).toThrow(INVALID);
+  });
+
+  it('is still itself only at the count it was read at, never as another goal', () => {
+    const read = goal({ continuations: 2 });
+    const replaced = BotGoalEntity.create({ id: 'goal-2', props: read.getProps() });
+    expect(read.isStill(goal({ continuations: 2, tokensUsed: 9 }))).toBe(true);
+    expect(read.isStill(goal({ continuations: 3 }))).toBe(false);
+    expect(read.isStill(replaced)).toBe(false);
   });
 
   it('queues no continuation while paused, and runs again once resumed', () => {
     const subject = goal({ idleTurns: 2 });
     subject.pause('failed', 'boom', new Date('2026-11-09T10:00:00Z'));
-    expect(() => subject.advance()).toThrow();
+    expect(() => subject.advance()).toThrow(INVALID);
     subject.resume();
     expect(subject.paused).toBeNull();
     expect(subject.idleTurns).toBe(0);
@@ -386,14 +425,16 @@ describe('BotGoalEntity', () => {
 
   it('refuses an empty objective and a budget under the least one turn needs', () => {
     const base = {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId<OrganizationId>('org-1'),
+      botId: testId<BotId>('bot-1'),
       originTurnId: 'turn-0',
       credentialScopes: null,
       timeZone: null,
     };
-    expect(() => BotGoalEntity.set({ ...base, objective: '  ', tokenBudget: null })).toThrow();
-    expect(() => BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: 10 })).toThrow();
+    expect(() => BotGoalEntity.set({ ...base, objective: '  ', tokenBudget: null })).toThrow(
+      INVALID,
+    );
+    expect(() => BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: 10 })).toThrow(INVALID);
     expect(BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: null }).limit).toBeNull();
   });
 
@@ -445,5 +486,54 @@ describe('a goal waiting out a rate limit', () => {
     expect(heldBy(limit, before)).toEqual(limit);
     expect(heldBy(limit, after)).toBeNull();
     expect(heldBy(null, before)).toBeNull();
+  });
+});
+
+// What breaks this: a turn of the goal a new one replaced, still working,
+// ending or pausing the goal the person just set; or the person's own later
+// "stop the goal" refused because the turn that hears it is older than the goal.
+describe('mayActOnGoal', () => {
+  const askedAt = new Date('2026-12-02T10:00:00.000Z');
+  const later = new Date('2026-12-02T10:00:00.001Z');
+  const earlier = new Date('2026-12-02T09:59:59.999Z');
+  const set = goal();
+  const mine = `goal:${set.id}:1`;
+  const other = 'goal:goal-0:1';
+
+  it.each([
+    ['the turn that set it', 'turn-0', null, askedAt, null, true],
+    ['its continuation', 'a', mine, earlier, null, true],
+    ['a turn asked since', 'a', null, later, null, true],
+    ['a turn asked before it that the person told more since', 'a', null, earlier, later, true],
+    ['a turn asked before it, and told nothing since', 'a', null, earlier, earlier, false],
+    ['a turn asked as it was', 'a', null, askedAt, askedAt, false],
+    ['another goal’s turn, queued since by that goal', 'a', other, later, null, false],
+    ['another goal’s turn the person told more since', 'a', other, earlier, later, true],
+  ])('%s', (_name, id, sourceKey, queuedAt, toldAt, may) => {
+    const caller = { id, sourceKey, queuedAt, toldAt, goalAskedAt: askedAt };
+    expect(mayActOnGoal(set, caller)).toBe(may);
+  });
+});
+
+describe('what a goal keeps of the words it is given', () => {
+  // What breaks this: a long claim, note or system name refused by its column, losing the turn's end.
+  it('keeps a claim within its column, and one of its own when the bot says nothing', () => {
+    const claimed = goal();
+    claimed.claimMet(` ${'a'.repeat(BOT_GOAL_CLAIM_MAX + 1)}`);
+    expect(claimed.claim).toBe('a'.repeat(BOT_GOAL_CLAIM_MAX));
+    claimed.claimMet('  ');
+    expect(claimed.claim).toBe('The bot said the goal is met.');
+  });
+
+  it('keeps the note of a pause and the system it waits for within theirs', () => {
+    const now = new Date('2026-12-01T09:00:00.000Z');
+    const held = goal();
+    held.hold({ system: 's'.repeat(BOT_GOAL_WAITING_FOR_MAX + 1), resetAt: now });
+    expect(held.waiting?.system).toBe('s'.repeat(BOT_GOAL_WAITING_FOR_MAX));
+    held.pause('stopped', 'n'.repeat(BOT_GOAL_PAUSE_NOTE_MAX + 1), now);
+    expect(held.paused?.note).toBe('n'.repeat(BOT_GOAL_PAUSE_NOTE_MAX));
+    const unsaid = goal();
+    unsaid.pause('stopped', '  ', now);
+    expect(unsaid.paused?.note).toBeNull();
   });
 });

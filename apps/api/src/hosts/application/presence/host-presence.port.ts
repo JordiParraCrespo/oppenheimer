@@ -1,4 +1,4 @@
-import type { HostFactsDto } from '@oppenheimer/shared';
+import type { HostFactsDto, HostId } from '@oppenheimer/shared';
 
 /** What a hello or a heartbeat says about the machine, as the link received it. */
 export interface PresenceReport {
@@ -36,7 +36,7 @@ export interface HostPresencePort {
    * `isAccessAllowed`) is ignored as `owner_refused`: its link is closed, but not as
    * unpaired, because lifting the ban lets the same host back in.
    */
-  observe(hostId: string, report: PresenceReport): Promise<PresenceOutcome>;
+  observe(hostId: HostId, report: PresenceReport): Promise<PresenceOutcome>;
 
   /**
    * Record the public address a link opened at `at` came from, as this process saw it —
@@ -45,5 +45,5 @@ export interface HostPresencePort {
    * a move to another country or network operator mails the owner. An unknown
    * or unpaired host is ignored.
    */
-  connectedFrom(hostId: string, address: string, at: Date): Promise<void>;
+  connectedFrom(hostId: HostId, address: string, at: Date): Promise<void>;
 }

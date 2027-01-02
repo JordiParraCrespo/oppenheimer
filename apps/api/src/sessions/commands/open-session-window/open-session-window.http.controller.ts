@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import {
   type OpenedSessionWindowResponse,
   type OpenSessionWindowBody,
@@ -73,9 +74,10 @@ export class OpenSessionWindowHttpController {
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_016' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async open(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     // Validated here rather than by the global pipe: a POST with no body at
     // all is a plain shell, as it was before the body existed.
     @Body(new DefaultValuePipe({}), new ZodValidationPipe(openSessionWindowBodySchema))

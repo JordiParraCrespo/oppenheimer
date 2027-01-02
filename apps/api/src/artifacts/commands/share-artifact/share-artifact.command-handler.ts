@@ -1,7 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FeatureFlagErrors } from '../../../feature-flags/domain/feature-flags.errors';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
@@ -34,6 +35,7 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
   constructor(
     @Inject(ARTIFACT_REPOSITORY) private readonly artifacts: ArtifactRepositoryPort,
     @Inject(FLAG_EVALUATOR) private readonly flags: FlagEvaluatorPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ShareArtifactCommand): Promise<string> {
@@ -48,7 +50,7 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
     const decided = revision ?? artifact.revision;
     if (artifact.revision !== decided || artifact.spentBy(approvalId)) throw changed(artifactId);
     if (artifact.shareSlug !== null) return this.answerOpen(artifact, approvalId);
-    const minted = artifact.share(approvalId);
+    const minted = artifact.share(approvalId, this.clock.now().toDate());
     if (await this.artifacts.saveShare(artifact, approvalId)) return minted;
     const current = await this.load(organizationId, artifactId, botId);
     if (current.revision !== decided || current.shareSlug === null || current.spentBy(approvalId)) {
@@ -67,9 +69,9 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
   }
 
   private async load(
-    organizationId: string,
+    organizationId: OrganizationId,
     artifactId: string,
-    botId: string | null,
+    botId: BotId | null,
   ): Promise<ArtifactEntity> {
     const found = await this.artifacts.findOne(organizationId, artifactId);
     if (found.isNone()) throw notFound(artifactId);

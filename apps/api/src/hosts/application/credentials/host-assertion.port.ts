@@ -1,10 +1,12 @@
+import type { HostId } from '@oppenheimer/shared';
+
 /**
  * What a verified host credential amounts to: the machine that signed it and
  * how long the assertion it signed is good for. A host is not a person — it has
  * no roles, no scopes and no ability.
  */
 export interface HostPrincipalIdentity {
-  hostId: string;
+  hostId: HostId;
   /** The assertion's own expiry, so a caller can bound what it caches. */
   expiresAt: Date;
   /**

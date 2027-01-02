@@ -1,8 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotUsageRepositoryPort } from '../../database/bot-usage.repository.port';
 import {
   BOT_SUGGESTER_PROMPT,
@@ -23,7 +26,7 @@ const recent: SuggestionMessage[] = [
   { id: 'm-1', role: 'user', content: 'run the tests' },
   { id: 'm-2', role: 'assistant', content: 'All green. Open the pull request?' },
 ];
-const bot = { organizationId: 'org-1', id: 'bot-1' };
+const bot = { organizationId: testId<OrganizationId>('org-1'), id: testId<BotId>('bot-1') };
 const KEY = 'bot-suggestion:org-1:bot-1:m-2';
 
 function setup(options: { target?: boolean; answer?: string; fails?: boolean } = {}) {
@@ -46,15 +49,17 @@ function setup(options: { target?: boolean; answer?: string; fails?: boolean } =
     botModelAccessResolverFake(access),
     new BotCompletionResolver(engine, botUsageRepositoryFake({ recordCall })),
     cache,
+    CALL_CLOCK,
   );
   const suggest = () => resolver.suggest(bot, recent, recent[1]);
-  return { suggest, requests, cache, recordCall };
+  return { suggest, requests, cache, recordCall, access };
 }
 
 describe('BotSuggestionResolver', () => {
   it('asks the bot’s own model, with no tools, and records the spend as a suggestion', async () => {
-    const { suggest, requests, recordCall } = setup();
+    const { suggest, requests, recordCall, access } = setup();
     await expect(suggest()).resolves.toBe('yes, open the pull request');
+    expect(access.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       provider: 'glm',

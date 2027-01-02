@@ -1,6 +1,8 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http';
 import { Duration } from '@oppenheimer/backend-core';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import {
   PREVIEW_COOKIE_NAMES,
   previewCookieName,
@@ -17,16 +19,33 @@ export const PREVIEW_COOKIE_TTL_MS = Duration.hours(12).toMilliseconds();
 
 /** What a preview's cookie says: whose reading of which session's port, until when. */
 export interface PreviewCookieClaim {
-  sessionId: string;
+  sessionId: SessionId;
   port: number;
-  userId: string;
-  organizationId: string;
+  userId: UserId;
+  organizationId: OrganizationId;
   expiresAt: number;
 }
 
 /** The cookie's signing key, derived from the auth secret for this one use. */
 export function previewCookieKey(secret: string): Buffer {
   return Buffer.from(hkdfSync('sha256', secret, 'oppenheimer', 'preview-cookie', 32));
+}
+
+/** What a cookie carries. Its signature is checked before it is read, so only this file wrote it. */
+interface PreviewCookieBody {
+  s: SessionId;
+  p: number;
+  u: UserId;
+  o: OrganizationId;
+  e: number;
+}
+
+function isPreviewCookieBody(value: unknown): value is PreviewCookieBody {
+  const { s, p, u, o, e } = recordOf(value);
+  return (
+    [s, u, o].every((id) => typeof id === 'string') &&
+    [p, e].every((figure) => typeof figure === 'number')
+  );
 }
 
 export function signPreviewCookie(key: Buffer, claim: PreviewCookieClaim): string {
@@ -37,7 +56,7 @@ export function signPreviewCookie(key: Buffer, claim: PreviewCookieClaim): strin
       u: claim.userId,
       o: claim.organizationId,
       e: claim.expiresAt,
-    }),
+    } satisfies PreviewCookieBody),
   ).toString('base64url');
   return `${body}.${mac(key, body)}`;
 }
@@ -55,16 +74,14 @@ export function verifyPreviewCookie(
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const raw = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Record<
-      string,
-      unknown
-    >;
+    const raw: unknown = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!isPreviewCookieBody(raw)) return null;
     const claim = {
-      sessionId: String(raw.s),
-      port: Number(raw.p),
-      userId: String(raw.u),
-      organizationId: String(raw.o),
-      expiresAt: Number(raw.e),
+      sessionId: raw.s,
+      port: raw.p,
+      userId: raw.u,
+      organizationId: raw.o,
+      expiresAt: raw.e,
     };
     return claim.expiresAt > now ? claim : null;
   } catch {
@@ -243,9 +260,9 @@ export function downstreamHeaders(
     });
   }
   // A second policy is enforced beside the app's own: it can only narrow it.
-  const own = out['content-security-policy'];
+  const own = out['content-security-policy'] ?? [];
   const frame = `frame-ancestors ${options.consoleOrigin}`;
-  const policies: string[] = own === undefined ? [] : Array.isArray(own) ? own : [String(own)];
+  const policies: string[] = Array.isArray(own) ? own : [String(own)];
   // Comma-joined policies are enforced as separate ones, like separate headers.
   out['content-security-policy'] = [...policies, frame].join(', ');
   return out;

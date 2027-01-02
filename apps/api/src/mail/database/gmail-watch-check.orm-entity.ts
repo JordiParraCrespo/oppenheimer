@@ -1,5 +1,9 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { GmailWatchFailure } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  GMAIL_WATCH_FAILURES,
+  type GmailWatchFailure,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -19,7 +23,7 @@ import {
 @Index('IDX_gmail_watch_check_organization_connection', ['organizationId', 'connectionId'])
 @Check(
   'CHK_gmail_watch_check_failure',
-  `failure IS NULL OR failure IN ('disconnected', 'rate_limited', 'unavailable')`,
+  `failure IS NULL OR failure IN (${sqlList(GMAIL_WATCH_FAILURES)})`,
 )
 @Check('CHK_gmail_watch_check_failed', `(failure IS NULL) = ("failedAt" IS NULL)`)
 export class GmailWatchCheckOrmEntity {
@@ -27,7 +31,7 @@ export class GmailWatchCheckOrmEntity {
   connectionId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** The last read of the mailbox that worked. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })

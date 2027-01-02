@@ -62,10 +62,19 @@ export type HostTurnChunk =
   | { type: 'ended'; exitCode: number | null; stopped: boolean; timedOut: boolean; stderr: string };
 
 /**
+ * The host refused the turn before it started, because its exec policy does
+ * not give a bot its shell. The message is the host's own words.
+ */
+export class HostShellBlockedError extends Error {
+  override readonly name = 'HostShellBlockedError';
+}
+
+/**
  * The way to a bot's home host. `start` yields the run's lines as they come
  * and its end last; aborting `signal` stops the run on the host. It throws
  * when the run cannot start (the host is offline, its exec policy is not
- * `full`, Claude Code is not there), with a message fit to show the person.
+ * `full`, Claude Code is not there), with a message fit to show the person,
+ * and throws a `HostShellBlockedError` when the exec policy is why.
  */
 export abstract class HostTurnTransport {
   abstract start(start: HostTurnStart, signal: AbortSignal): AsyncIterable<HostTurnChunk>;
@@ -144,6 +153,10 @@ export class ClaudeHostBotEngine extends BotEngine {
       yield* translator.thrown('The host stopped answering before the turn ended.');
     } catch (error) {
       if (request.signal.aborted) throw error;
+      if (error instanceof HostShellBlockedError) {
+        yield failed(describeError(error), 'host_blocked');
+        return;
+      }
       yield* translator.thrown(describeError(error));
     }
   }
@@ -161,6 +174,7 @@ export function hostTurnStart(
   const images = request.images?.length ?? 0;
   const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n\n');
   const glm = request.provider === 'glm';
+  const baseUrl = glm ? (request.baseUrl ?? GLM_BASE_URL) : request.baseUrl;
   return {
     hostId: host.hostId,
     home: host.home,
@@ -175,11 +189,7 @@ export function hostTurnStart(
     ...(request.effort ? { effort: request.effort } : {}),
     credential: {
       apiKey: request.apiKey,
-      ...(glm
-        ? { baseUrl: request.baseUrl ?? GLM_BASE_URL }
-        : request.baseUrl
-          ? { baseUrl: request.baseUrl }
-          : {}),
+      ...(glm || baseUrl ? { baseUrl } : {}),
       bearer: glm,
       ...(!glm && claudeSubscriptionToken(request.apiKey) ? { subscription: true } : {}),
     },

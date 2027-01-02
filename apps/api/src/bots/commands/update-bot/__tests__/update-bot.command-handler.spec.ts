@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
@@ -17,8 +19,8 @@ import { UpdateBotCommandHandler } from '../update-bot.command-handler';
  * Editing a bot: what it names is checked as the caller before the write, and
  * a move says where the bot lands. The renumbering is the integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -44,10 +46,14 @@ function setup() {
     save: async () => 'saved',
   });
   const groups = botGroupRepositoryFake({ findOneById: async () => None });
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
-  } satisfies HostAccessPort;
-  const handler = new UpdateBotCommandHandler(new BotLookupResolver(bots), bots, groups, hosts);
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const handler = new UpdateBotCommandHandler(
+    new BotLookupResolver(bots),
+    bots,
+    groups,
+    hosts,
+    CLOCK,
+  );
   const update = (input: UpdateBotCommand['input']) =>
     handler.execute(new UpdateBotCommand({ scope, botId: bot.id, input }));
   return { bot, bots, groups, hosts, update };
@@ -61,6 +67,12 @@ describe('UpdateBotCommandHandler', () => {
     await update({ groupId: group.id });
     expect(bots.save).toHaveBeenCalledWith(bot);
     expect(bot).toMatchObject({ groupId: group.id, placement: 'last' });
+  });
+
+  it('dates an edit by the clock', async () => {
+    const { bot, update } = setup();
+    await update({ name: 'Bea' });
+    expect(bot).toMatchObject({ name: 'Bea', updatedAt: NOW });
   });
 
   it('refuses a group the workspace does not have with BOTS_003 and writes nothing', async () => {
@@ -77,7 +89,7 @@ describe('UpdateBotCommandHandler', () => {
 
   it('checks a new home host as the caller, and clearing one asks nothing', async () => {
     const { bot, hosts, update } = setup();
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
     await update({ homeHostId: hostId });
     expect(hosts.assertUsable).toHaveBeenCalledWith(scope, hostId);
     await update({ homeHostId: null });

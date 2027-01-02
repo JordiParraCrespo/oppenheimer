@@ -1,4 +1,5 @@
 import { decimalOf, roundHalfUp } from '@oppenheimer/shared/decimal';
+import { oneOf } from '@oppenheimer/shared/json';
 import { TURN_MODEL_MAX_LENGTH } from '@oppenheimer/shared/protocol';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from '../session-state.policy';
 
@@ -40,6 +41,12 @@ export const LIVE_TURN_STATES = [
   'requires_action',
 ] as const satisfies readonly TurnState[];
 
+/** The live states in which the agent has the prompt: the turn is no longer waiting its place. */
+export const STARTED_TURN_STATES = [
+  'in_progress',
+  'requires_action',
+] as const satisfies readonly TurnState[];
+
 export const TURN_ORIGINS = ['person', 'automation', 'follow_up'] as const;
 export type TurnOrigin = (typeof TURN_ORIGINS)[number];
 
@@ -53,6 +60,26 @@ export type TurnDrive = (typeof TURN_DRIVES)[number];
  */
 export const SESSION_ORIGINS = ['person', 'automation', 'review', 'bot'] as const;
 export type SessionOrigin = (typeof SESSION_ORIGINS)[number];
+
+/*
+ * A stored value outside its set reads as the safest member: a person's, on the
+ * screen, still waiting. A row a newer release wrote must not fail a fold.
+ */
+export function storedSessionOriginOf(origin: string): SessionOrigin {
+  return oneOf<SessionOrigin>(SESSION_ORIGINS, origin) ?? 'person';
+}
+
+export function storedTurnOriginOf(origin: string): TurnOrigin {
+  return oneOf<TurnOrigin>(TURN_ORIGINS, origin) ?? 'person';
+}
+
+export function storedTurnDriveOf(drive: string): TurnDrive {
+  return oneOf<TurnDrive>(TURN_DRIVES, drive) ?? 'interactive';
+}
+
+export function storedTurnStateOf(state: string): TurnState {
+  return oneOf<TurnState>(TURN_STATES, state) ?? 'queued';
+}
 
 /**
  * Whose first turn a session's origin makes. Exhaustive, so a new origin is a

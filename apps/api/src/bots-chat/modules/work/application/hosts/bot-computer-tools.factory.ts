@@ -20,9 +20,10 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
 import {
   computerCallProblem,
-  computerCommandIdOf,
+  computerRefusal,
   computerSummary,
   describeComputer,
 } from './bot-computer.policy';
@@ -110,7 +111,11 @@ export class BotComputerToolsFactory implements BotToolArea {
           .max(COMPUTER_COMMITS_MAX)
           .optional()
           .describe(promptText('computer/tools.use-computer-commits')),
-        host_id: z.uuid().optional().describe(promptText('computer/tools.use-computer-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('computer/tools.use-computer-host-id')),
       }),
       normalize: async (input, context) => {
         this.refuseUnusable(input, context);
@@ -139,7 +144,9 @@ export class BotComputerToolsFactory implements BotToolArea {
           new UseHostComputerCommand({
             scope: context.owner,
             hostId,
-            ...(context.approvalId ? { commandId: computerCommandIdOf(context.approvalId) } : {}),
+            ...(context.approvalId
+              ? { commandId: approvedCommandIdOf('computer.act', context.approvalId) }
+              : {}),
             request: toHostComputerRequest(input),
           }),
         );
@@ -147,7 +154,12 @@ export class BotComputerToolsFactory implements BotToolArea {
         const host = await this.hosts.name(context, hostId);
         const content = describeComputer(outcome, host, shown);
         return {
-          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...hostAnswer(
+            content,
+            outcome,
+            { id: hostId, name: host },
+            { refusal: computerRefusal(outcome) },
+          ),
           ...(shown
             ? { modelImages: [{ mimeType: 'image/jpeg', data: outcome.screen.image }] }
             : {}),

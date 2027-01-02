@@ -71,6 +71,7 @@ export function parseEnv<T extends z.ZodType>(
     })
     .join('\n');
 
+  // allow(plain-error): a setting that cannot be used stops the start, before any client
   throw new Error(
     `Invalid "${section}" configuration — the API cannot start.\n${problems}\n` +
       'Set these in the .env at the repo root; see .env.example for what each one does.',

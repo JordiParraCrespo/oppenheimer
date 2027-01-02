@@ -1,26 +1,34 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { UseHostComputerCommand } from '../../../../../sessions/modules/host-access/commands/use-host-computer/use-host-computer.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { computerCommandIdOf } from '../hosts/bot-computer.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
 const watch = watchUnexpectedCalls();
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 function setup(overrides: Partial<BotToolContext> = {}, outcome?: unknown) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST,
@@ -28,13 +36,14 @@ function setup(overrides: Partial<BotToolContext> = {}, outcome?: unknown) {
     permission: 'full',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     seesImages: true,
     approvals: { request },
     ...overrides,
   };
   const queryBus = {
-    execute: vi.fn(async (query: { hostId?: string }) => {
+    execute: vi.fn(async (query: { hostId?: HostId }) => {
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'studio' } };
     }),
@@ -70,6 +79,7 @@ describe('use_computer', () => {
     expect(result.images).toEqual([{ mimeType: 'image/jpeg', data: 'c2NyZWVu' }]);
     expect(result.content).toContain('1280 by 800');
     expect(result.content).not.toContain('c2NyZWVu');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
   // One card per host, not per click: "always" on it must cover the next step.
@@ -139,7 +149,9 @@ describe('use_computer', () => {
       { ...approved, approvalId: 'approval-9', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
-    expect(commandBus.execute.mock.calls[0]?.[0].commandId).toBe(computerCommandIdOf('approval-9'));
+    expect(commandBus.execute.mock.calls[0]?.[0].commandId).toBe(
+      approvedCommandIdOf('computer.act', 'approval-9'),
+    );
     expect(result.modelImages).toBeUndefined();
     expect(result.content).toContain('action screenshot');
   });
@@ -165,5 +177,15 @@ describe('use_computer', () => {
     const { content } = await call({ action: 'screenshot' });
     expect(content).toContain('x past 1440');
     expect(content.indexOf('Take a screenshot')).toBeGreaterThan(content.indexOf('x past 1440'));
+  });
+
+  // A step that failed on the way may have clicked: never "refused".
+  it.each([
+    ['COMPUTER_002', /^studio refused: (?!raw)/],
+    ['COMPUTER_004', /^It may have been done, but studio failed: raw$/],
+  ])('says for the chat what %s came to', async (code, reason) => {
+    const { call } = setup({ permission: 'full' }, { kind: 'failed', code, detail: 'raw' });
+    const { data } = await call({ action: 'click', x: 1, y: 1 });
+    expect(codedReason(data)).toMatch(reason);
   });
 });

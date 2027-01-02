@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -59,13 +60,28 @@ export class CreateAutomationHttpController {
     description: 'A trigger would never fire',
     code: 'AUTOMATIONS_006',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a name of only spaces, or a trigger a session automation does not take',
+    code: [
+      'TENANT_001',
+      'VALIDATION_FAILED',
+      'GENERIC.ARGUMENT_NOT_PROVIDED',
+      'GENERIC.ARGUMENT_INVALID',
+    ],
+  })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The automation was deleted meanwhile',
+    code: 'AUTOMATIONS_001',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateAutomationRequest,
   ): Promise<AutomationResponseDto> {
-    const automationId = await this.commandBus.execute<CreateAutomationCommand, string>(
+    const automationId = await this.commandBus.execute<CreateAutomationCommand, AutomationId>(
       new CreateAutomationCommand({ scope, input: body }),
     );
     const detail = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(

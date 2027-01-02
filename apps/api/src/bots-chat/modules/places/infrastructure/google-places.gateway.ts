@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -6,6 +5,7 @@ import {
   AppError,
   fetchUpstream,
   type RefusalReader,
+  secretBucket,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
 import { BotsChatPlacesRateLimitedError } from '../application/places-errors.factory';
@@ -172,7 +172,7 @@ export class GooglePlacesGateway implements PlacesPort {
     let errorBody: string | null;
     try {
       const exchanged = await this.limiter.exchange(
-        keyBucket(apiKey),
+        secretBucket('key', apiKey),
         () =>
           fetchUpstream(
             `${this.baseUrl}${path}`,
@@ -206,8 +206,10 @@ export class GooglePlacesGateway implements PlacesPort {
       );
     }
     if (errorBody !== null) {
-      if (status === 404 || (status === 400 && method === 'GET')) return null;
       const said = placesErrorMessageOf(errorBody);
+      // Google answers a malformed id with a 400, and a key it does not know too.
+      const malformedId = status === 400 && method === 'GET' && !/\bAPI key\b/i.test(said ?? '');
+      if (status === 404 || malformedId) return null;
       throw new PlacesUnavailableError(
         `Google Places answered ${status}${said ? `: ${said}` : ''}`,
       );
@@ -220,15 +222,8 @@ export class GooglePlacesGateway implements PlacesPort {
   }
 
   private get baseUrl(): string {
-    return (
-      this.configService.get<string>('bots.googlePlacesUrl') ?? 'https://places.googleapis.com'
-    ).replace(/\/+$/, '');
+    return this.configService.getOrThrow<string>('bots.googlePlacesUrl').replace(/\/+$/, '');
   }
-}
-
-/** A key's bucket: a digest of it, never the key. */
-function keyBucket(apiKey: string): string {
-  return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
 const readRateRefusal: RefusalReader = (errorBody) => ({

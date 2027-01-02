@@ -96,8 +96,12 @@ export class BotChannelReplyResolver {
   ) {}
 
   async send(turn: ChannelTurn, text: string, correlationId: string | undefined): Promise<number> {
-    const chat = await this.conversations.findChannelChat(turn.organizationId, turn.conversationId);
-    if (!chat) return 0;
+    const found = await this.conversations.findChannelChat(
+      turn.organizationId,
+      turn.conversationId,
+    );
+    if (found.isNone()) return 0;
+    const chat = found.unwrap();
     return this.commands.execute<ChannelReplyCommand, number>(
       replyOn(chat, turn.sourceKey, this.replyOf(turn, chat, text, correlationId)),
     );
@@ -114,7 +118,11 @@ export class BotChannelReplyResolver {
     correlationId: string | undefined,
     voice: ChannelVoice,
   ): Promise<number> {
-    const chat = await this.conversations.findChannelChat(turn.organizationId, turn.conversationId);
+    const found = await this.conversations.findChannelChat(
+      turn.organizationId,
+      turn.conversationId,
+    );
+    const chat = found.isSome() ? found.unwrap() : null;
     if (chat?.kind !== 'whatsapp') return 0;
     return this.commands.execute<ReplyOnWhatsappCommand, number>(
       new ReplyOnWhatsappCommand({
@@ -152,8 +160,12 @@ export class BotChannelReplyResolver {
     emoji: string | null,
     previous: string | null,
   ): Promise<ChannelReactOutcome> {
-    const chat = await this.conversations.findChannelChat(turn.organizationId, turn.conversationId);
-    if (!chat) return 'no_channel';
+    const found = await this.conversations.findChannelChat(
+      turn.organizationId,
+      turn.conversationId,
+    );
+    if (found.isNone()) return 'no_channel';
+    const chat = found.unwrap();
     switch (chat.kind) {
       case 'telegram':
         return 'unsupported';
@@ -208,7 +220,11 @@ export class BotChannelReplyResolver {
   private async markWorking(turn: ChannelTurn, working: boolean): Promise<void> {
     const ts = slackTsOf(turn.sourceKey);
     if (!ts) return;
-    const chat = await this.conversations.findChannelChat(turn.organizationId, turn.conversationId);
+    const found = await this.conversations.findChannelChat(
+      turn.organizationId,
+      turn.conversationId,
+    );
+    const chat = found.isSome() ? found.unwrap() : null;
     if (chat?.kind !== 'slack') return;
     await this.commands.execute(
       new MarkSlackWorkingCommand({

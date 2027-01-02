@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import type { WhatsappChatsBy, WhatsappChatTab } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_ACCOUNTS_MAX,
+  type WhatsappChatsBy,
+  type WhatsappChatTab,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
@@ -37,7 +46,7 @@ describe('whatsapp chats list (integration)', () => {
   const OWNER_OLD_FORM = '551187654321@s.whatsapp.net';
   const NUMBER = '34611000000@s.whatsapp.net';
   const SEEN = 1_100;
-  const base = Date.parse('2026-12-01T12:00:00Z');
+  const base = Time.fromDate(new Date('2026-12-01T12:00:00Z'));
   const pad = (value: number, width: number) => String(value).padStart(width, '0');
 
   interface ModelChat {
@@ -49,12 +58,12 @@ describe('whatsapp chats list (integration)', () => {
     knownName: string | null;
     knownKind: 'direct' | 'group' | null;
     grantedAt: number;
-    botId: string | null | undefined;
+    botId: BotId | null | undefined;
     isOwner: boolean;
   }
 
-  let botA: string;
-  let botB: string;
+  let botA: BotId;
+  let botB: BotId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -70,24 +79,24 @@ describe('whatsapp chats list (integration)', () => {
       new WhatsappChatGrantMapper(),
     );
 
-    const organizationId = randomUUID();
+    const organizationId = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
     );
-    const userId = randomUUID();
+    const userId = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [userId, `${userId}@example.com`],
     );
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
       [hostId, userId, randomUUID()],
     );
-    botA = randomUUID();
-    botB = randomUUID();
+    botA = newId();
+    botB = newId();
     for (const [id, name] of [
       [botA, 'Juno'],
       [botB, 'Shop'],
@@ -102,7 +111,7 @@ describe('whatsapp chats list (integration)', () => {
       dataSource.getRepository(WhatsappAccountOrmEntity),
       new WhatsappAccountMapper(),
       new OutboxService(dataSource),
-    ).insert(account);
+    ).insert(account, WHATSAPP_ACCOUNTS_MAX);
     await dataSource.query(
       `UPDATE whatsapp_account SET phone = $2, "ownerPhone" = $3, "answeringBotId" = $4 WHERE id = $1`,
       [account.id, NUMBER, OWNER, botA],
@@ -130,7 +139,7 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct' | 'group';
       newest: string | null;
       older: string | null;
-      at: number;
+      at: Time;
     }[] = [];
     for (let i = 0; i < SEEN; i++) {
       const group = i % 5 === 0;
@@ -139,11 +148,17 @@ describe('whatsapp chats list (integration)', () => {
         kind: group ? 'group' : 'direct',
         newest: i % 7 === 0 ? null : `Chat ${i}`,
         older: i % 3 === 0 ? `Old ${i}` : null,
-        at: base - Math.floor(i / 2) * 1000,
+        at: base.subtract(Duration.seconds(Math.floor(i / 2))),
       });
     }
     special.forEach(([chatId, kind, name], at) => {
-      seen.push({ chatId, kind, newest: name, older: null, at: base - (SEEN + at) * 1000 });
+      seen.push({
+        chatId,
+        kind,
+        newest: name,
+        older: null,
+        at: base.subtract(Duration.seconds(SEEN + at)),
+      });
     });
     // Not chats to route: the owner's own, in the form WhatsApp keeps, and the number's.
     seen.push({
@@ -151,15 +166,26 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct',
       newest: 'Me',
       older: null,
-      at: base + 5000,
+      at: base.add(Duration.seconds(5)),
     });
-    seen.push({ chatId: NUMBER, kind: 'direct', newest: 'Spare', older: null, at: base + 6000 });
+    seen.push({
+      chatId: NUMBER,
+      kind: 'direct',
+      newest: 'Spare',
+      older: null,
+      at: base.add(Duration.seconds(6)),
+    });
 
     const rows: [string, 'direct' | 'group', string | null, Date][] = [];
     for (const chat of seen) {
-      rows.push([chat.chatId, chat.kind, chat.newest, new Date(chat.at)]);
+      rows.push([chat.chatId, chat.kind, chat.newest, chat.at.toDate()]);
       if (chat.older)
-        rows.push([chat.chatId, chat.kind, chat.older, new Date(chat.at - 3_600_000)]);
+        rows.push([
+          chat.chatId,
+          chat.kind,
+          chat.older,
+          chat.at.subtract(Duration.hours(1)).toDate(),
+        ]);
     }
     await dataSource.query(
       `INSERT INTO whatsapp_message ("organizationId", "accountId", "externalId", "chatId", "chatKind",
@@ -210,14 +236,14 @@ describe('whatsapp chats list (integration)', () => {
 
     // Allowed: chats seen (by either bot, or the default), reported ones, and
     // chats that are neither, oldest grant first, two granted at once.
-    const granted: [string, 'direct' | 'group', string | null, string | null, Date][] = [];
+    const granted: [string, 'direct' | 'group', string | null, BotId | null, Date][] = [];
     for (let i = 0; i < SEEN; i += 11) {
       granted.push([
         seen[i]?.chatId as string,
         seen[i]?.kind ?? 'direct',
         null,
         i % 2 ? botA : null,
-        new Date(base),
+        base.toDate(),
       ]);
     }
     for (let i = 13; i < SEEN; i += 26) {
@@ -227,24 +253,18 @@ describe('whatsapp chats list (integration)', () => {
         seen[i]?.kind ?? 'direct',
         null,
         botB,
-        new Date(base),
+        base.toDate(),
       ]);
     }
-    granted.push([known[22]?.[0] as string, 'group', 'Granted known', botB, new Date(base)]);
-    granted.push([
-      known[60]?.[0] as string,
-      'direct',
-      'Granted known person',
-      null,
-      new Date(base),
-    ]);
+    granted.push([known[22]?.[0] as string, 'group', 'Granted known', botB, base.toDate()]);
+    granted.push([known[60]?.[0] as string, 'direct', 'Granted known person', null, base.toDate()]);
     for (let g = 0; g < 15; g++) {
       granted.push([
         `34800${pad(g, 6)}@s.whatsapp.net`,
         g % 4 === 0 ? 'group' : 'direct',
         g % 5 === 0 ? null : `Granted ${g}`,
         g % 3 === 0 ? botB : null,
-        new Date(base - (g === 7 ? 6 : g) * 60_000),
+        base.subtract(Duration.minutes(g === 7 ? 6 : g)).toDate(),
       ]);
     }
     await dataSource.query(
@@ -276,10 +296,10 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct' | 'group';
       newest: string | null;
       older: string | null;
-      at: number;
+      at: Time;
     }[],
     known: [string, 'direct' | 'group', string | null][],
-    granted: [string, 'direct' | 'group', string | null, string | null, Date][],
+    granted: [string, 'direct' | 'group', string | null, BotId | null, Date][],
   ): ModelChat[] {
     const unroutable = new Set(['551187654321', '34611000000']);
     const digits = (chatId: string) => {
@@ -312,7 +332,7 @@ describe('whatsapp chats list (integration)', () => {
         kind: chat.kind,
         name: chat.newest ?? chat.older ?? knownOf.get(chat.chatId)?.name ?? null,
         section: 1,
-        lastAt: chat.at,
+        lastAt: chat.at.toEpochMilliseconds(),
         knownName: null,
         knownKind: null,
         grantedAt: 0,
@@ -352,10 +372,12 @@ describe('whatsapp chats list (integration)', () => {
         isOwner: false,
       });
     }
-    const byText = (a: string | null, b: string | null) =>
-      a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
-    const byId = (a: ModelChat, b: ModelChat) =>
-      a.chatId < b.chatId ? -1 : a.chatId > b.chatId ? 1 : 0;
+    const byText = (a: string | null, b: string | null) => {
+      if (a === b) return 0;
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return a < b ? -1 : 1;
+    };
     return chats
       .filter(
         (chat) => chat.isOwner || chat.kind === 'group' || !unroutable.has(digits(chat.chatId)),
@@ -369,18 +391,15 @@ describe('whatsapp chats list (integration)', () => {
           if (named !== 0) return named;
         }
         if (a.section === 3 && a.grantedAt !== b.grantedAt) return a.grantedAt - b.grantedAt;
-        return byId(a, b);
+        return byText(a.chatId, b.chatId);
       });
   }
 
-  const answerOf = (chat: ModelChat) =>
-    chat.isOwner
-      ? 'default'
-      : chat.botId === undefined
-        ? 'none'
-        : chat.botId === null
-          ? 'default'
-          : 'bot';
+  const answerOf = (chat: ModelChat) => {
+    if (chat.isOwner) return 'default';
+    if (chat.botId === undefined) return 'none';
+    return chat.botId === null ? 'default' : 'bot';
+  };
   const answered = (chat: ModelChat) => answerOf(chat) !== 'none';
   const phoneOf = (chatId: string) => {
     const [user, server] = chatId.split('@');
@@ -396,18 +415,20 @@ describe('whatsapp chats list (integration)', () => {
     if (by === 'none' || by === 'default') return answerOf(chat) === by;
     return answerOf(chat) === 'bot' && chat.botId === by;
   };
-  const kindOf = (tab: WhatsappChatTab | undefined) =>
-    tab === undefined ? null : tab === 'group' ? 'group' : 'direct';
+  const kindOf = (tab: WhatsappChatTab | undefined) => {
+    if (tab === undefined) return null;
+    return tab === 'group' ? 'group' : 'direct';
+  };
 
   /** What the model says the list answers for one narrowing. */
   function expected(tab: WhatsappChatTab | undefined, by: string, q: string) {
     const words = whatsappChatSearchWords(q);
     const worded = model.filter((chat) => holds(chat, words));
     const tabbed = worded.filter((chat) => kindOf(tab) === null || chat.kind === kindOf(tab));
-    const bots = new Map<string, number>();
+    const bots = new Map<BotId, number>();
     for (const chat of tabbed) {
-      if (answerOf(chat) === 'bot')
-        bots.set(chat.botId as string, (bots.get(chat.botId as string) ?? 0) + 1);
+      if (chat.botId && answerOf(chat) === 'bot')
+        bots.set(chat.botId, (bots.get(chat.botId) ?? 0) + 1);
     }
     const facets: WhatsappChatFacets = {
       tabCounts: {

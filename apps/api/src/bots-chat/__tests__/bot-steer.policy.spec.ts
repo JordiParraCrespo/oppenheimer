@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, Scope, UserId } from '@oppenheimer/shared';
 import { maySteer, takesSteer } from '../domain/turns/bot-steer.policy';
 import { BotTurnEntity, type BotTurnProps } from '../domain/turns/bot-turn.entity';
 
@@ -10,9 +11,9 @@ import { BotTurnEntity, type BotTurnProps } from '../domain/turns/bot-turn.entit
  * and runs as its own turn, so a token never steers through a session's
  * turn, nor one person through another's.
  */
-const organizationId = randomUUID();
-const botId = randomUUID();
-const userId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const botId = newId<BotId>();
+const userId = newId<UserId>();
 
 function turn(overrides: Partial<BotTurnProps> = {}, steer = true): BotTurnEntity {
   const queued = BotTurnEntity.queue({
@@ -45,7 +46,7 @@ describe('takesSteer', () => {
   });
 
   it("leaves someone else's steer, and any once the running turn's sender is gone", () => {
-    expect(takesSteer(running(), turn({ requestedByUserId: randomUUID() }))).toBe(false);
+    expect(takesSteer(running(), turn({ requestedByUserId: newId() }))).toBe(false);
     expect(
       takesSteer(running({ requestedByUserId: null }), turn({ requestedByUserId: null })),
     ).toBe(false);
@@ -76,7 +77,7 @@ describe('takesSteer', () => {
   it('steers no turn that is not yours, and none that is not running', () => {
     expect(takesSteer(running({ lane: 'background' }), turn())).toBe(false);
     expect(takesSteer(running({ status: 'completed' }), turn())).toBe(false);
-    expect(takesSteer(running({ botId: randomUUID() }), turn())).toBe(false);
+    expect(takesSteer(running({ botId: newId() }), turn())).toBe(false);
   });
 });
 

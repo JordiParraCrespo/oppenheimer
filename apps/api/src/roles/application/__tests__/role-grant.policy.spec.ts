@@ -1,10 +1,13 @@
-import { AppError } from '@oppenheimer/backend-core';
+import type { AppError } from '@oppenheimer/backend-core';
 import {
   defineAbilitiesFromPermissions,
+  type OrganizationId,
   type PermissionDefinition,
   SYSTEM_ROLE_PERMISSIONS,
+  type UserId,
 } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { configStub } from '../../../config/__tests__/config-stub';
 import { abilityFactoryFake } from '../../__tests__/roles-collaborators.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
@@ -18,7 +21,7 @@ function policyFor(actorPermissions: PermissionDefinition[]): RoleGrantPolicy {
   return new RoleGrantPolicy(abilityFactory, configStub());
 }
 
-const ACTOR = { id: 'admin-1', organizationId: 'org-1' };
+const ACTOR = { id: testId<UserId>('admin-1'), organizationId: testId<OrganizationId>('org-1') };
 
 /**
  * A policy whose actor ability is built the way `AbilityFactory.createForUser`
@@ -56,7 +59,7 @@ describe('RoleGrantPolicy', () => {
 
     await expect(
       policy.assertGrantable(ACTOR, [{ action: 'manage', subject: 'all' }]),
-    ).rejects.toThrow(AppError);
+    ).rejects.toMatchObject({ code: 'ROLE_005' });
   });
 
   it('names what the actor is short of', async () => {
@@ -64,12 +67,12 @@ describe('RoleGrantPolicy', () => {
 
     // The catalog message titles the problem and stays stable; what this
     // caller is short of belongs in `detail`.
-    const error = await policy
-      .assertGrantable(ACTOR, [{ action: 'export', subject: 'Project' }])
-      .catch((thrown: AppError) => thrown);
-
-    expect(error).toBeInstanceOf(AppError);
-    expect((error as AppError).detail).toContain('export Project');
+    await expect(
+      policy.assertGrantable(ACTOR, [{ action: 'export', subject: 'Project' }]),
+    ).rejects.toMatchObject({
+      code: 'ROLE_005',
+      detail: expect.stringContaining('export Project'),
+    });
   });
 
   it('lets a full-access actor grant anything', async () => {
@@ -91,7 +94,6 @@ describe('RoleGrantPolicy', () => {
         .assertGrantable(ACTOR, [{ action: 'manage', subject: 'Session' }])
         .catch((thrown: AppError) => thrown);
 
-      expect(error).toBeInstanceOf(AppError);
       expect((error as AppError).code).toBe('ROLE_005');
       expect((error as AppError).detail).toContain('narrower conditions');
       expect((error as AppError).detail).toContain('manage Session');
@@ -204,7 +206,7 @@ describe('RoleGrantPolicy', () => {
   });
 
   describe('assertCanModify', () => {
-    const roleIn = (organizationId: string | null) =>
+    const roleIn = (organizationId: OrganizationId | null) =>
       RoleEntity.create({
         id: 'role-1',
         props: {
@@ -219,14 +221,18 @@ describe('RoleGrantPolicy', () => {
     it("lets the tenant owner modify their own organization's role", async () => {
       const { policy } = policyInContext(SYSTEM_ROLE_PERMISSIONS.owner);
 
-      await expect(policy.assertCanModify(ACTOR, roleIn('org-1'))).resolves.toBeUndefined();
+      await expect(policy.assertCanModify(ACTOR, roleIn(testId('org-1')))).resolves.toBeUndefined();
     });
 
     // A role lookup in an organization also returns the platform's global
     // roles: without this, an owner could rewrite `user` for every tenant.
     it.each([
       ['a global role', null, 'Global roles are managed by the platform'],
-      ["another organization's role", 'org-2', 'belongs to another organization'],
+      [
+        "another organization's role",
+        testId<OrganizationId>('org-2'),
+        'belongs to another organization',
+      ],
     ])('refuses the tenant owner %s (ROLE_006)', async (_label, organizationId, detail) => {
       const { policy } = policyInContext(SYSTEM_ROLE_PERMISSIONS.owner);
 
@@ -252,24 +258,28 @@ describe('roleActorOf', () => {
   // Dropped, the organization would build the ability on the platform's rules.
   it("reads the actor in the command's organization", () => {
     expect(
-      roleActorOf({ actorId: 'admin-1', actorRole: 'admin', organizationId: 'org-1' }),
+      roleActorOf({
+        actorId: testId('admin-1'),
+        actorRole: 'admin',
+        organizationId: testId('org-1'),
+      }),
     ).toEqual({ id: 'admin-1', role: 'admin', organizationId: 'org-1' });
   });
 
   it('is nobody for a command no person sent, whatever organization it names', () => {
-    expect(roleActorOf({ organizationId: 'org-1' })).toBeUndefined();
+    expect(roleActorOf({ organizationId: testId('org-1') })).toBeUndefined();
   });
 
   it('keeps the superadmin role from an admin, and no other role', async () => {
     const policy = policyFor([{ action: 'manage', subject: 'all' }]);
-    const admin = { id: 'admin-1', role: 'admin' };
+    const admin = { id: testId<UserId>('admin-1'), role: 'admin' };
     const superadminRole = RoleEntity.createNew({ name: 'superadmin' });
 
     await expect(policy.assertCanModify(admin, superadminRole)).rejects.toMatchObject({
       code: 'ROLE_009',
     });
     await expect(
-      policy.assertCanModify({ id: 'root', role: 'superadmin' }, superadminRole),
+      policy.assertCanModify({ id: testId('root'), role: 'superadmin' }, superadminRole),
     ).resolves.toBeUndefined();
     await expect(
       policy.assertCanModify(admin, RoleEntity.createNew({ name: 'user' })),

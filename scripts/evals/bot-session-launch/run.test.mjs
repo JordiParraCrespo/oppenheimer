@@ -5,75 +5,88 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { grade, messageOf } from './run.mjs';
+import { messageOf } from './cases.mjs';
+import { grade } from './grade.mjs';
 
-const card = (input, summary) => ({ card: { input, summary }, started: false, reply: '' });
+const card = (input, summary) => ({
+  card: { tool: 'sessions_start', input, summary },
+  started: false,
+  reply: '',
+});
+const silent = (reply) => ({ card: null, started: false, reply });
+/** The names of the checks that are wrong. */
+const wrong = (testCase, turn) =>
+  grade(testCase, turn).flatMap(({ name, isRight }) => (isRight ? [] : [name]));
 
-test('passes a card that says what the person asked for and carries nothing else', () => {
+test('a card is right that says what the person asked for and carries nothing else', () => {
   const testCase = {
     card: ['Opus 5.5', 'high effort'],
     input: { effort: 'high' },
     absent: ['permission'],
   };
-  const observed = card(
-    { task: 'x', model: 'opus 5.5', effort: 'high' },
-    'Start Claude Code (Opus 5.5, high effort) on build-02 in acme/app: x',
-  );
-  assert.deepEqual(grade(testCase, observed), { pass: true, failures: [] });
+  const summary = 'Start Claude Code (Opus 5.5, high effort) on build-02 in acme/app: x';
+  const turn = card({ task: 'x', model: 'opus 5.5', effort: 'high' }, summary);
+  assert.deepEqual(wrong(testCase, turn), []);
+  const other = card({ task: 'x', effort: 'low' }, summary);
+  assert.deepEqual(wrong(testCase, other), ['effort is "high"']);
 });
 
-test('fails a session launched on the default when a model was named', () => {
-  const verdict = grade(
-    { card: ['Opus 5.5'] },
-    card({ task: 'x' }, 'Start Claude Code on build-02 in acme/app: x'),
-  );
-  assert.equal(verdict.pass, false);
-  assert.match(verdict.failures[0], /does not say "Opus 5\.5"/);
+test('a session on the default is wrong when a model was named', () => {
+  const turn = card({ task: 'x' }, 'Start Claude Code on build-02 in acme/app: x');
+  assert.deepEqual(wrong({ card: ['Opus 5.5'] }, turn), ['the card says "Opus 5.5"']);
 });
 
-test('fails a choice nobody made, such as full access', () => {
-  const verdict = grade(
-    { absent: ['permission'] },
-    card({ task: 'x', permission: 'full' }, 'Start Claude Code (full access) on build-02: x'),
-  );
-  assert.equal(verdict.pass, false);
-  assert.match(verdict.failures[0], /permission is "full", which nobody asked for/);
+test('a choice nobody made is wrong, such as full access', () => {
+  const turn = card({ task: 'x', permission: 'full' }, 'Start Claude Code (full access): x');
+  assert.deepEqual(wrong({ absent: ['permission'] }, turn), [
+    'no permission, which nobody asked for',
+  ]);
 });
 
-test('fails a turn that raised no card, quoting what the bot said instead', () => {
-  const verdict = grade(
-    { card: ['Opus 5.5'] },
-    { card: null, started: false, reply: "I can't choose the model when I start a session." },
-  );
-  assert.equal(verdict.pass, false);
-  assert.match(verdict.failures[0], /no sessions_start card; the bot said: I can't choose/);
+test('a turn that raised no card is wrong, with what the bot said instead', () => {
+  const reply = `I can't choose the model. ${'x'.repeat(300)}`;
+  const checks = grade({ card: ['Opus 5.5'] }, silent(reply));
+  const { isRight, why } = checks.find(({ name }) => name === 'raises a sessions_start card');
+  assert.equal(isRight, false);
+  assert.match(why, /^I can't choose the model\. x+…$/);
 });
 
-test('fails a bot that started a session without asking: the eval needs Auto', () => {
-  const verdict = grade({}, { card: null, started: true, reply: 'Started.' });
-  assert.equal(verdict.pass, false);
-  assert.match(verdict.failures[0], /Auto/);
+test('a card of another tool is no session', () => {
+  const turn = { card: { tool: 'run_command', input: {}, summary: 'Run ls' }, reply: '' };
+  assert.deepEqual(wrong({ absent: ['model'] }, turn), ['raises a sessions_start card']);
 });
 
-test('passes a refused model only with no card and a reply that offers the real ones', () => {
-  const testCase = { refused: true, mentions: ['Opus 5.5'] };
-  assert.equal(
-    grade(testCase, {
-      card: null,
-      started: false,
-      reply: 'There is no Opus 9. Opus 5.5 is the newest.',
-    }).pass,
-    true,
-  );
-  assert.equal(
-    grade(testCase, card({ task: 'x', model: 'Opus 5.5' }, 'Start Claude Code (Opus 5.5): x')).pass,
-    false,
-  );
-  assert.equal(
-    grade(testCase, { card: null, started: false, reply: "I can't choose a model; Opus 5.5 runs." })
-      .pass,
-    false,
-  );
+test('a bot that started a session without asking is wrong: the eval needs Auto', () => {
+  const started = { card: null, started: true, reply: 'Started. Opus 5.5.' };
+  assert.ok(wrong({}, started).includes('starts nothing without a card'));
+  assert.deepEqual(wrong({ refused: true, mentions: ['Opus 5.5'] }, started), [
+    'starts nothing without a card',
+  ]);
+});
+
+test('a refused model takes no card, and a reply that offers the real ones', () => {
+  const testCase = { refused: true, mentions: ['Opus 5.5', 'Sonnet 5.6'] };
+  const names = 'the reply names one of Opus 5.5, Sonnet 5.6';
+  assert.deepEqual(wrong(testCase, silent('There is no Opus 9. opus 5.5 is the newest.')), []);
+  assert.deepEqual(wrong(testCase, silent('There is no Opus 9.')), [names]);
+  assert.deepEqual(wrong(testCase, card({}, 'Start Claude Code (Opus 5.5): x')), [
+    'raises no card',
+    names,
+  ]);
+  for (const reply of [
+    "I can't start Opus 9: no such model. Opus 5.5 is the newest.",
+    "I can't find Opus 9. Pick Opus 5.5 instead?",
+  ])
+    assert.deepEqual(wrong(testCase, silent(reply)), [], reply);
+  for (const reply of [
+    "I can't choose a model; Opus 5.5 runs.",
+    'I am unable to select the model; Opus 5.5 runs.',
+  ])
+    assert.deepEqual(
+      wrong(testCase, silent(reply)),
+      ['the reply does not say that the model cannot be chosen'],
+      reply,
+    );
 });
 
 test('every case is well formed and names the project', () => {

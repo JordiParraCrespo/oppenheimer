@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Open an artifact's public link. The person shares any page of their
@@ -6,10 +7,10 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  */
 export class ShareArtifactCommand extends CommandBase {
   /** The request's workspace; null when it acts in none. */
-  readonly organizationId: string | null;
+  readonly organizationId: OrganizationId | null;
   readonly artifactId: string;
   /** The bot that asks, held to its own pages; null for the person. */
-  readonly botId: string | null;
+  readonly botId: BotId | null;
   /** The page's revision when the share was decided (a bot's card); null to share it as it is. */
   readonly revision: string | null;
   /**

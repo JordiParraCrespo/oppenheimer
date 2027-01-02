@@ -1,3 +1,5 @@
+import { escapeRegExp } from '@oppenheimer/shared';
+
 /**
  * Just enough XML for AEMET's feeds: the hourly forecast, the warnings RSS and
  * a CAP warning are flat documents of known elements, none of which nests
@@ -53,7 +55,7 @@ function attributesOf(source: string): Record<string, string> {
 
 /** Every `<tag>` in `xml`, in document order, self-closing ones included. */
 export function xmlElements(xml: string, tag: string): XmlElement[] {
-  const name = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const name = escapeRegExp(tag);
   const pattern = new RegExp(`<${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</${name}\\s*>)`, 'g');
   return [...xml.matchAll(pattern)].map((match) => ({
     attributes: attributesOf(match[1] ?? ''),

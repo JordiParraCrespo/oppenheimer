@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
+import { projectIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
-import { uuidSchema } from './scalars.js';
 
 /**
  * `GET /plan/analytics`: Analytics' Work tab. How tasks, milestones and the
@@ -22,10 +22,14 @@ export const WORK_MILESTONES_MAX_LIMIT = 50;
 export const WORK_STAGES = ['todo', 'doing', 'review'] as const;
 export type WorkStage = (typeof WORK_STAGES)[number];
 
+/** Why the tasks completed have no cost: there were none, nothing measured them, or no price is known. */
+export const WORK_NO_COST_REASONS = ['none_completed', 'not_measured', 'no_price'] as const;
+export type WorkNoCostReason = (typeof WORK_NO_COST_REASONS)[number];
+
 export const workAnalyticsQuerySchema = z
   .object({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
   })
   .superRefine(dateRangeOfAtMost(WORK_ANALYTICS_MAX_DAYS));
 
@@ -40,7 +44,7 @@ export type WorkAnalyticsQueryInput = z.input<typeof workAnalyticsQuerySchema>;
 export const workMilestonesQuerySchema = paginationSchema
   .extend({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     limit: z.coerce
       .number<number>()
       .int()

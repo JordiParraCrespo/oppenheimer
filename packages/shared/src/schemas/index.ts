@@ -18,6 +18,7 @@ export * from './date-range.schema.js';
 export * from './device-account.schema.js';
 export * from './github.schema.js';
 export * from './host.schema.js';
+export * from './ids.js';
 export * from './inbox.schema.js';
 export * from './mail.schema.js';
 export * from './model-provider.schema.js';

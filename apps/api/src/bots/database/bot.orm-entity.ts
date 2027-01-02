@@ -1,4 +1,17 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
+import {
+  BOT_AVATAR_COLORS,
+  BOT_DESCRIPTION_MAX,
+  BOT_NAME_MAX,
+  BOT_PERMISSIONS,
+  BOT_PROVIDERS,
+  BOT_RUNTIMES,
+  BOT_URGENT_CHANNELS,
+  type BotId,
+  IDEMPOTENCY_KEY_MAX,
+  MODEL_ID_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -28,51 +41,45 @@ import {
   where: '"idempotencyKey" IS NOT NULL',
 })
 @Check('CHK_bot_name', `char_length(btrim("name")) > 0`)
-@Check(
-  'CHK_bot_avatar_color',
-  `"avatarColor" IN ('mint', 'tangerine', 'snow', 'sky', 'lilac', 'lemon', 'coral', 'moss')`,
-)
+@Check('CHK_bot_avatar_color', `"avatarColor" IN (${sqlList(BOT_AVATAR_COLORS)})`)
 @Check(
   'CHK_bot_avatar_face',
   `"avatarFace" IS NULL OR ("avatarFace" ->> 'hat' IN ('fedora', 'porkpie', 'bowler', 'tophat', 'cap', 'beanie') AND "avatarFace" ->> 'eyes' IN ('dots', 'happy', 'wink', 'big') AND "avatarFace" ->> 'mouth' IN ('smile', 'grin', 'o')) IS TRUE`,
 )
 @Check('CHK_bot_position', `"position" >= 0`)
-@Check('CHK_bot_permission', `"permission" IN ('ask', 'auto', 'full')`)
-@Check('CHK_bot_runtime', `"runtime" IN ('oppenheimer', 'host')`)
+@Check('CHK_bot_permission', `"permission" IN (${sqlList(BOT_PERMISSIONS)})`)
+@Check('CHK_bot_runtime', `"runtime" IN (${sqlList(BOT_RUNTIMES)})`)
 @Check(
   'CHK_bot_urgent_notices_to',
-  `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
+  `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN (${sqlList(BOT_URGENT_CHANNELS)})`,
 )
-@Check(
-  'CHK_bot_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
-)
+@Check('CHK_bot_provider', `"provider" IN (${sqlList(BOT_PROVIDERS)})`)
 @Check(
   'CHK_bot_sections',
   `"sections" <@ ARRAY['sessions', 'automations', 'plan']::character varying(16)[]`,
 )
 export class BotOrmEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: BotId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   /** The bot that made it through `create_bot` (`1791002400000-AddBotCreatedByBot`). */
   @Column({ type: 'uuid', nullable: true })
-  createdByBotId!: string | null;
+  createdByBotId!: BotId | null;
 
   /** The creating tool call's key, so a retried call finds the bot instead of making another. */
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: IDEMPOTENCY_KEY_MAX, nullable: true })
   idempotencyKey!: string | null;
 
-  @Column({ type: 'varchar', length: 80 })
+  @Column({ type: 'varchar', length: BOT_NAME_MAX })
   name!: string;
 
-  @Column({ type: 'varchar', length: 280, default: '' })
+  @Column({ type: 'varchar', length: BOT_DESCRIPTION_MAX, default: '' })
   description!: string;
 
   @Column({ type: 'varchar', length: 16, default: 'mint' })
@@ -89,12 +96,12 @@ export class BotOrmEntity {
   position!: number;
 
   @Column({ type: 'uuid', nullable: true })
-  homeHostId!: string | null;
+  homeHostId!: HostId | null;
 
   @Column({ type: 'varchar', length: 16, default: 'anthropic' })
   provider!: string;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: MODEL_ID_MAX, nullable: true })
   model!: string | null;
 
   @Column({ type: 'varchar', length: 16, nullable: true })

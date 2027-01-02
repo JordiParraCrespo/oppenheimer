@@ -7,7 +7,9 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
@@ -20,25 +22,28 @@ import {
   sessionTurnOf,
   subscriptionOf,
 } from '../../../../__tests__/bot-entities.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
+import {
+  botStallChecksFake,
+  botSubscriptionRepositoryFake,
+} from '../../__tests__/work-ports.spec-support';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
+import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
 } from '../../domain/subscriptions/bot-subscription.policy';
-import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
 import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
 import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
 import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
 
-const owner = emptyScope('owner-1', 'org-1');
-const SESSION = '33333333-3333-4333-8333-333333333333';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const SESSION = testId<SessionId>('33333333-3333-4333-8333-333333333333');
 
 function liveSession(state: TurnState, seq = 1, isResolved = false) {
   return sessionOf({
@@ -65,13 +70,15 @@ function setup(
   options: {
     read?: WorkSessionEntity | Error | (() => WorkSessionEntity);
     following?: BotSubscriptionEntity[];
+    /** The bot follows as many as it may: the write finds no room. */
+    full?: boolean;
     replacedWatch?: string;
     hints?: string[];
   } = {},
 ) {
   const subscriptions = {
-    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(
-      async (subscription) => subscription,
+    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(async (subscription) =>
+      options.full ? 'full' : subscription,
     ),
     findForBot: vi.fn<BotSubscriptionRepositoryPort['findForBot']>(
       async () => options.following ?? [],
@@ -97,14 +104,15 @@ function setup(
         : undefined,
     ),
   };
-  const stallChecks = {
-    schedule: vi.fn<BotStallChecksPort['schedule']>(async () => undefined),
-  };
+  const stallChecks = botStallChecksFake({
+    schedule: async () => undefined,
+  });
   const resolver = new BotSessionWatchResolver(
     repository,
     stallChecks,
     queryBusFake(queries.execute),
     commandBusFake(commands.execute),
+    CALL_CLOCK,
   );
   const factory = new BotWatchToolsFactory(
     resolver,
@@ -114,8 +122,8 @@ function setup(
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -124,6 +132,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['sessions:read', 'sessions:write'],
   };
   const call = (name: string, input: unknown) => {
@@ -177,7 +186,7 @@ describe('BotWatchToolsFactory', () => {
   });
 
   // What breaks this: a bot following a session its owner cannot read.
-  it('stores nothing for a session the owner cannot read, one that is closed, or past the cap', async () => {
+  it('stores nothing for a session the owner cannot read, one that is closed, or one past the cap', async () => {
     const refused = setup({ read: new AppError(SessionErrors.NOT_FOUND) });
     expect((await refused.call('watch_session', { session_id: SESSION })).isError).toBe(true);
     expect(refused.subscriptions.subscribe).not.toHaveBeenCalled();
@@ -187,14 +196,15 @@ describe('BotWatchToolsFactory', () => {
     expect(answer.content).toContain('is closed');
     expect(closed.subscriptions.subscribe).not.toHaveBeenCalled();
 
-    const many = Array.from({ length: BOT_SUBSCRIPTIONS_PER_BOT }, (_, index) =>
-      stored({ resourceId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }),
+    const full = setup({ full: true });
+    expect(await full.call('watch_session', { session_id: SESSION })).toMatchObject({
+      content: expect.stringContaining(`already follow ${BOT_SUBSCRIPTIONS_PER_BOT} sessions`),
+      isError: true,
+    });
+    expect(full.subscriptions.subscribe).toHaveBeenCalledWith(
+      expect.any(BotSubscriptionEntity),
+      BOT_SUBSCRIPTIONS_PER_BOT,
     );
-    const full = setup({ following: many });
-    expect((await full.call('watch_session', { session_id: SESSION })).content).toContain(
-      `already follow ${BOT_SUBSCRIPTIONS_PER_BOT} sessions`,
-    );
-    expect(full.subscriptions.subscribe).not.toHaveBeenCalled();
   });
 
   it("unwatches only the bot's own subscription, and lists what it follows", async () => {
@@ -261,7 +271,6 @@ describe('BotWatchToolsFactory', () => {
   // prompt) that the bot never hears of, since no state it waits on comes.
   it('owes the task it hands off a stall check a few minutes later', async () => {
     const { resolver, context, subscriptions, stallChecks } = setup();
-    const before = Date.now();
     await resolver.follow(context, SESSION, 'first_task');
     await resolver.follow(context, SESSION, { turn: 3 });
 
@@ -272,10 +281,14 @@ describe('BotWatchToolsFactory', () => {
       sessionId: SESSION,
       turn: 1,
       check: 1,
-      look: expect.objectContaining({ step: -1 }),
+      look: expect.objectContaining({ step: -1, since: CALL_AT.getTime() }),
     });
     expect(sent.turn).toBe(3);
-    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
   });
 
   // What breaks this: a bot that watches a session it did not start (the
@@ -283,12 +296,19 @@ describe('BotWatchToolsFactory', () => {
   // gone quiet half way sits unseen.
   it('owes a watched running task its looks, from the session as it is now', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 2) });
-    const before = Date.now();
     const result = await call('watch_session', { session_id: SESSION });
     const [[first, firstAt]] = stallChecks.schedule.mock.calls;
     expect(stallChecks.schedule).toHaveBeenCalledTimes(1);
-    expect(first).toMatchObject({ turn: 2, check: 1, look: { step: -1 } });
-    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(first).toMatchObject({
+      turn: 2,
+      check: 1,
+      look: { step: -1, since: CALL_AT.getTime() },
+    });
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
     expect(result.content).toContain('when something moved');
   });
 
@@ -419,6 +439,8 @@ describe('wait_for_session', () => {
     const { call, queries } = setup({ read: liveSession('completed') });
     const result = await call('wait_for_session', { session_id: SESSION, seconds: 30 });
     expect(result.content).toMatch(/finished its task \(after 0s\)/);
+    // The chat names the session over what the bot says it heard.
+    expect(result.data?.sessionId).toBe(SESSION);
     expect(queries.execute).toHaveBeenCalledTimes(1);
     expect(queries.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: SESSION });
   });
@@ -442,6 +464,27 @@ describe('wait_for_session', () => {
     const waiting = call('wait_for_session', { session_id: SESSION, seconds: 10 });
     await vi.advanceTimersByTimeAsync(10_000);
     expect((await waiting).content).toMatch(/still working after 9s/);
+  });
+
+  // What breaks this: a machine whose clock is set while a bot waits, which
+  // would end the wait at once, or hold the turn for as long as it went back.
+  it.each([
+    ['forward', '2027-01-01T00:00:00Z'],
+    ['back', '2020-01-01T00:00:00Z'],
+  ])('waits as long as it was asked when the clock is set %s meanwhile', async (_, setTo) => {
+    vi.useFakeTimers();
+    let answered = false;
+    const { call, queries } = setup({ read: liveSession('in_progress') });
+    const waiting = call('wait_for_session', { session_id: SESSION, seconds: 9 }).finally(() => {
+      answered = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.setSystemTime(new Date(setTo));
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await waiting).content).toMatch(/still working after 9s/);
+    expect(queries.execute).toHaveBeenCalledTimes(4);
   });
 
   // What breaks this: a turn idling on a session minute after minute instead

@@ -2,15 +2,19 @@
  * A follow-up's transitions: a look claimed, what a check found, and its
  * three ends. Which job does what is `bot-follow-up.policy.spec.ts`.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 const NOW = new Date('2026-11-29T15:00:00Z');
-const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+const later = (minutes: number) => Time.fromDate(NOW).add(Duration.minutes(minutes)).toDate();
 
 function start(): BotFollowUpEntity {
   return BotFollowUpEntity.start({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     originTurnId: 'turn-1',
     conversationId: 'bot-1',
     target: 'staging.example.com/health',
@@ -66,9 +70,11 @@ describe('BotFollowUpEntity', () => {
     const followUp = start();
     followUp.cancel(later(1));
     expect(followUp.status).toBe('cancelled');
-    expect(() => followUp.record('done', { state: 'ok', evidence: null }, later(2))).toThrow();
-    expect(() => followUp.claimLook(later(3))).toThrow();
-    expect(() => followUp.expire(later(3))).toThrow();
+    expect(() => followUp.record('done', { state: 'ok', evidence: null }, later(2))).toThrow(
+      INVALID,
+    );
+    expect(() => followUp.claimLook(later(3))).toThrow(INVALID);
+    expect(() => followUp.expire(later(3))).toThrow(INVALID);
   });
 
   it('counts the looks it claims', () => {

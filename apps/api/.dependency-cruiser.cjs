@@ -290,17 +290,7 @@ module.exports = {
       comment:
         'A DI token is how a class is handed a port. A controller needs none: it dispatches, and the handler asks the port.',
       severity: 'error',
-      from: {
-        path: '\\.controller\\.ts$',
-        pathNot: [
-          // These four ask the avatar storage for the avatar’s link and hand it to the
-          // mapper. They wait for `GetProfileQuery` to answer the link beside the account.
-          '^src/profile/commands/delete-avatar/delete-avatar\\.http\\.controller\\.ts$',
-          '^src/profile/commands/update-profile/update-profile\\.http\\.controller\\.ts$',
-          '^src/profile/commands/upload-avatar/upload-avatar\\.http\\.controller\\.ts$',
-          '^src/profile/queries/get-profile/get-profile\\.http\\.controller\\.ts$',
-        ],
-      },
+      from: { path: '\\.controller\\.ts$' },
       to: { path: '\\.di-tokens\\.ts$' },
     },
     {
@@ -351,14 +341,7 @@ module.exports = {
           `^src/${MODULE}/[^/]+\\.(mapper|di-tokens|resource)\\.ts$`,
           `^src/${MODULE}/(database|infrastructure)/[^/]+\\.mapper\\.ts$`,
         ],
-        pathNot: [
-          ...TESTS,
-          // These three make an empty folder for one call of the bots’ engine and remove it.
-          // They wait for B-21 in QUALITY-BACKLOG.md: with none given, the engine makes its own.
-          '^src/bots-chat/application/turns/bot-completion\\.resolver\\.ts$',
-          '^src/bots-chat/application/turns/bot-subagent-runner\\.factory\\.ts$',
-          '^src/bots-chat/commands/run-bot-turn/run-bot-turn\\.command-handler\\.ts$',
-        ],
+        pathNot: TESTS,
       },
       to: {
         dependencyTypesNot: ['type-only'],

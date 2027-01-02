@@ -6,7 +6,7 @@ import {
   mondayOf,
 } from '../time/index.js';
 import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
-import { uuidSchema } from './scalars.js';
+import { projectIdSchema } from './ids.js';
 
 /**
  * `GET /plan/stats`: Plan's Stats, per week of a period and compared with the
@@ -17,10 +17,14 @@ import { uuidSchema } from './scalars.js';
 /** The longest period one read covers: a year and a week. */
 export const PLAN_STATS_MAX_DAYS = 371;
 
+/** Which agents a period's tokens were measured for: the headless ones, the only ones that report them, or none. */
+export const PLAN_TOKENS_MEASURED = ['headless', 'none'] as const;
+export type PlanTokensMeasured = (typeof PLAN_TOKENS_MEASURED)[number];
+
 export const planStatsQuerySchema = z
   .object({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     /** Also answer the period of the same length just before `from`. */
     compare: z
       .enum(['true', 'false'])

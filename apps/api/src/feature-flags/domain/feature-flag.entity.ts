@@ -4,6 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { UserId } from '@oppenheimer/shared';
 import type { FlagConfig, FlagRule, FlagServe, FlagValue } from '@oppenheimer/shared/feature-flags';
 import { FlagConfigurationChangedDomainEvent } from './events/flag-configuration-changed.domain-event';
 
@@ -27,7 +28,7 @@ export interface FlagTargeting {
 
 /** Who changed something and why — recorded on the audit trail with the diff. */
 export interface FlagChange {
-  actorId: string | null;
+  actorId: UserId | null;
   comment?: string | null;
 }
 
@@ -110,12 +111,12 @@ export class FeatureFlagEntity extends AggregateRoot<FeatureFlagProps> {
   }
 
   /** Validity against the catalog is the handler's check. */
-  replaceTargeting(targeting: FlagTargeting, change: FlagChange): void {
+  replaceTargeting(targeting: FlagTargeting, change: FlagChange, now: Date): void {
     const before = this.targetingSnapshot();
     this.props.enabled = targeting.enabled;
     this.props.rules = targeting.rules;
     this.props.fallthrough = targeting.fallthrough;
-    this.touch(change);
+    this.touch(change, now);
     this.record('targeting_updated', change, before);
   }
 
@@ -123,18 +124,18 @@ export class FeatureFlagEntity extends AggregateRoot<FeatureFlagProps> {
    * Flip the master switch. Returns whether anything changed — pulling a
    * switch that is already pulled is not an event worth auditing.
    */
-  setEnabled(enabled: boolean, change: FlagChange): boolean {
+  setEnabled(enabled: boolean, change: FlagChange, now: Date): boolean {
     if (this.props.enabled === enabled) return false;
     const before = this.targetingSnapshot();
     this.props.enabled = enabled;
-    this.touch(change);
+    this.touch(change, now);
     this.record('toggled', change, before);
     return true;
   }
 
-  private touch(change: FlagChange): void {
+  private touch(change: FlagChange, now: Date): void {
     this.props.updatedBy = change.actorId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

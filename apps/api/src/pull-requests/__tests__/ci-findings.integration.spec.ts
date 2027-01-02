@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { CiFindingMapper } from '../database/ci-finding.mapper';
@@ -17,10 +18,10 @@ import { CiFindingEntity, type CiFindingProps } from '../domain/ci-finding.entit
 describe('CI findings (integration)', () => {
   let dataSource: DataSource;
   let findings: CiFindingRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (organization: string): AccessScope => ({
+  const scopeOf = (organization: OrganizationId): AccessScope => ({
     userId,
     organizationId: organization,
     teamIds: [],
@@ -47,8 +48,8 @@ describe('CI findings (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -58,7 +59,7 @@ describe('CI findings (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = randomUUID();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,

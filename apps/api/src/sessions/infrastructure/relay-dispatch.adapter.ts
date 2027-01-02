@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import { CODING_AGENTS, type CodingAgentId, isCodingAgentId } from '@oppenheimer/shared/agents';
 import type {
   ProtocolMessage,
@@ -215,13 +216,13 @@ export class RelayDispatchAdapter implements SessionDispatchPort {
     return this.withLink(session, () => NOT_SUPPORTED);
   }
 
-  prepareRefusal(hostId: string): 'host_offline' | 'not_supported' | null {
+  prepareRefusal(hostId: HostId): 'host_offline' | 'not_supported' | null {
     const link = this.links.find(hostId);
     if (!link) return 'host_offline';
     return link.capabilities.includes('repository.prepare') ? null : 'not_supported';
   }
 
-  prepare(hostId: string, spec: SessionPrepareSpec): SessionDispatchOutcome {
+  prepare(hostId: HostId, spec: SessionPrepareSpec): SessionDispatchOutcome {
     const link = this.links.find(hostId);
     if (!link) return OFFLINE;
     if (!link.capabilities.includes('repository.prepare')) return NOT_SUPPORTED;
@@ -322,23 +323,27 @@ function launchFrame(
   session: WorkSessionEntity,
   agent: CodingAgentId,
 ): SessionCreateMessage['launch'] {
-  const { model, permission, effort, teleport, remoteProject } = session.launch;
-  // An Antigravity cloud session opens its conversation in the Remote Agents
-  // project of the session's project's name, and keeps it at Google: the
-  // session's id is not sent as a conversation the runner would look for.
-  const conversation = teleport
-    ? { teleport }
-    : remoteProject && CODING_AGENTS[agent]?.launch.remote
-      ? { remote: { project: remoteProject } }
-      : CODING_AGENTS[agent]?.launch.conversation?.create
-        ? { conversation: session.id }
-        : {};
+  const { model, permission, effort } = session.launch;
   return {
     ...(model ? { model } : {}),
     ...(permission ? { permission } : {}),
     ...(effort ? { effort } : {}),
-    ...conversation,
+    ...conversationOf(session, agent),
   };
+}
+
+function conversationOf(
+  session: WorkSessionEntity,
+  agent: CodingAgentId,
+): Pick<NonNullable<SessionCreateMessage['launch']>, 'teleport' | 'remote' | 'conversation'> {
+  const { teleport, remoteProject } = session.launch;
+  if (teleport) return { teleport };
+  const launch = CODING_AGENTS[agent]?.launch;
+  // An Antigravity cloud session opens its conversation in the Remote Agents
+  // project of the session's project's name, and keeps it at Google: the
+  // session's id is not sent as a conversation the runner would look for.
+  if (remoteProject && launch?.remote) return { remote: { project: remoteProject } };
+  return launch?.conversation?.create ? { conversation: session.id } : {};
 }
 
 function placeOf(

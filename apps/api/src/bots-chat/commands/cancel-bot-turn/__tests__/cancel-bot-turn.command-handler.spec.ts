@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { CancelBotTurnCommand } from '../cancel-bot-turn.command';
@@ -14,13 +16,13 @@ import { CancelBotTurnCommandHandler } from '../cancel-bot-turn.command-handler'
  * ended here, under the worker that is still writing it; a turn that ended
  * meanwhile announced to the console as cancelled.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function queued(): BotTurnEntity {
   return BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -34,10 +36,10 @@ function setup(turn: BotTurnEntity | null, won = true) {
     requestCancel: async () => true,
   } satisfies Partial<BotTurnRepositoryPort>);
   const stream = botStreamFake({ publish: async () => undefined });
-  const handler = new CancelBotTurnCommandHandler(turns, stream);
+  const handler = new CancelBotTurnCommandHandler(turns, stream, CALL_CLOCK);
   const run = () =>
     handler.execute(
-      new CancelBotTurnCommand({ scope, botId: 'bot-1', turnId: turn?.id ?? 'turn-1' }),
+      new CancelBotTurnCommand({ scope, botId: testId('bot-1'), turnId: turn?.id ?? 'turn-1' }),
     );
   return { turns, stream, run };
 }
@@ -50,7 +52,7 @@ describe('CancelBotTurnCommandHandler', () => {
     expect(await run()).toBe(turn.id);
 
     expect(turns.findOne).toHaveBeenCalledWith(scope, 'bot-1', turn.id);
-    expect(turns.finish.mock.calls[0][0].status).toBe('cancelled');
+    expect(turns.finish.mock.calls[0][0]).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
     expect(stream.publish).toHaveBeenCalledWith('bot-1', {
       type: 'turn',
       turnId: turn.id,
@@ -71,7 +73,7 @@ describe('CancelBotTurnCommandHandler', () => {
 
     await run();
 
-    expect(turns.requestCancel).toHaveBeenCalledWith(turn, expect.any(Date));
+    expect(turns.requestCancel).toHaveBeenCalledWith(turn, CALL_AT);
     expect(turns.finish).not.toHaveBeenCalled();
     expect(stream.publish).not.toHaveBeenCalled();
   });

@@ -6,21 +6,22 @@
  * `bot_computer_test.go`.
  */
 
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { BotComputerResolver } from '../application/home/bot-computer.resolver';
-import type { BotHomeFilesPort } from '../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
-import { botRepositoryFake } from './bots-ports.spec-support';
+import { NOW } from './bot-clock.spec-support';
+import { botHomeFilesFake, botRepositoryFake } from './bots-ports.spec-support';
 
-const userId = randomUUID();
-const organizationId = randomUUID();
-const HOST = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
+const HOST = newId<HostId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -47,25 +48,24 @@ function setup(options: { onHost: boolean; hostRefused?: boolean }) {
     homeHostId: options.onHost ? HOST : null,
     provider: 'anthropic',
   });
-  if (options.onHost) bot.edit({ runtime: 'host' });
+  if (options.onHost) bot.edit({ runtime: 'host' }, NOW);
   const bots = {
     findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => {
+  const hosts = hostAccessFake({
+    assertUsable: async () => {
       if (options.hostRefused)
         throw new AppError({ code: 'HOSTS_001', message: 'Host not found', httpStatus: 404 });
       return { probedTools: null };
-    }),
-  } satisfies HostAccessPort;
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(),
-    look: vi.fn<BotHomeFilesPort['look']>(async () => ({ kind: 'listed', view: VIEW })),
-    read: vi.fn<BotHomeFilesPort['read']>(async () => ({
+    },
+  });
+  const homes = botHomeFilesFake({
+    look: async () => ({ kind: 'listed', view: VIEW }),
+    read: async () => ({
       kind: 'read',
       file: { text: 'hi', bytes: 2, truncated: false, binary: false },
-    })),
-  } satisfies BotHomeFilesPort;
+    }),
+  });
   const resolver = new BotComputerResolver(
     new BotLookupResolver(botRepositoryFake(bots)),
     hosts,
@@ -120,6 +120,13 @@ describe('BotComputerResolver', () => {
     await expect(resolver.look(scope, bot.id)).rejects.toMatchObject({
       code: 'BOTS_056',
       extensions: { reason: 'timed_out' },
+      reported: false,
+    });
+    // The host answered and the read failed: that may be the runner's bug.
+    homes.look.mockResolvedValueOnce({ kind: 'failed', code: 'RUNNER_500' });
+    await expect(resolver.look(scope, bot.id)).rejects.toMatchObject({
+      code: 'BOTS_056',
+      reported: true,
     });
   });
 
@@ -137,6 +144,7 @@ describe('BotComputerResolver', () => {
     await expect(resolver.read(scope, bot.id, { job: 'j0123456789ab' })).rejects.toMatchObject({
       code: 'BOTS_056',
       extensions: { reason: 'host_offline' },
+      reported: false,
     });
   });
 });

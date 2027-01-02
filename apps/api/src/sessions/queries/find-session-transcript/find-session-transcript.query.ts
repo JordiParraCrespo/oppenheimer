@@ -1,11 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { SessionTranscriptFrom } from '@oppenheimer/shared';
+import type { SessionId, SessionTranscriptFrom } from '@oppenheimer/shared';
 
 /** A page of a session's conversation, read off its host now. */
 export class FindSessionTranscriptQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
+  readonly sessionId: SessionId;
   /** Where the last page ended, as this API minted it; absent for the latest turns. */
   readonly cursor?: string;
   readonly limit: number;
@@ -14,7 +14,7 @@ export class FindSessionTranscriptQuery extends QueryBase {
 
   constructor(props: {
     scope: AccessScope;
-    sessionId: string;
+    sessionId: SessionId;
     cursor?: string;
     limit: number;
     from?: SessionTranscriptFrom;

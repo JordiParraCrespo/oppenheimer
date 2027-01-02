@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Paginated } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import type { AccessGrantEntity } from '../domain/access-grant.entity';
 import { AccessGrantOrmEntity } from './access-grant.orm-entity';
 import type { AccessGrantRepositoryPort } from './access-grant.repository.port';
@@ -21,7 +22,7 @@ export class AccessGrantRepository implements AccessGrantRepositoryPort {
   }
 
   async findOneInOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     id: string,
   ): Promise<Option<AccessGrantEntity>> {
     const record = await this.repository.findOneBy({ id, organizationId });
@@ -29,7 +30,7 @@ export class AccessGrantRepository implements AccessGrantRepositoryPort {
   }
 
   async findPageInOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     { page, limit }: { page: number; limit: number },
   ): Promise<Paginated<AccessGrantEntity>> {
     const [records, count] = await this.repository.findAndCount({
@@ -55,8 +56,20 @@ export class AccessGrantRepository implements AccessGrantRepositoryPort {
     return (result.affected ?? 0) > 0;
   }
 
+  async deleteForUser(
+    organizationId: OrganizationId,
+    userId: UserId,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.delete(AccessGrantOrmEntity, {
+      organizationId,
+      principalType: 'user',
+      principalId: userId,
+    });
+  }
+
   async findActiveForPrincipals(
-    organizationId: string,
+    organizationId: OrganizationId,
     principals: readonly { principalType: string; principalId: string }[],
   ): Promise<AccessGrantEntity[]> {
     if (principals.length === 0) return [];

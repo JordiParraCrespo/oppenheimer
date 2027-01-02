@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
+
+/** The longest name of a key that is kept; a vendor may give a longer one, which is cut. */
+export const CLOUD_AGENT_KEY_NAME_MAX = 100;
 
 export interface CloudAgentCredentialProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose key it is. Only they read it, and only their agents run on it. */
-  userId: string;
+  userId: UserId;
   provider: CloudAgentProviderId;
   /** The key, sealed under `CLOUD_AGENTS_KEY`; never in the clear at rest. */
   sealedKey: Buffer;
@@ -22,11 +25,6 @@ export interface CloudAgentCredentialProps {
   accountId: string | null;
 }
 
-/** The four characters a stored key is told apart by. */
-export function keyHintOf(apiKey: string): string {
-  return apiKey.slice(-4);
-}
-
 /**
  * A person's own key for one cloud agent vendor:
  * what their cloud agents are launched and followed with. One per person,
@@ -41,10 +39,10 @@ export class CloudAgentCredentialEntity extends AggregateRoot<CloudAgentCredenti
     return new CloudAgentCredentialEntity({ id: randomUUID(), props });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get provider(): CloudAgentProviderId {

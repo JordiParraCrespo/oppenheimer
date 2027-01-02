@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { type BotId, botDefaultModel, type OrganizationId } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -86,7 +86,7 @@ export class DeliverBotAnswerCommandHandler
   }
 
   /** The workspace's bot, or null once it is deleted. */
-  private async botOrNull(organizationId: string, botId: string): Promise<BotEntity | null> {
+  private async botOrNull(organizationId: OrganizationId, botId: BotId): Promise<BotEntity | null> {
     try {
       return await this.access.bot(organizationId, botId);
     } catch (error) {

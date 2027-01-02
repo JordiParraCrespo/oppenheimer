@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, type CacheLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { AppError, Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
 } from '../../database/github-user-grant.repository.port';
+import { GithubErrors } from '../../domain/github.errors';
 import {
   GITHUB_APP,
   GITHUB_USER_GRANT_REPOSITORY,
@@ -16,11 +18,14 @@ import type {
   GithubUserTokens,
 } from '../../infrastructure/github-app.port';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
+import { GithubUpstreamFailedError } from '../github-errors.factory';
 
 /** Refreshed this long before GitHub's expiry, so a request never races it. */
 const REFRESH_MARGIN = Duration.minutes(5);
 /** One refresh per person at a time: GitHub rotates the refresh token on every use. */
 const REFRESH_LOCK_SECONDS = 30;
+/** How long a request that found the refresh taken waits before it reads what that one stored. */
+const OTHER_REFRESH_WAIT = Duration.seconds(1);
 
 /** A usable user token and the account it acts as. A live credential: never logged. */
 export interface GithubActor {
@@ -35,7 +40,8 @@ export interface GithubActor {
  *
  * A grant that cannot be opened (sealed under a replaced key) or refreshed
  * (revoked on GitHub, refresh token expired) is dropped, and the person is asked
- * to connect GitHub again; nothing falls back to acting as somebody else.
+ * to connect GitHub again; nothing falls back to acting as somebody else. One GitHub
+ * could not answer about is kept.
  */
 @Injectable()
 export class GithubUserGrantResolver {
@@ -53,7 +59,7 @@ export class GithubUserGrantResolver {
   ) {}
 
   /** Keeps what an install redirect handed over. Without a key there is nothing to keep it under. */
-  async keep(userId: string, user: GithubUserIdentity, tokens: GithubUserTokens): Promise<void> {
+  async keep(userId: UserId, user: GithubUserIdentity, tokens: GithubUserTokens): Promise<void> {
     if (!this.sealer.isConfigured()) return;
     await this.grants.upsert({
       userId,
@@ -64,15 +70,18 @@ export class GithubUserGrantResolver {
   }
 
   /** The person's login on GitHub, or null when they have not connected. */
-  async loginOf(userId: string): Promise<string | null> {
-    return (await this.grants.findByUserId(userId))?.login ?? null;
+  async loginOf(userId: UserId): Promise<string | null> {
+    const found = await this.grants.findByUserId(userId);
+    return found.isSome() ? found.unwrap().login : null;
   }
 
-  /** A token to act as the person with, refreshed when it is about to lapse; null when there is none. */
-  async actorFor(userId: string): Promise<GithubActor | null> {
+  /** A token to act as the person with, refreshed when it is about to lapse; null when there is none.
+   * Throws when there is one that could not be renewed just now. */
+  async actorFor(userId: UserId): Promise<GithubActor | null> {
     if (!this.sealer.isConfigured()) return null;
-    const grant = await this.grants.findByUserId(userId);
-    if (!grant) return null;
+    const found = await this.grants.findByUserId(userId);
+    if (found.isNone()) return null;
+    const grant = found.unwrap();
     const now = this.clock.now();
     if (isFresh(grant, now) || !isRefreshable(grant, now)) return this.use(grant, now);
     let lock: CacheLock | null;
@@ -90,20 +99,23 @@ export class GithubUserGrantResolver {
         userId,
         reason: loggedError(error),
       });
-      return null;
+      throw notRenewed(error);
     }
     if (!lock) {
       // Another request holds the refresh: read what it stored, and never drop the grant over a race.
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-      const after = await this.grants.findByUserId(userId);
+      await new Promise((resolve) => setTimeout(resolve, OTHER_REFRESH_WAIT.toMilliseconds()));
+      const stored = await this.grants.findByUserId(userId);
+      if (stored.isNone()) return null;
+      const after = stored.unwrap();
       const later = this.clock.now();
-      return after && isFresh(after, later) ? this.use(after, later) : null;
+      if (isFresh(after, later)) return this.use(after, later);
+      throw notRenewed();
     }
     try {
       // Read again under the lock: a refresh that ended since the first read
       // has spent that refresh token, and GitHub would refuse it.
       const current = await this.grants.findByUserId(userId);
-      return current ? await this.use(current, this.clock.now()) : null;
+      return current.isSome() ? await this.use(current.unwrap(), this.clock.now()) : null;
     } finally {
       await lock.release();
     }
@@ -111,27 +123,51 @@ export class GithubUserGrantResolver {
 
   /**
    * Acts with the grant as it stands, refreshing it first when it is about to
-   * lapse; the caller then holds the refresh lock. A grant that fails is dropped; one
-   * the person gave meanwhile, by connecting again, is neither overwritten nor dropped.
+   * lapse; the caller then holds the refresh lock. A grant that is of no more use is
+   * dropped; one the person gave meanwhile, by connecting again, is neither
+   * overwritten nor dropped. Any other failure says nothing about the grant: it is
+   * kept, and the caller hears why.
    */
   private async use(grant: GithubUserGrantRecord, now: Time): Promise<GithubActor | null> {
-    const { userId } = grant;
+    const fresh = isFresh(grant, now);
+    if (!fresh && !isRefreshable(grant, now)) {
+      return this.dropped(grant, 'The refresh token has lapsed');
+    }
+    const sealed = fresh ? grant.accessTokenSealed : grant.refreshTokenSealed;
+    const token = sealed && this.opened(sealed);
+    if (!token) return this.dropped(grant, 'It cannot be opened with the current key');
+    if (fresh) return this.actorOf(grant, token);
+
+    let tokens: GithubUserTokens;
     try {
-      if (isFresh(grant, now))
-        return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
-      if (!isRefreshable(grant, now)) throw new Error('The refresh token has lapsed');
-      const tokens = await this.github.refreshUserToken(this.sealer.open(grant.refreshTokenSealed));
-      await this.grants.replace(grant, { ...grant, ...this.sealed(tokens) });
-      return this.actorOf(grant, tokens.accessToken);
+      tokens = await this.github.refreshUserToken(token);
     } catch (error) {
-      this.logger.warn({
-        message: 'A GitHub user grant could not be used; the person must connect again',
-        userId,
-        reason: loggedError(error),
-      });
-      await this.grants.drop(grant);
+      if (isCode(error, GithubErrors.AUTHORIZATION_CODE_REJECTED)) {
+        return this.dropped(grant, loggedError(error));
+      }
+      throw isCode(error, GithubErrors.UPSTREAM_FAILED) ? notRenewed(error) : error;
+    }
+    await this.grants.replace(grant, { ...grant, ...this.sealed(tokens) });
+    return this.actorOf(grant, tokens.accessToken);
+  }
+
+  /** What was sealed, or null when it was sealed under a key since replaced. */
+  private opened(sealed: Buffer): string | null {
+    try {
+      return this.sealer.open(sealed);
+    } catch {
       return null;
     }
+  }
+
+  private async dropped(grant: GithubUserGrantRecord, reason: string): Promise<null> {
+    this.logger.warn({
+      message: 'A GitHub user grant could not be used; the person must connect again',
+      userId: grant.userId,
+      reason,
+    });
+    await this.grants.drop(grant);
+    return null;
   }
 
   private actorOf(grant: GithubUserGrantRecord, token: string): GithubActor {
@@ -153,6 +189,22 @@ function isFresh(grant: GithubUserGrantRecord, now: Time): boolean {
     !grant.accessExpiresAt ||
     Time.fromDate(grant.accessExpiresAt).since(now).compareTo(REFRESH_MARGIN) > 0
   );
+}
+
+function isCode(error: unknown, entry: { code: string }): error is AppError {
+  return error instanceof AppError && error.code === entry.code;
+}
+
+/**
+ * A grant that is still good and could not be renewed just now. `sent: false` says
+ * that what the token was for never left, so whoever asked may ask again.
+ */
+function notRenewed(cause?: unknown): AppError {
+  return new GithubUpstreamFailedError({
+    detail: 'Your GitHub token could not be renewed just now. Try again in a moment.',
+    extensions: { sent: false },
+    cause,
+  });
 }
 
 /** Whether it holds a refresh token GitHub would still take. */

@@ -10,11 +10,11 @@ import {
   runsOf,
   type Verdict,
 } from '../verdict';
-import { arg } from './flags';
+import { arg, type EvalFlags, refuseOtherFlags } from './flags';
 import { writeReport } from './report';
 
 export interface EvalCommand<C extends { id: string }, V, T, N extends string>
-  extends Omit<EvalSpec<C, V, T, N>, 'runs'> {
+  extends Omit<EvalSpec<C, V, T, N>, 'runs' | 'onRun'> {
   /** The eval's folder: its report goes to `reports/` in it. */
   dir: string;
   /** What ran it, printed and kept in the report: the model, the engine. */
@@ -22,11 +22,15 @@ export interface EvalCommand<C extends { id: string }, V, T, N extends string>
   /** Runs of each case unless `--runs` says; 3 unless this does. */
   runs?: number;
   pass?: PassRule;
+  /** The eval's own flags. With them, anything but these, `--case` and `--runs` is refused. */
+  flags?: EvalFlags;
+  /** Whether `--case <name>` asks for this case; its id does unless this says. */
+  isCalled?(item: C, name: string): boolean;
   /** Has the judge read known examples first; one misread and no case runs. */
   prove?: () => Promise<JudgeProof<unknown, unknown>>;
   /** Two of the variants to set against each other; the eval's own verdict is then `after`'s. */
   compare?: { before: NoInfer<N>; after: NoInfer<N> };
-  /** What a case's line says of its runs beside how many were right. */
+  /** What a case's line says of its runs beside how many were right, and the totals' line of all of them. */
   summary?(runs: Run<T>[]): string;
   /** What a run's line shows of its turn. */
   show?(turn: T, item: C): string;
@@ -73,9 +77,11 @@ export async function evalCommand<C extends { id: string }, V, T, N extends stri
 async function run<C extends { id: string }, V, T, N extends string>(
   command: EvalCommand<C, V, T, N>,
 ): Promise<0 | 1 | 2> {
+  if (command.flags) refuseOtherFlags({ ...command.flags, case: 'string', runs: 'string' });
   const only = arg('case');
   const runs = Number(arg('runs') ?? command.runs ?? 3);
-  const cases = command.cases.filter((item) => !only || item.id === only);
+  const isCalled = command.isCalled ?? ((item: C, name: string) => item.id === name);
+  const cases = command.cases.filter((item) => !only || isCalled(item, only));
   if (cases.length === 0) throw new Error(only ? `No case "${only}".` : 'The eval has no cases.');
 
   if (command.prove) {
@@ -95,7 +101,16 @@ async function run<C extends { id: string }, V, T, N extends string>(
     console.log(`judge: ${proof.read}/${proof.read} examples read right`);
   }
 
-  const result = await runEval({ ...command, cases, runs });
+  const startedAt = new Date();
+  const report = (data: object) =>
+    writeReport(command.dir, { ...command.about, runs, ...data }, startedAt);
+  // After each run, so that one that is stopped leaves what it paid for.
+  const ended: Run<T>[] = [];
+  const onRun = (run: Run<T>) => {
+    ended.push(run);
+    report({ verdict: 'unfinished', results: ended });
+  };
+  const result = await runEval({ ...command, cases, runs, onRun });
   const width = Math.max(...result.caseIds.map((id) => id.length));
   const verdicts = {} as Record<N, CaseVerdict[]>;
   for (const variant of result.variants) {
@@ -119,8 +134,9 @@ async function run<C extends { id: string }, V, T, N extends string>(
   const right = judged.reduce((sum, each) => sum + each.tally.right, 0);
   const failed = judged.filter((each) => each.verdict === 'fail').length;
   const open = judged.filter((each) => each.verdict === 'unsure').length;
+  const total = command.summary?.(result.runs.filter((each) => !after || each.variant === after));
   console.log(
-    `\n${Object.values(command.about).join(', ')}: ${right}/${judged.length * runs} runs right; ${failed} of ${judged.length} cases failed${open ? `, ${open} could not be decided` : ''}.`,
+    `\n${Object.values(command.about).join(', ')}: ${right}/${judged.length * runs} runs right; ${failed} of ${judged.length} cases failed${open ? `, ${open} could not be decided` : ''}.${total ? ` ${total}` : ''}`,
   );
   if (comparison) {
     const words = {
@@ -132,9 +148,7 @@ async function run<C extends { id: string }, V, T, N extends string>(
       `${after} is ${words[comparison.outcome]} ${before}${comparison.worse.length ? `; it now fails ${comparison.worse.join(', ')}` : ''}.`,
     );
   }
-  console.log(
-    `Report: ${writeReport(command.dir, { ...command.about, runs, verdict, verdicts, comparison, results: result.runs })}`,
-  );
+  console.log(`Report: ${report({ verdict, verdicts, comparison, results: result.runs })}`);
   return exitCodeOf(verdict, comparison);
 }
 

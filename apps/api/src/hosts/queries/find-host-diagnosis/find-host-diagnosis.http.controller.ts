@@ -11,6 +11,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -46,7 +47,7 @@ export class FindHostDiagnosisHttpController {
   @ApiProblemResponse({ status: 504, description: 'No answer', code: 'HOSTS_012' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: HostId,
   ): Promise<HostDiagnosisResponseDto> {
     const findings = await this.queryBus.execute<FindHostDiagnosisQuery, HostFinding[]>(
       new FindHostDiagnosisQuery(scope, id),

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BotProvider, BotTurnOrigin } from '@oppenheimer/shared';
+import type { BotId, BotProvider, BotTurnOrigin, OrganizationId } from '@oppenheimer/shared';
 import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -8,8 +8,8 @@ import { heldByProvider, holdableOrigin } from '../../domain/turns/bot-provider-
 
 /** The turn that would run, as the hold reads it: whose, on what, and why. */
 export interface HoldCandidate {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   provider: BotProvider;
   origin: BotTurnOrigin;
 }
@@ -31,11 +31,12 @@ export class BotTurnHoldPolicy {
 
   async held(turn: HoldCandidate, now: Date): Promise<boolean> {
     if (!holdableOrigin(turn.origin)) return false;
-    const last = await this.turns.findLastOnProvider(
+    const found = await this.turns.findLastOnProvider(
       turn.organizationId,
       turn.botId,
       turn.provider,
     );
+    const last = found.isSome() ? found.unwrap() : null;
     const keyLeft = await this.credentials.keyLeftAfter(
       turn.organizationId,
       turn.provider,

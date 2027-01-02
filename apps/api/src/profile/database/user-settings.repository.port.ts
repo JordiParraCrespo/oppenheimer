@@ -1,4 +1,5 @@
 import type { RepositoryPort } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { UserSettingsEntity } from '../domain/user-settings.entity';
 
 /**
@@ -14,5 +15,5 @@ export interface UserSettingsRepositoryPort
    * the other, a first save included; when `change` throws, nothing is written
    * and no row is made.
    */
-  edit(userId: string, change: (settings: UserSettingsEntity) => void): Promise<UserSettingsEntity>;
+  edit(userId: UserId, change: (settings: UserSettingsEntity) => void): Promise<UserSettingsEntity>;
 }

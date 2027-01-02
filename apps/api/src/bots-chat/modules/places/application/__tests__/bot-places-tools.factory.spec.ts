@@ -1,21 +1,27 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../../bots/application/model-access/turn-credentials.port';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { placesUsageRepositoryFake } from '../../__tests__/places-ports.spec-support';
-import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
 import {
-  type PlaceDetails,
-  type PlacesPort,
-  PlacesUnavailableError,
-} from '../../infrastructure/places.port';
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import { placesFake, placesUsageRepositoryFake } from '../../__tests__/places-ports.spec-support';
+import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
+import { type PlaceDetails, PlacesUnavailableError } from '../../infrastructure/places.port';
 import {
   BotPlacesToolsFactory,
   PLACE_LOOKUPS_PER_TURN,
   PLACE_SEARCHES_PER_TURN,
 } from '../bot-places-tools.factory';
+
+const NOW = Time.fromDate(new Date('2026-12-07T09:00:00Z'));
+const clock = new FakeClock(NOW);
 
 /**
  * `places_search` and `place_details` as the model reads them, over Google
@@ -27,9 +33,9 @@ import {
  * dropped. The HTTP, its field masks and its limits are the gateway's spec.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -38,6 +44,7 @@ const context = (): BotToolContext => ({
   permissions: NO_PERMISSIONS,
   credentialScopes: null,
   budget: new BotTurnBudget(),
+  clock: clock,
   approvals: { request: vi.fn() },
 });
 
@@ -117,10 +124,10 @@ const PHARMACY = {
 const KEY = { apiKey: 'workspace-places-key', keyId: 'key-1' };
 
 function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configured = true) {
-  const places = {
-    search: vi.fn<PlacesPort['search']>(async () => placeCandidatesOf(TWO_BRANCHES)),
-    details: vi.fn<PlacesPort['details']>(async () => details),
-  };
+  const places = placesFake({
+    search: async () => placeCandidatesOf(TWO_BRANCHES),
+    details: async () => details,
+  });
   const credentials = {
     has: vi.fn<TurnCredentialsPort['has']>(async () => configured),
     forTurn: vi.fn<TurnCredentialsPort['forTurn']>(async () => KEY),
@@ -130,18 +137,14 @@ function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configur
     places,
     turnCredentialsFake(credentials),
     usage,
+    clock,
   ).definitions();
   return { places, credentials, usage, search, lookup };
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
   // Monday 2026-12-07, 10:00 in Barcelona.
-  vi.setSystemTime(new Date('2026-12-07T09:00:00Z'));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  clock.set(NOW);
 });
 
 describe('places_search', () => {
@@ -215,16 +218,19 @@ describe('places_search', () => {
     }
     const over = await turn.run({ query: 'Correos' }, { signal });
     expect(over.content).toContain('the limit');
+    expect(codedReason(over.data)).toContain('searches one turn may make');
     expect(places.search).toHaveBeenCalledTimes(PLACE_SEARCHES_PER_TURN);
   });
 
   it('sends the bot to web search when the workspace has no key, opening and calling nothing', async () => {
     const { places, credentials, search, lookup } = setup(null, false);
-    const { content } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data } = await search.bind(context()).run({ query: 'Correos' }, { signal });
     expect(content).toContain('This workspace has no Google Places key');
     expect(content).toContain('Settings → Model providers');
+    expect(codedReason(data)).toBe('No Google Places key is set');
     const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
     expect(details.content).toContain('This workspace has no Google Places key');
+    expect(codedReason(details.data)).toBe('No Google Places key is set');
     expect(credentials.has).toHaveBeenCalledWith('org-1', 'google_places');
     expect(credentials.forTurn).not.toHaveBeenCalled();
     expect(places.search).not.toHaveBeenCalled();
@@ -234,7 +240,7 @@ describe('places_search', () => {
   it('calls Google on the workspace’s own key, never another workspace’s', async () => {
     const { places, credentials, search } = setup();
     await search.bind(context()).run({ query: 'Correos' }, { signal });
-    expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', expect.any(Date));
+    expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', NOW.toDate());
     expect(places.search.mock.calls[0]?.[0]).toBe(KEY);
   });
 
@@ -247,20 +253,40 @@ describe('places_search', () => {
   it('refuses a search once the month’s free searches are used, never reaching Google', async () => {
     const { places, usage, search } = setup();
     usage.reserve.mockResolvedValueOnce(false);
-    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data, isError } = await search
+      .bind(context())
+      .run({ query: 'Correos' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('free Google Places searches for 2026-12 are used up (5000 a month');
     expect(content).toContain('They come back on 2027-01-01.');
     expect(content).toContain('web search');
     expect(places.search).not.toHaveBeenCalled();
+    expect(codedReason(data)).toBe('The month’s free searches are used up until 2027-01-01');
+  });
+
+  // The month turns at midnight in California, which is still the last day of the month in Honolulu.
+  it('says the day the free searches come back in the time zone of the turn', async () => {
+    const { usage, search } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { content } = await search
+      .bind({ ...context(), timeZone: 'Pacific/Honolulu' })
+      .run({ query: 'Correos' }, { signal });
+    expect(content).toContain('They come back on 2026-12-31.');
   });
 
   it('says a Google failure in words', async () => {
     const { places, search } = setup();
     places.search.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));
-    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data, isError } = await search
+      .bind(context())
+      .run({ query: 'Correos' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('Failed: Google Places answered 500.');
+    // Google's own words: no code, and said as they came.
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'Google Places answered 500',
+    });
   });
 });
 
@@ -433,12 +459,24 @@ describe('place_details', () => {
   it('refuses hours once the month’s free lookups with hours are used, and says what still works', async () => {
     const { places, usage, lookup } = setup();
     usage.reserve.mockResolvedValueOnce(false);
-    const { content } = await lookup
+    const { content, data } = await lookup
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(content).toContain('lookups with hours for 2026-12 are used up (1000 a month');
     expect(content).toContain('hours set to false still gives the address');
     expect(places.details).not.toHaveBeenCalled();
+    expect(codedReason(data)).toBe(
+      'The month’s free lookups with hours are used up until 2027-01-01',
+    );
+  });
+
+  it('names the lookups, not those with hours, when a lookup without hours is refused', async () => {
+    const { usage, lookup } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { data } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
+    expect(codedReason(data)).toBe('The month’s free lookups are used up until 2027-01-01');
   });
 
   it('asks Google for no hours when the turn needs none', async () => {
@@ -461,8 +499,11 @@ describe('place_details', () => {
 
   it('says an unknown place ID is unknown', async () => {
     const { lookup } = setup(null);
-    const { content } = await lookup.bind(context()).run({ placeId: 'ChIJnothing' }, { signal });
+    const { content, data } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJnothing' }, { signal });
     expect(content).toContain('knows no place with the ID ChIJnothing');
+    expect(codedReason(data)).toBe('Google knows no such place');
   });
 
   it('refuses a date that is not one', async () => {
@@ -482,6 +523,22 @@ describe('place_details', () => {
     }
     const over = await turn.run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(over.content).toContain('the limit');
+    expect(codedReason(over.data)).toContain('places one turn may look up');
     expect(places.details).toHaveBeenCalledTimes(PLACE_LOOKUPS_PER_TURN);
+  });
+
+  it('says a Google failure in words', async () => {
+    const { places, lookup } = setup();
+    places.details.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));
+    const { content, data, isError } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(isError).toBe(false);
+    expect(content).toContain('Failed: Google Places answered 500.');
+    // Google's own words: no code, and said as they came.
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'Google Places answered 500',
+    });
   });
 });

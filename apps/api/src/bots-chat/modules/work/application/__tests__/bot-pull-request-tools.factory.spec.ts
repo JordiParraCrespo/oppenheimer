@@ -1,4 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { AddPullRequestCommentCommand } from '../../../../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
@@ -8,6 +10,7 @@ import { RecordCiFindingsCommand } from '../../../../../pull-requests/commands/r
 import { StartReviewSessionCommand } from '../../../../../pull-requests/commands/start-review-session/start-review-session.command';
 import { SubmitPullRequestReviewCommand } from '../../../../../pull-requests/commands/submit-pull-request-review/submit-pull-request-review.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -27,9 +30,9 @@ const watch = watchUnexpectedCalls();
  * pull-requests module's own commands run in the owner's scope. The
  * commands themselves are that module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
-const HOME = '33333333-3333-4333-8333-333333333333';
+const HOME = testId<HostId>('33333333-3333-4333-8333-333333333333');
 const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const PR = { installation_id: INSTALLATION, github_repo_id: 7, number: 412 };
 
@@ -45,17 +48,17 @@ const pull = (overrides: Record<string, unknown> = {}) => ({
 function setup(
   permission: BotToolContext['permission'],
   read: () => unknown = () => pull(),
-  homeHostId: string | null = HOME,
+  homeHostId: HostId | null = HOME,
 ) {
   const queryBus = { execute: vi.fn(async () => read()) };
   const commandBus = {
-    execute: vi.fn(async (command: unknown) =>
-      command instanceof StartReviewSessionCommand
-        ? { sessionId: 'session-1', hints: [] as string[] }
-        : command instanceof RecordCiFindingsCommand
-          ? HEAD
-          : { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' },
-    ),
+    execute: vi.fn(async (command: unknown) => {
+      if (command instanceof StartReviewSessionCommand) {
+        return { sessionId: 'session-1', hints: [] as string[] };
+      }
+      if (command instanceof RecordCiFindingsCommand) return HEAD;
+      return { htmlUrl: 'https://github.com/acme/api/pull/412#issuecomment-1' };
+    }),
   };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
@@ -65,8 +68,8 @@ function setup(
   };
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId,
@@ -75,6 +78,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const watches = {
@@ -128,17 +132,19 @@ describe('BotPullRequestToolsFactory under Auto', () => {
     expect(moved.approvals.request).not.toHaveBeenCalled();
   });
 
-  it('says on a review card what the verdict is, and refuses a request for changes with nothing said', async () => {
+  it('says on a review card what the verdict is, and refuses any other with nothing said', async () => {
     const { call, approvals } = setup('auto');
 
     await call('review_pull_request', { ...PR, verdict: 'approve' });
     const empty = await call('review_pull_request', { ...PR, verdict: 'request_changes' });
+    const unsaid = await call('review_pull_request', { ...PR, verdict: 'comment', body: '  ' });
 
     expect(approvals.request).toHaveBeenCalledTimes(1);
     expect(approvals.request.mock.calls[0]?.[0].summary).toBe(
       'Approve acme/api#412 "Fix the thing"',
     );
     expect(empty.isError).toBe(true);
+    expect(unsaid.isError).toBe(true);
   });
 
   it.each(['auto', 'full'] as const)(
@@ -231,6 +237,26 @@ describe('BotPullRequestToolsFactory under Full access', () => {
       review: { verdict: 'request_changes', body: 'Add a test', comments: [] },
     });
     expect(merging.isError).toBe(true);
+  });
+
+  it('holds a review to its words and its comments, submitting nothing past a limit', async () => {
+    const { call, dispatched } = setup('full');
+    const comment = (length: number) => ({ path: 'src/a.ts', line: 1, body: 'a'.repeat(length) });
+    const review = (over: number) => ({
+      ...PR,
+      verdict: 'comment',
+      body: 'a'.repeat(65_000 + over),
+      comments: [comment(65_000 + over), ...Array.from({ length: 49 + over }, () => comment(4))],
+    });
+
+    const past = await call('review_pull_request', review(1));
+    expect(past.isError).toBe(true);
+    expect(past.content).toMatch(/^Invalid input: body: .*; comments\.0\.body: .*; comments: /);
+    expect(dispatched()).toEqual([]);
+
+    const held = await call('review_pull_request', review(0));
+    expect(held.isError).toBe(false);
+    expect(dispatched()).toHaveLength(1);
   });
 
   it('refuses a review session with no host to run on, starting nothing', async () => {

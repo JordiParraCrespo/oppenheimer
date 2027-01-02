@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
@@ -32,8 +32,8 @@ export class BotConversationSummaryRepository
   }
 
   async findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
   ): Promise<Option<BotConversationSummaryEntity>> {
     // PK_bot_conversation_summary.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
@@ -53,8 +53,8 @@ export class BotConversationSummaryRepository
    * while one waits (a rate limit's wait included) is covered by it.
    */
   async stageSummarize(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     correlationId: string | null,
   ): Promise<void> {
     await this.outbox.transaction((manager) =>

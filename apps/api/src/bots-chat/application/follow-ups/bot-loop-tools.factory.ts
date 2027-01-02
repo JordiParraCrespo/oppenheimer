@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BOT_LOOP_SELF_PACED_MAX_MINUTES } from '@oppenheimer/shared';
+import { Clock } from '@oppenheimer/backend-core';
+import {
+  BOT_LOOP_SELF_PACED_MAX_MINUTES,
+  type BotId,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { z } from 'zod';
 import { BOT_LOOP_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
@@ -28,16 +33,18 @@ export class BotLoopToolsFactory implements BotToolArea {
     @Inject(BOT_LOOP_REPOSITORY) private readonly loops: BotLoopRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     private readonly loopsOf: BotLoopResolver,
+    private readonly clock: Clock,
   ) {}
 
   /** The bot's loop, when the calling turn may act on it; null otherwise. */
   private async loopFor(context: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
   }): Promise<BotLoopEntity | null> {
-    const loop = await this.loops.findForBot(context.organizationId, context.botId);
-    if (!loop) return null;
+    const found = await this.loops.findForBot(context.organizationId, context.botId);
+    if (found.isNone()) return null;
+    const loop = found.unwrap();
     const turn = await this.turns.findForRun(context.turnId);
     return turn.isSome() && mayActOnLoop(loop, turn.unwrap()) ? loop : null;
   }
@@ -73,7 +80,7 @@ export class BotLoopToolsFactory implements BotToolArea {
             intervalMinutes: String(loop.intervalMinutes),
           });
         }
-        const at = selfPacedRunAt(loop, input.minutes, new Date());
+        const at = selfPacedRunAt(loop, input.minutes, this.clock.now().toDate());
         if (!(await this.loops.schedule(loop, at, null))) {
           return promptText('routines/tools-loop.schedule-loop-loop-ended-moved');
         }

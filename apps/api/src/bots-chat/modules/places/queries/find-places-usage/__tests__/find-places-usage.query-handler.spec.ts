@@ -1,4 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { placesUsageRepositoryFake } from '../../../__tests__/places-ports.spec-support';
 import { PlacesUsageResponseMapper } from '../../../dtos/places-usage-response.mapper';
 import { FindPlacesUsageQuery } from '../find-places-usage.query';
@@ -13,23 +15,19 @@ describe('FindPlacesUsageQueryHandler', () => {
   let handler: FindPlacesUsageQueryHandler;
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     // Still November where Google bills.
-    vi.setSystemTime(new Date('2026-12-01T03:00:00Z'));
+    const clock = new FakeClock(Time.fromDate(new Date('2026-12-01T03:00:00Z')));
     handler = new FindPlacesUsageQueryHandler(
       placesUsageRepositoryFake({
         findMonth: async (organizationId, month) =>
           organizationId === 'org-1' && month === '2026-11-01' ? { text_search_pro: 7 } : {},
       }),
+      clock,
     );
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("answers the caller's workspace for the billing month, whole", async () => {
-    const scope = emptyScope('user-1', 'org-1');
+    const scope = emptyScope(testId('user-1'), testId('org-1'));
     const read = await handler.execute(new FindPlacesUsageQuery(scope));
     expect(new PlacesUsageResponseMapper().toResponse(read)).toEqual({
       month: '2026-11',
@@ -43,7 +41,7 @@ describe('FindPlacesUsageQueryHandler', () => {
   });
 
   it('refuses a caller with no workspace', async () => {
-    const scope = emptyScope('user-1', null);
+    const scope = emptyScope(testId('user-1'), null);
     await expect(handler.execute(new FindPlacesUsageQuery(scope))).rejects.toMatchObject({
       code: 'TENANT_001',
     });

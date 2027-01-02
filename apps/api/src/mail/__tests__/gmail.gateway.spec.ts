@@ -1,11 +1,13 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GmailGateway, gmailUnitsOf } from '../infrastructure/gmail.gateway';
+import { messageSummaryOf } from '../infrastructure/gmail-message.util';
 import {
   GmailGrantRevokedError,
   GmailMatchIncompleteError,
   GmailNotFoundError,
   GmailProviderError,
+  GmailSendUnconfirmedError,
 } from '../infrastructure/gmail-provider.port';
 
 /**
@@ -281,6 +283,36 @@ describe('GmailGateway', () => {
       gateway.sendMessage(ANA, { raw: Buffer.from('x'), threadId: null }),
     ).rejects.toMatchObject({ code: 'MAIL_008' });
     await expect(gateway.listLabels(BEN)).resolves.toEqual([]);
+  });
+
+  // What breaks it: a mail Gmail may have taken read as one that never went, and sent again.
+  it.each([
+    ['no answer came', () => Promise.reject(new TypeError('terminated')), true, null],
+    ['Gmail failed on it', () => Promise.resolve(json(500, {})), true, 500],
+    ['Gmail refused it', () => Promise.resolve(json(400, {})), false, 400],
+  ])('says whether a send may have gone when %s', async (_, answer, mayHaveGone, status) => {
+    const sends = [
+      (gateway: GmailGateway) =>
+        gateway.sendMessage(ANA, { raw: Buffer.from('x'), threadId: null }),
+      (gateway: GmailGateway) => gateway.sendDraft(ANA, 'd1'),
+    ];
+    for (const send of sends) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(TOKEN()).mockImplementationOnce(answer));
+      const failure = await send(new GmailGateway(config)).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(GmailProviderError);
+      expect(failure instanceof GmailSendUnconfirmedError).toBe(mayHaveGone);
+      expect(failure).toMatchObject({ status });
+    }
+  });
+
+  // What breaks it: Google's sign-in being down read as a mail that may have gone.
+  it('says a send never went when no access token could be had for it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('terminated')));
+    const failure = await new GmailGateway(config)
+      .sendDraft(ANA, 'd1')
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(GmailProviderError);
+    expect(failure).not.toBeInstanceOf(GmailSendUnconfirmedError);
   });
 
   // What breaks this: a bot told nothing was archived when most of the batch
@@ -643,6 +675,14 @@ describe('GmailGateway', () => {
   });
 });
 
+describe('messageSummaryOf', () => {
+  it('reads a date Gmail sends as a number as it does one sent as text', () => {
+    const asText = messageSummaryOf({ internalDate: '1793000000000' });
+    expect(asText.date).toEqual(new Date(1793000000000));
+    expect(messageSummaryOf({ internalDate: 1793000000000 })).toEqual(asText);
+  });
+});
+
 describe('gmailUnitsOf', () => {
   // What breaks this: the budget spending less than Gmail counts, so the bot
   // meets Google's refusal before our own limit.
@@ -656,5 +696,22 @@ describe('gmailUnitsOf', () => {
     expect(gmailUnitsOf('POST', 'labels')).toBe(5);
     expect(gmailUnitsOf('GET', 'messages/constructor')).toBe(5);
     expect(gmailUnitsOf('POST', 'watch')).toBe(10);
+  });
+});
+
+describe('GmailGateway and who consented', () => {
+  // What breaks this: a grant with no account, which the connect refuses, so nobody can connect Gmail.
+  it('answers the account the ID token of the exchange names', async () => {
+    const idToken = `header.${Buffer.from(JSON.stringify({ sub: '1098', email: 'ana@example.test' })).toString('base64url')}.signature`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json(200, { access_token: 'ya29.token', refresh_token: '1//ana', id_token: idToken }),
+      ),
+    );
+    await expect(new GmailGateway(config).exchange('code')).resolves.toMatchObject({
+      refreshToken: '1//ana',
+      account: { subject: '1098', email: 'ana@example.test' },
+    });
   });
 });

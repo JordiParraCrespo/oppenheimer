@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ORGANIZATION_ROLES } from '../constants/index.js';
+import { organizationIdSchema, userIdSchema } from './ids.js';
 import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -10,6 +11,24 @@ import { absoluteUrlSchema, uuidSchema } from './scalars.js';
  * by the controllers, so only request bodies are modelled here.
  */
 
+/** The longest name of an organization, and of a workspace in one. */
+export const ORGANIZATION_NAME_MAX = 100;
+export const WORKSPACE_NAME_MAX = 100;
+
+/** The length of the name an organization has in a URL. */
+export const ORGANIZATION_SLUG = { min: 2, max: 48 } as const;
+
+const organizationNameSchema = z.string().min(1).max(ORGANIZATION_NAME_MAX);
+const workspaceNameSchema = z.string().min(1).max(WORKSPACE_NAME_MAX);
+
+const organizationSlugSchema = z
+  .string()
+  .min(ORGANIZATION_SLUG.min)
+  .max(ORGANIZATION_SLUG.max)
+  // No message: a form words it from the issue code (`validation.format`)
+  // rather than from English pinned here.
+  .regex(/^[a-z0-9-]+$/);
+
 const organizationRole = z.enum([
   ORGANIZATION_ROLES.OWNER,
   ORGANIZATION_ROLES.ADMIN,
@@ -17,26 +36,14 @@ const organizationRole = z.enum([
 ]);
 
 export const createOrganizationSchema = z.object({
-  name: z.string().min(1).max(100),
-  slug: z
-    .string()
-    .min(2)
-    .max(48)
-    // No message: a form words it from the issue code (`validation.format`)
-    // rather than from English pinned here.
-    .regex(/^[a-z0-9-]+$/)
-    .optional(),
+  name: organizationNameSchema,
+  slug: organizationSlugSchema.optional(),
   logo: absoluteUrlSchema.optional(),
 });
 
 export const updateOrganizationSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  slug: z
-    .string()
-    .min(2)
-    .max(48)
-    .regex(/^[a-z0-9-]+$/)
-    .optional(),
+  name: organizationNameSchema.optional(),
+  slug: organizationSlugSchema.optional(),
   /**
    * `null` clears the mark. Without it there is no way back from a logo that
    * was set once — omitting the key means "leave it alone", which is a
@@ -46,11 +53,7 @@ export const updateOrganizationSchema = z.object({
 });
 
 export const checkSlugSchema = z.object({
-  slug: z
-    .string()
-    .min(2)
-    .max(48)
-    .regex(/^[a-z0-9-]+$/),
+  slug: organizationSlugSchema,
 });
 
 /**
@@ -86,7 +89,7 @@ export const inviteMemberSchema = z.object({
 
 /** Directly add an existing user as a member (server-side add, no invitation). */
 export const addMemberSchema = z.object({
-  userId: uuidSchema,
+  userId: userIdSchema,
   role: organizationRole.default(ORGANIZATION_ROLES.MEMBER),
   teamId: uuidSchema.optional(),
 });
@@ -98,17 +101,17 @@ export const updateMemberRoleSchema = z.object({
 
 /** Create a workspace (Better Auth team) inside an organization. */
 export const createWorkspaceSchema = z.object({
-  name: z.string().min(1).max(100),
-  organizationId: uuidSchema.optional(),
+  name: workspaceNameSchema,
+  organizationId: organizationIdSchema.optional(),
 });
 
 export const updateWorkspaceSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: workspaceNameSchema,
 });
 
 /** Add a user to a workspace (user id in the body, team id in the path). */
 export const addWorkspaceMemberSchema = z.object({
-  userId: uuidSchema,
+  userId: userIdSchema,
 });
 
 export type CreateOrganizationDto = z.infer<typeof createOrganizationSchema>;

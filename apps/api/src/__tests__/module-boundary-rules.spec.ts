@@ -367,11 +367,12 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     refused: {
       'src/profile/queries/find-sessions/find-sessions.http.controller.ts':
         'src/profile/profile.di-tokens.ts',
+      // The four of `profile` that asked the avatar storage were let through once.
+      'src/profile/queries/get-profile/get-profile.http.controller.ts':
+        'src/profile/profile.di-tokens.ts',
       'src/mail/probes/mail.probe.controller.ts': { type: 'src/slack/slack.di-tokens.ts' },
     },
     allowed: {
-      'src/profile/queries/get-profile/get-profile.http.controller.ts':
-        'src/profile/profile.di-tokens.ts',
       'src/mail/queries/find-mail/find-mail.query-handler.ts': 'src/mail/mail.di-tokens.ts',
     },
   },
@@ -463,9 +464,6 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@oppenheimer/backend-cache',
         'src/mail/commands/send-mail/send-mail.command.ts',
       ],
-      'src/bots-chat/application/turns/bot-completion.resolver.ts': 'node:fs/promises',
-      'src/bots-chat/application/turns/bot-subagent-runner.factory.ts': 'node:fs/promises',
-      'src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts': 'node:fs/promises',
       'src/mail/infrastructure/mail-files.adapter.ts': ['node:fs', 'ioredis'],
       'src/mail/database/mail.repository.ts': 'pg',
       'src/mail/mail.module.ts': 'ioredis',

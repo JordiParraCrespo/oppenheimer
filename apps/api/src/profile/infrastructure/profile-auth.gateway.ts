@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { DELEGATED_SESSION, SESSION_CACHE } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
@@ -75,7 +76,7 @@ export class ProfileAuthGateway implements ProfileAuthPort {
    */
   async revokeOtherSessions(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     currentSessionId: string | undefined,
   ): Promise<void> {
     await invokeProfileApi(() =>

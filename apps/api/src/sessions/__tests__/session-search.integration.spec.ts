@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -30,15 +33,15 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 describe('sessions: searching names and logs (integration)', () => {
   let dataSource: DataSource;
   let repository: WorkSessionRepository;
-  let organizationId: string;
-  let otherOrganizationId: string;
-  let projectId: string;
-  let otherProjectId: string;
-  let hostId: string;
-  let otherHostId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let otherOrganizationId: OrganizationId;
+  let projectId: ProjectId;
+  let otherProjectId: ProjectId;
+  let hostId: HostId;
+  let otherHostId: HostId;
+  let userId: UserId;
 
-  const scopeOf = (org: string): AccessScope => ({
+  const scopeOf = (org: OrganizationId): AccessScope => ({
     userId,
     organizationId: org,
     teamIds: [],
@@ -73,6 +76,7 @@ describe('sessions: searching names and logs (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 
@@ -81,11 +85,11 @@ describe('sessions: searching names and logs (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    otherOrganizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
-    otherHostId = randomUUID();
+    organizationId = newId();
+    otherOrganizationId = newId();
+    userId = newId();
+    hostId = newId();
+    otherHostId = newId();
     for (const [id, name] of [
       [organizationId, 'Acme'],
       [otherOrganizationId, 'Other'],
@@ -114,8 +118,8 @@ describe('sessions: searching names and logs (integration)', () => {
     otherProjectId = await insertProject(organizationId, 'mobile');
   });
 
-  async function insertProject(org: string, slug: string): Promise<string> {
-    const id = randomUUID();
+  async function insertProject(org: string, slug: string): Promise<ProjectId> {
+    const id = newId<ProjectId>();
     await dataSource.query(
       `INSERT INTO "project" ("id", "organizationId", "name", "slug") VALUES ($1, $2, $3, $4)`,
       [id, org, slug, slug],
@@ -126,7 +130,7 @@ describe('sessions: searching names and logs (integration)', () => {
   /** A session with its first task, on the host and in the project asked for. */
   async function started(
     task: string,
-    options: { org?: string; project?: string; host?: string; at?: Date } = {},
+    options: { org?: OrganizationId; project?: ProjectId; host?: HostId; at?: Date } = {},
   ): Promise<WorkSessionEntity> {
     const work = WorkSessionEntity.request({
       organizationId: options.org ?? organizationId,

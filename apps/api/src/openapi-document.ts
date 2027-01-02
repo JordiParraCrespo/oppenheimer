@@ -35,6 +35,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .filter(([, named]) => named.size > 1)
     .map(([id, named]) => `  ${id}: ${[...named].join(', ')}`);
   if (collisions.length > 0) {
+    // allow(plain-error): it stops the start or the build of the document, before any client
     throw new Error(
       `Operation ids name more than one handler; rename one of each:\n${collisions.join('\n')}`,
     );

@@ -1,4 +1,5 @@
-import type { BotPermission } from '@oppenheimer/shared';
+import type { BotPermission, UserId } from '@oppenheimer/shared';
+import { type BotStepCause, causeOf } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, neutraliseTags } from '../tools/bot-tool-text.policy';
 import type { BotReviewedCall } from './bot-rule-review.policy';
@@ -48,8 +49,8 @@ export interface BotAutoVerdict {
   outcome: 'allow' | 'ask';
   risk: AutoReviewRisk;
   authorization: AutoReviewAuthorization;
-  /** One sentence, for the call's line or its card. */
-  reason: string;
+  /** One sentence in the reviewer's words, for the call's line or its card; null when it gave none. */
+  reason: string | null;
 }
 
 /** What the reviewer trusts: the owner's own words, never the bot's or a tool's. */
@@ -116,8 +117,8 @@ export function ownerMessagesFor(
  * revision is left out, and the reviewer reads the owner's messages alone.
  */
 export function ownerInstructionsFor(
-  document: { content: string; updatedBy: string; updatedByUserId: string | null } | undefined,
-  ownerUserId: string | null,
+  document: { content: string; updatedBy: string; updatedByUserId: UserId | null } | undefined,
+  ownerUserId: UserId | null,
 ): string {
   if (
     !document ||
@@ -135,8 +136,8 @@ export function composeAutoReview(call: BotReviewedCall, context: BotAutoReviewC
   let input: string;
   try {
     input = JSON.stringify(call.input ?? {});
-  } catch {
-    throw new AutoReviewIncompleteError();
+  } catch (error) {
+    throw new AutoReviewIncompleteError({ cause: error });
   }
   // A verdict on part of a call would let the rest run unseen (a long
   // command with its harm past the cut): a call that does not fit whole is
@@ -173,6 +174,7 @@ export function composeAutoReview(call: BotReviewedCall, context: BotAutoReviewC
  */
 export function autoVerdict(answer: string): BotAutoVerdict {
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
+  // allow(plain-error): no client hears it: a review that throws has the owner asked
   if (!json) throw new Error('The auto review gave no verdict');
   const parsed = JSON.parse(json) as Record<string, unknown>;
   const risk = oneOf(AUTO_REVIEW_RISKS, parsed.risk, 'risk');
@@ -181,7 +183,7 @@ export function autoVerdict(answer: string): BotAutoVerdict {
   const reason =
     typeof parsed.reason === 'string' && parsed.reason.trim()
       ? cut(parsed.reason.trim(), AUTO_REVIEW_REASON_CHARS)
-      : `${risk} risk`;
+      : null;
   const needed = AUTO_REVIEW_THRESHOLD[risk];
   const clears =
     needed !== null &&
@@ -191,28 +193,22 @@ export function autoVerdict(answer: string): BotAutoVerdict {
 
 function oneOf<T extends string>(values: readonly T[], value: unknown, field: string): T {
   if (typeof value === 'string' && (values as readonly string[]).includes(value)) return value as T;
+  // allow(plain-error): as in `autoVerdict`, which has the owner asked
   throw new Error(`The auto review gave no ${field}`);
 }
 
 /** A call the reviewer let run, as its step says it. */
-export function autoAllowedLine(reason: string): string {
-  return `Auto-approved: ${reason}`;
+export function autoAllowedLine({ reason, risk }: Pick<BotAutoVerdict, 'reason' | 'risk'>): string {
+  return `Auto-approved: ${reason ?? `${risk} risk`}`;
 }
 
-/** A call the reviewer would not clear, as its card says it. */
-export function autoPausedNote(reason: string): string {
-  return `Auto left this to you: ${reason}`;
-}
+/** Why the reviewer left a call to the owner, as its card says it. */
+export const autoLeft = ({ reason }: Pick<BotAutoVerdict, 'reason'>): BotStepCause =>
+  reason ? causeOf('autoLeft', { reason }) : causeOf('autoLeftUnsaid');
 
 /** A call too long for the reviewer to read whole: it asks, never reviewed in part. */
 export class AutoReviewIncompleteError extends Error {
-  constructor() {
-    super('Too long to review');
+  constructor(options?: ErrorOptions) {
+    super('Too long to review', options);
   }
 }
-
-/** A call too long to review whole, as its card says it. */
-export const AUTO_TOO_LONG_NOTE = 'Auto cannot read all of this call at once, so it asks.';
-
-/** A call whose review failed: it asks, and its card says why. */
-export const AUTO_UNCHECKED_NOTE = 'Auto could not review this just now, so it asks.';

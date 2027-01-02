@@ -1,4 +1,5 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import type {
   WeatherForecast,
@@ -7,22 +8,8 @@ import type {
 } from '../domain/weather-forecast.policy';
 import type { WorldWeatherPlace } from '../domain/weather-place.policy';
 
-const HOUR = Duration.hours(1).toMilliseconds();
-
 /** A feed that is not what the provider publishes: its shape changed, or the body is not the feed. */
 export class WorldWeatherUnreadableError extends Error {}
-
-type Json = Record<string, unknown>;
-
-function record(value: unknown): Json {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Json)
-    : {};
-}
-
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null;
@@ -61,8 +48,8 @@ function instantOf(value: unknown): Date | null {
 export class WorldWeatherMapper {
   static toPlaces(body: unknown): WorldWeatherPlace[] {
     const places: WorldWeatherPlace[] = [];
-    for (const item of list(record(body).results)) {
-      const result = record(item);
+    for (const item of listOf(recordOf(body).results)) {
+      const result = recordOf(item);
       const id = number(result.id);
       const name = text(result.name);
       const country = text(result.country) ?? text(result.country_code);
@@ -76,7 +63,7 @@ export class WorldWeatherMapper {
         id: String(id),
         name,
         names: [name],
-        postcodes: list(result.postcodes).filter(
+        postcodes: listOf(result.postcodes).filter(
           (code): code is string => typeof code === 'string',
         ),
         area: text(result.admin1),
@@ -92,22 +79,25 @@ export class WorldWeatherMapper {
   }
 
   static toForecast(body: unknown): WeatherForecast {
-    const properties = record(record(body).properties);
-    const issuedAt = instantOf(record(properties.meta).updated_at);
+    const properties = recordOf(recordOf(body).properties);
+    const issuedAt = instantOf(recordOf(properties.meta).updated_at);
     if (!issuedAt)
       throw new WorldWeatherUnreadableError(promptText('weather/tools.world-no-issue-time'));
     const temperature: WeatherInstant[] = [];
     const precipitation: WeatherInterval[] = [];
     const precipitationProbability: WeatherInterval[] = [];
-    for (const entry of list(properties.timeseries)) {
-      const item = record(entry);
+    for (const entry of listOf(properties.timeseries)) {
+      const item = recordOf(entry);
       const at = instantOf(item.time);
-      const data = record(item.data);
-      const nextHour = data.next_1_hours === undefined ? null : record(data.next_1_hours);
+      const data = recordOf(item.data);
+      const nextHour = data.next_1_hours === undefined ? null : recordOf(data.next_1_hours);
       if (!at || !nextHour) continue;
       const end = Time.fromDate(at).add(Duration.hours(1)).toDate();
-      const hour = record(nextHour.details);
-      temperature.push({ at, value: number(record(record(data.instant).details).air_temperature) });
+      const hour = recordOf(nextHour.details);
+      temperature.push({
+        at,
+        value: number(recordOf(recordOf(data.instant).details).air_temperature),
+      });
       precipitation.push({ start: at, end, value: number(hour.precipitation_amount) });
       const probability = number(hour.probability_of_precipitation);
       if (probability !== null) {
@@ -119,7 +109,12 @@ export class WorldWeatherMapper {
       issuedAt,
       coverage:
         times.length > 0
-          ? { start: new Date(Math.min(...times)), end: new Date(Math.max(...times) + HOUR) }
+          ? {
+              start: new Date(Math.min(...times)),
+              end: Time.fromEpochMilliseconds(Math.max(...times))
+                .add(Duration.hours(1))
+                .toDate(),
+            }
           : null,
       temperature,
       precipitation,

@@ -81,7 +81,7 @@ through a `Symbol` token.
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
 one that shows most of this guide: a tenant repository, a cursor policy, a
 mapper, named errors, a contribution registry and a typed test double. Its
-create, update, archive and restore commands answer the entity: the one part not to copy
+commands answer an id, nothing, or what no query can read back
 ([section 7](#7-dtos-and-mappers)). Start a new one with the
 `/scaffold-module` skill.
 
@@ -175,8 +175,8 @@ the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
 The same shape carries credential kinds (`AuthModule.contributeCredentials`),
 account erasure, host usage, the bots' tools of a submodule
 (`BotsChatModule.contributeTools`), inbound event sources, the subjects routines watch
-(`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
-bot copies.
+(`InboundEventsModule.contributeWatchedSubjects`), automation run targets,
+bot copies and what goes with a bot's cleared memory (`BotsModule.contributeMemoryClear`).
 
 **A trigger records why it fired, and the owner of the work runs it.**
 `automations/` keeps the firing: the cause, what its guards decided, and the id
@@ -201,8 +201,8 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 > `foreign-table-write` and `whole-repository-for-a-fact`.
 > **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
 > `authz`) are not in the graph, so its cycles with some features are not caught.
-> The modules that already write another's table or take its whole repository
-> port are in the two ledgers.
+> No module takes another's whole repository port to read a fact. The one write to
+> another's table that stays says why above it.
 
 ## 3. Query boundaries
 
@@ -487,7 +487,9 @@ export class CreateProjectRequest extends createZodDto(createProjectSchema) {}
 ```
 
 ([`create-project.request.dto.ts`](./src/projects/commands/create-project/create-project.request.dto.ts)).
-Take an id, an instant or a URL from
+Take the id of an account, workspace, project, bot, session, host, automation or
+task from [`ids.ts`](../../packages/shared/src/schemas/ids.ts)
+(`projectIdSchema`), and any other id, an instant or a URL from
 [`scalars.ts`](../../packages/shared/src/schemas/scalars.ts) (`uuidSchema`,
 `instantSchema`, `absoluteUrlSchema`): Zod's own `uuid()`, `datetime()` and
 `url()` refuse values the API has always accepted. Put a `.default()` on the
@@ -557,13 +559,11 @@ generated client would otherwise leave out of its type.
 > CI step "API document and client are current" and the practices
 > `hand-written-response`, `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
 > `mapper-decides` and `command-returns-entity`.
-> **Status:** partial. No mapper is over the cap, but older controllers and handlers
-> write a response out as a literal, and older mappers still pick a default or a
-> state: both are in ledgers, so do not copy them. A command answers an id or
-> nothing, and what no query can read back; the older ones that answer an entity are
-> in a ledger too. The repository is on one Zod, version 4, and the practice
-> `zod-own-format` refuses its `uuid()`, `datetime()` and `url()` in a schema of
-> `@oppenheimer/shared` or a request DTO.
+> **Status:** shipped, with no ledger: no mapper is over the cap or picks a default or a
+> state, and no controller or handler writes a response out as a literal. A command
+> answers an id or nothing, and what no query can read back. The repository is on one
+> Zod, version 4, and the practice `zod-own-format` refuses its `uuid()`, `datetime()`
+> and `url()` in a schema of `@oppenheimer/shared` or a request DTO.
 
 ## 8. Errors
 
@@ -580,11 +580,14 @@ flowchart LR
   N["a bare Nest exception"] --> F
   F -->|"catalog entry"| P["problem+json with code, title, detail"]
   F -->|"bare exception"| Q["about:blank, no code"]
-  F -->|"5xx"| L["logged with its stack, reported"]
+  F -->|"5xx"| L["logged with its stack, reported<br/>unless reported: false"]
 ```
 
 - `message` becomes the `title` and never changes per request. What varies
   goes in `detail`; what a client branches on goes in `extensions`.
+- A `5xx` that a person's own host causes by being offline or slow carries
+  `reported: false`: it stays in the log and out of Sentry, where nobody could act
+  on it. When a code has other causes too, the throw says it instead.
 - A lookup that must find something uses
   `requireFound(found, ProjectNotFoundError, { detail })`.
 - A bare `NotFoundException` or `ForbiddenException` reaches the client with
@@ -605,8 +608,12 @@ flowchart LR
 - A route that writes and then reads the row back documents the not-found of
   that read, because the row can be removed in between. Copy
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts).
-- A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of one it did
-  not issue. Copy
+- A route that takes a body or a query documents the 400 `VALIDATION_FAILED` of its
+  schema. A route with one `@ApiProblemResponse` for its 400 names it there, beside the
+  route's own codes.
+- A list with a cursor documents its 400 with both codes: `VALIDATION_FAILED` for a
+  limit or a filter out of range, `GENERIC.ARGUMENT_INVALID` for a cursor it did not
+  issue. Copy
   [`find-user-roles-page.http.controller.ts`](./src/roles/queries/find-user-roles-page/find-user-roles-page.http.controller.ts).
 - A route with a `@Throttle` of its own documents 429 `RATE_001`. The global limit
   is not repeated on every route: [`errors.md`](../docs/docs/errors.md) says any
@@ -643,12 +650,13 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 > [`named-errors.spec.ts`](./src/__tests__/named-errors.spec.ts): a class for
 > every entry of every catalog, and no module raising its own entry plainly. The
 > practices `codeless-failure`, `plain-error`, `lost-cause` and `undocumented-failure`,
-> which compares a route with what it and its handlers raise by name; what an entity, a
-> port or an injected class refuses is a reviewer's question.
+> which compares a route with what it and its handlers raise by name and with what the
+> schema of its body or query refuses; what an entity, a port or an injected class
+> refuses is a reviewer's question.
 > **Status:** shipped in every module with a catalog; the metrics probe still raises a
-> bare `NotFoundException`. The older routes that leave a failure out, and the older
-> plain errors, are in the ledgers. Nothing checks for an undocumented `extensions`
-> field ([gaps](./SCORECARD.md#gaps)).
+> bare `NotFoundException`. Of the failures the practice reads, no route leaves one
+> out. A plain error that stays says why above it: `// allow(plain-error): <why>`. Nothing
+> checks for an undocumented `extensions` field ([gaps](./SCORECARD.md#gaps)).
 
 ## 9. Logs and metrics
 
@@ -695,7 +703,7 @@ A metric is a `ModuleMetrics` constant, registered with
 > `log-shape`: a fixed message, an error through `loggedError` or `loggedStack`, no
 > field named for a person's words, address or credential, no `url` or `query` of a
 > request, and no `console.*`. No check requires a builder.
-> **Status:** shipped; the few older calls that break the shape are in the ledger. Of
+> **Status:** shipped; the one call that breaks the shape says why above it. Of
 > the jobs that fail for good only a refused email is logged:
 > `job-failure-reporting.adapter.ts` tells the error tracker, where there is one.
 > Rules: [`api-config.md`](../../.agents/rules/api-config.md) ("Logging").
@@ -750,10 +758,9 @@ to end it, is in the [package README](../../packages/math/README.md).
 > `clock-in-domain`, `clock-not-injected` and `float-money`, and `check:api-structure`
 > (`clock-arithmetic`, `clock-read-unlisted`): `Date.now()` is read only in the
 > files that `CLOCK_READS` names, each with its reason.
-> **Status:** time is partial: the older places that work an instant or a length out
-> by hand are in the ledger of `raw-time`, and specs have more. The
-> modules that still ask the system for the time are in the ledger of
-> `clock-not-injected`; `api-tokens` is the one to copy. Money is shipped but for the ledger of `float-money`.
+> **Status:** time and money are shipped: `raw-time`, `clock-not-injected` and
+> `float-money` have no ledger, and a place that stays says why above it
+> (`// allow(<practice>): <why>`).
 > Costs are still JavaScript numbers on the wire. That is temporary, for
 > compatibility: moving them to decimal strings goes
 > [in stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
@@ -969,8 +976,7 @@ Put the proof at the boundary that owns the behaviour:
 
 **Fake a port with its owner's typed factory, which fails loudly.** It is in the
 module's `__tests__/*-ports.spec-support.ts` (a class of the module:
-`*-collaborators.spec-support.ts`). An older port may have none yet: write it when
-your spec needs one. It takes the answers a test expects; any other method throws
+`*-collaborators.spec-support.ts`). Every port has one. It takes the answers a test expects; any other method throws
 `<Port>.<method> was called, and this test did not expect it`. The bus, the
 cache, the queue and TypeORM are in [`src/__tests__/`](./src/__tests__/).
 
@@ -1002,9 +1008,8 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
 > spec fails when a line is wrong: `node scripts/review/tests-prove.mjs`, by hand.
-> **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
-> with none, and older specs that cast or write a port out by hand or sit outside their
-> handler's slice, are in the ledgers.
+> **Status:** shipped, with no ledger for the API: every port has a typed fake, no spec
+> casts to one or writes one out by hand, and each handler's spec is in its slice.
 > Rules: [`testing-backend.md`](../../.agents/rules/testing-backend.md); the
 > value bar is the `/test-audit` skill.
 
@@ -1139,10 +1144,11 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
 | `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`scripts/checks/api/client.mjs`](../../scripts/checks/api/client.mjs)) | none |
 | every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
-| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and the practice's ledger |
+| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and `// allow(clock-not-injected): <why>` above the read |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
-| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
+| copied code, from ten lines up | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
+| a function written again, under its name or another | the practice `repeated-function` | its ledger, or `// allow(repeated-function): <why>` above each of the two |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
@@ -1151,7 +1157,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | migrations: names, timestamps, folders, headers, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration`, `rewritten-migration` and `breaking-migration` | `// allow(<id>): <why>` above the statement that takes something away (`breaking-migration`), or above the class of one on `main` that fails on a deployment's rows (`rewritten-migration`) |
 | the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`scripts/checks/api/prompt-strings.mjs`](../../scripts/checks/api/prompt-strings.mjs) |
-| the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
+| the practices the sections above name | `pnpm check:practices`, one file each in the areas of [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves
 the scrutiny of deleting the rule. An entry that no longer matches fails in

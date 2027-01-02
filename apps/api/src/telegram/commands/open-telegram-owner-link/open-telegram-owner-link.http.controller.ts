@@ -11,6 +11,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { TELEGRAM_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -42,8 +43,7 @@ export class OpenTelegramOwnerLinkHttpController {
   // memory, so no API token or OAuth grant may name it, whatever its scopes.
   @ApiOperation({
     summary: 'Make a one-time link that records the owner',
-    description:
-      'Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within ten minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.',
+    description: `Answers a \`t.me\` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot \`/start\` with the code, and whoever sends it within ${TELEGRAM_OWNER_LINK_TTL_MINUTES} minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Telegram bot.' })
   @ApiResponse({ status: 201, type: TelegramOwnerLinkResponseDto })

@@ -5,6 +5,8 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Option } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
@@ -16,14 +18,14 @@ import { BotGoalEntity } from '../../../domain/follow-ups/bot-goal.entity';
 import { ClearBotGoalCommand } from '../clear-bot-goal.command';
 import { ClearBotGoalCommandHandler } from '../clear-bot-goal.command-handler';
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function setup(stored: BotGoalEntity | null) {
   const lookup = {
     bot: vi.fn<BotLookupPort['bot']>(async () => storedBot()),
   };
   const goals = {
-    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
+    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => Option(stored)),
   } satisfies Partial<BotGoalRepositoryPort>;
   const goalsOf = { end: vi.fn<BotGoalResolver['end']>(async () => true) };
   const handler = new ClearBotGoalCommandHandler(
@@ -31,15 +33,15 @@ function setup(stored: BotGoalEntity | null) {
     botGoalRepositoryFake(goals),
     botGoalResolverFake(goalsOf),
   );
-  const run = () => handler.execute(new ClearBotGoalCommand({ scope, botId: 'bot-1' }));
+  const run = () => handler.execute(new ClearBotGoalCommand({ scope, botId: testId('bot-1') }));
   return { lookup, goalsOf, run };
 }
 
 describe('ClearBotGoalCommandHandler', () => {
   it('reads the bot in the caller’s scope and ends its goal as stopped by its owner', async () => {
     const open = BotGoalEntity.set({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Triage the bugs',
       tokenBudget: null,

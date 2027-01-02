@@ -1,8 +1,11 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { cloudReplySchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import type { RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import {
   CLOUD_REPLY_TIMEOUT_MS,
@@ -15,21 +18,18 @@ import {
  * sent, refused (it certainly did not go) or unconfirmed (it may have).
  */
 
-const OLD = 'a1c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const NEW = 'b2c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const OLD = testId<HostId>('a1c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const NEW = testId<HostId>('b2c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const CLOUD_ID = 'session_014a8EH8DJs95X1iK8ZH9Y82';
 
-function linkOf(hostId: string, capabilities: RunnerCapability[]) {
+function linkOf(hostId: HostId, capabilities: RunnerCapability[]) {
   return runnerLinkFake({ hostId, capabilities, send: vi.fn().mockReturnValue(true) });
 }
 
 function harness(online: RunnerLink[]) {
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn((hostId: string) => online.find((link) => link.hostId === hostId)),
-  };
+  const links = linkRegistryFake({
+    find: (hostId) => online.find((link) => link.hostId === hostId),
+  });
   const replies = new InProcessLinkReplies();
   return { replies, adapter: new RelayCloudSessionReplyAdapter(links, replies) };
 }

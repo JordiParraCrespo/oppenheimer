@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { sqlList } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, SessionId } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
 import {
   type ActivityEvent,
   type ActivitySession,
   SESSION_ACTIVITY_KINDS,
 } from '../domain/activity/session-activity.policy';
-import { SessionAnalyticsMapper } from './session-analytics.mapper';
+import { ENDED_SESSION_STATES, READABLE_AGENT_STATES } from '../domain/session-state.policy';
+import { type Row, SessionAnalyticsMapper, type SessionKeyRow } from './session-analytics.mapper';
 import type {
   PlanLimitReading,
   SessionAnalyticsRange,
@@ -50,7 +53,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async attentionByDay(range: SessionAnalyticsRange): Promise<SessionAttentionDay[]> {
     if (range.from > range.to) return [];
-    const rows: unknown[] = await this.tokens.query(
+    const rows: SessionKeyRow[] = await this.tokens.query(
       `SELECT to_char(a."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", ${SESSION_COLUMNS},
               sum(a."openSeconds") AS "openSeconds", sum(a."attendedSeconds") AS "attendedSeconds"
          FROM "session_attention" a
@@ -66,7 +69,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async tokensByHour(range: SessionAnalyticsRange): Promise<SessionTokenHour[]> {
     if (range.from > range.to) return [];
-    const rows: unknown[] = await this.tokens.query(
+    const rows: SessionKeyRow[] = await this.tokens.query(
       `SELECT t."hourStart" AS "hourStart", to_char(t."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day",
               extract(hour FROM t."hourStart" AT TIME ZONE $2)::integer AS "hourOfDay",
               ${SESSION_COLUMNS}, t."model" AS "model",
@@ -86,7 +89,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async toolTotals(range: SessionAnalyticsRange): Promise<SessionToolTotal[]> {
     if (range.from > range.to) return [];
-    const rows: unknown[] = await this.tokens.query(
+    const rows: SessionKeyRow[] = await this.tokens.query(
       `SELECT ${SESSION_COLUMNS}, u."tool" AS "tool", sum(u."calls") AS "calls", sum(u."errors") AS "errors"
          FROM "session_tool_usage" u
          JOIN "work_session" s ON s."organizationId" = u."organizationId" AND s."id" = u."sessionId"
@@ -101,7 +104,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async toolsByDay(range: SessionAnalyticsRange): Promise<SessionToolDay[]> {
     if (range.from > range.to) return [];
-    const rows: unknown[] = await this.tokens.query(
+    const rows: Row<{ projectId: ProjectId }>[] = await this.tokens.query(
       `SELECT to_char(u."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", s."projectId" AS "projectId",
               u."tool" AS "tool", sum(u."calls") AS "calls", sum(u."errors") AS "errors"
          FROM "session_tool_usage" u
@@ -122,7 +125,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     // highest of its newest window, so a stale figure an idle session wrote
     // last does not set where the first rise starts. Reset times within five
     // minutes are one window, as the policy reads them.
-    const rows: unknown[] = await this.tokens.query(
+    const rows: Row<{ hostId: HostId }>[] = await this.tokens.query(
       `(SELECT "hostId", "agent", "window", "observedAt", "usedPercent", "resetsAt"
           FROM "plan_limit_sample"
          WHERE "organizationId" = $1 AND "observedAt" >= ${FROM} AND "observedAt" < ${TO})
@@ -157,7 +160,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async activity(
     range: SessionAnalyticsRange,
-    projectId: string | null,
+    projectId: ProjectId | null,
   ): Promise<ActivitySession[]> {
     if (range.from > range.to) return [];
     const sessions: ActivitySession[] = [];
@@ -176,13 +179,13 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   private async activityBatch(
     range: SessionAnalyticsRange,
-    projectId: string | null,
+    projectId: ProjectId | null,
     after: string | null,
   ): Promise<ActivitySession[]> {
     // A session lived in the range if it was requested in it, logged anything
     // in it, or is still running an agent last seen at work or at its prompt,
     // whose span then runs through the range with nothing logged.
-    const sessionRows: unknown[] = await this.tokens.query(
+    const sessionRows: SessionKeyRow[] = await this.tokens.query(
       `SELECT s."id" AS "sessionId", s."projectId" AS "projectId", s."hostId" AS "hostId",
               s."agent" AS "agent", s."place" AS "place", s."origin" AS "origin",
               s."createdAt" AS "createdAt",
@@ -193,8 +196,8 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
           AND ($6::uuid IS NULL OR s."id" > $6::uuid)
           AND s."createdAt" < ${TO}
           AND (s."createdAt" >= ${FROM} OR s."lastEventAt" >= ${FROM}
-               OR (s."state" NOT IN ('resolved', 'failed') AND s."stoppedAt" IS NULL
-                   AND s."lastObservedState" IN ('working', 'blocked', 'idle', 'done')))
+               OR (s."state" NOT IN (${sqlList(ENDED_SESSION_STATES)}) AND s."stoppedAt" IS NULL
+                   AND s."lastObservedState" IN (${sqlList(READABLE_AGENT_STATES)})))
         ORDER BY s."id"
         LIMIT $7`,
       [
@@ -223,7 +226,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     // agent was not, whatever lifecycle entry followed it. A heartbeat (the
     // same state observed again, right after itself) is dropped here so a
     // busy agent's log does not cross the wire whole.
-    const eventRows: unknown[] = await this.tokens.query(
+    const eventRows: Row<{ sessionId: SessionId }>[] = await this.tokens.query(
       `WITH picked AS (
          SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
            FROM "work_session_event" e
@@ -280,9 +283,12 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     }));
   }
 
-  async labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]> {
+  async labels(
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
+  ): Promise<SessionLabel[]> {
     if (sessionIds.length === 0) return [];
-    const rows: unknown[] = await this.tokens.query(
+    const rows: Row<{ sessionId: SessionId; projectId: ProjectId }>[] = await this.tokens.query(
       `SELECT "id" AS "sessionId", "name", "projectId", "agent"
          FROM "work_session"
         WHERE "organizationId" = $1 AND "id" = ANY($2::uuid[])`,

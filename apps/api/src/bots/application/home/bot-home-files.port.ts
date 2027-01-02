@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type {
   BotComputerFileMessage,
   BotComputerViewMessage,
@@ -51,10 +52,10 @@ export type BotComputerReadOutcome =
  * the Computer tab looks at.
  */
 export interface BotHomeFilesPort {
-  write(hostId: string, change: BotHomeFileWrite): Promise<BotHomeFileOutcome>;
-  look(hostId: string, home: string): Promise<BotComputerLookOutcome>;
+  write(hostId: HostId, change: BotHomeFileWrite): Promise<BotHomeFileOutcome>;
+  look(hostId: HostId, home: string): Promise<BotComputerLookOutcome>;
   read(
-    hostId: string,
+    hostId: HostId,
     home: string,
     target: BotComputerReadTarget,
   ): Promise<BotComputerReadOutcome>;

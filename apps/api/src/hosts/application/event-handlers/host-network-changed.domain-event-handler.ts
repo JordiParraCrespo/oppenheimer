@@ -39,14 +39,6 @@ export class HostNetworkChangedDomainEventHandler {
   // `suppressErrors: false`: nothing else tells the owner, so a refused add is tried again.
   @OnEvent(HostNetworkChangedDomainEvent.name, { suppressErrors: false })
   async handle(event: ChangedNetwork): Promise<void> {
-    const url = this.frontendUrl;
-    if (!url) {
-      this.logger.warn({
-        message: 'no frontend URL is configured; the new-network notice was not queued',
-        hostId: event.aggregateId,
-      });
-      return;
-    }
     const owner = await this.users.findOneById(event.ownerUserId);
     if (owner.isNone()) return;
 
@@ -60,14 +52,14 @@ export class HostNetworkChangedDomainEventHandler {
         // Not `from`/`to`: `to` is the recipient on every email job.
         fromNetwork: event.from,
         toNetwork: event.to,
-        url,
+        url: this.frontendUrl,
       },
       { jobId: `host-network-changed-${event.id}` },
     );
     this.logger.log({ message: 'queued the new-network notice', hostId: event.aggregateId });
   }
 
-  private get frontendUrl(): string | undefined {
-    return this.configService.get<string>('app.frontendUrl') || undefined;
+  private get frontendUrl(): string {
+    return this.configService.getOrThrow<string>('app.frontendUrl');
   }
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { FlagConfigurationChangedDomainEvent } from '../domain/events/flag-configuration-changed.domain-event';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
 import { FlagSegmentEntity } from '../domain/flag-segment.entity';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function eventsOf(entity: { domainEvents: readonly unknown[] }) {
   return entity.domainEvents as FlagConfigurationChangedDomainEvent[];
@@ -30,7 +33,8 @@ describe('FeatureFlagEntity', () => {
         rules: [{ id: 'staff', conditions: [], serve: { value: false } }],
         fallthrough: { value: true },
       },
-      { actorId: 'admin-1', comment: 'staff first' },
+      { actorId: testId('admin-1'), comment: 'staff first' },
+      NOW,
     );
 
     const [event] = eventsOf(flag);
@@ -44,14 +48,16 @@ describe('FeatureFlagEntity', () => {
     });
     expect(event?.after).toMatchObject({ rules: [expect.objectContaining({ id: 'staff' })] });
     expect(flag.updatedBy).toBe('admin-1');
+    expect(flag.updatedAt).toEqual(NOW);
   });
 
   it('audits a pulled switch, but not one pulled twice', () => {
     const flag = FeatureFlagEntity.createFor('api_token_creation', true);
 
-    expect(flag.setEnabled(false, { actorId: 'admin-1' })).toBe(true);
-    expect(flag.setEnabled(false, { actorId: 'admin-1' })).toBe(false);
+    expect(flag.setEnabled(false, { actorId: testId('admin-1') }, NOW)).toBe(true);
+    expect(flag.setEnabled(false, { actorId: testId('admin-1') }, NOW)).toBe(false);
     expect(eventsOf(flag).map((event) => event.action)).toEqual(['toggled']);
+    expect(flag.updatedAt).toEqual(NOW);
   });
 
   it('lists the segments its rules target, once each', () => {
@@ -74,6 +80,7 @@ describe('FeatureFlagEntity', () => {
         fallthrough: { value: true },
       },
       { actorId: null },
+      NOW,
     );
 
     expect(flag.referencedSegments().sort()).toEqual(['beta', 'staff']);
@@ -88,10 +95,11 @@ describe('FlagSegmentEntity', () => {
   it('audits its creation, updates and deletion', () => {
     const segment = FlagSegmentEntity.createNew(
       { key: 'staff', name: 'Staff', conditions },
-      { actorId: 'admin-1' },
+      { actorId: testId('admin-1') },
     );
-    segment.update({ name: 'Acme staff' }, { actorId: 'admin-2', comment: 'rename' });
-    segment.delete({ actorId: 'admin-3' });
+    segment.update({ name: 'Acme staff' }, { actorId: testId('admin-2'), comment: 'rename' }, NOW);
+    expect(segment.updatedAt).toEqual(NOW);
+    segment.delete({ actorId: testId('admin-3') });
 
     expect(eventsOf(segment).map((event) => [event.action, event.actorId])).toEqual([
       ['segment_created', 'admin-1'],

@@ -14,7 +14,7 @@ export interface SessionListCursor {
 
 const cursor = keysetCursorOf(SESSION_SORTS, 'sort');
 
-/** Whether a sort's key is an instant; a name is any text. */
+/** Whether a sort's key is an instant; a name is any text Postgres stores. */
 const KEYED_BY_INSTANT: Record<SessionSortDto, boolean> = {
   recent: true,
   oldest: true,
@@ -38,8 +38,9 @@ export function encodeSessionListCursor(after: SessionListCursor): string {
  * for `recent` compared against `name` keys would page through nonsense, and a
  * key that is no instant, in a sort by time, would fail Postgres's cast as a 500.
  *
- * The key is checked here and not by `keysetCursorOf`, whose check knows no
- * sort and runs before the one that names both sorts of a mismatched cursor.
+ * Whether the key is an instant is checked here and not by `keysetCursorOf`,
+ * whose `key` check knows no sort and runs before the one that names both sorts
+ * of a mismatched cursor.
  */
 export function decodeSessionListCursor(text: string, sort: SessionSortDto): SessionListCursor {
   const after = cursor.decode(text, sort);

@@ -9,15 +9,20 @@ import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_QUESTION_STATUSES,
   BOT_QUESTIONS_MAX,
+  type BotId,
   type BotQuestion,
   type BotQuestionAnswer,
+  type BotQuestionOutcome,
   type BotQuestionStatus,
+  type OrganizationId,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
+import { clipped } from '../tools/bot-tool-text.policy';
 
 export interface BotQuestionProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The turn whose `ask_user` call asked. */
   turnId: string;
   questions: BotQuestion[];
@@ -28,7 +33,7 @@ export interface BotQuestionProps {
   answers: BotQuestionAnswer[] | null;
   /** The person's note with a dismissal. */
   note: string | null;
-  decidedByUserId: string | null;
+  decidedByUserId: UserId | null;
   /** The deciding credential's scopes; null for a browser session (or while pending). */
   decidedWithScopes: readonly Scope[] | null;
   decidedAt: Date | null;
@@ -54,8 +59,8 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   static ask(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
     questions: BotQuestion[];
     summary: string;
@@ -76,10 +81,10 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
     return question;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get turnId(): string {
@@ -94,6 +99,10 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   get status(): BotQuestionStatus {
     return this.props.status;
   }
+  /** Whether it still waits for its answer: one already decided, or put away, takes none. */
+  get isPending(): boolean {
+    return this.props.status === 'pending';
+  }
   get statusAtLoad(): BotQuestionStatus {
     return this.loadedStatus;
   }
@@ -103,7 +112,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   get note(): string | null {
     return this.props.note;
   }
-  get decidedByUserId(): string | null {
+  get decidedByUserId(): UserId | null {
     return this.props.decidedByUserId;
   }
   get decidedWithScopes(): readonly Scope[] | null {
@@ -139,7 +148,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
 
   /** The owner answered, through a credential with these scopes (null for a browser session). */
   answer(
-    userId: string,
+    userId: UserId,
     now: Date,
     answers: readonly BotQuestionAnswer[],
     scopes: readonly Scope[] | null = null,
@@ -155,14 +164,14 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
 
   /** The owner declined to answer, with what they added. */
   dismiss(
-    userId: string,
+    userId: UserId,
     now: Date,
     note?: string | null,
     scopes: readonly Scope[] | null = null,
   ): void {
     this.decide('dismissed', userId, now, scopes);
     const trimmed = note?.trim();
-    this.props.note = trimmed ? trimmed.slice(0, BOT_APPROVAL_NOTE_MAX) : null;
+    this.props.note = trimmed ? clipped(trimmed, BOT_APPROVAL_NOTE_MAX) : null;
   }
 
   /** The owner wrote to the bot instead of answering: the card is gone, nobody decided. */
@@ -178,8 +187,8 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   private decide(
-    status: 'answered' | 'dismissed',
-    userId: string,
+    status: BotQuestionOutcome,
+    userId: UserId,
     now: Date,
     scopes: readonly Scope[] | null,
   ): void {
@@ -192,7 +201,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   private requirePending(): void {
-    if (this.props.status !== 'pending') {
+    if (!this.isPending) {
       throw new ArgumentInvalidException(`The card is already ${this.props.status}`);
     }
   }

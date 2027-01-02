@@ -1,4 +1,12 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_GOAL_OBJECTIVE_MAX,
+  BOT_GOAL_PAUSE_REASONS,
+  BOT_GOAL_TOKEN_BUDGET_MIN,
+  type BotId,
+  type OrganizationId,
+  TIME_ZONE_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -8,6 +16,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  BOT_GOAL_CLAIM_MAX,
+  BOT_GOAL_PAUSE_NOTE_MAX,
+  BOT_GOAL_WAITING_FOR_MAX,
+} from '../domain/follow-ups/bot-goal.entity';
 
 /**
  * A bot's goal (`1791004900000-AddBotGoals`, widened by
@@ -25,12 +38,12 @@ import {
 )
 @Check(
   'CHK_bot_goal_tokens',
-  `"tokensUsed" >= 0 AND ("tokenBudget" IS NULL OR "tokenBudget" >= 50000)`,
+  `"tokensUsed" >= 0 AND ("tokenBudget" IS NULL OR "tokenBudget" >= ${BOT_GOAL_TOKEN_BUDGET_MIN})`,
 )
 @Check('CHK_bot_goal_idle_turns', `"idleTurns" >= 0`)
 @Check(
   'CHK_bot_goal_pause_reason',
-  `"pauseReason" IS NULL OR "pauseReason" IN ('blocked', 'usage_limit', 'no_progress', 'budget', 'stopped', 'failed')`,
+  `"pauseReason" IS NULL OR "pauseReason" IN (${sqlList(BOT_GOAL_PAUSE_REASONS)})`,
 )
 @Check('CHK_bot_goal_paused', `num_nonnulls("pausedAt", "pauseReason") IN (0, 2)`)
 @Check('CHK_bot_goal_waiting', `num_nonnulls("waitingFor", "waitingUntil") IN (0, 2)`)
@@ -43,16 +56,16 @@ export class BotGoalOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** The bot's turn that set it. */
   @Column({ type: 'uuid' })
   originTurnId!: string;
 
-  @Column({ type: 'varchar', length: 2000 })
+  @Column({ type: 'varchar', length: BOT_GOAL_OBJECTIVE_MAX })
   objective!: string;
 
   /**
@@ -76,7 +89,7 @@ export class BotGoalOrmEntity {
   idleTurns!: number;
 
   /** The bot's words when it said the goal is met; null when it has not. */
-  @Column({ type: 'varchar', length: 1000, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_CLAIM_MAX, nullable: true })
   claim!: string | null;
 
   /** When it paused; null while it runs. Set with `pauseReason`, or null with it. */
@@ -86,18 +99,18 @@ export class BotGoalOrmEntity {
   @Column({ type: 'varchar', length: 16, nullable: true })
   pauseReason!: string | null;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_PAUSE_NOTE_MAX, nullable: true })
   pauseNote!: string | null;
 
   /** The setting turn's credential scopes; null for a browser session. */
   @Column({ type: 'jsonb', nullable: true })
   credentialScopes!: string[] | null;
 
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: TIME_ZONE_MAX, nullable: true })
   timeZone!: string | null;
 
   /** The system whose rate limit holds the goal's next decision; null when none does. */
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: BOT_GOAL_WAITING_FOR_MAX, nullable: true })
   waitingFor!: string | null;
 
   /** When the held decision runs; set with `waitingFor`, or null with it. */

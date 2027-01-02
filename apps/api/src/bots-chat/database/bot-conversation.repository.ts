@@ -1,8 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { BOT_ACTIVE_TURN_STATUSES, type BotId, type OrganizationId } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
+import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
+import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
 import {
   type ChannelConversationStart,
   channelConversationFor,
+  OFF_CHANNEL_CONVERSATION_KINDS,
 } from '../domain/channels/bot-channel-turn.policy';
 import { type BotConversationChatRecord, BotConversationMapper } from './bot-conversation.mapper';
 import type {
@@ -38,6 +43,7 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
   constructor(
     private readonly dataSource: DataSource,
     private readonly mapper: BotConversationMapper,
+    @Inject(BOT_CHAT_STATE_REPOSITORY) private readonly chatState: BotChatStateRepositoryPort,
   ) {}
 
   async conversationAt(chat: BotChannelChat, startsAt: string, messageId: string): Promise<string> {
@@ -71,20 +77,25 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
   }
 
   async findChannelChat(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
-  ): Promise<BotChannelChat | null> {
+  ): Promise<Option<BotChannelChat>> {
     // PK_bot_conversation.
     const [row]: BotConversationChatRecord[] = await this.dataSource.query(
       `SELECT "organizationId", "botId", kind, "telegramAccountId", "whatsappAccountId", "slackAccountId", "chatId"
          FROM bot_conversation
-        WHERE "organizationId" = $1 AND id = $2 AND kind <> 'console'`,
-      [organizationId, conversationId],
+        WHERE "organizationId" = $1 AND id = $2 AND kind <> ALL($3)`,
+      [organizationId, conversationId, OFF_CHANNEL_CONVERSATION_KINDS],
     );
-    return row ? this.mapper.toChannelChat(row) : null;
+    const chat = row ? this.mapper.toChannelChat(row) : null;
+    return chat ? Some(chat) : None;
   }
 
-  async deleteWithin(manager: EntityManager, organizationId: string, botId: string): Promise<void> {
+  async deleteWithin(
+    manager: EntityManager,
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<void> {
     const params = [organizationId, botId];
     // Each by its bot index (the summary by its key), children before the
     // turns the caller deletes after, so no row is left to a cascade.
@@ -113,22 +124,18 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     // messages with them (FK_bot_turn_conversation, FK_bot_message_conversation).
     await manager.query(
       `DELETE FROM bot_conversation c
-        WHERE c."organizationId" = $1 AND c."botId" = $2 AND c.kind <> 'console'
+        WHERE c."organizationId" = $1 AND c."botId" = $2 AND c.kind <> ALL($3)
           AND NOT EXISTS (
             SELECT 1 FROM bot_turn t
              WHERE t."organizationId" = c."organizationId" AND t."conversationId" = c.id
-               AND t.status IN ('queued', 'running'))`,
-      params,
+               AND t.status = ANY($4))`,
+      [...params, OFF_CHANNEL_CONVERSATION_KINDS, BOT_ACTIVE_TURN_STATUSES],
     );
     // The console chat's: its conversation's id is the bot's.
     await manager.query(
       `DELETE FROM bot_message WHERE "organizationId" = $1 AND "conversationId" = $2`,
       params,
     );
-    await manager.query(
-      `UPDATE bot SET "lastMessageAt" = NULL, "lastMessagePreview" = NULL
-        WHERE "organizationId" = $1 AND id = $2`,
-      params,
-    );
+    await this.chatState.clearWordsWithin(manager, { organizationId, botId });
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { UserEntity } from '../../users/domain/user.entity';
 import { Email } from '../../users/domain/value-objects/email.value-object';
 import { ProfileMapper } from '../database/profile.mapper';
@@ -9,7 +10,7 @@ import { ProfileResponseMapper } from '../dtos/profile-response.mapper';
 
 function makeUser() {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-02-01'),
     props: {
@@ -48,7 +49,7 @@ describe('ProfileMapper', () => {
   describe('settings', () => {
     it('round-trips an aggregate through persistence', () => {
       const settings = UserSettingsEntity.create({
-        id: 'user-uuid',
+        id: testId('user-uuid'),
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-02'),
         props: {
@@ -72,7 +73,7 @@ describe('ProfileMapper', () => {
 
     it('maps a record to the response shape', () => {
       const record = new UserSettingsOrmEntity();
-      record.userId = 'user-uuid';
+      record.userId = testId('user-uuid');
       record.theme = 'light';
       record.locale = 'es';
       record.density = 'comfortable';
@@ -98,16 +99,16 @@ describe('ProfileMapper', () => {
 
   describe('toProfileResponse', () => {
     it('takes the avatar URL from the caller, not the stored key', () => {
-      const dto = responseMapper.toProfileResponse(
-        makeUser(),
-        'https://cdn.example.com/a.png?sig=1',
-      );
+      const dto = responseMapper.toProfileResponse({
+        user: makeUser(),
+        avatarUrl: 'https://cdn.example.com/a.png?sig=1',
+      });
 
       expect(dto.avatarUrl).toBe('https://cdn.example.com/a.png?sig=1');
     });
 
     it('carries the contact details the user directory withholds', () => {
-      const dto = responseMapper.toProfileResponse(makeUser(), null);
+      const dto = responseMapper.toProfileResponse({ user: makeUser(), avatarUrl: null });
 
       expect(dto).toMatchObject({
         id: 'user-uuid',
@@ -121,11 +122,15 @@ describe('ProfileMapper', () => {
     });
 
     it('reports two-factor authentication as off', () => {
-      expect(responseMapper.toProfileResponse(makeUser(), null).twoFactorEnabled).toBe(false);
+      expect(
+        responseMapper.toProfileResponse({ user: makeUser(), avatarUrl: null }).twoFactorEnabled,
+      ).toBe(false);
     });
 
     it('never falls back to the stored key when the caller resolved no URL', () => {
-      expect(responseMapper.toProfileResponse(makeUser(), null).avatarUrl).toBeNull();
+      expect(
+        responseMapper.toProfileResponse({ user: makeUser(), avatarUrl: null }).avatarUrl,
+      ).toBeNull();
     });
   });
 

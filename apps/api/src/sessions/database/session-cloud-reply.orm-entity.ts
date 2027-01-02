@@ -1,5 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { CloudReplyDelivery } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  CLOUD_REPLY_DELIVERIES,
+  type CloudReplyDelivery,
+  type OrganizationId,
+  type SessionId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -9,7 +14,10 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
  */
 @Entity('session_cloud_reply')
 @Check('CHK_session_cloud_reply_text', `char_length("text") > 0`)
-@Check('CHK_session_cloud_reply_delivered_via', `"deliveredVia" IN ('hook', 'host', 'browser')`)
+@Check(
+  'CHK_session_cloud_reply_delivered_via',
+  `"deliveredVia" IN (${sqlList(CLOUD_REPLY_DELIVERIES)})`,
+)
 @Check('CHK_session_cloud_reply_delivered', `("deliveredVia" IS NULL) = ("collectedAt" IS NULL)`)
 @Check('CHK_session_cloud_reply_lease', `"leaseUntil" IS NULL OR "deliveredVia" = 'browser'`)
 @Index('IDX_session_cloud_reply_session', ['organizationId', 'sessionId', 'createdAt', 'id'])
@@ -25,10 +33,10 @@ export class SessionCloudReplyOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /** Who wrote it; null once their account is gone. */
   @Column({ type: 'uuid', nullable: true })

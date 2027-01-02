@@ -1,15 +1,24 @@
 import {
   type BotAttachment,
   type BotChannelOrigin,
+  type BotId,
   type BotTurnLane,
   type BotTurnOrigin,
   isChannelOrigin,
   parseBotSlashCommand,
 } from '@oppenheimer/shared';
+import type { TelegramOwnerCommand } from '../../../telegram/domain/telegram-inbound.policy';
+import type { WhatsappWakingCommand } from '../../../whatsapp/domain/whatsapp-inbound.policy';
 import { BotMessageEntity, type BotPendingMedia } from '../messages/bot-message.entity';
 import { maySteer } from '../turns/bot-steer.policy';
 import { type BotContactChat, BotTurnEntity } from '../turns/bot-turn.entity';
 import { peelReplyMarks } from './bot-reply-mark.policy';
+
+/** The kinds of conversation held outside every channel: the console's own chat with a bot. */
+export const OFF_CHANNEL_CONVERSATION_KINDS = ['console'] as const;
+
+/** What the owner's message asks of the chat's bot, on any channel; WhatsApp answers its `help` itself. */
+export type BotChannelCommand = WhatsappWakingCommand | TelegramOwnerCommand;
 
 /** What a channel turn takes from the bot it wakes: everything but where it runs. */
 export type ChannelTurnProps = Omit<
@@ -226,6 +235,13 @@ export const APPROVAL_WAITING_LINE = 'Waiting for your approval in Oppenheimer:'
 /** What a channel's chat is told when its turn ended on a form or questions, before the card's address. */
 export const ANSWERS_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
 
+/** The turn each open card of a chat waits for. */
+interface WaitingCards {
+  approval: { turnId: string } | null;
+  form: { turnId: string } | null;
+  questions: { turnId: string } | null;
+}
+
 /**
  * The line a channel turn owes when it ended on a card of its own: a Needs
  * input card (an approval, a page to share among them), a form or questions. A card is
@@ -235,22 +251,19 @@ export const ANSWERS_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
  * turn's.
  */
 export function waitingCardNoticeOf(
-  turn: { id: string; botId: string },
-  waiting: {
-    approval: { turnId: string } | null;
-    form: { turnId: string } | null;
-    questions: { turnId: string } | null;
-  },
+  turn: { id: string; botId: BotId },
+  waiting: WaitingCards,
   consoleOrigin: string,
 ): string | null {
-  const line =
-    waiting.approval?.turnId === turn.id
-      ? APPROVAL_WAITING_LINE
-      : waiting.form?.turnId === turn.id || waiting.questions?.turnId === turn.id
-        ? ANSWERS_WAITING_LINE
-        : null;
+  const line = waitingLineOf(turn.id, waiting);
   if (!line) return null;
   return `${line} ${consoleOrigin.replace(/\/+$/, '')}/bots/${turn.botId}`;
+}
+
+function waitingLineOf(turnId: string, { approval, form, questions }: WaitingCards): string | null {
+  if (approval?.turnId === turnId) return APPROVAL_WAITING_LINE;
+  const asksForAnswers = form?.turnId === turnId || questions?.turnId === turnId;
+  return asksForAnswers ? ANSWERS_WAITING_LINE : null;
 }
 
 /**
@@ -315,7 +328,7 @@ export function releasedHeldReplies(
 /** A channel conversation's start in a chat, and the bot it is with. */
 export interface ChannelConversationStart {
   id: string;
-  botId: string;
+  botId: BotId;
   /**
    * The message it starts at, in the chat's order, as text: Telegram's id or
    * `whatsapp_message.seq`, either of which passes a JavaScript number.
@@ -338,7 +351,7 @@ export function channelConversationFor(
   latest: ChannelConversationStart | null,
   startsAt: string,
   messageId: string,
-  botId: string,
+  botId: BotId,
 ): { use: string } | { start: string } {
   const current = latest && BigInt(latest.startsAt) >= BigInt(startsAt) ? latest : null;
   if (current?.botId === botId) return { use: current.id };

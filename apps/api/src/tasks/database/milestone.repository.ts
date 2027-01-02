@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { likeContains } from '@oppenheimer/backend-core';
+import { Clock, likeContains } from '@oppenheimer/backend-core';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -10,8 +10,10 @@ import {
   OutboxService,
   uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import type { MilestoneEntity } from '../domain/milestone.entity';
 import { TaskResource } from '../tasks.resource';
 import { MilestoneMapper } from './milestone.mapper';
@@ -56,11 +58,12 @@ export class MilestoneRepository
     private readonly mapper: MilestoneMapper,
     private readonly events: PlanEventMapper,
     private readonly outbox: OutboxService,
+    private readonly clock: Clock,
   ) {
     super();
   }
 
-  async findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneEntity[]> {
+  async findAll(scope: AccessScope, filter: { projectId?: ProjectId }): Promise<MilestoneEntity[]> {
     const query = this.scopedQuery(scope).orderBy('milestone.createdAt').addOrderBy('milestone.id');
     if (filter.projectId) query.andWhere('milestone.projectId = :projectId', filter);
     return (await query.getMany()).map((record) => this.mapper.toDomain(record));
@@ -166,7 +169,7 @@ export class MilestoneRepository
   }
 
   async delete(milestone: MilestoneEntity): Promise<MilestoneWriteOutcome> {
-    milestone.remove();
+    milestone.remove(this.clock.now().toDate());
     return this.versioned(milestone, (manager) =>
       this.whereOwnRow(
         manager.createQueryBuilder().delete().from(MilestoneOrmEntity),
@@ -220,7 +223,12 @@ export class MilestoneRepository
         const records = milestone.changesToLog.map((change) =>
           this.events.toRecord(subject, change),
         );
-        if (records.length > 0) await manager.getRepository(PlanEventOrmEntity).save(records);
+        if (records.length > 0) {
+          await manager
+            .getRepository(PlanEventOrmEntity)
+            // `QueryDeepPartialEntity` cannot represent free-form jsonb; see RoleRepository.
+            .insert(records as QueryDeepPartialEntity<PlanEventOrmEntity>[]);
+        }
         await this.outbox.stageEvents(manager, milestone.domainEvents);
       });
     } finally {
@@ -231,7 +239,7 @@ export class MilestoneRepository
 
   /** Counted from milestones the caller already reached; served by `IDX_task_milestone`. */
   private async progressByMilestone(
-    milestones: readonly { id: string; organizationId: string }[],
+    milestones: readonly { id: string; organizationId: OrganizationId }[],
   ): Promise<Map<string, MilestoneProgress>> {
     const byMilestone = new Map<string, MilestoneProgress>();
     if (milestones.length === 0) return byMilestone;

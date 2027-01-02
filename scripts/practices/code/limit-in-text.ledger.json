@@ -1,0 +1,6 @@
+{
+  "apps/api/scripts/prompt-files.mjs": 1,
+  "apps/cli/src/commands/sessions.ts": 1,
+  "apps/mcp/src/tools/automations.tools.ts": 1,
+  "apps/mcp/src/tools/sessions.tools.ts": 2
+}

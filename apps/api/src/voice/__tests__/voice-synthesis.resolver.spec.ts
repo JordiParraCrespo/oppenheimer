@@ -1,11 +1,12 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { SynthesisProvider } from '@oppenheimer/shared';
+import type { OrganizationId, SynthesisProvider } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { Synthesizer } from '../application/synthesis/synthesis-provider.port';
 import { SynthesisProviderRegistry } from '../application/synthesis/synthesis-provider.registry';
 import { VoiceSynthesisResolver } from '../application/synthesis/voice-synthesis.resolver';
 import { VoiceErrors } from '../domain/voice.errors';
-import type { SpokenAudioPort } from '../infrastructure/spoken-audio.port';
 import { oggOpus } from './ogg-opus.spec-support';
+import { spokenAudioFake } from './voice-ports.spec-support';
 
 /**
  * Who speaks a workspace's voice note, over fake providers: the one it chose
@@ -14,7 +15,7 @@ import { oggOpus } from './ogg-opus.spec-support';
  * once, the first failure when all failed, `VOICE_008` when none is there).
  */
 
-const ORG = 'org-placeholder';
+const ORG = testId<OrganizationId>('org-placeholder');
 const NOW = new Date('2026-11-21T10:00:00Z');
 const AUTOMATIC = { provider: null, model: null, voice: null };
 
@@ -42,9 +43,9 @@ function voice(
 
 /** Every answer decodes to speech, except the audio listed as silent. */
 const silent = new Set<Buffer>();
-const spokenAudio: SpokenAudioPort = {
+const spokenAudio = spokenAudioFake({
   peak: async (audio) => (silent.has(audio) ? 0 : 0.5),
-};
+});
 
 const over = (...voices: Synthesizer[]) =>
   new VoiceSynthesisResolver(new SynthesisProviderRegistry(voices), spokenAudio);

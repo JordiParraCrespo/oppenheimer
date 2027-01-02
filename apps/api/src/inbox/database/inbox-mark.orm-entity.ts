@@ -1,5 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { INBOX_ITEM_KEY_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { INBOX_ITEM_KEY_MAX, INBOX_MARKS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -14,7 +15,7 @@ import {
 @Entity('inbox_mark')
 @Index('UQ_inbox_mark_item', ['organizationId', 'userId', 'itemKey'], { unique: true })
 @Index('IDX_inbox_mark_user', ['userId'])
-@Check('CHK_inbox_mark_mark', `"mark" IN ('done', 'low', 'snoozed', 'deleted')`)
+@Check('CHK_inbox_mark_mark', `"mark" IN (${sqlList(INBOX_MARKS)})`)
 @Check('CHK_inbox_mark_item_key', `char_length("itemKey") > 0`)
 @Check(
   'CHK_inbox_mark_until',
@@ -25,10 +26,10 @@ export class InboxMarkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: INBOX_ITEM_KEY_MAX })
   itemKey!: string;

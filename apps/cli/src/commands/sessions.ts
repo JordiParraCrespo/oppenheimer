@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
+import { CODING_AGENT_IDS, SESSION_PERMISSIONS } from '@oppenheimer/shared/agents';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared/schemas/session-transcript';
 import { Command, Option } from 'commander';
 import type { SentPrompt, Session, SessionPage, SessionTranscriptPage } from '../lib/api-types';
@@ -17,8 +17,6 @@ import {
   type TranscriptPageReader,
 } from '../lib/transcript';
 import { parseDuration, waitForSessions } from '../lib/wait';
-
-const PERMISSIONS = ['ask', 'auto', 'full'] as const;
 
 export function sessionsCommand(): Command {
   const sessions = new Command('sessions')
@@ -164,7 +162,7 @@ function runCommand(): Command {
     .addOption(new Option('--agent <agent>', 'Which coding agent').choices(CODING_AGENT_IDS))
     .addOption(
       new Option('--permission <level>', 'What the agent may do without asking').choices(
-        PERMISSIONS,
+        SESSION_PERMISSIONS,
       ),
     )
     .option('--model <model>', 'Model id or alias the agent’s CLI takes')

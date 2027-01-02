@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   WEBHOOK_BODY_KEPT_CHARS,
   WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
@@ -33,6 +34,8 @@ export function issueWebhookToken(): IssuedToken {
   };
 }
 
+/** A webhook's token as stored: never the token itself. */
+// allow(repeated-function): the stored hashes are of webhook tokens alone, and a change of them here leaves the others as they are.
 export function webhookTokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -110,12 +113,15 @@ export const SIGNATURE_REPLAY_TTL_SECONDS = 2 * WEBHOOK_SIGNATURE_TOLERANCE_SECO
  * `verifyWebhookSignature` checked, never parsed again from the header.
  */
 export function signatureReplayParts(
-  automationId: string,
+  automationId: AutomationId,
   timestamp: string,
   rawBody: Buffer,
-): [automationId: string, timestamp: string, bodyDigest: string] {
+): [automationId: AutomationId, timestamp: string, bodyDigest: string] {
   return [automationId, timestamp, createHash('sha256').update(rawBody).digest('hex')];
 }
+
+/** How much of a posted body's content type is kept with its run, in characters. */
+const CONTENT_TYPE_KEPT_CHARS = 100;
 
 /**
  * What a run keeps of a posted body: its text, cut to `WEBHOOK_BODY_KEPT_CHARS`
@@ -130,8 +136,12 @@ export function webhookPayloadOf(
   const text = rawBody.toString('utf8').replaceAll('\u0000', '\uFFFD');
   const truncated = text.length > WEBHOOK_BODY_KEPT_CHARS;
   const type =
-    contentType?.split(';', 1)[0]?.trim().toLowerCase().replaceAll('\u0000', '').slice(0, 100) ||
-    null;
+    contentType
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase()
+      .replaceAll('\u0000', '')
+      .slice(0, CONTENT_TYPE_KEPT_CHARS) || null;
   return {
     contentType: type,
     body: truncated ? `${keptPrefix(text, WEBHOOK_BODY_KEPT_CHARS)}…` : text,
@@ -143,7 +153,7 @@ export function webhookPayloadOf(
  * The first `length` UTF-16 units of `text`, one fewer when the cut would
  * split a surrogate pair: a lone surrogate is JSON Postgres `jsonb` refuses.
  */
-function keptPrefix(text: string, length: number): string {
+export function keptPrefix(text: string, length: number): string {
   const last = text.charCodeAt(length - 1);
   return text.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length);
 }

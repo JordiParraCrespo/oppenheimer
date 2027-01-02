@@ -1,3 +1,6 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { EndedTurn } from '../domain/follow-ups/bot-goal.policy';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import {
@@ -11,6 +14,8 @@ import {
   selfPacedRunAt,
 } from '../domain/follow-ups/bot-loop.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A loop's decisions, as pure functions of the
  * loop, the time and the turn that ended. What breaks this: a run job that
@@ -23,13 +28,13 @@ import {
  */
 
 const SET_AT = new Date('2026-11-03T09:00:00Z');
-const minutes = (count: number) => new Date(SET_AT.getTime() + count * 60_000);
+const minutes = (count: number) => Time.fromDate(SET_AT).add(Duration.minutes(count)).toDate();
 
 function loop(intervalMinutes: number | null): BotLoopEntity {
   return BotLoopEntity.set(
     {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'check the deploy',
       intervalMinutes,
@@ -53,8 +58,8 @@ function ended(overrides: Partial<EndedTurn>): EndedTurn {
 
 describe('loopFromMessage', () => {
   const turn = {
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
     id: 'turn-0',
     credentialScopes: null,
     timeZone: 'Europe/Madrid',
@@ -79,7 +84,7 @@ describe('loopFromMessage', () => {
   });
 
   it('refuses an interval out of range, and sets nothing for any other message', () => {
-    expect(() => loopFromMessage('/loop 2d x', turn, SET_AT)).toThrow();
+    expect(() => loopFromMessage('/loop 2d x', turn, SET_AT)).toThrow(INVALID);
     expect(loopFromMessage('/loop stop', turn, SET_AT)).toBeNull();
     expect(loopFromMessage('/goal ship it', turn, SET_AT)).toBeNull();
   });
@@ -112,7 +117,8 @@ describe('when the next run is due', () => {
 
   it('moves to the slot after now, when now is a slot itself or the millisecond before one', () => {
     const five = loop(5);
-    const due = (ms: number) => nextRunAfter(five, new Date(minutes(10).getTime() + ms));
+    const due = (ms: number) =>
+      nextRunAfter(five, Time.fromDate(minutes(10)).add(Duration.milliseconds(ms)).toDate());
 
     expect(due(-1)).toEqual(minutes(10));
     expect(due(0)).toEqual(minutes(15));
@@ -157,6 +163,9 @@ describe('loopRunEnd', () => {
     });
     expect(
       loopRunEnd(fixed, run({ sourceKey: key, status: 'failed', failure: 'usage_limit' })),
+    ).toMatchObject({ kind: 'end', activity: 'stopped' });
+    expect(
+      loopRunEnd(fixed, run({ sourceKey: key, status: 'failed', failure: 'host_blocked' })),
     ).toMatchObject({ kind: 'end', activity: 'stopped' });
   });
 
@@ -205,8 +214,8 @@ describe('runs the loop has gone past, and loops a turn may act on', () => {
       id: 'loop-2',
       createdAt: minutes(10),
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         originTurnId: 'turn-2',
         prompt: 'watch PR 42',
         intervalMinutes: null,

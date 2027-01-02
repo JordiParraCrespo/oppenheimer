@@ -1,7 +1,8 @@
 import { Body, Controller, Put, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -33,8 +34,9 @@ export class UpdateUserSettingsHttpController {
     description: 'Every preference is required — this is a replace, not a patch.',
   })
   @ApiResponse({ status: 200, type: UserSettingsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateSettings(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: UpdateUserSettingsRequest,
   ): Promise<UserSettingsResponseDto> {
     await this.commandBus.execute(new UpdateUserSettingsCommand({ userId, ...body }));

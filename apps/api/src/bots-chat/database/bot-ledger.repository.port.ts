@@ -2,27 +2,29 @@ import type {
   BotDecisionKind,
   BotDecisionOutcome,
   BotGoalEnding,
+  BotId,
   BotLedgerOrigin,
   BotProvider,
   BotTurnFailure,
   BotTurnStatus,
+  OrganizationId,
 } from '@oppenheimer/shared';
 
 /** A workspace's range, cut into days of `timeZone`; one bot's alone when `botId` is set. */
 export interface BotLedgerRange {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The first day, `YYYY-MM-DD`, in `timeZone`. */
   from: string;
   /** The last day, included, `YYYY-MM-DD`, in `timeZone`. */
   to: string;
   /** IANA zone the days are cut in. The caller validates it. */
   timeZone: string;
-  botId?: string;
+  botId?: BotId;
 }
 
 /** One bucket of a bot's spend: an hour's turns (or calls outside them) of one kind. */
 export interface BotUsageHour {
-  botId: string;
+  botId: BotId;
   /** Epoch milliseconds, on the hour. */
   hourStart: number;
   /** The day that hour starts in, `YYYY-MM-DD`, in the range's zone. */
@@ -45,7 +47,7 @@ export interface BotUsageHour {
 
 /** One bot's calls of one tool over the range. */
 export interface BotToolTotal {
-  botId: string;
+  botId: BotId;
   tool: string;
   calls: number;
   errors: number;
@@ -62,7 +64,7 @@ export interface BotToolDay {
 
 /** How long one bot's turns that ran took over the range. */
 export interface BotTurnTimeStats {
-  botId: string;
+  botId: BotId;
   /** The turns that ran (one cancelled while queued did not). */
   turns: number;
   medianMs: number;
@@ -71,7 +73,7 @@ export interface BotTurnTimeStats {
 
 /** One bot's cards of one kind, tool and outcome over the range, by when they ended. */
 export interface BotDecisionTotal {
-  botId: string;
+  botId: BotId;
   kind: BotDecisionKind;
   tool: string;
   outcome: BotDecisionOutcome;
@@ -94,7 +96,7 @@ export interface BotDecisionFigures {
 
 /** How a bot's cards of one tool went over the range. */
 export interface BotToolDecisions extends BotDecisionFigures {
-  botId: string;
+  botId: BotId;
   kind: BotDecisionKind;
   tool: string;
 }
@@ -110,7 +112,7 @@ export interface BotDecisionTimes {
 
 /** One bot's goals that ended one way over the range. */
 export interface BotGoalEndTotal {
-  botId: string;
+  botId: BotId;
   ending: BotGoalEnding;
   goals: number;
   continuations: number;

@@ -6,7 +6,8 @@ import {
   isReadBack,
 } from '../messages/bot-history.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { neutraliseTags } from '../tools/bot-tool-text.policy';
+import { neutraliseTags, startOf } from '../tools/bot-tool-text.policy';
+import { fencedAnswer } from '../turns/bot-job-answer.policy';
 
 /**
  * Whether a goal's condition holds, asked after each turn of it
@@ -109,7 +110,7 @@ export function goalVerdict(answer: string): BotGoalVerdict | null {
     if (!verdict) continue;
     const reason =
       typeof parsed?.reason === 'string' && parsed.reason.trim()
-        ? parsed.reason.trim().replace(/\s+/g, ' ').slice(0, BOT_GOAL_REASON_MAX)
+        ? startOf(parsed.reason.trim().replace(/\s+/g, ' '), BOT_GOAL_REASON_MAX)
         : null;
     return { verdict, reason };
   }
@@ -119,7 +120,7 @@ export function goalVerdict(answer: string): BotGoalVerdict | null {
 /** The texts an answer's JSON may be: the whole, a fenced block, then each balanced object. */
 function verdictCandidates(answer: string): string[] {
   const whole = answer.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(whole)?.[1];
+  const fenced = fencedAnswer(whole);
   return [whole, ...(fenced ? [fenced] : []), ...balancedObjects(whole)];
 }
 

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
 import type { MilestoneRepositoryPort } from '../database/milestone.repository.port';
@@ -14,13 +15,13 @@ import {
 
 /** Where a task is filed: always a project, and maybe one of its milestones. */
 export interface TaskFiling {
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
 }
 
 /** What a request asked for; absent keeps what the task has, if it has anything. */
 export interface TaskFilingRequest {
-  projectId?: string;
+  projectId?: ProjectId;
   milestoneId?: string | null;
 }
 
@@ -68,7 +69,7 @@ export class TaskFilingResolver {
   }
 
   /** A project the caller can file into: present, in the workspace and not archived. */
-  async activeProject(scope: AccessScope, projectId: string): Promise<string> {
+  async activeProject(scope: AccessScope, projectId: ProjectId): Promise<ProjectId> {
     const project = await this.projects.findOneById(scope, projectId);
     return requireFound(project, TaskProjectUnavailableError, {
       detail: `Project ${projectId} is missing or archived`,

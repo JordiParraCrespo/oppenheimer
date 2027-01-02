@@ -17,6 +17,7 @@ src/
 ├── persistence.ts              # `./persistence`: TypeORM, outbox, paging
 ├── aggregate-root.base.ts      # AggregateRoot base (emits domain events)
 ├── entity.base.ts              # Entity base
+├── new-id.ts                   # newId: a new random id, typed by where it goes
 ├── value-object.base.ts        # ValueObject base
 ├── domain-event.base.ts        # DomainEvent base
 ├── command.base.ts             # CQRS command base
@@ -25,7 +26,8 @@ src/
 ├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over the outbox, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
-├── constraint-violation.ts     # uniqueViolationOf, foreignKeyViolationOf: the constraint a refused write broke
+├── sql-list.ts                 # sqlList: a closed set of ours as the inside of an IN (…), in a CHECK or a query; not escaped
+├── constraint-violation.ts     # uniqueViolationOf, foreignKeyViolationOf: the constraint a refused write broke; isRefusedStatement
 ├── mapper.interface.ts         # PersistenceMapper (toPersistence, toDomain), ResponseMapper (toResponse), and Mapper, which is both
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
@@ -38,7 +40,8 @@ src/
 │   └── keyset-cursor.ts        # keysetCursorOf(allowed, label, { key? }): every keyset list's `{ s, k, i }` cursor, uuid id, key and scope checked, its 400s
 ├── request-context.service.ts  # request-scoped context
 ├── exceptions.ts               # domain exceptions
-├── logged-error.ts             # loggedError, loggedStack: what a log line says of a caught value, bounded and without the data a message quotes
+├── describe-error.ts           # describeError: a caught value in one line, as it is
+├── logged-error.ts             # loggedError, loggedStack, rootCauseOf: what a log line says of a caught value, bounded and without the data a message quotes
 ├── guard.ts                    # invariant guards
 └── utils.ts
 ```

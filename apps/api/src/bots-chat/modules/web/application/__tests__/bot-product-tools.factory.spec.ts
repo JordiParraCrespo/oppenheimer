@@ -1,7 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { type Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
   ENDED_PAGE,
@@ -17,9 +23,10 @@ import {
   VALIDITY_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
+import { webPageFake } from '../../__tests__/web-ports.spec-support';
 import { productListingsOf } from '../../domain/bot-product-listing.factory';
 import { structuredDataOf } from '../../infrastructure/product-structured-data.util';
-import type { WebPagePort, WebPageResult } from '../../infrastructure/web-page.port';
+import type { WebPageResult } from '../../infrastructure/web-page.port';
 import { BotProductToolsFactory } from '../bot-product-tools.factory';
 import { WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
@@ -48,9 +55,9 @@ const PAGES: Record<string, string> = {
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -58,15 +65,21 @@ const context = (budget = new BotTurnBudget()): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget,
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
-function setup() {
-  const web = {
-    fetch: vi.fn<WebPagePort['fetch']>(async (url): Promise<WebPageResult> => {
+function setup(clock: Clock = CALL_CLOCK) {
+  const web = webPageFake({
+    fetch: async (url): Promise<WebPageResult> => {
       const html = PAGES[url];
-      if (!html) return { kind: 'failed', reason: 'The address answered 404.' };
+      if (!html)
+        return {
+          kind: 'failed',
+          reason: 'The address answered 404.',
+          cause: causeOf('addressAnswered', { status: '404' }),
+        };
       return {
         kind: 'page',
         page: {
@@ -81,13 +94,12 @@ function setup() {
           truncated: false,
         },
       };
-    }),
-    fetchImage: vi.fn<WebPagePort['fetchImage']>(),
-  };
-  const [lookup] = new BotProductToolsFactory(web).definitions();
+    },
+  });
+  const [lookup] = new BotProductToolsFactory(web, clock).definitions();
   const run = async (input: Record<string, unknown>, turn = context()) =>
     (await lookup.bind(turn).run(input, { signal: new AbortController().signal })).content;
-  return { web, run };
+  return { web, run, lookup };
 }
 
 const WHITE = { model: 'Roborock Saros 10R', variant: { color: 'white' }, country: 'ES' };
@@ -317,21 +329,16 @@ describe('BotProductToolsFactory', () => {
   });
 
   it('holds a date-only price validity to the end of that day in Spain, never later, and refuses a date not on the calendar', async () => {
-    vi.useFakeTimers({ now: new Date('2026-11-29T22:30:00Z'), toFake: ['Date'] });
-    try {
-      const { run } = setup();
-      const content = await run({
-        model: 'Galaxy S24',
-        variant: {},
-        country: 'ES',
-        urls: ['https://moviles.example/validity'],
-      });
-      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-11-29.');
-      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-02-30.');
-      expect(content).toContain('- 219.00 EUR item price');
-    } finally {
-      vi.useRealTimers();
-    }
+    const { run } = setup(new FakeClock(Time.fromDate(new Date('2026-11-29T22:30:00Z'))));
+    const content = await run({
+      model: 'Galaxy S24',
+      variant: {},
+      country: 'ES',
+      urls: ['https://moviles.example/validity'],
+    });
+    expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-11-29.');
+    expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-02-30.');
+    expect(content).toContain('- 219.00 EUR item price');
   });
 
   it('takes a size after the model for the variant it is, and a brand written as text', async () => {
@@ -414,4 +421,73 @@ describe('BotProductToolsFactory', () => {
       "Samsung Galaxy S24: a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
     );
   });
+
+  // What breaks this: a lookup that read no page drawn in the chat as one that looked.
+  it.each([
+    ['FR', ['https://tienda.example/saros-10r'], 'Prices in FR are not covered'],
+    ['ES', ['https://gone.example/a'], 'The address answered 404.'],
+    [
+      'ES',
+      ['https://gone.example/a', 'https://gone.example/b'],
+      'None of the 2 pages was read: The address answered 404.',
+    ],
+    ['ES', ['https://blog.example/ofertas'], undefined],
+    ['ES', ['https://gone.example/a', 'https://tienda.example/saros-10r'], undefined],
+  ])('says for the chat what a lookup in %s of %j came to', async (country, urls, reason) => {
+    const { lookup } = setup();
+    const { data } = await lookup
+      .bind(context())
+      .run({ ...WHITE, country, urls }, { signal: new AbortController().signal });
+    expect(codedReason(data)).toBe(reason);
+  });
+
+  it('names the page that answered with an error, for the bot and for the chat', async () => {
+    const { web, lookup } = setup();
+    const url = 'https://tienda.example/saros-10r';
+    const read = await web.fetch(url, new AbortController().signal);
+    if (read.kind !== 'page') throw new Error('the page is served');
+    web.fetch.mockResolvedValueOnce({ kind: 'page', page: { ...read.page, status: 503 } });
+    const { content, data } = await lookup
+      .bind(context())
+      .run({ ...WHITE, urls: [url] }, { signal: new AbortController().signal });
+    expect(content).toContain(`- ${url}: the page answered 503.`);
+    expect(codedReason(data)).toBe('The page answered 503.');
+  });
+
+  it('gives the bot what to do about a page it cannot read, and the person only why', async () => {
+    const { web, lookup } = setup();
+    const reason = promptText('web/tools.page-reason', { contentType: 'application/pdf' });
+    web.fetch.mockResolvedValueOnce({
+      kind: 'refused',
+      reason,
+      cause: causeOf('pageNotText', { type: 'application/pdf' }),
+    });
+    const { content, data } = await lookup
+      .bind(context())
+      .run(
+        { ...WHITE, urls: ['https://a.example/x.pdf'] },
+        { signal: new AbortController().signal },
+      );
+    expect(content).toContain(`https://a.example/x.pdf: refused: ${reason}`);
+    expect(codedReason(data)).toBe('Not a text page (application/pdf); it was not read.');
+  });
+
+  // What breaks this: the words the bot is given ("Tell the person…") shown to
+  // the person, or one page's reason given for pages that failed for another.
+  it.each([
+    [0, ['https://gone.example/a'], `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`],
+    [1, ['https://gone.example/a', 'https://gone.example/b'], 'None of the 2 pages was read'],
+  ])(
+    'says for the chat what stopped a lookup with %i pages left to open',
+    async (left, urls, reason) => {
+      const { lookup } = setup();
+      const budget = new BotTurnBudget();
+      for (let i = left; i < WEB_FETCHES_PER_TURN; i++)
+        budget.take('web_fetch', WEB_FETCHES_PER_TURN);
+      const { data } = await lookup
+        .bind(context(budget))
+        .run({ ...WHITE, urls }, { signal: new AbortController().signal });
+      expect(codedReason(data)).toBe(reason);
+    },
+  );
 });

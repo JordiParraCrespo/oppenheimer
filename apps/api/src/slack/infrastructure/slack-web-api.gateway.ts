@@ -3,16 +3,23 @@ import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import {
   AppError,
+  Duration,
   fetchUpstream,
   type RefusalReader,
+  secretBucket,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
+import { parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import {
   SlackRateLimitedError,
   SlackTokenRefusedError,
   SlackUnavailableError,
 } from '../application/slack-errors.factory';
-import type { SlackIdentity } from '../domain/slack-account.entity';
+import {
+  SLACK_BOT_NAME_MAX,
+  SLACK_TEAM_NAME_MAX,
+  type SlackIdentity,
+} from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
 import type {
   SlackAppAccess,
@@ -27,13 +34,15 @@ const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 /** A name looked up while Slack waits for its event's answer: short, or the id stands. */
 const NAME_TIMEOUT_MS = 1_500;
 /** How long a person's name is kept: a renamed person reads by their old name for up to a day. */
-const NAME_TTL_SECONDS = 86_400;
+const NAME_TTL_SECONDS = Duration.days(1).toSeconds();
 /** How long an app Slack refused `users.info` for (made before it asked for `users:read`) is not asked again. */
-const UNSCOPED_TTL_SECONDS = 3_600;
+const UNSCOPED_TTL_SECONDS = Duration.hours(1).toSeconds();
 /** A reaction the turn waits on before it runs: short, so a slow Slack holds a turn up little. */
 const REACTION_TIMEOUT_MS = 3_000;
 /** What `reactions.add` and `reactions.remove` answer when the message already is as asked. */
 const REACTION_SETTLED = new Set(['already_reacted', 'no_reaction']);
+/** The most characters read of a channel's name. */
+const CHANNEL_NAME_MAX = 200;
 /** A bot's answers come a few at a time; a burst past twenty waiting answers `SLACK_007`. */
 const LIMITS = { maxInFlight: 8, maxQueued: 20, maxWaitMs: 5_000 };
 /**
@@ -42,7 +51,14 @@ const LIMITS = { maxInFlight: 8, maxQueued: 20, maxWaitMs: 5_000 };
  */
 const BUDGET = { units: 40, windowMs: 60_000 };
 
-/** What Slack calls a token that will not work again: the app reads `revoked` until connected anew. */
+/**
+ * What Slack answers when it refuses a call for its token (`SLACK_004`).
+ * What it does to the app is its caller's (`slackTokenRefusal`): an answer
+ * (`reply-on-slack`) marks the app revoked for any of them, a reaction the bot
+ * chose (`react-on-slack`) for any but `missing_scope`. The working reaction, a
+ * fixed line, a name, an image, a channel read and the urgent notice to an owner
+ * (`notify-slack-owner`) change nothing on it.
+ */
 const REFUSED_TOKEN = new Set([
   'invalid_auth',
   'not_authed',
@@ -62,8 +78,8 @@ const REFUSED_TOKEN = new Set([
  *
  * - **What is counted.** Calls per method, per app and workspace: the bucket
  *   is `app:<team id>:<bot user id>`. `auth.test`, made once per connect
- *   before Slack has named the app, is bucketed by the token's last
- *   characters (`connect:<hint>`) and spends no budget.
+ *   before Slack has named the app, is bucketed by the token's digest
+ *   (`secretBucket`) and spends no budget.
  * - **The windows.** `chat.postMessage` is "special": about one message a
  *   second per channel, with bursts allowed; `auth.test` and `users.info`
  *   are Tier 4 (100+ a minute), `reactions.add` and `reactions.remove`
@@ -101,23 +117,23 @@ export class SlackWebApiGateway implements SlackWebApiPort {
 
   async identify(botToken: string): Promise<SlackIdentity> {
     const body = await this.call(
-      { botToken, bucket: `connect:${botToken.slice(-4)}` },
+      { botToken, bucket: secretBucket('token', botToken) },
       'auth.test',
       {},
       0,
     );
-    const teamId = stringOf(body.team_id);
-    const botUserId = stringOf(body.user_id);
-    if (!teamId || !botUserId || !stringOf(body.bot_id)) {
+    const teamId = textOf(body.team_id);
+    const botUserId = textOf(body.user_id);
+    if (!teamId || !botUserId || !textOf(body.bot_id)) {
       throw new SlackTokenRefusedError({
         detail: 'That token is not a bot token: use the Bot User OAuth Token (xoxb-…).',
       });
     }
     return {
       teamId,
-      teamName: (stringOf(body.team) ?? teamId).slice(0, 200),
+      teamName: (textOf(body.team) ?? teamId).slice(0, SLACK_TEAM_NAME_MAX),
       botUserId,
-      botName: (stringOf(body.user) ?? botUserId).slice(0, 200),
+      botName: (textOf(body.user) ?? botUserId).slice(0, SLACK_BOT_NAME_MAX),
     };
   }
 
@@ -133,9 +149,10 @@ export class SlackWebApiGateway implements SlackWebApiPort {
       unfurl_links: false,
       unfurl_media: false,
     });
-    return { channel: stringOf(body.channel) ?? message.channel, ts: stringOf(body.ts) ?? '' };
+    return { channel: textOf(body.channel) ?? message.channel, ts: textOf(body.ts) ?? '' };
   }
 
+  // allow(raw-id): Slack’s id of a person.
   async userName(access: SlackAppAccess, userId: string): Promise<string | null> {
     const unscoped = cacheKey<boolean>('slack:unscoped-names', access.bucket);
     if (await this.cache?.get(unscoped)) return null;
@@ -157,6 +174,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     }
   }
 
+  // allow(raw-id): Slack’s id of a person.
   private async lookUpName(access: SlackAppAccess, userId: string): Promise<string | null> {
     const users = { ...access, bucket: `${access.bucket}:users` };
     const body = await this.call(users, 'users.info', { user: userId }, 1, NAME_TIMEOUT_MS);
@@ -240,11 +258,11 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     });
     if (!body) return null;
     const channel = recordOf(body.channel);
-    const id = stringOf(channel.id);
+    const id = textOf(channel.id);
     if (!id) return null;
     return {
       id,
-      name: stringOf(channel.name)?.slice(0, 200) ?? null,
+      name: textOf(channel.name)?.slice(0, CHANNEL_NAME_MAX) ?? null,
       isMember: channel.is_member === true,
       isArchived: channel.is_archived === true,
       isChannel: channel.is_im !== true && channel.is_mpim !== true,
@@ -259,7 +277,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     timeoutMs = TIMEOUT_MS,
     encoding: 'json' | 'form' = 'json',
   ): Promise<Record<string, unknown>> {
-    const url = `${this.configService.get<string>('slack.apiUrl') ?? 'https://slack.com/api'}/${method}`;
+    const url = `${this.configService.getOrThrow<string>('slack.apiUrl')}/${method}`;
     const form = encoding === 'form';
     let text: string;
     try {
@@ -296,7 +314,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
         cause: error,
       });
     }
-    const body = jsonOf(text);
+    const body = parsedRecordOf(text);
     if (body.ok === true) return body;
     const error = errorCodeOf(body.error);
     if (REFUSED_TOKEN.has(error)) {
@@ -323,24 +341,7 @@ function formOf(payload: Record<string, unknown>): string {
   ).toString();
 }
 
-/** A body as a record; one that is not JSON reads as empty, which `call` answers as an unknown error. */
-function jsonOf(text: string): Record<string, unknown> {
-  try {
-    return recordOf(JSON.parse(text));
-  } catch {
-    return {};
-  }
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
-
 /** Slack's error code; anything not shaped like one is text, which no answer repeats. */
 function errorCodeOf(value: unknown): string {
   return typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value) ? value : 'unknown_error';
-}
-
-function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
 }

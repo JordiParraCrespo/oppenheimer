@@ -9,41 +9,42 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { systemClock } from '@oppenheimer/backend-core';
+import { FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
-import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
 import {
   hostAccessFake,
   hostKeyFake,
+  hostPresenceFake,
+  hostRemoteControlFake,
   hostRepositoryFake,
+  legacyReplayMarkerFake,
 } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { HostAssertionResolver } from '../../hosts/application/credentials/host-assertion.resolver';
-import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
-import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
-import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
-import type {
-  RecordSessionEventsPort,
-  RunnerEventBatch,
-} from '../../sessions/application/runner-events/record-session-events.port';
-import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
-import type {
-  AttachTicket,
-  SessionLookupPort,
-} from '../../sessions/application/session-lookup.port';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
+import {
+  recordSessionEventsFake,
+  sessionLookupFake,
+  sessionReconciliationFake,
+  sessionSpawnFake,
+} from '../../sessions/__tests__/sessions-ports.spec-support';
+import type { RunnerEventBatch } from '../../sessions/application/runner-events/record-session-events.port';
+import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { RelayHostBrowserAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-computer.adapter';
 import { sessionShareAdmissionFake } from '../../sessions/modules/sharing/__tests__/sharing-ports.spec-support';
@@ -60,10 +61,7 @@ import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor
 import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
-const remoteControl: HostRemoteControlPort = {
-  sendToHost: async () => {},
-  sendToOwner: async () => {},
-};
+const remoteControl = hostRemoteControlFake({ sendToHost: async () => undefined });
 
 /**
  * The real runner binary against the real relay, minus Postgres and Redis. Real: the
@@ -74,16 +72,22 @@ const remoteControl: HostRemoteControlPort = {
  *
  * `pnpm --filter @oppenheimer/api test:relay-e2e` runs it (`vitest.e2e.config.ts`);
  * `pnpm test` leaves it out: it needs `go`, `tmux`, `git` and the network, and is
- * slow. `claude` is a shim on PATH that prints its argv and execs a shell, so the
- * launch argv is observable and the pane interactive.
+ * slow. `claude` is a shim on PATH that prints its argv, then a mark, and execs a
+ * shell, so the launch argv is observable and the pane interactive.
  */
 const RUNNER_DIR = resolve(__dirname, '..', '..', '..', '..', 'runner');
-const HOST = 'a1b2c3d4-0000-4000-8000-000000000001';
-const ORG = 'a1b2c3d4-0000-4000-8000-000000000002';
-const USER = 'a1b2c3d4-0000-4000-8000-000000000003';
-const SESSION = 'a1b2c3d4-0000-4000-8000-000000000004';
+const HOST = testId<HostId>('a1b2c3d4-0000-4000-8000-000000000001');
+const ORG = testId<OrganizationId>('a1b2c3d4-0000-4000-8000-000000000002');
+const USER = testId<UserId>('a1b2c3d4-0000-4000-8000-000000000003');
+const SESSION = testId<SessionId>('a1b2c3d4-0000-4000-8000-000000000004');
 const CHECKOUT = 'a1b2c3d4-0000-4000-8000-000000000005';
 const CP_FINGERPRINT = 'c'.repeat(64);
+/**
+ * What the shim prints after its argv. Last, because the argv wraps over several
+ * rows: a pane that narrows to the browser's size sends the first of them to
+ * tmux's history, and an attach draws only what is on the screen.
+ */
+const SHIM_MARK = 'CLAUDE-SHIM';
 
 interface World {
   server: Server;
@@ -121,10 +125,7 @@ async function boot(): Promise<World> {
     cwd: RUNNER_DIR,
     stdio: 'inherit',
   });
-  writeFileSync(
-    join(bin, 'claude'),
-    '#!/bin/sh\nprintf "CLAUDE-SHIM argv=%s\\n" "$*"\nexec sh -i\n',
-  );
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf "%s ${SHIM_MARK}\\n" "$*"\nexec sh -i\n`);
   chmodSync(join(bin, 'claude'), 0o755);
 
   const keys = hostKeypair();
@@ -181,10 +182,11 @@ async function boot(): Promise<World> {
     'hosts.controlPlaneUrl': origin,
     'hosts.signingKeyFingerprint': CP_FINGERPRINT,
     'app.frontendUrl': 'http://localhost:3000',
+    'app.trustProxy': 0,
   });
 
   const batches: RunnerEventBatch[] = [];
-  const events: RecordSessionEventsPort = {
+  const events = recordSessionEventsFake({
     record: async (batch) => {
       batches.push(batch);
       return {
@@ -193,51 +195,40 @@ async function boot(): Promise<World> {
         rejected: [],
       };
     },
-  };
-  const presence: HostPresencePort = {
-    observe: vi.fn().mockResolvedValue('recorded'),
-    connectedFrom: vi.fn().mockResolvedValue(undefined),
-  };
-  const reconciliation: SessionReconciliationPort = {
-    reconcile: vi
-      .fn()
-      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
-    settleStops: vi.fn().mockResolvedValue(undefined),
-  };
+  });
+  const presence = hostPresenceFake({
+    observe: async () => 'recorded',
+    connectedFrom: async () => undefined,
+  });
+  const reconciliation = sessionReconciliationFake({
+    reconcile: async () => ({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: async () => undefined,
+  });
   const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
-  const lookup: SessionLookupPort = {
+  const lookup = sessionLookupFake({
     findAttachTarget: async (id) =>
       id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' } : null,
-    findCredentialTarget: vi.fn().mockResolvedValue(null),
-  };
-  const workspaces_: WorkspaceLookupPort = {
-    slugOf: vi.fn().mockResolvedValue('jordi'),
-    isMember: vi.fn().mockResolvedValue(true),
-    ownedBy: vi.fn().mockResolvedValue([]),
-    ownedOnlyBy: vi.fn().mockResolvedValue([]),
-    ownerOf: vi.fn().mockResolvedValue(null),
-  };
+    findCredentialTarget: async () => null,
+  });
+  const workspaces_ = workspaceLookupFake({ isMember: async () => true });
 
-  const registry = new InProcessLinkRegistry(() => 0);
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-    requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-  };
+  const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
+  const owners = credentialOwnerFake({
+    findActiveOwner: async () => activeOwner({ id: USER }),
+  });
   const assertions = new HostAssertionResolver(
     hosts,
     cache,
     config,
     owners,
-    {
-      isBurned: async () => false,
-    },
+    legacyReplayMarkerFake({ isBurned: async () => false }),
     systemClock,
   );
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
-    new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
+    new RelayEventsProcessor(events, presence, reconciliation, remoteControl, systemClock),
     new CredentialsProcessor(lookup, repositoryAccessFake(), hostKeyFake(), owners),
     new SessionSpawnProcessor(sessionSpawnFake()),
     config,
@@ -246,6 +237,7 @@ async function boot(): Promise<World> {
     new TelegramLinkProcessor(commandBusFake()),
     new InProcessLinkStreams(),
     new BotHomeLinkProcessor(commandBusFake()),
+    systemClock,
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -301,8 +293,8 @@ function onPath(program: string): boolean {
 }
 
 async function until<T>(what: string, probe: () => T | undefined, ms = 60_000): Promise<T> {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
+  const started = performance.now();
+  while (performance.now() - started < ms) {
     const value = probe();
     if (value !== undefined) return value;
     await new Promise((r) => setTimeout(r, 100));
@@ -442,13 +434,13 @@ describe('the runner and the relay, end to end', () => {
       'the launch argv on screen',
       () => {
         const text = Buffer.concat(output).toString();
-        return text.includes('CLAUDE-SHIM argv=') ? text : undefined;
+        return text.includes(SHIM_MARK) ? text : undefined;
       },
       20_000,
     );
     // The level reaches the CLI under its own name, for a model that offers it.
     expect(screen).toContain(
-      '--model claude-opus-5-5 --permission-mode manual --effort xhigh say hello',
+      `--model claude-opus-5-5 --permission-mode manual --effort xhigh say hello ${SHIM_MARK}`,
     );
 
     // Keystrokes: bare bytes in, the shell's echo and output back.

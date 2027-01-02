@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
-import { botDefaultModel, type Scope } from '@oppenheimer/shared';
+import { type BotId, botDefaultModel, type Scope } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_FORM_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -16,7 +16,7 @@ import { BotsChatFormDecidedError, BotsChatFormNotFoundError } from '../bots-cha
 /** Who decides a form, and how the bot is told. */
 export interface BotFormDecider {
   scope: AccessScope;
-  botId: string;
+  botId: BotId;
   formId: string;
   /** Who decided, as the bot is told: the caller's name. */
   name: string;
@@ -49,7 +49,7 @@ export class BotFormDecisionResolver {
       await this.forms.findOne(scope, bot.id, decider.formId),
       BotsChatFormNotFoundError,
     );
-    if (form.status !== 'pending') throw new BotsChatFormDecidedError();
+    if (!form.isPending) throw new BotsChatFormDecidedError();
     apply(form);
     const found = await this.turns.findOne(scope, bot.id, form.turnId);
     const asked = found.isSome() ? found.unwrap() : null;

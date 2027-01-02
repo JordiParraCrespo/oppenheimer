@@ -10,10 +10,12 @@ import type {
   BotProvider,
   BotQuestion,
   BotQuestionStatus,
+  BotStepOutcomeKind,
   BotSubagentRun,
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared/schemas/bot';
+import type { BotStepCause } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotMailDraft, MailPlan } from '@oppenheimer/shared/schemas/mail';
 import type { Visual } from '@oppenheimer/shared/schemas/visual';
 
@@ -26,7 +28,7 @@ export interface BotToolStep {
   /** What it answered, cut short; `null` while it runs. */
   output: string | null;
   isError: boolean;
-  /** The session the call started (`sessions_start`), for the chat to open; `null` for any other. */
+  /** The session the call started, showed, wrote to, answered or waited on, for the chat to name and open; `null` for any other. */
   sessionId: string | null;
   /** The subagents a `delegate` call ran, as they ended; `null` for any other call, and while it runs. */
   subagents: readonly BotSubagentRun[] | null;
@@ -38,6 +40,19 @@ export interface BotToolStep {
   visual: Visual | null;
   /** The system that was limiting our requests when the call ended, and until when; `null` when none. */
   rateLimit: BotToolRateLimit | null;
+  /**
+   * What became of a call that did not do its work, or may not have: `asked`, on a card and not run; `failed`, refused,
+   * never reached its host, ran and failed, ended with an error that has a code, back without what it went for (a
+   * page, a forecast), or not known to have gone through, with why. `null` when it did its work, while it runs, when only `output` says why (`isError`), and when `rateLimit` does.
+   */
+  outcome: BotToolOutcome | null;
+}
+
+export interface BotToolOutcome {
+  kind: BotStepOutcomeKind;
+  reason: string | null;
+  /** The reason as a code, said in the reader's language; none when only the words say it (a system's own), on an older step, or for a code this client does not know. */
+  cause?: BotStepCause;
 }
 
 /** A system limiting a call's requests, and when it may be called again. */
@@ -324,16 +339,18 @@ export class BotConversationEntity {
 
 /**
  * What a Needs input card shows past its line: the call as it will run, the
- * thing it acts on, whether it sends something out of Oppenheimer, why a rule
- * paused it, and the ways a yes may reach.
+ * thing it acts on, whether it sends something out of Oppenheimer, why it
+ * waits when the call does not say so, and the ways a yes may reach.
  */
 export interface BotApprovalDetails {
   input: Readonly<Record<string, unknown>>;
   /** The thing it acts on, named (`acme/docs`); "Always allow for …" offers it. */
   subjectLabel: string | null;
   sharesOutside: boolean;
-  /** Why a rule paused it, or that the rules could not be checked. */
+  /** Why it waits when the call alone does not say: a rule, Auto's reviewer, a check that could not be made, or what a host refused. */
   reviewNote: string | null;
+  /** The same as a code; absent on an older card, or a code this client does not know. */
+  reviewCause?: BotStepCause;
   /** How far a yes may reach: this call, the call's subject, the tool. */
   reaches: readonly BotApprovalReach[];
   /** How far the yes went, once decided. */
@@ -432,7 +449,7 @@ export class WorkspaceBotApprovalEntity extends BotApprovalEntity {
     approval: BotApprovalEntity,
     public readonly botId: string,
     public readonly botName: string,
-    /** The session the call started on a yes; null before. */
+    /** The session the call started, wrote to or answered on a yes; null before. */
     public readonly sessionId: string | null,
     /** The call exactly as it will run on a yes. */
     public readonly input: Readonly<Record<string, unknown>>,
@@ -451,7 +468,7 @@ export class WorkspaceBotApprovalEntity extends BotApprovalEntity {
   }
 
   /**
-   * The session this card concerns: the one it started, or the one its call
+   * The session this card concerns: the one it reached, or the one its call
    * names (`session_id`), else none.
    */
   get concernsSessionId(): string | null {

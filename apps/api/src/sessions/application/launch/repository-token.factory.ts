@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { RepositoryAccessPort } from '../../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../../github/github.di-tokens';
 import type { HostKeyPort } from '../../../hosts/application/credentials/host-key.port';
@@ -28,7 +29,7 @@ export class RepositoryTokenFactory {
 
   /** Null when the host has no key to seal to (it has never said hello). */
   async sealed(
-    hostId: string,
+    hostId: HostId,
     installationId: string,
     githubRepoId: number,
   ): Promise<SealedRepositoryToken | null> {

@@ -7,6 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botGoalRepositoryFake,
   botStreamFake,
@@ -17,6 +18,7 @@ import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
@@ -26,8 +28,8 @@ import { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
 
 function open(): BotGoalEntity {
   return BotGoalEntity.set({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     originTurnId: 'turn-0',
     objective: 'Triage the bugs',
     tokenBudget: null,
@@ -38,9 +40,9 @@ function open(): BotGoalEntity {
 
 function setup(options: { ended?: boolean; owner?: boolean } = {}) {
   const waiting = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: null,
@@ -67,8 +69,10 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     botStreamFake(stream),
     botModelAccessResolverFake({ findBot: async () => botOf({ provider: 'glm' }) }),
     botOwnerScopeResolverFake({
-      resolve: async () => (options.owner === false ? null : emptyScope('owner-1', 'org-1')),
+      resolve: async () =>
+        options.owner === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     }),
+    CALL_CLOCK,
   );
   return { goals, turns, stream, waiting, resolver };
 }
@@ -86,7 +90,7 @@ describe('BotGoalResolver', () => {
       'bot-1',
       `goal:${goal.id}:`,
     );
-    expect(waiting.status).toBe('cancelled');
+    expect(waiting).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
     expect(turns.finish).toHaveBeenCalledWith(waiting, 'c-1');
     expect(stream.publish).toHaveBeenCalledWith('bot-1', {
       type: 'turn',
@@ -124,9 +128,9 @@ describe('BotGoalResolver', () => {
     const goal = open();
     const { goals, waiting, resolver } = setup();
     expect(await resolver.pause(goal, 'no_progress', null)).toBe(true);
-    expect(goal.paused?.reason).toBe('no_progress');
+    expect(goal.paused).toMatchObject({ reason: 'no_progress', at: CALL_AT });
     expect(goals.pause.mock.calls[0][1].event).toMatchObject({ activity: 'paused' });
-    expect(waiting.status).toBe('cancelled');
+    expect(waiting).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
   });
 
   it('resumes with the owner’s line written beside the claim, then the queued turn', async () => {

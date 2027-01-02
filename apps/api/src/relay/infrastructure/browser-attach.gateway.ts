@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatImageDataMessage,
@@ -27,7 +28,7 @@ type AttachClosedReason = Extract<AttachServerMessage, { type: 'closed' }>['reas
  * attachment is open.
  */
 export type AttachVerdict =
-  | { allowed: true; hostId: string }
+  | { allowed: true; hostId: HostId }
   | { allowed: false; reason: AttachClosedReason; code: number };
 
 import type { WebSocket } from 'ws';
@@ -410,7 +411,7 @@ class BrowserAttachment implements AttachmentSink {
   private recheckTimer: NodeJS.Timeout | null = null;
   private rechecking = false;
   private attached = false;
-  /** When the scrollback ask now in flight was sent; null while none is. */
+  /** When the scrollback ask now in flight was sent, on the monotonic clock; null while none is. */
   private historyAskedAt: number | null = null;
   /** When each chat image ask still waited on was sent, oldest first. */
   private chatImagesAskedAt: number[] = [];
@@ -651,7 +652,7 @@ class BrowserAttachment implements AttachmentSink {
     // One ask in flight: a page is up to a frame and rides the host's link
     // ahead of its PTY frames, so a guest asking in a loop would starve the
     // owner's terminals. A page that never came frees the next ask in time.
-    const now = Date.now();
+    const now = performance.now();
     if (this.historyAskedAt !== null && now - this.historyAskedAt < HISTORY_ASK_WAIT_MS) return;
     this.historyAskedAt = now;
     this.link.send({ type: 'attachment.history', attachmentId: this.attachmentId, lines });

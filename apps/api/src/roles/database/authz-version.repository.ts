@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import type { AuthzVersionRepositoryPort, AuthzVersions } from './authz-version.repository.port';
 
@@ -19,7 +20,7 @@ interface Queryable {
 export class AuthzVersionRepository implements AuthzVersionRepositoryPort {
   constructor(private readonly dataSource: DataSource) {}
 
-  async read(userId: string | null, organizationId: string | null): Promise<AuthzVersions> {
+  async read(userId: UserId | null, organizationId: OrganizationId | null): Promise<AuthzVersions> {
     const rows = (await this.dataSource.query(
       `SELECT
          (SELECT "roleVersion"::text FROM "organization" WHERE "id" = $2::uuid) AS "organization",
@@ -40,10 +41,22 @@ export class AuthzVersionRepository implements AuthzVersionRepositoryPort {
  * Invalidate every cached permission set in an organization: its own roles
  * changed, or an assignment scoped to it did.
  */
-export async function bumpRoleVersion(manager: Queryable, organizationId: string): Promise<void> {
+export async function bumpRoleVersion(
+  manager: Queryable,
+  organizationId: OrganizationId,
+): Promise<void> {
+  await bumpRoleVersions(manager, [organizationId]);
+}
+
+/** {@link bumpRoleVersion} for several organizations at once, each once. */
+async function bumpRoleVersions(
+  manager: Queryable,
+  organizationIds: readonly OrganizationId[],
+): Promise<void> {
+  // allow(foreign-table-write): `roleVersion` is this module's own counter on the organization's row. It moves in the transaction that changes the permissions, and `organizations` imports `roles`, so there is no port to ask
   await manager.query(
-    'UPDATE "organization" SET "roleVersion" = "roleVersion" + 1 WHERE "id" = $1',
-    [organizationId],
+    'UPDATE "organization" SET "roleVersion" = "roleVersion" + 1 WHERE "id" = ANY($1::uuid[])',
+    [organizationIds],
   );
 }
 
@@ -57,12 +70,26 @@ export async function bumpRoleCatalogVersion(manager: Queryable): Promise<void> 
 }
 
 /** Invalidate one user's cached permission sets, in every organization. */
-export async function bumpUserRoleVersion(manager: Queryable, userId: string): Promise<void> {
+export async function bumpUserRoleVersion(manager: Queryable, userId: UserId): Promise<void> {
   await manager.query(
     `INSERT INTO "user_role_version" ("userId", "version") VALUES ($1, 2)
      ON CONFLICT ("userId") DO UPDATE SET "version" = "user_role_version"."version" + 1`,
     [userId],
   );
+}
+
+/**
+ * Bump the counters that cover roles just written. Nobody holds a new role, so
+ * no person's own counter moves, unlike {@link bumpForRole}.
+ */
+export async function bumpForNewRoles(
+  manager: Queryable,
+  roles: readonly { organizationId: OrganizationId | null }[],
+): Promise<void> {
+  const homes = new Set(roles.map((role) => role.organizationId));
+  if (homes.delete(null)) await bumpRoleCatalogVersion(manager);
+  const organizationIds = [...homes].filter((id) => id !== null);
+  if (organizationIds.length > 0) await bumpRoleVersions(manager, organizationIds);
 }
 
 /**
@@ -77,7 +104,7 @@ export async function bumpUserRoleVersion(manager: Queryable, userId: string): P
  */
 export async function bumpForRole(
   manager: Queryable,
-  role: { id: string; organizationId: string | null },
+  role: { id: string; organizationId: OrganizationId | null },
 ): Promise<void> {
   if (role.organizationId === null) {
     await bumpRoleCatalogVersion(manager);
@@ -97,8 +124,8 @@ export async function bumpForRole(
 /** Bump the counter that covers an assignment in `organizationId` (`null`: global). */
 export async function bumpForAssignment(
   manager: Queryable,
-  userId: string,
-  organizationId: string | null,
+  userId: UserId,
+  organizationId: OrganizationId | null,
 ): Promise<void> {
   if (organizationId) await bumpRoleVersion(manager, organizationId);
   else await bumpUserRoleVersion(manager, userId);

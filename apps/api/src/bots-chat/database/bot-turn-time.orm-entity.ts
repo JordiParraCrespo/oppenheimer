@@ -1,4 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_TURN_FAILURES,
+  BOT_TURN_ORIGINS,
+  type BotId,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -12,14 +18,11 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 @Index('IDX_bot_turn_time_automation_run', ['organizationId', 'automationRunId', 'endedAt'], {
   where: '"automationRunId" IS NOT NULL',
 })
-@Check(
-  'CHK_bot_turn_time_origin',
-  `"origin" IN ('message', 'approval', 'question', 'routine', 'subscription', 'goal', 'loop', 'telegram', 'whatsapp', 'slack', 'github', 'check_back')`,
-)
+@Check('CHK_bot_turn_time_origin', `"origin" IN (${sqlList(BOT_TURN_ORIGINS)})`)
 @Check('CHK_bot_turn_time_status', `"status" IN ('completed', 'cancelled', 'failed')`)
 @Check(
   'CHK_bot_turn_time_failure',
-  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other'))`,
+  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN (${sqlList(BOT_TURN_FAILURES)}))`,
 )
 @Check(
   'CHK_bot_turn_time_active',
@@ -30,10 +33,10 @@ export class BotTurnTimeOrmEntity {
   turnId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** The routine run that queued the turn; null for a turn no automation ran. No FK: runs are purged first. */
   @Column({ type: 'uuid', nullable: true })

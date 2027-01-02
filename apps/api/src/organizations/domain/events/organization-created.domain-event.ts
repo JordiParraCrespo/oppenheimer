@@ -1,17 +1,19 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * Someone created an organization from the console (`POST /organizations`),
  * as opposed to the personal workspace sign-up provisions, which raises
  * `PersonalWorkspaceProvisionedDomainEvent`.
  *
- * Emitted in process after Better Auth has committed the organization, outside
- * any transaction of ours, so it is best-effort: a listener that fails is
- * logged, and what it would have provisioned is provisioned on first use.
+ * Staged on the outbox after Better Auth has committed the organization, in a
+ * transaction of ours, so a listener that fails is tried again. A process that
+ * dies between the two commits never stages it: what a listener would have
+ * provisioned is provisioned on first use.
  */
-export class OrganizationCreatedDomainEvent extends DomainEvent {
+export class OrganizationCreatedDomainEvent extends DomainEvent<OrganizationId> {
   /** The account that created it, and its first owner. */
-  readonly creatorId: string;
+  readonly creatorId: UserId;
 
   constructor(props: DomainEventProps<OrganizationCreatedDomainEvent>) {
     super(props);

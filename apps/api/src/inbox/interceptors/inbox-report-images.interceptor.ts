@@ -3,9 +3,9 @@ import {
   type CallHandler,
   type ExecutionContext,
   Injectable,
-  PayloadTooLargeException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { isUploadTooLarge } from '@oppenheimer/backend-core';
 import { INBOX_REPORT_IMAGE_MAX_BYTES, INBOX_REPORT_IMAGES_MAX } from '@oppenheimer/shared';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
@@ -35,7 +35,7 @@ export class InboxReportImagesInterceptor extends Base {
     try {
       return (await super.intercept(context, next)) as Observable<unknown>;
     } catch (error) {
-      if (isTooLarge(error)) {
+      if (isUploadTooLarge(error)) {
         throw new InboxReportImageTooLargeError({
           detail: `A picture is over the ${INBOX_REPORT_IMAGE_MAX_BYTES} byte limit.`,
           extensions: { maxBytes: INBOX_REPORT_IMAGE_MAX_BYTES },
@@ -52,11 +52,6 @@ export class InboxReportImagesInterceptor extends Base {
       throw error;
     }
   }
-}
-
-function isTooLarge(error: unknown): boolean {
-  if (error instanceof PayloadTooLargeException) return true;
-  return (error as { code?: unknown } | null)?.code === 'LIMIT_FILE_SIZE';
 }
 
 function isTooMany(error: unknown): boolean {

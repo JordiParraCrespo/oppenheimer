@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
@@ -152,7 +153,7 @@ export class BotGroupRepository
 /** Put `groupId` at `at` in the workspace's sidebar and renumber the groups, under a lock. */
 async function placeGroup(
   manager: EntityManager,
-  organizationId: string,
+  organizationId: OrganizationId,
   groupId: string,
   at: Placement,
 ): Promise<number> {

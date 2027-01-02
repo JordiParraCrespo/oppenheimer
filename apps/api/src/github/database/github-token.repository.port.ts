@@ -1,4 +1,5 @@
-import type { GithubTokenKind } from '@oppenheimer/shared';
+import type { GithubTokenKind, UserId } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 
 /** One repository a token opens, as GitHub listed it when the token was last checked. */
@@ -14,7 +15,7 @@ export interface GithubTokenRepositoryRecord {
 /** A person's stored GitHub token, its secret still sealed. */
 export interface GithubTokenRecord {
   id: string;
-  userId: string;
+  userId: UserId;
   label: string;
   kind: GithubTokenKind;
   githubUserId: number;
@@ -55,26 +56,26 @@ export interface GithubTokenPinRecord {
  */
 export interface GithubTokenRepositoryPort {
   /** Oldest first. */
-  findOwn(userId: string): Promise<GithubTokenRecord[]>;
+  findOwn(userId: UserId): Promise<GithubTokenRecord[]>;
   /** One page of them, and how many there are in all. */
-  findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>>;
-  findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null>;
+  findOwnPage(userId: UserId, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>>;
+  findOneOwn(userId: UserId, id: string): Promise<Option<GithubTokenRecord>>;
   /** The new token's id, or `label_taken` when the person already has one with that label. */
   insert(
     token: Omit<GithubTokenRecord, 'id' | 'createdAt' | 'refusedAt'>,
   ): Promise<{ id: string } | 'label_taken'>;
   /** False when the person has no such token; `label_taken` when the label is another token's. */
-  relabel(userId: string, id: string, label: string): Promise<boolean | 'label_taken'>;
+  relabel(userId: UserId, id: string, label: string): Promise<boolean | 'label_taken'>;
   /** Records a successful check, which also clears a refusal. False when there is no such token. */
-  recordCheck(userId: string, id: string, check: GithubTokenCheck): Promise<boolean>;
+  recordCheck(userId: UserId, id: string, check: GithubTokenCheck): Promise<boolean>;
   /** Marks the token refused by GitHub, so it is not chosen until a check succeeds. */
-  recordRefusal(userId: string, id: string, at: Date): Promise<void>;
+  recordRefusal(userId: UserId, id: string, at: Date): Promise<void>;
   /** False when the person has no such token. Its pins go with it. */
-  delete(userId: string, id: string): Promise<boolean>;
+  delete(userId: UserId, id: string): Promise<boolean>;
 
-  findPins(userId: string): Promise<GithubTokenPinRecord[]>;
+  findPins(userId: UserId): Promise<GithubTokenPinRecord[]>;
   /** Replaces the repository's pin, if any. */
-  pin(userId: string, pin: GithubTokenPinRecord): Promise<void>;
+  pin(userId: UserId, pin: GithubTokenPinRecord): Promise<void>;
   /** Idempotent. */
-  unpin(userId: string, githubRepoId: number): Promise<void>;
+  unpin(userId: UserId, githubRepoId: number): Promise<void>;
 }

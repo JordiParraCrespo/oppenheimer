@@ -10,6 +10,7 @@ import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 
 /** A turn's vocabulary is the SDK's; this file adds what the engines on an agent SDK and on a host take. */
 export {
+  BOT_ENGINE_END_REASONS,
   BOT_ENGINE_FAILURES,
   type BotEffort,
   type BotEngineEvent,
@@ -139,7 +140,7 @@ export interface BotCompletion {
  * `complete` and `@oppenheimer/backend-llm`'s), so a caller handles a model's
  * rate limit once, whichever stack refused (`.agents/rules/integrations.md`).
  * A caller that needs every kind reads both, in one place (the API's
- * `bot-summaries` worker, `refusalOf`).
+ * `model-job-outcome.policy.ts`).
  */
 export class BotCompletionError extends Error {
   override readonly name = 'BotCompletionError';

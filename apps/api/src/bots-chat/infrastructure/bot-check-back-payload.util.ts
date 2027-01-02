@@ -1,10 +1,11 @@
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { knownScopes } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
+import { isBotId, isOrganizationId } from '../../auth/domain/stored-id.policy';
 import type { CheckBack } from './bot-check-backs.port';
 
 /** A job's payload read back as the look it was staged from; null for one that does not read as one. */
 export function checkBackOf(input: unknown): CheckBack | null {
-  const data =
-    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const data = recordOf(input);
   const text = (key: string) => (typeof data[key] === 'string' ? (data[key] as string) : null);
   const date = (key: string) => {
     const parsed = new Date(text(key) ?? Number.NaN);
@@ -20,7 +21,8 @@ export function checkBackOf(input: unknown): CheckBack | null {
   const chainStartedAt = date('chainStartedAt');
   const at = date('at');
   const step = data.step;
-  if (!botId || !organizationId || !originTurnId || !chainId || !about) return null;
+  if (!isOrganizationId(organizationId)) return null;
+  if (!isBotId(botId) || !originTurnId || !chainId || !about) return null;
   if (!chainStartedAt || !at || typeof step !== 'number' || !Number.isInteger(step)) return null;
   return {
     botId,
@@ -32,9 +34,7 @@ export function checkBackOf(input: unknown): CheckBack | null {
     about,
     at,
     credentialScopes: Array.isArray(data.credentialScopes)
-      ? data.credentialScopes.filter((scope): scope is Scope =>
-          (SCOPES as readonly unknown[]).includes(scope),
-        )
+      ? knownScopes(data.credentialScopes)
       : null,
     timeZone: text('timeZone') ?? 'UTC',
   };

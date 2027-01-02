@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { CreateSessionCommand } from '../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import { toLaunchCommand, toSessionLaunch } from '../application/runs/run-session-launch.factory';
@@ -20,20 +22,20 @@ const repository = { installationId: 'inst-1', githubRepoId: '101', fullName: 'a
 
 function automation(revision: Partial<RevisionInput>) {
   return AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name: 'Nightly audit',
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: null,
       permission: 'full',
       effort: null,
       prompt: 'Audit the manifests.',
       repositories: [repository],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       ...revision,
     },
     triggers: [
@@ -84,10 +86,18 @@ describe('the session a run starts', () => {
   });
 
   it('refuses a vendor’s place with a host, or a host place with a vendor’s agent', () => {
-    expect(() => automation({ place: 'cursor', agent: 'cursor' })).toThrow();
-    expect(() => automation({ place: 'host', agent: 'cursor' })).toThrow();
-    expect(() => automation({ place: 'claude-cloud', agent: 'codex' })).toThrow();
-    expect(() => automation({ place: 'host', hostId: null })).toThrow();
+    expect(() => automation({ place: 'cursor', agent: 'cursor' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'host', agent: 'cursor' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'claude-cloud', agent: 'codex' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'host', hostId: null })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -97,21 +107,21 @@ describe('a launch read off a stored revision', () => {
   /** An automation as its rows hold it: levels and agents no editor would save today. */
   function stored(revision: Partial<SessionRevision>) {
     return AutomationEntity.create({
-      id: 'automation-1',
+      id: testId('automation-1'),
       props: {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         target: {
           kind: 'session',
-          projectId: 'project-1',
+          projectId: testId('project-1'),
           revision: {
             kind: 'session',
             id: 'revision-1',
             number: 1,
             prompt: 'Audit the manifests.',
-            createdByUserId: 'user-1',
+            createdByUserId: testId('user-1'),
             createdAt: new Date(0),
             place: 'host',
-            hostId: 'host-1',
+            hostId: testId('host-1'),
             agent: 'claude-code',
             model: 'claude-opus-5-5',
             permission: 'auto',
@@ -120,7 +130,7 @@ describe('a launch read off a stored revision', () => {
             ...revision,
           },
         },
-        ownerUserId: 'user-1',
+        ownerUserId: testId('user-1'),
         name: 'Nightly audit',
         triggers: [
           triggerFromInput(
@@ -207,10 +217,10 @@ describe('a launch read off a stored revision', () => {
   });
 
   it('hands the command the launch’s input untouched, as the owner', () => {
-    const scope = emptyScope('user-1', 'org-1');
+    const scope = emptyScope(testId('user-1'), testId('org-1'));
     const props = {
       scope,
-      userId: 'user-1',
+      userId: testId<UserId>('user-1'),
       idempotencyKey: 'automation-run:run-1',
       origin: 'automation' as const,
     };
@@ -228,8 +238,8 @@ describe('a launch read off a stored revision', () => {
 
 describe('the command a launch dispatches', () => {
   const props = {
-    scope: emptyScope('user-1', 'org-1'),
-    userId: 'user-1',
+    scope: emptyScope(testId('user-1'), testId('org-1')),
+    userId: testId<UserId>('user-1'),
     idempotencyKey: 'automation-run:run-1',
     origin: 'automation' as const,
   };

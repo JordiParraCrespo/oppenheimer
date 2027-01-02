@@ -1,10 +1,12 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
 
 /** What every channel's chat with a bot has: the bot, and the chat's id on that channel. */
 interface BotChannelChatOf<K extends string> {
   kind: K;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** Telegram's chat id, the WhatsApp chat's JID, or a Slack thread (`<channel>:<thread ts>`). */
   chatId: string;
 }
@@ -43,7 +45,7 @@ export interface BotConversationRepositoryPort {
    * turns and messages, and empties the sidebar line, on `manager`. The
    * console chat's turns are the caller's.
    */
-  deleteWithin(manager: EntityManager, organizationId: string, botId: string): Promise<void>;
+  deleteWithin(manager: EntityManager, organizationId: OrganizationId, botId: BotId): Promise<void>;
   /**
    * The id of the chat's conversation that holds message `messageId`, whose
    * last start at or before it was `startsAt` ('0' for none: on Telegram the
@@ -57,9 +59,12 @@ export interface BotConversationRepositoryPort {
    */
   conversationAt(chat: BotChannelChat, startsAt: string, messageId: string): Promise<string>;
   /**
-   * The channel chat a conversation is, open or closed; null for the console
+   * The channel chat a conversation is, open or closed; none for the console
    * chat, and once its account (the Telegram bot, the linked number) was
    * disconnected.
    */
-  findChannelChat(organizationId: string, conversationId: string): Promise<BotChannelChat | null>;
+  findChannelChat(
+    organizationId: OrganizationId,
+    conversationId: string,
+  ): Promise<Option<BotChannelChat>>;
 }

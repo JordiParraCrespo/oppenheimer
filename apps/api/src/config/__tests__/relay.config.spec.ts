@@ -1,3 +1,4 @@
+import { ICE_SERVERS_MAX } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { relayConfig } from '../relay.config';
 
@@ -25,5 +26,14 @@ describe('relayConfig', () => {
 
   it('refuses to boot on something that is not an ICE server, naming the variable', () => {
     expect(() => withIceServers('https://stun.example.com')).toThrow(/RELAY_ICE_SERVERS/);
+  });
+
+  // What breaks it: a list longer than `attached` and the runner's offer carry, found out at a session's first attach.
+  it('boots with eight ICE servers and refuses nine', () => {
+    const servers = (count: number) =>
+      Array.from({ length: count }, (_, index) => `stun:s${index}.example.com:3478`).join(',');
+    expect(ICE_SERVERS_MAX).toBe(8);
+    expect(withIceServers(servers(8)).iceServers).toHaveLength(8);
+    expect(() => withIceServers(servers(9))).toThrow(/RELAY_ICE_SERVERS.*at most 8 ICE servers/s);
   });
 });

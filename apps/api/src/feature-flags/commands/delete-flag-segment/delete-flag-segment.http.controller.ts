@@ -2,6 +2,7 @@ import { Controller, Delete, HttpCode, Param, Query, UseGuards, Version } from '
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -37,10 +38,11 @@ export class DeleteFlagSegmentHttpController {
   @ApiResponse({ status: 204, description: 'Deleted' })
   @ApiProblemResponse({ status: 404, description: 'Segment not found', code: 'FLAG_004' })
   @ApiProblemResponse({ status: 409, description: 'Still targeted by a flag', code: 'FLAG_006' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async deleteFlagSegment(
     @Param('key') key: string,
     @Query() query: DeleteFlagSegmentRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<void> {
     await this.commandBus.execute(
       new DeleteFlagSegmentCommand({ key, comment: query.comment, actorId: actor.id }),

@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Version } from
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -38,13 +39,19 @@ export class ListOrganizationInvitationsPageHttpController {
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })
   @ApiProblemResponse({
+    status: 400,
+    description:
+      'The organization id is not a UUID, the limit is out of range, or this list issued no such cursor',
+    code: ['AUTHZ_003', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
+  @ApiProblemResponse({
     status: 403,
     description: 'The caller is not a member of the organization',
     code: 'ORG_003',
   })
   async find(
-    @Param('orgId', ParseUUIDPipe) organizationId: string,
-    @CurrentUser('id') userId: string,
+    @Param('orgId', ParseUUIDPipe) organizationId: OrganizationId,
+    @CurrentUser('id') userId: UserId,
     @Query() query: ListPageRequestDto,
   ): Promise<InvitationPageResponseDto> {
     const page = await this.queryBus.execute<

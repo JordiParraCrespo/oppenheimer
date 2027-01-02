@@ -11,8 +11,10 @@ import {
   CI_FINDING_RELATIONS,
   CI_FINDING_ROOT_CAUSE_MAX,
   CI_FINDINGS_PER_RECORD_MAX,
+  type HostId,
   MERGE_METHODS,
   REVIEW_COMMENT_MAX,
+  REVIEW_COMMENT_PATH_MAX,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
@@ -40,9 +42,10 @@ import { NOT_ON_A_GITHUB_ASK } from '../../../../domain/channels/bot-github-answ
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { isOpenPull } from '../../domain/github/bot-pull-request.policy';
 import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
 import { postGithubComment } from './bot-github-comment.policy';
-import { describeTarget } from './bot-github-text.policy';
+import { describeTarget, WRITTEN_ON_CARD_MAX } from './bot-github-text.policy';
 import type { PullRequestDetailView } from './bot-pull-request-text.policy';
 
 /** The most line comments one review takes. */
@@ -69,7 +72,7 @@ const lineComment = z.object({
   path: z
     .string()
     .min(1)
-    .max(4096)
+    .max(REVIEW_COMMENT_PATH_MAX)
     .describe(promptText('github/tools-pull-request.line-comment-path')),
   line: z
     .number()
@@ -236,7 +239,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
           path: z
             .string()
             .min(1)
-            .max(4096)
+            .max(REVIEW_COMMENT_PATH_MAX)
             .optional()
             .describe(promptText('github/tools-pull-request.comment-on-pull-request-path')),
           line: z
@@ -258,7 +261,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
         }),
       summarize: async (input, context) => {
         const where = input.path ? ` on ${input.path}:${input.line}` : '';
-        return `Comment on ${await this.target(context, input)}${where}: "${cut(input.body, 120)}"`;
+        return `Comment on ${await this.target(context, input)}${where}: "${cut(input.body, WRITTEN_ON_CARD_MAX)}"`;
       },
       run: async (input, context) => {
         const target = addressOf(input);
@@ -345,7 +348,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
           comment: 'Review',
         }[input.verdict];
         const notes = input.comments.length ? ` with ${input.comments.length} line comments` : '';
-        const said = input.body ? `: "${cut(input.body, 120)}"` : '';
+        const said = input.body ? `: "${cut(input.body, WRITTEN_ON_CARD_MAX)}"` : '';
         return `${verdict} ${await this.target(context, input)}${notes}${said}`;
       },
       run: async (input, context) => {
@@ -387,7 +390,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       // The card is pinned to the head it was raised on, so a yes merges what the card showed.
       normalize: async (input, context) => {
         const pull = await this.pull(context, input);
-        if (pull.state !== 'open') {
+        if (!isOpenPull(pull)) {
           throw new BotToolRefusal(
             promptText('github/tools-pull-request.merge-nothing-to-merge', {
               number: String(input.number),
@@ -433,6 +436,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
         ...address,
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('github/tools-pull-request.start-review-session-host-id')),
         watch: z
@@ -517,7 +521,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
   }
 
   /** The host's name as the owner sees it; its id when they cannot read it. */
-  private async hostName(context: BotToolCallContext, hostId: string): Promise<string> {
+  private async hostName(context: BotToolCallContext, hostId: HostId): Promise<string> {
     const overview = await this.queryBus
       .execute<FindHostQuery, { host: { name: string } }>(
         new FindHostQuery({ scope: context.owner, hostId }),

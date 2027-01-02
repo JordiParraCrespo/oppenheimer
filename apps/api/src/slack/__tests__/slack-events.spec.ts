@@ -1,3 +1,5 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
@@ -5,10 +7,10 @@ import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { watchedSubjectsFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
@@ -30,11 +32,18 @@ import { SlackOwnerWroteDomainEvent } from '../domain/events/slack-owner-wrote.d
 import { SlackErrors } from '../domain/slack.errors';
 import { SlackAccountEntity } from '../domain/slack-account.entity';
 import { slackReactionName } from '../domain/slack-reaction.policy';
-import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { FindSlackImagesQuery } from '../queries/find-slack-images/find-slack-images.query';
 import { FindSlackImagesQueryHandler } from '../queries/find-slack-images/find-slack-images.query-handler';
-import { slackAccountRepositoryFake } from './slack-ports.spec-support';
+import {
+  slackAccountRepositoryFake,
+  slackSealerFake,
+  slackWebApiFake,
+} from './slack-ports.spec-support';
+
+/** Just after the events below were sent, at 1700000000–1700000500 by Slack's `ts`. */
+const JUST_AFTER = Time.fromEpochMilliseconds(1_700_000_600_000);
+const clock = new FakeClock(JUST_AFTER);
 
 /**
  * What stands between Slack and a bot: only a request signed with the app's
@@ -45,19 +54,19 @@ import { slackAccountRepositoryFake } from './slack-ports.spec-support';
  * request wake it.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const BOT = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const BOT = testId<BotId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const SECRET = 'a'.repeat(32);
 const OWNER = 'U0OWNER';
 const APP_USER = 'U0JUNO';
 
 /** Seals by prefixing, so a test can tell sealed from plain and open what it sealed. */
-const sealer: SlackSealerPort = {
+const sealer = slackSealerFake({
   isConfigured: () => true,
   seal: (plain) => Buffer.from(`sealed:${plain}`),
   open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
-};
+});
 
 function scopeOf(userId = USER): AccessScope {
   return { userId, organizationId: ORG, teamIds: [], grants: new Map(), bypass: false };
@@ -74,8 +83,8 @@ function app(owner: string | null = OWNER): SlackAccountEntity {
     tokenHint: 'oken',
   });
   if (owner) {
-    const { code } = account.openOwnerLink(new Date());
-    account.claimOwner(code, owner, new Date());
+    const { code } = account.openOwnerLink(clock.now().toDate());
+    account.claimOwner(code, owner, clock.now().toDate());
   }
   return account;
 }
@@ -116,7 +125,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
 }
 
 function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
-  return {
+  return slackWebApiFake({
     identify: vi.fn(async () => ({
       teamId: 'T0ACME',
       teamName: 'Acme',
@@ -124,15 +133,22 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
       botName: 'juno',
     })),
     post: vi.fn(async (_access, message) => ({ channel: message.channel, ts: '1.000001' })),
-    userName: vi.fn(async (_access, userId: string) => (userId === 'U0MAYA' ? 'Maya' : null)),
+    userName: vi.fn(async (_access, userId: UserId) => (userId === 'U0MAYA' ? 'Maya' : null)),
     react: vi.fn(async () => {}),
     download: vi.fn(async () => Buffer.from('image')),
     channel: vi.fn(async () => null),
     ...overrides,
-  };
+  });
 }
 
-function signed(payload: unknown, secret = SECRET, at = new Date()) {
+/** Slack's answer to an app made before the manifest asked for what the call needs. */
+async function unscoped(): Promise<never> {
+  throw new AppError(SlackErrors.TOKEN_REFUSED, {
+    extensions: { upstreamCode: 'missing_scope' },
+  });
+}
+
+function signed(payload: unknown, secret = SECRET, at = clock.now().toDate()) {
   const body = Buffer.from(JSON.stringify(payload));
   const timestamp = String(Math.floor(at.getTime() / 1000));
   const signature = `v0=${createHmac('sha256', secret).update(`v0:${timestamp}:`).update(body).digest('hex')}`;
@@ -160,13 +176,36 @@ function fakeHub(watched: readonly string[] = []) {
   return { resolver, delivered };
 }
 
-function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub()) {
+/** A server whose `SLACK_TOKEN_KEY` was taken away after the app was connected. */
+const keyless = slackSealerFake({
+  ...sealer,
+  isConfigured: () => false,
+  open: () => {
+    throw new Error('no key to open with');
+  },
+});
+
+/** A server whose `SLACK_TOKEN_KEY` was replaced: it opens nothing the old one sealed. */
+const rekeyed = slackSealerFake({
+  ...sealer,
+  open: () => {
+    throw new Error('Sealed under another key');
+  },
+});
+
+function receiver(
+  rows: SlackAccountEntity[],
+  slack = fakeSlack(),
+  hub = fakeHub(),
+  opener = sealer,
+) {
   const accounts = fakeAccounts(rows);
   const handler = new ReceiveSlackEventCommandHandler(
     accounts.repository,
-    sealer,
-    new SlackLineResolver(sealer, slack),
+    opener,
+    new SlackLineResolver(opener, slack),
     hub.resolver(accounts.repository),
+    clock,
   );
   return { handler, ...accounts, slack, delivered: hub.delivered };
 }
@@ -174,11 +213,7 @@ function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub
 describe('a request to a bot’s Slack events address', () => {
   // The events below were sent at 1700000000–1700000500 (Slack's `ts`); now is just after.
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(1_700_000_600_000));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
+    clock.set(JUST_AFTER);
   });
 
   it('answers Slack’s url_verification before the app is connected, so the app can be created', async () => {
@@ -192,6 +227,18 @@ describe('a request to a bot’s Slack events address', () => {
     await expect(handler.execute(command)).resolves.toEqual({ challenge: 'c4allenge' });
   });
 
+  // What breaks it: anybody's body echoed back whole, since the challenge comes unsigned.
+  it('echoes no more than 200 characters of a challenge', async () => {
+    const { handler } = receiver([]);
+    const command = new ReceiveSlackEventCommand({
+      botId: BOT,
+      timestamp: '',
+      signature: '',
+      body: Buffer.from(JSON.stringify({ type: 'url_verification', challenge: 'c'.repeat(201) })),
+    });
+    await expect(handler.execute(command)).resolves.toEqual({ challenge: 'c'.repeat(200) });
+  });
+
   it('refuses an event signed with another secret, or signed too long ago, and wakes nothing', async () => {
     const { handler, published } = receiver([app()]);
     const mention = eventOf({
@@ -201,7 +248,7 @@ describe('a request to a bot’s Slack events address', () => {
       ts: '1700000000.000100',
       channel: 'C1',
     });
-    const stale = new Date(Date.now() - 10 * 60_000);
+    const stale = clock.now().subtract(Duration.minutes(10)).toDate();
     for (const command of [signed(mention, 'b'.repeat(32)), signed(mention, SECRET, stale)]) {
       await expect(handler.execute(command)).rejects.toMatchObject({
         code: SlackErrors.SIGNATURE_INVALID.code,
@@ -210,22 +257,56 @@ describe('a request to a bot’s Slack events address', () => {
     expect(published).toEqual([]);
   });
 
+  it('still creates an app, and ignores a bot with none, on a server with no key', async () => {
+    const { handler } = receiver([], fakeSlack(), fakeHub(), keyless);
+    const command = new ReceiveSlackEventCommand({
+      botId: BOT,
+      timestamp: '',
+      signature: '',
+      body: Buffer.from(JSON.stringify({ type: 'url_verification', challenge: 'c4allenge' })),
+    });
+    await expect(handler.execute(command)).resolves.toEqual({ challenge: 'c4allenge' });
+    await expect(handler.execute(signed(eventOf({ type: 'app_mention' })))).resolves.toEqual({});
+  });
+
+  // What breaks it: an internal error, which reads as a bug, for a missing key.
+  it.each([
+    ['Slack is not configured on a server with no key', keyless, 'NOT_CONFIGURED'],
+    ['the app is not connected on a server whose key was replaced', rekeyed, 'ACCOUNT_NOT_FOUND'],
+  ] as const)('says that %s, waking nothing', async (_, opener, refusal) => {
+    const account = app();
+    const { handler, published, delivered, repository } = receiver(
+      [account],
+      fakeSlack(),
+      fakeHub(),
+      opener,
+    );
+    const mention = eventOf({ type: 'app_mention', user: OWNER, text: 'hi', channel: 'C1' });
+    await expect(handler.execute(signed(mention))).rejects.toMatchObject({
+      code: SlackErrors[refusal].code,
+    });
+    expect(account.isConnected).toBe(true);
+    expect(repository.saveStatus).not.toHaveBeenCalled();
+    expect(published).toEqual([]);
+    expect(delivered).toEqual([]);
+  });
+
   it('wakes the bot on its owner’s mention, answering in a new thread under it', async () => {
     const { handler, published } = receiver([app()]);
-    await handler.execute(
-      signed(
-        eventOf({
-          type: 'app_mention',
-          user: OWNER,
-          text: `<@${APP_USER}> what failed last night?`,
-          ts: '1700000000.000100',
-          channel: 'C1',
-        }),
-      ),
+    const command = signed(
+      eventOf({
+        type: 'app_mention',
+        user: OWNER,
+        text: `<@${APP_USER}> what failed last night?`,
+        ts: '1700000000.000100',
+        channel: 'C1',
+      }),
     );
+    await handler.execute(command);
     expect(published).toHaveLength(1);
     expect(published[0]).toBeInstanceOf(SlackOwnerWroteDomainEvent);
     expect(published[0]).toMatchObject({
+      metadata: { correlationId: command.metadata.correlationId },
       botId: BOT,
       userId: USER,
       command: 'message',
@@ -235,9 +316,42 @@ describe('a request to a bot’s Slack events address', () => {
     });
   });
 
+  // What breaks it: the bot woken for another person or chat, or a stop's words read as an ask.
+  it('names the owner, the chat and the request in what wakes the bot, with no words for a stop', () => {
+    const account = app();
+    const asked = {
+      kind: 'owner' as const,
+      command: 'message' as const,
+      text: 'ship it',
+      channel: 'C1',
+      threadTs: '1700000000.000100',
+      ts: '1700000500.000001',
+      images: [],
+      skippedFiles: 2,
+    };
+    const wrote = account.ownerWrote(asked, '1700000500000001', 'request-1');
+    expect(wrote).toMatchObject({
+      aggregateId: account.id,
+      metadata: { correlationId: 'request-1' },
+      organizationId: ORG,
+      userId: USER,
+      botId: BOT,
+      channel: 'C1',
+      chatId: 'C1:1700000000.000100',
+      ts: '1700000500.000001',
+      position: '1700000500000001',
+      text: 'ship it',
+      skippedFiles: 2,
+    });
+    expect(account.ownerWrote({ ...asked, command: 'stop' }, '1', undefined)).toMatchObject({
+      command: 'stop',
+      text: '',
+    });
+  });
+
   // What breaks this: Slack retrying an hour-old mention, and the bot acting on it as new.
   it('answers a mention that reached us late with a line in its thread, waking nothing', async () => {
-    vi.setSystemTime(new Date(1_700_003_600_000));
+    clock.set(Time.fromEpochMilliseconds(1_700_003_600_000));
     const { handler, published, slack } = receiver([app()]);
     await handler.execute(
       signed(
@@ -453,7 +567,7 @@ describe('a request to a bot’s Slack events address', () => {
 
   it('records the owner from the one-time code sent in the app’s DM, and only there', async () => {
     const account = app(null);
-    const { code } = account.openOwnerLink(new Date());
+    const { code } = account.openOwnerLink(clock.now().toDate());
     const slack = fakeSlack();
     const { handler, repository } = receiver([account], slack);
 
@@ -490,6 +604,32 @@ describe('a request to a bot’s Slack events address', () => {
         expect.objectContaining({ channel: 'D1', threadTs: null }),
       ),
     );
+  });
+
+  // What breaks this: a code left in a chat log making its reader the owner days later.
+  it('records nobody from a code that has expired', async () => {
+    const account = app(null);
+    const { code, expiresAt } = account.openOwnerLink(
+      clock.now().subtract(Duration.minutes(10)).toDate(),
+    );
+    expect(expiresAt).toEqual(clock.now().toDate());
+    const { handler, repository } = receiver([account]);
+
+    await handler.execute(
+      signed(
+        eventOf({
+          type: 'message',
+          channel_type: 'im',
+          user: OWNER,
+          text: `link ${code}`,
+          ts: '1700000000.000700',
+          channel: 'D1',
+        }),
+      ),
+    );
+
+    expect(account.ownerSlackUserId).toBeNull();
+    expect(repository.saveOwner).not.toHaveBeenCalled();
   });
 });
 
@@ -532,6 +672,7 @@ describe('a bot’s answer in Slack', () => {
       fakeAccounts([account]).repository,
       new SlackBotAppResolver(fakeAccounts([account]).repository),
       new SlackLineResolver(sealer, slack),
+      clock,
     );
     const command = new ReplyOnSlackCommand({
       ...reply('**3 failed**, see [the run](https://ci.example/1)'),
@@ -553,6 +694,7 @@ describe('a bot’s answer in Slack', () => {
       fakeAccounts([account]).repository,
       new SlackBotAppResolver(fakeAccounts([account]).repository),
       new SlackLineResolver(sealer, slack),
+      clock,
     );
     const token = `ghp_${'a1B2c3D4'.repeat(5)}`;
     await handler.execute(
@@ -571,6 +713,7 @@ describe('a bot’s answer in Slack', () => {
       fakeAccounts([account]).repository,
       new SlackBotAppResolver(fakeAccounts([account]).repository),
       new SlackLineResolver(sealer, slack),
+      clock,
     );
     const long = `${'word '.repeat(500).trim()}\n\n`.repeat(6).trim();
     await expect(
@@ -592,24 +735,58 @@ describe('a bot’s answer in Slack', () => {
       accounts.repository,
       new SlackBotAppResolver(accounts.repository),
       new SlackLineResolver(sealer, slack),
+      clock,
     );
     await expect(
       handler.execute(new ReplyOnSlackCommand({ ...reply('hi'), accountId: account.id })),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: SlackErrors.TOKEN_REFUSED.code });
     expect(account.status).toBe('revoked');
     expect(accounts.repository.saveStatus).toHaveBeenCalledWith(account);
+  });
+
+  // What breaks it: every answer lost while the bot's settings say connected, or
+  // an app disconnected for a key that is this server's to give back.
+  it.each([
+    ['marks the app revoked when it lacks the scope to post', sealer, 'TOKEN_REFUSED', 'revoked'],
+    [
+      'leaves the app connected when this server has no key to open its token',
+      keyless,
+      'NOT_CONFIGURED',
+      'connected',
+    ],
+    [
+      'leaves the app connected when this server’s key was replaced',
+      rekeyed,
+      'ACCOUNT_NOT_FOUND',
+      'connected',
+    ],
+  ] as const)('%s', async (_, opener, refusal, status) => {
+    const account = app();
+    const slack = fakeSlack({ post: vi.fn(unscoped) });
+    const accounts = fakeAccounts([account]);
+    const handler = new ReplyOnSlackCommandHandler(
+      accounts.repository,
+      new SlackBotAppResolver(accounts.repository),
+      new SlackLineResolver(opener, slack),
+      clock,
+    );
+    await expect(
+      handler.execute(new ReplyOnSlackCommand({ ...reply('hi'), accountId: account.id })),
+    ).rejects.toMatchObject({ code: SlackErrors[refusal].code });
+    expect(account.status).toBe(status);
+    expect(accounts.repository.saveStatus).toHaveBeenCalledTimes(status === 'revoked' ? 1 : 0);
   });
 });
 
 describe('a bot’s turn starting on a Slack message', () => {
-  const mark = (accountId: string, botId = BOT) =>
+  const mark = (accountId: string, botId = BOT, working = true) =>
     new MarkSlackWorkingCommand({
       organizationId: ORG,
       accountId,
       chatId: 'C1:1700000000.000100',
       ts: '1700000500.000001',
       botId,
-      working: true,
+      working,
     });
 
   // What breaks this: the owner cannot tell from Slack that the bot is on it,
@@ -621,13 +798,41 @@ describe('a bot’s turn starting on a Slack message', () => {
       new SlackBotAppResolver(fakeAccounts([account]).repository),
       new SlackLineResolver(sealer, slack),
     );
-    await handler.execute(mark(account.id, '0b3e2a1c-9999-4c5d-8e6f-70819203b4c5'));
+    await handler.execute(mark(account.id, testId('0b3e2a1c-9999-4c5d-8e6f-70819203b4c5')));
     await handler.execute(mark(account.id));
     expect(slack.react).toHaveBeenCalledTimes(1);
     expect(slack.react).toHaveBeenCalledWith(
       expect.anything(),
       { channel: 'C1', ts: '1700000500.000001', name: 'eyes' },
       true,
+    );
+  });
+
+  // What breaks it: a turn that never runs because the sign that it started could not be put up.
+  it('does not fail the turn on a server with no key to open the token', async () => {
+    const account = app();
+    const slack = fakeSlack();
+    const handler = new MarkSlackWorkingCommandHandler(
+      new SlackBotAppResolver(fakeAccounts([account]).repository),
+      new SlackLineResolver(keyless, slack),
+    );
+    await expect(handler.execute(mark(account.id))).resolves.toBeUndefined();
+    expect(slack.react).not.toHaveBeenCalled();
+  });
+
+  it('takes the reaction off once the turn ends', async () => {
+    const account = app();
+    const slack = fakeSlack();
+    const accounts = fakeAccounts([account]).repository;
+    await new MarkSlackWorkingCommandHandler(
+      new SlackBotAppResolver(accounts),
+      new SlackLineResolver(sealer, slack),
+    ).execute(mark(account.id, BOT, false));
+    expect(slack.react).toHaveBeenCalledTimes(1);
+    expect(slack.react).toHaveBeenCalledWith(
+      expect.anything(),
+      { channel: 'C1', ts: '1700000500.000001', name: 'eyes' },
+      false,
     );
   });
 
@@ -664,6 +869,7 @@ describe('a bot’s reaction on Slack', () => {
       accounts.repository,
       new SlackBotAppResolver(accounts.repository),
       new SlackLineResolver(sealer, slack),
+      clock,
     );
     return { account, accounts, handler, slack };
   }
@@ -743,6 +949,14 @@ describe('a bot’s reaction on Slack', () => {
     expect(accounts.repository.saveStatus).toHaveBeenCalledWith(account);
   });
 
+  // What breaks it: an app made before `reactions:write` disconnected by a bot's first reaction.
+  it('leaves an app that lacks the scope for reactions connected', async () => {
+    const { account, accounts, handler } = reacting(fakeSlack({ react: vi.fn(unscoped) }));
+    await expect(handler.execute(react(account.id, '👍'))).resolves.toBe('not_sent');
+    expect(account.isConnected).toBe(true);
+    expect(accounts.repository.saveStatus).not.toHaveBeenCalled();
+  });
+
   it('names skin tones as Slack does, with or without the presentation selector', () => {
     expect(slackReactionName('👍🏽')).toBe('+1::skin-tone-4');
     expect(slackReactionName('❤')).toBe('heart');
@@ -786,7 +1000,7 @@ describe('the images the owner shared, fetched for the bot’s turn', () => {
     );
     vi.mocked(slack.download).mockClear();
     await expect(
-      handler.execute(query(account.id, '0b3e2a1c-9999-4c5d-8e6f-70819203b4c5')),
+      handler.execute(query(account.id, testId('0b3e2a1c-9999-4c5d-8e6f-70819203b4c5'))),
     ).resolves.toEqual([]);
     expect(slack.download).not.toHaveBeenCalled();
   });
@@ -813,6 +1027,7 @@ describe('connecting a bot’s Slack app', () => {
         sealer,
         refusing,
         queryBusFake(queryBus.execute),
+        clock,
       ).execute(command),
     ).rejects.toMatchObject({ code: SlackErrors.TOKEN_REFUSED.code });
     expect(refused.repository.put).not.toHaveBeenCalled();
@@ -823,6 +1038,7 @@ describe('connecting a bot’s Slack app', () => {
       sealer,
       fakeSlack(),
       queryBusFake(queryBus.execute),
+      clock,
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),
@@ -833,6 +1049,8 @@ describe('connecting a bot’s Slack app', () => {
     );
     expect(kept[0].sealedBotToken.toString()).toBe('sealed:xoxb-good-token');
     expect(kept[0].sealedSigningSecret.toString()).toBe(`sealed:${SECRET}`);
+    // The end of the token, never of the signing secret.
+    expect(kept[0].tokenHint).toBe('oken');
   });
 
   it('forgets the owner when the bot is given another Slack app, who has never met them', async () => {
@@ -851,16 +1069,18 @@ describe('connecting a bot’s Slack app', () => {
       sealer,
       other,
       queryBusFake(queryBus.execute),
+      clock,
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),
         botId: BOT,
-        botToken: 'xoxb-other-token',
+        botToken: 'xoxb-other-9876',
         signingSecret: SECRET,
       }),
     );
     expect(account.ownerSlackUserId).toBeNull();
     expect(account.teamId).toBe('T0OTHER');
+    expect(account.tokenHint).toBe('9876');
   });
 });
 
@@ -916,7 +1136,9 @@ describe('a message in a channel a routine watches', () => {
     const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
     await handler.execute(signed(channelMessage()));
     // Slack's retry: the same event, signed again a little later.
-    await handler.execute(signed(channelMessage(), SECRET, new Date(Date.now() + 2_000)));
+    await handler.execute(
+      signed(channelMessage(), SECRET, clock.now().add(Duration.seconds(2)).toDate()),
+    );
     expect(delivered).toHaveLength(2);
     expect(delivered[1].deliveryId).toBe(delivered[0].deliveryId);
     expect(delivered[1].payloadDigest).toBe(delivered[0].payloadDigest);
@@ -984,9 +1206,16 @@ describe('a message in a channel a routine watches', () => {
     ]);
   });
 
+  // What breaks it: a reason longer than its column, so the revocation is never saved.
+  it('keeps why Slack refused the token up to the 200 characters its column holds', () => {
+    const account = app();
+    account.revoke('r'.repeat(201), clock.now().toDate());
+    expect(account.statusReason).toBe('r'.repeat(200));
+  });
+
   it('hands nothing over for an app whose token Slack refused', async () => {
     const account = app();
-    account.revoke('token_revoked');
+    account.revoke('token_revoked', clock.now().toDate());
     const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
     await handler.execute(signed(channelMessage()));
     expect(delivered).toEqual([]);
@@ -1026,6 +1255,7 @@ describe('Slack saying a bot’s app is gone, or a watched channel is', () => {
     const { handler, repository } = receiver([account], fakeSlack(), fakeHub([]));
     await handler.execute(signed(eventOf(event)));
     expect(account.isConnected).toBe(false);
+    expect(account.updatedAt).toEqual(clock.now().toDate());
     expect(repository.saveStatus).toHaveBeenCalledTimes(1);
     expect(account.domainEvents).toEqual([
       expect.objectContaining({ cause: 'revoked', channel: null }),
@@ -1065,8 +1295,8 @@ describe('a bot’s Slack app losing access to every channel it watches', () => 
 
   it('says so on the first refusal of its token, and not again while it stays revoked', () => {
     const account = app();
-    account.revoke('token_revoked');
-    account.revoke('token_revoked');
+    account.revoke('token_revoked', clock.now().toDate());
+    account.revoke('token_revoked', clock.now().toDate());
     expect(lost(account)).toHaveLength(1);
     expect(lost(account)[0]).toMatchObject({ cause: 'revoked', channel: null, botId: BOT });
   });

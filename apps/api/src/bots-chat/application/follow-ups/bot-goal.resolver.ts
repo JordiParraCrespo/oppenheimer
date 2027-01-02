@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { BotGoalPauseReason } from '@oppenheimer/shared';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { Clock } from '@oppenheimer/backend-core';
+import { type BotGoalPauseReason, botDefaultModel } from '@oppenheimer/shared';
 import { BOT_GOAL_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
@@ -37,15 +37,18 @@ export class BotGoalResolver {
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
+    private readonly clock: Clock,
   ) {}
 
   /**
-   * Sets the goal, in place of the one there is: the one it replaces goes
-   * with its waiting continuation. Answers the goal replaced, if any.
+   * Sets the goal a turn asks for, in place of the one there is: the one it
+   * replaces goes with its waiting continuation. Answers the goal replaced, if
+   * any; `newer` when the one there is was asked for since this turn was, and
+   * since the person last told it something, and stands (`mayActOnGoal`).
    */
-  async set(goal: BotGoalEntity): Promise<BotGoalEntity | null> {
+  async set(goal: BotGoalEntity): Promise<BotGoalEntity | 'newer' | null> {
     const replaced = await this.goals.set(goal);
-    if (replaced) await this.cancelWaiting(replaced, null);
+    if (replaced && replaced !== 'newer') await this.cancelWaiting(replaced, null);
     return replaced;
   }
 
@@ -78,7 +81,7 @@ export class BotGoalResolver {
     reason: BotGoalPauseReason,
     note: string | null,
   ): Promise<boolean> {
-    goal.pause(reason, note, new Date());
+    goal.pause(reason, note, this.clock.now().toDate());
     const line = goalPauseLine(goal, 'paused');
     if (!(await this.goals.pause(goal, line))) return false;
     await this.stream.publish(goal.botId, { type: 'message', turnId: null, messageId: line.id });
@@ -126,8 +129,9 @@ export class BotGoalResolver {
       goal.botId,
       goalKeyPrefix(goal.id),
     );
+    const now = this.clock.now().toDate();
     for (const turn of waiting) {
-      turn.end('cancelled', new Date());
+      turn.end('cancelled', now);
       if (await this.turns.finish(turn, correlationId)) {
         await this.stream.publish(goal.botId, {
           type: 'turn',

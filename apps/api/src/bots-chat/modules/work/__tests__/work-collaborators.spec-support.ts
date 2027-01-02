@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { fakeOf } from '../../../../__tests__/port-fake.spec-support';
@@ -22,6 +23,7 @@ export function botSessionWatchResolverFake(answers: Partial<BotSessionWatchReso
         botStallChecksFake(),
         queryBusFake(),
         commandBusFake(),
+        systemClock,
       ),
       {
         follow: vi.fn(answers.follow ?? fake.unexpected('follow')),

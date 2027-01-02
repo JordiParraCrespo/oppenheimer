@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { gmailConnectStateResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
@@ -19,14 +21,18 @@ import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port'
 import { ConnectGmailCommand } from '../connect-gmail.command';
 import { ConnectGmailCommandHandler } from '../connect-gmail.command-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const EARLIER = new Date('2026-11-30T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
+
 /**
  * Which row a fresh Gmail grant lands on, and which grants are never stored.
  * What breaks if this regresses: a grant that cannot read or send mail (the
  * box left unticked) is kept and every bot call fails later, a reconnect adds
  * a second copy of the account and drops its name, or a sixth account gets in.
  */
-const ORG = randomUUID();
-const USER = randomUUID();
+const ORG = newId<OrganizationId>();
+const USER = newId<UserId>();
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,
@@ -59,7 +65,9 @@ function held(
 function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
   const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> = {
     findAllOwn: vi.fn(async () => rows),
-    insert: vi.fn(async () => undefined),
+    insert: vi.fn(async (_connection, limit) =>
+      rows.length >= limit ? 'limit_reached' : 'inserted',
+    ),
     saveGrant: vi.fn(async () => undefined),
   };
   const provider: Pick<GmailProviderPort, 'isConfigured' | 'exchange'> = {
@@ -78,6 +86,7 @@ function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
     tokenSealerFake(sealer),
     gmailConnectionRepositoryFake(connections),
     gmailConnectStateResolverFake(states),
+    clock,
   );
   const connect = () =>
     handler.execute(new ConnectGmailCommand({ scope, input: { code: 'c', state: 's' } }));
@@ -107,7 +116,7 @@ describe('ConnectGmailCommandHandler', () => {
       accountEmail: 'old@work.example',
       label: 'Work',
     });
-    work.revoke();
+    work.revoke(EARLIER);
     const { connections, connect } = build([held(), work]);
 
     await expect(connect()).resolves.toBe(work.id);
@@ -116,6 +125,7 @@ describe('ConnectGmailCommandHandler', () => {
     expect(connections.saveGrant).toHaveBeenCalledWith(work);
     expect(work).toMatchObject({
       label: 'Work',
+      updatedAt: NOW,
       accountEmail: 'ana@work.example',
       status: 'active',
     });
@@ -140,6 +150,23 @@ describe('ConnectGmailCommandHandler', () => {
     const { connections, connect } = build(five);
 
     await expect(connect()).rejects.toMatchObject({ code: 'MAIL_003' });
-    expect(connections.insert).not.toHaveBeenCalled();
+    expect(connections.saveGrant).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: the same account connected in two tabs at once answering
+  // the second with an error, or keeping the grant of the first.
+  it('reconnects the account another request connected at the same moment', async () => {
+    const rows: GmailConnectionEntity[] = [];
+    const { connections, connect } = build(rows);
+    const first = held({ googleSubject: 'sub-work' });
+    vi.mocked(connections.insert).mockImplementationOnce(async () => {
+      rows.push(first);
+      return 'taken';
+    });
+
+    await expect(connect()).resolves.toBe(first.id);
+
+    expect(connections.saveGrant).toHaveBeenCalledExactlyOnceWith(first);
+    expect(first.refreshTokenSealed.toString()).toBe('sealed:1//fresh');
   });
 });

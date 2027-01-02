@@ -1,7 +1,10 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../../../__tests__/platform-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
@@ -22,6 +25,9 @@ import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
 import { ReceiveWhatsappMessagesCommand } from '../receive-whatsapp-messages.command';
 import { ReceiveWhatsappMessagesCommandHandler } from '../receive-whatsapp-messages.command-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
+
 /**
  * What WhatsApp intake logs: answering the stored messages runs after intake
  * answers, and when it fails it reports one error with the account and the
@@ -38,12 +44,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 
 function account(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     hostId: HOST,
     label: 'Spare',
   });
@@ -102,7 +108,12 @@ function setup(answered: () => Promise<void>) {
     actionOf: () => stop,
   }));
   const answer = vi.spyOn(answers, 'answer').mockImplementation(answered);
-  const handler = new ReceiveWhatsappMessagesCommandHandler(accountRows, messageRows, answers);
+  const handler = new ReceiveWhatsappMessagesCommandHandler(
+    accountRows,
+    messageRows,
+    answers,
+    clock,
+  );
   return { linked, handler, answer };
 }
 
@@ -115,7 +126,7 @@ const inbound = (id: string): WhatsappInbound => ({
   senderName: 'Marta',
   fromMe: false,
   text: 'stop',
-  sentAt: new Date().toISOString(),
+  sentAt: NOW.toISOString(),
 });
 
 function spyOnLogs() {

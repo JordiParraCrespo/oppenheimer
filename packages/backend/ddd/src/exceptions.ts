@@ -19,6 +19,11 @@ export interface ErrorDefinition {
    * when an error must point somewhere else.
    */
   readonly type?: string;
+  /**
+   * `false` for a `5xx` that a person's own machine causes, being offline or
+   * slow: it is logged, and never reported, since nobody here can act on it.
+   */
+  readonly reported?: false;
 }
 
 /** Codes of the invariant failures the building blocks raise themselves. */
@@ -28,6 +33,7 @@ const GenericErrorCode = {
   ARGUMENT_OUT_OF_RANGE: 'GENERIC.ARGUMENT_OUT_OF_RANGE',
   CONFLICT: 'GENERIC.CONFLICT',
   NOT_FOUND: 'GENERIC.NOT_FOUND',
+  PAYLOAD_TOO_LARGE: 'GENERIC.PAYLOAD_TOO_LARGE',
   VERSION_CONFLICT: 'GENERIC.VERSION_CONFLICT',
 } as const;
 
@@ -98,6 +104,12 @@ export class NotFoundException extends ExceptionBase {
   constructor(message = NotFoundException.message) {
     super(message);
   }
+}
+
+/** A body read raw passed the limit of its route, and was not kept. */
+export class PayloadTooLargeException extends ExceptionBase {
+  readonly code = GenericErrorCode.PAYLOAD_TOO_LARGE;
+  readonly httpStatus = 413;
 }
 
 /**

@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
-import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
+import type {
+  GithubRefusal,
+  OrganizationId,
+  PullRequestLane,
+  PullRequestScope,
+} from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
 import {
-  type GithubRefusalCode,
   isUnread,
   type RepositoryWalk,
   type StoredVersion,
@@ -126,7 +130,7 @@ export class PullRequestRepository
     return rows.map((row) => ({
       githubRepoId: Number(row.githubRepoId),
       syncedAt: row.syncedAt,
-      refusal: row.refusal as GithubRefusalCode | null,
+      refusal: row.refusal as GithubRefusal | null,
       unread: row.walkPending.some(isUnread),
     }));
   }
@@ -136,7 +140,7 @@ export class PullRequestRepository
   }
 
   async reconcile(input: {
-    organizationId: string;
+    organizationId: OrganizationId;
     githubRepoId: number;
     rows: StoredPullRequest[];
     listed: number[];
@@ -164,7 +168,7 @@ export class PullRequestRepository
   }
 
   async storedVersionsForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
   ): Promise<Map<number, StoredVersion>> {
     const rows: ({ number: number } & StoredVersion)[] = await this.repository.query(
@@ -182,7 +186,10 @@ export class PullRequestRepository
     );
   }
 
-  async walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk> {
+  async walkForSystem(
+    organizationId: OrganizationId,
+    githubRepoId: number,
+  ): Promise<RepositoryWalk> {
     const row = await this.syncs.findOne({
       select: { walkCursor: true, walkStartedAt: true, walkPending: true },
       where: { organizationId, githubRepoId: String(githubRepoId) },
@@ -195,7 +202,7 @@ export class PullRequestRepository
   }
 
   async close(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     number: number,
     updatedAt: Date,
@@ -214,7 +221,7 @@ export class PullRequestRepository
     return stored;
   }
 
-  async dropRepository(organizationId: string, githubRepoId: number): Promise<void> {
+  async dropRepository(organizationId: OrganizationId, githubRepoId: number): Promise<void> {
     const key = [organizationId, String(githubRepoId)];
     const unwatched = `NOT EXISTS (SELECT 1 FROM watched_repository AS watch
       WHERE watch."organizationId" = $1 AND watch."githubRepoId" = $2)`;
@@ -232,11 +239,11 @@ export class PullRequestRepository
     });
   }
 
-  async clearRepository(organizationId: string, githubRepoId: number): Promise<void> {
+  async clearRepository(organizationId: OrganizationId, githubRepoId: number): Promise<void> {
     await this.repository.delete({ organizationId, githubRepoId: String(githubRepoId) });
   }
 
-  async track(organizationId: string, githubRepoId: number): Promise<void> {
+  async track(organizationId: OrganizationId, githubRepoId: number): Promise<void> {
     await this.syncs
       .createQueryBuilder()
       .insert()
@@ -246,10 +253,10 @@ export class PullRequestRepository
   }
 
   async recordSync(input: {
-    organizationId: string;
+    organizationId: OrganizationId;
     githubRepoId: number;
     syncedAt?: Date;
-    refusal: GithubRefusalCode | null;
+    refusal: GithubRefusal | null;
     dueAt: Date;
     walk: RepositoryWalk;
   }): Promise<void> {
@@ -270,7 +277,7 @@ export class PullRequestRepository
 
   async claimDue(now: Date, leaseUntil: Date, limit: number): Promise<DueRepository[]> {
     // An UPDATE … RETURNING answers `[rows, affected]` through TypeORM's Postgres driver.
-    const [rows]: [{ organizationId: string; githubRepoId: string }[], number] =
+    const [rows]: [{ organizationId: OrganizationId; githubRepoId: string }[], number] =
       await this.syncs.query(
         `UPDATE pull_request_repository_sync AS sync SET "dueAt" = $2
          FROM (
@@ -287,7 +294,7 @@ export class PullRequestRepository
     }));
   }
 
-  async organizationsTrackingForSystem(githubRepoId: number): Promise<string[]> {
+  async organizationsTrackingForSystem(githubRepoId: number): Promise<OrganizationId[]> {
     const rows = await this.syncs.find({
       select: { organizationId: true },
       where: { githubRepoId: String(githubRepoId) },
@@ -296,7 +303,7 @@ export class PullRequestRepository
   }
 
   async numbersAtHeadForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     headSha: string,
   ): Promise<number[]> {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RedisPubSubPort } from '../../redis/infrastructure/redis-pub-sub.port';
+import { testId } from '../../__tests__/ids.spec-support';
+import { redisPubSubFake } from '../../redis/__tests__/redis-ports.spec-support';
 import {
   channelOf,
   RedisWorkspaceEventsAdapter,
@@ -14,13 +15,13 @@ import {
  */
 function setup() {
   let deliver: (payload: unknown) => void = () => undefined;
-  const pubSub = {
-    publish: vi.fn(async () => undefined),
-    subscribe: vi.fn(async (_channels: readonly string[], listener: (p: unknown) => void) => {
+  const pubSub = redisPubSubFake({
+    publish: async () => undefined,
+    subscribe: async (_channels, listener) => {
       deliver = listener;
       return () => undefined;
-    }),
-  } satisfies RedisPubSubPort;
+    },
+  });
   return {
     adapter: new RedisWorkspaceEventsAdapter(pubSub),
     pubSub,
@@ -32,9 +33,9 @@ describe('RedisWorkspaceEventsAdapter', () => {
   it("publishes on the audience's channel", async () => {
     const { adapter, pubSub } = setup();
     const event = { type: 'session.changed', id: 's-1' } as const;
-    await adapter.publish({ organizationId: 'org-1' }, event);
+    await adapter.publish({ organizationId: testId('org-1') }, event);
     expect(pubSub.publish).toHaveBeenCalledWith('workspace-events:org:org-1', event);
-    expect(channelOf({ userId: 'u-1' })).toBe('workspace-events:user:u-1');
+    expect(channelOf({ userId: testId('u-1') })).toBe('workspace-events:user:u-1');
   });
 
   /** The outbox delivers again only if it hears the publish failed. */
@@ -42,7 +43,7 @@ describe('RedisWorkspaceEventsAdapter', () => {
     const { adapter, pubSub } = setup();
     pubSub.publish.mockRejectedValueOnce(new Error('down'));
     await expect(
-      adapter.publish({ userId: 'u-1' }, { type: 'host.changed', id: 'h-1' }),
+      adapter.publish({ userId: testId('u-1') }, { type: 'host.changed', id: 'h-1' }),
     ).rejects.toThrow('down');
   });
 
@@ -50,7 +51,11 @@ describe('RedisWorkspaceEventsAdapter', () => {
     const { adapter, pubSub, deliver } = setup();
     const heard = vi.fn();
     const onLost = vi.fn();
-    await adapter.subscribe([{ organizationId: 'org-1' }, { userId: 'u-1' }], heard, onLost);
+    await adapter.subscribe(
+      [{ organizationId: testId('org-1') }, { userId: testId('u-1') }],
+      heard,
+      onLost,
+    );
     expect(pubSub.subscribe).toHaveBeenCalledWith(
       ['workspace-events:org:org-1', 'workspace-events:user:u-1'],
       expect.any(Function),

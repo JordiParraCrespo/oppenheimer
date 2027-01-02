@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -16,7 +17,7 @@ export class TeamMemberOrmEntity {
   teamId!: string;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

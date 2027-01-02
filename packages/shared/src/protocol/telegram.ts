@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import {
+  TELEGRAM_CHAT_KINDS,
+  TELEGRAM_TOKEN_MAX_CHARS,
+  TELEGRAM_TOKEN_PATTERN,
+} from '../schemas/telegram.schema.js';
 import { wireInstant } from './formats.js';
-import { commandIdSchema } from './primitives.js';
+import { REASON_MAX_CHARS } from './free-text.js';
+import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
 
 /**
  * Telegram on the link: the messages behind the `telegram` capability. A runner
@@ -19,18 +25,28 @@ export const TELEGRAM_BATCH_MAX_MESSAGES = 50;
 /** The longest text one Telegram message carries, in characters: the Bot API's own limit. */
 export const TELEGRAM_TEXT_MAX_CHARS = 4_096;
 
+/** The longest id of a chat or a user: a sign and twenty digits. */
+const TELEGRAM_ID_MAX_CHARS = 21;
+
+/** A message's id, a positive number as decimal text. */
+const TELEGRAM_MESSAGE_ID_PATTERN = /^\d{1,20}$/;
+
+/** The longest name of a chat or a person, and the longest `@username`, that the link carries. */
+const TELEGRAM_NAME_MAX_CHARS = 200;
+const TELEGRAM_USERNAME_MAX_CHARS = 64;
+
 /** A Telegram chat or user id: a signed 64-bit integer, as decimal text so no side loses precision. */
 const telegramId = () =>
   z
     .string()
     .regex(/^-?\d{1,20}$/)
-    .max(21);
+    .max(TELEGRAM_ID_MAX_CHARS);
 
 /** A name Telegram gives a chat or a person: a group's title, a first and last name. */
-const displayName = () => z.string().min(1).max(200);
+const displayName = () => z.string().min(1).max(TELEGRAM_NAME_MAX_CHARS);
 
 /** A bot or user's `@username`, without the `@`. */
-const username = () => z.string().min(1).max(64);
+const username = () => z.string().min(1).max(TELEGRAM_USERNAME_MAX_CHARS);
 
 /** How the bot stands, as the runner sees it. */
 export const TELEGRAM_BOT_STATES = [
@@ -56,10 +72,7 @@ export const telegramLinkSchema = z.object({
   type: z.literal('telegram.link'),
   commandId: commandIdSchema,
   /** The bot's token, `123456789:AA…`. Never stored or logged by the control plane. */
-  token: z
-    .string()
-    .regex(/^\d{1,20}:[A-Za-z0-9_-]{20,128}$/)
-    .max(160),
+  token: z.string().regex(TELEGRAM_TOKEN_PATTERN).max(TELEGRAM_TOKEN_MAX_CHARS),
 });
 
 export type TelegramLinkMessage = z.infer<typeof telegramLinkSchema>;
@@ -90,7 +103,7 @@ export const telegramStateSchema = z.object({
   /** The bot's name, as @BotFather has it. */
   name: displayName().optional(),
   /** Why the bot is `revoked` or `unlinked`, in the runner's words. */
-  reason: z.string().max(200).optional(),
+  reason: z.string().max(REASON_MAX_CHARS).optional(),
 });
 
 export type TelegramStateMessage = z.infer<typeof telegramStateSchema>;
@@ -113,12 +126,12 @@ export type TelegramMediaKind = (typeof TELEGRAM_MEDIA_KINDS)[number];
 /** One message the bot received, as the runner turns a Bot API update into the shape the control plane keeps. */
 export const telegramInboundSchema = z.object({
   /** The runner's outbox key for it, which `telegram.ack` names. */
-  key: z.string().min(1).max(256),
+  key: z.string().min(1).max(OUTBOX_KEY_MAX_CHARS),
   /** Telegram's message id, unique within its chat. */
-  id: z.string().regex(/^\d{1,20}$/),
+  id: z.string().regex(TELEGRAM_MESSAGE_ID_PATTERN),
   chatId: telegramId(),
   /** `private` is `direct`; `group` and `supergroup` are `group`. Channel posts are dropped. */
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(TELEGRAM_CHAT_KINDS),
   /** The group's title, or the other person's name in a direct chat. */
   chatName: displayName().optional(),
   senderId: telegramId(),
@@ -128,10 +141,7 @@ export const telegramInboundSchema = z.object({
   text: z.string().max(TELEGRAM_TEXT_MAX_CHARS),
   media: z.enum(TELEGRAM_MEDIA_KINDS).optional(),
   /** The message it replies to, in the same chat. */
-  replyToId: z
-    .string()
-    .regex(/^\d{1,20}$/)
-    .optional(),
+  replyToId: z.string().regex(TELEGRAM_MESSAGE_ID_PATTERN).optional(),
   sentAt: wireInstant(),
 });
 
@@ -152,7 +162,10 @@ export type TelegramMessagesMessage = z.infer<typeof telegramMessagesSchema>;
 /** The control plane stored these messages; the runner forgets them. */
 export const telegramAckSchema = z.object({
   type: z.literal('telegram.ack'),
-  keys: z.array(z.string().min(1).max(256)).min(1).max(TELEGRAM_BATCH_MAX_MESSAGES),
+  keys: z
+    .array(z.string().min(1).max(OUTBOX_KEY_MAX_CHARS))
+    .min(1)
+    .max(TELEGRAM_BATCH_MAX_MESSAGES),
 });
 
 export type TelegramAckMessage = z.infer<typeof telegramAckSchema>;
@@ -169,10 +182,7 @@ export const telegramSendSchema = z.object({
   chatId: telegramId(),
   text: z.string().min(1).max(TELEGRAM_TEXT_MAX_CHARS),
   /** A message of that chat to reply to. */
-  replyToId: z
-    .string()
-    .regex(/^\d{1,20}$/)
-    .optional(),
+  replyToId: z.string().regex(TELEGRAM_MESSAGE_ID_PATTERN).optional(),
 });
 
 export type TelegramSendMessage = z.infer<typeof telegramSendSchema>;
@@ -181,7 +191,7 @@ export type TelegramSendMessage = z.infer<typeof telegramSendSchema>;
 export const telegramSentSchema = z.object({
   type: z.literal('telegram.sent'),
   commandId: commandIdSchema,
-  id: z.string().regex(/^\d{1,20}$/),
+  id: z.string().regex(TELEGRAM_MESSAGE_ID_PATTERN),
   sentAt: wireInstant(),
 });
 

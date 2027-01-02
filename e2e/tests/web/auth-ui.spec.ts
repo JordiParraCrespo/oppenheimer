@@ -228,11 +228,12 @@ test.describe('web auth UI', () => {
     const googleButton = page.getByRole('button', { name: /google/i });
     const explanation = page.getByText(/social sign-in is not configured/i);
 
-    // Either is fine; a dead button that throws on click is not.
-    await expect(googleButton.or(explanation).first()).toBeVisible({ timeout: 20_000 });
-    if ((await googleButton.count()) > 0) {
-      await expect(googleButton.first()).toBeEnabled();
-    }
+    // Either is fine; a dead button that throws on click is not. Asked as one:
+    // the button is drawn until the API answers that no provider is configured.
+    await expect(async () => {
+      if (await explanation.isVisible()) return;
+      await expect(googleButton.first()).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
   });
 });
 

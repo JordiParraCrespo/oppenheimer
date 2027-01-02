@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   channelConversationFor,
   channelReplyOf,
@@ -15,6 +18,8 @@ import {
   whatsappTurn,
 } from '../domain/channels/bot-whatsapp-turn.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * A channel's chat (Telegram, WhatsApp) is a run of conversations, each from
@@ -53,7 +58,7 @@ describe('channelReplyOf', () => {
   // What breaks this: a turn that stopped on a card leaves the chat with "Done"
   // and no way to the card, which is answered only in the console.
   it('says the turn waits on its approval card, with where to give it', () => {
-    const turn = { id: 't1', botId: 'b1' };
+    const turn = { id: 't1', botId: testId<BotId>('b1') };
     const origin = 'https://console.example/';
     const notice = waitingCardNoticeOf(
       turn,
@@ -84,6 +89,13 @@ describe('channelReplyOf', () => {
     expect(
       waitingCardNoticeOf(
         turn,
+        { approval: null, form: null, questions: { turnId: 't1' } },
+        origin,
+      ),
+    ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
+    expect(
+      waitingCardNoticeOf(
+        turn,
         { approval: null, form: { turnId: 'another' }, questions: null },
         origin,
       ),
@@ -96,7 +108,7 @@ describe('channelReplyOf', () => {
 });
 
 describe('channelConversationFor', () => {
-  const start = (botId: string, startsAt: string) => ({
+  const start = (botId: BotId, startsAt: string) => ({
     id: `${botId}@${startsAt}`,
     botId,
     startsAt,
@@ -105,29 +117,37 @@ describe('channelConversationFor', () => {
   // What breaks this: a message after /new read with the old history, or a
   // bot bound back resuming where it left off.
   it('keeps the bot’s current conversation, starts at a later /new, and afresh after another bot', () => {
-    expect(channelConversationFor(start('a', '0'), '0', '9', 'a')).toEqual({ use: 'a@0' });
-    expect(channelConversationFor(start('a', '0'), '8', '9', 'a')).toEqual({ start: '8' });
-    expect(channelConversationFor(null, '0', '1', 'a')).toEqual({ start: '0' });
-    expect(channelConversationFor(start('b', '20'), '0', '40', 'a')).toEqual({ start: '40' });
-    expect(channelConversationFor(start('a', '40'), '0', '41', 'a')).toEqual({ use: 'a@40' });
+    expect(channelConversationFor(start(testId('a'), '0'), '0', '9', testId('a'))).toEqual({
+      use: 'a@0',
+    });
+    expect(channelConversationFor(start(testId('a'), '0'), '8', '9', testId('a'))).toEqual({
+      start: '8',
+    });
+    expect(channelConversationFor(null, '0', '1', testId('a'))).toEqual({ start: '0' });
+    expect(channelConversationFor(start(testId('b'), '20'), '0', '40', testId('a'))).toEqual({
+      start: '40',
+    });
+    expect(channelConversationFor(start(testId('a'), '40'), '0', '41', testId('a'))).toEqual({
+      use: 'a@40',
+    });
   });
 
   // What breaks this: WhatsApp's seq compared as text, so a switch at seq 9
   // reads as later than a conversation that started at seq 10 and the chat
   // keeps the old bot's history; or a seq past 2^53 rounded onto another.
   it('orders WhatsApp starts by seq as numbers, whatever their length', () => {
-    expect(channelConversationFor(start('shop', '10'), '9', '12', 'shop')).toEqual({
+    expect(channelConversationFor(start(testId('shop'), '10'), '9', '12', testId('shop'))).toEqual({
       use: 'shop@10',
     });
-    expect(channelConversationFor(start('shop', '9'), '10', '12', 'shop')).toEqual({
+    expect(channelConversationFor(start(testId('shop'), '9'), '10', '12', testId('shop'))).toEqual({
       start: '10',
     });
     expect(
       channelConversationFor(
-        start('shop', '9007199254740993'),
+        start(testId('shop'), '9007199254740993'),
         '9007199254740992',
         '9007199254740994',
-        'shop',
+        testId('shop'),
       ),
     ).toEqual({ use: 'shop@9007199254740993' });
   });
@@ -135,9 +155,9 @@ describe('channelConversationFor', () => {
 
 describe('the owner’s message on a channel, sent while the bot works', () => {
   const props = {
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId<OrganizationId>(),
+    botId: newId<BotId>(),
+    requestedByUserId: newId<UserId>(),
     provider: 'anthropic' as const,
     model: 'claude-opus',
     effort: null,
@@ -276,9 +296,9 @@ describe('an answer held back for the next message', () => {
 
 describe('a contact’s message on WhatsApp', () => {
   const props = {
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId<OrganizationId>(),
+    botId: newId<BotId>(),
+    requestedByUserId: newId<UserId>(),
     provider: 'anthropic' as const,
     model: 'claude-opus',
     effort: null,
@@ -312,9 +332,9 @@ describe('a contact’s message on WhatsApp', () => {
   // What breaks this: a console or routine turn marked as a contact's, or a
   // contact's that steers, which the turn's tools would then serve.
   it('is only ever a channel’s turn, and never a steer', () => {
-    expect(() => BotTurnEntity.queue({ ...props, contact: 'group' })).toThrow();
+    expect(() => BotTurnEntity.queue({ ...props, contact: 'group' })).toThrow(INVALID);
     expect(() =>
       BotTurnEntity.queue({ ...props, origin: 'whatsapp', contact: 'group', steer: true }),
-    ).toThrow();
+    ).toThrow(INVALID);
   });
 });

@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -37,15 +39,15 @@ import { WakeSubscribedBotCommandHandler } from '../wake-subscribed-bot.command-
  * duplicate key queues one turn in Postgres is the integration suite's.
  */
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'session',
       resourceId: 'session-1',
       pullRequest: null,
@@ -93,7 +95,7 @@ function setup(options: {
   const stored = options.stored === undefined ? subscription() : options.stored;
   const subscriptions = watched(
     botSubscriptionRepositoryFake({
-      findForWake: async () => stored,
+      findForWake: async () => Option(stored),
       recordWake: async () => true,
       end: async () => true,
     }),

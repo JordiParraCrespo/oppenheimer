@@ -1,6 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { aemetFile } from '../../__tests__/aemet-feeds.spec-support';
 import {
@@ -9,7 +16,7 @@ import {
 } from '../../__tests__/world-weather-feeds.spec-support';
 import { AemetWeatherGateway } from '../../infrastructure/aemet-weather.gateway';
 import { WorldWeatherGateway } from '../../infrastructure/world-weather.gateway';
-import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
+import { BotWeatherToolsFactory, WEATHER_CALLS_PER_TURN } from '../bot-weather-tools.factory';
 
 /**
  * `weather_forecast` as the model reads it, over AEMET's real files of
@@ -21,10 +28,13 @@ import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
  * wait. The interval conventions themselves are `aemet-forecast.mapper.spec.ts`.
  */
 
+const NOW = Time.fromDate(new Date('2026-11-29T09:00:00Z'));
+const clock = new FakeClock(NOW);
+
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -32,6 +42,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: clock,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
@@ -70,6 +81,7 @@ function tool() {
     new AemetWeatherGateway(),
     world,
     world,
+    clock,
   ).definitions();
   if (!definition) throw new Error('weather_forecast is not defined');
   return definition.bind(context());
@@ -83,12 +95,7 @@ async function ask(location: string, start: string, end: string): Promise<string
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-11-29T09:00:00Z'));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  clock.set(NOW);
 });
 
 describe('weather_forecast', () => {
@@ -134,7 +141,7 @@ describe('weather_forecast', () => {
   });
 
   it('refuses to forecast from a file issued more than twelve hours ago', async () => {
-    vi.setSystemTime(new Date('2026-11-29T20:00:00Z'));
+    clock.set(Time.fromDate(new Date('2026-11-29T20:00:00Z')));
     serveAemet();
     const content = await ask('Barcelona', '2026-11-30T10:00', '2026-11-30T12:00');
     expect(content).toContain('No forecast: the latest forecast was issued at 2026-11-29 08:05');
@@ -287,7 +294,13 @@ describe('weather_forecast', () => {
       return new Response(GEOCODING_ANSWERS[`en:${url.searchParams.get('name')}`] ?? '{}');
     });
     vi.stubGlobal('fetch', fetchDouble);
-    const content = await ask('Burdeos', '2026-11-30T10:00', '2026-11-30T12:00');
+    const { content, data } = await tool().run(
+      { location: 'Burdeos', start: '2026-11-30T10:00', end: '2026-11-30T12:00' },
+      { signal },
+    );
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
+      /^Open-Meteo answered 503/,
+    );
     expect(content).toContain(
       'The place "Burdeos" could not be looked up: Open-Meteo answered 503.',
     );
@@ -310,6 +323,9 @@ describe('weather_forecast', () => {
   });
 
   it('answers AEMET’s 429 as a wait with its time, not as a forecast', async () => {
+    // The gateway reads the retry-after on the system's clock.
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW.toDate() });
+    onTestFinished(() => void vi.useRealTimers());
     serveAemet({
       'localidad_h_08019.xml': () =>
         new Response('busy', { status: 429, headers: { 'retry-after': '60' } }),
@@ -331,5 +347,47 @@ describe('weather_forecast', () => {
     expect(content).toContain('Window asked: 2026-11-30 10:00 → 11:00 (UTC+01:00)');
     const past = await ask('Barcelona', '2026-11-28T10:00', '2026-11-28T12:00');
     expect(past).toContain('Refused: the window ended at 2026-11-28 12:00 (UTC+01:00)');
+  });
+
+  // What breaks this: a forecast nobody got drawn in the chat as one that came.
+  it.each([
+    ['Lisbon', '2026-11-30T10:00', '2026-11-30T12:00', 'MET Norway answered 503.'],
+    ['Xyzzyqqq', '2026-11-30T10:00', '2026-11-30T12:00', 'No such place'],
+    ['Sada', '2026-11-30T10:00', '2026-11-30T12:00', 'More than one place has that name'],
+    ['Barcelona', 'soon', '2026-11-30T12:00', 'Not a time: soon'],
+    ['Barcelona', '2026-11-30T12:00', '2026-11-30T10:00', 'The end is not after the start'],
+    ['Barcelona', '2026-11-30T10:00', 'later', 'Not a time: later'],
+    ['Barcelona', '2026-11-30T10:00', '2026-12-03T11:00', 'Longer than 72 hours'],
+    // Exactly 72 hours is a window it takes, here past what the feed covers.
+    ['Barcelona', '2026-12-10T10:00', '2026-12-13T10:00', 'The forecast does not reach that time'],
+    ['Barcelona', '2026-11-28T10:00', '2026-11-28T12:00', 'That time has passed'],
+  ])(
+    'says for the chat why %s from %s to %s has no forecast',
+    async (location, start, end, why) => {
+      serveAemet({ met: () => new Response('down', { status: 503 }) });
+      const { data, content } = await tool().run({ location, start, end }, { signal });
+      // The bot reads its own words for it; a provider's answer is told to both.
+      if (!why.startsWith('MET Norway')) expect(content).not.toContain(why);
+      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+        kind: 'failed',
+        reason: why,
+      });
+    },
+  );
+
+  it(`stops a turn at ${WEATHER_CALLS_PER_TURN} forecasts, and says so in the chat`, async () => {
+    const asked = serveAemet();
+    const turn = tool();
+    const input = { location: 'Barcelona', start: '2026-11-30T10:00', end: '2026-11-30T12:00' };
+    const first = await turn.run(input, { signal });
+    expect(stepOutcomeOfData(first.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+    for (let call = 1; call < WEATHER_CALLS_PER_TURN; call++) await turn.run(input, { signal });
+    const before = asked.mock.calls.length;
+    const over = await turn.run(input, { signal });
+    expect(codedReason(over.data)).toBe(
+      `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
+    );
+    expect(over.content).not.toContain('forecasts one turn may ask for');
+    expect(asked).toHaveBeenCalledTimes(before);
   });
 });

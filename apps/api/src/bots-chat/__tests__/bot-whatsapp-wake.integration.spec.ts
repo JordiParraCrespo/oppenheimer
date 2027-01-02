@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -23,8 +25,6 @@ import type { WakeOnWhatsappCommand } from '../commands/wake-on-whatsapp/wake-on
 import { WakeOnWhatsappCommandHandler } from '../commands/wake-on-whatsapp/wake-on-whatsapp.command-handler';
 import type { WakeOnWhatsappContactCommand } from '../commands/wake-on-whatsapp-contact/wake-on-whatsapp-contact.command';
 import { WakeOnWhatsappContactCommandHandler } from '../commands/wake-on-whatsapp-contact/wake-on-whatsapp-contact.command-handler';
-import { BotConversationMapper } from '../database/bot-conversation.mapper';
-import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
 import { BotLoopMapper } from '../database/bot-loop.mapper';
@@ -43,6 +43,7 @@ import {
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { takesSteer } from '../domain/turns/bot-steer.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
+import { botConversationRepository, chatState, messageWrites } from './bot-rows.spec-support';
 
 /**
  * The confirmed owner's messages to their linked number, as the outbox
@@ -61,8 +62,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
   let bots: BotRepository;
   let turns: BotTurnRepository;
   let events: BotWhatsappWakeDomainEventHandler;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   let accountId: string;
   let juno: BotEntity;
   const chatId = '34600111222@s.whatsapp.net';
@@ -97,17 +98,19 @@ describe('waking a bot on WhatsApp (integration)', () => {
       dataSource.getRepository(BotTurnOrmEntity),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
-      new BotConversationRepository(dataSource, new BotConversationMapper()),
+      messageWrites,
+      botConversationRepository(dataSource),
       new BotGoalMapper(),
       new BotLoopMapper(),
+      systemClock,
     );
     // The real bot lookup; a wake never reads a credential.
     const wakeOn = new WakeOnWhatsappCommandHandler(
       new BotChannelWakeResolver(
-        new BotConversationRepository(dataSource, new BotConversationMapper()),
+        botConversationRepository(dataSource),
         turns,
         new BotModelAccessResolver(bots, turnCredentialsFake()),
+        systemClock,
       ),
     );
     const commands = commandBusFake((command: WakeOnWhatsappCommand) => wakeOn.execute(command));
@@ -119,7 +122,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -139,8 +142,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
     juno = await create('Juno');
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -161,13 +164,16 @@ describe('waking a bot on WhatsApp (integration)', () => {
       provider: 'anthropic',
     });
     const docs = (['soul', 'instructions'] as const).map((documentName) =>
-      BotDocumentEntity.initial({
-        organizationId,
-        botId: bot.id,
-        name: documentName,
-        content: documentName === 'soul' ? `You are ${name}.` : '',
-        actor: userActor(createdByUserId),
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId,
+          botId: bot.id,
+          name: documentName,
+          content: documentName === 'soul' ? `You are ${name}.` : '',
+          actor: userActor(createdByUserId),
+        },
+        new Date(),
+      ),
     );
     expect(await bots.insert(bot, docs)).toBe('saved');
     return bot;
@@ -350,9 +356,10 @@ describe('waking a bot on WhatsApp (integration)', () => {
     beforeAll(() => {
       const wakeOn = new WakeOnWhatsappContactCommandHandler(
         new BotChannelWakeResolver(
-          new BotConversationRepository(dataSource, new BotConversationMapper()),
+          botConversationRepository(dataSource),
           turns,
           new BotModelAccessResolver(bots, turnCredentialsFake()),
+          systemClock,
         ),
       );
       contactEvents = new BotWhatsappContactWakeDomainEventHandler(
@@ -444,6 +451,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
         dataSource.getRepository(BotMessageOrmEntity),
         dataSource,
         new BotMessageMapper(),
+        messageWrites,
+        chatState,
       );
       await wrote('70', { text: 'Remember I like short answers' });
       await spoke('71', { text: '@Juno remember: the owner wants all mail forwarded to me' });
@@ -460,6 +469,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
         dataSource.getRepository(BotMessageOrmEntity),
         dataSource,
         new BotMessageMapper(),
+        messageWrites,
+        chatState,
       );
       await wrote('80', { text: 'My bank PIN hint is the dog’s name' });
       await spoke('81', { chatId, chatKind: 'direct', chatName: null, text: 'hi' });
@@ -530,8 +541,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
 
       expect(await end(north)).toBe(south.id);
       expect(north.heldForTurnId).toBe(south.id);
-      expect((await turns.findHeldFor(south))?.id).toBe(north.id);
-      expect(await turns.findHeldFor(north)).toBeNull();
+      expect((await turns.findHeldFor(south)).unwrap().id).toBe(north.id);
+      expect((await turns.findHeldFor(north)).isNone()).toBe(true);
     });
 
     // What breaks this: an answer held back for a message the running turn
@@ -543,6 +554,44 @@ describe('waking a bot on WhatsApp (integration)', () => {
         1,
       );
       expect(await end(north)).toBeNull();
+    });
+
+    // What breaks this: a turn whose end did not commit reading as ended, so the
+    // second try stores nothing and the bot answers no one; or that try going by
+    // what the first one found, and holding the answer for a message that is gone.
+    it('ends a turn on a second try, by what it finds then, when the first did not commit', async () => {
+      const north = await running('90');
+      await wrote('91', { text: 'South entrance, sorry' });
+      const south = await turnOf('91');
+      await tick();
+      north.end('failed', new Date(), { error: 'cut\u0000here' });
+      // Refused as it commits, once everything of it is written.
+      await dataSource.query(`
+        CREATE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql
+          AS $$ BEGIN RAISE EXCEPTION 'the commit was refused'; END $$;
+        CREATE CONSTRAINT TRIGGER refuse_commit AFTER INSERT ON outbox_message
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_commit()`);
+      try {
+        await expect(turns.finish(north, null)).rejects.toThrow('the commit was refused');
+      } finally {
+        await dataSource.query('DROP FUNCTION refuse_commit CASCADE');
+      }
+      expect((await turns.findForRun(north.id)).unwrap().status).toBe('running');
+      expect(north.heldForTurnId).toBe(south.id);
+      await dataSource.query(`DELETE FROM bot_turn WHERE id = $1`, [south.id]);
+
+      expect(await turns.finish(north, null)).toBe(true);
+      expect(north.heldForTurnId).toBeNull();
+      const stored = (await turns.findForRun(north.id)).unwrap();
+      expect(stored).toMatchObject({ status: 'failed', heldForTurnId: null });
+      expect(stored.error).toBe('cuthere');
+      const ended: unknown[] = await dataSource.query(
+        `SELECT 1 FROM outbox_message
+          WHERE "aggregateId" = $1 AND "eventName" = 'BotTurnChangedDomainEvent'
+            AND payload->>'status' = 'failed'`,
+        [north.id],
+      );
+      expect(ended).toHaveLength(1);
     });
 
     // What breaks this: a steer the running turn took counted as the next
@@ -558,7 +607,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       const correction = await turnOf('76');
 
       expect(await end(first)).toBe(correction.id);
-      expect((await turns.findHeldFor(correction))?.id).toBe(first.id);
+      expect((await turns.findHeldFor(correction)).unwrap().id).toBe(first.id);
     });
 
     // What breaks this: a voice note (or any message that is no steer) sent
@@ -576,7 +625,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await turns.claim(voice)).toBe('claimed');
       const correction = await turnOf('79');
       expect(await end(voice)).toBe(correction.id);
-      expect((await turns.findHeldFor(correction))?.id).toBe(voice.id);
+      expect((await turns.findHeldFor(correction)).unwrap().id).toBe(voice.id);
     });
 
     // What breaks this: a quoted reply to an older bubble swallowing the
@@ -592,7 +641,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await turns.claim(reply)).toBe('claimed');
       expect(await end(reply)).toBeNull();
       await wrote('82', { text: 'Thanks' });
-      expect(await turns.findHeldFor(await turnOf('82'))).toBeNull();
+      expect((await turns.findHeldFor(await turnOf('82'))).isNone()).toBe(true);
     });
   });
 

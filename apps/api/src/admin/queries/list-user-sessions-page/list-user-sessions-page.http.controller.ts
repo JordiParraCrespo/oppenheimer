@@ -10,7 +10,8 @@ import {
 } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -46,9 +47,15 @@ export class ListUserSessionsPageHttpController {
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: AdminSessionPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Query() query: ListPageRequestDto,
   ): Promise<AdminSessionPageResponseDto> {
     const page = await this.queryBus.execute<ListUserSessionsPageQuery, ListPage<AccountSession>>(

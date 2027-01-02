@@ -39,6 +39,8 @@ import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-held-reply.resolver';
@@ -113,9 +115,9 @@ const ACK_MAX = 280;
 const FALLBACK = 'Done, with nothing to say here.';
 const TOOLS = ['list_hosts', 'sessions_list', 'get_session', 'sessions_read'];
 const IDS = {
-  organizationId: 'a0000000-0000-4000-8000-000000000001',
-  botId: 'b0000000-0000-4000-8000-000000000001',
-  userId: 'c0000000-0000-4000-8000-000000000001',
+  organizationId: testId<OrganizationId>('a0000000-0000-4000-8000-000000000001'),
+  botId: testId<BotId>('b0000000-0000-4000-8000-000000000001'),
+  userId: testId<UserId>('c0000000-0000-4000-8000-000000000001'),
   conversationId: 'd0000000-0000-4000-8000-000000000001',
   accountId: 'e0000000-0000-4000-8000-000000000001',
   messageRowId: 'f0000000-0000-4000-8000-000000000001',
@@ -250,7 +252,11 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     },
   } as unknown as CommandBus;
   const conversations = {
-    findChannelChat: async () => chatOf(c.channel),
+    findChannelChat: async () => ({
+      isNone: () => false,
+      isSome: () => true,
+      unwrap: () => chatOf(c.channel),
+    }),
   } as unknown as BotConversationRepositoryPort;
   const channel = new BotChannelReplyResolver(conversations, gateway);
 
@@ -284,18 +290,20 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
   // One message per case: nothing came in after it, so no answer is held back.
   const turns = {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
-    findHeldFor: async () => null,
+    findHeldFor: async () => ({ isNone: () => true }),
   } as unknown as BotTurnRepositoryPort;
   const messages = {
     findTurnLines: async () => lines,
-    findOpening: async () => ({ botReaction: null }),
+    findOpening: async () => ({ isSome: () => true, unwrap: () => ({ botReaction: null }) }),
   } as unknown as BotMessageRepositoryPort;
   // No card waits in these cases, so the reply carries no link to one.
   const none = { findPending: async () => ({ isSome: () => false }) };
   const approvals = none as unknown as BotApprovalRepositoryPort;
   const forms = none as unknown as BotFormRepositoryPort;
   const questions = none as unknown as BotQuestionRepositoryPort;
-  const config = { get: () => undefined } as unknown as ConfigService;
+  const config = {
+    getOrThrow: () => 'https://app.oppenheimer.local',
+  } as unknown as ConfigService;
   // Every case is the owner's own chat, which never answers by voice.
   const voiceReplies = {
     prepare: async (_turn: unknown, text: string) => ({ text, voice: null }),

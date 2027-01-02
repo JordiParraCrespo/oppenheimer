@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { CredentialCutoffOrmEntity } from '../database/credential-cutoff.orm-entity';
@@ -21,8 +22,8 @@ describe('the credential cutoff (integration)', () => {
   const LATER = new Date('2026-11-01T10:00:00.250Z');
 
   let writes: InterleavedWrites;
-  let userId: string;
-  let otherId: string;
+  let userId: UserId;
+  let otherId: UserId;
 
   beforeAll(async () => {
     writes = await InterleavedWrites.open([
@@ -42,8 +43,8 @@ describe('the credential cutoff (integration)', () => {
   });
 
   /** An account with an access token, a consent, a code not yet exchanged and a reset link. */
-  async function seedAccount(): Promise<string> {
-    const id = randomUUID();
+  async function seedAccount(): Promise<UserId> {
+    const id = newId<UserId>();
     const clientId = `client-${id}`;
     const { rival } = writes;
     await rival.query(
@@ -91,7 +92,7 @@ describe('the credential cutoff (integration)', () => {
       }),
     ]);
 
-  const cutoffOf = (id: string) =>
+  const cutoffOf = (id: UserId) =>
     new CredentialCutoffRepository(
       writes.rival.getRepository(CredentialCutoffOrmEntity),
     ).findCutoff(id);
@@ -113,9 +114,9 @@ describe('the credential cutoff (integration)', () => {
 
     // The reset link is not a grant: its value is a bare id, not a code's JSON.
     expect(await held(userId)).toEqual({ tokens: 0, consents: 0, codes: 0, links: 1 });
-    expect(await cutoffOf(userId)).toEqual(LATER);
+    expect((await cutoffOf(userId)).unwrap()).toEqual(LATER);
     expect(await held(otherId)).toEqual({ tokens: 1, consents: 1, codes: 1, links: 1 });
-    expect(await cutoffOf(otherId)).toBeNull();
+    expect((await cutoffOf(otherId)).isNone()).toBe(true);
     expect(await writes.eventsOf(userId)).toEqual(['PasswordResetDomainEvent']);
   });
 
@@ -130,7 +131,7 @@ describe('the credential cutoff (integration)', () => {
       write: () => resetOn(writes.rival, second),
     });
 
-    expect(await cutoffOf(userId)).toEqual(LATER);
+    expect((await cutoffOf(userId)).unwrap()).toEqual(LATER);
   });
 
   it('writes no cutoff and deletes no grant when its event cannot be staged', async () => {
@@ -138,7 +139,7 @@ describe('the credential cutoff (integration)', () => {
       await expect(resetOn(writes.subject, LATER)).rejects.toThrow(/refuse_all/);
     });
 
-    expect(await cutoffOf(userId)).toBeNull();
+    expect((await cutoffOf(userId)).isNone()).toBe(true);
     expect(await held(userId)).toEqual({ tokens: 1, consents: 1, codes: 1, links: 1 });
   });
 });

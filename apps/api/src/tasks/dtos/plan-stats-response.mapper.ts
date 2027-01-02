@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
+import { measuredUsage, tokensMeasuredBy } from '../domain/plan-usage.policy';
 import type { PlanUsageWeek } from '../domain/plan-usage.types';
 import {
   PlanStatsModelTokensDto,
@@ -54,7 +55,7 @@ export class PlanStatsResponseMapper {
     dto.previousFrom = sources.previous?.from ?? null;
     dto.previousTo = sources.previous?.to ?? null;
     dto.projects = this.toProjects(sources.counts, sources.usage);
-    dto.tokensMeasured = sources.usage && sources.usage.length > 0 ? 'headless' : 'none';
+    dto.tokensMeasured = tokensMeasuredBy(sources.usage);
     return dto;
   }
 
@@ -76,7 +77,7 @@ export class PlanStatsResponseMapper {
       counts.filter((row) => row.kind === kind).reduce((total, row) => total + row.count, 0);
     totals.tasksCompleted = sum('completed');
     totals.tasksCreated = sum('created');
-    const measured = usage && usage.length > 0 ? usage : null;
+    const measured = measuredUsage(usage);
     totals.tokens = measured ? measured.reduce((total, week) => total + tokensOf(week), 0) : null;
     totals.costUsd = measured ? costOfWeeks(measured) : null;
     totals.pullRequestsMerged = null;
@@ -98,7 +99,7 @@ export class PlanStatsResponseMapper {
     period.completedByWeek = series('completed');
     period.createdByWeek = series('created');
 
-    const measured = usage && usage.length > 0 ? usage : null;
+    const measured = measuredUsage(usage);
     if (!measured) {
       period.tokensByModel = null;
       period.costByWeek = null;
@@ -127,17 +128,20 @@ export class PlanStatsResponseMapper {
     counts: readonly PlanEventWeeklyCount[],
     usage: readonly PlanUsageWeek[] | null,
   ): PlanStatsProjectDto[] {
+    const measured = measuredUsage(usage);
     const ids = [
-      ...new Set([...counts.map((row) => row.projectId), ...(usage ?? []).map((u) => u.projectId)]),
+      ...new Set([
+        ...counts.map((row) => row.projectId),
+        ...(measured ?? []).map((u) => u.projectId),
+      ]),
     ];
-    const measured = usage && usage.length > 0;
     const rows = ids.map((projectId) => {
       const row = new PlanStatsProjectDto();
       row.projectId = projectId;
       row.tasksCompleted = counts
         .filter((c) => c.projectId === projectId && c.kind === 'completed')
         .reduce((total, c) => total + c.count, 0);
-      const own = (usage ?? []).filter((u) => u.projectId === projectId);
+      const own = (measured ?? []).filter((u) => u.projectId === projectId);
       row.tokens = measured ? own.reduce((total, u) => total + tokensOf(u), 0) : null;
       row.costUsd = measured ? costOfWeeks(own) : null;
       row.pullRequestsMerged = null;

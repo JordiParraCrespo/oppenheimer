@@ -1,5 +1,6 @@
 import { completionFailureOf } from '@oppenheimer/backend-agents';
 import { loggedError } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 
 /**
  * The structured record of a title a session did not get. It names the
@@ -14,7 +15,7 @@ export type SessionNamingFault =
 
 export interface SessionNamingLog {
   message: SessionNamingFault;
-  sessionId: string;
+  sessionId: SessionId;
   /** The kind of a model's refusal, else the fault's own message. */
   error: string;
   /** The provider's HTTP status, when it answered one. */
@@ -23,7 +24,7 @@ export interface SessionNamingLog {
 
 export function sessionNamingLog(
   message: SessionNamingFault,
-  sessionId: string,
+  sessionId: SessionId,
   error: unknown,
 ): SessionNamingLog {
   const refused = completionFailureOf(error);

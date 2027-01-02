@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
 import { UpdateUserSettingsCommand } from './update-user-settings.command';
@@ -12,22 +13,26 @@ import { UpdateUserSettingsCommand } from './update-user-settings.command';
  */
 @CommandHandler(UpdateUserSettingsCommand)
 export class UpdateUserSettingsCommandHandler
-  implements ICommandHandler<UpdateUserSettingsCommand, AggregateID>
+  implements ICommandHandler<UpdateUserSettingsCommand, UserId>
 {
   constructor(
     @Inject(USER_SETTINGS_REPOSITORY)
     private readonly settingsRepository: UserSettingsRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateUserSettingsCommand): Promise<AggregateID> {
+  async execute(command: UpdateUserSettingsCommand): Promise<UserId> {
     const edited = await this.settingsRepository.edit(command.userId, (settings) =>
-      settings.update({
-        theme: command.theme,
-        locale: command.locale,
-        density: command.density,
-        weeklyDigest: command.weeklyDigest,
-        productUpdates: command.productUpdates,
-      }),
+      settings.update(
+        {
+          theme: command.theme,
+          locale: command.locale,
+          density: command.density,
+          weeklyDigest: command.weeklyDigest,
+          productUpdates: command.productUpdates,
+        },
+        this.clock.now().toDate(),
+      ),
     );
     return edited.id;
   }

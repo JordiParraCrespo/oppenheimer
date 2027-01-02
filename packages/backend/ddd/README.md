@@ -14,7 +14,9 @@ rules.
 
 - **Tactical patterns**: `Entity`, `AggregateRoot`, `ValueObject`, and their
   prop/ID types (`AggregateID`, `BaseEntityProps`, `CreateEntityProps`,
-  `DomainPrimitive`, `Primitives`).
+  `DomainPrimitive`, `Primitives`). `Entity`, `AggregateRoot` and `DomainEvent`
+  take the type of the id as well (`AggregateRoot<BotProps, BotId>`).
+- **`newId()`**: a new random id, of the type the place it goes to expects.
 - **CQRS bases**: `CommandBase`, `QueryBase`, `DomainEvent` (+ their metadata/props types).
 - **Ports**: `RepositoryPort` (`insert`, `save`, `findOneById`, `delete`),
   `Paginated`.
@@ -31,17 +33,21 @@ rules.
   `VersionConflictException`), `TypeOrmRepositoryBase.saveVersioned` (the
   same inside `writeWithEvents`), and `retryOnVersionConflict` for the
   handler that decides again on a fresh read.
+- **Closed sets in SQL**: `sqlList(values)`, the inside of `IN (…)`, so an
+  entity's CHECK, or the states a query reads, come from the set's own constant.
+  It escapes nothing: only for our own constants, never for a value from outside.
 - **Constraint violations**: `uniqueViolationOf(error)` and
   `foreignKeyViolationOf(error)`, the name of the constraint a refused write
   broke, or `null` when it failed for another reason. A repository compares it
-  with the constraint it expects and rethrows the rest.
+  with the constraint it expects and rethrows the rest. `isRefusedStatement(error)`
+  tells a statement Postgres refused, and would again, from a database that is away.
 - **A limit on sends**: `claimSend` takes a send's place under a limit before it
   goes, one account at a time, so sends made at once cannot pass it together;
   `mayHaveGone` says whether a send that ended keeps its place. The claim table
   is the module's own.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
-  `ArgumentOutOfRangeException`.
+  `ArgumentOutOfRangeException`, `PayloadTooLargeException`.
 - **Share addresses**: `generateShareSlug()`, the unguessable part of a public link.
 - **Transactional outbox**: `OutboxService` (`transaction(fn)` runs a
   multi-statement write and wakes the relay after commit when it staged
@@ -64,9 +70,9 @@ rules.
   instant Postgres can cast), and
   `keysetCursorOf(allowed, label, { key? })`: a list's `{ s, k, i }` cursor
   scoped by one of `allowed` (a sort, a status, `*` for every status), whose
-  `decode` checks the id is a uuid, the key passes `key` when given, and the
-  scope is the one asked for, and throws `ArgumentInvalidException` with the
-  `label` in its message; `listCursorOf(list, { key? })` is the same cursor
+  `decode` checks the id is a uuid, the key holds no NUL (Postgres refuses it)
+  and passes `key` when given, and the scope is the one asked for, and throws
+  `ArgumentInvalidException` with the `label` in its message; `listCursorOf(list, { key? })` is the same cursor
   for a list with no scope, bound to its name. Every keyset list builds its
   cursor on one of them.
 - **Utilities**: `RequestContextService`.
@@ -83,9 +89,9 @@ with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
-| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `newId`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `rootCauseOf`, `describeError` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
-| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `isRefusedStatement`, `sqlList`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
 
 A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a

@@ -1,3 +1,4 @@
+import type { WorkNoCostReason } from '@oppenheimer/shared';
 /** What a Work read asks for: days in the reader's calendar and their timezone. */
 export interface WorkAnalyticsQuery {
   from: string;
@@ -76,7 +77,7 @@ export interface WorkRow {
   costPerCompletedUsd: number | null;
 }
 
-export type WorkCostReason = 'none_completed' | 'not_measured' | 'no_price';
+export type WorkCostReason = WorkNoCostReason;
 
 /**
  * Analytics' Work tab over a range: how tasks, milestones and the To do list

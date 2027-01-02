@@ -1,4 +1,5 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
+import { Info } from '@oppenheimer/design-system-web/icons';
 import {
   type BotMessageEntity,
   type DrawnEventKind,
@@ -14,7 +15,7 @@ import { GithubAskEventLine } from './github-ask-event-line';
 import { GoalEventLine } from './goal-event-line';
 import { JobEventLine } from './job-event-line';
 import { LoopEventLine } from './loop-event-line';
-import { PeerEventCard } from './peer-event-card';
+import { PeerEventLine } from './peer-event-line';
 import { PullRequestEventLine } from './pull-request-event-line';
 import { QuestionEventLine } from './question-event-line';
 import { RoutineEventLine } from './routine-event-line';
@@ -40,10 +41,10 @@ const EVENT_LINES: {
   form: ({ event }) => <FormEventLine event={event} />,
   routine: ({ event, action }) => <RoutineEventLine event={event} action={action} />,
   bot_message: ({ event, message }) => (
-    <PeerEventCard event={event} messageId={message.id} content={message.content} />
+    <PeerEventLine event={event} messageId={message.id} content={message.content} />
   ),
   bot_reply: ({ event, message }) => (
-    <PeerEventCard event={event} messageId={message.id} content={message.content} />
+    <PeerEventLine event={event} messageId={message.id} content={message.content} />
   ),
   session: ({ event }) => <SessionEventLine event={event} />,
   pull_request: ({ event }) => <PullRequestEventLine event={event} />,
@@ -76,7 +77,7 @@ export function BotEventLine({
 }) {
   const { event } = message;
   if (!event) {
-    return <TranscriptDivider>{message.content.split('\n')[0]}</TranscriptDivider>;
+    return <TraceEvent icon={<Info />} title={message.content.split('\n')[0]} />;
   }
   if (!isDrawnEvent(event)) return null;
   const draw = EVENT_LINES[event.kind] as (props: EventLineProps<DrawnEventKind>) => ReactNode;

@@ -7,8 +7,8 @@ import type { RoutinesFilter } from '../modules/bots/bots.repository';
 /**
  * Query key factory for the `bots` feature. A bot's documents and memory hang
  * under its detail, each with its own `list` leaf, so removing a bot drops its
- * whole subtree and saving a document does not refetch its revisions' prefix
- * siblings.
+ * whole subtree, and saving a document reads the pair and its own history
+ * again, never the other document's.
  */
 export const botsKeys = {
   all: ['bots'] as const,
@@ -23,8 +23,13 @@ export const botsKeys = {
   documentList: (id: string) => [...botsKeys.documents(id), 'list'] as const,
   revisions: (id: string, name: BotDocumentName) =>
     [...botsKeys.documents(id), name, 'revisions'] as const,
+  /** A save on its way from the editor beside the chat, for one opened before it has landed. */
+  documentSave: (id: string, name: BotDocumentName) =>
+    [...botsKeys.documents(id), name, 'save'] as const,
   memory: (id: string) => [...botsKeys.detail(id), 'memory'] as const,
   memoryList: (id: string) => [...botsKeys.memory(id), 'list'] as const,
+  /** A save of the memory on its way, as `documentSave` is one of a file. */
+  memorySave: (id: string) => [...botsKeys.memory(id), 'save'] as const,
   memoryDream: (id: string) => [...botsKeys.memory(id), 'dream'] as const,
   // What every bot of the reader's knows about them (Settings → Memory):
   // apart from any one bot's, so a write to a fact about them refreshes both.

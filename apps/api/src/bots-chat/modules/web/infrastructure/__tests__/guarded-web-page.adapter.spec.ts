@@ -45,6 +45,7 @@ describe('GuardedWebPageAdapter', () => {
     expect(await fetchPage('not a url')).toEqual({
       kind: 'refused',
       reason: 'That is not a valid URL.',
+      cause: { code: 'urlInvalid', values: {} },
     });
   });
 });

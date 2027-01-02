@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotPermission, CreateBotDto } from '@oppenheimer/shared';
+import type { BotId, BotPermission, CreateBotDto } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 
 /**
@@ -22,7 +22,7 @@ export class CreateBotCommand extends CommandBase {
   /** Its `INSTRUCTIONS.md`; empty when unset. */
   readonly instructions?: string;
   /** The bot that is creating it, in the caller's workspace; the new bot is marked as its. */
-  readonly creatorBotId?: string;
+  readonly creatorBotId?: BotId;
   /** A creation with a key another one already used answers the bot that one made. */
   readonly idempotencyKey?: string;
 

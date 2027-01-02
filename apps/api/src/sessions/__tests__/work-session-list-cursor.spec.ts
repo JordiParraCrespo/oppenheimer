@@ -1,4 +1,3 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
 import {
   decodeSessionListCursor,
@@ -31,7 +30,9 @@ describe('the session list cursor', () => {
     expect(() => decodeSessionListCursor(text, 'recent')).toThrow(
       '`cursor` was issued for sort `name`; this request asks for sort `recent`',
     );
-    expect(() => decodeSessionListCursor(text, 'recent')).toThrow(ArgumentInvalidException);
+    expect(() => decodeSessionListCursor(text, 'recent')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   // What breaks this: an instant sort decoded without its key check hands
@@ -46,7 +47,9 @@ describe('the session list cursor', () => {
   ])('refuses the key %j, no instant Postgres printed, in both sorts by time', (key) => {
     for (const sort of ['recent', 'oldest'] as const) {
       const forged = encodeSessionListCursor({ sort, key, id: ID });
-      expect(() => decodeSessionListCursor(forged, sort)).toThrow(ArgumentInvalidException);
+      expect(() => decodeSessionListCursor(forged, sort)).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     }
   });
 
@@ -64,14 +67,22 @@ describe('the session list cursor', () => {
       Buffer.from(`{"s":"sideways","k":"a","i":"${ID}"}`).toString('base64url'),
       Buffer.from('"recent"').toString('base64url'),
     ]) {
-      expect(() => decodeSessionListCursor(text, 'recent')).toThrow(ArgumentInvalidException);
+      expect(() => decodeSessionListCursor(text, 'recent')).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     }
   });
 
   it('answers the counts in page mode only, and the next cursor in both', () => {
     const next = { sort: 'recent' as const, key: 'k', id: ID };
     expect(
-      mapper.toPageMeta({ data: [], limit: 20, total: 41, page: 1, nextCursor: next }),
+      mapper.toPageResponse([], {
+        data: [],
+        limit: 20,
+        total: 41,
+        page: 1,
+        nextCursor: next,
+      }).meta,
     ).toEqual({
       limit: 20,
       total: 41,
@@ -79,7 +90,7 @@ describe('the session list cursor', () => {
       totalPages: 3,
       nextCursor: encodeSessionListCursor(next),
     });
-    expect(mapper.toPageMeta({ data: [], limit: 20, nextCursor: null })).toEqual({
+    expect(mapper.toPageResponse([], { data: [], limit: 20, nextCursor: null }).meta).toEqual({
       limit: 20,
       nextCursor: null,
     });

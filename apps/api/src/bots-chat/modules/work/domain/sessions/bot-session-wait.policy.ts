@@ -1,4 +1,4 @@
-import type { BotSessionWakeState } from '@oppenheimer/shared';
+import type { BotSessionWakeState, SessionId } from '@oppenheimer/shared';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { wakeStateOf } from '../subscriptions/bot-subscription.policy';
 
@@ -56,9 +56,18 @@ export function sessionWaitOutcome(session: SessionWaitView): SessionWaitOutcome
   return turn && state ? { settled: true, state, turnSeq: turn.seq } : { settled: false };
 }
 
+const SETTLED_WORDS = {
+  resolved: 'was closed',
+  requires_action: 'needs input',
+  completed: 'finished its task',
+  failed: 'failed its task',
+  cancelled: 'had its task stopped',
+  expired: 'had its task expire before it ran',
+} satisfies Record<BotSessionWakeState | 'resolved', string>;
+
 /** The words a wait answers with: what happened, and where to read on. */
 export function sessionWaitAnswer(
-  sessionId: string,
+  sessionId: SessionId,
   outcome: SessionWaitOutcome,
   waitedSeconds: number,
 ): string {
@@ -68,21 +77,9 @@ export function sessionWaitAnswer(
       waitedSeconds: String(waitedSeconds),
     });
   }
-  const what =
-    outcome.state === 'resolved'
-      ? 'was closed'
-      : outcome.state === 'requires_action'
-        ? 'needs input'
-        : outcome.state === 'completed'
-          ? 'finished its task'
-          : outcome.state === 'failed'
-            ? 'failed its task'
-            : outcome.state === 'cancelled'
-              ? 'had its task stopped'
-              : 'had its task expire before it ran';
   return promptText('sessions/tools.wait-ended', {
     sessionId,
-    what,
+    what: SETTLED_WORDS[outcome.state],
     waitedSeconds: String(waitedSeconds),
   });
 }

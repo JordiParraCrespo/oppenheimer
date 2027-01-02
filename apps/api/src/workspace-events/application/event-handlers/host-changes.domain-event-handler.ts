@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import type { UserId } from '@oppenheimer/shared';
 import { HostRegisteredDomainEvent } from '../../../hosts/domain/events/host-registered.domain-event';
 import { HostRenamedDomainEvent } from '../../../hosts/domain/events/host-renamed.domain-event';
 import { HostUnpairedDomainEvent } from '../../../hosts/domain/events/host-unpaired.domain-event';
@@ -46,7 +47,7 @@ export class HostChangesDomainEventHandler {
     await this.changed(event);
   }
 
-  private async changed(event: { aggregateId: string; ownerUserId: string }): Promise<void> {
+  private async changed(event: { aggregateId: string; ownerUserId: UserId }): Promise<void> {
     await this.bus.publish(
       { userId: event.ownerUserId },
       { type: 'host.changed', id: event.aggregateId },

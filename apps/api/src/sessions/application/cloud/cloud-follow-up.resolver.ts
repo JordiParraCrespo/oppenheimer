@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
 import { cloudCallNeverActedOn } from '../../../cloud-agents/domain/cloud-agent-delivery.policy';
@@ -43,14 +43,15 @@ export class CloudFollowUpResolver {
   constructor(
     @Inject(CLOUD_RUNS) private readonly runs: CloudRunsPort,
     @Inject(WORK_SESSION_REPOSITORY) private readonly sessions: WorkSessionRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async send(
     session: WorkSessionEntity,
     run: SessionCloudRunEntity,
     prompt: { commandId: string; text: string; sender: SessionPromptSender },
-    now: Date = new Date(),
   ): Promise<TypedPrompt> {
+    const now = this.clock.now().toDate();
     const notReady = cloudPromptRefusal(run, session.fold, session.latestTurn, now);
     if (notReady) return { outcome: 'not-ready', reason: notReady };
 
@@ -85,6 +86,7 @@ export class CloudFollowUpResolver {
         throw new SessionCloudFollowUpUnconfirmedError({
           detail: `It may be running at ${session.vendorUrl ?? 'its vendor'}; check there before sending it again.`,
           extensions: error instanceof AppError ? { upstreamCode: error.code } : undefined,
+          cause: error,
         });
       }
       await this.sessions.appendEvents(session, [

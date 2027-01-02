@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
@@ -12,7 +13,7 @@ import { ChangeEmailCommandHandler } from '../change-email.command-handler';
 
 function makeUser(): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -44,7 +45,11 @@ describe('ChangeEmailCommandHandler', () => {
 
   it('asks for a link to the new address, normalized', async () => {
     await handler.execute(
-      new ChangeEmailCommand({ headers, userId: 'user-uuid', newEmail: ' Adri@New.example ' }),
+      new ChangeEmailCommand({
+        headers,
+        userId: testId('user-uuid'),
+        newEmail: ' Adri@New.example ',
+      }),
     );
 
     expect(auth.requestEmailChange).toHaveBeenCalledWith(headers, 'adri@new.example', undefined);
@@ -53,7 +58,11 @@ describe('ChangeEmailCommandHandler', () => {
   it('refuses the address the account already uses', async () => {
     const error = await handler
       .execute(
-        new ChangeEmailCommand({ headers, userId: 'user-uuid', newEmail: 'ADRI@example.com' }),
+        new ChangeEmailCommand({
+          headers,
+          userId: testId('user-uuid'),
+          newEmail: 'ADRI@example.com',
+        }),
       )
       .catch((e) => e as AppError);
 
@@ -65,7 +74,9 @@ describe('ChangeEmailCommandHandler', () => {
     vi.mocked(users.findOneById).mockResolvedValue(None);
 
     const error = await handler
-      .execute(new ChangeEmailCommand({ headers, userId: 'ghost', newEmail: 'a@b.example' }))
+      .execute(
+        new ChangeEmailCommand({ headers, userId: testId('ghost'), newEmail: 'a@b.example' }),
+      )
       .catch((e) => e as AppError);
 
     expect((error as AppError).code).toBe('PROFILE_001');

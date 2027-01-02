@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { FIELD_BOUNDS, fitsPromptBound } from '@oppenheimer/shared';
+import {
+  FIELD_BOUNDS,
+  fitsPromptBound,
+  MODEL_ID_MAX,
+  type ProjectId,
+  SESSION_DECISION_LIMITS,
+  type SessionId,
+} from '@oppenheimer/shared';
 import { SESSION_EFFORTS, SESSION_PERMISSIONS } from '@oppenheimer/shared/agents';
 import { z } from 'zod';
 import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
@@ -25,6 +32,7 @@ import { SESSION_UNBLOCK_RULE } from '../../../../domain/turns/bot-wake-prompt.p
 import {
   type SessionActionVerb,
   sessionActionAnswer,
+  sessionActionFailure,
 } from '../../domain/sessions/bot-session-action.policy';
 import {
   answerNeedsPerson,
@@ -76,7 +84,10 @@ function cloudSessionFields() {
           maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
         }),
       ),
-    project_id: z.uuid().describe(promptText('sessions/tools.sessions-start-batch-project-id')),
+    project_id: z
+      .uuid()
+      .brand<'ProjectId'>()
+      .describe(promptText('sessions/tools.sessions-start-batch-project-id')),
     repository: z
       .string()
       .max(200)
@@ -86,7 +97,11 @@ function cloudSessionFields() {
       .enum(CLOUD_SESSION_AGENTS)
       .optional()
       .describe(promptText('sessions/tools.sessions-start-batch-agent')),
-    host_id: z.uuid().optional().describe(promptText('sessions/tools.sessions-start-host-id')),
+    host_id: z
+      .uuid()
+      .brand<'HostId'>()
+      .optional()
+      .describe(promptText('sessions/tools.sessions-start-host-id')),
     codex_environment: z
       .string()
       .trim()
@@ -98,7 +113,7 @@ function cloudSessionFields() {
       .string()
       .trim()
       .min(1)
-      .max(128)
+      .max(MODEL_ID_MAX)
       .optional()
       .describe(
         promptText('sessions/tools.sessions-start-model', {
@@ -185,12 +200,9 @@ export class BotSessionToolsFactory implements BotToolArea {
       // to that session alone, whatever they allowed sessions_start before.
       escalates: (input) => input.permission === 'full',
       subject: async (input, context) => {
+        const ofOne = input.project_id ? [input.project_id] : [];
         const projects = new Set(
-          input.sessions
-            ? input.sessions.map((each) => each.project_id)
-            : input.project_id
-              ? [input.project_id]
-              : [],
+          input.sessions ? input.sessions.map((each) => each.project_id) : ofOne,
         );
         const [projectId] = projects;
         if (projects.size !== 1 || projectId === undefined) return null;
@@ -233,6 +245,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools.sessions-start-where')),
         project_id: z
           .uuid()
+          .brand<'ProjectId'>()
           .optional()
           .describe(promptText('sessions/tools.sessions-start-project-id')),
         repository: z
@@ -245,7 +258,11 @@ export class BotSessionToolsFactory implements BotToolArea {
           .max(1_024)
           .optional()
           .describe(promptText('sessions/tools.sessions-start-folder')),
-        host_id: z.uuid().optional().describe(promptText('sessions/tools.sessions-start-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('sessions/tools.sessions-start-host-id')),
         agent: z
           .enum(SESSION_START_AGENTS)
           .optional()
@@ -254,7 +271,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           .string()
           .trim()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .optional()
           .describe(
             promptText('sessions/tools.sessions-start-model', {
@@ -289,7 +306,11 @@ export class BotSessionToolsFactory implements BotToolArea {
           .max(80)
           .optional()
           .describe(promptText('sessions/tools.sessions-start-name')),
-        task_id: z.uuid().optional().describe(promptText('sessions/tools.sessions-start-task-id')),
+        task_id: z
+          .uuid()
+          .brand<'TaskId'>()
+          .optional()
+          .describe(promptText('sessions/tools.sessions-start-task-id')),
         hidden: z.boolean().optional().describe(promptText('sessions/tools.hidden-session')),
         watch: z.boolean().optional().describe(promptText('sessions/tools.sessions-start-watch')),
         wait_seconds: z
@@ -363,7 +384,10 @@ export class BotSessionToolsFactory implements BotToolArea {
         maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
       }),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools.send-to-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools.send-to-session-session-id')),
         text: z
           .string()
           .trim()
@@ -395,11 +419,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           }),
         );
         const watched = await this.watches.follow(context, input.session_id, { turn }, input.watch);
-        return promptText('sessions/tools.send-to-session-sent-prompt-session', {
+        return {
+          content: promptText('sessions/tools.send-to-session-sent-prompt-session', {
+            sessionId: input.session_id,
+            watched,
+            readAfterHint: readAfterHint(sent.seq),
+          }),
           sessionId: input.session_id,
-          watched,
-          readAfterHint: readAfterHint(sent.seq),
-        });
+        };
       },
     });
   }
@@ -422,11 +449,14 @@ export class BotSessionToolsFactory implements BotToolArea {
         sessionUnblockRule: SESSION_UNBLOCK_RULE,
       }),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools.answer-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools.answer-session-session-id')),
         decision_id: z
           .string()
           .min(1)
-          .max(128)
+          .max(SESSION_DECISION_LIMITS.id)
           .describe(promptText('sessions/tools.answer-session-decision-id')),
         answers: z
           .array(
@@ -488,11 +518,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           task ? { answered: task.seq } : 'now',
           input.watch,
         );
-        return promptText('sessions/tools.answer-session-answered-session-agent', {
+        return {
+          content: promptText('sessions/tools.answer-session-answered-session-agent', {
+            sessionId: input.session_id,
+            watched,
+            readAfterHint: readAfterHint(answered.seq),
+          }),
           sessionId: input.session_id,
-          watched,
-          readAfterHint: readAfterHint(answered.seq),
-        });
+        };
       },
     });
   }
@@ -503,7 +536,10 @@ export class BotSessionToolsFactory implements BotToolArea {
       verb: 'stop',
       description: promptText('sessions/tools.stop-session'),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools.stop-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools.stop-session-session-id')),
       }),
       summary: (session) => `Stop the session "${session.name}" (${session.id})`,
       command: (input, context) =>
@@ -523,7 +559,10 @@ export class BotSessionToolsFactory implements BotToolArea {
       verb: 'restart',
       description: promptText('sessions/tools.restart-session'),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools.restart-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools.restart-session-session-id')),
       }),
       refusal: restartRefusal,
       summary: (session) => `Restart the session "${session.name}" (${session.id})`,
@@ -544,14 +583,16 @@ export class BotSessionToolsFactory implements BotToolArea {
       verb: 'close',
       description: promptText('sessions/tools.close-session'),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools.close-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools.close-session-session-id')),
         accept_unpushed_work: z
           .boolean()
           .optional()
           .describe(promptText('sessions/tools.close-session-accept-unpushed-work')),
       }),
       refusal: (session, context) => botSessionRefusal(session, context.botId),
-      doneHere: (session) => session.closesWithoutItsHost,
       summary: (session, input) => closeSummary(session, input.accept_unpushed_work === true),
       command: (input, context) =>
         new CloseSessionCommand({
@@ -569,21 +610,21 @@ export class BotSessionToolsFactory implements BotToolArea {
    * sessions' own command does the work, and the answer says whether it is
    * done or waits on the host.
    */
-  private sessionAction<Input extends z.ZodObject<{ session_id: z.ZodUUID }>>(spec: {
+  private sessionAction<
+    Input extends z.ZodObject<{ session_id: z.core.$ZodBranded<z.ZodUUID, 'SessionId'> }>,
+  >(spec: {
     name: string;
     verb: SessionActionVerb;
     description: string;
     input: Input;
     refusal?: (session: WorkSessionEntity, context: BotToolCallContext) => string | null;
-    /** Whether the command finishes here, with no host to wait for. */
-    doneHere?: (session: WorkSessionEntity) => boolean;
     summary: (session: WorkSessionEntity, input: z.output<Input>) => string;
     command: (
       input: z.output<Input>,
       context: BotToolCallContext,
     ) => StopSessionCommand | RestartSessionCommand | CloseSessionCommand;
   }): BotToolDefinition {
-    const allowed = async (context: BotToolCallContext, sessionId: string) => {
+    const allowed = async (context: BotToolCallContext, sessionId: SessionId) => {
       const session = await this.session(context, sessionId);
       const refusal = spec.refusal?.(session, context);
       if (refusal) throw new BotToolRefusal(refusal);
@@ -604,12 +645,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           StopSessionCommand | RestartSessionCommand | CloseSessionCommand,
           SessionCommandResult
         >(spec.command(input, context));
-        return sessionActionAnswer({
+        const action = {
           verb: spec.verb,
           sessionId: input.session_id,
           hints: result.hints,
-          doneHere: spec.doneHere?.(session) ?? false,
-        });
+          doneHere: result.settled ?? false,
+          startOwed: session.restartLaunches,
+        };
+        return { content: sessionActionAnswer(action), outcome: sessionActionFailure(action) };
       },
     });
   }
@@ -619,7 +662,7 @@ export class BotSessionToolsFactory implements BotToolArea {
    * the way back (`restart_session`), before a card asks the person about a
    * prompt the session could not take.
    */
-  private async promptable(context: BotToolCallContext, sessionId: string) {
+  private async promptable(context: BotToolCallContext, sessionId: SessionId) {
     const session = await this.writable(context, sessionId);
     if (stoppedOnHost(session)) {
       throw new BotToolRefusal(
@@ -630,7 +673,7 @@ export class BotSessionToolsFactory implements BotToolArea {
   }
 
   /** A session the bot may write to: never a cloud one, which the person answers at its vendor. */
-  private async writable(context: BotToolCallContext, sessionId: string) {
+  private async writable(context: BotToolCallContext, sessionId: SessionId) {
     const session = await this.session(context, sessionId);
     if (session.place === 'cloud') {
       throw new BotToolRefusal(
@@ -644,18 +687,18 @@ export class BotSessionToolsFactory implements BotToolArea {
   }
 
   /** The session a call acts on, as a card offers to always allow the tool on it. */
-  private async sessionSubject(context: BotToolCallContext, sessionId: string) {
+  private async sessionSubject(context: BotToolCallContext, sessionId: SessionId) {
     const session = await this.session(context, sessionId).catch(() => null);
     return { kind: 'session', key: sessionId, label: session?.name ?? `session ${sessionId}` };
   }
 
-  private session(context: BotToolCallContext, sessionId: string): Promise<WorkSessionEntity> {
+  private session(context: BotToolCallContext, sessionId: SessionId): Promise<WorkSessionEntity> {
     return this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope: context.owner, sessionId }),
     );
   }
 
-  private project(context: BotToolCallContext, projectId: string): Promise<ProjectEntity> {
+  private project(context: BotToolCallContext, projectId: ProjectId): Promise<ProjectEntity> {
     return this.queryBus.execute<FindProjectQuery, ProjectEntity>(
       new FindProjectQuery({ scope: context.owner, projectId }),
     );

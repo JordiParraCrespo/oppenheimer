@@ -40,7 +40,11 @@ export class UpdateVoiceSettingsHttpController {
       'Stores the choices sent and keeps the others. The fields of one choice (who hears, who speaks, who polishes) are sent together. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.',
   })
   @ApiResponse({ status: 204 })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdateVoiceSettingsRequest,

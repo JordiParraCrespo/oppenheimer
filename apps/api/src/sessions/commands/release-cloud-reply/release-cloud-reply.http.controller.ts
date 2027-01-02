@@ -14,6 +14,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -47,10 +48,14 @@ export class ReleaseCloudReplyHttpController {
       'What the browser extension says when claude.ai refused a reply it claimed: the reply waits again, for the session’s Stop hook. `released: false` when it was not the caller’s claim to hand back.',
   })
   @ApiOkResponse({ type: ReleasedCloudReplyResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['SESSIONS_002', 'VALIDATION_FAILED'],
+  })
   async release(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('replyId', ParseUUIDPipe) replyId: string,
     @Body() body: ReleaseCloudReplyRequest,
   ): Promise<ReleasedCloudReplyResponseDto> {

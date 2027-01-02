@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { RotateCcw, Sparkles } from '@oppenheimer/design-system-web/icons';
 import type { BotDreamEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -10,11 +10,12 @@ import { useTranslation } from 'react-i18next';
 export function DreamEventLine({ event }: { event: BotDreamEvent }) {
   const { t } = useTranslation();
   return (
-    <TranscriptDivider icon={event.activity === 'undone' ? <RotateCcw /> : <Sparkles />}>
-      {t(`bots.chat.event.dream.${event.activity}`, {
+    <TraceEvent
+      icon={event.activity === 'undone' ? <RotateCcw /> : <Sparkles />}
+      title={t(`bots.chat.event.dream.${event.activity}`, {
         before: event.factsBefore,
         after: event.factsAfter,
       })}
-    </TranscriptDivider>
+    />
   );
 }

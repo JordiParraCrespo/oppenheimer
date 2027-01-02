@@ -3,6 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request, Response } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -44,14 +45,14 @@ export class ChangePasswordHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'The new password does not meet the password policy',
-    code: 'PROFILE_006',
+    description: 'The new password does not meet the password policy, or an invalid body',
+    code: ['PROFILE_006', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async changePassword(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: ChangePasswordRequest,
   ): Promise<void> {
     const cookies = await this.commandBus.execute<ChangePasswordCommand, string[]>(

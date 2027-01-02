@@ -1,0 +1,14 @@
+{
+  "apps/cli/src/commands/automations.ts": 1,
+  "apps/extension/src/sessions/cloud-id.ts": 1,
+  "apps/mcp/src/tools/automations.tools.ts": 1,
+  "apps/mcp/src/tools/tasks.tools.ts": 1,
+  "apps/web/src/automations/tables/runs-table/lib/runs-search.ts": 1,
+  "apps/web/src/bots/bot-composer/lib/bot-pastes.ts": 1,
+  "apps/web/src/calendar/lib/calendar-search.ts": 1,
+  "apps/web/src/projects/lib/project-page-search.ts": 1,
+  "packages/frontend/consumer/src/modules/bots/chat/explored-steps.ts": 1,
+  "packages/frontend/consumer/src/modules/chat/chat-tools.ts": 1,
+  "packages/frontend/consumer/src/modules/sessions/chat/session-chat-entries.ts": 1,
+  "packages/frontend/consumer/src/modules/sessions/chat/session-chat-files.ts": 1
+}

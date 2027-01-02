@@ -1,20 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { knownScopes } from '@oppenheimer/shared';
 import {
   AUTOMATION_OVERLAP_POLICIES,
   AUTOMATION_PAUSED_REASONS,
-  AUTOMATION_PLACES,
   type AutomationOverlapPolicy,
   type AutomationPausedReason,
-  type AutomationPlace,
 } from '@oppenheimer/shared/automations';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTarget } from '../domain/automation.types';
-import { asRecord, oneOf } from '../infrastructure/stored-json.util';
+import { storedPlaceOf } from '../domain/stored-automation.policy';
 import type { AutomationOrmEntity } from './automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from './automation-revision.orm-entity';
 import { AutomationTriggerMapper } from './automation-trigger.mapper';
 import type { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
+
+/** The id its kind of automation runs on. */
+function held<Id extends string>(id: Id | null, what: string): Id {
+  // allow(plain-error): the table's CHECK holds the column each kind needs, so no stored row gets here
+  if (id === null) throw new Error(`An automation has no ${what}`);
+  return id;
+}
 
 /**
  * The automation aggregate between its rows: the automation, its current
@@ -72,18 +78,16 @@ export class AutomationMapper {
     if (record.runTarget === 'bot') {
       return {
         kind: 'bot',
-        botId: String(record.botId),
+        botId: held(record.botId, 'bot'),
         credentialScopes: Array.isArray(record.credentialScopes)
-          ? record.credentialScopes.filter((scope): scope is Scope =>
-              (SCOPES as readonly string[]).includes(scope),
-            )
+          ? knownScopes(record.credentialScopes)
           : null,
         revision: { kind: 'bot', ...common },
       };
     }
     const repositories: AutomationRepository[] = Array.isArray(revision.repositories)
       ? revision.repositories.map((item) => {
-          const repository = asRecord(item);
+          const repository = recordOf(item);
           return {
             installationId: String(repository.installationId ?? ''),
             githubRepoId: String(repository.githubRepoId ?? ''),
@@ -93,11 +97,11 @@ export class AutomationMapper {
       : [];
     return {
       kind: 'session',
-      projectId: String(record.projectId),
+      projectId: held(record.projectId, 'project'),
       revision: {
         kind: 'session',
         ...common,
-        place: oneOf<AutomationPlace>(AUTOMATION_PLACES, revision.place) ?? 'host',
+        place: storedPlaceOf(revision.place),
         hostId: revision.hostId,
         agent: String(revision.agent),
         model: revision.model,

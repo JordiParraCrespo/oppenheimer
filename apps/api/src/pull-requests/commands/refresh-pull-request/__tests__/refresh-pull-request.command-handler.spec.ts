@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../../../github/domain/github.errors';
@@ -36,6 +36,7 @@ function setup(read: ReturnType<typeof openSnapshot> | Error, watched = true) {
     watchedRepositoryRepositoryFake(watches),
     pullRequestRepositoryFake(pulls),
     pullRequestReadFake(reads),
+    systemClock,
   );
   const run = () =>
     handler.execute(

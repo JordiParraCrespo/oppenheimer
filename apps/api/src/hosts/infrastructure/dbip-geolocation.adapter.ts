@@ -1,8 +1,12 @@
 import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { loggedError } from '@oppenheimer/backend-core';
+import { loggedError, unmappedIpAddress } from '@oppenheimer/backend-core';
 import { type AsnResponse, type CityResponse, open, type Reader } from 'maxmind';
+import {
+  HOST_NETWORK_OPERATOR_MAX,
+  HOST_NETWORK_PLACE_MAX,
+} from '../domain/inventory/host-metadata.types';
 import type { IpGeolocation, IpGeolocationPort } from './ip-geolocation.port';
 
 const UNKNOWN: IpGeolocation = {
@@ -39,10 +43,10 @@ export class DbipGeolocationAdapter implements IpGeolocationPort {
     const countryCode = place?.country?.iso_code?.toUpperCase() ?? null;
     return {
       countryCode: countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : null,
-      region: bounded(place?.subdivisions?.[0]?.names?.en, 64),
-      city: bounded(place?.city?.names?.en, 64),
+      region: bounded(place?.subdivisions?.[0]?.names?.en, HOST_NETWORK_PLACE_MAX),
+      city: bounded(place?.city?.names?.en, HOST_NETWORK_PLACE_MAX),
       asn: operator?.autonomous_system_number || null,
-      asnOrg: bounded(operator?.autonomous_system_organization, 128),
+      asnOrg: bounded(operator?.autonomous_system_organization, HOST_NETWORK_OPERATOR_MAX),
     };
   }
 
@@ -52,20 +56,21 @@ export class DbipGeolocationAdapter implements IpGeolocationPort {
   }
 
   private asnReader(): Promise<Reader<AsnResponse> | null> {
-    this.asn ??= this.openReader<AsnResponse>(this.asnPath, 'ASN');
+    this.asn ??= this.openReader<AsnResponse>(this.asnPath, 'asn');
     return this.asn;
   }
 
   private async openReader<T extends CityResponse | AsnResponse>(
     path: string | undefined,
-    label: string,
+    database: 'city' | 'asn',
   ): Promise<Reader<T> | null> {
     if (!path) return null;
     try {
       return await open<T>(path);
     } catch (error) {
       this.logger.warn({
-        message: `the ${label} IP database could not be opened; networks are recorded without it`,
+        message: 'An IP database could not be opened; networks are recorded without it',
+        database,
         error: loggedError(error),
       });
       return null;
@@ -92,8 +97,8 @@ function bounded(value: string | undefined, max: number): string | null {
  * nothing else.
  */
 export function isPrivate(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped) return isPrivate(mapped[1]);
+  const unmapped = unmappedIpAddress(ip);
+  if (unmapped !== ip) return isPrivate(unmapped);
   if (isIP(ip) === 4) {
     const [a, b] = ip.split('.').map(Number);
     return (

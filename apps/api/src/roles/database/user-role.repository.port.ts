@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { RoleEntity } from '../domain/role.entity';
@@ -13,21 +14,21 @@ import type { RoleEntity } from '../domain/role.entity';
  * management screens need. Writes default to the global scope.
  */
 export interface UserRoleRepositoryPort {
-  findRoleIdsForUser(userId: string, organizationId?: string | null): Promise<string[]>;
+  findRoleIdsForUser(userId: UserId, organizationId?: OrganizationId | null): Promise<string[]>;
   /**
    * The roles assigned in exactly `organizationId`, global assignments left
    * out even when the same role is also held globally: that scoped row is its
    * own grant (`replaceMembershipRole`).
    */
-  findScopedRoleIds(userId: string, organizationId: string): Promise<string[]>;
-  findRolesForUser(userId: string, organizationId?: string | null): Promise<RoleEntity[]>;
+  findScopedRoleIds(userId: UserId, organizationId: OrganizationId): Promise<string[]>;
+  findRolesForUser(userId: UserId, organizationId?: OrganizationId | null): Promise<RoleEntity[]>;
   /**
    * One page of the roles held globally and, when there is one, in
    * `organizationId`, by name, and how many there are in all.
    */
   findRolesPageForUser(
-    userId: string,
-    organizationId: string | null,
+    userId: UserId,
+    organizationId: OrganizationId | null,
     page: ListPageRequest,
   ): Promise<ListPage<RoleEntity>>;
   /**
@@ -36,9 +37,9 @@ export interface UserRoleRepositoryPort {
    * more than this table; without it the replacement is its own transaction.
    */
   setRolesForUser(
-    userId: string,
+    userId: UserId,
     roleIds: string[],
-    organizationId?: string | null,
+    organizationId?: OrganizationId | null,
     manager?: EntityManager,
   ): Promise<void>;
 
@@ -50,7 +51,11 @@ export interface UserRoleRepositoryPort {
    * assigned there (even one also held globally: the scoped row is its own grant), not a
    * global assignment, not another organization's.
    */
-  replaceMembershipRole(userId: string, organizationId: string, roleId: string): Promise<void>;
+  replaceMembershipRole(
+    userId: UserId,
+    organizationId: OrganizationId,
+    roleId: string,
+  ): Promise<void>;
 
   /**
    * Grant one role, leaving every other assignment alone. Additive on purpose, unlike
@@ -63,9 +68,9 @@ export interface UserRoleRepositoryPort {
    * runs in its own.
    */
   assignRoleToUser(
-    userId: string,
+    userId: UserId,
     roleId: string,
-    organizationId?: string | null,
+    organizationId?: OrganizationId | null,
     manager?: EntityManager,
   ): Promise<void>;
 }

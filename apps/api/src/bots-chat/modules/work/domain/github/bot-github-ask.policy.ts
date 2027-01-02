@@ -2,8 +2,12 @@ import {
   BOT_NAME_MAX,
   type BotGithubAskEvent,
   type BotGithubAskVia,
+  type BotId,
   type BotProvider,
   botDefaultModel,
+  escapeRegExp,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { composeRunPrompt } from '../../../../../automations/domain/runs/run-launch.policy';
@@ -76,10 +80,7 @@ function labelBotName(label: unknown): string | null {
 
 /** The pattern a name is written by in a mention: its words, apart by spaces, `-` or `_`. */
 function namePattern(name: string): string {
-  return comparable(name)
-    .split(' ')
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('[\\s_-]+');
+  return comparable(name).split(' ').map(escapeRegExp).join('[\\s_-]+');
 }
 
 /** The mentions of Oppenheimer an ask reads names after: past these, a comment asks no one more. */
@@ -210,8 +211,8 @@ export function githubAskText(ask: GithubAsk): string {
 
 /** The bot an ask wakes, as its turn reads it. */
 export interface GithubAskedBot {
-  id: string;
-  organizationId: string;
+  id: BotId;
+  organizationId: OrganizationId;
   provider: BotProvider;
   model: string | null;
   effort: SessionEffort | null;
@@ -225,7 +226,7 @@ export interface GithubAskedBot {
  */
 export function githubAskTurn(
   bot: GithubAskedBot,
-  ownerUserId: string,
+  ownerUserId: UserId,
   ask: GithubAsk,
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const turn = BotTurnEntity.queue({

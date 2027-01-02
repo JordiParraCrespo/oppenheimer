@@ -1,14 +1,18 @@
 import type {
   BotDecisionKind,
+  BotDecisionOutcome,
   BotGoalActivity,
   BotGoalEnding,
+  BotId,
   BotLedgerOrigin,
   BotProvider,
   BotTokenCounts,
   BotTurnFailure,
   BotTurnStatus,
+  OrganizationId,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { freshInputTokens } from '@oppenheimer/shared/tokens';
 
 /**
  * The bots' ledger: what a turn, a card or a goal leaves behind when it ends,
@@ -21,15 +25,6 @@ const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** The UTC hour a moment falls in: the ledger's buckets are hourly, as the sessions' meters are. */
 export function hourStartOf(at: Date): Date {
   return new Date(Math.floor(at.getTime() / HOUR_MS) * HOUR_MS);
-}
-
-/**
- * The input a model read fresh: a bot's `inputTokens` counts its cache reads
- * and writes in, where a session's input and `costOf` count them apart. Never
- * below zero, for a provider whose cached share is reported past its input.
- */
-export function freshInputTokens(counts: BotTokenCounts): number {
-  return Math.max(0, counts.inputTokens - counts.cacheReadTokens - counts.cacheWriteTokens);
 }
 
 /**
@@ -47,8 +42,8 @@ const AUTOMATION_RUN_KEY = new RegExp(`^automation-run:${UUID}:(${UUID})$`);
 
 /** What an ended turn writes to the ledger. */
 export interface TurnLedgerEntry {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   turnId: string;
   hourStart: Date;
   origin: BotLedgerOrigin;
@@ -71,8 +66,8 @@ export interface TurnLedgerEntry {
 /** The ended turn as the ledger reads it. */
 export interface LedgerTurn extends BotTokenCounts {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   origin: BotLedgerOrigin;
   status: BotTurnStatus;
   failure: BotTurnFailure | null;
@@ -111,6 +106,15 @@ export function turnLedgerEntry(turn: LedgerTurn, now: Date): TurnLedgerEntry {
     cacheWriteTokens: turn.cacheWriteTokens,
   };
 }
+
+/** A card in one of these has no outcome yet, so the ledger holds no decision for it. */
+export const UNDECIDED_CARD_STATUSES = ['pending'] as const;
+
+/** The outcomes nobody chose: such a card was asked but never decided, so it has no time to decide. */
+export const UNCHOSEN_DECISION_OUTCOMES: readonly BotDecisionOutcome[] = ['expired', 'cleared'];
+
+/** The outcomes of a call its owner approved: one that then failed was approved all the same. */
+export const APPROVED_DECISION_OUTCOMES: readonly BotDecisionOutcome[] = ['approved', 'failed'];
 
 /**
  * The tool each kind of card stands for: an approval names the call that

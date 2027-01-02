@@ -15,7 +15,7 @@ export const slackAccountResponseSchema = z
     statusReason: z
       .string()
       .nullable()
-      .meta({ description: 'Why it is revoked, in Slack’s words.' }),
+      .meta({ description: 'Why it is revoked, in Slack’s words. Null while it is connected.' }),
     teamId: z
       .string()
       .meta({ description: 'The Slack workspace the app is installed in.', example: 'T0123ABCD' }),

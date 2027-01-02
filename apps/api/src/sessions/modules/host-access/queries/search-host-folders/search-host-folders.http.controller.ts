@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../../../auth/guards/api-auth.guard';
@@ -57,9 +58,11 @@ export class SearchHostFoldersHttpController {
   @ApiProblemResponse({ status: 409, description: 'Runner cannot search', code: 'SESSIONS_026' })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_027' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async search(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: HostId,
     @Query() query: SearchHostFoldersRequest,
   ): Promise<HostFolderSearchResponseDto> {
     const found = await this.queryBus.execute<SearchHostFoldersQuery, HostFolderSearch>(

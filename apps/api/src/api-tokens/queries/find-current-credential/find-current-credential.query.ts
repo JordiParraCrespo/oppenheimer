@@ -1,21 +1,21 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { Scope } from '@oppenheimer/shared';
+import type { OrganizationId, Scope, UserId } from '@oppenheimer/shared';
 
 /**
  * `grantedScopes` is what the credential carries; `effectiveScopes` is that
  * intersected with the owner's live roles.
  */
 export class FindCurrentCredentialQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly role?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
   /** `null` for a browser session, which carries no scope restriction. */
   readonly grantedScopes: Scope[] | null;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     role?: string;
-    organizationId?: string | null;
+    organizationId?: OrganizationId | null;
     grantedScopes: Scope[] | null;
   }) {
     super();

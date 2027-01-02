@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import { SafeMath } from '@oppenheimer/math';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { AnalyticsBreakdownPage } from '../domain/analytics-breakdown.policy';
 import type { FailingToolRow, ToolReport, ToolRow } from '../domain/tool-analytics.policy';
 import { ToolAnalyticsResponseDto, ToolAnalyticsToolDto } from './tool-analytics.response.dto';
 import { ToolAnalyticsBreakdownResponseDto } from './tool-analytics-breakdown.response.dto';
 
 export interface ToolSourcesForResponse {
-  range: { from: string; to: string; timeZone: string; projectId: string | null };
+  range: { from: string; to: string; timeZone: string; projectId: ProjectId | null };
   previous: { from: string; to: string };
   botsLeftOut: boolean;
   days: string[];

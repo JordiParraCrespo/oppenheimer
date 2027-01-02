@@ -1,4 +1,12 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_ATTACHMENT_NAME_MAX,
+  BOT_IMAGE_MAX_BYTES,
+  BOT_IMAGE_MIME_TYPES,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -14,24 +22,21 @@ import {
 @Index('IDX_bot_attachment_message', ['messageId'])
 @Index('IDX_bot_attachment_uploaded_by', ['uploadedByUserId'])
 @Index('IDX_bot_attachment_unclaimed', ['createdAt', 'id'], { where: '"messageId" IS NULL' })
-@Check(
-  'CHK_bot_attachment_mime_type',
-  `"mimeType" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')`,
-)
-@Check('CHK_bot_attachment_size', `"sizeBytes" > 0 AND "sizeBytes" <= 5242880`)
+@Check('CHK_bot_attachment_mime_type', `"mimeType" IN (${sqlList(BOT_IMAGE_MIME_TYPES)})`)
+@Check('CHK_bot_attachment_size', `"sizeBytes" > 0 AND "sizeBytes" <= ${BOT_IMAGE_MAX_BYTES}`)
 export class BotAttachmentOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** Who may send it; null once that account is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  uploadedByUserId!: string | null;
+  uploadedByUserId!: UserId | null;
 
   /** The message that carries it; null until it is sent, and again once that message is gone. */
   @Column({ type: 'uuid', nullable: true })
@@ -46,7 +51,7 @@ export class BotAttachmentOrmEntity {
   @Column({ type: 'integer' })
   sizeBytes!: number;
 
-  @Column({ type: 'varchar', length: 255, default: '' })
+  @Column({ type: 'varchar', length: BOT_ATTACHMENT_NAME_MAX, default: '' })
   name!: string;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })

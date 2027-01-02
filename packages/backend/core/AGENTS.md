@@ -22,11 +22,11 @@ src/
 ├── metrics/        # Prometheus: the registry module, metric providers, HTTP request metrics
 ├── middleware/     # Nest middleware (RequestContextMiddleware)
 ├── pipes/          # validation & transform pipes
-├── requests/       # request-scoped helpers
+├── requests/       # request-scoped helpers, the version an `If-Match` header names, whether an upload was too large, and an IPv4 address out of its IPv6 form (`unmappedIpAddress`)
 ├── responses/      # paginated response helpers (toPageMeta)
 ├── services/       # shared base services
 ├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions
-├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, a wait one caller can leave, the Google OAuth client Gmail and the calendar share
+├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, a wait one caller can leave, the bucket of a secret whose owner is not known, the Google OAuth client and the ID token reader Gmail and the calendar share
 └── index.ts        # public surface
 ```
 

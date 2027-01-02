@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
@@ -25,8 +26,8 @@ function setup(report: InboxReportEntity | null) {
   const answer = (text = 'Roll it back') =>
     handler.execute(
       new AnswerInboxReportCommand({
-        organizationId: 'org-1',
-        userId: 'owner-1',
+        organizationId: testId('org-1'),
+        userId: testId('owner-1'),
         reportId: report?.id ?? 'r-0',
         text,
       }),
@@ -36,8 +37,8 @@ function setup(report: InboxReportEntity | null) {
 
 function open(): InboxReportEntity {
   const report = InboxReportEntity.post({
-    organizationId: 'org-1',
-    createdByUserId: 'agent-1',
+    organizationId: testId('org-1'),
+    createdByUserId: testId('agent-1'),
     title: 'Checkout is down',
     body: '',
     source: '',
@@ -68,7 +69,7 @@ describe('AnswerInboxReportCommandHandler', () => {
 
   it('refuses a report already answered with INBOX_006, writing nothing', async () => {
     const report = open();
-    report.answerWith('Roll it back', 'owner-1', new Date());
+    report.answerWith('Roll it back', testId('owner-1'), new Date());
     const { reports, answer } = setup(report);
     await expect(answer('Never mind')).rejects.toMatchObject({ code: 'INBOX_006' });
     expect(reports.saveAnswer).not.toHaveBeenCalled();

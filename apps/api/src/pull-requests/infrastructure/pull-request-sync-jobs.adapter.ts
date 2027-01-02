@@ -1,6 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import type { PullRequestSyncJobsPort } from '../application/pull-request-sync-jobs.port';
 
@@ -9,7 +9,7 @@ export const REFRESH_JOB = 'refresh';
 export const TICK_JOB = 'tick';
 
 export interface ReconcileJobData {
-  organizationId: string;
+  organizationId: OrganizationId;
   githubRepoId: number;
 }
 
@@ -26,7 +26,7 @@ export interface RefreshJobData extends ReconcileJobData {
 export class PullRequestSyncJobsAdapter implements PullRequestSyncJobsPort {
   constructor(@InjectQueue(QUEUE_NAMES.PULL_REQUEST_SYNC) private readonly queue: Queue) {}
 
-  async reconcile(organizationId: string, githubRepoId: number): Promise<void> {
+  async reconcile(organizationId: OrganizationId, githubRepoId: number): Promise<void> {
     const data: ReconcileJobData = { organizationId, githubRepoId };
     await this.queue.add(RECONCILE_JOB, data, {
       deduplication: {
@@ -37,7 +37,7 @@ export class PullRequestSyncJobsAdapter implements PullRequestSyncJobsPort {
   }
 
   async refresh(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     number: number,
     delayMs: number,

@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { apiTokenRepositoryFake } from '../../../__tests__/api-tokens-ports.spec-support';
 import { FindApiTokensQuery } from '../find-api-tokens.query';
 import { FindApiTokensQueryHandler } from '../find-api-tokens.query-handler';
@@ -12,7 +13,7 @@ describe('FindApiTokensQueryHandler', () => {
     const apiTokens = apiTokenRepositoryFake({ findByUserId: async () => [] });
 
     await new FindApiTokensQueryHandler(apiTokens, new FakeClock(now)).execute(
-      new FindApiTokensQuery({ userId: 'user-1' }),
+      new FindApiTokensQuery({ userId: testId('user-1') }),
     );
 
     expect(apiTokens.findByUserId).toHaveBeenCalledWith('user-1', now.toDate());

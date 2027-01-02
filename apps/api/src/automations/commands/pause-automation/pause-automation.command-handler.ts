@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   AutomationNotFoundError,
   AutomationVersionConflictError,
@@ -13,7 +13,7 @@ import { PauseAutomationCommand } from './pause-automation.command';
 /** Pause: triggers are ignored until it is resumed; Run now still works. */
 @CommandHandler(PauseAutomationCommand)
 export class PauseAutomationCommandHandler
-  implements ICommandHandler<PauseAutomationCommand, AggregateID>
+  implements ICommandHandler<PauseAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -21,7 +21,7 @@ export class PauseAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: PauseAutomationCommand): Promise<AggregateID> {
+  async execute(command: PauseAutomationCommand): Promise<AutomationId> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
       AutomationNotFoundError,

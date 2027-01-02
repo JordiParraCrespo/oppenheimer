@@ -1,8 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { GMAIL_ACCOUNTS_MAX, type OrganizationId } from '@oppenheimer/shared';
 import { GmailConnectStateResolver } from '../../application/gmail-connect-state.resolver';
 import {
   MailGmailAccountLimitReachedError,
@@ -10,10 +11,7 @@ import {
   MailGmailNotConfiguredError,
 } from '../../application/mail-errors.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
-import {
-  canConnectAnotherGmailAccount,
-  defaultGmailLabel,
-} from '../../domain/gmail-accounts.policy';
+import { defaultGmailLabel } from '../../domain/gmail-accounts.policy';
 import { GmailConnectionEntity, type GmailGrantProps } from '../../domain/gmail-connection.entity';
 import {
   GMAIL_SCOPE,
@@ -50,6 +48,7 @@ export class ConnectGmailCommandHandler
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
     private readonly states: GmailConnectStateResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, input }: ConnectGmailCommand): Promise<AggregateID> {
@@ -80,18 +79,15 @@ export class ConnectGmailCommandHandler
 
   private async keep(
     scope: ConnectGmailCommand['scope'],
-    organizationId: string,
+    organizationId: OrganizationId,
     grant: GmailGrantProps,
   ): Promise<AggregateID> {
     const held = await this.connections.findAllOwn(scope);
     const same = held.find((row) => row.googleSubject === grant.googleSubject);
     if (same) {
-      same.reconnect(grant);
+      same.reconnect(grant, this.clock.now().toDate());
       await this.connections.saveGrant(same);
       return same.id;
-    }
-    if (!canConnectAnotherGmailAccount(held.length)) {
-      throw new MailGmailAccountLimitReachedError();
     }
     const connection = GmailConnectionEntity.connect({
       organizationId,
@@ -99,7 +95,10 @@ export class ConnectGmailCommandHandler
       label: defaultGmailLabel(grant.accountEmail),
       ...grant,
     });
-    await this.connections.insert(connection);
+    const outcome = await this.connections.insert(connection, GMAIL_ACCOUNTS_MAX);
+    if (outcome === 'limit_reached') throw new MailGmailAccountLimitReachedError();
+    // Connected at the same moment by another request: this one reconnects it.
+    if (outcome === 'taken') return this.keep(scope, organizationId, grant);
     return connection.id;
   }
 

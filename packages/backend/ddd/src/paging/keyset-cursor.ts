@@ -2,6 +2,9 @@ import { ArgumentInvalidException } from '../exceptions';
 import { CursorCodec } from './cursor-codec';
 import { isUuidText, type KeysetCursor } from './keyset';
 
+/** Postgres stores none in a text and fails on one it is sent, so no row's key holds it. */
+const NUL = '\0';
+
 /** A list's keyset cursor, bound to the scope (a sort, a status) it was issued for. */
 export interface KeysetCursorPolicy<S extends string> {
   /** The cursor after `after`, for `scope`: `{ s, k, i }` through {@link CursorCodec}. */
@@ -9,7 +12,7 @@ export interface KeysetCursorPolicy<S extends string> {
   /**
    * A cursor back from the client, for the scope it now asks for. Anything
    * this API did not issue (not the codec's, a scope outside `allowed`, an id
-   * that is not a uuid, a key the list's `key` check refuses) is a 400, and so is one issued for another scope: a
+   * that is not a uuid, a key with a NUL or one the list's `key` check refuses) is a 400, and so is one issued for another scope: a
    * cursor from one sort compared against another's keys would page through
    * nonsense.
    */
@@ -22,7 +25,7 @@ export interface KeysetCursorOptions {
    * Whether a key is one Postgres can cast to the list's order column
    * (`isPrintedTimestamptz` for a list ordered by an instant). A key it
    * refuses is a 400 instead of a cast that fails as a 500. Leave it out for
-   * a text key, which any string is.
+   * a text key: a NUL, which no stored text holds, is refused for every list.
    */
   key?: (key: string) => boolean;
 }
@@ -49,6 +52,7 @@ export function keysetCursorOf<S extends string>(
       if (
         !(allowed as readonly string[]).includes(s) ||
         !isUuidText(i) ||
+        k.includes(NUL) ||
         (options.key && !options.key(k))
       ) {
         throw invalid();

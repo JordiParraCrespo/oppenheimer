@@ -1,6 +1,8 @@
 import { ConfigService } from '@nestjs/config';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { storedUser } from '../../../users/__tests__/user-rows.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
@@ -16,21 +18,19 @@ const FROM = {
 const TO = { ip: '198.51.100.9', countryCode: 'FR', city: 'Paris', asn: 16276, asnOrg: 'OVH SAS' };
 const EVENT = {
   id: 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b',
-  aggregateId: 'host-1',
-  ownerUserId: 'user-1',
+  aggregateId: testId<HostId>('host-1'),
+  ownerUserId: testId<UserId>('user-1'),
   hostName: 'optimus',
   from: FROM,
   to: TO,
 };
 
-function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
+function handler(options: { owner?: boolean } = {}) {
   const users = userRepositoryFake({
-    findOneById: async () => (options.owner === false ? None : Some(storedUser('user-1'))),
+    findOneById: async () => (options.owner === false ? None : Some(storedUser(testId('user-1')))),
   });
   const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
-  const frontendUrl =
-    'frontendUrl' in options ? options.frontendUrl : 'https://app.oppenheimer.dev';
-  const config = new ConfigService({ 'app.frontendUrl': frontendUrl });
+  const config = new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' });
   return { subject: new HostNetworkChangedDomainEventHandler(users, queue, config), queue };
 }
 
@@ -59,12 +59,6 @@ describe('HostNetworkChangedDomainEventHandler', () => {
 
   it('sends nothing when the owner is gone', async () => {
     const { subject, queue } = handler({ owner: false });
-    await subject.handle(EVENT);
-    expect(queue.add).not.toHaveBeenCalled();
-  });
-
-  it('sends nothing without a frontend URL to point at', async () => {
-    const { subject, queue } = handler({ frontendUrl: undefined });
     await subject.handle(EVENT);
     expect(queue.add).not.toHaveBeenCalled();
   });

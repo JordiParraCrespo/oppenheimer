@@ -4,11 +4,16 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { CALENDAR_EVENT_NOTES_MAX, CALENDAR_EVENT_TITLE_MAX } from '@oppenheimer/shared';
+import {
+  CALENDAR_EVENT_NOTES_MAX,
+  CALENDAR_EVENT_TITLE_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { timesFitTheDay } from './calendar-range.policy';
 
 export interface CalendarEventProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   title: string;
   notes: string;
   /** A calendar day, `YYYY-MM-DD`, in the viewer's timezone like a task's due date. */
@@ -18,7 +23,7 @@ export interface CalendarEventProps {
   startTime: string | null;
   endTime: string | null;
   busy: boolean;
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
 }
 
 export type CalendarEventEdit = Partial<
@@ -42,7 +47,7 @@ export class CalendarEventEntity extends AggregateRoot<CalendarEventProps> {
     return event;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
   get title(): string {
@@ -66,16 +71,16 @@ export class CalendarEventEntity extends AggregateRoot<CalendarEventProps> {
   get busy(): boolean {
     return this.props.busy;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
 
-  edit(changes: CalendarEventEdit): void {
+  edit(changes: CalendarEventEdit, now: Date): void {
     for (const [key, value] of Object.entries(changes)) {
       if (value !== undefined) Object.assign(this.props, { [key]: value });
     }
     this.normalise();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

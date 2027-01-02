@@ -4,6 +4,7 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { AutomationId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
@@ -11,6 +12,27 @@ import type {
 } from '@oppenheimer/shared/automations';
 import type { RunDispatchRef } from '../automation.types';
 import { AutomationRunChangedDomainEvent } from '../events/automation-run-changed.domain-event';
+
+/** The outcomes the hourly caps count: a firing in the window that was not skipped or expired. */
+export const COUNTED_RUN_OUTCOMES = [
+  'pending',
+  'dispatched',
+] as const satisfies readonly AutomationRunOutcome[];
+
+/** The outcomes a refusal gives a run: it became nothing, and a session that did start overrules it. */
+const REFUSED_RUN_OUTCOMES = [
+  'skipped',
+  'expired',
+] as const satisfies readonly AutomationRunOutcome[];
+
+/**
+ * The outcomes a stored run may have for `next` to be written over it. Another
+ * job may have settled the run first, and that stands, except that a session
+ * that did start is recorded over a skip or an expiry.
+ */
+export function outcomesGivingWayTo(next: AutomationRunOutcome): AutomationRunOutcome[] {
+  return next === 'dispatched' ? ['pending', ...REFUSED_RUN_OUTCOMES] : ['pending'];
+}
 
 /**
  * Why a run happened, in words that outlive the event it came from: the
@@ -43,8 +65,8 @@ export interface RunWebhookPayload {
 }
 
 export interface AutomationRunProps {
-  organizationId: string;
-  automationId: string;
+  organizationId: OrganizationId;
+  automationId: AutomationId;
   revisionId: string;
   triggerId: string | null;
   cause: AutomationRunCause;
@@ -60,10 +82,10 @@ export interface AutomationRunProps {
   /** When the dispatcher may next look at it: now, or later for a deferral. */
   availableAt: Date;
   attempts: number;
-  sessionId: string | null;
+  sessionId: SessionId | null;
   /** The bot turn a routine's run queued; never set with `sessionId`. */
   botTurnId: string | null;
-  requestedByUserId: string | null;
+  requestedByUserId: UserId | null;
   dispatchedAt: Date | null;
 }
 
@@ -125,10 +147,10 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get automationId(): string {
+  get automationId(): AutomationId {
     return this.props.automationId;
   }
   get revisionId(): string {
@@ -167,13 +189,13 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
   get attempts(): number {
     return this.props.attempts;
   }
-  get sessionId(): string | null {
+  get sessionId(): SessionId | null {
     return this.props.sessionId;
   }
   get botTurnId(): string | null {
     return this.props.botTurnId;
   }
-  get requestedByUserId(): string | null {
+  get requestedByUserId(): UserId | null {
     return this.props.requestedByUserId;
   }
   get dispatchedAt(): Date | null {

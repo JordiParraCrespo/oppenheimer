@@ -1,21 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import {
-  BOT_QUESTION_STATUSES,
   type BotQuestionAnswer,
-  type BotQuestionStatus,
   botQuestionAnswerSchema,
   botQuestionsSchema,
-  SCOPES,
-  type Scope,
+  knownScopes,
 } from '@oppenheimer/shared';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { questionStatusOf } from '../domain/questions/bot-question.policy';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
-
-/** The stored status, narrowed once; an unknown one reads as expired, never as waiting. */
-function asStatus(raw: string): BotQuestionStatus {
-  return BOT_QUESTION_STATUSES.find((known) => known === raw) ?? 'expired';
-}
 
 /** The stored answers, narrowed once; an answer that does not read as one is dropped. */
 function asAnswers(raw: unknown): BotQuestionAnswer[] | null {
@@ -24,14 +17,6 @@ function asAnswers(raw: unknown): BotQuestionAnswer[] | null {
     const parsed = botQuestionAnswerSchema.safeParse(answer);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-/** The stored scopes, narrowed once; an unknown one is dropped, never widened to all. */
-function asScopes(raw: unknown): Scope[] | null {
-  if (raw === null || raw === undefined) return null;
-  return Array.isArray(raw)
-    ? raw.filter((scope): scope is Scope => SCOPES.includes(scope as Scope))
-    : [];
 }
 
 @Injectable()
@@ -71,11 +56,11 @@ export class BotQuestionMapper
         turnId: record.turnId,
         questions: questions.success ? questions.data : [],
         summary: record.summary,
-        status: asStatus(record.status),
+        status: questionStatusOf(record.status),
         answers: asAnswers(record.answers),
         note: record.note,
         decidedByUserId: record.decidedByUserId,
-        decidedWithScopes: asScopes(record.decidedWithScopes),
+        decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,
       },
     });

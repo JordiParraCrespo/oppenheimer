@@ -1,13 +1,22 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { Locale, TableDensity, Theme } from '@oppenheimer/shared';
+import {
+  ATTENTION_IDLE_SECONDS,
+  type Locale,
+  type TableDensity,
+  type Theme,
+  type UserId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /** The primary key is the user's id: one settings row per user, no surrogate. */
 @Entity('user_settings')
-@Check('CHK_user_settings_attention_idle', `"attentionIdleSeconds" BETWEEN 15 AND 600`)
+@Check(
+  'CHK_user_settings_attention_idle',
+  `"attentionIdleSeconds" BETWEEN ${ATTENTION_IDLE_SECONDS.min} AND ${ATTENTION_IDLE_SECONDS.max}`,
+)
 export class UserSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', default: 'system' })
   theme!: Theme;

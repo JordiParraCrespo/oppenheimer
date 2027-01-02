@@ -1,4 +1,8 @@
-import { SYNTHESIS_PROVIDERS, type SynthesisProvider } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  SYNTHESIS_PROVIDERS,
+  type SynthesisProvider,
+} from '@oppenheimer/shared';
 import type { Synthesizer } from './synthesis-provider.port';
 
 /**
@@ -16,6 +20,7 @@ export class SynthesisProviderRegistry {
   constructor(private readonly providers: readonly Synthesizer[]) {
     const ids = providers.map((provider) => provider.id);
     if (new Set(ids).size !== ids.length) {
+      // allow(plain-error): two providers wired to one id stop the start, before any client
       throw new Error(`Two synthesis providers share an id: ${ids.join(', ')}`);
     }
   }
@@ -25,7 +30,7 @@ export class SynthesisProviderRegistry {
   }
 
   /** The providers this workspace can speak on now, in order. */
-  async availableFor(organizationId: string): Promise<Synthesizer[]> {
+  async availableFor(organizationId: OrganizationId): Promise<Synthesizer[]> {
     const answers = await Promise.all(
       this.providers.map((provider) => provider.availableFor(organizationId)),
     );

@@ -6,13 +6,16 @@
  * on after it was read (the end is conditional). The decision table itself is
  * `bot-loop.policy.spec.ts`; this proves the handler acts on it.
  */
-
-import { Some } from 'oxide.ts';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
 import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
@@ -20,9 +23,9 @@ import { FinishBotLoopRunCommand } from '../finish-bot-loop-run.command';
 import { FinishBotLoopRunCommandHandler } from '../finish-bot-loop-run.command-handler';
 
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -32,14 +35,14 @@ function loop(intervalMinutes: number | null, nextRunAt: Date | null): BotLoopEn
   return BotLoopEntity.create({
     id: 'loop-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'watch PR 42',
       intervalMinutes,
       runs: 1,
       nextRunAt,
-      expiresAt: new Date(Date.now() + 86_400_000),
+      expiresAt: Time.fromDate(CALL_AT).add(Duration.days(1)).toDate(),
       credentialScopes: null,
       timeZone: null,
     },
@@ -50,7 +53,7 @@ function run(status: 'completed' | 'failed' | 'cancelled', failure?: 'rate_limit
   const turn = BotTurnEntity.queue({ ...PROPS, origin: 'loop', sourceKey: 'loop:loop-1:1' });
   turn.end(
     status,
-    new Date(),
+    CALL_AT,
     status === 'failed' ? { error: 'boom', failure: failure ?? 'other' } : {},
   );
   return turn;
@@ -59,7 +62,7 @@ function run(status: 'completed' | 'failed' | 'cancelled', failure?: 'rate_limit
 function setup(stored: BotLoopEntity | null, turn: BotTurnEntity) {
   const turns = { findForRun: vi.fn(async () => Some(turn)) };
   const loops = {
-    findForBot: vi.fn(async () => stored),
+    findForBot: vi.fn(async () => Option(stored)),
     schedule: vi.fn<BotLoopRepositoryPort['schedule']>(async () => true),
   };
   const loopsOf = { end: vi.fn(async () => true) };
@@ -67,6 +70,7 @@ function setup(stored: BotLoopEntity | null, turn: BotTurnEntity) {
     botTurnRepositoryFake(turns),
     botLoopRepositoryFake(loops),
     botLoopResolverFake(loopsOf),
+    CALL_CLOCK,
   );
   return { handler, loops, loopsOf };
 }
@@ -77,7 +81,7 @@ const finish = (turn: BotTurnEntity) =>
 describe('FinishBotLoopRunCommandHandler', () => {
   it('stops the loop when the person stopped its run', async () => {
     const turn = run('cancelled');
-    const { handler, loopsOf } = setup(loop(5, new Date()), turn);
+    const { handler, loopsOf } = setup(loop(5, CALL_AT), turn);
     await handler.execute(finish(turn));
     expect(loopsOf.end).toHaveBeenCalledWith(
       expect.anything(),
@@ -89,7 +93,7 @@ describe('FinishBotLoopRunCommandHandler', () => {
 
   it('leaves a fixed loop whose run went as it should to its next run, already staged', async () => {
     const turn = run('completed');
-    const { handler, loops, loopsOf } = setup(loop(5, new Date()), turn);
+    const { handler, loops, loopsOf } = setup(loop(5, CALL_AT), turn);
     await handler.execute(finish(turn));
     expect(loopsOf.end).not.toHaveBeenCalled();
     expect(loops.schedule).not.toHaveBeenCalled();
@@ -110,11 +114,13 @@ describe('FinishBotLoopRunCommandHandler', () => {
   it('tries a self-paced run that failed in passing again a minute on', async () => {
     const turn = run('failed', 'rate_limit');
     const { handler, loops, loopsOf } = setup(loop(null, null), turn);
-    const before = Date.now();
     await handler.execute(finish(turn));
     expect(loopsOf.end).not.toHaveBeenCalled();
-    const at = vi.mocked(loops.schedule).mock.calls[0][1];
-    expect(at.getTime()).toBeGreaterThanOrEqual(before + 60_000);
+    expect(loops.schedule).toHaveBeenCalledWith(
+      expect.anything(),
+      Time.fromDate(CALL_AT).add(Duration.minutes(1)).toDate(),
+      'c-1',
+    );
   });
 
   it('does nothing with no loop', async () => {

@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { type AutomationId, FIELD_BOUNDS } from '@oppenheimer/shared';
 import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { AutomationEntity } from '../../domain/automation.entity';
+import { keptPrefix } from '../../domain/routines/routine-webhook.policy';
 import { DuplicateAutomationCommand } from './duplicate-automation.command';
 
 /**
@@ -17,7 +18,7 @@ import { DuplicateAutomationCommand } from './duplicate-automation.command';
  */
 @CommandHandler(DuplicateAutomationCommand)
 export class DuplicateAutomationCommandHandler
-  implements ICommandHandler<DuplicateAutomationCommand, AggregateID>
+  implements ICommandHandler<DuplicateAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -25,7 +26,7 @@ export class DuplicateAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: DuplicateAutomationCommand): Promise<AggregateID> {
+  async execute(command: DuplicateAutomationCommand): Promise<AutomationId> {
     const { scope } = command;
     const original = requireFound(
       await this.automations.findOneById(scope, command.automationId),
@@ -44,7 +45,7 @@ export class DuplicateAutomationCommandHandler
       organizationId: original.organizationId,
       projectId: target.projectId,
       ownerUserId: scope.userId,
-      name: `${original.name} copy`.slice(0, 200),
+      name: keptPrefix(`${original.name} copy`, FIELD_BOUNDS.displayName.max),
       revision: { ...revision, createdByUserId: scope.userId },
       triggers: original.triggers.map((trigger) => ({ ...trigger, id: randomUUID() })),
       active: !original.isPaused,

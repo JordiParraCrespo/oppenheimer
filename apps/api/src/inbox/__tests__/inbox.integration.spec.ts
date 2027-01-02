@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Duration, Time } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { InboxMarkMapper } from '../database/inbox-mark.mapper';
@@ -19,8 +20,8 @@ import { InboxMarkEntity, type InboxMarkProps } from '../domain/inbox-mark.entit
 describe('inbox marks (integration)', () => {
   let dataSource: DataSource;
   let marks: InboxMarkRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -47,8 +48,8 @@ describe('inbox marks (integration)', () => {
     userId = await insertUser();
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -56,8 +57,8 @@ describe('inbox marks (integration)', () => {
     return id;
   }
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -67,7 +68,7 @@ describe('inbox marks (integration)', () => {
   }
 
   const NOW = new Date();
-  const inAnHour = () => new Date(Date.now() + 60 * 60_000);
+  const inAnHour = () => systemClock.now().add(Duration.hours(1)).toDate();
 
   function mark(overrides: Partial<InboxMarkProps> = {}, now = NOW) {
     return InboxMarkEntity.place(
@@ -123,7 +124,7 @@ describe('inbox marks (integration)', () => {
           userId,
           itemKey: 'run:ended',
           mark: 'snoozed',
-          until: new Date(Date.now() - 60_000),
+          until: systemClock.now().subtract(Duration.minutes(1)).toDate(),
         },
       }),
     );
@@ -146,7 +147,7 @@ describe('inbox marks (integration)', () => {
           userId,
           itemKey: 'run:ended',
           mark: 'snoozed',
-          until: new Date(Date.now() - 60_000),
+          until: systemClock.now().subtract(Duration.minutes(1)).toDate(),
         },
       }),
     );
@@ -212,7 +213,7 @@ describe('inbox marks (integration)', () => {
 
   it('writes a selection in one transaction: one row the table refuses stores none, and clearing touches only the caller', async () => {
     // A person who does not exist: the second row breaks its foreign key.
-    const refused = mark({ itemKey: 'run:batch-bad', userId: randomUUID() });
+    const refused = mark({ itemKey: 'run:batch-bad', userId: newId() });
     await expect(marks.upsertAll([mark({ itemKey: 'run:batch-ok' }), refused])).rejects.toThrow();
     expect((await marks.findOne(organizationId, userId, 'run:batch-ok')).isNone()).toBe(true);
     expect(await staged('run:batch-ok')).toBe(0);

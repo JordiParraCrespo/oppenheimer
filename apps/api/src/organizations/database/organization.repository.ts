@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import {
@@ -36,17 +37,18 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
     private readonly teamMembers: Repository<TeamMemberOrmEntity>,
   ) {}
 
-  async findOrganization(organizationId: string): Promise<Option<Organization>> {
+  async findOrganization(organizationId: OrganizationId): Promise<Option<Organization>> {
     const row = await this.organizations.findOne({ where: { id: organizationId } });
     return row ? Some(OrganizationMapper.toOrganization(row)) : None;
   }
 
   async findWorkspace(workspaceId: string): Promise<Option<Workspace>> {
+    // allow(unscoped-read): asked with the id alone, after Better Auth let the caller create, rename or select that workspace in the same request
     const row = await this.teams.findOne({ where: { id: workspaceId } });
     return row ? Some(OrganizationMapper.toWorkspace(row)) : None;
   }
 
-  async findWorkspaceMember(workspaceId: string, userId: string): Promise<Option<WorkspaceMember>> {
+  async findWorkspaceMember(workspaceId: string, userId: UserId): Promise<Option<WorkspaceMember>> {
     const row = await this.teamMembers.findOne({ where: { teamId: workspaceId, userId } });
     return row ? Some(OrganizationMapper.toWorkspaceMember(row)) : None;
   }
@@ -81,7 +83,10 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
     return readListPage(query, WORKSPACES_ORDER, page, OrganizationMapper.toWorkspace);
   }
 
-  findWorkspacesIn(organizationId: string, page: ListPageRequest): Promise<ListPage<Workspace>> {
+  findWorkspacesIn(
+    organizationId: OrganizationId,
+    page: ListPageRequest,
+  ): Promise<ListPage<Workspace>> {
     const query = this.teams
       .createQueryBuilder('team')
       .where('team.organizationId = :organizationId', { organizationId });

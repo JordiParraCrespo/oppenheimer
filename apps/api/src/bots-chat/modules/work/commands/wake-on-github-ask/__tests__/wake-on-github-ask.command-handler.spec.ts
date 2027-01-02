@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -27,12 +29,12 @@ const watched = watchUnexpectedCalls();
  * (`bot-github-ask.policy.spec.ts`); the answer going back is
  * `deliver-github-answer.command-handler.spec.ts`.
  */
-const organizationId = randomUUID();
-const ownerUserId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const ownerUserId = newId<UserId>();
 const installationId = randomUUID();
 const inboundEventId = randomUUID();
 const bot = storedBot({
-  id: randomUUID(),
+  id: newId(),
   organizationId,
   name: 'Feynman',
   provider: 'glm',

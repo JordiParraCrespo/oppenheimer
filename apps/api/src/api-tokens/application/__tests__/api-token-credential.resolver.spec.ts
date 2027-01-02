@@ -3,10 +3,15 @@ import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { AuthErrors } from '../../../auth/domain/auth.errors';
 import type { CredentialOwner, ScopedRequest } from '../../../auth/domain/scope-context.types';
-import { apiTokenRepositoryFake } from '../../__tests__/api-tokens-ports.spec-support';
+import {
+  apiTokenRepositoryFake,
+  organizationMembershipReaderFake,
+} from '../../__tests__/api-tokens-ports.spec-support';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../database/organization-membership.repository.port';
 import { ApiTokenEntity } from '../../domain/api-token.entity';
@@ -14,7 +19,7 @@ import { hashApiTokenSecret } from '../../domain/api-token-secret.factory';
 import { ApiTokenCredentialResolver } from '../api-token-credential.resolver';
 
 const owner: CredentialOwner = {
-  id: 'user-1',
+  id: testId('user-1'),
   email: 'owner@example.com',
   firstName: 'Owner',
   lastName: 'Example',
@@ -39,11 +44,12 @@ describe('ApiTokenCredentialResolver', () => {
     apiTokens = apiTokenRepositoryFake({
       touchLastUsedAt: vi.fn().mockResolvedValue(undefined),
     });
-    owners = {
-      findActiveOwner: vi.fn(),
+    owners = credentialOwnerFake({
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
-    };
-    memberships = { findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']) };
+    });
+    memberships = organizationMembershipReaderFake({
+      findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']),
+    });
     clock = new FakeClock(NOW);
     resolver = new ApiTokenCredentialResolver(apiTokens, owners, memberships, clock);
   });
@@ -85,7 +91,7 @@ describe('ApiTokenCredentialResolver', () => {
   });
 
   it('resolves a live token by the digest of the presented secret', async () => {
-    const { token, secret } = stored({ organizationIds: ['org-1'] });
+    const { token, secret } = stored({ organizationIds: [testId('org-1')] });
 
     const scope = await resolver.resolve(secret, request());
 
@@ -98,7 +104,7 @@ describe('ApiTokenCredentialResolver', () => {
       scopes: ['users:read'],
       prefix: token.prefix,
     });
-    expect(scope.resourceScope).toEqual(toResourceScope(['org-1']));
+    expect(scope.resourceScope).toEqual(toResourceScope([testId('org-1')]));
   });
 
   // Regression: a token minted with a short-lived or address-bound token
@@ -190,18 +196,21 @@ describe('ApiTokenCredentialResolver', () => {
   // outbox delivers that revocation, the token must not keep acting in an
   // organization its owner has left.
   it('refuses a pinned token once its owner is no longer a member of its organization', async () => {
-    const { secret } = stored({ organizationIds: ['org-1', 'org-2'] });
-    vi.mocked(memberships.findOrganizationIdsForUser).mockResolvedValue(['org-2', 'org-3']);
+    const { secret } = stored({ organizationIds: [testId('org-1'), testId('org-2')] });
+    vi.mocked(memberships.findOrganizationIdsForUser).mockResolvedValue([
+      testId('org-2'),
+      testId('org-3'),
+    ]);
 
     await expect(resolver.resolve(secret, request())).rejects.toMatchObject({ code: 'TOKEN_003' });
     expect(memberships.findOrganizationIdsForUser).toHaveBeenCalledWith(owner.id);
   });
 
   it('stamps the use with the instant the token was judged at, however long the reads take', async () => {
-    const { token, secret } = stored({ organizationIds: ['org-1'] });
+    const { token, secret } = stored({ organizationIds: [testId('org-1')] });
     vi.mocked(memberships.findOrganizationIdsForUser).mockImplementation(async () => {
       clock.advance(Duration.minutes(1));
-      return ['org-1'];
+      return [testId('org-1')];
     });
 
     await resolver.resolve(secret, request());

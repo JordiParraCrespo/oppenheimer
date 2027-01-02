@@ -11,7 +11,10 @@ export const botDocumentResponseSchema = z
       example: 3,
     }),
     updatedBy: z.enum(BOT_AUTHORS),
-    updatedByUserId: uuidSchema.nullable(),
+    updatedByUserId: uuidSchema.nullable().meta({
+      description:
+        'The person who last wrote it; null when the bot did, and once that account is deleted.',
+    }),
     updatedAt: instantSchema,
   })
   .meta({ id: 'BotDocumentResponseDto' });

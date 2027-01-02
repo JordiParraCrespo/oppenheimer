@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type {
   BotComputerLookMessage,
   BotComputerReadMessage,
@@ -42,7 +43,7 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  async write(hostId: string, change: BotHomeFileWrite): Promise<BotHomeFileOutcome> {
+  async write(hostId: HostId, change: BotHomeFileWrite): Promise<BotHomeFileOutcome> {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('bot.home.write')) return { kind: 'not_supported' };
@@ -68,7 +69,7 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
     return { kind: 'written' };
   }
 
-  async look(hostId: string, home: string): Promise<BotComputerLookOutcome> {
+  async look(hostId: HostId, home: string): Promise<BotComputerLookOutcome> {
     const message: BotComputerLookMessage = {
       type: 'bot.computer.look',
       commandId: randomUUID(),
@@ -82,7 +83,7 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
   }
 
   async read(
-    hostId: string,
+    hostId: HostId,
     home: string,
     target: BotComputerReadTarget,
   ): Promise<BotComputerReadOutcome> {
@@ -110,7 +111,7 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
 
   /** Sends a Computer-tab command and waits for its answer, or says why none came. */
   private async ask(
-    hostId: string,
+    hostId: HostId,
     message: BotComputerLookMessage | BotComputerReadMessage,
   ): Promise<
     | Exclude<LinkReply, { type: 'command.failed' }>

@@ -1,9 +1,12 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { OrganizationAnnouncementsPort } from '../application/organization-announcements.port';
 import type { WorkspaceLookupPort } from '../application/workspace-lookup.port';
 import type { InvitationRepositoryPort } from '../database/invitation.repository.port';
 import type { MemberRepositoryPort } from '../database/member.repository.port';
+import type { OrganizationRepositoryPort } from '../database/organization.repository.port';
 import type { OrganizationAccessRepositoryPort } from '../database/organization-access.repository.port';
+import type { PersonalWorkspaceRepositoryPort } from '../database/personal-workspace.repository.port';
 import type { InvitationAuthPort } from '../infrastructure/invitation-auth.port';
 import type { OrganizationAuthPort } from '../infrastructure/organization-auth.port';
 import type { WorkspaceAuthPort } from '../infrastructure/workspace-auth.port';
@@ -36,6 +39,37 @@ export function organizationAccessRepositoryFake(
   const fake = fakeOf<OrganizationAccessRepositoryPort>('OrganizationAccessRepositoryPort');
   return fake.track({
     revokeFor: vi.fn(answers.revokeFor ?? fake.unexpected('revokeFor')),
+  });
+}
+
+export type OrganizationRepositoryFake = PortFake<OrganizationRepositoryPort>;
+
+export function organizationRepositoryFake(
+  answers: Partial<OrganizationRepositoryPort> = {},
+): OrganizationRepositoryFake {
+  const fake = fakeOf<OrganizationRepositoryPort>('OrganizationRepositoryPort');
+  return fake.track({
+    findOrganization: vi.fn(answers.findOrganization ?? fake.unexpected('findOrganization')),
+    findWorkspace: vi.fn(answers.findWorkspace ?? fake.unexpected('findWorkspace')),
+    findWorkspaceMember: vi.fn(
+      answers.findWorkspaceMember ?? fake.unexpected('findWorkspaceMember'),
+    ),
+    findOrganizationsOf: vi.fn(
+      answers.findOrganizationsOf ?? fake.unexpected('findOrganizationsOf'),
+    ),
+    findWorkspacesOf: vi.fn(answers.findWorkspacesOf ?? fake.unexpected('findWorkspacesOf')),
+    findWorkspacesIn: vi.fn(answers.findWorkspacesIn ?? fake.unexpected('findWorkspacesIn')),
+  });
+}
+
+export type OrganizationAnnouncementsFake = PortFake<OrganizationAnnouncementsPort>;
+
+export function organizationAnnouncementsFake(
+  answers: Partial<OrganizationAnnouncementsPort> = {},
+): OrganizationAnnouncementsFake {
+  const fake = fakeOf<OrganizationAnnouncementsPort>('OrganizationAnnouncementsPort');
+  return fake.track({
+    announce: vi.fn(answers.announce ?? fake.unexpected('announce')),
   });
 }
 
@@ -126,5 +160,17 @@ export function memberRepositoryFake(
     findMembershipById: vi.fn(answers.findMembershipById ?? fake.unexpected('findMembershipById')),
     findMembers: vi.fn(answers.findMembers ?? fake.unexpected('findMembers')),
     findAccounts: vi.fn(answers.findAccounts ?? fake.unexpected('findAccounts')),
+  });
+}
+
+export type PersonalWorkspaceRepositoryFake = PortFake<PersonalWorkspaceRepositoryPort>;
+
+export function personalWorkspaceRepositoryFake(
+  answers: Partial<PersonalWorkspaceRepositoryPort> = {},
+): PersonalWorkspaceRepositoryFake {
+  const fake = fakeOf<PersonalWorkspaceRepositoryPort>('PersonalWorkspaceRepositoryPort');
+  return fake.track({
+    provision: vi.fn(answers.provision ?? fake.unexpected('provision')),
+    erase: vi.fn(answers.erase ?? fake.unexpected('erase')),
   });
 }

@@ -141,7 +141,7 @@ persistence policy.
   manual memo imports the React Compiler makes unnecessary.
 - `pnpm check:practices` — the written rules that a script can see in the code: a
   bare control, a nested ternary, markup that decides, a late answer that wins.
-  `scripts/practices/` is the list.
+  `scripts/practices/` is the list, a folder for each area.
 
 The full rules are `.agents/rules/frontend-architecture.md` and
 `packages/frontend/ARCHITECTURE.md`.

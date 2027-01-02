@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type CredentialApi,
   credentialFlows,
@@ -30,7 +33,7 @@ describe('API tokens & scopes (integration)', () => {
   const { call, signUp, resetPassword } = credentialFlows(() => api);
 
   /** Signed-in owner of the tokens under test. */
-  let user: { id: string; email: string; sessionToken: string };
+  let user: { id: UserId; email: string; sessionToken: string };
 
   beforeAll(async () => {
     api = await startCredentialApi();
@@ -528,19 +531,21 @@ describe('API tokens & scopes (integration)', () => {
         API_TOKEN_REPOSITORY,
       );
       const at = new Date();
+      const secondsLater = (count: number) =>
+        Time.fromDate(at).add(Duration.seconds(count)).toDate();
 
       await repository.touchLastUsedAt(created.id, at);
-      await repository.touchLastUsedAt(created.id, new Date(at.getTime() + 30_000));
+      await repository.touchLastUsedAt(created.id, secondsLater(30));
       const [row] = await dataSource.query('SELECT "lastUsedAt" FROM "api_token" WHERE id = $1', [
         created.id,
       ]);
       expect(new Date(row.lastUsedAt).getTime()).toBe(at.getTime());
 
-      await repository.touchLastUsedAt(created.id, new Date(at.getTime() + 61_000));
+      await repository.touchLastUsedAt(created.id, secondsLater(61));
       const [later] = await dataSource.query('SELECT "lastUsedAt" FROM "api_token" WHERE id = $1', [
         created.id,
       ]);
-      expect(new Date(later.lastUsedAt).getTime()).toBe(at.getTime() + 61_000);
+      expect(new Date(later.lastUsedAt)).toEqual(secondsLater(61));
     });
 
     it('refuses a token used from outside its IP allowlist', async () => {
@@ -664,7 +669,7 @@ describe('API tokens & scopes (integration)', () => {
 
   describe('owner standing', () => {
     /** A fresh account, so its ban or deactivation touches no other test. */
-    let owner: { id: string; email: string; sessionToken: string };
+    let owner: { id: UserId; email: string; sessionToken: string };
     let token: string;
 
     beforeAll(async () => {
@@ -825,7 +830,7 @@ describe('API tokens & scopes (integration)', () => {
         { action: 'read', subject: 'ApiToken' },
         { action: 'create', subject: 'ApiToken' },
       ]);
-      const organizationId = '66666666-6666-4666-8666-666666666666';
+      const organizationId = testId<OrganizationId>('66666666-6666-4666-8666-666666666666');
       const memberId = '77777777-7777-4777-8777-777777777777';
       await dataSource.query(
         `INSERT INTO "organization" ("id", "name", "slug", "createdAt")
@@ -880,7 +885,7 @@ describe('API tokens & scopes (integration)', () => {
     // event when staging them fails.
     it('revokes every pinned token once between two deliveries at once, or none when the write fails', async () => {
       const owner = await signUp('many-pins@example.com');
-      const organizationId = randomUUID();
+      const organizationId = newId<OrganizationId>();
       const names = ['pin-a', 'pin-b', 'pin-c'];
       const rows: { id: string }[] = await dataSource.query(
         `INSERT INTO "api_token" ("id", "userId", "name", "prefix", "tokenHash", "scopes", "organizationIds")

@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { TelegramDevicePort } from '../../application/telegram-device.port';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import { botReportOf } from '../../domain/telegram-bot-report.factory';
@@ -26,6 +27,7 @@ export class RecordTelegramStateCommandHandler
     private readonly accounts: TelegramAccountRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, report }: RecordTelegramStateCommand): Promise<void> {
@@ -41,7 +43,7 @@ export class RecordTelegramStateCommandHandler
       return;
     }
     const account = found.unwrap();
-    account.report(botReportOf(report));
+    account.report(botReportOf(report), this.clock.now().toDate());
     await this.accounts.save(account);
   }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
+import type { SessionId } from '@oppenheimer/shared';
 import type { DesktopPointerMessage, ProtocolMessage } from '@oppenheimer/shared/protocol';
 import type {
   AttachmentClosedReason,
@@ -89,7 +90,7 @@ export class LinkPortStream extends Duplex {
   };
 
   /** A connection to one of a session's ports. */
-  static toPort(link: RunnerLink, sessionId: string, port: number): LinkPortStream {
+  static toPort(link: RunnerLink, sessionId: SessionId, port: number): LinkPortStream {
     return new LinkPortStream(link, {
       open: (commandId, attachmentId) => ({
         type: 'port.open',

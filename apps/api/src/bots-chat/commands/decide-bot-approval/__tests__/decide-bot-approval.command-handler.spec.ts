@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type {
+  BotApprovalDecision,
+  BotStreamEvent,
+  OrganizationId,
+  Scope,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
@@ -10,6 +15,7 @@ import {
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
@@ -26,9 +32,10 @@ import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-
  * conditional write, or arrives on a card already decided, is `BOTS_016` and
  * announces nothing. The race is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -46,7 +53,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -95,6 +102,7 @@ function setup(
     approvals,
     turns,
     stream,
+    CALL_CLOCK,
   );
   const decide = (
     decision: BotApprovalDecision,
@@ -124,6 +132,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     await decide('approve', null, ['bots:write']);
     expect(approval).toMatchObject({
       status: 'approved',
+      decidedAt: CALL_AT,
       decidedByUserId: scope.userId,
       decidedWithScopes: ['bots:write'],
       result: null,
@@ -139,7 +148,11 @@ describe('DecideBotApprovalCommandHandler', () => {
   it('runs nothing on a no, and queues in the same write a turn told it was denied, with the note', async () => {
     const { bot, approval, decide, effects } = setup();
     await decide('deny', 'Use the staging host');
-    expect(approval).toMatchObject({ status: 'denied', note: 'Use the staging host' });
+    expect(approval).toMatchObject({
+      status: 'denied',
+      note: 'Use the staging host',
+      decidedAt: CALL_AT,
+    });
     const { runCall, continuation } = effects();
     expect(runCall).toBeUndefined();
     expect(continuation?.turn).toMatchObject({
@@ -233,7 +246,7 @@ describe('DecideBotApprovalCommandHandler', () => {
       role: 'event',
       event: { kind: 'approval', outcome: 'stopped', approvalId: approval.id },
     });
-    expect(turns.requestCancel).toHaveBeenCalledWith(asked, expect.any(Date));
+    expect(turns.requestCancel).toHaveBeenCalledWith(asked, CALL_AT);
     expect(published()).toEqual([
       { type: 'approval', approvalId: approval.id, status: 'denied' },
       expect.objectContaining({ type: 'approval_resolved', outcome: 'stopped' }),

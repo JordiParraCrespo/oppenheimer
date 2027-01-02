@@ -9,7 +9,12 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
-import type { BotDocumentName, BotSection } from '@oppenheimer/shared/schemas/bot';
+import { linesInPlace } from '@oppenheimer/shared/bots';
+import type {
+  BotDocumentName,
+  BotSection,
+  SaveBotMemoryDto,
+} from '@oppenheimer/shared/schemas/bot';
 import type {
   BotComputerFileResponse,
   BotComputerResponse,
@@ -22,6 +27,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
   type UseQueryResult,
+  useIsMutating,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -256,6 +262,19 @@ export function useSuspenseBotAndHosts(id: string) {
   return { bot: bot.data, hosts: hosts.data, error: bot.error ?? hosts.error };
 }
 
+/**
+ * Both documents. With the connection down the read fails rather than waits:
+ * a Reload that only waited would count as done, and what was typed be given up
+ * for a file nobody has read. A read that never waits is not sent again on its
+ * own as the connection returns, so that is asked for.
+ */
+const documentsQuery = (app: ReturnType<typeof useConsumerApp>, id: string) => ({
+  queryKey: botsKeys.documentList(id),
+  queryFn: () => app.bots.findDocuments(id),
+  networkMode: 'always' as const,
+  refetchOnReconnect: true,
+});
+
 /** Both documents, soul first, for a reader that draws nothing while they load. */
 export function useBotDocuments<TData = BotDocumentEntity[]>(
   id: string,
@@ -263,8 +282,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 ) {
   const app = useConsumerApp();
   return useQuery<BotDocumentEntity[], Error, TData>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
     ...options,
   });
 }
@@ -273,8 +291,7 @@ export function useBotDocuments<TData = BotDocumentEntity[]>(
 export function useSuspenseBotDocuments(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotDocumentEntity[], Error>({
-    queryKey: botsKeys.documentList(id),
-    queryFn: () => app.bots.findDocuments(id),
+    ...documentsQuery(app, id),
   });
 }
 
@@ -318,7 +335,7 @@ export function useSuspenseBotDocumentsAndMemory(id: string) {
   const app = useConsumerApp();
   const [documents, memory] = useSuspenseQueries({
     queries: [
-      { queryKey: botsKeys.documentList(id), queryFn: () => app.bots.findDocuments(id) },
+      documentsQuery(app, id),
       { queryKey: botsKeys.memoryList(id), queryFn: () => app.bots.findMemory(id) },
     ],
   });
@@ -359,7 +376,7 @@ export function useBotComputerFile(id: string, target: BotComputerTarget) {
   });
 }
 
-/** What a bot remembers, oldest first, under a Suspense `QueryState`. */
+/** What a bot remembers, in the order of its document, under a Suspense `QueryState`. */
 export function useSuspenseBotMemory(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotMemoryFactEntity[], Error>({
@@ -477,11 +494,18 @@ function settleGroups(
   );
 }
 
-/** A document the server answered with, written into the pair, and its history read again. */
+/**
+ * A document the server answered with, written into the pair, and its history
+ * read again. A read of the pair under way may have left before the save, so
+ * it is dropped, and the pair is read again for what it brought of the other.
+ */
 async function settleDocument(queryClient: QueryClient, id: string, saved: BotDocumentEntity) {
-  queryClient.setQueryData<BotDocumentEntity[]>(botsKeys.documentList(id), (rows) =>
+  const list = { queryKey: botsKeys.documentList(id), exact: true };
+  await queryClient.cancelQueries(list);
+  queryClient.setQueryData<BotDocumentEntity[]>(list.queryKey, (rows) =>
     rows?.map((row) => (row.name === saved.name ? saved : row)),
   );
+  void queryClient.invalidateQueries(list);
   await queryClient.invalidateQueries({ queryKey: botsKeys.revisions(id, saved.name) });
 }
 
@@ -669,12 +693,26 @@ export interface SaveBotDocumentVariables {
 /**
  * Save revision. A save over a revision somebody else saved since is refused
  * (`documentConflictRevision` reads the revision it is at), and the documents
- * are left as they are until the editor asks for them again.
+ * are left as they are until the editor asks for them again. With the
+ * connection down it fails at once and says so: waiting for it, a save would
+ * read as on its way, and again after a reload, with nothing sending it.
  */
 export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, input }) => app.bots.saveDocument(id, name, input),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
+
+/**
+ * {@link useSaveBotDocument} for one file, and whether a save sent through
+ * here is on its way: one begun by an editor that has closed since counts too.
+ */
+export function useBotDocumentSave(id: string, name: BotDocumentName) {
+  const mutationKey = botsKeys.documentSave(id, name);
+  const save = useSaveBotDocument({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  return { save, saving };
+}
 
 export interface RevertBotDocumentVariables {
   id: string;
@@ -682,15 +720,22 @@ export interface RevertBotDocumentVariables {
   revision: number;
 }
 
+/** Fails at once with the connection down, or it would land later over what was typed since. */
 export const useRevertBotDocument = mutation<BotDocumentEntity, RevertBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, revision }) => app.bots.revert(id, name, revision),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
 
-/** The editor's Reload after a conflict: the pair as it is now, and its histories. */
+/**
+ * The editor's Reload after a conflict: the pair as it is now, and its
+ * histories. With `throwOnError` it says when they could not be read, for a
+ * caller that gives something up for them.
+ */
 export function useReloadBotDocuments() {
   const queryClient = useQueryClient();
-  return (id: string) => queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) });
+  return (id: string, { throwOnError = false } = {}) =>
+    queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) }, { throwOnError });
 }
 
 export interface AddBotFactVariables {
@@ -700,7 +745,7 @@ export interface AddBotFactVariables {
 
 export const useAddBotFact = mutation<BotMemoryFactEntity, AddBotFactVariables>({
   run: (app, { id, content }) => app.bots.addFact(id, content),
-  update: (queryClient, added, { id }) => settleFacts(queryClient, id, (rows) => [...rows, added]),
+  update: (queryClient, added, { id }) => settleFacts(queryClient, id, (rows) => [added, ...rows]),
 });
 
 export interface UpdateBotFactVariables extends UpdateBotFactInput {
@@ -715,6 +760,77 @@ export const useUpdateBotFact = mutation<BotMemoryFactEntity, UpdateBotFactVaria
     return saved.scope === 'person' || scope ? refreshSharedMemory(queryClient) : undefined;
   },
 });
+
+/** The list after a save, in the order the API reads it in from then on. */
+function withSaved(
+  facts: readonly BotMemoryFactEntity[],
+  saved: readonly BotMemoryFactEntity[],
+  { changed, added, removed }: SaveBotMemoryDto,
+): BotMemoryFactEntity[] {
+  const gone = new Set(removed.map(({ id }) => id));
+  const listed = new Set(facts.map(({ id }) => id));
+  const now = new Map(saved.map((fact) => [fact.id, fact]));
+  const kept = [
+    ...saved.filter(({ id }) => !listed.has(id)),
+    ...facts.filter(({ id }) => !gone.has(id)).map((fact) => now.get(fact.id) ?? fact),
+  ];
+  return linesInPlace(
+    kept,
+    [...changed, ...added].flatMap(({ id, after }) => (after === undefined ? [] : { id, after })),
+  );
+}
+
+export interface SaveBotMemoryVariables {
+  id: string;
+  save: SaveBotMemoryDto;
+}
+
+/**
+ * The memory saved as one document. The answer is the facts it changed and
+ * added, put in the list as they are now; a read that was under way is made
+ * again, since it may be older. A fact shared with the person's other bots,
+ * before the save or after it, is read again there.
+ */
+const useSaveBotMemory = mutation<BotMemoryFactEntity[], SaveBotMemoryVariables>({
+  networkMode: 'always',
+  run: (app, { id, save }) => app.bots.saveMemory(id, save),
+  update: async (queryClient, saved, { id, save }) => {
+    const list = { queryKey: botsKeys.memoryList(id), exact: true };
+    const touched = [...save.changed, ...save.removed];
+    const shared =
+      touched.some((line) => isSharedFact(queryClient, id, line.id)) ||
+      saved.some((fact) => fact.scope === 'person');
+    const reading = queryClient.isFetching(list) > 0;
+    await queryClient.cancelQueries(list);
+    queryClient.setQueryData<BotMemoryFactEntity[]>(
+      list.queryKey,
+      (facts) => facts && withSaved(facts, saved, save),
+    );
+    if (reading) void queryClient.invalidateQueries(list);
+    if (shared) await refreshSharedMemory(queryClient);
+  },
+});
+
+/** The save, and whether one is on its way: one begun by an editor that has closed since counts too. */
+export function useBotMemorySave(id: string) {
+  const mutationKey = botsKeys.memorySave(id);
+  const save = useSaveBotMemory({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  const queryClient = useQueryClient();
+  /** The facts as last read, which a list read while the save was on its way has replaced. */
+  const lastRead = () => queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id));
+  return { save, saving, lastRead };
+}
+
+/** What the bot remembers now, after a save that was refused; rejects when it could not be read. */
+export function useReloadBotMemory() {
+  const queryClient = useQueryClient();
+  return async (id: string): Promise<BotMemoryFactEntity[]> => {
+    const queryKey = botsKeys.memoryList(id);
+    await queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: true });
+    return queryClient.getQueryData<BotMemoryFactEntity[]>(queryKey) ?? [];
+  };
+}
 
 export interface DeleteBotFactVariables {
   id: string;
@@ -738,14 +854,14 @@ export const useSavePersonAbout = mutation<PersonAbout, string>({
   },
 });
 
-/** Forget everything: the bot keeps its soul and instructions. */
+/** Forget everything the bot keeps: not its soul and instructions, nor the facts another bot shares with it. */
 export const useClearBotMemory = mutation<void, string>({
   run: (app, id) => app.bots.clearMemory(id),
   update: (queryClient, _data, id) => {
     const shared = queryClient
       .getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id))
       ?.some((row) => row.scope === 'person' && row.botId === id);
-    queryClient.setQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id), []);
+    settleFacts(queryClient, id, (facts) => facts.filter((fact) => fact.botId !== id));
     return shared ? refreshSharedMemory(queryClient) : undefined;
   },
 });

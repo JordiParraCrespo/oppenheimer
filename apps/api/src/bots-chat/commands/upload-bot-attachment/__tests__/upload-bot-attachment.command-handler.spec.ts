@@ -1,11 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { botAttachmentRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { BotAttachmentStorePolicy } from '../../../application/messages/bot-attachment-store.policy';
 import type { BotAttachmentRepositoryPort } from '../../../database/bot-attachment.repository.port';
 import type { BotAttachmentEntity } from '../../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../../infrastructure/bot-attachment-files.port';
 import { UploadBotAttachmentCommand } from '../upload-bot-attachment.command';
 import { UploadBotAttachmentCommandHandler } from '../upload-bot-attachment.command-handler';
 
@@ -15,9 +19,10 @@ import { UploadBotAttachmentCommandHandler } from '../upload-bot-attachment.comm
  * refused, with nothing stored, when it is not an image a bot takes, too
  * large, or for a bot whose model reads no images.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -28,7 +33,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 
 function setup(provider: BotEntity['provider'] = 'anthropic') {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Ada',
     description: '',
@@ -40,15 +45,13 @@ function setup(provider: BotEntity['provider'] = 'anthropic') {
   const attachments = {
     insert: vi.fn(async (_attachment: BotAttachmentEntity) => undefined),
   } satisfies Partial<BotAttachmentRepositoryPort>;
-  const files = {
-    store: vi.fn(async (_key: string, _file: Buffer, _mimeType: string) => undefined),
-    read: vi.fn(),
-    remove: vi.fn(async () => undefined),
-  } satisfies BotAttachmentFilesPort;
+  const files = botAttachmentFilesFake({
+    store: async (_key: string, _file: Buffer, _mimeType: string) => undefined,
+    remove: async () => undefined,
+  });
   const handler = new UploadBotAttachmentCommandHandler(
-    { bot: async () => bot } satisfies BotLookupPort,
-    botAttachmentRepositoryFake(attachments),
-    files,
+    botLookupFake({ bot: async () => bot }),
+    new BotAttachmentStorePolicy(botAttachmentRepositoryFake(attachments), files),
   );
   const upload = (file: Buffer, name = 'screenshot.png') =>
     handler.execute(new UploadBotAttachmentCommand({ scope, botId: bot.id, file, name }));

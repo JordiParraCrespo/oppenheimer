@@ -10,8 +10,10 @@ import {
   OutboxService,
   uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
+import { ProjectChangedDomainEvent } from '../domain/events/project-changed.domain-event';
 import {
   type ProjectEntity,
   UNASSIGNED_PROJECT_NAME,
@@ -140,7 +142,7 @@ export class ProjectRepository
    */
   archiveIfUnused(
     scope: AccessScope,
-    projectId: string,
+    projectId: ProjectId,
     now: Date,
     stillInUse: () => Promise<boolean>,
   ): Promise<ArchiveOutcome> {
@@ -156,7 +158,7 @@ export class ProjectRepository
     });
   }
 
-  restoreIfArchived(scope: AccessScope, projectId: string, now: Date): Promise<RestoreOutcome> {
+  restoreIfArchived(scope: AccessScope, projectId: ProjectId, now: Date): Promise<RestoreOutcome> {
     return this.withLockedProject(scope, projectId, async (project, manager) => {
       if (!project.isArchived) return { result: 'active' as const, project };
 
@@ -174,7 +176,7 @@ export class ProjectRepository
    */
   private async withLockedProject<Outcome>(
     scope: AccessScope,
-    projectId: string,
+    projectId: ProjectId,
     decide: (project: ProjectEntity, manager: EntityManager) => Promise<Outcome>,
   ): Promise<Outcome | { result: 'not-found' }> {
     const [reachable, parameters] = this.scopedQuery(scope)
@@ -292,7 +294,7 @@ export class ProjectRepository
     return this.withRepositories(record);
   }
 
-  async eraseWorkspace(organizationId: string): Promise<void> {
+  async eraseWorkspace(organizationId: OrganizationId): Promise<void> {
     await this.repository.delete({ organizationId });
   }
 
@@ -301,21 +303,37 @@ export class ProjectRepository
    * `unassigned` unless a project of the workspace already holds it, else that
    * with the first eight characters of the new id; `ON CONFLICT DO NOTHING`
    * covers both the one-per-workspace index and a slug race, and either way the
-   * workspace ends with exactly one Unassigned project.
+   * workspace ends with exactly one Unassigned project. A workspace deleted since
+   * it was asked for gets none. The change the console hears of commits with the row.
    */
-  async provisionUnassigned(organizationId: string): Promise<void> {
+  async provisionUnassigned(organizationId: OrganizationId): Promise<void> {
     const table = this.repository.metadata.tableName;
-    await this.repository.query(
-      `INSERT INTO "${table}" ("id", "organizationId", "name", "slug", "isUnassigned")
+    await this.outbox.transaction(async (manager) => {
+      const written: { id: ProjectId }[] = await manager.query(
+        `INSERT INTO "${table}" ("id", "organizationId", "name", "slug", "isUnassigned")
        SELECT id, $1, $2,
               CASE WHEN EXISTS (
                 SELECT 1 FROM "${table}" WHERE "organizationId" = $1 AND "slug" = $3
               ) THEN $3 || '-' || substr(id::text, 1, 8) ELSE $3 END,
               true
          FROM (SELECT gen_random_uuid() AS id) minted
-       ON CONFLICT DO NOTHING`,
-      [organizationId, UNASSIGNED_PROJECT_NAME, UNASSIGNED_PROJECT_SLUG],
-    );
+        WHERE EXISTS (SELECT 1 FROM "organization" WHERE "id" = $1)
+       ON CONFLICT DO NOTHING
+       RETURNING "id"`,
+        [organizationId, UNASSIGNED_PROJECT_NAME, UNASSIGNED_PROJECT_SLUG],
+      );
+      await this.outbox.stageEvents(
+        manager,
+        written.map(
+          ({ id }) =>
+            new ProjectChangedDomainEvent({
+              aggregateId: id,
+              organizationId,
+              reason: 'the workspace was given its Unassigned project',
+            }),
+        ),
+      );
+    });
   }
 
   /** One project and its repositories, read by the id the scoped read verified. */
@@ -331,7 +349,7 @@ export class ProjectRepository
    * declares no resource and carries no scoping of its own.
    */
   private async repositoriesOf(
-    projectIds: readonly string[],
+    projectIds: readonly ProjectId[],
     manager: EntityManager = this.repository.manager,
   ): Promise<Map<string, ProjectRepositoryOrmEntity[]>> {
     const byProject = new Map<string, ProjectRepositoryOrmEntity[]>();

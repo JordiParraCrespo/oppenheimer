@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { BotUsage } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
-import { botUsageTotals, modelShares, uncachedInput } from '../bot-usage';
+import { botUsageTotals, modelShares } from '../bot-usage';
 
 /**
  * What the `/usage` card reads off a bot's usage. What breaks this: the
@@ -45,13 +45,6 @@ describe('botUsageTotals', () => {
     const empty = { ...usage, models: [], background: [] };
     expect(botUsageTotals(empty).cacheHitPercent).toBeNull();
     expect(modelShares(empty)).toEqual([]);
-  });
-});
-
-describe('uncachedInput', () => {
-  it('is the input neither read from the cache nor written to it, never below zero', () => {
-    expect(uncachedInput(counts(9_000, 0, 8_000, 500))).toBe(500);
-    expect(uncachedInput(counts(10, 0, 20, 0))).toBe(0);
   });
 });
 

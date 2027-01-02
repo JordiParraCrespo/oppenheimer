@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { testId } from '../../__tests__/ids.spec-support';
 import { migrationFiles } from '../../config/migration-paths';
 import {
   groupSessionHits,
@@ -91,11 +92,11 @@ describe('session search policy', () => {
   it('groups ranked rows by session, in the order of each session’s best hit', () => {
     expect(
       groupSessionHits([
-        { sessionId: 'b', hit: 1 },
-        { sessionId: 'b', hit: 2 },
-        { sessionId: 'a', hit: 3 },
-        { sessionId: 'c', hit: 4 },
-        { sessionId: 'a', hit: 5 },
+        { sessionId: testId('b'), hit: 1 },
+        { sessionId: testId('b'), hit: 2 },
+        { sessionId: testId('a'), hit: 3 },
+        { sessionId: testId('c'), hit: 4 },
+        { sessionId: testId('a'), hit: 5 },
       ]),
     ).toEqual([
       { sessionId: 'b', hits: [1, 2] },

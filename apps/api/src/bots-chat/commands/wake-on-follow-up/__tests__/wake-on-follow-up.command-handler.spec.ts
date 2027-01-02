@@ -9,6 +9,9 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -20,10 +23,12 @@ import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
 import { BotFollowUpResolver } from '../../../application/follow-ups/bot-follow-up.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
+import { checkBackDelayMinutes } from '../../../domain/follow-ups/bot-check-back.policy';
 import { BotFollowUpEntity } from '../../../domain/follow-ups/bot-follow-up.entity';
 import {
   type FollowUpJob,
@@ -49,7 +54,7 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
       },
       findQueuedBySourcePrefix: async (_organizationId, _botId, prefix) =>
         queued.filter((turn) => turn.status === 'queued' && turn.sourceKey?.startsWith(prefix)),
-      findRunningIn: async () => null,
+      findRunningIn: async () => None,
       finish: async () => true,
       requestCancel: async () => true,
     }),
@@ -61,14 +66,15 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnFollowUpCommandHandler(
     store,
     botModelAccessResolverFake(access),
     botOwnerScopeResolverFake(owners),
-    new BotFollowUpResolver(store, turns, stream),
+    new BotFollowUpResolver(store, turns, stream, CALL_CLOCK),
+    CALL_CLOCK,
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));
 
@@ -76,16 +82,16 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   async function promise(
     props: { notify?: 'changes' | 'outcome' | 'success'; deadlineAt?: Date } = {},
   ): Promise<FollowUpJob> {
-    const now = new Date();
+    const now = CALL_AT;
     const followUp = BotFollowUpEntity.start({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-1',
       conversationId: 'bot-1',
       target: 'staging.example.com/health',
       condition: 'answers 200 with status ok',
       notify: props.notify ?? 'outcome',
-      deadlineAt: props.deadlineAt ?? new Date(now.getTime() + 3 * 60 * 60_000),
+      deadlineAt: props.deadlineAt ?? Time.fromDate(now).add(Duration.hours(3)).toDate(),
       credentialScopes: ['bots:write', 'sessions:read'],
       timeZone: 'Europe/Madrid',
       now,
@@ -115,7 +121,14 @@ describe('WakeOnFollowUpCommandHandler', () => {
       timeZone: 'Europe/Madrid',
     });
     expect(store.stored(job.followUpId).looks).toBe(1);
-    expect(store.jobs.at(-1)).toMatchObject({ followUpId: job.followUpId, step: 1, kind: 'look' });
+    expect(store.jobs.at(-1)).toMatchObject({
+      followUpId: job.followUpId,
+      step: 1,
+      kind: 'look',
+      at: CALL_CLOCK.now()
+        .add(Duration.minutes(checkBackDelayMinutes(1)))
+        .toDate(),
+    });
   });
 
   // What breaks this: a job retried after its look claimed the count waking
@@ -157,7 +170,7 @@ describe('WakeOnFollowUpCommandHandler', () => {
       if (!raced) {
         raced = true;
         const report = store.stored(job.followUpId);
-        report.record('unchanged', { state: null, evidence: null }, new Date());
+        report.record('unchanged', { state: null, evidence: null }, CALL_AT);
         await write(report, null);
       }
       return write(followUp, next);
@@ -175,10 +188,24 @@ describe('WakeOnFollowUpCommandHandler', () => {
     const job = await promise();
     await run(job);
     const followUp = store.stored(job.followUpId);
-    followUp.record('done', { state: '200 ok', evidence: '200 {status: ok}' }, new Date());
+    followUp.record('done', { state: '200 ok', evidence: '200 {status: ok}' }, CALL_AT);
     await store.write(followUp, null);
     await run(store.jobs.at(-1) as FollowUpJob);
     expect(queued).toHaveLength(1);
+  });
+
+  // What breaks this: a chat cleared with a check queued failing the job,
+  // which the worker then retries for nothing.
+  it('is done for a follow-up that is gone, before its first read or after a lost write', async () => {
+    const { store, queued, run, promise } = setup();
+    const job = await promise();
+    const kept = store.stored(job.followUpId);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(None);
+    await run(job);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(Some(kept)).mockResolvedValueOnce(None);
+    vi.spyOn(store, 'write').mockResolvedValueOnce(false);
+    await run(job);
+    expect(queued).toHaveLength(0);
   });
 
   // What breaks this: a cancel with a job already queued still telling the
@@ -187,7 +214,7 @@ describe('WakeOnFollowUpCommandHandler', () => {
     const { store, queued, run, promise } = setup();
     const job = await promise();
     const followUp = store.stored(job.followUpId);
-    followUp.cancel(new Date());
+    followUp.cancel(CALL_AT);
     await store.write(followUp, null);
     await run(job);
     expect(queued).toHaveLength(0);
@@ -201,12 +228,12 @@ describe('WakeOnFollowUpCommandHandler', () => {
     turns.enqueueOnce.mockImplementationOnce(async (turn) => {
       queued.push(turn);
       const followUp = store.stored(job.followUpId);
-      followUp.cancel(new Date());
+      followUp.cancel(CALL_AT);
       await store.write(followUp, null);
       return { outcome: 'staged', turnId: turn.id };
     });
     await run(job);
-    expect(queued[0].status).toBe('cancelled');
+    expect(queued[0]).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
     expect(turns.finish).toHaveBeenCalledWith(queued[0], expect.anything());
   });
 
@@ -223,13 +250,19 @@ describe('WakeOnFollowUpCommandHandler', () => {
     // twice when its expiry job is delivered twice.
     it('expires on its expiry job and queues one turn telling the person', async () => {
       const { store, queued, run, promise } = setup({});
-      const job = await promise({ deadlineAt: new Date(Date.now() + 30_000) });
+      const job = await promise({
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
+      });
       await run(job);
       const expiry = store.jobs.at(-1) as FollowUpJob;
       expect(expiry.kind).toBe('expire');
       await run(expiry);
       await run(expiry);
-      expect(store.stored(job.followUpId)).toMatchObject({ status: 'expired', nextCheckAt: null });
+      expect(store.stored(job.followUpId)).toMatchObject({
+        status: 'expired',
+        nextCheckAt: null,
+        endedAt: CALL_AT,
+      });
       expect(queued.map((turn) => turn.sourceKey)).toEqual([
         `check_back:${job.followUpId}:0`,
         `check_back:${job.followUpId}:expired`,
@@ -240,7 +273,9 @@ describe('WakeOnFollowUpCommandHandler', () => {
     // retried job skipped it, so the person never hears it gave up.
     it('tells the expiry on a retry when queueing it failed the first time', async () => {
       const { store, queued, turns, run, promise } = setup();
-      const job = await promise({ deadlineAt: new Date(Date.now() + 30_000) });
+      const job = await promise({
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
+      });
       await run(job);
       const expiry = store.jobs.at(-1) as FollowUpJob;
       turns.enqueueOnce.mockRejectedValueOnce(new Error('lock timeout'));
@@ -254,7 +289,10 @@ describe('WakeOnFollowUpCommandHandler', () => {
 
     it('expires quietly when the follow-up tells only a success', async () => {
       const { store, queued, run, promise } = setup();
-      const job = await promise({ notify: 'success', deadlineAt: new Date(Date.now() + 30_000) });
+      const job = await promise({
+        notify: 'success',
+        deadlineAt: Time.fromDate(CALL_AT).add(Duration.seconds(30)).toDate(),
+      });
       await run(job);
       await run(store.jobs.at(-1) as FollowUpJob);
       expect(store.stored(job.followUpId).status).toBe('expired');

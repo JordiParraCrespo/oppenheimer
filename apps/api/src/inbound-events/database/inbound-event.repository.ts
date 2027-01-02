@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, Repository } from 'typeorm';
 import type { MatchingEvents, MatchingEventsQuery } from '../application/inbound-event-lookup.port';
@@ -26,6 +26,9 @@ export const PROCESS_DELIVERY_JOB = 'process';
  */
 export const INBOUND_EVENT_INSERT_BATCH = 500;
 
+/** How much of why a delivery last failed is kept beside it. */
+const LAST_ERROR_MAX_CHARS = 2000;
+
 const INSERT_COLUMN_LIST = INBOUND_EVENT_INSERT_COLUMNS.map((column) => `"${column}"`).join(', ');
 
 /** `($1,…,$14),($15,…,$28),…` for `rows` rows. */
@@ -39,7 +42,7 @@ function insertPlaceholders(rows: number): string {
 }
 
 /** The unique `UQ_inbound_event_organization_external` holds, as a map key. */
-function businessKey(organizationId: string, source: string, externalId: string): string {
+function businessKey(organizationId: OrganizationId, source: string, externalId: string): string {
   return JSON.stringify([organizationId, source, externalId]);
 }
 
@@ -123,7 +126,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
 
   async recordProcessed(
     delivery: InboundDelivery,
-    organizationIds: readonly string[],
+    organizationIds: readonly OrganizationId[],
     events: readonly ExternalEvent[],
   ): Promise<number> {
     return this.outbox.transaction(async (manager) => {
@@ -147,7 +150,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
         const batch = rows.slice(start, start + INBOUND_EVENT_INSERT_BATCH);
         const inserted: {
           id: string;
-          organizationId: string;
+          organizationId: OrganizationId;
           source: string;
           externalId: string;
         }[] = await manager.query(
@@ -203,7 +206,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
   async markFailed(id: string, error: string): Promise<void> {
     await this.dataSource.query(
       `UPDATE "inbound_delivery" SET "status" = 'failed', "lastError" = $2 WHERE "id" = $1`,
-      [id, error.slice(0, 2000)],
+      [id, error.slice(0, LAST_ERROR_MAX_CHARS)],
     );
   }
 
@@ -253,7 +256,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
     });
   }
 
-  async findOne(organizationId: string, id: string): Promise<Option<StoredExternalEvent>> {
+  async findOne(organizationId: OrganizationId, id: string): Promise<Option<StoredExternalEvent>> {
     const record = await this.events.findOneBy({ organizationId, id });
     return record ? Some(this.mapper.eventToDomain(record)) : None;
   }

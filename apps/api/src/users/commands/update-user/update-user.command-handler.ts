@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { AccountChangePort } from '../../application/account-change.port';
@@ -18,7 +18,7 @@ import { UpdateUserCommand } from './update-user.command';
  * themselves (`UserDeactivatedDomainEventHandler`).
  */
 @CommandHandler(UpdateUserCommand)
-export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserCommand, AggregateID> {
+export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserCommand, UserId> {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepositoryPort,
@@ -26,16 +26,20 @@ export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserComma
     private readonly sessionCache: SessionCachePort,
     @Inject(ACCOUNT_CHANGE)
     private readonly accountChange: AccountChangePort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateUserCommand): Promise<AggregateID> {
+  async execute(command: UpdateUserCommand): Promise<UserId> {
     await this.accountChange.assertMayChange(command.actorId, command.userId);
     const found = await this.userRepository.edit(command.userId, (account) =>
-      account.updateProfile({
-        firstName: command.firstName,
-        lastName: command.lastName,
-        isActive: command.isActive,
-      }),
+      account.updateProfile(
+        {
+          firstName: command.firstName,
+          lastName: command.lastName,
+          isActive: command.isActive,
+        },
+        this.clock.now().toDate(),
+      ),
     );
     const user = requireFound(found, UserNotFoundError);
     await this.sessionCache.refreshUser(user.id);

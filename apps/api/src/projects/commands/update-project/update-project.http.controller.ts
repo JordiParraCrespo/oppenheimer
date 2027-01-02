@@ -8,10 +8,11 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -21,6 +22,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
 import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
+import { FindProjectQuery } from '../../queries/find-project/find-project.query';
 import { UpdateProjectCommand } from './update-project.command';
 import { UpdateProjectRequest } from './update-project.request.dto';
 
@@ -33,6 +35,7 @@ import { UpdateProjectRequest } from './update-project.request.dto';
 export class UpdateProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly mapper: ProjectResponseMapper,
   ) {}
 
@@ -53,8 +56,9 @@ export class UpdateProjectHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'The repository list is not one a project can hold',
-    code: 'PROJECTS_006',
+    description:
+      'The repository list is not one a project can hold, an invalid body, or a name of only spaces',
+    code: ['PROJECTS_006', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED'],
   })
   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   @ApiProblemResponse({
@@ -69,13 +73,14 @@ export class UpdateProjectHttpController {
   })
   async update(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: ProjectId,
     @Body() body: UpdateProjectRequest,
   ): Promise<ProjectResponseDto> {
-    // The command returns the saved aggregate, so there is no follow-up query:
-    // the write already read the row back through the caller's scope.
-    const project = await this.commandBus.execute<UpdateProjectCommand, ProjectEntity>(
+    await this.commandBus.execute<UpdateProjectCommand, void>(
       new UpdateProjectCommand({ scope, projectId: id, changes: body }),
+    );
+    const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
+      new FindProjectQuery({ scope, projectId: id }),
     );
     return this.mapper.toResponse(project);
   }

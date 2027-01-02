@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -18,7 +19,7 @@ export class InvitationOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar' })
   email!: string;
@@ -33,7 +34,7 @@ export class InvitationOrmEntity {
   teamId!: string | null;
 
   @Column({ type: 'uuid' })
-  inviterId!: string;
+  inviterId!: UserId;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE })
   expiresAt!: Date;

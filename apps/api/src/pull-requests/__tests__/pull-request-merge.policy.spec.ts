@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkStateOf,
+  checkTallyOf,
   latestVerdicts,
   type MergeFacts,
   mergeBlocker,
@@ -74,6 +76,11 @@ describe('the path to merge', () => {
       }),
     ).toEqual({ checks: 'failed', conflicts: 'failed', merge: 'pending' });
   });
+
+  it('waits on checks GitHub would not show, and passes a head that has none', () => {
+    expect(mergeGates({ ...READY, checks: 'unavailable' }).checks).toBe('pending');
+    expect(mergeGates({ ...READY, checks: 'none' }).checks).toBe('done');
+  });
 });
 
 describe('each reviewer’s latest verdict', () => {
@@ -95,5 +102,35 @@ describe('whose queue a pull request is in', () => {
   // (`stored-pull-requests.integration.spec.ts`).
   it.each(SCOPE_CASES)('$name: $scope', ({ pull, viewer, scope }) => {
     expect(scopeOf(pull, viewer)).toBe(scope);
+  });
+});
+
+// GitHub refusing the checks must not read as a head that has none: "none"
+// says ready to merge, "unavailable" says we could not look.
+describe('the checks of a head', () => {
+  const TALLY = { state: 'failing', total: 3, passed: 1, failed: 1, pending: 1 } as const;
+
+  it('stand as GitHub said, and unavailable when it would not', () => {
+    expect(checkStateOf({ state: 'none' })).toBe('none');
+    expect(checkStateOf(null)).toBe('unavailable');
+  });
+
+  it('are counted with the ones that failed, none named when none was read', () => {
+    expect(checkTallyOf({ ...TALLY, failing: ['lint'] })).toStrictEqual({
+      ...TALLY,
+      failing: ['lint'],
+    });
+    expect(checkTallyOf(TALLY)).toStrictEqual({ ...TALLY, failing: [] });
+  });
+
+  it('count nothing when GitHub would not show them', () => {
+    expect(checkTallyOf(null)).toStrictEqual({
+      state: 'unavailable',
+      total: 0,
+      passed: 0,
+      failed: 0,
+      pending: 0,
+      failing: [],
+    });
   });
 });

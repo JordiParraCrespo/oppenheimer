@@ -5,6 +5,7 @@ import {
   BOT_SKILL_NAME_PATTERN,
   type BotAuthor,
   type BotMessageRole,
+  oneLine,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from '../messages/bot-history.policy';
@@ -375,22 +376,6 @@ export function skillReviewChange(
   return { ok: true, change: { kind: 'patch', skill: existing.name, body: patch.body } };
 }
 
-/**
- * Whether a refused review is final: the provider refused the request for
- * itself (past the model's context, its content) or for the account (a spent
- * quota, a refused key), which the same request asked again only pays for.
- */
-export function isFinalRefusal(failure: string | null): boolean {
-  return failure !== null && FINAL_REFUSALS.has(failure);
-}
-
-const FINAL_REFUSALS: ReadonlySet<string> = new Set([
-  'context',
-  'refused',
-  'usage_limit',
-  'credential',
-]);
-
 function stepSkillName(step: SkillReviewStep): string | null {
   const input = step.input;
   if (!input || typeof input !== 'object') return null;
@@ -411,8 +396,4 @@ function stepInput(input: unknown): string {
 function cut(text: string, max: number): string {
   const points = Array.from(text);
   return points.length > max ? `${points.slice(0, max).join('')}…` : text;
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
 }

@@ -1,9 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class UpdateMemberRoleCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly memberId: string;
   readonly role: string;
 

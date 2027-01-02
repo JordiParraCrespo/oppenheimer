@@ -10,8 +10,9 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -49,9 +50,10 @@ export class UpdateMemberRoleHttpController {
       'Changes the role in the organization and what it lets the member do in the product, or neither.',
   })
   @ApiResponse({ status: 200, type: MemberResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateRole(
     @Req() req: Request,
-    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,
     @Param('memberId', ParseUUIDPipe) memberId: string,
     @Body() body: UpdateMemberRoleRequest,
   ): Promise<MemberResponseDto> {

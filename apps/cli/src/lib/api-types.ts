@@ -1,5 +1,16 @@
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type { AutomationStatus } from '@oppenheimer/shared/automations';
+import type {
+  BotApprovalStatus,
+  BotMessageRole,
+  BotTurnStatus,
+} from '@oppenheimer/shared/schemas/bot';
+import type {
+  SessionGroup,
+  SessionState as SessionLifecycle,
+  SessionPlace,
+} from '@oppenheimer/shared/schemas/session';
+import type { SessionAgentReportState } from '@oppenheimer/shared/schemas/session-agent-report';
 import type { PermissionGroup, Scope } from '@oppenheimer/shared/scopes';
 
 /** `GET /sessions/{id}/transcript`: the shared schema's type, which the API answers verbatim. */
@@ -112,13 +123,7 @@ export interface Repository {
 }
 
 /** What a session's dot says: the derived group, computed on read. */
-export type SessionState =
-  | 'working'
-  | 'waiting-on-you'
-  | 'ready-for-review'
-  | 'landing'
-  | 'idle'
-  | 'resolved';
+export type SessionState = SessionGroup;
 
 /** What the agent waits on: a question it asked, or a permission dialog. */
 export type SessionDecision =
@@ -126,7 +131,7 @@ export type SessionDecision =
   | { kind: 'permission'; id: string; title: string; detail: string | null };
 
 export interface SessionAgentReport {
-  state: 'idle' | 'working' | 'done' | 'blocked' | 'error';
+  state: SessionAgentReportState;
   message: string | null;
   title: string | null;
 }
@@ -138,9 +143,9 @@ export interface Session {
   name: string;
   slug: string;
   agent: string;
-  place: 'worktree' | 'folder' | 'cloud';
+  place: SessionPlace;
   state: SessionState;
-  lifecycle: 'starting' | 'open' | 'failed' | 'resolved';
+  lifecycle: SessionLifecycle;
   lastEventAt?: string | null;
   checkouts: { repositoryFullName: string; branch: string; baseBranch: string }[];
   hints: string[];
@@ -195,14 +200,14 @@ export interface Bot {
 
 export interface BotTurn {
   id: string;
-  status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
+  status: BotTurnStatus;
   error: string | null;
 }
 
 export interface BotMessage {
   id: string;
   turnId: string | null;
-  role: 'user' | 'assistant' | 'activity' | 'event';
+  role: BotMessageRole;
   content: string;
   createdAt: string;
 }
@@ -213,7 +218,7 @@ export interface BotApproval {
   turnId: string;
   tool: string;
   summary: string;
-  status: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+  status: BotApprovalStatus;
 }
 
 /** One page of `GET /bots/:id/approvals`. */

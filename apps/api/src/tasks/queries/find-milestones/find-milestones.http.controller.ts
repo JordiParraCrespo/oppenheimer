@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import {
   MILESTONES_PAGE_SIZE,
   MILESTONES_QUERY_MAX,
@@ -73,6 +73,11 @@ export class FindMilestonesHttpController {
     description: 'The previous page’s `meta.nextCursor`.',
   })
   @ApiResponse({ status: 200, type: MilestonePageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit or a filter is not one it takes, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindMilestonesRequest,

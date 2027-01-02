@@ -4,6 +4,7 @@
  * session to wake; a task merely starting or working asks none. What each wake
  * then does is `wake-subscribed-bot.command-handler.spec.ts`.
  */
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
 import { WakeOnAgentNoticeCommand } from '../../commands/wake-on-agent-notice/wake-on-agent-notice.command';
@@ -28,7 +29,11 @@ describe('BotSessionWakeDomainEventHandler', () => {
   // that delegated the work never learns its agent asked for something.
   it('asks each subscription to the session to hear a notice its agent sent, by its id', async () => {
     const { commands, handler } = setup(['sub-1', 'sub-2']);
-    await handler.onNotice({ aggregateId: 'session-1', organizationId: 'org-1', noticeId: 'n-1' });
+    await handler.onNotice({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      noticeId: 'n-1',
+    });
     const woken = commands.execute.mock.calls.map(
       ([command]) => command as WakeOnAgentNoticeCommand,
     );
@@ -41,7 +46,11 @@ describe('BotSessionWakeDomainEventHandler', () => {
 
   it('asks each subscription to the session to wake when its task needs input or ends', async () => {
     const { subscriptions, commands, handler } = setup(['sub-1', 'sub-2']);
-    await handler.onTurn({ aggregateId: 'session-1', organizationId: 'org-1', to: 'completed' });
+    await handler.onTurn({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      to: 'completed',
+    });
     expect(subscriptions.findIdsForSession).toHaveBeenCalledWith('org-1', 'session-1');
     const woken = commands.execute.mock.calls.map(
       ([command]) => command as WakeSubscribedBotCommand,
@@ -52,8 +61,16 @@ describe('BotSessionWakeDomainEventHandler', () => {
 
   it('looks at nothing while a task is queued or working', async () => {
     const { subscriptions, commands, handler } = setup(['sub-1']);
-    await handler.onTurn({ aggregateId: 'session-1', organizationId: 'org-1', to: 'in_progress' });
-    await handler.onTurn({ aggregateId: 'session-1', organizationId: 'org-1', to: 'queued' });
+    await handler.onTurn({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      to: 'in_progress',
+    });
+    await handler.onTurn({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      to: 'queued',
+    });
     expect(subscriptions.findIdsForSession).not.toHaveBeenCalled();
     expect(commands.execute).not.toHaveBeenCalled();
   });
@@ -61,9 +78,17 @@ describe('BotSessionWakeDomainEventHandler', () => {
   // What breaks this: a subscription to a closed session waiting for ever.
   it('asks the subscriptions to a session that closed, so they end, and ignores other moves', async () => {
     const { commands, handler } = setup(['sub-1']);
-    await handler.onState({ aggregateId: 'session-1', organizationId: 'org-1', to: 'open' });
+    await handler.onState({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      to: 'open',
+    });
     expect(commands.execute).not.toHaveBeenCalled();
-    await handler.onState({ aggregateId: 'session-1', organizationId: 'org-1', to: 'resolved' });
+    await handler.onState({
+      aggregateId: testId('session-1'),
+      organizationId: testId('org-1'),
+      to: 'resolved',
+    });
     expect(commands.execute).toHaveBeenCalledTimes(1);
   });
 
@@ -78,7 +103,11 @@ describe('BotSessionWakeDomainEventHandler', () => {
       return undefined;
     });
     await expect(
-      handler.onTurn({ aggregateId: 'session-1', organizationId: 'org-1', to: 'failed' }),
+      handler.onTurn({
+        aggregateId: testId('session-1'),
+        organizationId: testId('org-1'),
+        to: 'failed',
+      }),
     ).rejects.toThrow('connection reset');
     expect(commands.execute).toHaveBeenCalledTimes(3);
   });

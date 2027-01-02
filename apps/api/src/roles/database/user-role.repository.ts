@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { KeysetOrder } from '@oppenheimer/backend-ddd';
-import { MEMBERSHIP_ROLES } from '@oppenheimer/shared';
+import { MEMBERSHIP_ROLES, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { RoleEntity } from '../domain/role.entity';
@@ -30,7 +30,10 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
     private readonly mapper: RoleMapper,
   ) {}
 
-  async findRoleIdsForUser(userId: string, organizationId?: string | null): Promise<string[]> {
+  async findRoleIdsForUser(
+    userId: UserId,
+    organizationId?: OrganizationId | null,
+  ): Promise<string[]> {
     const links = await this.userRoleRepository.find({
       where:
         organizationId === undefined
@@ -45,12 +48,15 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
     return [...new Set(links.map((link) => link.roleId))];
   }
 
-  async findScopedRoleIds(userId: string, organizationId: string): Promise<string[]> {
+  async findScopedRoleIds(userId: UserId, organizationId: OrganizationId): Promise<string[]> {
     const links = await this.userRoleRepository.find({ where: { userId, organizationId } });
     return [...new Set(links.map((link) => link.roleId))];
   }
 
-  async findRolesForUser(userId: string, organizationId?: string | null): Promise<RoleEntity[]> {
+  async findRolesForUser(
+    userId: UserId,
+    organizationId?: OrganizationId | null,
+  ): Promise<RoleEntity[]> {
     const roleIds = await this.findRoleIdsForUser(userId, organizationId);
     if (roleIds.length === 0) return [];
     // Ordered, so two users holding the same roles get them (and the permission
@@ -63,8 +69,8 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
   }
 
   findRolesPageForUser(
-    userId: string,
-    organizationId: string | null,
+    userId: UserId,
+    organizationId: OrganizationId | null,
     page: ListPageRequest,
   ): Promise<ListPage<RoleEntity>> {
     // A semi-join, so a role held globally and in the workspace is one row.
@@ -78,9 +84,9 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
   }
 
   async assignRoleToUser(
-    userId: string,
+    userId: UserId,
     roleId: string,
-    organizationId: string | null = null,
+    organizationId: OrganizationId | null = null,
     manager?: EntityManager,
   ): Promise<void> {
     // The grant and its version bump commit together, in the caller's
@@ -106,8 +112,8 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
   }
 
   async replaceMembershipRole(
-    userId: string,
-    organizationId: string,
+    userId: UserId,
+    organizationId: OrganizationId,
     roleId: string,
   ): Promise<void> {
     await this.userRoleRepository.manager.transaction(async (manager) => {
@@ -139,9 +145,9 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
   }
 
   async setRolesForUser(
-    userId: string,
+    userId: UserId,
     roleIds: string[],
-    organizationId: string | null = null,
+    organizationId: OrganizationId | null = null,
     manager?: EntityManager,
   ): Promise<void> {
     // Assignments in other organizations are left alone: replacing a user's
@@ -177,6 +183,6 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
  * locked, because there may be no assignment to lock; `NO KEY` leaves other
  * rows free to reference it meanwhile.
  */
-async function lockAssignmentsOf(manager: EntityManager, userId: string): Promise<void> {
+async function lockAssignmentsOf(manager: EntityManager, userId: UserId): Promise<void> {
   await manager.query('SELECT 1 FROM "user" WHERE "id" = $1 FOR NO KEY UPDATE', [userId]);
 }

@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ExternalTriggerSource } from '@oppenheimer/shared/automations';
 import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
 
@@ -23,7 +24,7 @@ export interface ExternalEventSourcePort {
    * installation, which one workspace holds; a Slack team can be linked to
    * several, which is why this is a list.
    */
-  resolveTenants(delivery: InboundDelivery): Promise<string[]>;
+  resolveTenants(delivery: InboundDelivery): Promise<OrganizationId[]>;
 
   /**
    * The canonical events a delivery is. Pure: the same delivery always

@@ -42,7 +42,11 @@ export class ReplaceModelProviderKeyHttpController {
       'In its place among the others, and no longer marked out of credit. Sealed, and never returned.',
   })
   @ApiResponse({ status: 204 })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 404, description: 'No such model provider', code: 'BOTS_012' })
   @ApiProblemResponse({ status: 404, description: 'Provider key not found', code: 'BOTS_050' })
   @ApiProblemResponse({

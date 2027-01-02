@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { DIRECTORY_NAME_MAX_CHARS, FS_FIND_MIN_QUERY } from '../protocol/folder-names.js';
 import {
+  HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS,
   HOST_DEVICE_SCREEN_WIDTH_PATTERN,
+  HOST_IDLE_STOP_MAX_CHARS,
   HOST_IDLE_STOP_PATTERN,
   HOST_PREFERENCE_SWITCHES,
   HOST_RELEASE_CHANNELS,
@@ -125,7 +128,7 @@ export type HostFoldersQuery = z.infer<typeof hostFoldersQuerySchema>;
  * name holds `q`, found by its runner's bounded walk (`fs.find`).
  */
 export const hostFolderSearchQuerySchema = z.object({
-  q: z.string().trim().min(2).max(255),
+  q: z.string().trim().min(FS_FIND_MIN_QUERY).max(DIRECTORY_NAME_MAX_CHARS),
 });
 
 export type HostFolderSearchQuery = z.infer<typeof hostFolderSearchQuerySchema>;
@@ -140,11 +143,15 @@ export type HostFolderSearchQuery = z.infer<typeof hostFolderSearchQuerySchema>;
  */
 export const hostPreferencesChangeSchema = z
   .object({
-    idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+    idleStop: z.string().max(HOST_IDLE_STOP_MAX_CHARS).regex(HOST_IDLE_STOP_PATTERN).optional(),
     agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
     whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
     telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
-    deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+    deviceScreenWidth: z
+      .string()
+      .max(HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS)
+      .regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN)
+      .optional(),
     releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
   })
   .strict();

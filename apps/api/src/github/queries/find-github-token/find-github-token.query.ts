@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * One of the caller's own GitHub tokens. It has no route of its own: adding,
@@ -6,10 +7,10 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * token as it now is.
  */
 export class FindGithubTokenQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly tokenId: string;
 
-  constructor(props: { userId: string; tokenId: string }) {
+  constructor(props: { userId: UserId; tokenId: string }) {
     super();
     this.userId = props.userId;
     this.tokenId = props.tokenId;

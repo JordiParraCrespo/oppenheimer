@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter } from '@oppenheimer/backend-core';
+import { secretBucket, UpstreamLimiter } from '@oppenheimer/backend-core';
 import { VoiceRateLimitedError } from '../application/voice-errors.factory';
 import { exchangeSpeech, speechForm } from './speech-request.util';
 import type { ChatgptSpeechAccess, ChatgptSpeechPort, VoiceClip } from './speech-to-text.port';
@@ -66,6 +65,6 @@ export class ChatgptSpeechGateway implements ChatgptSpeechPort {
   /** The ChatGPT account the call is counted against; a digest of the token when the sign-in names none. */
   private bucketOf(access: ChatgptSpeechAccess): string {
     if (access.accountId) return `account:${access.accountId}`;
-    return `token:${createHash('sha256').update(access.accessToken).digest('hex').slice(0, 16)}`;
+    return secretBucket('token', access.accessToken);
   }
 }

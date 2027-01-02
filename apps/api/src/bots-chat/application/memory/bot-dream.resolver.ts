@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { BOT_MEMORY_FACT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
+import { Clock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { BOT_MEMORY_FACT_READER } from '../../../bots/bots.di-tokens';
+import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -29,7 +31,7 @@ import { dreamFactOf } from './bot-dream-fact.factory';
  * the ground truth the notes are checked against; and one tool-less call of its
  * own model, read by `readDream`. Null when there is nothing to do, or when the
  * answer is one nothing of should be used. A model that fails throws, and the
- * queue retries.
+ * worker decides what comes of it.
  */
 @Injectable()
 export class BotDreamResolver {
@@ -38,14 +40,19 @@ export class BotDreamResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
     private readonly completions: BotCompletionResolver,
-    @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
+    @Inject(BOT_MEMORY_FACT_READER) private readonly memory: BotMemoryFactReader,
     @Inject(BOT_CONVERSATION_SUMMARY_REPOSITORY)
     private readonly summaries: BotConversationSummaryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
-  async dream(organizationId: string, botId: string, force: boolean): Promise<DreamWrite | null> {
-    const now = new Date();
+  async dream(
+    organizationId: OrganizationId,
+    botId: BotId,
+    force: boolean,
+  ): Promise<DreamWrite | null> {
+    const now = this.clock.now().toDate();
     const bot = await this.access.findBot(organizationId, botId);
     if (!bot) return null;
     // The trigger claimed the day's slot when it staged this job, so a retry
@@ -79,7 +86,7 @@ export class BotDreamResolver {
       { organizationId, botId, purpose: 'dream' },
     );
     const ownLeft = keep.filter((fact) => fact.botId === botId).length;
-    const plan = readDream(answer, refs, ownLeft, new Date());
+    const plan = readDream(answer, refs, ownLeft, now);
     if (!plan) {
       this.logger.warn({ message: "A bot's dream answered nothing usable", botId });
       return null;

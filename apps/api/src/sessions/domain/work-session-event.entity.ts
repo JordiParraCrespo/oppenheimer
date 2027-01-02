@@ -5,6 +5,7 @@ import {
   type CreateEntityProps,
   Entity,
 } from '@oppenheimer/backend-ddd/domain';
+import type { SessionId } from '@oppenheimer/shared';
 
 /** Who wrote the entry. A host and the control plane are not the same witness. */
 export type SessionEventSource = 'runner' | 'api';
@@ -27,7 +28,7 @@ export interface NewSessionEvent {
 export const SESSION_EVENT_PAYLOAD_MAX_BYTES = 8 * 1024;
 
 export interface WorkSessionEventProps {
-  sessionId: string;
+  sessionId: SessionId;
   /** Assigned by the control plane under a row lock, so the log has no gaps. */
   seq: number;
   /**
@@ -46,13 +47,13 @@ export interface WorkSessionEventProps {
 }
 
 export interface CreateWorkSessionEventProps {
-  sessionId: string;
+  sessionId: SessionId;
   seq: number;
   idempotencyKey: string;
   source: SessionEventSource;
   kind: string;
   payload?: unknown;
-  occurredAt?: Date;
+  occurredAt: Date;
   recordedAt?: Date;
 }
 
@@ -71,7 +72,6 @@ export class WorkSessionEventEntity extends Entity<WorkSessionEventProps> {
   }
 
   static createNew(props: CreateWorkSessionEventProps): WorkSessionEventEntity {
-    const now = new Date();
     return new WorkSessionEventEntity({
       id: randomUUID(),
       props: {
@@ -81,13 +81,13 @@ export class WorkSessionEventEntity extends Entity<WorkSessionEventProps> {
         source: props.source,
         kind: props.kind,
         payload: props.payload ?? {},
-        occurredAt: props.occurredAt ?? now,
-        recordedAt: props.recordedAt ?? now,
+        occurredAt: props.occurredAt,
+        recordedAt: props.recordedAt ?? props.occurredAt,
       },
     });
   }
 
-  get sessionId(): string {
+  get sessionId(): SessionId {
     return this.props.sessionId;
   }
 

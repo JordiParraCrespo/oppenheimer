@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { scheduledWakeText, wakeAt, wakeIds } from '../../domain/activity/session-wake.policy';
 import { SessionWakeRequestedDomainEvent } from '../../domain/events/session-wake-requested.domain-event';
 import { SESSION_WAKES } from '../../sessions.di-tokens';
@@ -16,7 +17,10 @@ import type { SessionWakesPort } from '../activity/session-wakes.port';
  */
 @Injectable()
 export class SessionWakeRequestedDomainEventHandler {
-  constructor(@Inject(SESSION_WAKES) private readonly wakes: SessionWakesPort) {}
+  constructor(
+    @Inject(SESSION_WAKES) private readonly wakes: SessionWakesPort,
+    private readonly clock: Clock,
+  ) {}
 
   // `suppressErrors: false`: by default Nest logs a listener's rejection and
   // the outbox marks the event delivered, so a wake whose stage failed would
@@ -29,7 +33,7 @@ export class SessionWakeRequestedDomainEventHandler {
       'aggregateId' | 'wakeId' | 'at' | 'text' | 'metadata'
     >,
   ): Promise<void> {
-    const at = wakeAt(event.at, Date.now());
+    const at = wakeAt(event.at, this.clock.now().toDate());
     if (!at) return;
     await this.wakes.schedule(
       {

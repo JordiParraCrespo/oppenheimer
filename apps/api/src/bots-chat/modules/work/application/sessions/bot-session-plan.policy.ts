@@ -1,4 +1,9 @@
-import { type CreateSessionDto, createSessionSchema } from '@oppenheimer/shared';
+import {
+  type CreateSessionDto,
+  createSessionSchema,
+  type HostId,
+  type ProjectId,
+} from '@oppenheimer/shared';
 import {
   CODING_AGENT_IDS,
   type CodingAgentId,
@@ -20,10 +25,10 @@ import { planBotSessionLaunch } from '../../domain/sessions/bot-session-launch.p
 
 export interface StartSessionInput {
   task: string;
-  project_id?: string;
+  project_id?: ProjectId;
   repository?: string;
   folder?: string;
-  host_id?: string;
+  host_id?: HostId;
   agent?: CodingAgentId;
   /** A catalog id or a model's name ("Opus 5.5"); the CLI's own default when omitted. */
   model?: string;
@@ -42,8 +47,8 @@ export interface StartSessionInput {
 export function planSession(
   input: StartSessionInput,
   project: ProjectEntity | null,
-  homeHostId: string | null,
-): { body: CreateSessionDto; hostId: string } | { refusal: string } {
+  homeHostId: HostId | null,
+): { body: CreateSessionDto; hostId: HostId } | { refusal: string } {
   if (!input.folder && !project) {
     return {
       refusal:
@@ -86,9 +91,9 @@ export function planSession(
 
 function parsedPlan(
   parsed: ReturnType<typeof createSessionSchema.safeParse>,
-  hostId: string,
+  hostId: HostId,
   check: string,
-): { body: CreateSessionDto; hostId: string } | { refusal: string } {
+): { body: CreateSessionDto; hostId: HostId } | { refusal: string } {
   if (!parsed.success) return { refusal: invalidBodyRefusal(parsed.error.issues, check) };
   return { body: parsed.data, hostId };
 }
@@ -125,8 +130,8 @@ function toolField(path: string): string {
 export function sessionHostId(
   input: Pick<StartSessionInput, 'host_id'>,
   project: ProjectEntity | null,
-  homeHostId: string | null,
-): string | null {
+  homeHostId: HostId | null,
+): HostId | null {
   return input.host_id ?? project?.defaultHostId ?? homeHostId;
 }
 

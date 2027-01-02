@@ -1,4 +1,3 @@
-import type { RepositoryPort } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
 import type { FeatureFlagEntity } from '../domain/feature-flag.entity';
@@ -6,7 +5,7 @@ import type { FeatureFlagEntity } from '../domain/feature-flag.entity';
 /** The transaction `serialized` hands its work: an `EntityManager`, named here so callers outside the adapters need not import TypeORM. */
 export type FlagTransaction = EntityManager;
 
-export interface FeatureFlagRepositoryPort extends RepositoryPort<FeatureFlagEntity> {
+export interface FeatureFlagRepositoryPort {
   /** With `manager`, reads on that transaction (see `serialized`). */
   findOneByKey(key: string, manager?: EntityManager): Promise<Option<FeatureFlagEntity>>;
   /**
@@ -14,8 +13,12 @@ export interface FeatureFlagRepositoryPort extends RepositoryPort<FeatureFlagEnt
    * per configured flag or segment) and the snapshot resolver holds it whole.
    */
   findAll(manager?: EntityManager): Promise<FeatureFlagEntity[]>;
-  /** With `manager`, writes and stages the aggregate's events on that transaction. */
-  save(entity: FeatureFlagEntity, manager?: EntityManager): Promise<FeatureFlagEntity>;
+  /**
+   * Writes the whole row and stages its events on `manager`, the transaction
+   * `serialized` hands over: the flag was read under the same lock, so the copy
+   * is the row as it is.
+   */
+  save(entity: FeatureFlagEntity, manager: EntityManager): Promise<FeatureFlagEntity>;
   /**
    * A cheap value that changes whenever any row is written or removed. Each
    * replica polls it to decide whether its in-memory snapshot is stale, so it

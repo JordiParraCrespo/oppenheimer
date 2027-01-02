@@ -1,6 +1,7 @@
 import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { EntityManager } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
@@ -22,20 +23,20 @@ const since = new Date('2026-09-27T09:00:00Z');
 
 function scheduled(name: string) {
   return AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name,
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: 'claude-sonnet-5',
       permission: 'auto',
       effort: null,
       prompt: 'Audit the manifests.',
       repositories: [{ installationId: 'inst-1', githubRepoId: '101', fullName: 'acme/atlas' }],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers: [
       triggerFromInput(

@@ -154,7 +154,8 @@ export class CredentialScopeResolver implements CredentialScopePort {
    */
   private async refuseIfIssuedBeforeCutoff(scope: ScopeContext | null): Promise<void> {
     if (!scope || isHostCredential(scope)) return;
-    if (predatesCutoff(scope.issuedAt, await this.cutoffs.findCutoff(scope.userId))) {
+    const cutoff = await this.cutoffs.findCutoff(scope.userId);
+    if (cutoff.isSome() && predatesCutoff(scope.issuedAt, cutoff.unwrap())) {
       throw new AuthInvalidCredentialError();
     }
   }
@@ -221,8 +222,14 @@ function credentialKey(presented: string): string {
  * digest is what goes into cache keys and logs; the secret itself never
  * leaves this function.
  */
+// allow(repeated-function): it names buckets and cached entries and is stored nowhere, so it moves apart from the stored hashes.
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function actorOf({ scope, session }: Resolution): string | null | undefined {
+  if (!scope) return session?.user.id;
+  return isHostCredential(scope) ? null : scope.userId;
 }
 
 /**
@@ -235,7 +242,5 @@ function refuseAnotherAccount(
 ): void {
   const named = request.requestedAccount;
   if (named === undefined) return;
-  const { scope, session } = resolution;
-  const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
-  if (!actorMatchesNamed(named, actor)) throw new AuthAccountMismatchError();
+  if (!actorMatchesNamed(named, actorOf(resolution))) throw new AuthAccountMismatchError();
 }

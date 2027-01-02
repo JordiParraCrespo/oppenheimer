@@ -1,4 +1,9 @@
-import { type BotEngine, type BotEngineEdit, resolveBotEngine } from '../domain/bot-launch.policy';
+import {
+  type BotEngine,
+  type BotEngineEdit,
+  botRuntimeOf,
+  resolveBotEngine,
+} from '../domain/bot-launch.policy';
 
 /**
  * A bot's provider, model and effort after an edit: always a tuple the
@@ -23,6 +28,12 @@ describe('resolveBotEngine', () => {
       opusHigh,
       { provider: 'openai', model: 'gpt-5.6-terra', effort: 'ultra' },
       { provider: 'openai', model: 'gpt-5.6-terra', effort: 'ultra' },
+    ],
+    [
+      'a new provider and model take no effort from the old ones, though the model offers it',
+      opusHigh,
+      { provider: 'openai', model: 'gpt-5.6-terra' },
+      { provider: 'openai', model: 'gpt-5.6-terra', effort: null },
     ],
     [
       'a new provider with an effort only checks it against its default model',
@@ -79,5 +90,12 @@ describe('resolveBotEngine', () => {
     expect(() => resolveBotEngine(opusHigh, { provider: 'glm', model: 'claude-opus-5-5' })).toThrow(
       expect.objectContaining(refused),
     );
+  });
+});
+
+describe('botRuntimeOf', () => {
+  it('reads a stored runtime, and one this build does not know as ours, never the host', () => {
+    expect(botRuntimeOf('host')).toBe('host');
+    expect(botRuntimeOf('cluster')).toBe('oppenheimer');
   });
 });

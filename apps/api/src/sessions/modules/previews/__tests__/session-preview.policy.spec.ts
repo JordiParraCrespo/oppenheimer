@@ -4,7 +4,9 @@
  * deployment's preview domain. The proxy that serves them is the relay's
  * (`relay/__tests__/preview-proxy.spec.ts`).
  */
+import { SESSION_PREVIEW_PATH_MAX, type SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   previewAddressOf,
   previewEnterUrl,
@@ -13,7 +15,7 @@ import {
 } from '../domain/session-preview.policy';
 
 const base = 'http://preview.localhost:3011';
-const sessionId = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const sessionId = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 
 describe('session preview addresses', () => {
   it('gives each session and port an origin of its own, and reads it back', () => {
@@ -58,7 +60,9 @@ describe('session preview addresses', () => {
     for (const away of ['//evil.test', '/\\evil.test', '/\t/evil.test', undefined, null, '']) {
       expect(safePreviewPath(away)).toBe('/');
     }
-    expect(safePreviewPath(`/${'a'.repeat(2048)}`)).toBe('/');
+    const longest = `/${'a'.repeat(SESSION_PREVIEW_PATH_MAX - 1)}`;
+    expect(safePreviewPath(longest)).toBe(longest);
+    expect(safePreviewPath(`${longest}a`)).toBe('/');
     expect(safePreviewPath('/docs/%09')).toBe('/docs/%09');
   });
 });

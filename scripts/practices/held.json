@@ -11,7 +11,7 @@
       "check": [
         "scripts/checks/repo/dependency-map.mjs",
         "package.json#check:structure",
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         ".agents/hooks/rules-first.tables.test.mjs#find every `CLAUDE.md` a link to the `AGENTS.md` beside it",
         "packages/tsconfig/depcruise/backend-package.cjs#agent-sdks-live-in-agents"
       ],
@@ -26,14 +26,14 @@
         ".agents/hooks/push-ready.mjs",
         "package.json#check:practices",
         "scripts/checks/repo/environment-coverage.test.mjs",
-        "scripts/practices/misplaced-env-file.mjs",
+        "scripts/practices/code/misplaced-env-file.mjs",
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "apps/api/src/__tests__/route-scope-coverage.spec.ts",
         "apps/runner/internal/arch/catalog_test.go",
-        "scripts/practices/undescribed-operation.mjs",
+        "scripts/practices/http/undescribed-operation.mjs",
         "scripts/checks/api/client.mjs",
         "package.json#check:singletons",
-        "scripts/practices/member-read-by-specs-alone.mjs"
+        "scripts/practices/console/member-read-by-specs-alone.mjs"
       ],
       "review": [
         "no-text-outside-the-catalogs",
@@ -46,10 +46,10 @@
     "Before you call it done": {
       "check": [
         "package.json#check:practices",
-        "scripts/practices/decision-outside-domain.mjs",
-        "scripts/practices/foreign-table-write.mjs",
-        "scripts/practices/read-per-row.mjs",
-        "scripts/practices/row-stops-the-rest.mjs",
+        "scripts/practices/api/decision-outside-domain.mjs",
+        "scripts/practices/database/foreign-table-write.mjs",
+        "scripts/practices/database/read-per-row.mjs",
+        "scripts/practices/api/row-stops-the-rest.mjs",
         ".agents/hooks/verify-guard.mjs",
         ".agents/hooks/push-ready.mjs",
         "scripts/review/practice-review/unread.mjs#LEAST_CODE_FOR_A_SECOND_LOOK"
@@ -90,12 +90,12 @@
       "check": [
         "apps/api/src/capabilities/__tests__/capabilities.module.spec.ts",
         "apps/api/src/health/__tests__/health.probe.controller.spec.ts#still keeps server-internal capabilities off the wire",
-        "scripts/practices/unknown-setting.mjs"
+        "scripts/practices/api/unknown-setting.mjs"
       ],
       "in part": "a made-up value or a `.trim()` where a setting is read, outside `src/config/`, and a capability put on the wire that no client asks about"
     },
     "Required vs optional — keep the boundary explicit": {
-      "check": ["scripts/practices/setting-default-typed-twice.mjs"],
+      "check": ["scripts/practices/api/setting-default-typed-twice.mjs"],
       "review": ["missing-setting-takes-one-feature-away"],
       "in part": "a made-up value for a required setting that is put in later than where it is read, `secret ?? '…'`, and one read from `process.env` in `app.module.ts`"
     },
@@ -105,7 +105,7 @@
     "Settings are an input to the domain, never a lookup inside it": {
       "check": [
         "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
-        "scripts/practices/unknown-setting.mjs"
+        "scripts/practices/api/unknown-setting.mjs"
       ],
       "review": ["rule-is-in-the-domain-once", "missing-setting-takes-one-feature-away"],
       "in part": "one setting that a deployment may leave out, read with its fallback in two handlers"
@@ -159,7 +159,7 @@
     "Rate limiting": {
       "check": [
         "apps/api/src/__tests__/route-auth-coverage.spec.ts",
-        "scripts/practices/undocumented-failure.mjs",
+        "scripts/practices/http/undocumented-failure.mjs",
         "apps/api/src/throttling/__tests__/credential-throttler.guard.spec.ts",
         "apps/api/src/throttling/__tests__/redis-throttler.adapter.spec.ts",
         "apps/api/src/throttling/__tests__/redis-auth-failure-limiter.adapter.spec.ts",
@@ -177,8 +177,8 @@
     },
     "Logging": {
       "check": [
-        "scripts/practices/log-shape.mjs",
-        "scripts/practices/lost-cause.mjs",
+        "scripts/practices/api/log-shape.mjs",
+        "scripts/practices/http/lost-cause.mjs",
         "apps/api/src/__tests__/access-log-redaction.spec.ts",
         "apps/api/src/__tests__/correlation-id.integration.spec.ts"
       ],
@@ -190,7 +190,7 @@
       "in part": "a `userId` added by hand, and an event worth searching for that is logged with no typed builder"
     },
     "Where a constant lives": {
-      "check": ["scripts/practices/raw-time.mjs", "scripts/practices/repeated-set.mjs"],
+      "check": ["scripts/practices/api/raw-time.mjs", "scripts/practices/code/repeated-set.mjs"],
       "review": ["value-lives-with-its-owner"],
       "in part": "an environment variable for an entry of a section that no deployment sets"
     }
@@ -237,7 +237,7 @@
   },
   ".agents/rules/client-state.md": {
     "A failure never looks like an answer": {
-      "check": ["package.json#check:structure", "scripts/practices/hand-drawn-states.mjs"],
+      "check": ["package.json#check:structure", "scripts/practices/console/hand-drawn-states.mjs"],
       "review": ["change-reaches-every-open-screen"],
       "in part": "a send that a guard under a name of its own drops in silence, `if (!online) return;`"
     },
@@ -283,7 +283,7 @@
     "Two kinds of table": {
       "check": [
         "apps/api/src/auth/__tests__/auth.integration.spec.ts",
-        "scripts/practices/breaking-migration.mjs"
+        "scripts/practices/database/breaking-migration.mjs"
       ],
       "review": ["last-release-can-still-write"],
       "in part": "a column added to one of Better Auth’s tables and not declared to it as an `additionalField`"
@@ -291,13 +291,13 @@
     "Naming": {
       "check": [
         "apps/api/src/__tests__/schema-rules.ts#names every table, column, constraint and index the one way",
-        "scripts/practices/misdeclared-column.mjs"
+        "scripts/practices/database/misdeclared-column.mjs"
       ],
       "review": ["row-refuses-what-the-product-refuses"],
       "in part": "a table named in the plural, and a foreign-key column that does not say what it names (`owner`)"
     },
     "Keys": {
-      "check": ["scripts/practices/unused-expression-index.mjs"],
+      "check": ["scripts/practices/database/unused-expression-index.mjs"],
       "in part": "an `id` that the database does not make, or that is a `serial` or a `varchar`, an `id` of its own on a table with one row for each parent or on a pure join table, and a name (`slug`) as the primary key"
     },
     "Foreign keys": {
@@ -313,7 +313,7 @@
       "check": [
         "apps/api/src/__tests__/schema-rules.ts#limits every varchar, and has no float, json or enum type",
         "apps/api/src/__tests__/schema.integration.spec.ts#stores every point in time as timestamptz",
-        "scripts/practices/check-behind-its-catalog.mjs"
+        "scripts/practices/code/check-behind-its-catalog.mjs"
       ],
       "review": ["secret-stays-inside", "two-creates-make-one", "index-and-query-fit"],
       "in part": "an `id` in a `varchar`, a calendar date as a `timestamptz`, an amount with no currency beside it, JSON in a `text`, a column that may be null and does not say when, a `NOT NULL` with no `DEFAULT` in a new table, a range with no upper bound, a size in bytes in an `integer`, and a secret in the clear under a name that does not say so, in a column that is there, one of the type `uuid` or one that `addColumn` makes"
@@ -353,7 +353,7 @@
         "apps/api/src/__tests__/schema.integration.spec.ts#has a down() that puts back what its up() found",
         "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built",
         "apps/api/src/__tests__/schema.integration.spec.ts#has entities that define each check, unique and index as the migrations did",
-        "scripts/practices/breaking-migration.mjs"
+        "scripts/practices/database/breaking-migration.mjs"
       ],
       "review": ["last-release-can-still-write", "excuse-is-true"],
       "in part": "a migration taken out of `main`, a constant of another file that one on `main` was built from (`USERNAME_PATTERN` in a `CHECK`), an `INSERT` that cannot run twice, a `down()` that does not put back the rows its `up()` moved, a `lock_timeout` that is not reset, `migrationsTransactionMode: 'each'`, and a change to all of somebody’s rows with no bound"
@@ -378,7 +378,7 @@
       "check": [
         "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "scripts/checks/frontend/structure/list-reads.mjs",
-        "scripts/practices/failure-drawn-as-empty.mjs"
+        "scripts/practices/console/failure-drawn-as-empty.mjs"
       ],
       "review": ["last-record-is-found-by-typing"],
       "in part": "a list that nobody ran against the large workspace"
@@ -390,7 +390,7 @@
       "in part": "a guess by the length of a text or by words written in the line itself, a model’s answer read by its first word, one whose `catch` lets something through, and any guess in a client or in `packages/shared`"
     },
     "Time and schedules": {
-      "check": ["scripts/practices/recurring-work.mjs"],
+      "check": ["scripts/practices/api/recurring-work.mjs"],
       "review": [
         "opened-is-closed",
         "one-instant-and-the-readers-day",
@@ -449,7 +449,7 @@
     },
     "Adding a message": {
       "check": [
-        "scripts/practices/locales-in-step.mjs",
+        "scripts/practices/console/locales-in-step.mjs",
         "packages/frontend/core/src/validation/zod-error-map.ts#VALIDATION_MESSAGE_KEYS"
       ],
       "in part": "a parameter named `count`, which makes i18next look for plural forms"
@@ -473,7 +473,7 @@
         "packages/tsconfig/depcruise/frontend-app.cjs#private-to-",
         "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure",
         "packages/tsconfig/depcruise/frontend-app.cjs#module-lib-has-no-jsx",
-        "scripts/practices/nested-ternary.mjs"
+        "scripts/practices/code/nested-ternary.mjs"
       ],
       "review": [
         "file-is-in-its-records-feature",
@@ -516,7 +516,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
         "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
         "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top",
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         "package.json#check:structure"
       ],
       "review": ["each-piece-is-in-its-layer"],
@@ -528,7 +528,7 @@
         "biome.json#noNestedComponentDefinitions",
         "package.json#check:compiler",
         "package.json#check:structure",
-        "scripts/practices/unnamed-number.mjs",
+        "scripts/practices/code/unnamed-number.mjs",
         "biome-plugins/react-through-its-namespace.grit"
       ],
       "review": [
@@ -583,7 +583,7 @@
       "in part": "a list capped in height inside a dialog that scrolls already"
     },
     "One colour vocabulary: the brand primitives": {
-      "check": ["scripts/practices/forbidden-class.mjs"],
+      "check": ["scripts/practices/console/forbidden-class.mjs"],
       "review": ["state-is-told-in-words"],
       "in part": "a page of the showcase, and a colour from a record that a part takes as a prop"
     },
@@ -618,7 +618,7 @@
       "in part": "a component that only the showcase still draws, and an option of one that nothing sets any more"
     },
     "Translate everything the user can read, including downloads": {
-      "check": ["scripts/practices/locales-in-step.mjs"],
+      "check": ["scripts/practices/console/locales-in-step.mjs"],
       "in part": "an enum value exported as the API spells it, a sentence the API writes itself, and a key no code reads any more"
     },
     "A placeholder has the shape of what replaces it": {
@@ -644,7 +644,7 @@
       "in part": "a part of the design system taken where the catalog names another, such as a `RadioGroup` for a question in the chat"
     },
     "A picker over a list the workspace grows is an autocomplete": {
-      "check": ["scripts/practices/raw-control.mjs"],
+      "check": ["scripts/practices/console/raw-control.mjs"],
       "review": [
         "keyboard-does-what-the-pointer-does",
         "form-refuses-as-the-api-does",
@@ -653,11 +653,11 @@
       "in part": "a picker of the wrong kind where both search, such as a `ChipSelect` for a filter over a list"
     },
     "Where code goes": {
-      "check": ["scripts/practices/float-money.mjs"],
+      "check": ["scripts/practices/code/float-money.mjs"],
       "in part": "an amount under a plain name that came from another file"
     },
     "Compose, don't configure": {
-      "check": ["scripts/practices/nested-ternary.mjs"],
+      "check": ["scripts/practices/code/nested-ternary.mjs"],
       "in part": "a compound whose parts the caller threads by props, and three looks chosen by a row of `&&`"
     },
     "A gated nav row's permissions are the endpoint's own": {
@@ -742,7 +742,7 @@
     },
     "One exchange per system, in the API": {
       "check": [
-        "scripts/practices/unguarded-vendor-call.mjs",
+        "scripts/practices/api/unguarded-vendor-call.mjs",
         "apps/api/src/__tests__/upstream-transport.spec.ts"
       ],
       "review": [
@@ -769,7 +769,7 @@
       "check": [
         "apps/api/src/__tests__/upstream-transport.spec.ts",
         "apps/api/src/voice/infrastructure/__tests__/speech-transport.spec.ts",
-        "scripts/practices/unguarded-vendor-call.mjs"
+        "scripts/practices/api/unguarded-vendor-call.mjs"
       ],
       "review": ["vendor-fault-becomes-ours"],
       "in part": "a spec that leaves out a paused bucket, a shared one, or the success that spent the last call"
@@ -826,12 +826,12 @@
       "in part": "rows that a hook of the module filters, filters ticked in a popover from a fixed list, and a path drawn by its last folder alone"
     },
     "Keyboard and assistive technology are a way in, not an add-on": {
-      "check": ["biome.json#recommended", "scripts/practices/forbidden-class.mjs"],
+      "check": ["biome.json#recommended", "scripts/practices/console/forbidden-class.mjs"],
       "review": ["layout-holds-long-many-and-narrow"],
       "in part": "a tooltip in other words than the `aria-label`, and an icon alone on the phone with no label"
     },
     "Copy and decoration that read as generated": {
-      "check": ["scripts/practices/forbidden-class.mjs"],
+      "check": ["scripts/practices/console/forbidden-class.mjs"],
       "review": ["state-is-told-in-words", "copy-says-the-same-in-each-language"],
       "in part": "an eyebrow, a subtitle or a line of facts built from texts that are there already, a number drawn for decoration, “unlock” and “not just X but Y”, a lone “—” for an absent value outside a table, and what a chart is called"
     },
@@ -872,13 +872,13 @@
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
-        "scripts/practices/controller-skips-the-bus.mjs",
+        "scripts/practices/http/controller-skips-the-bus.mjs",
         "scripts/checks/api/structure/controllers.mjs#controller-over-cap",
         "scripts/checks/api/structure/handlers.mjs#handler-over-cap",
         "apps/api/.dependency-cruiser.cjs#no-cross-slice-imports",
         "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
         "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
-        "scripts/practices/statement-in-a-use-case.mjs",
+        "scripts/practices/database/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module"
       ],
@@ -892,8 +892,8 @@
       "check": [
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
-        "scripts/practices/unregistered-class.mjs",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/unregistered-class.mjs",
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
       "in part": "a `find…` of a repository that writes the row it reads"
@@ -903,10 +903,10 @@
         "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
         "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
         "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
-        "scripts/practices/raw-time.mjs",
-        "scripts/practices/float-money.mjs",
-        "scripts/practices/unknown-setting.mjs",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/raw-time.mjs",
+        "scripts/practices/code/float-money.mjs",
+        "scripts/practices/api/unknown-setting.mjs",
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": ["row-refuses-what-the-product-refuses", "one-instant-and-the-readers-day"],
       "in part": "a list or an object that an older getter or `getProps()` hands out and a caller changes, and an event that a handler makes instead of the aggregate"
@@ -916,9 +916,9 @@
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
         "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter",
-        "scripts/practices/event-skips-outbox.mjs",
-        "scripts/practices/hand-built-entity.mjs",
-        "scripts/practices/statement-skips-transaction.mjs"
+        "scripts/practices/api/event-skips-outbox.mjs",
+        "scripts/practices/database/hand-built-entity.mjs",
+        "scripts/practices/database/statement-skips-transaction.mjs"
       ],
       "review": [
         "port-holds-one-job",
@@ -928,7 +928,7 @@
       "in part": "a port that does not extend `RepositoryPort`, an adapter on neither base class, and a transaction of the data source instead of the outbox’s that stages nothing"
     },
     "Writing an existing aggregate: versioned by default": {
-      "check": ["scripts/practices/statement-skips-transaction.mjs"],
+      "check": ["scripts/practices/database/statement-skips-transaction.mjs"],
       "review": ["every-refusal-is-on-the-route", "half-done-work-is-finished"],
       "in part": "a version that a new aggregate does not carry, or that an old table gets for one edit, a conflict that reaches a person under the generic code, and a versioned write outside the transaction that stages its events"
     },
@@ -958,7 +958,7 @@
         "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
-        "scripts/practices/hand-built-response.mjs"
+        "scripts/practices/http/hand-built-response.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
       "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, one in `infrastructure/` that builds an answer under a name that does not say so, and a column that is not ours in `toPersistence`"
@@ -970,8 +970,8 @@
       "check": [
         "apps/api/src/__tests__/named-errors.spec.ts",
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
-        "scripts/practices/codeless-failure.mjs",
-        "scripts/practices/plain-error.mjs"
+        "scripts/practices/http/codeless-failure.mjs",
+        "scripts/practices/http/plain-error.mjs"
       ],
       "review": ["every-refusal-is-on-the-route", "vendor-fault-becomes-ours"],
       "in part": "an answer written by hand with a status that is worked out, or anywhere but in a controller, a guard or an interceptor"
@@ -982,14 +982,14 @@
       "in part": "a class of our own on `Error` that a util or a mapper throws and nobody turns into an entry"
     },
     "Wrapping a third-party service": {
-      "check": ["scripts/practices/lost-cause.mjs"],
+      "check": ["scripts/practices/http/lost-cause.mjs"],
       "review": ["vendor-fault-becomes-ours"],
       "in part": "a new line in a table of a vendor’s codes (`BY_UPSTREAM_CODE`), for one that a client would not tell from another"
     },
     "Documenting failures": {
       "check": [
-        "scripts/practices/undocumented-failure.mjs",
-        "scripts/practices/lost-cause.mjs",
+        "scripts/practices/http/undocumented-failure.mjs",
+        "scripts/practices/http/lost-cause.mjs",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": ["vendor-fault-becomes-ours"],
@@ -999,7 +999,7 @@
       "check": [
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "apps/api/src/__tests__/named-errors.spec.ts",
-        "scripts/practices/undocumented-failure.mjs"
+        "scripts/practices/http/undocumented-failure.mjs"
       ],
       "review": ["every-refusal-is-on-the-route"],
       "in part": "the message of a `GENERIC.…` code: no locale has one for the six there are"
@@ -1007,7 +1007,7 @@
     "Event-driven async processing (transactional outbox)": {
       "check": [
         "apps/api/src/__tests__/event-listener-retry.spec.ts",
-        "scripts/practices/row-stops-the-rest.mjs",
+        "scripts/practices/api/row-stops-the-rest.mjs",
         "scripts/checks/api/module-graph.mjs",
         "packages/shared/src/workspace-events/index.ts#Changed"
       ],
@@ -1021,9 +1021,9 @@
     },
     "Cross-cutting concerns": {
       "check": [
-        "scripts/practices/repeated-set.mjs",
-        "scripts/practices/repeated-limit.mjs",
-        "scripts/practices/repeated-pattern.mjs"
+        "scripts/practices/code/repeated-set.mjs",
+        "scripts/practices/code/repeated-limit.mjs",
+        "scripts/practices/code/repeated-pattern.mjs"
       ],
       "review": ["helper-was-searched-for", "set-is-typed-once"],
       "in part": "the copy of a product’s email written in the email package"
@@ -1035,7 +1035,7 @@
       "in part": "a class with `Scope.REQUEST`, which Nest builds for a request and not at the start"
     },
     "When `import type` IS safe": {
-      "check": ["scripts/practices/unparsed-body.mjs"],
+      "check": ["scripts/practices/http/unparsed-body.mjs"],
       "no hole known": true
     },
     "Inject repository ports through a DI token": {
@@ -1060,8 +1060,8 @@
     },
     "Credentials stay where they live": {
       "check": [
-        "scripts/practices/foreign-table-write.mjs",
-        "scripts/practices/whole-repository-for-a-fact.mjs",
+        "scripts/practices/database/foreign-table-write.mjs",
+        "scripts/practices/database/whole-repository-for-a-fact.mjs",
         "scripts/checks/repo/environment-coverage.test.mjs"
       ],
       "review": [
@@ -1151,7 +1151,7 @@
       "check": [
         "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
         "apps/api/src/auth/__tests__/delegated-session-coverage.spec.ts",
-        "scripts/practices/foreign-table-write.mjs"
+        "scripts/practices/database/foreign-table-write.mjs"
       ],
       "review": ["nobody-gives-more-than-they-hold", "foreign-id-is-not-found"],
       "in part": "a roster row that `organizations/` writes itself, round Better Auth, and a membership given from a module that the question does not read, such as `slack/` or `bots/`"
@@ -1162,16 +1162,16 @@
       "in part": "a ternary inside an element, an object, a call or a template that is itself the branch of another"
     },
     "Values": {
-      "check": ["scripts/practices/raw-time.mjs"],
+      "check": ["scripts/practices/api/raw-time.mjs"],
       "in part": "a bare number in Go, in TypeScript one that counts neither rows nor characters nor a wait (`retry: 5`, `idleHours > 6`), a limit of the API typed again in a client under a name of its own or as a default (`input.limit ?? 50`), and a limit in a sentence without “at most” (“the 50 newest sessions”)"
     },
     "Closed sets": {
       "in part": "a set typed again in Go, as the cases of a `switch`, or as the keys of a table with no type of its own"
     },
     "Types": {
-      "check": ["scripts/practices/faked-by-cast.mjs"],
+      "check": ["scripts/practices/tests/faked-by-cast.mjs"],
       "review": ["outside-data-is-parsed-once"],
-      "in part": "an unknown value taken for one of ours (`value as Claim`) in a repository, the frontend or `packages/shared`, and `any` in the JSDoc of a script"
+      "in part": "an unknown value taken for one of ours (`value as Claim`) in a repository, the frontend or `packages/shared`, `any` in the JSDoc of a script, and an id whose name does not say whose it is (`id`, `ownerId`), declared a string"
     },
     "Files and functions": {
       "check": [
@@ -1187,7 +1187,7 @@
     },
     "Reuse": {
       "check": ["package.json#check:duplication"],
-      "in part": "a few lines copied in place, with no function of their own"
+      "in part": "a few lines copied in place, with no function of their own, a method or a function inside another, one of a single step under 40 characters, and a function that does the same in other words"
     }
   },
   ".agents/rules/scopes-and-credentials.md": {
@@ -1238,7 +1238,7 @@
     },
     "Tiers": {
       "check": [
-        "scripts/practices/port-without-a-fake.mjs",
+        "scripts/practices/tests/port-without-a-fake.mjs",
         "apps/api/src/__tests__/port-fakes.spec.ts",
         "apps/api/vitest.integration.shared-guard.ts"
       ],
@@ -1250,7 +1250,7 @@
       "in part": "a spec that uses more than its tier may (a turned clock in a domain spec, a Nest testing module in a unit spec, the whole app booted for one repository, a container for each file, `synchronize: true`), a port faked by hand with `vi.fn()`, and a check over the repository that passes when it finds nothing"
     },
     "Assertions": {
-      "check": ["scripts/practices/member-read-by-specs-alone.mjs"],
+      "check": ["scripts/practices/console/member-read-by-specs-alone.mjs"],
       "review": ["each-line-has-a-spec-that-needs-it", "test-names-what-it-protects"],
       "in part": "the words of an error that the spec caught itself (`expect(error.message)`)"
     }
@@ -1285,7 +1285,7 @@
     "Union-typed columns need explicit `type`": {
       "check": [
         "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built",
-        "scripts/practices/misdeclared-column.mjs"
+        "scripts/practices/database/misdeclared-column.mjs"
       ],
       "no hole known": true
     },
@@ -1306,12 +1306,12 @@
       "in part": "an `id` of ours that neither the migration nor the entity leaves to the database, and `save()` over a row of Better Auth’s with a column that is not ours filled in"
     },
     "An existing row is written at the version it was loaded at": {
-      "check": ["scripts/practices/unlocked-save.mjs"],
+      "check": ["scripts/practices/database/unlocked-save.mjs"],
       "review": ["two-edits-both-hold"],
       "in part": "a row that a script writes from the copy it read"
     },
     "A racing state transition is a conditional `UPDATE`, not a `save`": {
-      "check": ["scripts/practices/unlocked-save.mjs"],
+      "check": ["scripts/practices/database/unlocked-save.mjs"],
       "review": ["two-edits-both-hold"],
       "in part": "a transition that a script makes"
     },
@@ -1329,21 +1329,21 @@
         "package.json#check:api-structure",
         "scripts/checks/api/structure/module-root.mjs#multiple-module-files",
         "scripts/checks/api/module-graph.mjs",
-        "scripts/practices/event-skips-outbox.mjs"
+        "scripts/practices/api/event-skips-outbox.mjs"
       ],
       "review": ["owner-answers-about-its-rows", "half-done-work-is-finished"],
       "in part": "a new call on another module’s port, or a new query of its entity, in a file that already imports it, and Nest’s own `EventBus` in a policy or a factory"
     },
     "D2": {
       "check": [
-        "scripts/practices/mapper-decides.mjs",
-        "scripts/practices/hand-built-response.mjs"
+        "scripts/practices/api/mapper-decides.mjs",
+        "scripts/practices/http/hand-built-response.mjs"
       ],
       "review": ["new-module-owns-something", "row-past-the-last-is-reached"],
       "in part": "a page’s envelope that a helper with no return type puts together"
     },
     "D3": {
-      "check": ["scripts/practices/unscoped-read.mjs"],
+      "check": ["scripts/practices/database/unscoped-read.mjs"],
       "review": [
         "foreign-id-is-not-found",
         "row-past-the-last-is-reached",
@@ -1353,9 +1353,9 @@
     },
     "D4": {
       "check": [
-        "scripts/practices/cast.mjs",
-        "scripts/practices/repeated-set.mjs",
-        "scripts/practices/repeated-limit.mjs",
+        "scripts/practices/code/cast.mjs",
+        "scripts/practices/code/repeated-set.mjs",
+        "scripts/practices/code/repeated-limit.mjs",
         "scripts/checks/api/client.mjs"
       ],
       "review": [
@@ -1368,15 +1368,15 @@
     },
     "D5": {
       "check": [
-        "scripts/practices/raw-time.mjs",
-        "scripts/practices/clock-in-domain.mjs",
-        "scripts/practices/clock-not-injected.mjs"
+        "scripts/practices/api/raw-time.mjs",
+        "scripts/practices/api/clock-in-domain.mjs",
+        "scripts/practices/api/clock-not-injected.mjs"
       ],
       "review": ["dates-and-money-follow-the-reader"],
       "in part": "an instant worked out by hand in a client, in `packages/agents-sdk` or in a backend package without `@oppenheimer/shared`"
     },
     "D6": {
-      "check": ["scripts/practices/float-money.mjs"],
+      "check": ["scripts/practices/code/float-money.mjs"],
       "review": ["installed-client-still-works"],
       "in part": "a number left on the wire with no row in `packages/math/README.md`, a count past 2^53 kept as a number, and an amount whose name does not say that it is one"
     },
@@ -1392,11 +1392,11 @@
     },
     "D8": {
       "check": [
-        "scripts/practices/codeless-failure.mjs",
-        "scripts/practices/plain-error.mjs",
-        "scripts/practices/log-shape.mjs",
-        "scripts/practices/unscoped-read.mjs",
-        "scripts/practices/unguarded-vendor-call.mjs",
+        "scripts/practices/http/codeless-failure.mjs",
+        "scripts/practices/http/plain-error.mjs",
+        "scripts/practices/api/log-shape.mjs",
+        "scripts/practices/database/unscoped-read.mjs",
+        "scripts/practices/api/unguarded-vendor-call.mjs",
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "apps/api/src/__tests__/cache-key-owners.spec.ts"
       ],
@@ -1411,9 +1411,9 @@
     },
     "D9": {
       "check": [
-        "scripts/practices/port-without-a-fake.mjs",
-        "scripts/practices/faked-by-cast.mjs",
-        "scripts/practices/member-read-by-specs-alone.mjs",
+        "scripts/practices/tests/port-without-a-fake.mjs",
+        "scripts/practices/tests/faked-by-cast.mjs",
+        "scripts/practices/console/member-read-by-specs-alone.mjs",
         "apps/api/.dependency-cruiser.cjs#production-imports-no-tests",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
@@ -1428,9 +1428,9 @@
   "apps/api/AGENTS.md": {
     "Mappers own all data-shape transformations": {
       "check": [
-        "scripts/practices/mapper-decides.mjs",
-        "scripts/practices/hand-built-response.mjs",
-        "scripts/practices/whole-entity-in-an-answer.mjs",
+        "scripts/practices/api/mapper-decides.mjs",
+        "scripts/practices/http/hand-built-response.mjs",
+        "scripts/practices/http/whole-entity-in-an-answer.mjs",
         "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
         "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
         "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
@@ -1442,7 +1442,7 @@
     "No `as`-cast soup — narrow once, in the mapper": {
       "check": [
         "scripts/checks/api/structure/module-root.mjs#plural-mappers-file",
-        "scripts/practices/cast.mjs"
+        "scripts/practices/code/cast.mjs"
       ],
       "review": ["outside-data-is-parsed-once"],
       "in part": "a mapper file of loose functions"
@@ -1459,10 +1459,10 @@
     "Delegating façades (organizations, admin)": {
       "check": [
         "apps/api/.dependency-cruiser.cjs#auth-is-a-kernel",
-        "scripts/practices/command-returns-entity.mjs",
+        "scripts/practices/api/command-returns-entity.mjs",
         "apps/api/.dependency-cruiser.cjs#better-auth-stays-behind-an-adapter",
         "apps/api/.dependency-cruiser.cjs#better-auth-toolkit-is-for-adapters",
-        "scripts/practices/foreign-table-write.mjs"
+        "scripts/practices/database/foreign-table-write.mjs"
       ],
       "review": ["membership-and-role-are-one-write", "vendor-fault-becomes-ours"],
       "in part": "a product rule decided in a hook over Better Auth’s own rows"
@@ -1484,7 +1484,7 @@
       "check": [
         "apps/api/src/capabilities/__tests__/capabilities.module.spec.ts",
         "scripts/checks/repo/environment-coverage.test.mjs",
-        "scripts/practices/unknown-setting.mjs"
+        "scripts/practices/api/unknown-setting.mjs"
       ],
       "review": ["missing-setting-takes-one-feature-away"],
       "in part": "an ORM entity that the data source or the seed names by hand, and a suite that starts a Postgres or a Redis of its own"
@@ -1510,7 +1510,7 @@
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
         "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
-        "scripts/practices/controller-skips-the-bus.mjs"
+        "scripts/practices/http/controller-skips-the-bus.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
       "in part": "a `*.util.ts` or a `*.config.ts` of `infrastructure/` that reads the disk or calls out itself, and that a handler calls with no port, a type of Express that needs no import (`Express.Multer.File`) in a message, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
@@ -1529,7 +1529,10 @@
       "in part": "a route in `probes/` that is described and is no probe, a mapper named after no aggregate, and a capability that goes by two names in `domain/` and `application/`"
     },
     "Module anatomy": {
-      "check": ["package.json#check:api-structure", "scripts/practices/block-without-its-base.mjs"],
+      "check": [
+        "package.json#check:api-structure",
+        "scripts/practices/api/block-without-its-base.mjs"
+      ],
       "in part": "what the tree says beside a file and no check reads: a token that is no `Symbol`"
     },
     "Building blocks": {
@@ -1538,20 +1541,20 @@
     "Domain entity / aggregate (`domain/*.entity.ts`)": {
       "check": [
         "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": ["row-refuses-what-the-product-refuses"],
       "in part": "a list or an object that an older getter or `getProps()` hands out and a caller changes"
     },
     "Value object (`domain/value-objects/*.value-object.ts`)": {
-      "check": ["scripts/practices/block-without-its-base.mjs"],
+      "check": ["scripts/practices/api/block-without-its-base.mjs"],
       "review": ["row-refuses-what-the-product-refuses"],
       "in part": "one whose state a method sets again"
     },
     "Domain event (`domain/events/*.domain-event.ts`)": {
       "check": [
-        "scripts/practices/event-skips-outbox.mjs",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/event-skips-outbox.mjs",
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": [
         "half-done-work-is-finished",
@@ -1562,13 +1565,13 @@
     },
     "Repository port + adapter (`database/`)": {
       "check": [
-        "scripts/practices/port-lookup-null.mjs",
-        "scripts/practices/unscoped-read.mjs",
-        "scripts/practices/unlocked-save.mjs",
-        "scripts/practices/event-skips-outbox.mjs",
+        "scripts/practices/api/port-lookup-null.mjs",
+        "scripts/practices/database/unscoped-read.mjs",
+        "scripts/practices/database/unlocked-save.mjs",
+        "scripts/practices/api/event-skips-outbox.mjs",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
-        "scripts/practices/hand-built-entity.mjs",
-        "scripts/practices/statement-skips-transaction.mjs"
+        "scripts/practices/database/hand-built-entity.mjs",
+        "scripts/practices/database/statement-skips-transaction.mjs"
       ],
       "review": [
         "port-holds-one-job",
@@ -1580,18 +1583,18 @@
     },
     "Command + handler (`commands/<use-case>/`)": {
       "check": [
-        "scripts/practices/command-returns-entity.mjs",
-        "scripts/practices/decision-outside-domain.mjs",
+        "scripts/practices/api/command-returns-entity.mjs",
+        "scripts/practices/api/decision-outside-domain.mjs",
         "scripts/checks/api/structure/handlers.mjs#handler-over-cap",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
       "in part": "a not-found thrown by hand instead of through `requireFound`"
     },
     "Query + handler (`queries/<use-case>/`)": {
       "check": [
-        "scripts/practices/query-writes.mjs",
-        "scripts/practices/block-without-its-base.mjs"
+        "scripts/practices/api/query-writes.mjs",
+        "scripts/practices/api/block-without-its-base.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
       "in part": "a `find…` of a repository that writes the row it reads"
@@ -1601,10 +1604,10 @@
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
-        "scripts/practices/controller-skips-the-bus.mjs",
+        "scripts/practices/http/controller-skips-the-bus.mjs",
         "scripts/checks/api/structure/controllers.mjs#controller-over-cap",
-        "scripts/practices/undescribed-operation.mjs",
-        "scripts/practices/hand-built-response.mjs",
+        "scripts/practices/http/undescribed-operation.mjs",
+        "scripts/practices/http/hand-built-response.mjs",
         "apps/api/src/__tests__/route-auth-coverage.spec.ts",
         "apps/api/src/__tests__/route-policy-coverage.spec.ts",
         "apps/api/src/__tests__/route-scope-coverage.spec.ts",
@@ -1619,9 +1622,9 @@
     },
     "Mapper (`*.mapper.ts`)": {
       "check": [
-        "scripts/practices/mapper-decides.mjs",
-        "scripts/practices/hand-built-response.mjs",
-        "scripts/practices/whole-entity-in-an-answer.mjs",
+        "scripts/practices/api/mapper-decides.mjs",
+        "scripts/practices/http/hand-built-response.mjs",
+        "scripts/practices/http/whole-entity-in-an-answer.mjs",
         "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
         "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
         "scripts/checks/api/structure/mappers.mjs#mapper-over-cap",
@@ -1639,8 +1642,8 @@
     "Lists": {
       "check": [
         "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
-        "scripts/practices/undescribed-operation.mjs",
-        "scripts/practices/misdescribed-answer.mjs"
+        "scripts/practices/http/undescribed-operation.mjs",
+        "scripts/practices/http/misdescribed-answer.mjs"
       ],
       "review": ["row-past-the-last-is-reached", "excuse-is-true", "line-that-went-is-not-missed"],
       "in part": "a list that raw SQL in small letters orders or stops, `order by … limit 50`"
@@ -1695,7 +1698,7 @@
       "check": [
         "package.json#check:api-structure",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
-        "scripts/practices/unguarded-vendor-call.mjs"
+        "scripts/practices/api/unguarded-vendor-call.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "vendor-fault-becomes-ours"],
       "in part": "a row of another system dressed up as an aggregate"
@@ -1733,17 +1736,17 @@
         "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
         "apps/api/.dependency-cruiser.cjs#only-adapters-do-io",
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer",
-        "scripts/practices/decision-outside-domain.mjs",
-        "scripts/practices/unknown-setting.mjs",
-        "scripts/practices/setting-default-typed-twice.mjs",
+        "scripts/practices/api/decision-outside-domain.mjs",
+        "scripts/practices/api/unknown-setting.mjs",
+        "scripts/practices/api/setting-default-typed-twice.mjs",
         "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
         "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
         "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
-        "scripts/practices/controller-skips-the-bus.mjs",
-        "scripts/practices/clock-in-domain.mjs",
-        "scripts/practices/unregistered-class.mjs"
+        "scripts/practices/http/controller-skips-the-bus.mjs",
+        "scripts/practices/api/clock-in-domain.mjs",
+        "scripts/practices/api/unregistered-class.mjs"
       ],
       "review": [
         "rule-is-in-the-domain-once",
@@ -1769,7 +1772,7 @@
       "check": [
         "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
-        "scripts/practices/statement-in-a-use-case.mjs",
+        "scripts/practices/database/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter"
       ],
       "review": [
@@ -1784,9 +1787,9 @@
     },
     "4. Insert and update boundaries": {
       "check": [
-        "scripts/practices/count-then-insert.mjs",
-        "scripts/practices/unlocked-save.mjs",
-        "scripts/practices/read-per-row.mjs"
+        "scripts/practices/database/count-then-insert.mjs",
+        "scripts/practices/database/unlocked-save.mjs",
+        "scripts/practices/database/read-per-row.mjs"
       ],
       "review": [
         "two-edits-both-hold",
@@ -1801,22 +1804,22 @@
       "check": [
         "apps/api/src/__tests__/migration-timestamps.spec.ts",
         "apps/api/src/__tests__/schema.integration.spec.ts#has a down() that puts back what its up() found",
-        "scripts/practices/hand-picked-migration.mjs",
-        "scripts/practices/rewritten-migration.mjs"
+        "scripts/practices/database/hand-picked-migration.mjs",
+        "scripts/practices/database/rewritten-migration.mjs"
       ],
       "review": ["excuse-is-true"],
       "in part": "a migration taken out of `main`, a constant of another file that one on `main` was built from (`USERNAME_PATTERN` in a `CHECK`), and a `down()` that does not put back the rows its `up()` moved"
     },
     "6. Events and jobs": {
       "check": [
-        "scripts/practices/event-skips-outbox.mjs",
-        "scripts/practices/recurring-work.mjs",
-        "scripts/practices/unregistered-class.mjs",
+        "scripts/practices/api/event-skips-outbox.mjs",
+        "scripts/practices/api/recurring-work.mjs",
+        "scripts/practices/api/unregistered-class.mjs",
         "apps/api/src/__tests__/event-listener-retry.spec.ts",
         "apps/api/src/queue/__tests__/queue-registration.spec.ts",
-        "scripts/practices/processor-does-the-work.mjs",
-        "scripts/practices/listener-of-another-event.mjs",
-        "scripts/practices/rate-limit-without-limiter.mjs"
+        "scripts/practices/api/processor-does-the-work.mjs",
+        "scripts/practices/api/listener-of-another-event.mjs",
+        "scripts/practices/api/rate-limit-without-limiter.mjs"
       ],
       "review": [
         "answer-is-asked-fact-is-told",
@@ -1830,13 +1833,13 @@
     "7. DTOs and mappers": {
       "check": [
         "scripts/checks/api/structure/responses.mjs#response-dto-outside-mapper",
-        "scripts/practices/undecorated-field.mjs",
-        "scripts/practices/unparsed-body.mjs",
-        "scripts/practices/mapper-decides.mjs",
-        "scripts/practices/whole-entity-in-an-answer.mjs",
+        "scripts/practices/http/undecorated-field.mjs",
+        "scripts/practices/http/unparsed-body.mjs",
+        "scripts/practices/api/mapper-decides.mjs",
+        "scripts/practices/http/whole-entity-in-an-answer.mjs",
         "scripts/checks/api/client.mjs",
-        "scripts/practices/command-returns-entity.mjs",
-        "scripts/practices/zod-own-format.mjs",
+        "scripts/practices/api/command-returns-entity.mjs",
+        "scripts/practices/http/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
         "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
         "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
@@ -1859,8 +1862,8 @@
       "check": [
         "apps/api/src/__tests__/named-errors.spec.ts",
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
-        "scripts/practices/codeless-failure.mjs",
-        "scripts/practices/plain-error.mjs",
+        "scripts/practices/http/codeless-failure.mjs",
+        "scripts/practices/http/plain-error.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
@@ -1873,8 +1876,8 @@
     },
     "10. Time and money": {
       "check": [
-        "scripts/practices/clock-in-domain.mjs",
-        "scripts/practices/clock-not-injected.mjs",
+        "scripts/practices/api/clock-in-domain.mjs",
+        "scripts/practices/api/clock-not-injected.mjs",
         "scripts/checks/api/structure/clock.mjs#clock-read-unlisted",
         "scripts/checks/api/structure/clock.mjs#clock-arithmetic"
       ],
@@ -1884,7 +1887,7 @@
     "11. Cache and shared state": {
       "check": [
         "apps/api/src/__tests__/cache-key-owners.spec.ts",
-        "scripts/practices/account-skips-session-cache.mjs",
+        "scripts/practices/api/account-skips-session-cache.mjs",
         "apps/api/src/roles/__tests__/role-writes.integration.spec.ts",
         "apps/api/src/roles/__tests__/user-role-writes.integration.spec.ts"
       ],
@@ -1924,9 +1927,9 @@
     },
     "14. Tests": {
       "check": [
-        "scripts/practices/faked-by-cast.mjs",
-        "scripts/practices/misplaced-handler-spec.mjs",
-        "scripts/practices/rule-without-a-spec.mjs",
+        "scripts/practices/tests/faked-by-cast.mjs",
+        "scripts/practices/tests/misplaced-handler-spec.mjs",
+        "scripts/practices/tests/rule-without-a-spec.mjs",
         "apps/api/src/__tests__/port-fakes.spec.ts",
         "apps/api/.dependency-cruiser.cjs#production-imports-no-tests"
       ],
@@ -1954,7 +1957,7 @@
       "in part": "a pull request opened without a green report, and a check that no step runs"
     },
     "17. Rollback": {
-      "check": ["scripts/practices/breaking-migration.mjs"],
+      "check": ["scripts/practices/database/breaking-migration.mjs"],
       "review": ["last-release-can-still-write", "old-data-and-jobs-still-load"],
       "in part": "a pull request that does not say how to undo the change, and a rewrite of stored data that shares one with other work"
     },
@@ -2044,7 +2047,7 @@
         "biome.json#noNestedComponentDefinitions",
         "package.json#check:structure",
         "biome-plugins/react-through-its-namespace.grit",
-        "scripts/practices/effect-sets-state.mjs"
+        "scripts/practices/console/effect-sets-state.mjs"
       ],
       "review": [
         "read-and-state-sit-where-they-are-drawn",
@@ -2113,12 +2116,12 @@
   },
   "apps/web/AGENTS.md": {
     "Stack": {
-      "check": ["package.json#check:bundle", "scripts/practices/misplaced-env-file.mjs"],
+      "check": ["package.json#check:bundle", "scripts/practices/code/misplaced-env-file.mjs"],
       "review": ["form-refuses-as-the-api-does", "missing-setting-takes-one-feature-away"],
       "in part": "the translations or `@oppenheimer/shared` imported from the package’s root while the bundle still fits its budget, `routeTree.gen.ts` edited by hand, and a `VITE_` variable that `vite-env.d.ts` does not list either"
     },
     "Before you change what a person sees": {
-      "check": ["scripts/practices/filler-in-copy.mjs"],
+      "check": ["scripts/practices/console/filler-in-copy.mjs"],
       "review": [
         "screen-is-true-in-every-state",
         "nothing-matched-has-a-way-out",
@@ -2180,7 +2183,7 @@
     },
     "Patterns agents get wrong": {
       "check": [
-        "scripts/practices/raw-control.mjs",
+        "scripts/practices/console/raw-control.mjs",
         "scripts/checks/frontend/structure/skeleton-shape.mjs",
         "package.json#check:structure"
       ],
@@ -2238,7 +2241,7 @@
         "biome.json#noNestedComponentDefinitions",
         "package.json#check:structure",
         "biome-plugins/react-through-its-namespace.grit",
-        "scripts/practices/effect-sets-state.mjs"
+        "scripts/practices/console/effect-sets-state.mjs"
       ],
       "review": [
         "read-and-state-sit-where-they-are-drawn",
@@ -2348,7 +2351,7 @@
     "Add a concern to a kit": {
       "check": [
         "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         "package.json#check:structure"
       ],
       "review": ["kit-piece-has-two-features"],
@@ -2369,7 +2372,7 @@
   },
   "packages/frontend/web/ARCHITECTURE.md": {
     "The concerns": {
-      "check": ["scripts/practices/slice-without-a-row.mjs"],
+      "check": ["scripts/practices/code/slice-without-a-row.mjs"],
       "review": ["nothing-still-says-the-old-thing"],
       "in part": "a concern moved to another layer in `.dependency-cruiser.cjs` while its row keeps the old one"
     },
@@ -2405,7 +2408,7 @@
     },
     "Add a concern": {
       "check": [
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
         "package.json#check:structure",
         "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer"
@@ -2427,7 +2430,7 @@
   },
   "packages/frontend/mobile/ARCHITECTURE.md": {
     "The concerns": {
-      "check": ["scripts/practices/slice-without-a-row.mjs"],
+      "check": ["scripts/practices/code/slice-without-a-row.mjs"],
       "review": ["nothing-still-says-the-old-thing"],
       "in part": "a concern moved to another layer in `.dependency-cruiser.cjs` while its row keeps the old one, and a change to how sign-in looks made in one kit and not in the other"
     },
@@ -2464,7 +2467,7 @@
     },
     "Add a concern": {
       "check": [
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
         "package.json#check:structure",
         "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer"
@@ -2488,8 +2491,8 @@
     "The system": {
       "check": [
         "package.json#check:control-heights",
-        "scripts/practices/filler-in-copy.mjs",
-        "scripts/practices/forbidden-class.mjs"
+        "scripts/practices/console/filler-in-copy.mjs",
+        "scripts/practices/console/forbidden-class.mjs"
       ],
       "review": [
         "state-is-told-in-words",
@@ -2503,7 +2506,7 @@
     "Conventions": {
       "check": [
         "packages/frontend/design-system/web/scripts/check-exports.mjs",
-        "scripts/practices/text-size-by-number.mjs",
+        "scripts/practices/console/text-size-by-number.mjs",
         ".agents/hooks/screenshot-guard.mjs"
       ],
       "review": ["design-notes-still-hold"],
@@ -2517,7 +2520,7 @@
     "Conventions": {
       "check": [
         "packages/frontend/design-system/web/scripts/check-exports.mjs",
-        "scripts/practices/forbidden-class.mjs"
+        "scripts/practices/console/forbidden-class.mjs"
       ],
       "review": [
         "design-notes-still-hold",
@@ -2533,7 +2536,7 @@
   "packages/shared/AGENTS.md": {
     "Layout": {
       "check": [
-        "scripts/practices/slice-without-a-row.mjs",
+        "scripts/practices/code/slice-without-a-row.mjs",
         "apps/docs/package.json#check:guide",
         "packages/tsconfig/depcruise/shared-package.cjs#time-has-no-dependency",
         "packages/tsconfig/depcruise/shared-package.cjs#sessions-have-no-schema",
@@ -2576,7 +2579,7 @@
       "in part": "a new step inside a command that is there, which a second delivery runs again, a frame that the pane’s pump learns to skip in a line without a word such as `Credit` or `queue`, and a host’s answer kept outside `relay/`, `links/`, `hosts/`, `sessions/` and a `relay-*.adapter.ts`, or in memory by anything but a `readonly` field that starts as a `Map`"
     },
     "Schemas carry no message strings": {
-      "check": ["scripts/practices/message-in-schema.mjs"],
+      "check": ["scripts/practices/console/message-in-schema.mjs"],
       "review": ["form-refuses-as-the-api-does", "no-text-outside-the-catalogs"],
       "in part": "a message that a schema gets from a function, such as those of a role’s conditions"
     },
@@ -2596,7 +2599,7 @@
     "Layout": {
       "check": [
         "packages/translations/scripts/assemble.mjs",
-        "scripts/practices/locales-in-step.mjs",
+        "scripts/practices/console/locales-in-step.mjs",
         "package.json#check:bundle"
       ],
       "in part": "the translations’ root or a second catalog imported in a screen that loads later, which the budget of the first load does not count, and a screen that reads a namespace `browser.json` leaves out"
@@ -2604,7 +2607,7 @@
     "Conventions": {
       "check": [
         "packages/translations/scripts/check-plurals.mjs",
-        "scripts/practices/filler-in-copy.mjs"
+        "scripts/practices/console/filler-in-copy.mjs"
       ],
       "review": ["no-text-outside-the-catalogs", "form-refuses-as-the-api-does"],
       "in part": "a text that names one platform, a bound handed in as `count`, and a sentence typed into the API, such as that of an email"

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { BOT_SKILLS_MAX } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { BOT_SKILLS_MAX, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import {
   botRepositoryFake,
@@ -13,14 +13,17 @@ import { BotEntity } from '../../../domain/bot.entity';
 import { CreateBotSkillCommand } from '../create-bot-skill.command';
 import { CreateBotSkillCommandHandler } from '../create-bot-skill.command-handler';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A new skill under the per-bot cap, its name the bot's only one; the
  * counted-under-lock insert and the unique name are the integration spec's.
  */
-const userId = randomUUID();
+const userId = newId<UserId>();
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
-  organizationId: randomUUID(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -28,7 +31,7 @@ const scope: AccessScope = {
 
 function setup(outcome: Awaited<ReturnType<BotSkillRepositoryPort['insert']>> = 'inserted') {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: userId,
     name: 'Ana',
     description: '',
@@ -90,7 +93,7 @@ describe('CreateBotSkillCommandHandler', () => {
 
   it('refuses a skill nobody may run before it reaches the table', async () => {
     const { skills, add } = setup();
-    await expect(add({ userInvocable: false, modelInvocable: false })).rejects.toThrow();
+    await expect(add({ userInvocable: false, modelInvocable: false })).rejects.toThrow(INVALID);
     expect(skills.insert).not.toHaveBeenCalled();
   });
 });

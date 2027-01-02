@@ -1,9 +1,10 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 export class AnswerInboxReportCommand extends CommandBase {
   /** The request's workspace; null when it acts in none. */
-  readonly organizationId: string | null;
-  readonly userId: string;
+  readonly organizationId: OrganizationId | null;
+  readonly userId: UserId;
   readonly reportId: string;
   readonly text: string;
 

@@ -1,10 +1,13 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   polishModelResolverFake,
   voicePolishResolverFake,
   voiceTranscriptionResolverFake,
 } from '../../../__tests__/voice-collaborators.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
+import { voiceSettingsRepositoryFake } from '../../../__tests__/voice-ports.spec-support';
 import type {
   PolishModelResolver,
   PolishTarget,
@@ -15,10 +18,12 @@ import {
   VoiceAudioMissingError,
   VoiceUnsupportedAudioError,
 } from '../../../application/voice-errors.factory';
-import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { TranscribeVoiceCommand } from '../transcribe-voice.command';
 import { TranscribeVoiceCommandHandler } from '../transcribe-voice.command-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * One dictation end to end over doubles of its resolvers and the workspace's
@@ -69,19 +74,20 @@ function setup(
   const polishModels: Pick<PolishModelResolver, 'targetFor'> = {
     targetFor: vi.fn().mockResolvedValue(target),
   };
-  const repository: VoiceSettingsRepositoryPort = { find: async () => settings, put: vi.fn() };
+  const repository = voiceSettingsRepositoryFake({ find: async () => settings });
   const handler = new TranscribeVoiceCommandHandler(
     voiceTranscriptionResolverFake(transcription),
     voicePolishResolverFake(polish),
     polishModelResolverFake(polishModels),
     repository,
+    clock,
   );
   return { handler, transcription, polish, polishModels };
 }
 
 function command(overrides: Partial<ConstructorParameters<typeof TranscribeVoiceCommand>[0]> = {}) {
   return new TranscribeVoiceCommand({
-    organizationId: 'org-placeholder',
+    organizationId: testId('org-placeholder'),
     audio: wav(),
     vocabulary: 'oppenheimer\n apps/web \noppenheimer',
     language: 'en',

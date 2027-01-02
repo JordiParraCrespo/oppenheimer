@@ -2,9 +2,11 @@ import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_LOOP_SELF_PACED_MAX_MINUTES,
   BOT_TURN_FAILURE_RETRIES,
+  type BotId,
   type BotLoopActivity,
   type BotTurnFailure,
   botLoopCommandOf,
+  type OrganizationId,
   parseBotSlashCommand,
   type Scope,
 } from '@oppenheimer/shared';
@@ -39,8 +41,8 @@ export const LOOP_BUSY_RETRY_MS = 60_000;
 
 /** The turn a person's message queued, as the loop it sets keeps it. */
 export interface LoopSettingTurn {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   id: string;
   credentialScopes: readonly Scope[] | null;
   timeZone: string | null;

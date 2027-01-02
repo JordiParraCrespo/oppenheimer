@@ -1,5 +1,5 @@
-import { ArgumentInvalidException, ArgumentNotProvidedException } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { PersonalWorkspaceProvisionedDomainEvent } from '../domain/events/personal-workspace-provisioned.domain-event';
 import { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
 import { OrganizationSlug } from '../domain/value-objects/organization-slug.value-object';
@@ -8,7 +8,7 @@ const OWNER_ROLE_ID = 'owner-role-uuid';
 
 function provision(overrides: { ownerEmail?: string; ownerName?: string | null } = {}) {
   return PersonalWorkspaceEntity.provisionFor({
-    ownerId: 'user-uuid',
+    ownerId: testId('user-uuid'),
     ownerEmail: overrides.ownerEmail ?? 'ada@example.com',
     ownerName: overrides.ownerName === undefined ? 'Ada Lovelace' : overrides.ownerName,
     ownerRoleId: OWNER_ROLE_ID,
@@ -38,7 +38,9 @@ describe('OrganizationSlug', () => {
   });
 
   it('rejects a slug that is not URL-safe', () => {
-    expect(() => new OrganizationSlug({ value: 'Not A Slug' })).toThrow(ArgumentInvalidException);
+    expect(() => new OrganizationSlug({ value: 'Not A Slug' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -82,22 +84,22 @@ describe('PersonalWorkspaceEntity', () => {
   it('refuses a workspace whose owner could not open it', () => {
     expect(() =>
       PersonalWorkspaceEntity.provisionFor({
-        ownerId: 'user-uuid',
+        ownerId: testId('user-uuid'),
         ownerEmail: 'ada@example.com',
         ownerName: 'Ada Lovelace',
         ownerRoleId: '',
       }),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 
   it('refuses a workspace with no owner', () => {
     expect(() =>
       PersonalWorkspaceEntity.provisionFor({
-        ownerId: '',
+        ownerId: testId(''),
         ownerEmail: 'ada@example.com',
         ownerName: 'Ada Lovelace',
         ownerRoleId: OWNER_ROLE_ID,
       }),
-    ).toThrow(ArgumentNotProvidedException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }));
   });
 });

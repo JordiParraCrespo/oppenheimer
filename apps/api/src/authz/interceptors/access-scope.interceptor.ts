@@ -1,6 +1,7 @@
 import type { NestInterceptor } from '@nestjs/common';
 import { type CallHandler, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import { PLATFORM_ADMIN_ROLES } from '@oppenheimer/shared';
 import type { Observable } from 'rxjs';
 import { tenantOrganizationIdOf } from '../../auth/domain/request-tenant.types';
@@ -30,7 +31,7 @@ export class AccessScopeInterceptor implements NestInterceptor {
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const request = context.switchToHttp().getRequest();
-    const user = request.user as { id?: string; role?: string } | undefined;
+    const user = request.user as { id?: UserId; role?: string } | undefined;
 
     if (user?.id) {
       const organizationId = tenantOrganizationIdOf(request);

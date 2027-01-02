@@ -1,15 +1,18 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Clock } from '@oppenheimer/backend-core';
 import type {
   AdminCreateUserDto,
   AdminUpdateUserDto,
   ListUsersQuery,
   PlatformRole,
+  UserId,
 } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
-import { asRecord, betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
+import { betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
 import type {
   AdminSessionResponseDto,
@@ -38,6 +41,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     @Inject(DELEGATED_SESSION)
     private readonly delegatedSessions: DelegatedSessionPort,
     private readonly configService: ConfigService,
+    private readonly clock: Clock,
   ) {}
 
   async listUsers(
@@ -60,14 +64,14 @@ export class AdminAuthGateway implements AdminAuthPort {
     return AdminUserMapper.toListResponse(result);
   }
 
-  async getUser(headers: IncomingHttpHeaders, userId: string): Promise<AdminUserResponseDto> {
+  async getUser(headers: IncomingHttpHeaders, userId: UserId): Promise<AdminUserResponseDto> {
     const result = await invokeAdminApi(() =>
       auth.api.getUser({ query: { id: userId }, headers: betterAuthHeaders(headers) }),
     );
     return AdminUserMapper.fromEnvelope(result);
   }
 
-  async createUser(headers: IncomingHttpHeaders, input: AdminCreateUserDto): Promise<string> {
+  async createUser(headers: IncomingHttpHeaders, input: AdminCreateUserDto): Promise<UserId> {
     const result = await invokeAdminApi(() =>
       auth.api.createUser({
         body: {
@@ -85,7 +89,7 @@ export class AdminAuthGateway implements AdminAuthPort {
 
   async updateUser(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     data: AdminUpdateUserDto,
   ): Promise<void> {
     await invokeAdminApi(() =>
@@ -98,7 +102,7 @@ export class AdminAuthGateway implements AdminAuthPort {
 
   async setRole(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     role: PlatformRole | PlatformRole[],
   ): Promise<void> {
     await invokeAdminApi(() =>
@@ -109,7 +113,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     );
   }
 
-  async ban(headers: IncomingHttpHeaders, userId: string, input: BanInput): Promise<void> {
+  async ban(headers: IncomingHttpHeaders, userId: UserId, input: BanInput): Promise<void> {
     await invokeAdminApi(() =>
       auth.api.banUser({
         body: { userId, banReason: input.banReason, banExpiresIn: input.banExpiresIn },
@@ -121,7 +125,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     await this.delegatedSessions.invalidateForUser(userId);
   }
 
-  async unban(headers: IncomingHttpHeaders, userId: string): Promise<void> {
+  async unban(headers: IncomingHttpHeaders, userId: UserId): Promise<void> {
     await invokeAdminApi(() =>
       auth.api.unbanUser({ body: { userId }, headers: betterAuthHeaders(headers) }),
     );
@@ -142,7 +146,7 @@ export class AdminAuthGateway implements AdminAuthPort {
 
   async setPassword(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     newPassword: string,
   ): Promise<AdminSuccessResponseDto> {
     const result = await invokeAdminApi(() =>
@@ -163,18 +167,20 @@ export class AdminAuthGateway implements AdminAuthPort {
    */
   async listSessions(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
   ): Promise<AdminSessionResponseDto[]> {
     await this.assertMay(headers, { session: ['list'] });
     const context = await auth.$context;
     const rows: Record<string, unknown>[] = [];
     const pageSize = this.sessionPageSize;
+    // One instant for the walk, so every page is of the same list.
+    const now = this.clock.now().toDate();
     for (let offset = 0; ; offset += pageSize) {
       const page = await context.adapter.findMany<Record<string, unknown>>({
         model: 'session',
         where: [
           { field: 'userId', value: userId },
-          { field: 'expiresAt', value: new Date(), operator: 'gt' },
+          { field: 'expiresAt', value: now, operator: 'gt' },
         ],
         sortBy: { field: 'createdAt', direction: 'desc' },
         // Better Auth caps `findMany` at 100 unless told otherwise.
@@ -199,7 +205,7 @@ export class AdminAuthGateway implements AdminAuthPort {
    */
   async revokeSessionById(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     sessionId: string,
   ): Promise<AdminSuccessResponseDto> {
     await this.assertMay(headers, { session: ['revoke'] });
@@ -209,7 +215,7 @@ export class AdminAuthGateway implements AdminAuthPort {
       where: [
         { field: 'id', value: sessionId },
         { field: 'userId', value: userId },
-        { field: 'expiresAt', value: new Date(), operator: 'gt' },
+        { field: 'expiresAt', value: this.clock.now().toDate(), operator: 'gt' },
       ],
     });
     if (!row) throw new AdminSessionNotFoundError();
@@ -226,7 +232,7 @@ export class AdminAuthGateway implements AdminAuthPort {
 
   async revokeAllSessions(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
   ): Promise<AdminSuccessResponseDto> {
     const result = await invokeAdminApi(() =>
       auth.api.revokeUserSessions({ body: { userId }, headers: betterAuthHeaders(headers) }),
@@ -239,13 +245,13 @@ export class AdminAuthGateway implements AdminAuthPort {
    * does, so its `session.delete.before` hook drops each cached copy. Then the
    * delegated sessions cached for the user's credentials.
    */
-  async endSessions(userId: string): Promise<void> {
+  async endSessions(userId: UserId): Promise<void> {
     const context = await auth.$context;
     await context.internalAdapter.deleteUserSessions(userId);
     await this.delegatedSessions.invalidateForUser(userId);
   }
 
-  async impersonate(headers: IncomingHttpHeaders, userId: string): Promise<string[]> {
+  async impersonate(headers: IncomingHttpHeaders, userId: UserId): Promise<string[]> {
     const { headers: outHeaders } = await invokeAdminApi(() =>
       auth.api.impersonateUser({
         body: { userId },
@@ -281,6 +287,6 @@ export class AdminAuthGateway implements AdminAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    if (!asRecord(result).success) throw new AdminNotAllowedError();
+    if (!recordOf(result).success) throw new AdminNotAllowedError();
   }
 }

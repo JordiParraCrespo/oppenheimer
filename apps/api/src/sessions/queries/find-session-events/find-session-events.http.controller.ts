@@ -12,6 +12,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -50,18 +51,21 @@ export class FindSessionEventsHttpController {
   })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Entries per page' })
   @ApiResponse({ status: 200, type: SessionEventPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      '`afterSeq` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code',
+    code: 'VALIDATION_FAILED',
+  })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Query() query: FindSessionEventsRequest,
   ): Promise<SessionEventPageResponseDto> {
     const page = await this.queryBus.execute<FindSessionEventsQuery, SessionEventPage>(
       new FindSessionEventsQuery({ scope, sessionId: id, ...query }),
     );
-    return {
-      data: page.events.map((event) => WorkSessionEventResponseMapper.toResponse(event)),
-      nextSeq: page.nextSeq,
-    };
+    return WorkSessionEventResponseMapper.toPageResponse(page);
   }
 }

@@ -1,15 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   BOT_PROVIDER_CATALOG,
   type BotAttachment,
+  type BotId,
   type BotProvider,
   botTakesImages,
+  type OrganizationId,
 } from '@oppenheimer/shared';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
 
 /** The images to send, or why the message is not sent, in words for the sending bot. */
@@ -28,14 +28,13 @@ export type BotPeerImagesResult = { images: BotAttachment[] } | { refusal: strin
 @Injectable()
 export class BotPeerImagesResolver {
   constructor(
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
     private readonly chatImages: BotChatImageResolver,
   ) {}
 
   async copy(
-    from: { organizationId: string; botId: string; conversationId: string },
-    to: { id: string; name: string; provider: BotProvider },
+    from: { organizationId: OrganizationId; botId: BotId; conversationId: string },
+    to: { id: BotId; name: string; provider: BotProvider },
     imageIds: readonly string[],
   ): Promise<BotPeerImagesResult> {
     const ids = [...new Set(imageIds)];
@@ -74,26 +73,17 @@ export class BotPeerImagesResolver {
   private async store(
     source: BotAttachmentEntity,
     data: Buffer,
-    toBotId: string,
+    toBotId: BotId,
   ): Promise<BotAttachment> {
-    const copy = BotAttachmentEntity.upload(
-      {
-        organizationId: source.organizationId,
-        botId: toBotId,
-        uploadedByUserId: null,
-        mimeType: source.mimeType,
-        sizeBytes: data.length,
-        name: source.name,
-      },
-      source.storageKey.split('.').pop() ?? 'bin',
-    );
-    await this.files.store(copy.storageKey, data, copy.mimeType);
-    try {
-      await this.attachments.insert(copy);
-    } catch (error) {
-      await this.files.remove(copy.storageKey).catch(() => undefined);
-      throw error;
-    }
+    const copy = await this.attachmentStore.store({
+      organizationId: source.organizationId,
+      botId: toBotId,
+      uploadedByUserId: null,
+      mimeType: source.mimeType,
+      name: source.name,
+      bytes: data,
+      extension: source.storageKey.split('.').pop() ?? 'bin',
+    });
     return copy.toMessageAttachment();
   }
 }

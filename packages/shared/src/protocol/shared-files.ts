@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SHARED_FILE_ID_MAX } from '../schemas/session-shared-file.schema.js';
 import { commandIdSchema, sessionIdSchema } from './primitives.js';
 
 /**
@@ -34,7 +35,7 @@ export const sharedPreviewGetSchema = z.object({
   fileId: z
     .string()
     .min(1)
-    .max(64)
+    .max(SHARED_FILE_ID_MAX)
     .regex(/^[A-Za-z0-9_-]+$/),
 });
 

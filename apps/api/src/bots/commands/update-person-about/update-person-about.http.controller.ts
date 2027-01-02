@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -39,12 +40,16 @@ export class UpdatePersonAboutHttpController {
       'In the system prompt of every bot you made in the workspace. Your bots read it and never change it; an empty text clears it.',
   })
   @ApiResponse({ status: 200, type: PersonAboutResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdatePersonAboutRequest,
   ): Promise<PersonAboutResponseDto> {
-    await this.commandBus.execute<UpdatePersonAboutCommand, string>(
+    await this.commandBus.execute<UpdatePersonAboutCommand, UserId>(
       new UpdatePersonAboutCommand({ scope, about: body.about }),
     );
     const about = await this.queryBus.execute<FindPersonAboutQuery, PersonAbout>(

@@ -8,16 +8,20 @@ import {
 import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_FORM_STATUSES,
+  type BotFormOutcome,
   type BotFormSpec,
   type BotFormStatus,
   type BotFormValues,
+  type BotId,
+  type OrganizationId,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
 import { formSpecProblem, formValuesOf } from './bot-form-values.policy';
 
 export interface BotFormProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The turn whose `ask_form` call asked. */
   turnId: string;
   spec: BotFormSpec;
@@ -26,7 +30,7 @@ export interface BotFormProps {
   values: BotFormValues | null;
   /** The person's note with a dismissal. */
   note: string | null;
-  decidedByUserId: string | null;
+  decidedByUserId: UserId | null;
   /** The deciding credential's scopes; null for a browser session (or while pending). */
   decidedWithScopes: readonly Scope[] | null;
   decidedAt: Date | null;
@@ -52,8 +56,8 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   static ask(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
     spec: BotFormSpec;
   }): BotFormEntity {
@@ -73,10 +77,10 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
     return form;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get turnId(): string {
@@ -92,6 +96,10 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   get status(): BotFormStatus {
     return this.props.status;
   }
+  /** Whether it still waits for its answer: one already decided, or put away, takes none. */
+  get isPending(): boolean {
+    return this.props.status === 'pending';
+  }
   get statusAtLoad(): BotFormStatus {
     return this.loadedStatus;
   }
@@ -101,7 +109,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   get note(): string | null {
     return this.props.note;
   }
-  get decidedByUserId(): string | null {
+  get decidedByUserId(): UserId | null {
     return this.props.decidedByUserId;
   }
   get decidedWithScopes(): readonly Scope[] | null {
@@ -119,7 +127,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
 
   /** The owner submitted the form, through a credential with these scopes (null for a browser session). */
   submit(
-    userId: string,
+    userId: UserId,
     now: Date,
     values: Readonly<Record<string, unknown>>,
     scopes: readonly Scope[] | null = null,
@@ -132,7 +140,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
 
   /** The owner declined to fill it, with what they added. */
   dismiss(
-    userId: string,
+    userId: UserId,
     now: Date,
     note?: string | null,
     scopes: readonly Scope[] | null = null,
@@ -155,8 +163,8 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   private decide(
-    status: 'submitted' | 'dismissed',
-    userId: string,
+    status: BotFormOutcome,
+    userId: UserId,
     now: Date,
     scopes: readonly Scope[] | null,
   ): void {
@@ -169,7 +177,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   private requirePending(): void {
-    if (this.props.status !== 'pending') {
+    if (!this.isPending) {
       throw new ArgumentInvalidException(`The form is already ${this.props.status}`);
     }
   }

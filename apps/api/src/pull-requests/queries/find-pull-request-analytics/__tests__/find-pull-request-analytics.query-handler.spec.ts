@@ -1,7 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
@@ -25,14 +27,14 @@ import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.qu
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
-const PROJECT_ID = '11111111-1111-4111-8111-111111111111';
+const PROJECT_ID = testId<ProjectId>('11111111-1111-4111-8111-111111111111');
 
 const repository = (githubRepoId: number, fullName: string): WorkspaceRepository => ({
   kind: 'installation',
@@ -70,11 +72,11 @@ const projectHolding = (repositories: ProjectRepositoryProps[]) =>
   ProjectEntity.create({
     id: PROJECT_ID,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       name: 'Website',
       slug: 'website',
       archivedAt: null,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       repositories: repositories.map((row, i) => ({ ...row, isDefault: i === 0 })),
       defaultHostId: null,
       defaultAgent: null,
@@ -135,11 +137,12 @@ function handlerWith({
       reviewSessionRepositoryFake(reviews),
       sessions,
     ),
+    systemClock,
   );
   return { handler, listings, findOneById, findings, reviews, sessions };
 }
 
-const query = (projectId?: string) =>
+const query = (projectId?: ProjectId) =>
   new FindPullRequestAnalyticsQuery({ scope: SCOPE, range: 'week', timeZone: 'UTC', projectId });
 
 const readRepositories = (listings: ReturnType<typeof handlerWith>['listings']) =>
@@ -208,6 +211,7 @@ describe('FindPullRequestAnalyticsQueryHandler, narrowed to a project', () => {
 
     const answer = await handler.execute(query(PROJECT_ID));
 
+    expect(answer.range).toBe('week');
     expect(answer.project).toEqual({ repositories: 0, watched: 0 });
     expect(answer.created).toEqual({ value: 0, previous: 0 });
     expect(listings.readBudget).not.toHaveBeenCalled();
@@ -276,7 +280,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
   it('times a review from its session’s creation, so a stop before the link still finishes it', async () => {
     const { handler, reviews, sessions } = handlerWith({});
     const sessionId = '6d2f1c64-0a8f-4c55-9a52-3b1e5a1f0c11';
-    const created = new Date(Date.now() - 60 * 60 * 1000);
+    const created = Time.now().subtract(Duration.hours(1)).toDate();
     reviews.startedIn.mockResolvedValue({
       items: [
         {
@@ -287,7 +291,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
           repository: 'acme/web',
           title: 'Fix the redirect',
           headRef: 'fix/redirect',
-          createdAt: new Date(created.getTime() + 30 * 60 * 1000),
+          createdAt: Time.fromDate(created).add(Duration.minutes(30)).toDate(),
         },
       ],
       next: null,
@@ -297,7 +301,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
       {
         sessionId,
         kind: 'session.stopped',
-        occurredAt: new Date(created.getTime() + 15 * 60 * 1000),
+        occurredAt: Time.fromDate(created).add(Duration.minutes(15)).toDate(),
       },
     ]);
 
@@ -312,8 +316,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
   // quarter's median was a sample. Every batch is read now, and measured.
   it('counts and measures every review session, batch after batch', async () => {
     const { handler, reviews, sessions } = handlerWith({});
-    const hour = 60 * 60 * 1000;
-    const start = Date.now() - 10 * hour;
+    const start = Time.now().subtract(Duration.hours(10));
     const review = (index: number) => ({
       sessionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
       installationId: 'installation',
@@ -322,7 +325,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
       repository: 'acme/web',
       title: `Review ${index}`,
       headRef: 'fix',
-      createdAt: new Date(start),
+      createdAt: start.toDate(),
     });
     reviews.startedIn
       .mockResolvedValueOnce({ items: [review(1), review(2)], next: { key: 'k', id: 'i' } })
@@ -331,7 +334,7 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
       ids.map((sessionId, index) => ({
         sessionId,
         kind: 'session.stopped' as const,
-        occurredAt: new Date(start + (index + 1) * hour),
+        occurredAt: start.add(Duration.hours(index + 1)).toDate(),
       })),
     );
 

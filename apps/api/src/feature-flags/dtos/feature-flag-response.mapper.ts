@@ -1,14 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { ResponseMapper } from '@oppenheimer/backend-ddd';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated, ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { FlagDefinition, FlagEvaluation } from '@oppenheimer/shared/feature-flags';
 import type { FlagChangeRecord } from '../database/flag-change.repository.port';
 import type { FeatureFlagEntity } from '../domain/feature-flag.entity';
+import { bucketUnitNameOf, isFlagExpired } from '../domain/feature-flag.policy';
 import {
   FeatureFlagConfigResponseDto,
   FeatureFlagResponseDto,
   FlagEvaluationResponseDto,
 } from './feature-flag.response.dto';
-import { FlagChangeResponseDto } from './flag-change.response.dto';
+import {
+  FlagChangeResponseDto,
+  type PaginatedFlagChangesResponseDto,
+} from './flag-change.response.dto';
 
 @Injectable()
 export class FeatureFlagResponseMapper
@@ -24,15 +29,12 @@ export class FeatureFlagResponseMapper
     return dto;
   }
 
-  /**
-   * A catalog flag joined to its targeting. `today` (`YYYY-MM-DD`) decides
-   * `expired`; it is a parameter so a test can pin it.
-   */
+  /** A catalog flag joined to its targeting; whether it is expired is as of `readAt`. */
   toFlagResponse(
     key: string,
     definition: FlagDefinition,
     entity: FeatureFlagEntity | undefined,
-    today: string = new Date().toISOString().slice(0, 10),
+    readAt: Date,
   ): FeatureFlagResponseDto {
     const dto = new FeatureFlagResponseDto();
     dto.key = key;
@@ -43,12 +45,9 @@ export class FeatureFlagResponseMapper
     dto.variants = definition.type === 'variant' ? [...definition.variants] : [];
     dto.defaultValue = definition.defaultValue;
     dto.client = definition.client;
-    dto.bucketBy = definition.bucketBy ?? 'organization';
+    dto.bucketBy = bucketUnitNameOf(definition);
     dto.expiresAt = definition.expiresAt ?? null;
-    dto.expired =
-      definition.kind !== 'ops' &&
-      definition.expiresAt !== undefined &&
-      definition.expiresAt <= today;
+    dto.expired = isFlagExpired(definition, readAt);
     dto.config = entity ? this.toResponse(entity) : null;
     return dto;
   }
@@ -74,5 +73,12 @@ export class FeatureFlagResponseMapper
     dto.after = change.after;
     dto.createdAt = change.createdAt.toISOString();
     return dto;
+  }
+
+  toChangePageResponse(page: Paginated<FlagChangeRecord>): PaginatedFlagChangesResponseDto {
+    return {
+      data: page.data.map((change) => this.toChangeResponse(change)),
+      meta: toPageMeta(page),
+    };
   }
 }

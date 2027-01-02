@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
+  BOT_ROUTINE_NAME_MAX,
+  BOT_ROUTINE_PROMPT_MAX,
   GMAIL_TRACK_PHRASE_MAX,
   GMAIL_TRACK_RECONCILE_DAYS_MAX,
   GMAIL_TRACK_STATES_MAX,
@@ -43,9 +45,11 @@ import {
   routineTriggers,
 } from './bot-routine-triggers.factory';
 
-const PROMPT_MAX = 8_000;
-const NAME_MAX = 200;
 const TRIGGERS_MAX = 5;
+/** How much of a routine's prompt the card that saves it shows, in characters. */
+const PROMPT_ON_CARD_MAX = 160;
+/** How much of each routine's prompt the list of them shows, in characters. */
+const PROMPT_IN_LIST_MAX = 300;
 /** When a schedule runs if the call names no time: 9:00 in its zone. */
 const SCHEDULE_HOUR_DEFAULT = 9;
 const SCHEDULE_MINUTE_DEFAULT = 0;
@@ -212,14 +216,14 @@ const routineInput = z.object({
     .string()
     .trim()
     .min(1)
-    .max(NAME_MAX)
+    .max(BOT_ROUTINE_NAME_MAX)
     .optional()
-    .describe(promptText('routines/tools.routine-name', { nameMax: String(NAME_MAX) })),
+    .describe(promptText('routines/tools.routine-name', { nameMax: String(BOT_ROUTINE_NAME_MAX) })),
   prompt: z
     .string()
     .trim()
     .min(1)
-    .max(PROMPT_MAX)
+    .max(BOT_ROUTINE_PROMPT_MAX)
     .optional()
     .describe(promptText('routines/tools.routine-prompt')),
   triggers: z
@@ -299,8 +303,8 @@ export class BotRoutineToolsFactory implements BotToolArea {
       scope: 'automations:write' as const,
       description: promptText('routines/tools.update-routine', {
         triggersMax: String(TRIGGERS_MAX),
-        nameMax: String(NAME_MAX),
-        promptMax: String(PROMPT_MAX),
+        nameMax: String(BOT_ROUTINE_NAME_MAX),
+        promptMax: String(BOT_ROUTINE_PROMPT_MAX),
         mailQueryMax: String(GMAIL_TRIGGER_QUERY_MAX),
         cronGapMinutes: String(CRON_MIN_GAP_MINUTES),
       }),
@@ -312,7 +316,7 @@ export class BotRoutineToolsFactory implements BotToolArea {
           const when = (call.triggers ?? [])
             .map((trigger) => describeCall(trigger, named, context.timeZone))
             .join(' or ');
-          return `Save routine "${call.name}": ${when}. ${cut(call.prompt ?? '', 160)}`;
+          return `Save routine "${call.name}": ${when}. ${cut(call.prompt ?? '', PROMPT_ON_CARD_MAX)}`;
         }
         const routine = await this.routineOf(call.routine_id, context);
         const verbs: Record<string, string> = {
@@ -453,7 +457,7 @@ export class BotRoutineToolsFactory implements BotToolArea {
             ? `last run ${lastRun.status} ${formatToolTime(lastRun.createdAt, context.timeZone)}`
             : 'no runs yet',
         ];
-        return `${routine.id} "${routine.name}" [${parts.join('; ')}]\n  prompt: ${cut(routine.revision.prompt, 300)}`;
+        return `${routine.id} "${routine.name}" [${parts.join('; ')}]\n  prompt: ${cut(routine.revision.prompt, PROMPT_IN_LIST_MAX)}`;
       }),
       promptText('routines/tools.listing'),
       { shown: automations.length, total: automations.length, hint: '' },

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotHostConversationOrmEntity } from '../database/bot-host-conversation.orm-entity';
@@ -34,8 +36,8 @@ describe('BotHostConversationRepository (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertBotRow(organizationId: string, userId: string): Promise<string> {
-    const id = randomUUID();
+  async function insertBotRow(organizationId: OrganizationId, userId: UserId): Promise<BotId> {
+    const id = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot (id, "organizationId", "createdByUserId", name, description, "avatarColor", provider, model)
        VALUES ($1, $2, $3, 'Ops', '', 'mint', 'glm', 'glm-5.3')`,
@@ -44,8 +46,8 @@ describe('BotHostConversationRepository (integration)', () => {
     return id;
   }
 
-  async function insertHost(userId: string): Promise<string> {
-    const id = randomUUID();
+  async function insertHost(userId: UserId): Promise<HostId> {
+    const id = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -54,7 +56,7 @@ describe('BotHostConversationRepository (integration)', () => {
     return id;
   }
 
-  let userId: string;
+  let userId: UserId;
   beforeEach(async () => {
     const organizationId = await insertOrganization(dataSource);
     userId = await insertUser(dataSource);
@@ -64,28 +66,32 @@ describe('BotHostConversationRepository (integration)', () => {
 
   it('continues the conversation last reported for the chat on that host, and none before its first turn there', async () => {
     const [first, second] = [randomUUID(), randomUUID()];
-    expect(await conversations.find(chat)).toBeNull();
+    expect((await conversations.find(chat)).isNone()).toBe(true);
 
     await conversations.remember(chat, first);
     await conversations.remember(chat, second);
 
-    expect(await conversations.find(chat)).toBe(second);
+    expect((await conversations.find(chat)).unwrap()).toBe(second);
     expect(
       await dataSource.query(
         `SELECT count(*)::int AS rows FROM bot_host_conversation WHERE "organizationId" = $1`,
         [chat.organizationId],
       ),
     ).toEqual([{ rows: 1 }]);
-    expect(await conversations.find({ ...chat, hostId: await insertHost(userId) })).toBeNull();
+    expect((await conversations.find({ ...chat, hostId: await insertHost(userId) })).isNone()).toBe(
+      true,
+    );
   });
 
   it('never resumes a conversation another bot, or another workspace, holds under the same id', async () => {
     await conversations.remember(chat, randomUUID());
 
     const other = await insertBotRow(chat.organizationId, userId);
-    expect(await conversations.find({ ...chat, botId: other })).toBeNull();
+    expect((await conversations.find({ ...chat, botId: other })).isNone()).toBe(true);
     expect(
-      await conversations.find({ ...chat, organizationId: await insertOrganization(dataSource) }),
-    ).toBeNull();
+      (
+        await conversations.find({ ...chat, organizationId: await insertOrganization(dataSource) })
+      ).isNone(),
+    ).toBe(true);
   });
 });

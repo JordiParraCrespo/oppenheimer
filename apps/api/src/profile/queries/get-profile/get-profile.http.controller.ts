@@ -1,16 +1,15 @@
-import { Controller, Get, Inject, UseGuards, Version } from '@nestjs/common';
+import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
 import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
-import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
-import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { GetProfileQuery } from './get-profile.query';
+import { GetProfileQuery, type ProfileView } from './get-profile.query';
 
 @ApiTags('Profile')
 @ApiBearerAuth()
@@ -21,8 +20,6 @@ export class GetProfileHttpController {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly mapper: ProfileResponseMapper,
-    @Inject(AVATAR_STORAGE)
-    private readonly avatars: AvatarStoragePort,
   ) {}
 
   @Get()
@@ -39,8 +36,10 @@ export class GetProfileHttpController {
     description: 'Profile not found',
     code: 'PROFILE_001',
   })
-  async getProfile(@CurrentUser('id') userId: string): Promise<ProfileResponseDto> {
-    const user = await this.queryBus.execute(new GetProfileQuery(userId));
-    return this.mapper.toProfileResponse(user, await this.avatars.resolveUrl(user.avatarUrl));
+  async getProfile(@CurrentUser('id') userId: UserId): Promise<ProfileResponseDto> {
+    const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
+      new GetProfileQuery(userId),
+    );
+    return this.mapper.toProfileResponse(profile);
   }
 }

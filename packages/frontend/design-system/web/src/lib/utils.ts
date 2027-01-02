@@ -16,6 +16,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const FONT_SIZES = [
   'micro',
   'operate',
+  'compose',
   'body',
   'body-lg',
   'metric',
@@ -32,7 +33,7 @@ const FONT_SIZES = [
 ];
 
 /** The radii the system named, for the same reason (`--radius-pill` and co.). */
-const RADII = ['pill', 'nav', 'tile', 'card'];
+const RADII = ['pill', 'nav', 'tile', 'card', 'cover'];
 
 /** The elevations it named, likewise (`--shadow-panel` and co.). */
 const SHADOWS = ['float', 'panel', 'popover', 'modal', 'menu'];

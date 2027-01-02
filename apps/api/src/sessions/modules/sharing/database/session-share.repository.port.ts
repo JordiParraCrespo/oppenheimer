@@ -1,3 +1,4 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { SessionShareEntity } from '../domain/session-share.entity';
 
@@ -20,7 +21,10 @@ export interface SessionShareRepositoryPort {
    * longer there to name anyone: stopped, which this must not undo, or a link now.
    */
   updatePeople(share: SessionShareEntity): Promise<boolean>;
-  findOneBySession(organizationId: string, sessionId: string): Promise<Option<SessionShareEntity>>;
+  findOneBySession(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+  ): Promise<Option<SessionShareEntity>>;
   findOneBySlug(slug: string): Promise<Option<SessionShareEntity>>;
   findOneById(id: string): Promise<Option<SessionShareEntity>>;
   delete(share: SessionShareEntity): Promise<void>;

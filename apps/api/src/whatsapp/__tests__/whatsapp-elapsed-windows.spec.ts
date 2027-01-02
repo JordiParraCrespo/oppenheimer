@@ -1,16 +1,23 @@
+import {
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_SENDS_PER_DAY,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { whatsappAnswerResolverFake } from './whatsapp-collaborators.spec-support';
 import {
   whatsappAccountRepositoryFake,
   whatsappChatGrantRepositoryFake,
   whatsappDeviceFake,
+  whatsappKnownChatRepositoryFake,
   whatsappMessageRepositoryFake,
 } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
-import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappSendGuardResolver } from '../application/whatsapp-send-guard.resolver';
 import { ReceiveWhatsappMessagesCommand } from '../commands/receive-whatsapp-messages/receive-whatsapp-messages.command';
@@ -20,7 +27,6 @@ import { RecordWhatsappChatsCommandHandler } from '../commands/record-whatsapp-c
 import { SendWhatsappMessageCommand } from '../commands/send-whatsapp-message/send-whatsapp-message.command';
 import { SendWhatsappMessageCommandHandler } from '../commands/send-whatsapp-message/send-whatsapp-message.command-handler';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
-import type { WhatsappKnownChatRepositoryPort } from '../database/whatsapp-known-chat.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 
@@ -36,11 +42,14 @@ import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
  * sides; the SQL itself is `whatsapp.integration.spec.ts`'s.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const CHAT = '34600333444@s.whatsapp.net';
 const MS = 1;
+
+/** Where the module's clock stands; each case sets it. */
+const clock = new FakeClock(Time.fromEpochMilliseconds(0));
 
 /** Europe/Madrid springs forward at 01:00 UTC on 2026-03-29 and falls back at 01:00 UTC on 2026-10-25. */
 const SPRING_FORWARD = '2026-03-29T01:00:00.000Z';
@@ -48,11 +57,6 @@ const FALL_BACK = '2026-10-25T01:00:00.000Z';
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'Europe/Madrid');
-  vi.useFakeTimers({ toFake: ['Date'] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 function at(iso: string): Date {
@@ -60,7 +64,7 @@ function at(iso: string): Date {
 }
 
 function shifted(date: Date, ms: number): Date {
-  return new Date(date.getTime() + ms);
+  return Time.fromDate(date).add(Duration.milliseconds(ms)).toDate();
 }
 
 function scope(): AccessScope {
@@ -74,7 +78,7 @@ function connected(): WhatsappAccountEntity {
     hostId: HOST,
     label: 'Spare',
   });
-  account.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+  account.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, clock.now().toDate());
   return account;
 }
 
@@ -110,7 +114,7 @@ function messagesAt(sentAt: { bot: Date[]; any: Date[] }) {
 
 function sendHandler(account: WhatsappAccountEntity, messages: WhatsappMessageRepositoryPort) {
   const device = {
-    send: vi.fn(async () => ({ kind: 'sent' as const, id: '3EB1', sentAt: new Date() })),
+    send: vi.fn(async () => ({ kind: 'sent' as const, id: '3EB1', sentAt: clock.now().toDate() })),
   };
   const grants = whatsappChatGrantRepositoryFake({
     findByChat: vi.fn(async () => None),
@@ -120,6 +124,7 @@ function sendHandler(account: WhatsappAccountEntity, messages: WhatsappMessageRe
     messages,
     whatsappDeviceFake(device),
     new WhatsappSendGuardResolver(messages, grants),
+    clock,
   );
   return { handler, device };
 }
@@ -130,7 +135,7 @@ function send(account: WhatsappAccountEntity) {
     accountId: account.id,
     chat: { chatId: CHAT, chatKind: 'direct', chatName: 'Marta' },
     text: 'Tuesday works.',
-    botId: 'bot-1',
+    botId: testId('bot-1'),
   });
 }
 
@@ -151,7 +156,7 @@ describe.each([
   // What breaks this: a window counted in calendar days, which is 23 or 25
   // hours long on these two dates, or read from a second clock sample.
   it('counts the bot’s sends from exactly 24 elapsed hours before now', async () => {
-    vi.setSystemTime(at(now));
+    clock.set(Time.fromDate(at(now)));
     const account = connected();
     const { messages, spies } = messagesAt({ bot: [], any: [] });
 
@@ -166,7 +171,7 @@ describe.each([
   });
 
   it('refuses the 101st send when the 100th went at the window’s first millisecond', async () => {
-    vi.setSystemTime(at(now));
+    clock.set(Time.fromDate(at(now)));
     const account = connected();
     const edge = at(dayBefore);
     const { messages } = messagesAt({
@@ -180,7 +185,7 @@ describe.each([
   });
 
   it('sends when the oldest of a hundred went one millisecond before the window', async () => {
-    vi.setSystemTime(at(now));
+    clock.set(Time.fromDate(at(now)));
     const account = connected();
     const edge = at(dayBefore);
     const { messages } = messagesAt({
@@ -208,13 +213,14 @@ describe.each([
       accountsOf(account),
       messages,
       whatsappAnswerResolverFake(answers),
+      clock,
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages: [] }));
   }
 
   // What breaks this: 90 calendar days, which crosses a DST change and lands
   // an hour off, or a prune that takes the message sent on the edge.
   it('prunes messages sent before exactly 90 elapsed days ago and keeps the one on the edge', async () => {
-    vi.setSystemTime(at(now));
+    clock.set(Time.fromDate(at(now)));
     const account = connected();
     const edge = at(retentionEdge);
     const { messages, spies, rows } = messagesAt({
@@ -241,18 +247,18 @@ describe.each([
   // What breaks this: 7 calendar days across the change, an hour off, which
   // forgets a chat reported in the last week or keeps one past it.
   it('forgets chats unreported since before exactly 7 elapsed days ago, keeping the edge', async () => {
-    vi.setSystemTime(at(now));
+    clock.set(Time.fromDate(at(now)));
     const account = connected();
     const edge = at(staleEdge);
     let updatedAt = [shifted(edge, -MS), edge, shifted(edge, MS)];
-    const known = {
-      findAll: vi.fn(async () => []),
-      record: vi.fn(async (_of, _chats, _max, staleBefore: Date) => {
+    const known = whatsappKnownChatRepositoryFake({
+      findAll: async () => [],
+      record: async (_of, _chats, _max, staleBefore: Date) => {
         updatedAt = updatedAt.filter((seen) => !(seen < staleBefore));
-      }),
-    } satisfies WhatsappKnownChatRepositoryPort;
+      },
+    });
 
-    await new RecordWhatsappChatsCommandHandler(accountsOf(account), known).execute(
+    await new RecordWhatsappChatsCommandHandler(accountsOf(account), known, clock).execute(
       new RecordWhatsappChatsCommand({
         hostId: HOST,
         chats: [{ chatId: CHAT, chatKind: 'direct', chatName: 'Marta' }],

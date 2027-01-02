@@ -1,6 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
@@ -9,6 +10,8 @@ import { RoleErrors } from '../../../domain/role.errors';
 import { Permission } from '../../../domain/value-objects/permission.value-object';
 import { UpdateRoleCommand } from '../update-role.command';
 import { UpdateRoleCommandHandler } from '../update-role.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const MANAGE_ALL = { action: 'manage', subject: 'all' } as const;
 
@@ -41,7 +44,7 @@ describe('UpdateRoleCommandHandler', () => {
     role = makeRole();
     repo = {
       findOneById: vi.fn(async () => Some(role)),
-      edit: vi.fn(async (_id, change) => {
+      edit: vi.fn(async (_role, change) => {
         change(role);
         return Some(role);
       }),
@@ -50,7 +53,11 @@ describe('UpdateRoleCommandHandler', () => {
       assertGrantable: async () => undefined,
       assertCanModify: async () => undefined,
     });
-    service = new UpdateRoleCommandHandler(roleRepositoryFake(repo), policy);
+    service = new UpdateRoleCommandHandler(
+      roleRepositoryFake(repo),
+      policy,
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const ACTOR = { id: 'actor-1', role: 'admin', organizationId: 'org-1' };
@@ -60,9 +67,9 @@ describe('UpdateRoleCommandHandler', () => {
       new UpdateRoleCommand({
         roleId: 'role-1',
         permissions: [MANAGE_ALL],
-        actorId: 'actor-1',
+        actorId: testId('actor-1'),
         actorRole: 'admin',
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
       }),
     );
   }
@@ -101,10 +108,15 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(id).toBe('role-1');
     expect(role.description).toBe('Updated');
-    expect(repo.edit).toHaveBeenCalledWith('role-1', expect.any(Function));
+    expect(role.updatedAt).toEqual(NOW);
+    expect(repo.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'role-1' }),
+      expect.any(Function),
+    );
   });
 
   it('replaces the permission set when permissions are provided', async () => {
+    const { description } = role;
     await service.execute(
       new UpdateRoleCommand({
         roleId: 'role-1',
@@ -114,6 +126,8 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(role.permissions).toHaveLength(1);
     expect(role.permissions[0]?.action).toBe('read');
+    expect(role.updatedAt).toEqual(NOW);
+    expect(role.description).toBe(description);
     expect(repo.edit).toHaveBeenCalledTimes(1);
   });
 

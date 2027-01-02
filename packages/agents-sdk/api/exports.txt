@@ -62,6 +62,7 @@
   type  UserMessage
   type  WireFormat
   value AnthropicMessagesProvider
+  value BOT_ENGINE_END_REASONS
   value BOT_ENGINE_FAILURES
   value DEFAULT_RETRY_LIMITS
   value HttpSseTransport
@@ -85,7 +86,9 @@
   value describeError
   value failed
   value failureOf
+  value failureOfKind
   value guardTurn
   value messageParts
+  value namedKindOf
   value runTool
   value toAsync

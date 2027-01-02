@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import type { BotFollowUpNotify, BotFollowUpOutcome } from '@oppenheimer/shared';
+import {
+  BOT_FOLLOW_UP_NOTIFY,
+  BOT_FOLLOW_UP_STATUSES,
+  type BotFollowUpNotify,
+  type BotFollowUpOutcome,
+  type BotFollowUpStatus,
+  type OrganizationId,
+} from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   BOT_CHECK_BACK_HORIZON_MS,
@@ -40,7 +48,7 @@ export type FollowUpJobKind = 'look' | 'expire';
 /** One job of a follow-up: which look it is (the count of looks before it), and what it does. */
 export interface FollowUpJob {
   followUpId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The looks claimed before this one: a job is due only while the row holds this count. */
   step: number;
   kind: FollowUpJobKind;
@@ -84,7 +92,7 @@ export function followUpDeadline(
  * at the deadline, the expiry a grace later.
  */
 export function nextFollowUpJob(
-  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  followUp: { id: string; organizationId: OrganizationId; deadlineAt: Date },
   step: number,
   now: Date,
   minutes: number | null = null,
@@ -106,7 +114,7 @@ export function nextFollowUpJob(
 
 /** The first job of a follow-up made now: its first look, at the time given or the backoff's first. */
 export function firstFollowUpJob(
-  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  followUp: { id: string; organizationId: OrganizationId; deadlineAt: Date },
   now: Date,
   minutes: number | null,
 ): FollowUpJob {
@@ -170,4 +178,14 @@ export function followUpExpiryIsHeard(notify: BotFollowUpNotify): boolean {
 /** Where every turn of one follow-up's checks is keyed: `check_back:<id>:`. */
 export function followUpKeyPrefix(followUpId: string): string {
   return `${CHECK_BACK_KEY_PREFIX}${followUpId}:`;
+}
+
+/** What a stored follow-up tells the person of; one this build does not know tells of changes. */
+export function followUpNotifyOf(stored: string): BotFollowUpNotify {
+  return oneOf(BOT_FOLLOW_UP_NOTIFY, stored) ?? 'changes';
+}
+
+/** The status of a stored follow-up; one this build does not know is over, never still checked. */
+export function followUpStatusOf(stored: string): BotFollowUpStatus {
+  return oneOf(BOT_FOLLOW_UP_STATUSES, stored) ?? 'cancelled';
 }

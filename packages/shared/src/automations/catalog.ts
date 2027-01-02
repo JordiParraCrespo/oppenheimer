@@ -139,6 +139,7 @@ export type SlackEventType = (typeof SLACK_EVENT_TYPES)[number];
  * The app's account id comes first, so a channel two bots are in is two
  * subjects, each watched only by its own bot's routines.
  */
+// allow(repeated-function): a routine's stored subject is not a chat id or a permission's name, though all are two words and a colon today.
 export function slackSubjectRef(accountId: string, channel: string): string {
   return `${accountId}:${channel}`;
 }
@@ -556,10 +557,10 @@ export function isVendorPlace(place: AutomationPlace): place is AutomationVendor
 const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
 
 /** The host whose slots and disk a session in `place` takes: none once it only starts there. */
-export function hostHeldBy(where: {
+export function hostHeldBy<Id extends string>(where: {
   place: AutomationPlace;
-  hostId: string | null;
-}): string | null {
+  hostId: Id | null;
+}): Id | null {
   return AUTOMATION_PLACE_RULES[where.place].host === 'runs' ? where.hostId : null;
 }
 
@@ -630,6 +631,17 @@ export const LISTED_RUN_STATUSES = [
   'failed',
   'cancelled',
 ] as const satisfies readonly AutomationRunStatus[];
+
+/** The statuses of a run that has not ended: its automation shows as running. */
+export const UNFINISHED_RUN_STATUSES = [
+  'queued',
+  'running',
+] as const satisfies readonly AutomationRunStatus[];
+
+/** Whether a run in this status has yet to end. */
+export function isUnfinishedRun(status: AutomationRunStatus): boolean {
+  return (UNFINISHED_RUN_STATUSES as readonly AutomationRunStatus[]).includes(status);
+}
 
 /** The windows the runs list and the history chart offer, in the frames' words. */
 export const RUN_WINDOWS = ['24h', '7d', '30d'] as const;

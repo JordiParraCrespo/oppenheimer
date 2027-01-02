@@ -2,6 +2,7 @@ import { Body, Controller, Param, Put, UseGuards, Version } from '@nestjs/common
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { getFlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -43,10 +44,11 @@ export class UpdateFeatureFlagHttpController {
     description: 'Targeting serves a value the flag does not take, or targets a missing segment',
     code: 'FLAG_002',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateFeatureFlag(
     @Param('key') key: string,
     @Body() body: UpdateFeatureFlagRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FeatureFlagResponseDto> {
     await this.commandBus.execute(
       new UpdateFeatureFlagCommand({ key, ...body, actorId: actor.id }),
@@ -54,6 +56,11 @@ export class UpdateFeatureFlagHttpController {
     const view = await this.queryBus.execute<FindFeatureFlagQuery, FeatureFlagView>(
       new FindFeatureFlagQuery(key),
     );
-    return this.mapper.toFlagResponse(view.key, getFlagDefinition(view.key), view.entity);
+    return this.mapper.toFlagResponse(
+      view.key,
+      getFlagDefinition(view.key),
+      view.entity,
+      view.readAt,
+    );
   }
 }

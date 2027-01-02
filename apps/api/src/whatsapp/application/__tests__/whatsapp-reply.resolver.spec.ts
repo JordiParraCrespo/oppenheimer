@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
   whatsappDeviceFake,
@@ -28,9 +29,9 @@ afterEach(() => {
 
 function account(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
+    hostId: testId('host-1'),
     label: 'Spare',
   });
 }
@@ -85,7 +86,7 @@ describe('what a WhatsApp reply logs', () => {
     const store = messages();
     const replies = new WhatsappReplyResolver(host, store);
 
-    await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(0);
+    await expect(replies.send(linked, TARGET, TWO_PARTS, testId('bot-1'))).resolves.toBe(0);
 
     expect(host.send).toHaveBeenCalledTimes(1);
     expect(store.recordBotSend).not.toHaveBeenCalled();
@@ -126,7 +127,9 @@ describe('what a WhatsApp reply logs', () => {
     const store = messages();
     const replies = new WhatsappReplyResolver(host, store);
 
-    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(0);
+    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, testId('bot-1'))).resolves.toBe(
+      0,
+    );
 
     expect(store.recordBotSend).not.toHaveBeenCalled();
     expect(logs.warn.mock.calls).toStrictEqual([
@@ -147,7 +150,9 @@ describe('what a WhatsApp reply logs', () => {
     const linked = account();
     const replies = new WhatsappReplyResolver(device([{ kind: 'timed_out' }]), messages());
 
-    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(1);
+    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, testId('bot-1'))).resolves.toBe(
+      1,
+    );
 
     expect(logs.warn.mock.calls).toStrictEqual([
       [
@@ -167,8 +172,10 @@ describe('what a WhatsApp reply logs', () => {
     const store = messages();
     const replies = new WhatsappReplyResolver(host, store);
 
-    await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(2);
-    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(1);
+    await expect(replies.send(linked, TARGET, TWO_PARTS, testId('bot-1'))).resolves.toBe(2);
+    await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, testId('bot-1'))).resolves.toBe(
+      1,
+    );
 
     expect(store.recordBotSend).toHaveBeenCalledTimes(3);
     expect(logs.log).not.toHaveBeenCalled();

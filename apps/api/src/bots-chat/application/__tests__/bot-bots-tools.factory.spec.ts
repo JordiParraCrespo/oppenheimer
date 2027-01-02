@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
+import { BOT_AVATAR_COLORS, type BotId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
@@ -13,6 +14,7 @@ import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-b
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
@@ -37,12 +39,12 @@ const watch = watchUnexpectedCalls();
  * and send at most five a turn. The write itself is the command's and the
  * integration spec's.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const SELF_ID = '11111111-1111-4111-8111-111111111111';
-const PEER_ID = '22222222-2222-4222-8222-222222222222';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const SELF_ID = testId<BotId>('11111111-1111-4111-8111-111111111111');
+const PEER_ID = testId<BotId>('22222222-2222-4222-8222-222222222222');
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   botId: SELF_ID,
   conversationId: SELF_ID,
   turnId: 'turn-1',
@@ -51,16 +53,17 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
-function bot(id: string, name: string, description: string): BotEntity {
+function bot(id: BotId, name: string, description: string): BotEntity {
   return BotEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name,
       description,
       avatarColor: BOT_AVATAR_COLORS[0],
@@ -94,7 +97,7 @@ function setup(answer: (query: unknown) => unknown) {
 
 describe('BotPeerToolsFactory', () => {
   it('lists the workspace’s bots in the owner’s scope, with what each is for and itself marked', async () => {
-    const web = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Web' });
+    const web = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Web' });
     const grace = bot(PEER_ID, 'Grace', 'Reviews pull requests');
     grace.moveTo(web.id, undefined);
     const { queryBus, call } = setup((query) =>
@@ -163,14 +166,14 @@ describe('BotPeerToolsFactory', () => {
   });
 });
 
-const NEW_ID = '33333333-3333-4333-8333-333333333333';
+const NEW_ID = testId<BotId>('33333333-3333-4333-8333-333333333333');
 
 function creator(permission: BotEntity['permission'] = 'auto'): BotEntity {
   return BotEntity.create({
     id: SELF_ID,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name: 'Ada',
       description: 'Release notes',
       avatarColor: BOT_AVATAR_COLORS[0],
@@ -191,8 +194,8 @@ function created(command: CreateBotCommand): BotEntity {
   return BotEntity.create({
     id: NEW_ID,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       createdByBotId: command.creatorBotId ?? null,
       name: command.input.name ?? 'New Bot',
       description: command.input.description ?? '',
@@ -211,7 +214,7 @@ function created(command: CreateBotCommand): BotEntity {
 }
 
 describe('create_bot', () => {
-  const research = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Research' });
+  const research = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Research' });
 
   function creating(
     permission: BotToolContext['permission'],
@@ -311,6 +314,14 @@ describe('create_bot', () => {
     expect(approvals.request.mock.calls[1][0].summary).toBe('Create bot "Quiet" on GLM GLM-5.3');
   });
 
+  it('cuts a description on the card before an emoji, not inside it', async () => {
+    const { approvals, call } = creating('auto');
+    await call({ name: 'Scout', description: `${'x'.repeat(158)}😀${'x'.repeat(50)}` });
+    expect(approvals.request.mock.calls[0][0].summary).toBe(
+      `Create bot "Scout" on GLM GLM-5.3: ${'x'.repeat(158)}…`,
+    );
+  });
+
   it('creates it at once under Full access, as the owner, marked as the creator’s, on the creator’s provider, model and effort', async () => {
     const { commandBus, command, call } = creating('full');
     const result = await call({
@@ -341,6 +352,12 @@ describe('create_bot', () => {
     expect(result.content).toContain('- runs on: GLM GLM-5.3 (provider glm, model glm-5.3)');
     expect(result.content).toContain('- permission: Auto (auto)');
     expect(result.content).toContain('open it from the sidebar');
+  });
+
+  it('leaves the effort to the model when it runs another of the creator’s provider', async () => {
+    const { command, call } = creating('full');
+    await call({ name: 'Scout', model: null, provider: 'glm' });
+    expect(command()).toMatchObject({ model: null, effort: null });
   });
 
   it('runs a provider other than the creator’s on that provider’s default model, with no effort', async () => {
@@ -395,7 +412,7 @@ describe('create_bot', () => {
   // owner's groups, so one past them is refused as not theirs.
   it('finds the group by id or name past any list of the owner’s groups', async () => {
     const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) =>
-      BotGroupEntity.createNew({ organizationId: 'org-1', name: `Filler ${at}` }),
+      BotGroupEntity.createNew({ organizationId: testId('org-1'), name: `Filler ${at}` }),
     );
     const { command, call } = creating('full', { groups: [...fillers, research] });
     await call({ name: 'Scout', group: research.id });
@@ -456,7 +473,7 @@ describe('create_bot', () => {
       }
       if (query instanceof FindBotQuery && query.botId === SELF_ID) {
         const moved = creator('auto');
-        moved.edit({ provider: 'anthropic' });
+        moved.edit({ provider: 'anthropic' }, CALL_AT);
         return moved;
       }
       return created(later.command());
@@ -497,9 +514,9 @@ describe('create_bot', () => {
 });
 
 describe('update_bot', () => {
-  const ZENGUE = '44444444-4444-4444-8444-444444444444';
-  const COVERD = '55555555-5555-4555-8555-555555555555';
-  const web = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Web' });
+  const ZENGUE = testId<BotId>('44444444-4444-4444-8444-444444444444');
+  const COVERD = testId<BotId>('55555555-5555-4555-8555-555555555555');
+  const web = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Web' });
 
   function updating(permission: BotToolContext['permission'], options: { keyed?: string[] } = {}) {
     const bots = new Map<string, BotEntity>([
@@ -521,7 +538,7 @@ describe('update_bot', () => {
     const commandBus = {
       execute: vi.fn(async (command: unknown) => {
         const update = command as UpdateBotCommand;
-        bots.get(update.botId)?.edit(update.input);
+        bots.get(update.botId)?.edit(update.input, CALL_AT);
         return update.botId;
       }),
     };
@@ -596,6 +613,51 @@ describe('update_bot', () => {
     expect(result.content).toContain(
       `Not updated (1):\n- ${COVERD} "Coverd Web": No bot with that id`,
     );
+  });
+
+  // What breaks this: the changed bots read back one query each, or one that
+  // went meanwhile hiding what became of the rest.
+  it('reads the changed bots back at once, and names one deleted since beside them', async () => {
+    const { queryBus, commandBus, call } = updating('full');
+    const answer = queryBus.execute.getMockImplementation();
+    queryBus.execute.mockImplementation(async (query: unknown) => {
+      if (query instanceof FindBotsQuery && commandBus.execute.mock.calls.length > 0) {
+        return botPageOf([bot(ZENGUE, 'Zengue Jewels', 'Shop')], query);
+      }
+      return answer?.(query);
+    });
+    const result = await call({ bot_ids: [COVERD, ZENGUE], model: 'glm-5.3' });
+    const reads = queryBus.execute.mock.calls
+      .map(([query]) => query)
+      .filter((query) => query instanceof FindBotsQuery);
+    expect(reads).toHaveLength(2);
+    expect(reads[1]).toMatchObject({
+      scope: owner,
+      filter: { ids: [COVERD, ZENGUE] },
+      limit: 2,
+    });
+    expect(result.isError).toBe(false);
+    expect(result.content).toContain(`Updated 1 bot:\n- ${ZENGUE} "Zengue Jewels"`);
+    expect(result.content).toContain(
+      `Not updated (1):\n- ${COVERD} "Coverd Web": No bot with id ${COVERD}`,
+    );
+  });
+
+  it('answers with the changed bots in the order the call named them', async () => {
+    const { call } = updating('full');
+    const { content } = await call({ bot_ids: [COVERD, ZENGUE], model: 'glm-5.3' });
+    expect(content.indexOf(COVERD)).toBeLessThan(content.indexOf(ZENGUE));
+  });
+
+  it('is an error when every write failed, reading nothing back', async () => {
+    const { commandBus, queryBus, call } = updating('full');
+    commandBus.execute.mockRejectedValue(new Error('No bot with that id'));
+    const result = await call({ bot_ids: [ZENGUE], model: 'glm-5.3' });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('Not updated (1):');
+    expect(
+      queryBus.execute.mock.calls.filter(([query]) => query instanceof FindBotsQuery),
+    ).toHaveLength(1);
   });
 
   it('stores the group the card named by id, so a rename while it waits moves no bot elsewhere', async () => {
@@ -674,7 +736,7 @@ describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
       queryBusFake(vi.fn()),
       commandBusFake(commandBus.execute),
     );
-    const own: BotToolContext = { ...context, budget: new BotTurnBudget() };
+    const own: BotToolContext = { ...context, budget: new BotTurnBudget(), clock: CALL_CLOCK };
     const call = (name: string, input: unknown) => {
       const found = factory.definitions().find((definition) => definition.name === name);
       if (!found) throw new Error(`no tool ${name}`);

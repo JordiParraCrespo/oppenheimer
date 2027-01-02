@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotPermission } from '@oppenheimer/shared';
+import type { BotId, BotPermission, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotEntity } from '../domain/bot.entity';
 import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
@@ -17,7 +17,7 @@ export type BotDeleteBinding = 'telegram' | 'whatsapp';
 
 /** The creating bot as the caller checked it: the write holds only while it is still so. */
 export interface BotCreatorCheck {
-  botId: string;
+  botId: BotId;
   permission: BotPermission;
 }
 
@@ -40,7 +40,7 @@ export interface BotListFilter {
   ids?: readonly string[];
   /** Bots whose name is one of these, compared as `comparableBotName` compares them. */
   names?: readonly string[];
-  createdByUserId?: string;
+  createdByUserId?: UserId;
 }
 
 /** One page of the bots, and how many the filter keeps in all. */
@@ -50,7 +50,7 @@ export interface BotListPage {
 }
 
 /** By name as `comparableBotName` writes it: the bot that is the only one of that name. */
-export type SoleBotsByName = ReadonlyMap<string, { id: string; name: string }>;
+export type SoleBotsByName = ReadonlyMap<string, { id: BotId; name: string }>;
 
 /**
  * Reads take an {@link AccessScope}; writes take a bot the caller already read
@@ -84,7 +84,7 @@ export interface BotRepositoryPort {
   findSoleByNames(
     scope: AccessScope,
     names: readonly string[],
-    createdByUserId: string,
+    createdByUserId: UserId,
   ): Promise<SoleBotsByName>;
   /** `None` for a missing or out-of-scope bot. */
   findOneById(scope: AccessScope, id: string): Promise<Option<BotEntity>>;
@@ -92,17 +92,19 @@ export interface BotRepositoryPort {
    * The workspace's bot, for a turn the worker runs: the workspace is the
    * turn's, and no person is asking. `None` for a bot of another workspace.
    */
-  findForTurn(organizationId: string, botId: string): Promise<Option<BotEntity>>;
+  findForTurn(organizationId: OrganizationId, botId: BotId): Promise<Option<BotEntity>>;
   /**
    * The bot whose home host is `hostId`, for what that host reports of its
    * home; `None` for a bot whose home is elsewhere, so a host speaks for no
    * other host's bots.
    */
-  findForHomeHost(hostId: string, botId: string): Promise<Option<BotEntity>>;
+  findForHomeHost(hostId: HostId, botId: BotId): Promise<Option<BotEntity>>;
   /** The bot a creation with this idempotency key made; `None` when none did. */
   findOneByIdempotencyKey(scope: AccessScope, key: string): Promise<Option<BotEntity>>;
   /** Every bot name in the workspace, to number a new one. */
   namesIn(scope: AccessScope): Promise<string[]>;
+  /** Every bot of the workspace by id, with its name and nothing else of it. */
+  namesById(scope: AccessScope): Promise<ReadonlyMap<string, string>>;
   /**
    * The bot, last in its group, with its first documents and their first
    * revisions; `taken`, writing nothing, when its idempotency key already made one.
@@ -130,3 +132,12 @@ export interface BotRepositoryPort {
    */
   delete(bot: BotEntity): Promise<'deleted' | { boundTo: BotDeleteBinding }>;
 }
+
+/** What another module may read of the bots to name them: names, never a bot. */
+export type BotNameReader = Pick<BotRepositoryPort, 'namesById'>;
+
+/** What the chat reads a bot by when the worker runs a turn of its own. */
+export type BotTurnReader = Pick<BotRepositoryPort, 'findForTurn'>;
+
+/** What the chat reads a bot by when the host of its home reports a job. */
+export type BotHomeReader = Pick<BotRepositoryPort, 'findForHomeHost'>;

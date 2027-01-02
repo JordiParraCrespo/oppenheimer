@@ -1,8 +1,9 @@
 import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
+import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -44,7 +45,7 @@ export class FindRolesHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Items per page (default: 20, max: 100)',
+    description: `Items per page (default: ${PAGINATION.DEFAULT_LIMIT}, max: ${PAGINATION.MAX_LIMIT})`,
   })
   @ApiQuery({
     name: 'search',
@@ -54,14 +55,12 @@ export class FindRolesHttpController {
     description: 'Search by role name or description; `%` and `_` match literally',
   })
   @ApiResponse({ status: 200, type: PaginatedRolesResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async findAll(@Query() query: FindRolesRequest, @Req() request: ScopedRequest) {
     const result = await this.queryBus.execute<FindRolesQuery, Paginated<RoleEntity>>(
       new FindRolesQuery({ ...query, organizationId: tenantOrganizationIdOf(request) }),
     );
 
-    return {
-      data: result.data.map((role) => this.mapper.toResponse(role)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toNumberedPageResponse(result);
   }
 }

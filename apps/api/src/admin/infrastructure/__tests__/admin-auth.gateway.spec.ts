@@ -1,5 +1,8 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
+import { delegatedSessionFake } from '../../../auth/__tests__/auth-ports.spec-support';
 
 // `better-auth.config` opens a real Postgres pool at import time, so mock it
 // before the gateway pulls it in.
@@ -35,6 +38,8 @@ import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 import { AdminNotAllowedError } from '../admin-error.util';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
   cookie: 'session=abc',
@@ -55,14 +60,13 @@ describe('AdminAuthGateway', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    delegatedSessions = {
-      resolveSessionToken: vi.fn(),
-      invalidate: vi.fn(),
+    delegatedSessions = delegatedSessionFake({
       invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
+    });
     gateway = new AdminAuthGateway(
       delegatedSessions,
       configStub({ admin: { sessionPageSize: 3 } }),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -100,7 +104,7 @@ describe('AdminAuthGateway', () => {
 
   it('gets a user by id', async () => {
     api.getUser.mockResolvedValue(userRecord);
-    const result = await gateway.getUser(headers, 'u1');
+    const result = await gateway.getUser(headers, testId('u1'));
     expect(result.id).toBe('u1');
     expect(api.getUser).toHaveBeenCalledWith(expect.objectContaining({ query: { id: 'u1' } }));
   });
@@ -133,7 +137,7 @@ describe('AdminAuthGateway', () => {
 
   it('updates a user profile', async () => {
     api.adminUpdateUser.mockResolvedValue(userRecord);
-    await gateway.updateUser(headers, 'u1', { name: 'Alice B' });
+    await gateway.updateUser(headers, testId('u1'), { name: 'Alice B' });
     expect(api.adminUpdateUser).toHaveBeenCalledWith(
       expect.objectContaining({
         body: { userId: 'u1', data: { name: 'Alice B' } },
@@ -143,7 +147,7 @@ describe('AdminAuthGateway', () => {
 
   it('sets a user role', async () => {
     api.setRole.mockResolvedValue(userRecord);
-    await gateway.setRole(headers, 'u1', 'admin');
+    await gateway.setRole(headers, testId('u1'), 'admin');
     expect(api.setRole).toHaveBeenCalledWith(
       expect.objectContaining({ body: { userId: 'u1', role: 'admin' } }),
     );
@@ -151,7 +155,7 @@ describe('AdminAuthGateway', () => {
 
   it('bans a user with reason and expiry', async () => {
     api.banUser.mockResolvedValue(userRecord);
-    await gateway.ban(headers, 'u1', {
+    await gateway.ban(headers, testId('u1'), {
       banReason: 'abuse',
       banExpiresIn: 3600,
     });
@@ -164,15 +168,15 @@ describe('AdminAuthGateway', () => {
 
   it('unbans a user', async () => {
     api.unbanUser.mockResolvedValue(userRecord);
-    await gateway.unban(headers, 'u1');
+    await gateway.unban(headers, testId('u1'));
     expect(api.unbanUser).toHaveBeenCalledWith(expect.objectContaining({ body: { userId: 'u1' } }));
   });
 
   // The ban deletes the delegated rows; without the rotation a credential
   // keeps presenting the cached token of a deleted row after an unban.
   const banOrUnban = [
-    ['ban', 'banUser', () => gateway.ban(headers, 'u1', {})],
-    ['unban', 'unbanUser', () => gateway.unban(headers, 'u1')],
+    ['ban', 'banUser', () => gateway.ban(headers, testId('u1'), {})],
+    ['unban', 'unbanUser', () => gateway.unban(headers, testId('u1'))],
   ] as const;
 
   it.each(banOrUnban)(
@@ -217,7 +221,7 @@ describe('AdminAuthGateway', () => {
       },
     ]);
 
-    const result = await gateway.listSessions(headers, 'u1');
+    const result = await gateway.listSessions(headers, testId('u1'));
 
     expect(api.userHasPermission).toHaveBeenCalledWith(
       expect.objectContaining({ body: { permissions: { session: ['list'] } } }),
@@ -225,7 +229,10 @@ describe('AdminAuthGateway', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'session',
-        where: expect.arrayContaining([{ field: 'userId', value: 'u1' }]),
+        where: [
+          { field: 'userId', value: 'u1' },
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     expect(result).toHaveLength(1);
@@ -245,7 +252,7 @@ describe('AdminAuthGateway', () => {
     findMany.mockReset();
     findMany.mockResolvedValueOnce(page(0, 3)).mockResolvedValueOnce(page(3, 1));
 
-    const result = await gateway.listSessions(headers, 'u1');
+    const result = await gateway.listSessions(headers, testId('u1'));
 
     expect(result).toHaveLength(4);
     expect(findMany.mock.calls.map((call) => call[0].offset)).toEqual([0, 3]);
@@ -255,7 +262,7 @@ describe('AdminAuthGateway', () => {
     api.userHasPermission.mockResolvedValue({ success: false });
     findMany.mockClear();
 
-    await expect(gateway.listSessions(headers, 'u1')).rejects.toMatchObject({
+    await expect(gateway.listSessions(headers, testId('u1'))).rejects.toMatchObject({
       code: 'ADMIN_003',
     });
     expect(findMany).not.toHaveBeenCalled();
@@ -266,7 +273,7 @@ describe('AdminAuthGateway', () => {
     findOne.mockResolvedValue({ id: 's2', userId: 'u1', token: 'token-2' });
     api.revokeUserSession.mockResolvedValue({ success: true });
 
-    const result = await gateway.revokeSessionById(headers, 'u1', 's2');
+    const result = await gateway.revokeSessionById(headers, testId('u1'), 's2');
 
     expect(result).toEqual({ success: true });
     expect(api.userHasPermission).toHaveBeenCalledWith(
@@ -275,10 +282,11 @@ describe('AdminAuthGateway', () => {
     // Found by id *and* owner, so another user's session id finds nothing.
     expect(findOne).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.arrayContaining([
+        where: [
           { field: 'id', value: 's2' },
           { field: 'userId', value: 'u1' },
-        ]),
+          { field: 'expiresAt', value: NOW, operator: 'gt' },
+        ],
       }),
     );
     // The client passed a session id; the raw token never left the gateway.
@@ -293,7 +301,7 @@ describe('AdminAuthGateway', () => {
     api.userHasPermission.mockResolvedValue({ success: true });
     findOne.mockResolvedValue({ id: 's2', userId: 'u1' });
 
-    await expect(gateway.revokeSessionById(headers, 'u1', 's2')).rejects.toMatchObject({
+    await expect(gateway.revokeSessionById(headers, testId('u1'), 's2')).rejects.toMatchObject({
       code: 'ADMIN_008',
     });
     expect(api.revokeUserSession).not.toHaveBeenCalled();
@@ -303,21 +311,23 @@ describe('AdminAuthGateway', () => {
     api.userHasPermission.mockResolvedValue({ success: true });
     findOne.mockResolvedValue(null);
 
-    await expect(gateway.revokeSessionById(headers, 'u1', 'missing')).rejects.toMatchObject({
-      code: 'ADMIN_009',
-    });
+    await expect(gateway.revokeSessionById(headers, testId('u1'), 'missing')).rejects.toMatchObject(
+      {
+        code: 'ADMIN_009',
+      },
+    );
     expect(api.revokeUserSession).not.toHaveBeenCalled();
   });
 
   it('revokes all sessions', async () => {
     api.revokeUserSessions.mockResolvedValue({ status: true });
-    const result = await gateway.revokeAllSessions(headers, 'u1');
+    const result = await gateway.revokeAllSessions(headers, testId('u1'));
     expect(result).toEqual({ success: true });
   });
 
   it('sets a password', async () => {
     api.setUserPassword.mockResolvedValue({ status: true });
-    const result = await gateway.setPassword(headers, 'u1', 'new-password');
+    const result = await gateway.setPassword(headers, testId('u1'), 'new-password');
     expect(result).toEqual({ success: true });
     expect(api.setUserPassword).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -334,7 +344,7 @@ describe('AdminAuthGateway', () => {
         headers: outHeaders,
       });
 
-      const result = await gateway.impersonate(headers, 'u1');
+      const result = await gateway.impersonate(headers, testId('u1'));
 
       expect(result).toEqual(['session=impersonated']);
       expect(api.impersonateUser).toHaveBeenCalledWith(

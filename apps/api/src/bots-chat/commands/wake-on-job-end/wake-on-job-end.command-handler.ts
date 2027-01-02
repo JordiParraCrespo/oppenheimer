@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_HOME_READER } from '../../../bots/bots.di-tokens';
+import type { BotHomeReader } from '../../../bots/database/bot.repository.port';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
@@ -23,7 +23,7 @@ export class WakeOnJobEndCommandHandler implements ICommandHandler<WakeOnJobEndC
   private readonly logger = new Logger(WakeOnJobEndCommandHandler.name);
 
   constructor(
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_HOME_READER) private readonly bots: BotHomeReader,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly owners: BotOwnerScopeResolver,

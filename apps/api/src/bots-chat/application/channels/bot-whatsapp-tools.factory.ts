@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { rfc3339InstantSchema, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  rfc3339InstantSchema,
+  WHATSAPP_CHAT_KINDS,
+  WHATSAPP_RETENTION_DAYS,
+} from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
 import {
@@ -68,7 +73,7 @@ const plannedSend = z.object({
   accountId: z.string(),
   accountLabel: z.string(),
   chatId: z.string(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   chatName: z.string().nullable(),
   isNew: z.boolean(),
 });
@@ -81,7 +86,7 @@ interface AskingSendSpec {
   /** The text the tool takes, with its own bound. */
   text: z.ZodString;
   /** Refuses the call when it cannot go at all: before any card, and again before it runs. */
-  ready?: (organizationId: string) => Promise<void>;
+  ready?: (organizationId: OrganizationId) => Promise<void>;
   /** The card's line: every word that goes, and where. */
   summarize(planned: PlannedSend, text: string): string;
   /** Sends the text to the planned chat, and answers what the model is told. */
@@ -386,7 +391,7 @@ export class BotWhatsappToolsFactory implements BotToolArea {
   }
 
   /** Refuses a voice note for a workspace with no provider to speak it. */
-  private async requireSpeech(organizationId: string): Promise<void> {
+  private async requireSpeech(organizationId: OrganizationId): Promise<void> {
     const speaks = await this.queryBus.execute<FindSpeechSynthesisQuery, boolean>(
       new FindSpeechSynthesisQuery(organizationId),
     );

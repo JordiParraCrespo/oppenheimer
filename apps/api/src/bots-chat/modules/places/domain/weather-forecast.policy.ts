@@ -1,5 +1,6 @@
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { type BotStepCause, causeOf } from '../../../domain/messages/bot-step-cause.policy';
 
 /**
  * What `weather_forecast` decides once a provider has answered: which of the
@@ -113,6 +114,7 @@ export type WeatherWindowAnswer =
   | { kind: 'outside'; coverage: { start: Date; end: Date } | null }
   | {
       kind: 'window';
+      issuedAt: Date;
       hours: readonly WeatherHourRow[];
       /** The temperature at the window's end, when it falls on an hour the feed gives. */
       endTemperature: WeatherInstant | null;
@@ -123,6 +125,23 @@ export type WeatherWindowAnswer =
       /** The part of the window after the forecast's last hour, when there is one. */
       after: WeatherWindow | null;
     };
+
+/** The same, or why the provider gave no forecast to read. */
+export type WeatherForecastAnswer = WeatherWindowAnswer | { kind: 'failed'; reason: string };
+
+/** Why there is no forecast for the window, on the call's line in the person's chat; null when there is one. */
+export function noForecastReason(answer: WeatherForecastAnswer): BotStepCause | string | null {
+  switch (answer.kind) {
+    case 'failed':
+      return answer.reason;
+    case 'stale':
+      return causeOf('forecastStale');
+    case 'outside':
+      return causeOf(answer.coverage ? 'forecastOutside' : 'forecastEmpty');
+    case 'window':
+      return null;
+  }
+}
 
 function overlaps(interval: { start: Date; end: Date }, window: WeatherWindow): boolean {
   return interval.start < window.end && interval.end > window.start;
@@ -178,6 +197,7 @@ export function forecastForWindow(
   const atEnd = temperatures.get(window.end.getTime());
   return {
     kind: 'window',
+    issuedAt: forecast.issuedAt,
     hours,
     endTemperature:
       atEnd === undefined || hours.some((row) => row.start.getTime() === window.end.getTime())
@@ -241,8 +261,9 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 export function localTimeOf(instant: Date, timeZone: string): string {
   const wall = wallTimeAt(instant.getTime(), timeZone);
   const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
-  const offsetMinutes = Math.round(
-    (asUtc - Math.floor(instant.getTime() / 60_000) * 60_000) / 60_000,
+  // The wall clock was read to the minute, so it is short of the offset by the instant's seconds.
+  const offsetMinutes = Math.ceil(
+    Time.fromEpochMilliseconds(asUtc).since(Time.fromDate(instant)).toMinutes(),
   );
   const sign = offsetMinutes < 0 ? '-' : '+';
   const abs = Math.abs(offsetMinutes);

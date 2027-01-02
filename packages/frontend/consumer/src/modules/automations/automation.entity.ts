@@ -1,20 +1,21 @@
 import { assignProps, type PageWalk } from '@oppenheimer/frontend-core/kernel';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
-import type {
-  AutomationOverlapPolicy,
-  AutomationPausedReason,
-  AutomationPermission,
-  AutomationPlace,
-  AutomationRunCause,
-  AutomationRunOutcome,
-  AutomationRunStatus,
-  AutomationSkipReason,
-  AutomationStatus,
-  GithubEventType,
-  RunWindow,
-  ScheduleFrequency,
-  TriggerFilter,
-  TriggerSource,
+import {
+  type AutomationOverlapPolicy,
+  type AutomationPausedReason,
+  type AutomationPermission,
+  type AutomationPlace,
+  type AutomationRunCause,
+  type AutomationRunOutcome,
+  type AutomationRunStatus,
+  type AutomationSkipReason,
+  type AutomationStatus,
+  type GithubEventType,
+  isUnfinishedRun,
+  type RunWindow,
+  type ScheduleFrequency,
+  type TriggerFilter,
+  type TriggerSource,
 } from '@oppenheimer/shared/automations';
 import type { AutomationListStatus, TriggerInputDto } from '@oppenheimer/shared/schemas/automation';
 import type { CloudAgentId } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -290,7 +291,7 @@ export class AutomationRunEntity {
   }
 
   get isLive(): boolean {
-    return this.status === 'queued' || this.status === 'running';
+    return isUnfinishedRun(this.status);
   }
 }
 

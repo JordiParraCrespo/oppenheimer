@@ -1,6 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { BotHomeBackupMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -17,20 +20,20 @@ import { RecordBotHomeBackupCommandHandler } from '../record-bot-home-backup.com
  * the host becomes its next revision, by the bot, so Settings shows what is
  * on the host. The conditional write is the repository's integration spec.
  */
-const organizationId = randomUUID();
+const organizationId = newId<OrganizationId>();
 
 function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {}) {
   const bot = BotEntity.createNew({
     organizationId,
-    createdByUserId: randomUUID(),
+    createdByUserId: newId(),
     name: 'Ledger',
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: 'host-1',
+    homeHostId: testId('host-1'),
     provider: 'glm',
   });
-  bot.edit({ runtime: options.runtime ?? 'host' });
+  bot.edit({ runtime: options.runtime ?? 'host' }, NOW);
   const document = (name: 'soul' | 'instructions', content: string) =>
     BotDocumentEntity.create({
       id: `${bot.id}:${name}`,
@@ -61,6 +64,7 @@ function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {
   const handler = new RecordBotHomeBackupCommandHandler(
     botRepositoryFake(bots),
     botDocumentRepositoryFake(documents),
+    CLOCK,
   );
   const backup = (step: string, soulOnHost: string | null): BotHomeBackupMessage => ({
     type: 'bot.home.backup',
@@ -71,7 +75,7 @@ function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {
     entries: [],
   });
   const record = (message: BotHomeBackupMessage) =>
-    handler.execute(new RecordBotHomeBackupCommand({ hostId: 'host-1', backup: message }));
+    handler.execute(new RecordBotHomeBackupCommand({ hostId: testId('host-1'), backup: message }));
   return { soul, documents, bots, record, backup };
 }
 
@@ -81,7 +85,12 @@ describe('RecordBotHomeBackupCommandHandler', () => {
     await record(backup('turn t-1', 'I am Ledger, and I keep the books.'));
     expect(documents.save).toHaveBeenCalledTimes(1);
     expect(documents.save).toHaveBeenCalledWith(soul);
-    expect(soul.pendingRevision).toMatchObject({ revision: 2, author: 'bot', note: 'turn t-1' });
+    expect(soul.pendingRevision).toMatchObject({
+      revision: 2,
+      author: 'bot',
+      note: 'turn t-1',
+      createdAt: NOW,
+    });
   });
 
   it('writes nothing for a document left out or unchanged', async () => {

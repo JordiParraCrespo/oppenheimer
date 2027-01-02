@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -48,6 +49,11 @@ export class CreateApiTokenHttpController {
   })
   @ApiResponse({ status: 201, type: CreatedApiTokenResponseDto })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The account was deleted, and the token with it, before it could be read back',
+    code: 'TOKEN_001',
+  })
+  @ApiProblemResponse({
     status: 403,
     description:
       'The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization',
@@ -59,9 +65,10 @@ export class CreateApiTokenHttpController {
     code: 'TOKEN_009',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @Req() request: ScopedRequest,
-    @CurrentUser() user: { id: string; role?: string },
+    @CurrentUser() user: { id: UserId; role?: string },
     @Body() body: CreateApiTokenRequest,
   ): Promise<CreatedApiTokenResponseDto> {
     const { tokenId, secret } = await this.commandBus.execute<
@@ -88,6 +95,6 @@ export class CreateApiTokenHttpController {
       new FindApiTokenByIdQuery({ tokenId, userId: user.id }),
     );
 
-    return { ...this.mapper.toResponse(token), token: secret };
+    return this.mapper.toCreatedResponse(token, secret);
   }
 }

@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
+  QUEUE_NAMES,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import {
@@ -37,9 +46,9 @@ describe('sessions: cloud chat replies (integration)', () => {
   let dataSource: DataSource;
   let chat: SessionCloudChatRepository;
   let sessions: WorkSessionRepository;
-  let organizationId: string;
-  let sessionId: string;
-  let authorId: string;
+  let organizationId: OrganizationId;
+  let sessionId: SessionId;
+  let authorId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -64,6 +73,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox,
+      systemClock,
     );
     chat = new SessionCloudChatRepository(
       dataSource.getRepository(SessionCloudLineOrmEntity),
@@ -77,11 +87,11 @@ describe('sessions: cloud chat replies (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    const userId = randomUUID();
+    organizationId = newId();
+    const userId = newId<UserId>();
     authorId = userId;
-    const hostId = randomUUID();
-    const projectId = randomUUID();
+    const hostId = newId<HostId>();
+    const projectId = newId<ProjectId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -122,10 +132,16 @@ describe('sessions: cloud chat replies (integration)', () => {
   });
 
   const addReply = (text = 'Now tag the release') =>
-    chat.addReply(organizationId, sessionId, authorId, text, new Date(Date.now() + 15_000));
+    chat.addReply(
+      organizationId,
+      sessionId,
+      authorId,
+      text,
+      Time.now().add(Duration.seconds(15)).toDate(),
+    );
 
   it('keeps a reply with its wake staged on the outbox for its time', async () => {
-    const at = new Date(Date.now() + 15_000);
+    const at = Time.now().add(Duration.seconds(15)).toDate();
     const reply = await chat.addReply(organizationId, sessionId, authorId, 'go', at);
     expect(reply).toMatchObject({ text: 'go', collectedAt: null, deliveredVia: null });
     const staged: { topic: string; eventName: string; payload: unknown; availableAt: Date }[] =
@@ -139,7 +155,8 @@ describe('sessions: cloud chat replies (integration)', () => {
       eventName: WAKE_CLOUD_SESSION_JOB,
       payload: { sessionId, replyId: reply.id },
     });
-    expect(Math.abs(new Date(staged[0].availableAt).getTime() - at.getTime())).toBeLessThan(1000);
+    const off = Time.fromDate(new Date(staged[0].availableAt)).since(Time.fromDate(at));
+    expect(Math.abs(off.toSeconds())).toBeLessThan(1);
   });
 
   it('gives a reply the hook took nothing for the wake to send', async () => {
@@ -182,22 +199,22 @@ describe('sessions: cloud chat replies (integration)', () => {
 
   it('claims a reply only for its own session', async () => {
     const reply = await addReply();
-    expect(await chat.claimReplyForHost(randomUUID(), reply.id)).toBeNull();
+    expect(await chat.claimReplyForHost(newId(), reply.id)).toBeNull();
   });
 
   describe('as the browser extension reads and replies', () => {
-    let cloudId: string;
+    let cloudId: SessionId;
     let cloudSessionId: string;
 
     /** A claude.ai session adopted the way `RecordCloudEventsCommandHandler` does it. */
-    const adopt = async (): Promise<{ id: string; cloudId: string }> => {
-      const [project]: { id: string }[] = await dataSource.query(
+    const adopt = async (): Promise<{ id: SessionId; cloudId: string }> => {
+      const [project]: { id: ProjectId }[] = await dataSource.query(
         `SELECT id FROM "project" WHERE "organizationId" = $1 LIMIT 1`,
         [organizationId],
       );
       const claudeId = `session_${randomUUID().replace(/-/g, '').slice(0, 24)}`;
       const work = WorkSessionEntity.requestCloud({
-        id: randomUUID(),
+        id: newId(),
         cloudRun: null,
         organizationId,
         projectId: project.id,
@@ -227,7 +244,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       // if the adopted row lacks the id every cloud read finds it by.
       const again = await sessions.createIfUnclaimed(
         WorkSessionEntity.requestCloud({
-          id: randomUUID(),
+          id: newId(),
           cloudRun: null,
           organizationId,
           projectId: (
@@ -242,7 +259,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       );
       expect(again).toMatchObject({ created: false });
       expect(again.session.id).toBe(cloudId);
-      const [row]: { hostId: string | null; place: string; agentSessionId: string }[] =
+      const [row]: { hostId: HostId | null; place: string; agentSessionId: string }[] =
         await dataSource.query(
           `SELECT "hostId", place, "agentSessionId" FROM work_session WHERE id = $1`,
           [cloudId],
@@ -255,7 +272,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.appendLines(organizationId, cloudId, 0, ['{"hook":0}', '{"hook":1}'])).toBe(
         2,
       );
-      expect(await chat.findSource(cloudId)).toBe('hook');
+      expect(await chat.findSource(organizationId, cloudId)).toBe('hook');
 
       const first = [
         { id: 'e1', line: entry('e1', 'Fix the login page') },
@@ -277,8 +294,8 @@ describe('sessions: cloud chat replies (integration)', () => {
           1,
         ),
       ).toBe(1);
-      expect(await chat.findSource(cloudId)).toBe('browser');
-      const lines = await chat.findLines(cloudId, 0, 10);
+      expect(await chat.findSource(organizationId, cloudId)).toBe('browser');
+      const lines = await chat.findLines(organizationId, cloudId, 0, 10);
       expect(lines.map((each) => each.seq)).toEqual([0, 1, 2]);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(['e1', 'e2', 'e3']);
 
@@ -287,7 +304,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.appendLines(organizationId, cloudId, 2, ['{"hook":2}', '{"hook":3}'])).toBe(
         0,
       );
-      expect(await chat.findLines(cloudId, 0, 10)).toHaveLength(3);
+      expect(await chat.findLines(organizationId, cloudId, 0, 10)).toHaveLength(3);
     });
 
     it('keeps each event at its place in the log, whatever order and whichever browser sends it', async () => {
@@ -309,7 +326,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       // A running session's next event, sent as the log grows.
       expect(await chat.appendEvents(organizationId, cloudId, [event(402)], 401)).toBe(1);
 
-      const lines = await chat.findLines(cloudId, undefined, 1000);
+      const lines = await chat.findLines(organizationId, cloudId, undefined, 1000);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(
         stretch(1, 402).map((each) => each.id),
       );
@@ -321,11 +338,11 @@ describe('sessions: cloud chat replies (integration)', () => {
       // The log's first and newest events, at places 0 and 3: a reader at 4 has read 2.
       expect(await chat.appendEvents(organizationId, cloudId, [event(1)], 0)).toBe(1);
       expect(await chat.appendEvents(organizationId, cloudId, [event(4)], 3)).toBe(1);
-      expect(await chat.countLinesBefore(cloudId, 4)).toBe(2);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 4)).toBe(2);
       // Places 1 and 2 land below it: the count moves, the copy's start does not.
       expect(await chat.appendEvents(organizationId, cloudId, [event(2), event(3)], 1)).toBe(2);
-      expect(await chat.countLinesBefore(cloudId, 4)).toBe(4);
-      const lines = await chat.findLines(cloudId, undefined, 10);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 4)).toBe(4);
+      const lines = await chat.findLines(organizationId, cloudId, undefined, 10);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(['e1', 'e2', 'e3', 'e4']);
     });
 
@@ -340,7 +357,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         chat.appendEvents(organizationId, cloudId, batch(10), 10),
       ]);
       expect(a + b).toBe(30);
-      const seqs = (await chat.findLines(cloudId, 0, 100)).map((each) => each.seq);
+      const seqs = (await chat.findLines(organizationId, cloudId, 0, 100)).map((each) => each.seq);
       expect(seqs).toEqual(Array.from({ length: 30 }, (_, i) => i));
     });
 
@@ -373,6 +390,29 @@ describe('sessions: cloud chat replies (integration)', () => {
       // Breaks if the Stop hook or a host can still deliver it a second time.
       expect(await chat.claimReplyForHost(cloudId, mine.id)).toBeNull();
       expect((await chat.collectReply(cloudId))?.text).toBe('not yours to post');
+    });
+
+    // What breaks this: a closed session still found by its claude.ai id, so the
+    // extension writes on its log, or posts to it a reply typed before the close.
+    it('neither finds nor posts to a session that was closed', async () => {
+      const scope = emptyScope(authorId, organizationId);
+      const ids = async () =>
+        (await sessions.findCloudByCloudIds(scope, [cloudSessionId])).map((work) => work.id);
+      await chat.addReply(organizationId, cloudId, authorId, 'Too late', new Date());
+      expect(await ids()).toEqual([cloudId]);
+
+      const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
+      await sessions.appendEvents(work, [
+        {
+          idempotencyKey: `closed:${randomUUID()}`,
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.CLOSED,
+          payload: {},
+        },
+      ]);
+
+      expect(await ids()).toEqual([]);
+      expect(await chat.claimRepliesForBrowser(organizationId, authorId, 60)).toEqual([]);
     });
 
     it('hands a reply claude.ai refused back to the hook, and only the extension’s own claim', async () => {
@@ -458,6 +498,42 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.deferWakeWhileLeased(cloudId, reply.id)).toBeNull();
     });
 
+    it('reads one session’s lines and not another’s of the workspace, from the place asked for', async () => {
+      const other = await adopt();
+      const events = (...ids: string[]) => ids.map((id) => ({ id, line: entry(id, id) }));
+      await chat.appendEvents(organizationId, cloudId, events('e1', 'e2', 'e3'), 0);
+      await chat.appendEvents(organizationId, other.id, events('o1'), 0);
+      const uuids = (lines: { line: string }[]) => lines.map(({ line }) => JSON.parse(line).uuid);
+
+      expect(uuids(await chat.findLines(organizationId, cloudId, undefined, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(uuids(await chat.findLines(organizationId, cloudId, 1, 10))).toEqual(['e2', 'e3']);
+      expect(uuids(await chat.findLastLines(organizationId, cloudId, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 2)).toBe(2);
+    });
+
+    // What breaks this: a read by the session's id alone, which answers another
+    // workspace's chat to whoever learns the id.
+    it('answers nothing of a chat to another workspace', async () => {
+      await chat.appendEvents(organizationId, cloudId, [{ id: 'e1', line: entry('e1', 'x') }], 0);
+      const elsewhere = newId<OrganizationId>();
+
+      expect(await chat.findSource(elsewhere, cloudId)).not.toBe('browser');
+      expect(await chat.findSource(organizationId, newId())).not.toBe('browser');
+      expect(await chat.findLines(elsewhere, cloudId, undefined, 10)).toEqual([]);
+      expect(await chat.findLines(elsewhere, cloudId, 0, 10)).toEqual([]);
+      expect(await chat.findLastLines(elsewhere, cloudId, 10)).toEqual([]);
+      expect(await chat.countLinesBefore(elsewhere, cloudId, 10)).toBe(0);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 10)).toBe(1);
+    });
+
     it('reads the end of a chat, in order, and how far it has gone', async () => {
       await chat.appendLines(
         organizationId,
@@ -466,7 +542,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         Array.from({ length: 12 }, (_, index) => `{"n":${index}}`),
       );
       // Breaks if the namer reads the chat's start for its end, or its last lines out of order.
-      const last = await chat.findLastLines(cloudId, 3);
+      const last = await chat.findLastLines(organizationId, cloudId, 3);
       expect(last).toEqual([
         { seq: 9, line: '{"n":9}' },
         { seq: 10, line: '{"n":10}' },
@@ -476,7 +552,7 @@ describe('sessions: cloud chat replies (integration)', () => {
 
     it('finds the mark of the latest title from the conversation, past a person’s rename', async () => {
       const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
-      expect(await sessions.findConversationNameMark(work)).toBeNull();
+      expect((await sessions.findConversationNameMark(work)).isNone()).toBe(true);
       const named = (key: string, payload: Record<string, unknown>) => ({
         idempotencyKey: key,
         source: 'api' as const,
@@ -489,7 +565,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         named('n3', { name: 'Mine' }),
       ]);
       // Breaks if the mark is read off the first title, or off a name the person typed.
-      expect(await sessions.findConversationNameMark(work)).toEqual({
+      expect((await sessions.findConversationNameMark(work)).unwrap()).toEqual({
         extent: 25,
         conversation: null,
       });

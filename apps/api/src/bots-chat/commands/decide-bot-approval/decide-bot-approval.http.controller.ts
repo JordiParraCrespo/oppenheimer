@@ -12,7 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { namedBotApprovalDecision } from '@oppenheimer/shared';
+import { type BotId, namedBotApprovalDecision } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -49,7 +49,7 @@ export class DecideBotApprovalHttpController {
   @ApiOperation({
     summary: "Answer a bot's Needs input card",
     description:
-      "`decision` is one of the card's `availableDecisions`. `approve` queues exactly the call the bot asked for, run as the bot's owner and only within what both the asking turn's and your credential's scopes cover; its answer is kept (`failed` when it failed or was not covered). `approve_always` also sets the tool to Allow for the bot, `approve_for_subject` allows it on what the call acts on (the older `approve` with `reach` `tool` or `subject` says the same). `deny` runs nothing, and the bot gets a turn that tells it so, with the note, under the same scopes, and carries on. `stop` runs nothing and gives the bot no turn back: the running turn is asked to stop, and the chat keeps a line saying so. Every open chat hears the card closed (`approval_resolved` on the bot's stream).",
+      "`decision` is one of the card's `availableDecisions`. `approve` queues exactly the call the bot asked for, run as the bot's owner and only within what both the asking turn's and your credential's scopes cover; its answer is kept (`failed` when it failed, was not covered, or nothing confirmed that it did its work). `approve_always` also sets the tool to Allow for the bot, `approve_for_subject` allows it on what the call acts on (the older `approve` with `reach` `tool` or `subject` says the same). `deny` runs nothing, and the bot gets a turn that tells it so, with the note, under the same scopes, and carries on. `stop` runs nothing and gives the bot no turn back: the running turn is asked to stop, and the chat keeps a line saying so. Every open chat hears the card closed (`approval_resolved` on the bot's stream).",
   })
   @ApiResponse({ status: 201, type: BotApprovalResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
@@ -65,11 +65,12 @@ export class DecideBotApprovalHttpController {
     code: 'BOTS_030',
   })
   @ApiProblemResponse({ status: 409, description: 'Too many standing grants', code: 'BOTS_034' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async decide(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,
     @CurrentScope() credential: ScopeContext | null,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('approvalId', new ParseUUIDPipe()) approvalId: string,
     @Body() body: DecideBotApprovalRequest,
   ): Promise<BotApprovalResponseDto> {

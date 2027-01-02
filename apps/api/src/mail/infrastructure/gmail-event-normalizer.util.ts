@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   ExternalEvent,
   InboundDelivery,
 } from '../../inbound-events/domain/external-event.types';
 import { EXTERNAL_CONTEXT_BODY_MAX } from '../../inbound-events/domain/external-event.types';
+import { gmailMessageLink } from '../domain/gmail-link.policy';
 import type { GmailMessageSummary } from './gmail-provider.port';
 
 /** What the poll hands the hub as one delivery: the new mail of one account, since one history mark. */
 export type GmailDeliveryPayload = {
   connectionId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   accountEmail: string;
   messages: GmailDeliveredMessage[];
 };
@@ -28,11 +30,12 @@ export type GmailDeliveredMessage = {
   inbox: boolean;
 };
 
-/** One account's taken mail as the poll hands it to the hub. */
+/** One account's taken mail as the poll hands it to the hub; mail Gmail gave no date is dated `now`. */
 export function toGmailDelivery(
-  connection: { id: string; organizationId: string; accountEmail: string },
+  connection: { id: string; organizationId: OrganizationId; accountEmail: string },
   summaries: readonly GmailMessageSummary[],
   taken: readonly { id: string; matched: string[]; inbox: boolean }[],
+  now: Date,
 ): GmailDeliveryPayload {
   return {
     connectionId: connection.id,
@@ -46,7 +49,7 @@ export function toGmailDelivery(
         from: summary.from,
         subject: summary.subject,
         snippet: summary.snippet,
-        date: (summary.date ?? new Date()).toISOString(),
+        date: (summary.date ?? now).toISOString(),
         matched: took?.matched ?? [],
         inbox: took?.inbox ?? false,
       };
@@ -82,7 +85,7 @@ export function normalizeGmailDelivery(delivery: InboundDelivery): ExternalEvent
       body: message.snippet.slice(0, EXTERNAL_CONTEXT_BODY_MAX),
       from: message.from,
       threadId: message.threadId,
-      url: messageUrl(payload.accountEmail, message.id),
+      url: gmailMessageLink(payload.accountEmail, message.id),
     },
     occurredAt: new Date(message.date),
     schemaVersion: 1,
@@ -94,7 +97,7 @@ export const GMAIL_TRACK_DELIVERY_EVENT = 'mail_tracked';
 
 export type GmailTrackDeliveryPayload = {
   connectionId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   accountEmail: string;
   triggerId: string;
   /** The trigger's query, which its filter is found in; null for one on the inbox. */
@@ -121,7 +124,7 @@ export type GmailTrackedChange = {
 
 /** A tracked watch's changes as the poll hands them to the hub, the mail that said each beside it. */
 export function toGmailTrackDelivery(
-  connection: { id: string; organizationId: string; accountEmail: string },
+  connection: { id: string; organizationId: OrganizationId; accountEmail: string },
   watch: { triggerId: string; query: string | null },
   catchUp: boolean,
   changes: readonly (Omit<GmailTrackedChange, 'subject' | 'from' | 'date'> & { at: Date })[],
@@ -192,7 +195,7 @@ export function normalizeGmailTrackDelivery(delivery: InboundDelivery): External
         body: codePoints(lines.join('\n'), EXTERNAL_CONTEXT_BODY_MAX),
         changed: payload.changes.length + payload.more,
         catchUp: payload.catchUp,
-        url: messageUrl(payload.accountEmail, first.messageId),
+        url: gmailMessageLink(payload.accountEmail, first.messageId),
       },
       // When it was read: a catch-up's mail can be days old and is still news now.
       occurredAt: delivery.receivedAt,
@@ -201,14 +204,15 @@ export function normalizeGmailTrackDelivery(delivery: InboundDelivery): External
   ];
 }
 
-function trackDeliveryOf(input: Record<string, unknown>): GmailTrackDeliveryPayload | null {
-  const { connectionId, organizationId, accountEmail, triggerId, query, changeId } = input;
+function trackDeliveryOf(
+  input: Record<string, unknown>,
+): Omit<GmailTrackDeliveryPayload, 'organizationId'> | null {
+  const { connectionId, accountEmail, triggerId, query, changeId } = input;
   if (typeof connectionId !== 'string' || typeof accountEmail !== 'string') return null;
   if (typeof triggerId !== 'string' || typeof changeId !== 'string') return null;
   if (!Array.isArray(input.changes)) return null;
   return {
     connectionId,
-    organizationId: typeof organizationId === 'string' ? organizationId : '',
     accountEmail,
     triggerId,
     query: typeof query === 'string' ? query : null,
@@ -239,10 +243,6 @@ function changeOf(input: unknown): GmailTrackedChange | null {
   };
 }
 
-function messageUrl(accountEmail: string, messageId: string): string {
-  return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#all/${encodeURIComponent(messageId)}`;
-}
-
 /** At most `max` code points, never half of one. */
 function codePoints(text: string, max: number): string {
   const points = Array.from(text);
@@ -250,13 +250,14 @@ function codePoints(text: string, max: number): string {
 }
 
 /** The poll's payload read back from the stored delivery, or null when it is not one. */
-function deliveryOf(input: Record<string, unknown>): GmailDeliveryPayload | null {
-  const { connectionId, organizationId, accountEmail, messages } = input;
+function deliveryOf(
+  input: Record<string, unknown>,
+): Omit<GmailDeliveryPayload, 'organizationId'> | null {
+  const { connectionId, accountEmail, messages } = input;
   if (typeof connectionId !== 'string' || typeof accountEmail !== 'string') return null;
   if (!Array.isArray(messages)) return null;
   return {
     connectionId,
-    organizationId: typeof organizationId === 'string' ? organizationId : '',
     accountEmail,
     messages: messages.flatMap((message: unknown) => {
       const read = messageOf(message);

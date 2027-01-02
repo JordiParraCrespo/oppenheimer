@@ -1,13 +1,19 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { VoiceSynthesisResolver } from '../../application/synthesis/voice-synthesis.resolver';
 import {
   VoiceSynthesisTextInvalidError,
   VoiceSynthesisUnavailableError,
 } from '../../application/voice-errors.factory';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
-import { SPEECH_MAX_SECONDS, SPEECH_TEXT_MAX_CHARS } from '../../domain/voice-synthesis.policy';
+import {
+  isSpeakableText,
+  runsTooLong,
+  SPEECH_MAX_SECONDS,
+  SPEECH_TEXT_MAX_CHARS,
+} from '../../domain/voice-synthesis.policy';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
 import { type SpokenAudio, SynthesizeSpeechCommand } from './synthesize-speech.command';
 
@@ -29,12 +35,13 @@ export class SynthesizeSpeechCommandHandler
   constructor(
     private readonly speech: VoiceSynthesisResolver,
     @Inject(VOICE_SETTINGS_REPOSITORY) private readonly settings: VoiceSettingsRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SynthesizeSpeechCommand): Promise<SpokenAudio> {
     requireOrganization(command.organizationId);
     const text = command.text.trim();
-    if (!text || text.length > SPEECH_TEXT_MAX_CHARS) {
+    if (!isSpeakableText(text)) {
       throw new VoiceSynthesisTextInvalidError({
         detail: `Speak 1 to ${SPEECH_TEXT_MAX_CHARS} characters; this is ${text.length}.`,
       });
@@ -44,14 +51,14 @@ export class SynthesizeSpeechCommandHandler
     const { audio: data, seconds } = await this.speech.speak(
       command.organizationId,
       text,
-      new Date(),
+      this.clock.now().toDate(),
       {
         provider: settings.synthesisProvider,
         model: settings.synthesisModel,
         voice: settings.synthesisVoice,
       },
     );
-    if (seconds > SPEECH_MAX_SECONDS) {
+    if (runsTooLong(seconds)) {
       throw new VoiceSynthesisUnavailableError({
         detail: `The speech runs ${seconds} seconds; a voice note runs ${SPEECH_MAX_SECONDS} at most.`,
       });

@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedStack } from '@oppenheimer/backend-core';
 import { TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TelegramAnswerResolver } from '../../application/telegram-answer.resolver';
 import { telegramAnsweringFailedLog } from '../../application/telegram-delivery-log.factory';
@@ -44,6 +44,7 @@ export class ReceiveTelegramMessagesCommandHandler
     @Inject(TELEGRAM_MESSAGE_REPOSITORY)
     private readonly messages: TelegramMessageRepositoryPort,
     private readonly answers: TelegramAnswerResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, messages }: ReceiveTelegramMessagesCommand): Promise<string[]> {
@@ -51,8 +52,9 @@ export class ReceiveTelegramMessagesCommandHandler
     const found = await this.accounts.findByHostForSystem(hostId);
     if (found.isNone()) return keys;
     const account = found.unwrap();
+    const now = this.clock.now();
     const drafts = messages.map((message) => receivedDraftOf(account, message));
-    const actions = await this.answers.decide(account, drafts);
+    const actions = await this.answers.decide(account, drafts, now.toDate());
     const actionOf = (draft: TelegramMessageDraft): TelegramInboundAction =>
       actions.get(`${draft.chatId}/${draft.externalId}`) ?? { kind: 'ignore' };
     const quoted = await this.answers.quoted(account, drafts, actionOf);
@@ -63,13 +65,13 @@ export class ReceiveTelegramMessagesCommandHandler
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      Time.now().subtract(Duration.days(TELEGRAM_RETENTION_DAYS)).toDate(),
+      now.subtract(Duration.days(TELEGRAM_RETENTION_DAYS)).toDate(),
       TELEGRAM_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_PRUNE_BATCH);
     if (inserted.length > 0) {
       void this.answers
-        .answer(account, inserted, actionOf)
+        .answer(account, inserted, actionOf, now.toDate())
         .catch((error: unknown) =>
           this.logger.error(
             telegramAnsweringFailedLog({ accountId: account.id }),

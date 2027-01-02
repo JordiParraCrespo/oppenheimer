@@ -1,3 +1,4 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type { SessionLaunchFile } from '../../domain/launch/session-launch-file.types';
 
@@ -9,8 +10,8 @@ export interface CloudFile {
 
 /** The session a cloud file belongs to: its files are kept under it. */
 export interface CloudFileOwner {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
 }
 
 /**

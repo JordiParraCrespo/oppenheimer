@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_FORM_REPOSITORY,
@@ -24,10 +26,11 @@ export class BotWaitingCardResolver {
     @Inject(BOT_QUESTION_REPOSITORY) private readonly questions: BotQuestionRepositoryPort,
     @Inject(BOT_FORM_REPOSITORY) private readonly forms: BotFormRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
-  async retire(organizationId: string, botId: string): Promise<void> {
-    const now = new Date();
+  async retire(organizationId: OrganizationId, botId: BotId): Promise<void> {
+    const now = this.clock.now().toDate();
     const approval = await this.approvals.findPending(organizationId, botId);
     if (approval.isSome()) {
       const card = approval.unwrap();

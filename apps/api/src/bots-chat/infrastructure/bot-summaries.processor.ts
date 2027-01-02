@@ -1,13 +1,12 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { BotCompletionError } from '@oppenheimer/backend-agents';
-import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { Clock } from '@oppenheimer/backend-core';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
+import { foldJobOutcome } from '../application/memory/model-job-outcome.policy';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../database/bot-conversation-summary.repository';
-import { type SummaryRefusal, summaryOutcome } from '../domain/memory/bot-summary.policy';
 
 /**
  * The `bot-summaries` worker: one job per fold of a bot's oldest messages
@@ -16,7 +15,7 @@ import { type SummaryRefusal, summaryOutcome } from '../domain/memory/bot-summar
  * failed); the write is conditioned on the version it read, so a retry or a
  * second job never moves the summary back.
  *
- * What a failed fold comes to is `summaryOutcome`'s: a rate limit moves this
+ * What a failed fold comes to is `foldJobOutcome`'s: a rate limit moves this
  * job alone to delayed until the reset (the limit is the workspace key's, so
  * the queue's other workspaces carry on), a refusal of the account ends it
  * with no retry and no report, and anything else goes to the retries.
@@ -25,12 +24,15 @@ import { type SummaryRefusal, summaryOutcome } from '../domain/memory/bot-summar
 export class BotSummariesProcessor extends WorkerHost {
   private readonly logger = new Logger(BotSummariesProcessor.name);
 
-  constructor(private readonly commandBus: CommandBus) {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
   async process(
-    job: Job<{ organizationId?: string; botId?: string }>,
+    job: Job<{ organizationId?: OrganizationId; botId?: BotId }>,
     token?: string,
   ): Promise<void> {
     const { organizationId, botId } = job.data;
@@ -41,7 +43,7 @@ export class BotSummariesProcessor extends WorkerHost {
     try {
       await this.commandBus.execute(new SummarizeBotConversationCommand({ organizationId, botId }));
     } catch (error) {
-      const outcome = summaryOutcome(refusalOf(error), new Date());
+      const outcome = foldJobOutcome(error, this.clock.now().toDate());
       switch (outcome.kind) {
         case 'retry':
           throw error;
@@ -63,11 +65,4 @@ export class BotSummariesProcessor extends WorkerHost {
       }
     }
   }
-}
-
-/** What a completion's rejection says about why, in the terms `summaryOutcome` reads. */
-function refusalOf(error: unknown): SummaryRefusal | null {
-  if (error instanceof LlmRateLimitError) return { failure: 'rate_limit', resetAt: error.resetAt };
-  if (error instanceof BotCompletionError) return { failure: error.failure };
-  return null;
 }

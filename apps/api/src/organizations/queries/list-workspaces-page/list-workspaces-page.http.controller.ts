@@ -2,6 +2,7 @@ import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common'
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -42,10 +43,15 @@ export class ListWorkspacesPageHttpController {
   @ApiQuery({ name: 'organizationId', required: false, type: String })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: WorkspacePageResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, the organization id is not a UUID, the limit is out of range, or this list issued no such cursor',
+    code: ['TENANT_001', 'AUTHZ_003', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @Req() request: TenantRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Query() query: ListPageRequestDto,
   ): Promise<WorkspacePageResponseDto> {
     const page = await this.queryBus.execute<ListWorkspacesPageQuery, ListPage<Workspace>>(

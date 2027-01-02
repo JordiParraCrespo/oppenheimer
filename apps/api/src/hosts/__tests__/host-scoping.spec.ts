@@ -2,6 +2,7 @@ import { type AccessScope, applyAccessScope } from '@oppenheimer/backend-authz';
 import { expectAbility } from '@oppenheimer/backend-authz/testing';
 import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { HostResource } from '../hosts.resource';
 
@@ -14,8 +15,8 @@ import { HostResource } from '../hosts.resource';
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    userId: 'jordi',
-    organizationId: 'org-personal',
+    userId: testId('jordi'),
+    organizationId: testId('org-personal'),
     teamIds: [],
     grants: new Map(),
     bypass: false,
@@ -49,7 +50,7 @@ describe('host row scoping (SQL)', () => {
     // also the no-tenant lock: a host has no workspace, so an organization
     // clause here is a regression.
     const { qb, clauses } = queryOn('host');
-    applyAccessScope(qb, HostResource, scope({ userId: 'stranger' }));
+    applyAccessScope(qb, HostResource, scope({ userId: testId('stranger') }));
 
     expect(clauses()).toEqual([
       { clause: '(host.ownerUserId = :authzUserId)', parameters: { authzUserId: 'stranger' } },

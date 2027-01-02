@@ -20,7 +20,13 @@ import {
 } from '../../domain/questions/bot-question.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';
+import {
+  type BotToolArea,
+  type BotToolDefinition,
+  CARD_WAITING,
+  defineBotTool,
+  notDone,
+} from '../tools/bot-tool.factory';
 
 /** The questions `ask_user` puts to the person, the shape of Claude Code's `AskUserQuestion`. */
 const askUserInput = z.object({
@@ -34,6 +40,7 @@ const askUserInput = z.object({
           .describe(promptText('core/tools-questions.ask-user-questions-header')),
         question: z
           .string()
+          .trim()
           .min(1)
           .max(BOT_QUESTION_TEXT_MAX)
           .describe(promptText('core/tools-questions.ask-user-questions-question')),
@@ -44,7 +51,7 @@ const askUserInput = z.object({
         options: z
           .array(
             z.object({
-              label: z.string().min(1).max(BOT_QUESTION_OPTION_LABEL_MAX),
+              label: z.string().trim().min(1).max(BOT_QUESTION_OPTION_LABEL_MAX),
               description: z
                 .string()
                 .max(BOT_QUESTION_OPTION_DESCRIPTION_MAX)
@@ -100,7 +107,9 @@ export class BotQuestionToolsFactory implements BotToolArea {
             summary: questionsSummary(questions),
           });
           const stored = await this.questions.insertPending(card);
-          if (stored !== 'inserted') return waitingForAnswer(stored.waiting);
+          if (stored !== 'inserted') {
+            return notDone(waitingForAnswer(stored.waiting), CARD_WAITING);
+          }
           await this.stream.publish(context.botId, {
             type: 'question',
             questionId: card.id,

@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import {
   Ban,
   CircleAlert,
@@ -41,7 +41,7 @@ const SESSION_ICONS = {
 
 /**
  * A session the bot follows that woke it: "Session “Research” finished"
- * with Open session, in red when it failed; or its terminal printed what
+ * with Open session, its glyph red when it failed; or its terminal printed what
  * the bot watches for: the pattern and how many lines matched, never the
  * lines; "looks stuck" when its stall check found it so; "Checked on" for
  * its regular look at a task still running; or that its agent sent a
@@ -51,20 +51,19 @@ const SESSION_ICONS = {
 export function SessionEventLine({ event }: { event: BotSessionEvent }) {
   const { t } = useTranslation();
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={SESSION_ICONS[event.state]}
       tone={event.state === 'failed' ? 'danger' : 'default'}
       action={<OpenSessionButton sessionId={event.sessionId} />}
-    >
-      <span className="max-w-xl truncate" title={event.sessionName}>
-        {event.match
+      title={
+        event.match
           ? t(SESSION_KEYS.matched, {
               name: event.sessionName,
               pattern: event.match.pattern,
               count: event.match.count,
             })
-          : t(SESSION_KEYS[event.state], { name: event.sessionName })}
-      </span>
-    </TranscriptDivider>
+          : t(SESSION_KEYS[event.state], { name: event.sessionName })
+      }
+    />
   );
 }

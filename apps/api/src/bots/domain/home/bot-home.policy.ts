@@ -1,4 +1,4 @@
-import { type BotDocumentName, botProviderRunsOnHost } from '@oppenheimer/shared';
+import { type BotDocumentName, type BotId, botProviderRunsOnHost } from '@oppenheimer/shared';
 import type { BotEntity } from '../bot.entity';
 
 /** Each document Settings edits, as the file it is in a bot's home. */
@@ -17,7 +17,7 @@ export function botDocumentsOnHost(bot: BotEntity): boolean {
 }
 
 /** The bot's home's folder on its host, as its turns name it. */
-export function botHomeName(botId: string): string {
+export function botHomeName(botId: BotId): string {
   return botId.toLowerCase();
 }
 

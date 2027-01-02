@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { UserId } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import { CredentialCutoffOrmEntity } from './credential-cutoff.orm-entity';
 import type { CredentialCutoffRepositoryPort } from './credential-cutoff.repository.port';
@@ -22,11 +24,12 @@ export class CredentialCutoffRepository implements CredentialCutoffRepositoryPor
     private readonly repository: Repository<CredentialCutoffOrmEntity>,
   ) {}
 
-  async findCutoff(userId: string): Promise<Date | null> {
+  async findCutoff(userId: UserId): Promise<Option<Date>> {
     const rows: Pick<CredentialCutoffOrmEntity, 'issuedBefore'>[] = await this.repository.query(
       CREDENTIAL_CUTOFF_SQL,
       [userId],
     );
-    return rows[0]?.issuedBefore ?? null;
+    const cutoff = rows[0]?.issuedBefore;
+    return cutoff ? Some(cutoff) : None;
   }
 }

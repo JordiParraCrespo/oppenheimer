@@ -4,11 +4,10 @@ import {
   Injectable,
   mixin,
   type NestInterceptor,
-  PayloadTooLargeException,
   type Type,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { type AppErrorSource, appErrorOf } from '@oppenheimer/backend-core';
+import { type AppErrorSource, appErrorOf, isUploadTooLarge } from '@oppenheimer/backend-core';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
@@ -61,7 +60,7 @@ export function FileUploadInterceptor(options: FileUploadOptions): Type<NestInte
         }
         return result;
       } catch (error) {
-        if (isTooLarge(error)) {
+        if (isUploadTooLarge(error)) {
           throw appErrorOf(options.tooLarge, {
             detail: `The file is over the ${options.maxBytes} byte limit.`,
             extensions: { maxBytes: options.maxBytes },
@@ -74,16 +73,6 @@ export function FileUploadInterceptor(options: FileUploadOptions): Type<NestInte
   }
 
   return mixin(FileUploadMixinInterceptor);
-}
-
-/**
- * Multer's own error, and the `PayloadTooLargeException` Nest converts it to,
- * are both accepted: `@nestjs/platform-express` maps `LIMIT_FILE_SIZE` before
- * rejecting, but the raw error surfaces when multer is invoked directly.
- */
-function isTooLarge(error: unknown): boolean {
-  if (error instanceof PayloadTooLargeException) return true;
-  return (error as { code?: unknown } | null)?.code === 'LIMIT_FILE_SIZE';
 }
 
 /** The avatar's upload: the `file` field, its cap, and the profile catalog's refusals. */

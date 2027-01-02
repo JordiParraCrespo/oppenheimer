@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_OWNER_CODE_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -53,8 +54,7 @@ export class RequestWhatsappOwnerHttpController {
   // memory, so no API token or OAuth grant may name it, whatever its scopes.
   @ApiOperation({
     summary: 'Name your own number, and get a code on it',
-    description:
-      'The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within ten minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.',
+    description: `The linked number sends a six-digit code to the caller’s own number, which they enter with \`POST …/owner/confirm\` within ${WHATSAPP_OWNER_CODE_TTL_MINUTES} minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
   @ApiResponse({ status: 202, type: WhatsappAccountResponseDto })
@@ -71,14 +71,15 @@ export class RequestWhatsappOwnerHttpController {
   })
   @ApiProblemResponse({
     status: 429,
-    description: 'The host’s send budget is spent',
-    code: 'WHATSAPP_009',
+    description: 'The host’s send budget is spent, or too many codes were asked for',
+    code: ['WHATSAPP_009', 'RATE_001'],
   })
   @ApiProblemResponse({
     status: 422,
     description: 'Not a phone number, or the linked number itself',
     code: 'WHATSAPP_013',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async request(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,
@@ -92,6 +93,6 @@ export class RequestWhatsappOwnerHttpController {
     );
     // Removed since it was written.
     if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
-    return this.mapper.toResponse(view.account, view.hostOnline, new Date());
+    return this.mapper.toResponse(view);
   }
 }

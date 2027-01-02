@@ -2,6 +2,7 @@ import { Body, Controller, Param, Patch, UseGuards, Version } from '@nestjs/comm
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { getFlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -38,10 +39,11 @@ export class ToggleFeatureFlagHttpController {
   })
   @ApiResponse({ status: 200, type: FeatureFlagResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such flag in the catalog', code: 'FLAG_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async toggleFeatureFlag(
     @Param('key') key: string,
     @Body() body: ToggleFeatureFlagRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FeatureFlagResponseDto> {
     await this.commandBus.execute(
       new ToggleFeatureFlagCommand({ key, ...body, actorId: actor.id }),
@@ -49,6 +51,11 @@ export class ToggleFeatureFlagHttpController {
     const view = await this.queryBus.execute<FindFeatureFlagQuery, FeatureFlagView>(
       new FindFeatureFlagQuery(key),
     );
-    return this.mapper.toFlagResponse(view.key, getFlagDefinition(view.key), view.entity);
+    return this.mapper.toFlagResponse(
+      view.key,
+      getFlagDefinition(view.key),
+      view.entity,
+      view.readAt,
+    );
   }
 }

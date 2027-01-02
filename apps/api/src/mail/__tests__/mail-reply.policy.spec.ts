@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { addressesOf, formatAddress } from '../domain/mail-address.policy';
 import { markChange } from '../domain/mail-organize.policy';
 import {
@@ -63,6 +64,15 @@ describe('answers', () => {
     ).toEqual(['billing@client.test']);
   });
 
+  it('answers the person’s own message to whom it was sent, without the person, all of them in one list each', () => {
+    const own = ['ana@gmail.test', 'ana@work.test'];
+    const sent = message({ from: 'Ana <ana@gmail.test>' });
+    const one = replyRecipients(sent, own, false);
+    expect([emails(one.to), emails(one.cc)]).toEqual([['cy@client.test'], []]);
+    const all = replyRecipients(sent, own, true);
+    expect([emails(all.to), emails(all.cc)]).toEqual([[], ['cy@client.test', 'eva@client.test']]);
+  });
+
   it('replies to all without any of the person’s own aliases, and nobody twice', () => {
     const answer = replyRecipients(
       message({ cc: 'BO@client.test, eva@client.test, ana@work.test' }),
@@ -100,11 +110,12 @@ describe('send limits', () => {
 
   it('schedules only for a time ahead, and at most 90 days ahead', () => {
     const now = new Date('2026-10-29T12:00:00Z');
-    const day = 24 * 60 * 60 * 1000;
-    expect(scheduleRefusal(new Date(now.getTime() + 60_000), now)).toBeNull();
+    const ahead = (wait: Duration) => Time.fromDate(now).add(wait).toDate();
+    const longest = Duration.days(90);
+    expect(scheduleRefusal(ahead(Duration.minutes(1)), now)).toBeNull();
     expect(scheduleRefusal(now, now)).not.toBeNull();
-    expect(scheduleRefusal(new Date(now.getTime() + 90 * day), now)).toBeNull();
-    expect(scheduleRefusal(new Date(now.getTime() + 90 * day + 1), now)).not.toBeNull();
+    expect(scheduleRefusal(ahead(longest), now)).toBeNull();
+    expect(scheduleRefusal(ahead(longest.plus(Duration.milliseconds(1))), now)).not.toBeNull();
     expect(scheduleRefusal(new Date('nonsense'), now)).not.toBeNull();
   });
 });

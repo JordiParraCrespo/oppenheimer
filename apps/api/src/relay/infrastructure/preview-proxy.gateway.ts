@@ -16,7 +16,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
@@ -56,7 +57,7 @@ const MAX_AGENTS = 1_000;
 /** Idle connections kept per session's port: a page's next request reuses one rather than opening a port again. */
 const MAX_SOCKETS_PER_PORT = 16;
 
-type Judged = { at: number; verdict: Promise<{ allowed: boolean; hostId?: string }> };
+type Judged = { at: number; verdict: Promise<{ allowed: boolean; hostId?: HostId }> };
 
 /**
  * Sessions' previews: an HTTP
@@ -98,11 +99,12 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     @Inject(FLAG_EVALUATOR)
     private readonly flags: FlagEvaluatorPort,
     private readonly attach: BrowserAttachGateway,
+    private readonly clock: Clock,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.base) return;
-    const port = this.config.get<number>('relay.previewPort') ?? 3011;
+    const port = this.config.getOrThrow<number>('relay.previewPort');
     this.server = this.createServer();
     // A port already taken leaves previews off rather than taking the API down.
     this.server.on('error', (error) => {
@@ -298,7 +300,10 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
       port: address.port,
       userId: claim.userId,
       organizationId: claim.organizationId,
-      expiresAt: Time.now().add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS)).toEpochMilliseconds(),
+      expiresAt: this.clock
+        .now()
+        .add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS))
+        .toEpochMilliseconds(),
     });
     const embed =
       req.headers['sec-fetch-dest'] === 'iframe' || url.searchParams.get('embed') === '1';
@@ -317,7 +322,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     req: IncomingMessage,
     address: PreviewAddress,
   ): Promise<{ claim: PreviewCookieClaim; link: RunnerLink } | null> {
-    const now = Date.now();
+    const now = this.clock.now().toEpochMilliseconds();
     for (const value of cookieValues(req.headers.cookie, previewCookieName(this.secureCookies))) {
       const claim = verifyPreviewCookie(this.cookieKey, value, now);
       if (!claim || claim.sessionId !== address.sessionId || claim.port !== address.port) continue;
@@ -331,7 +336,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private judge(key: string, claim: PreviewCookieClaim): Judged['verdict'] {
-    const now = Date.now();
+    const now = performance.now();
     const known = this.judged.get(key);
     if (known && now - known.at < this.reauthorizeIntervalMs) return known.verdict;
     const ticket: AttachTicket = {
@@ -385,7 +390,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private get consoleOrigin(): string {
-    return new URL(this.config.get<string>('app.frontendUrl') ?? 'http://localhost:3000').origin;
+    return new URL(this.config.getOrThrow<string>('app.frontendUrl')).origin;
   }
 
   /** Whether the browser keeps a `Secure` cookie here: https, or a `localhost` name. */
@@ -399,7 +404,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private get cookieKey(): Buffer {
-    return previewCookieKey(this.config.get<string>('app.betterAuthSecret') ?? '');
+    return previewCookieKey(this.config.getOrThrow<string>('app.betterAuthSecret'));
   }
 }
 

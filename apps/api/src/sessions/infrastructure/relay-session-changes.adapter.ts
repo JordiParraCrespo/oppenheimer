@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { SessionChangesScope } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -34,8 +35,8 @@ export class RelaySessionChangesAdapter implements SessionChangesPort {
   ) {}
 
   async read(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     scope: SessionChangesScope,
   ): Promise<SessionChangesOutcome> {
     const link = this.links.find(hostId);

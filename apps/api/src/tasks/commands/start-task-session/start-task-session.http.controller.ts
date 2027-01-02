@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@n
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { TaskId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -64,11 +65,17 @@ export class StartTaskSessionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'Project archived', code: 'SESSIONS_006' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, or a cloud session’s prompt is too long for its link once the attached files are added',
+    code: ['VALIDATION_FAILED', 'SESSIONS_040'],
+  })
   async start(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @PlanCaller() caller: PlanCallerOf,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Body() body: StartTaskSessionRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<StartTaskSessionResponseDto> {
@@ -88,6 +95,6 @@ export class StartTaskSessionHttpController {
     const task = await this.queryBus.execute<FindTaskQuery, TaskEntity>(
       new FindTaskQuery({ scope, taskId: id }),
     );
-    return { task: this.mapper.toResponse(task), sessionId, hints };
+    return this.mapper.toStartedResponse(task, { sessionId, hints });
   }
 }

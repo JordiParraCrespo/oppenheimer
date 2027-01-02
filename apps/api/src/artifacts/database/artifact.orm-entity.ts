@@ -1,5 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { ARTIFACT_CONTENT_MAX, ARTIFACT_TITLE_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { ARTIFACT_CONTENT_MAX, ARTIFACT_FORMATS, ARTIFACT_TITLE_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -14,7 +15,7 @@ import {
 @Entity('artifact')
 @Index('IDX_artifact_org_updated', ['organizationId', 'updatedAt', 'id'])
 @Index('IDX_artifact_bot', ['organizationId', 'botId'], { where: '"botId" IS NOT NULL' })
-@Check('CHK_artifact_format', `"format" IN ('html', 'markdown')`)
+@Check('CHK_artifact_format', `"format" IN (${sqlList(ARTIFACT_FORMATS)})`)
 @Check('CHK_artifact_title', `char_length(btrim("title")) BETWEEN 1 AND ${ARTIFACT_TITLE_MAX}`)
 @Check('CHK_artifact_share', `("shareSlug" IS NULL) = ("sharedAt" IS NULL)`)
 @Index('UQ_artifact_share_slug', ['shareSlug'], { unique: true, where: '"shareSlug" IS NOT NULL' })
@@ -24,11 +25,11 @@ export class ArtifactOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** The bot that published it; null once that bot is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   @Column({ type: 'varchar', length: ARTIFACT_TITLE_MAX })
   title!: string;

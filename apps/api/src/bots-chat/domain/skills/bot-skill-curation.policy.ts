@@ -3,6 +3,7 @@ import {
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_PATTERN,
   type BotAuthor,
+  oneLine,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from '../messages/bot-history.policy';
@@ -107,6 +108,11 @@ export function mergeable(candidates: readonly CurationSkill[]): CurationSkill[]
   return whole;
 }
 
+function whyNotMergeable(skill: CurationSkill): string {
+  if (skill.source !== 'bot') return "the person's";
+  return skill.pinned ? 'pinned' : 'too long';
+}
+
 /**
  * The curator's message: the skills it may merge, whole, then every other
  * skill the bot has in use by name and why it is left, so it neither merges
@@ -123,7 +129,7 @@ export function composeCurationRequest(
     .map((skill) =>
       promptText('skills/job-curate.other', {
         name: skill.name,
-        why: skill.source !== 'bot' ? "the person's" : skill.pinned ? 'pinned' : 'too long',
+        why: whyNotMergeable(skill),
         description: oneLine(skill.description),
       }),
     );
@@ -189,8 +195,4 @@ function readMerge(raw: unknown): CurationMerge | null {
   if (!body || body.length > BOT_SKILL_BODY_MAX) return null;
   const why = typeof merge.why === 'string' ? oneLine(storableText(merge.why)) : '';
   return { into, from, description, body, why };
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
 }

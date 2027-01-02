@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
-import { botDefaultModel, type Scope } from '@oppenheimer/shared';
+import { type BotId, botDefaultModel, type Scope } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import {
@@ -23,7 +23,7 @@ import {
 /** Who decides a card of questions, and how the bot is told. */
 export interface BotQuestionDecider {
   scope: AccessScope;
-  botId: string;
+  botId: BotId;
   questionId: string;
   /** Who decided, as the bot is told: the caller's name. */
   name: string;
@@ -58,7 +58,7 @@ export class BotQuestionDecisionResolver {
       await this.questions.findOne(scope, bot.id, decider.questionId),
       BotsChatQuestionNotFoundError,
     );
-    if (question.status !== 'pending') throw new BotsChatQuestionDecidedError();
+    if (!question.isPending) throw new BotsChatQuestionDecidedError();
     apply(question);
     const found = await this.turns.findOne(scope, bot.id, question.turnId);
     const asked = found.isSome() ? found.unwrap() : null;

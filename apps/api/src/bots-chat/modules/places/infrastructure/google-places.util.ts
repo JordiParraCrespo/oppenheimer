@@ -1,3 +1,4 @@
+import { listOf, parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import type {
   PlaceHours,
   PlacePeriod,
@@ -12,22 +13,8 @@ import type { PlaceCandidate, PlaceDetails } from './places.port';
  * readable opening is dropped, not given midnight.
  */
 
-type Json = Record<string, unknown>;
-
-function recordOf(value: unknown): Json {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {};
-}
-
-function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
-
 function intOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null;
-}
-
-function arrayOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 /** Google's `{ year, month, day }` as `YYYY-MM-DD`, or null. */
@@ -51,7 +38,7 @@ function timeOf(value: unknown): PlaceTime | null {
 function hoursOf(value: unknown): PlaceHours | null {
   if (!value || typeof value !== 'object') return null;
   const hours = recordOf(value);
-  const periods = arrayOf(hours.periods).flatMap((item): PlacePeriod[] => {
+  const periods = listOf(hours.periods).flatMap((item): PlacePeriod[] => {
     const period = recordOf(item);
     const open = timeOf(period.open);
     if (!open) return [];
@@ -59,10 +46,10 @@ function hoursOf(value: unknown): PlaceHours | null {
   });
   return {
     periods,
-    weekdayDescriptions: arrayOf(hours.weekdayDescriptions).flatMap((line) =>
+    weekdayDescriptions: listOf(hours.weekdayDescriptions).flatMap((line) =>
       typeof line === 'string' ? [line] : [],
     ),
-    specialDays: arrayOf(hours.specialDays).flatMap((item) => {
+    specialDays: listOf(hours.specialDays).flatMap((item) => {
       const date = dateOf(recordOf(item).date);
       return date ? [date] : [];
     }),
@@ -72,8 +59,8 @@ function hoursOf(value: unknown): PlaceHours | null {
 function typedHoursOf(regular: unknown, current: unknown): PlaceTypedHours[] {
   const byType = new Map<string, PlaceTypedHours>();
   const take = (items: unknown, which: 'regular' | 'current') => {
-    for (const item of arrayOf(items)) {
-      const type = stringOf(recordOf(item).secondaryHoursType);
+    for (const item of listOf(items)) {
+      const type = textOf(recordOf(item).secondaryHoursType);
       if (!type) continue;
       const entry = byType.get(type) ?? { type, regular: null, current: null };
       entry[which] = hoursOf(item);
@@ -88,20 +75,20 @@ function typedHoursOf(regular: unknown, current: unknown): PlaceTypedHours[] {
 /** One place of a search's answer, or null when it has no id. */
 export function placeCandidateOf(value: unknown): PlaceCandidate | null {
   const place = recordOf(value);
-  const placeId = stringOf(place.id);
+  const placeId = textOf(place.id);
   if (!placeId) return null;
   return {
     placeId,
-    name: stringOf(recordOf(place.displayName).text) ?? placeId,
-    address: stringOf(place.formattedAddress),
-    mapsUri: stringOf(place.googleMapsUri),
-    primaryType: stringOf(place.primaryType),
+    name: textOf(recordOf(place.displayName).text) ?? placeId,
+    address: textOf(place.formattedAddress),
+    mapsUri: textOf(place.googleMapsUri),
+    primaryType: textOf(place.primaryType),
   };
 }
 
 /** A search's answer: `{ places: [...] }`, empty when Google found nothing. */
 export function placeCandidatesOf(body: unknown): PlaceCandidate[] {
-  return arrayOf(recordOf(body).places).flatMap((place) => {
+  return listOf(recordOf(body).places).flatMap((place) => {
     const candidate = placeCandidateOf(place);
     return candidate ? [candidate] : [];
   });
@@ -114,7 +101,7 @@ export function placeDetailsOf(body: unknown): PlaceDetails | null {
   const place = recordOf(body);
   return {
     ...candidate,
-    businessStatus: stringOf(place.businessStatus),
+    businessStatus: textOf(place.businessStatus),
     utcOffsetMinutes: intOf(place.utcOffsetMinutes),
     regular: hoursOf(place.regularOpeningHours),
     current: hoursOf(place.currentOpeningHours),
@@ -124,19 +111,10 @@ export function placeDetailsOf(body: unknown): PlaceDetails | null {
 
 /** Whether an error body is Google's quota or rate refusal (`RESOURCE_EXHAUSTED`). */
 export function isPlacesRateRefusal(errorBody: string): boolean {
-  try {
-    const status = recordOf(recordOf(JSON.parse(errorBody)).error).status;
-    return status === 'RESOURCE_EXHAUSTED';
-  } catch {
-    return false;
-  }
+  return recordOf(parsedRecordOf(errorBody).error).status === 'RESOURCE_EXHAUSTED';
 }
 
 /** Google's own sentence from an error body, for the model; null when it has none. */
 export function placesErrorMessageOf(errorBody: string): string | null {
-  try {
-    return stringOf(recordOf(recordOf(JSON.parse(errorBody)).error).message);
-  } catch {
-    return null;
-  }
+  return textOf(recordOf(parsedRecordOf(errorBody).error).message);
 }

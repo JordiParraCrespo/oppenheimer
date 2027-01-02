@@ -23,6 +23,7 @@ import {
   BOT_DOCUMENT_NAMES,
   BOT_REVISIONS_PAGE_DEFAULT,
   BOT_REVISIONS_PAGE_MAX,
+  type BotId,
 } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -64,9 +65,14 @@ export class FindBotDocumentRevisionsHttpController {
   @ApiResponse({ status: 200, type: BotDocumentRevisionPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Bot document not found', code: 'BOTS_005' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('name') name: string,
     @Query() query: FindBotDocumentRevisionsRequest,
   ): Promise<BotDocumentRevisionPageResponseDto> {

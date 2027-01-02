@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { loggedError } from '@oppenheimer/backend-core';
-import type { BotUrgentChannel } from '@oppenheimer/shared';
+import type { BotId, BotUrgentChannel } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../../../bots/domain/bot.entity';
 import { FindBotQuery } from '../../../../../bots/queries/find-bot/find-bot.query';
 import { NotifySlackOwnerCommand } from '../../../../../slack/commands/notify-slack-owner/notify-slack-owner.command';
@@ -31,19 +31,13 @@ export class BotUrgentNoticeResolver {
     private readonly commands: CommandBus,
   ) {}
 
-  async send(owner: AccessScope, botId: string, text: string): Promise<BotUrgentNoticeOutcome> {
+  async send(owner: AccessScope, botId: BotId, text: string): Promise<BotUrgentNoticeOutcome> {
     const bot = await this.queries.execute<FindBotQuery, BotEntity>(
       new FindBotQuery({ scope: owner, botId }),
     );
     const channel = bot.urgentNoticesTo;
     if (!channel) return { kind: 'off' };
-    const props = { scope: owner, botId, text };
-    const command =
-      channel === 'telegram'
-        ? new NotifyTelegramOwnerCommand(props)
-        : channel === 'whatsapp'
-          ? new NotifyWhatsappOwnerCommand(props)
-          : new NotifySlackOwnerCommand(props);
+    const command = noticeCommand(channel, { scope: owner, botId, text });
     try {
       const sent = await this.commands.execute<typeof command, number>(command);
       return sent > 0 ? { kind: 'sent', channel } : { kind: 'unreachable', channel };
@@ -56,5 +50,19 @@ export class BotUrgentNoticeResolver {
       });
       return { kind: 'unreachable', channel };
     }
+  }
+}
+
+function noticeCommand(
+  channel: BotUrgentChannel,
+  notice: { scope: AccessScope; botId: BotId; text: string },
+) {
+  switch (channel) {
+    case 'telegram':
+      return new NotifyTelegramOwnerCommand(notice);
+    case 'whatsapp':
+      return new NotifyWhatsappOwnerCommand(notice);
+    case 'slack':
+      return new NotifySlackOwnerCommand(notice);
   }
 }

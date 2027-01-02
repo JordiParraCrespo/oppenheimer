@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { In, type Repository } from 'typeorm';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import { SessionTerminalWatchOrmEntity } from './session-terminal-watch.orm-entity';
-import type { SessionTerminalWatchRepositoryPort } from './session-terminal-watch.repository.port';
+import type {
+  SessionTerminalWatchRepositoryPort,
+  TerminalWatchInsert,
+} from './session-terminal-watch.repository.port';
 
 @Injectable()
 export class SessionTerminalWatchRepository implements SessionTerminalWatchRepositoryPort {
@@ -14,7 +18,7 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
     private readonly mapper: SessionTerminalWatchMapper,
   ) {}
 
-  insert(watch: SessionTerminalWatchEntity, max: number): Promise<'inserted' | 'full' | 'missing'> {
+  insert(watch: SessionTerminalWatchEntity, max: number): Promise<TerminalWatchInsert> {
     // No domain events, so no outbox: the count and the insert share a lock on
     // the session row, so two watches racing for the last place cannot both land.
     return this.repository.manager.transaction(async (manager) => {
@@ -34,8 +38,8 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
   }
 
   async findForSessions(
-    organizationId: string,
-    sessionIds: readonly string[],
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
   ): Promise<SessionTerminalWatchEntity[]> {
     if (sessionIds.length === 0) return [];
     const records = await this.repository.find({
@@ -45,16 +49,11 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findOne(
-    organizationId: string,
-    sessionId: string,
+  async recordMatches(
+    organizationId: OrganizationId,
     watchId: string,
-  ): Promise<SessionTerminalWatchEntity | null> {
-    const record = await this.repository.findOneBy({ organizationId, sessionId, id: watchId });
-    return record ? this.mapper.toDomain(record) : null;
-  }
-
-  async recordMatches(organizationId: string, watchId: string, count: number): Promise<void> {
+    count: number,
+  ): Promise<void> {
     // PK_session_terminal_watch; GREATEST so a late report never lowers it.
     await this.repository
       .createQueryBuilder()
@@ -65,7 +64,11 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
       .execute();
   }
 
-  async delete(organizationId: string, sessionId: string, watchId: string): Promise<boolean> {
+  async delete(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    watchId: string,
+  ): Promise<boolean> {
     const result = await this.repository.delete({ organizationId, sessionId, id: watchId });
     return (result.affected ?? 0) > 0;
   }

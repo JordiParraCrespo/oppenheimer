@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { UserSettingsRepositoryPort } from '../../../profile/database/user-settings.repository.port';
-import { USER_SETTINGS_REPOSITORY } from '../../../profile/profile.di-tokens';
+import type { HostId, UserId } from '@oppenheimer/shared';
+import type { ClaudeRemoteControlLookupPort } from '../../../profile/application/claude-remote-control-lookup.port';
+import { CLAUDE_REMOTE_CONTROL_LOOKUP } from '../../../profile/profile.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY, HOST_SETTINGS } from '../../hosts.di-tokens';
 import type { HostRemoteControlPort } from './host-remote-control.port';
@@ -14,22 +15,24 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
-    @Inject(USER_SETTINGS_REPOSITORY)
-    private readonly settings: UserSettingsRepositoryPort,
+    @Inject(CLAUDE_REMOTE_CONTROL_LOOKUP)
+    private readonly switches: ClaudeRemoteControlLookupPort,
     @Inject(HOST_SETTINGS)
     private readonly hostSettings: HostSettingsPort,
   ) {}
 
-  async sendToHost(hostId: string): Promise<void> {
+  async sendToHost(hostId: HostId): Promise<void> {
     const host = await this.hosts.findOneByIdForMachine(hostId);
     if (host.isNone() || host.unwrap().unpairedAt) return;
     const enabled = await this.switchOf(host.unwrap().ownerUserId);
     await this.send(hostId, enabled);
   }
 
-  async sendToOwner(ownerUserId: string): Promise<void> {
-    const enabled = await this.switchOf(ownerUserId);
-    const hosts = await this.hosts.findOwnedBySystem(ownerUserId);
+  async sendToOwner(ownerUserId: UserId): Promise<void> {
+    const [enabled, hosts] = await Promise.all([
+      this.switchOf(ownerUserId),
+      this.hosts.findOwnedBySystem(ownerUserId),
+    ]);
     // One host's slow answer does not hold back the others'.
     await Promise.all(
       hosts.filter((host) => !host.unpairedAt).map((host) => this.send(host.id, enabled)),
@@ -37,12 +40,12 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
   }
 
   /** The owner's switch as saved now; off for an account that never saved its settings. */
-  private async switchOf(ownerUserId: string): Promise<boolean> {
-    const settings = await this.settings.findOneById(ownerUserId);
-    return settings.isSome() && settings.unwrap().claudeRemoteControl;
+  private async switchOf(ownerUserId: UserId): Promise<boolean> {
+    const saved = await this.switches.findClaudeRemoteControl(ownerUserId);
+    return saved.unwrapOr(false);
   }
 
-  private async send(hostId: string, enabled: boolean): Promise<void> {
+  private async send(hostId: HostId, enabled: boolean): Promise<void> {
     const outcome = await this.hostSettings.set(hostId, { remoteControl: enabled ? 'on' : 'off' });
     if (outcome.kind === 'set' || outcome.kind === 'host_offline') return;
     this.logger.warn({

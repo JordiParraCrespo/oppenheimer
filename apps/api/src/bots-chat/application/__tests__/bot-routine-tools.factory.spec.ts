@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { type AutomationId, triggerInputSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
@@ -8,12 +10,15 @@ import {
 } from '../../../automations/__tests__/automation-rows.spec-support';
 import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-routine/save-bot-routine.command';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
+import type { ScheduleTriggerConfig } from '../../../automations/domain/automation.types';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { describeTrigger } from '../follow-ups/bot-automation-tools.factory';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
 import { routineTriggers } from '../follow-ups/bot-routine-triggers.factory';
 import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
@@ -46,7 +51,7 @@ const MAIL_TRIGGERS = z.array(
  * later mean another account; a /schedule's own routine asking again for what
  * the person just asked for, or that consent reaching past its create.
  */
-const ROUTINE = '0d9f6a4e-0000-4000-8000-000000000001';
+const ROUTINE = testId<AutomationId>('0d9f6a4e-0000-4000-8000-000000000001');
 
 const routine = AutomationEntity.create({
   id: ROUTINE,
@@ -56,14 +61,14 @@ const routine = AutomationEntity.create({
     triggers: [triggers().schedule],
     target: {
       kind: 'bot',
-      botId: 'bot-1',
+      botId: testId('bot-1'),
       credentialScopes: null,
       revision: {
         kind: 'bot',
         id: 'revision-1',
         number: 1,
         prompt: 'List the open pull requests.',
-        createdByUserId: 'owner-1',
+        createdByUserId: testId('owner-1'),
         createdAt: new Date('2026-12-01T08:00:00Z'),
       },
     },
@@ -71,8 +76,8 @@ const routine = AutomationEntity.create({
 });
 
 const ACCOUNT = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -86,7 +91,7 @@ function setup(ranCommand: string | null = null) {
   const queryBus = queryBusFake(
     vi.fn(async (query: unknown) =>
       query instanceof FindGmailConnectionsQuery
-        ? [ACCOUNT]
+        ? [{ connection: ACCOUNT, readAt: new Date() }]
         : { automations: [routine], digests: new Map() },
     ),
   );
@@ -102,9 +107,9 @@ function setup(ranCommand: string | null = null) {
     })),
   };
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -112,6 +117,7 @@ function setup(ranCommand: string | null = null) {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['automations:write'],
     ranCommand,
     approvals,
@@ -257,15 +263,16 @@ describe('update_routine', () => {
     await tool.runApproved(
       create,
       {
-        owner: emptyScope('owner-1', 'org-1'),
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        owner: emptyScope(testId('owner-1'), testId('org-1')),
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'Europe/Madrid',
         permission: 'auto',
         budget: new BotTurnBudget(),
+        clock: CALL_CLOCK,
         credentialScopes: ['automations:write'],
         approvalId: 'approval-1',
         ...watch(approvedWriteFake()),
@@ -327,5 +334,119 @@ describe('update_routine', () => {
     });
     expect(result.content).toContain('Trigger 1 is not valid');
     expect(approvals.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('routineTriggers', () => {
+  const at = { source: 'schedule', hour: 9, minute: 5 } as const;
+  const everyField = { days: [1, 3], day_of_month: 15, date: '2027-02-03', cron: '0 9 * * 1' };
+
+  // What breaks this: a schedule saved without the one field its frequency reads, or with another's.
+  it.each([
+    ['daily', {}],
+    ['weekly', { days: [1, 3] }],
+    ['monthly', { dayOfMonth: 15 }],
+    ['once', { date: '2027-02-03' }],
+    ['cron', { expression: '0 9 * * 1' }],
+  ] as const)('gives a %s schedule the field it reads and no other', (frequency, own) => {
+    const read = vi.spyOn(triggerInputSchema, 'safeParse');
+    routineTriggers([{ ...at, frequency, ...everyField }], 'Europe/Madrid');
+    expect(read).toHaveBeenCalledExactlyOnceWith({
+      ...at,
+      frequency,
+      ...own,
+      timezone: 'Europe/Madrid',
+    });
+    read.mockRestore();
+  });
+
+  it('keeps the zone a schedule names', () => {
+    expect(
+      routineTriggers([{ ...at, frequency: 'daily', timezone: 'Asia/Tokyo' }], 'Europe/Madrid'),
+    ).toMatchObject({ triggers: [{ timezone: 'Asia/Tokyo' }] });
+  });
+
+  it('follows a tracked mail for the default days when none are given, and searches nothing for a blank query', () => {
+    const connectionId = '0d9f6a4e-0000-4000-8000-000000000002';
+    const track = { key_after: 'Order', states: ['sent'] };
+    expect(
+      routineTriggers([{ source: 'gmail', account: connectionId, query: '', track }], 'UTC'),
+    ).toMatchObject({
+      triggers: [{ connectionId, query: null, track: { reconcileDays: 3 } }],
+    });
+  });
+
+  // What breaks these: a routine that answers everyone when it was to answer
+  // one person, or that wakes on replies nobody asked for.
+  it('watches every Slack channel named, for one author, replies included when asked', () => {
+    expect(
+      routineTriggers(
+        [
+          {
+            source: 'slack',
+            channels: ['C0123ABCD', 'C0456EFGH'],
+            author: 'U0123ABCD',
+            thread_replies: true,
+          },
+        ],
+        'UTC',
+      ),
+    ).toEqual({
+      triggers: [
+        {
+          source: 'slack',
+          event: 'channel_message',
+          channels: ['C0123ABCD', 'C0456EFGH'],
+          author: 'U0123ABCD',
+          threadReplies: true,
+        },
+      ],
+    });
+  });
+
+  it('takes a Slack message from anyone for a blank author, and no replies unless asked', () => {
+    expect(
+      routineTriggers([{ source: 'slack', channels: ['C0123ABCD'], author: '' }], 'UTC'),
+    ).toMatchObject({ triggers: [{ author: null, threadReplies: false }] });
+  });
+
+  // What breaks this: a routine for one branch that runs on every branch.
+  it.each([
+    ['the branch it names', { branch: 'main' }, { op: 'equals', value: 'main' }],
+    ['any branch when it names none', {}, { op: 'any' }],
+  ])('filters a GitHub event by %s', (_which, branch, filter) => {
+    const github = { source: 'github' as const, event: 'push' as const, repositories: [7, 8] };
+    expect(routineTriggers([{ ...github, ...branch }], 'UTC')).toEqual({
+      triggers: [{ ...github, filter }],
+    });
+  });
+});
+
+describe('describeTrigger', () => {
+  const schedule = (config: Partial<ScheduleTriggerConfig>) =>
+    describeTrigger(
+      {
+        id: 'trigger-1',
+        position: 0,
+        source: 'schedule',
+        eventType: 'schedule',
+        timezone: 'UTC',
+        nextFireAt: null,
+        config: { frequency: 'daily', hour: 9, minute: 5, ...config },
+      },
+      { timeZone: 'UTC' },
+    );
+
+  it.each<[Partial<ScheduleTriggerConfig>, string]>([
+    [{ frequency: 'hourly' }, 'hourly at minute 5'],
+    [{ frequency: 'weekly', days: [1, 3] }, 'weekly on days 1,3 (0 = Sunday) at 09:05'],
+    [{ frequency: 'weekly' }, 'weekly on days  (0 = Sunday) at 09:05'],
+    [{ frequency: 'monthly', dayOfMonth: 15 }, 'monthly on day 15 at 09:05'],
+    [{ frequency: 'monthly' }, 'monthly on day 1 at 09:05'],
+    [{ frequency: 'once', date: '2027-02-03' }, 'once on 2027-02-03 at 09:05'],
+    [{ frequency: 'once' }, 'once on ? at 09:05'],
+    [{ frequency: 'daily' }, 'daily at 09:05'],
+  ])('says when %j fires', (config, words) => {
+    expect(schedule(config)).toBe(`schedule ${words} UTC, next none`);
   });
 });

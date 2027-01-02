@@ -1,10 +1,6 @@
-import {
-  asArray,
-  asRecord,
-  betterAuthFields,
-  unwrap,
-  unwrapArray,
-} from '../../auth/infrastructure/better-auth.util';
+import type { UserId } from '@oppenheimer/shared';
+import { listOf, recordOf } from '@oppenheimer/shared/json';
+import { betterAuthFields, unwrap, unwrapArray } from '../../auth/infrastructure/better-auth.util';
 import type {
   AdminSessionResponseDto,
   AdminSuccessResponseDto,
@@ -12,6 +8,9 @@ import type {
   AdminUserResponseDto,
 } from '../dtos/admin-user.response.dto';
 import { AdminUpstreamFailedError } from './admin-error.util';
+
+/** An account as the plugin answers it, its id typed for what acts on it next. */
+type AdminAccount = AdminUserResponseDto & { id: UserId };
 
 const fields = betterAuthFields((cause) => new AdminUpstreamFailedError({ cause }));
 
@@ -26,10 +25,10 @@ function toNumberOrNull(value: unknown): number | null {
  * narrow.
  */
 export class AdminUserMapper {
-  static toResponse(input: unknown): AdminUserResponseDto {
-    const u = asRecord(input);
+  static toResponse(input: unknown): AdminAccount {
+    const u = recordOf(input);
     return {
-      id: fields.id(u, 'id'),
+      id: fields.userId(u, 'id'),
       email: fields.text(u, 'email'),
       name: String(u.name ?? ''),
       role: (u.role as string | null) ?? null,
@@ -42,15 +41,15 @@ export class AdminUserMapper {
   }
 
   /** Unwrap a `{ user }` envelope (or use the root object) and map. */
-  static fromEnvelope(input: unknown): AdminUserResponseDto {
+  static fromEnvelope(input: unknown): AdminAccount {
     return AdminUserMapper.toResponse(unwrap(input, 'user'));
   }
 
   /** Map the paginated list result `{ users, total, limit, offset }`. */
   static toListResponse(input: unknown): AdminUserListResponseDto {
-    const r = asRecord(input);
+    const r = recordOf(input);
     return {
-      users: asArray(r.users).map(AdminUserMapper.toResponse),
+      users: listOf(r.users).map(AdminUserMapper.toResponse),
       total: Number(r.total ?? 0),
       limit: toNumberOrNull(r.limit),
       offset: toNumberOrNull(r.offset),
@@ -58,7 +57,7 @@ export class AdminUserMapper {
   }
 
   static toSessionResponse(input: unknown): AdminSessionResponseDto {
-    const s = asRecord(input);
+    const s = recordOf(input);
     return {
       id: fields.id(s, 'id'),
       userId: fields.id(s, 'userId'),
@@ -71,7 +70,7 @@ export class AdminUserMapper {
 
   /** The token a session row is revoked by: a credential, for the gateway alone. */
   static toSessionToken(input: unknown): string {
-    return fields.id(asRecord(input), 'token');
+    return fields.id(recordOf(input), 'token');
   }
 
   /** Map a `{ sessions }` envelope (or a bare array) to a list of sessions. */
@@ -81,7 +80,7 @@ export class AdminUserMapper {
 
   /** Read a Better Auth success/status boolean flag. */
   static toSuccess(input: unknown): AdminSuccessResponseDto {
-    const r = asRecord(input);
+    const r = recordOf(input);
     return { success: Boolean(r.success ?? r.status) };
   }
 }

@@ -126,6 +126,7 @@ function delegated(status: BotTurnStatus): BotConversationEntity {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   };
   return new BotConversationEntity(
     [new BotMessageEntity('m0', 't1', 'activity', '', [step], at)],
@@ -264,6 +265,9 @@ describe('useBotLive', () => {
     // An open /usage card counts the turn that just ended.
     expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'usage']);
     expect(chat.invalidated).toContainEqual(APPROVALS);
+    // The turn may have changed a file of the bot's or what it remembers.
+    expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'documents']);
+    expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'memory', 'list']);
     expect(result.current.text).toEqual({ t1: 'Done' });
     await chat.land(read('completed', 'Done'));
     expect(result.current.text).toEqual({});

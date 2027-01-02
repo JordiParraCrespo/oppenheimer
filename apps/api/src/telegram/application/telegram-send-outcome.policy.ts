@@ -21,6 +21,7 @@ export function telegramSentOrThrow(outcome: TelegramSendOutcome): { id: string;
     case 'timed_out':
       throw new TelegramSendFailedError({
         detail: 'The host did not answer in time; the message may still have gone.',
+        reported: false,
       });
     case 'failed':
       if (outcome.code === 'TG_003') throw new TelegramNotConnectedError();

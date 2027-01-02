@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BotMemoryFactNotFoundError } from '../../application/bot-errors.factory';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
@@ -19,6 +19,7 @@ export class UpdateBotMemoryFactCommandHandler
   constructor(
     @Inject(BOT_MEMORY_FACT_REPOSITORY)
     private readonly memory: BotMemoryFactRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateBotMemoryFactCommand): Promise<AggregateID> {
@@ -28,7 +29,7 @@ export class UpdateBotMemoryFactCommandHandler
       BotMemoryFactNotFoundError,
       { detail: `No memory fact with id ${factId}` },
     );
-    fact.edit(command.change, userActor(scope.userId));
+    fact.edit(command.change, userActor(scope.userId), this.clock.now().toDate());
     if ((await this.memory.save(fact)) === 'missing') {
       throw new BotMemoryFactNotFoundError();
     }

@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { codingAgentSchema, SESSION_SORTS, SESSION_STATES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -75,6 +75,11 @@ export class FindSessionsHttpController {
   @ApiQuery({ name: 'agent', required: false, enum: codingAgentSchema.options })
   @ApiQuery({ name: 'sort', required: false, enum: SESSION_SORTS, description: 'Default `recent`' })
   @ApiResponse({ status: 200, type: PaginatedSessionsResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit or a filter is not one it takes, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindSessionsRequest,
@@ -82,10 +87,6 @@ export class FindSessionsHttpController {
     const result = await this.queryBus.execute<FindSessionsQuery, SessionListPage>(
       new FindSessionsQuery({ scope, ...query }),
     );
-    const now = new Date();
-    return {
-      data: await this.responses.toResponses(scope, result.data, { now }),
-      meta: this.responses.toPageMeta(result),
-    };
+    return this.responses.toPageResponse(scope, result);
   }
 }

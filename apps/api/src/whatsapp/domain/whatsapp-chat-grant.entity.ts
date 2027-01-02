@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, WhatsappChatKind } from '@oppenheimer/shared';
 
 export interface WhatsappChatGrantProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The linked number the chat is on. */
   accountId: string;
   chatId: string;
   chatKind: WhatsappChatKind;
   chatName: string | null;
   /** The bot that answers in this chat; null for the number's default. */
-  botId: string | null;
+  botId: BotId | null;
   /** The bot whose tool allowed it, in the owner's own chat with it; null when allowed in Settings. */
-  grantedByBotId: string | null;
+  grantedByBotId: BotId | null;
   /**
    * When the person asked the number to stop writing to them: nothing
    * a bot sends goes here until they write again. Null while they have not.
@@ -34,7 +34,7 @@ export class WhatsappChatGrantEntity extends AggregateRoot<WhatsappChatGrantProp
     return new WhatsappChatGrantEntity({ id: randomUUID(), props: { ...props, stoppedAt: null } });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
   get accountId(): string {
@@ -49,10 +49,10 @@ export class WhatsappChatGrantEntity extends AggregateRoot<WhatsappChatGrantProp
   get chatName(): string | null {
     return this.props.chatName;
   }
-  get botId(): string | null {
+  get botId(): BotId | null {
     return this.props.botId;
   }
-  get grantedByBotId(): string | null {
+  get grantedByBotId(): BotId | null {
     return this.props.grantedByBotId;
   }
   get stoppedAt(): Date | null {
@@ -71,17 +71,17 @@ export class WhatsappChatGrantEntity extends AggregateRoot<WhatsappChatGrantProp
   }
 
   /** The person wrote again: bots may answer them. Answers whether that changed anything. */
-  resume(): boolean {
+  resume(now: Date): boolean {
     if (!this.props.stoppedAt) return false;
     this.props.stoppedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     return true;
   }
 
   /** The bot that answers in this chat from now on; null for the number's default. */
-  answerAs(botId: string | null): void {
+  answerAs(botId: BotId | null, now: Date): void {
     this.props.botId = botId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** The chat's name as the number last saw it; a chat with none keeps the one it had. */

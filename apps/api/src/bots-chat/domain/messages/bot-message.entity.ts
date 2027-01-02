@@ -5,18 +5,22 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { Visual } from '@oppenheimer/shared';
 import {
   BOT_MESSAGE_IMAGES_MAX,
   BOT_MESSAGE_ROLES,
   type BotAttachment,
+  type BotId,
   type BotMailDraft,
   type BotMessageEvent,
   type BotMessageRole,
   type BotSubagentRun,
   isReactionEmoji,
+  type OrganizationId,
+  type SessionId,
+  type Visual,
 } from '@oppenheimer/shared';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
+import type { BotStepOutcome } from './bot-step-outcome.policy';
 
 /** One tool call in an activity line, as the chat opens it to. */
 export interface BotToolStep {
@@ -27,8 +31,8 @@ export interface BotToolStep {
   /** What it answered, cut to `BOT_TOOL_OUTPUT_MAX`; null while it runs. */
   output: string | null;
   isError: boolean;
-  /** The session the call started (`sessions_start`), for the chat to open; null for any other. */
-  sessionId: string | null;
+  /** The session the call reached (`BotToolAnswer.sessionId`), for the chat to name and open; null for any other. */
+  sessionId: SessionId | null;
   /** The children a `delegate` call ran, as they ended; null for any other call, and while it runs. */
   subagents: BotSubagentRun[] | null;
   /**
@@ -47,6 +51,12 @@ export interface BotToolStep {
    * limited step is not an error: `isError` is false on it.
    */
   rateLimit: BotRateLimit | null;
+  /**
+   * What became of a call that did not do its work, or may not have
+   * (`bot-step-outcome.policy.ts`); null when it did, while it runs, for an
+   * error that only its output says, and when `rateLimit` says it.
+   */
+  outcome: BotStepOutcome | null;
 }
 
 /** How much of a tool's answer a message keeps: enough to read, never a whole page. */
@@ -72,8 +82,8 @@ export interface BotPendingMedia {
 }
 
 export interface BotMessageProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /**
    * The conversation it belongs to (`bot_conversation`): its turn's, or the
    * bot's console chat, whose id is the bot's own, when left out.
@@ -106,8 +116,17 @@ export interface BotMessageProps {
   botReaction?: string | null;
 }
 
+/** Whose reaction to a message it is: yours, or the bot's. */
+export type BotMessageReactionField = 'reaction' | 'botReaction';
+
 /** One thing the chat draws. */
 export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
+  /**
+   * The reactions set on this copy, and only those: of yours and the bot's made
+   * at once, each writes its own and never puts the other's old one back.
+   */
+  private readonly reacted = new Set<BotMessageReactionField>();
+
   static create(create: CreateEntityProps<BotMessageProps>): BotMessageEntity {
     return new BotMessageEntity(create);
   }
@@ -118,10 +137,10 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
     return message;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get conversationId(): string {
@@ -172,6 +191,11 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
     return this.props.botReaction ?? null;
   }
 
+  /** The reactions this copy set, for the write that stores them. */
+  get editedReactions(): ReadonlySet<BotMessageReactionField> {
+    return this.reacted;
+  }
+
   /** The bot's reaction to this message of yours, replacing its one before; null takes it back. */
   reactAsBot(emoji: string | null): void {
     const before = this.props.botReaction ?? null;
@@ -182,6 +206,7 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       this.props.botReaction = before;
       throw error;
     }
+    this.reacted.add('botReaction');
   }
 
   /** Whether the chat lets you react to it: a message of yours or the bot's words. */
@@ -199,6 +224,7 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       this.props.reaction = before;
       throw error;
     }
+    this.reacted.add('reaction');
   }
 
   public validate(): void {

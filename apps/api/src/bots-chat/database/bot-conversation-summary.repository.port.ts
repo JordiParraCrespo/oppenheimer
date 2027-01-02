@@ -1,9 +1,13 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
 
 export interface BotConversationSummaryRepositoryPort {
   /** The bot's summary, read for a turn or a summarizing job: the workspace is theirs. */
-  findForBot(organizationId: string, botId: string): Promise<Option<BotConversationSummaryEntity>>;
+  findForBot(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<Option<BotConversationSummaryEntity>>;
 
   /**
    * Stores the summary, conditioned on the version it was loaded at and on
@@ -16,8 +20,8 @@ export interface BotConversationSummaryRepositoryPort {
 
   /** Stages a job that folds the bot's oldest uncovered messages into its summary. */
   stageSummarize(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     correlationId: string | null,
   ): Promise<void>;
 }

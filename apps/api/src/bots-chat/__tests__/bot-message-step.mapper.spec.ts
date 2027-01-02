@@ -78,6 +78,7 @@ const MAIL_DRAFT_JSON =
 /** A step with everything a call can keep, in the order jsonb hands it back. */
 function fullStep(): Record<string, unknown> {
   return {
+    outcome: { reason: 'Exit code 1', kind: 'failed', at: 1 },
     rateLimit: { resetAt: '2026-12-01T09:00:00.000Z', system: 'Gmail', code: 'MAIL_004' },
     visual: visual(),
     mailDraft: mailDraft(),
@@ -105,10 +106,10 @@ function fullStep(): Record<string, unknown> {
   };
 }
 
-const FULL_STEP_JSON = `{"callId":"call-1","name":"draft_mail","input":{"to":"bo"},"output":"done","isError":true,"sessionId":"session-1","subagents":[{"task":"Look","status":"completed","result":"ok","toolCalls":["list_hosts"],"inputTokens":1,"outputTokens":2,"cacheReadTokens":3,"cacheWriteTokens":4,"durationMs":9}],"allowedBy":"Always allowed for acme/docs","mailDraft":${MAIL_DRAFT_JSON},"visual":{"title":"Costs","blocks":[{"type":"markdown","text":"Down **3%**"}]},"rateLimit":{"system":"Gmail","resetAt":"2026-12-01T09:00:00.000Z"}}`;
+const FULL_STEP_JSON = `{"callId":"call-1","name":"draft_mail","input":{"to":"bo"},"output":"done","isError":true,"sessionId":"session-1","subagents":[{"task":"Look","status":"completed","result":"ok","toolCalls":["list_hosts"],"inputTokens":1,"outputTokens":2,"cacheReadTokens":3,"cacheWriteTokens":4,"durationMs":9}],"allowedBy":"Always allowed for acme/docs","mailDraft":${MAIL_DRAFT_JSON},"visual":{"title":"Costs","blocks":[{"type":"markdown","text":"Down **3%**"}]},"rateLimit":{"system":"Gmail","resetAt":"2026-12-01T09:00:00.000Z"},"outcome":{"kind":"failed","reason":"Exit code 1"}}`;
 
 const EMPTY_STEP_JSON =
-  '{"callId":"","name":"","input":null,"output":null,"isError":false,"sessionId":null,"subagents":null,"allowedBy":null,"mailDraft":null,"visual":null,"rateLimit":null}';
+  '{"callId":"","name":"","input":null,"output":null,"isError":false,"sessionId":null,"subagents":null,"allowedBy":null,"mailDraft":null,"visual":null,"rateLimit":null,"outcome":null}';
 
 describe('a stored step', () => {
   it('reads, answers and stores as itself, its limit’s time as a date between', () => {
@@ -134,6 +135,7 @@ describe('a stored step', () => {
       mailDraft: { ...mailDraft(), saved: 'lost' },
       visual: { title: 'No blocks', blocks: [] },
       rateLimit: { system: 'Gmail', resetAt: 'soon' },
+      outcome: { kind: 'lost', reason: 'x' },
     };
     const message = mapper().toDomain(record({ steps: [{}, malformed] }));
     const json = `[${EMPTY_STEP_JSON},${EMPTY_STEP_JSON}]`;

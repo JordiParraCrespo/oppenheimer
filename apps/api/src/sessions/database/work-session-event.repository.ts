@@ -1,3 +1,5 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In } from 'typeorm';
 import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
 import { type ConversationMark, conversationMarkOf } from '../domain/naming/session-name.policy';
@@ -34,8 +36,9 @@ export class WorkSessionEventRepository {
    */
   async insertBatch(
     manager: EntityManager,
-    sessionId: string,
+    sessionId: SessionId,
     events: NewSessionEvent[],
+    now: Date,
   ): Promise<WorkSessionEventEntity[]> {
     const rows: AppendedEventRow[] = await manager.query(
       `WITH input AS (
@@ -67,11 +70,12 @@ export class WorkSessionEventRepository {
        SELECT (SELECT count(*) FROM fresh)::integer AS "expected", landed.*
          FROM (SELECT 1) AS one LEFT JOIN landed ON true
         ORDER BY landed."seq"`,
-      [sessionId, WorkSessionEventMapper.toAppendRecordset(events)],
+      [sessionId, WorkSessionEventMapper.toAppendRecordset(events, now)],
     );
     const landed = rows.filter((row) => row.id !== null);
     const expected = rows[0]?.expected ?? 0;
     if (landed.length !== expected) {
+      // allow(plain-error): under the session’s lock nobody else writes its keys, and the batch repeats none
       throw new Error(
         `Session ${sessionId}: ${expected} new log entries were numbered but ${landed.length} landed`,
       );
@@ -80,7 +84,7 @@ export class WorkSessionEventRepository {
   }
 
   async findPage(
-    sessionId: string,
+    sessionId: SessionId,
     afterSeq: number | undefined,
     limit: number,
   ): Promise<SessionEventPage> {
@@ -102,7 +106,7 @@ export class WorkSessionEventRepository {
     };
   }
 
-  async findLatest(sessionId: string, limit: number): Promise<WorkSessionEventEntity[]> {
+  async findLatest(sessionId: SessionId, limit: number): Promise<WorkSessionEventEntity[]> {
     // Backwards along IDX_work_session_event_session_seq, then put back in order.
     const records = await this.manager
       .getRepository(WorkSessionEventOrmEntity)
@@ -115,12 +119,12 @@ export class WorkSessionEventRepository {
   }
 
   /**
-   * The mark of the session's latest title from its conversation, or `null`.
+   * The mark of the session's latest title from its conversation, or `None`.
    * Backwards along IDX_work_session_event_named, stopping at the first match.
    * The kind is a literal: a bound one does not prove the partial index's
    * predicate once Postgres plans the statement generically.
    */
-  async findConversationNameMark(sessionId: string): Promise<ConversationMark | null> {
+  async findConversationNameMark(sessionId: SessionId): Promise<Option<ConversationMark>> {
     const record = await this.manager
       .getRepository(WorkSessionEventOrmEntity)
       .createQueryBuilder('event')
@@ -132,12 +136,13 @@ export class WorkSessionEventRepository {
       // `getOne` sends no LIMIT of its own.
       .limit(1)
       .getOne();
-    return record ? conversationMarkOf(record.payload) : null;
+    const mark = record && conversationMarkOf(record.payload);
+    return mark ? Some(mark) : None;
   }
 
   /** Each session's first task, with the images it names, for those that have one. */
   async findFirstPrompts(
-    sessionIds: string[],
+    sessionIds: SessionId[],
   ): Promise<Map<string, { prompt: string; images: SessionLaunchFile[] }>> {
     if (sessionIds.length === 0) return new Map();
     const prompts = await this.manager.getRepository(WorkSessionEventOrmEntity).find({
@@ -154,7 +159,10 @@ export class WorkSessionEventRepository {
     return firstPrompts;
   }
 
-  async deleteForOrganization(manager: EntityManager, organizationId: string): Promise<void> {
+  async deleteForOrganization(
+    manager: EntityManager,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await manager
       .createQueryBuilder()
       .delete()

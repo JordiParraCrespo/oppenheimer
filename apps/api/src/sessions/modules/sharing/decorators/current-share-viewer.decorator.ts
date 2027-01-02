@@ -1,4 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import { isUserId } from '../../../../auth/domain/stored-id.policy';
 import type { SessionShareViewer } from '../domain/session-share.entity';
 
 /**
@@ -12,7 +13,7 @@ export const CurrentShareViewer = createParamDecorator(
     const user = ctx.switchToHttp().getRequest<{ user?: unknown }>().user;
     if (!user || typeof user !== 'object') return null;
     const { id, email, emailVerified } = user as Record<string, unknown>;
-    if (typeof id !== 'string' || typeof email !== 'string') return null;
+    if (!isUserId(id) || typeof email !== 'string') return null;
     return { userId: id, email, emailVerified: emailVerified === true };
   },
 );

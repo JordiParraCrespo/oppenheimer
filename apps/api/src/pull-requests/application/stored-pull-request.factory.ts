@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   PullRequestSnapshot,
   ReadGap,
@@ -5,7 +6,7 @@ import type {
 import { addressOf, installationIdOf } from '../../github/domain/repository-address.policy';
 import type { StoredPullRequest } from '../database/pull-request.repository.port';
 import { decideLane } from '../domain/pull-request-lane.policy';
-import { hasConflicts } from '../domain/pull-request-merge.policy';
+import { checkStateOf, hasConflicts } from '../domain/pull-request-merge.policy';
 import { blockerOf } from './merge-facts.factory';
 
 /**
@@ -14,7 +15,7 @@ import { blockerOf } from './merge-facts.factory';
  * and a pull request's own screen never sort one differently.
  */
 export function storedPullRequestOf(
-  organizationId: string,
+  organizationId: OrganizationId,
   snapshot: PullRequestSnapshot,
   syncedAt: Date,
 ): StoredPullRequest {
@@ -39,7 +40,7 @@ export function storedPullRequestOf(
     laneReason: decision.reason,
     additions: pull.additions,
     deletions: pull.deletions,
-    checks: snapshot.checks.value?.state ?? 'unavailable',
+    checks: checkStateOf(snapshot.checks.value),
     blocker: blockerOf(snapshot),
     mergeable: !hasConflicts(pull),
     gaps,

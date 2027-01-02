@@ -1,5 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  GOOGLE_CALENDAR_ACCOUNTS_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { googleConnectStateResolverFake } from '../../../__tests__/calendar-collaborators.spec-support';
 import {
@@ -29,6 +35,10 @@ import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port'
 import { ConnectGoogleCalendarCommand } from '../connect-google-calendar.command';
 import { ConnectGoogleCalendarCommandHandler } from '../connect-google-calendar.command-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const EARLIER = new Date('2026-11-30T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
+
 /**
  * Which row a fresh grant lands on. What breaks if this regresses: reconnecting
  * an account adds a second copy of it (or takes a new colour), a row kept
@@ -36,8 +46,8 @@ import { ConnectGoogleCalendarCommandHandler } from '../connect-google-calendar.
  * unkeyed, or a sixth account gets in. The index that backs the last two is
  * `calendar.integration.spec.ts`'s.
  */
-const ORG = randomUUID();
-const USER = randomUUID();
+const ORG = newId<OrganizationId>();
+const USER = newId<UserId>();
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,
@@ -75,7 +85,9 @@ function build(
   const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> =
     {
       findAllOwn: vi.fn(async () => rows),
-      insert: vi.fn(async () => undefined),
+      insert: vi.fn(async (_connection, limit) =>
+        rows.length >= limit ? 'limit_reached' : 'inserted',
+      ),
       saveGrant: vi.fn(async () => undefined),
     };
   const provider: Pick<CalendarProviderPort, 'isConfigured' | 'exchange'> = {
@@ -97,6 +109,7 @@ function build(
     tokenSealerFake(sealer),
     calendarConnectionRepositoryFake(connections),
     googleConnectStateResolverFake(states),
+    clock,
   );
   const connect = () =>
     handler.execute(new ConnectGoogleCalendarCommand({ scope, input: { code: 'c', state: 's' } }));
@@ -112,7 +125,8 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
 
     await connect();
 
-    const [added] = vi.mocked(connections.insert).mock.calls[0];
+    const [added, limit] = vi.mocked(connections.insert).mock.calls[0];
+    expect(limit).toBe(GOOGLE_CALENDAR_ACCOUNTS_MAX);
     expect([added.accountSubject, added.accountEmail, added.colorIndex]).toEqual([
       'sub-work',
       'ana@work.example',
@@ -127,7 +141,8 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       accountEmail: 'old@work.example',
       colorIndex: 3,
     });
-    work.revoke();
+    work.revoke(EARLIER);
+    expect(work.updatedAt).toEqual(EARLIER);
     const { connections, connect } = build([held(), work]);
 
     await expect(connect()).resolves.toBe(work.id);
@@ -138,6 +153,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       3,
       'ana@work.example',
     ]);
+    expect(work.updatedAt).toEqual(NOW);
     expect(work.refreshTokenSealed.toString()).toBe('sealed:1//fresh');
     expect(connections.insert).not.toHaveBeenCalled();
   });
@@ -232,5 +248,34 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       account: { subject: 'sub-2', email: 'two@example.com' },
     });
     await expect(again.connect()).resolves.toBe(five[2].id);
+  });
+
+  // What breaks this: the last place filled after the accounts were read, and the
+  // refusal of the write read as a connection.
+  it('refuses with CALENDAR_011 when the last place went meanwhile', async () => {
+    const { connections, connect } = build([held()]);
+    vi.mocked(connections.insert).mockResolvedValueOnce('limit_reached');
+
+    await expect(connect()).rejects.toMatchObject({ code: 'CALENDAR_011' });
+  });
+
+  // What breaks this: two accounts connected at once sharing a colour, or the same
+  // one connected twice answering the second with an error.
+  it('decides again on the accounts as they are when another connect landed meanwhile', async () => {
+    const rows: CalendarConnectionEntity[] = [];
+    const landing = (landed: CalendarConnectionEntity) => async () => {
+      rows.push(landed);
+      return 'taken' as const;
+    };
+    const { connections, connect } = build(rows);
+    vi.mocked(connections.insert).mockImplementationOnce(landing(held({ colorIndex: 0 })));
+
+    await connect();
+    expect(vi.mocked(connections.insert).mock.lastCall?.[0].colorIndex).toBe(1);
+
+    const same = held({ accountSubject: 'sub-work', colorIndex: 1 });
+    vi.mocked(connections.insert).mockImplementationOnce(landing(same));
+    await expect(connect()).resolves.toBe(same.id);
+    expect(connections.saveGrant).toHaveBeenCalledExactlyOnceWith(same);
   });
 });

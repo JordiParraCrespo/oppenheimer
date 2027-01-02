@@ -1,7 +1,8 @@
 import { useNow } from '@oppenheimer/design-system-web';
 import type { RunsFilter } from '@oppenheimer/frontend-consumer';
 import { todayIn, viewerTimeZone } from '@oppenheimer/frontend-web';
-import type { AutomationRunStatus } from '@oppenheimer/shared/automations';
+import { RUNS_PAGE_SIZE } from '@oppenheimer/shared';
+import { type AutomationRunStatus, UNFINISHED_RUN_STATUSES } from '@oppenheimer/shared/automations';
 import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import {
@@ -18,11 +19,8 @@ const TAB_STATUSES: Record<RunStatusTab, readonly AutomationRunStatus[] | undefi
   all: undefined,
   completed: ['completed'],
   failed: ['failed'],
-  running: ['queued', 'running'],
+  running: UNFINISHED_RUN_STATUSES,
 };
-
-/** Pages of ten, as the foot reads "1–10 of 65". */
-export const RUNS_PAGE_SIZE = 10;
 
 /** The two routes that draw the list, each declaring `runsSearchSchema`. */
 const overview = getRouteApi('/_authenticated/automations/runs');

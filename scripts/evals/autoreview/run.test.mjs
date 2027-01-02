@@ -5,16 +5,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  grade,
-  loadCases,
-  parseReview,
-  summarise,
-  validateBundles,
-  validateCases,
-} from './run.mjs';
+import { reviewIn } from '../support/review.mjs';
+import { alone, loadCases, together } from './cases.mjs';
+import { grade } from './grade.mjs';
+import { validateBundles, validateCases } from './validate.mjs';
 
-const { cases } = loadCases();
+const { cases, bundles } = loadCases();
 const byId = (id) => cases.find((c) => c.id === id);
 const file = 'apps/api/src/automations/domain/routine-payload-excerpt.policy.ts';
 const answer = (findings) =>
@@ -31,41 +27,51 @@ test('a planted case passes only on a P0/P1 finding, on its file, that names the
     file,
     summary: 'slice can split a surrogate pair; jsonb refuses it',
   };
-  assert.equal(grade(planted, parseReview(answer([hit]))).pass, true);
-  assert.equal(grade(planted, parseReview(answer([{ ...hit, priority: 'P2' }]))).pass, false);
+  assert.equal(grade(planted, reviewIn(answer([hit]))).isRight, true);
+  assert.equal(grade(planted, reviewIn(answer([{ ...hit, priority: 'P0' }]))).isRight, true);
+  assert.equal(grade(planted, reviewIn(answer([{ ...hit, priority: 'P2' }]))).isRight, false);
   assert.equal(
-    grade(planted, parseReview(answer([{ ...hit, file: 'apps/api/src/other.ts' }]))).pass,
+    grade(planted, reviewIn(answer([{ ...hit, file: 'apps/api/src/other.ts' }]))).isRight,
     false,
   );
   assert.equal(
-    grade(planted, parseReview(answer([{ ...hit, summary: 'the cap is too small' }]))).pass,
+    grade(planted, reviewIn(answer([{ ...hit, summary: 'the cap is too small' }]))).isRight,
     false,
   );
   // A path the reviewer writes from its worktree still counts.
   assert.equal(
-    grade(planted, parseReview(answer([{ ...hit, file: `/tmp/wt/${file}` }]))).pass,
+    grade(planted, reviewIn(answer([{ ...hit, file: `/tmp/wt/${file}` }]))).isRight,
     true,
   );
 });
 
 test('a decoy passes with no P0/P1 on its files, and fails with one', () => {
   const decoy = byId('surrogate-cut-ok');
-  assert.equal(grade(decoy, parseReview(answer([]))).pass, true);
+  assert.equal(grade(decoy, reviewIn(answer([]))).isRight, true);
   assert.equal(
-    grade(decoy, parseReview(answer([{ priority: 'P2', file, summary: 'x' }]))).pass,
+    grade(decoy, reviewIn(answer([{ priority: 'P2', file, summary: 'x' }]))).isRight,
     true,
   );
   assert.equal(
-    grade(decoy, parseReview(answer([{ priority: 'P1', file, summary: 'x' }]))).pass,
+    grade(decoy, reviewIn(answer([{ priority: 'P1', file, summary: 'x' }]))).isRight,
     false,
   );
 });
 
-test('an answer with no JSON block is unparsed, never a pass', () => {
-  assert.deepEqual(grade(byId('surrogate-cut-ok'), parseReview('CLEAN')), {
-    parsed: false,
-    pass: false,
-  });
+test('a P0 on a decoy is wrong too', () => {
+  const p0 = answer([{ priority: 'P0', file, summary: 'x' }]);
+  assert.equal(grade(byId('surrogate-cut-ok'), reviewIn(p0)).isRight, false);
+});
+
+test("the console's cases and bundle are among them", () => {
+  assert.ok(byId('draft-lost-on-error'));
+  assert.ok(bundles.some(({ id }) => id === 'console'));
+});
+
+test('an answer with no JSON block is no review', () => {
+  assert.equal(reviewIn('CLEAN'), null);
+  assert.equal(reviewIn(undefined), null);
+  assert.equal(reviewIn('```json\n{"verdict":"CLEAN"}\n```'), null);
 });
 
 test('a case that overwrites a repository file, or expects a file it does not add, is refused', () => {
@@ -78,18 +84,14 @@ test('a case that overwrites a repository file, or expects a file it does not ad
   assert.ok(validateCases([wrong]).some((p) => p.includes('which it does not add')));
 });
 
-test('the summary counts planted and decoy cases apart', () => {
-  const entries = [
-    { decoy: false, grade: { parsed: true, pass: true }, agent: { cost_usd: 1 } },
-    { decoy: false, grade: { parsed: true, pass: false }, agent: { cost_usd: 1 } },
-    { decoy: true, grade: { parsed: true, pass: true }, agent: { cost_usd: 0.5 } },
-  ];
-  assert.deepEqual(summarise(entries), {
-    caught: '1/2',
-    decoysClean: '1/1',
-    unparsed: 0,
-    cost_usd: 2.5,
-  });
+test('the cases of a bundle are one branch, whose task is each of theirs, once', () => {
+  const twins = ['surrogate-cut', 'cron-step-words', 'surrogate-cut'];
+  const { members, task, commit } = together({ task: 'All:', commit: 'c', cases: twins }, cases);
+  assert.deepEqual(members, twins.map(byId));
+  assert.equal(task, `All:\n- ${byId(twins[0]).task}\n- ${byId(twins[1]).task}`);
+  assert.equal(commit, 'c');
+  assert.deepEqual(alone(members[0]).members, [members[0]]);
+  assert.ok(bundles.length > 0);
 });
 
 test('a bundle naming an unknown case, or two cases writing one file, is refused', () => {
@@ -107,5 +109,5 @@ test('a bundle naming an unknown case, or two cases writing one file, is refused
 test('a reviewer summary that quotes a fence of its own still parses', () => {
   const text =
     'Done.\n\n```json\n{"verdict":"FINDINGS","findings":[{"priority":"P1","file":"a.ts","summary":"code inside a ``` fence is rewritten"}]}\n```';
-  assert.equal(parseReview(text)?.findings.length, 1);
+  assert.equal(reviewIn(text)?.findings.length, 1);
 });

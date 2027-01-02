@@ -1,4 +1,6 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -23,8 +25,8 @@ import { RecordCloudEventsCommandHandler } from '../record-cloud-events.command-
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -34,20 +36,22 @@ const EVENTS = [{ id: 'e1', line: '{"type":"user","uuid":"e1"}' }];
 
 function cloudSession(agent: 'claude-code' | 'codex' = 'claude-code'): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent,
     place: 'cloud',
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.STARTED,
-    payload: { agentSessionId: CLOUD_ID, checkouts: [] },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STARTED,
+      payload: { agentSessionId: CLOUD_ID, checkouts: [] },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 
@@ -61,7 +65,7 @@ describe('RecordCloudEventsCommandHandler', () => {
     handler.execute(
       new RecordCloudEventsCommand({
         scope: SCOPE,
-        userId: 'user-1',
+        userId: testId('user-1'),
         cloudSessionId: CLOUD_ID,
         title,
         events: EVENTS,

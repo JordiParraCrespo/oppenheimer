@@ -1,5 +1,6 @@
+import { botIdSchema } from '../schemas/ids.js';
 import type { ProtocolMessage, ProtocolMessageType } from './messages.js';
-import type { SessionSnapshot } from './primitives.js';
+import { type SessionSnapshot, sessionIdSchema } from './primitives.js';
 
 /**
  * One sample of every message on the link.
@@ -13,7 +14,8 @@ import type { SessionSnapshot } from './primitives.js';
  * wire: a field Zod gained and Go did not fails the Go test as an unknown field.
  */
 
-export const sessionId = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const botId = botIdSchema.parse('0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f');
+export const sessionId = sessionIdSchema.parse('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 export const checkoutId = 'a1f2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 export const commandId = 'b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 export const occurredAt = '2026-09-19T10:00:00Z';
@@ -292,7 +294,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
   },
   'bot.job.ended': {
     type: 'bot.job.ended',
-    bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+    bot: botId,
     turn: '7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f',
     job: {
       id: 'j0a1b2c3d4e5f',
@@ -308,7 +310,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
   },
   'bot.home.backup': {
     type: 'bot.home.backup',
-    bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+    bot: botId,
     commit: '3f2a9c1',
     step: 'turn 7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f',
     documents: { soul: 'I keep the books.', instructions: '', memory: '- likes CSV' },
@@ -318,7 +320,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     type: 'bot.home.write',
     commandId,
     home: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
-    bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+    bot: botId,
     file: 'INSTRUCTIONS.md',
     content: 'Send the report on Mondays.',
     base: 'Send the report.',

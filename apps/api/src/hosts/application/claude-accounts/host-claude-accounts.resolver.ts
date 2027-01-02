@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { claudeAccountOf } from '../../domain/claude-accounts/host-claude-account.policy';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
@@ -17,7 +18,7 @@ export class HostClaudeAccountsResolver implements HostClaudeAccountsPort {
     private readonly hosts: HostRepositoryPort,
   ) {}
 
-  async signedInLike(hostId: string, ownerUserId: string): Promise<string[]> {
+  async signedInLike(hostId: HostId, ownerUserId: UserId): Promise<HostId[]> {
     // The inventory, not the row: a host signed in after it was paired says
     // so only on its heartbeats.
     const hosts = await this.hosts.findPairedWithInventoryForMachine(hostId, ownerUserId);

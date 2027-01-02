@@ -1,4 +1,4 @@
-import { AnsweredQuestions, TranscriptDivider } from '@oppenheimer/design-system-web';
+import { AnsweredQuestions, TraceEvent } from '@oppenheimer/design-system-web';
 import { Check, X } from '@oppenheimer/design-system-web/icons';
 import { readAnswer, splitQuestion } from '@oppenheimer/frontend-web';
 import type { BotQuestionEvent } from '@oppenheimer/shared/schemas/bot';
@@ -13,11 +13,10 @@ export function QuestionEventLine({ event }: { event: BotQuestionEvent }) {
   const answered = event.outcome === 'answered';
   return (
     <>
-      <TranscriptDivider icon={answered ? <Check /> : <X />}>
-        <span className="max-w-xl truncate" title={event.summary}>
-          {t(`bots.chat.question.${event.outcome}`, { summary: event.summary })}
-        </span>
-      </TranscriptDivider>
+      <TraceEvent
+        icon={answered ? <Check /> : <X />}
+        title={t(`bots.chat.question.${event.outcome}`, { summary: event.summary })}
+      />
       {event.answers.length > 0 ? (
         <AnsweredQuestions
           items={event.answers.map(({ question, answer }) => ({

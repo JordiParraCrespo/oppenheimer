@@ -2,12 +2,19 @@ import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { AbilityPort } from '../application/ability.port';
 import type { AuthFailureLimiterPort } from '../application/auth-failure-limiter.port';
+import type { CredentialIssuancePort } from '../application/credential-issuance.port';
 import type { CredentialOwnerPort } from '../application/credential-owner.port';
+import type { CredentialResolverPort } from '../application/credential-resolver.port';
 import type { CredentialScopePort } from '../application/credential-scope.port';
+import type { OrganizationErasurePort } from '../application/organization-erasure.port';
 import type { RequestTenantPort } from '../application/request-tenant.port';
 import type { SessionCachePort } from '../application/session-cache.port';
+import type { CredentialCutoffRepositoryPort } from '../database/credential-cutoff.repository.port';
+import type { OAuthGrantRepositoryPort } from '../database/oauth-grant.repository.port';
+import type { SessionSelectionRepositoryPort } from '../database/session-selection.repository.port';
 import type { CredentialVerifierPort } from '../infrastructure/credential-verifier.port';
 import type { DelegatedSessionPort } from '../infrastructure/delegated-session.port';
+import type { DeviceAccountsPort } from '../infrastructure/device-accounts.port';
 
 /**
  * The auth module's ports as typed fakes: fresh per call, every method listed,
@@ -67,6 +74,29 @@ export function sessionCacheFake(answers: Partial<SessionCachePort> = {}): Sessi
   });
 }
 
+export type SessionSelectionRepositoryFake = PortFake<SessionSelectionRepositoryPort>;
+
+export function sessionSelectionRepositoryFake(
+  answers: Partial<SessionSelectionRepositoryPort> = {},
+): SessionSelectionRepositoryFake {
+  const fake = fakeOf<SessionSelectionRepositoryPort>('SessionSelectionRepositoryPort');
+  return fake.track({
+    selectWhereNone: vi.fn(answers.selectWhereNone ?? fake.unexpected('selectWhereNone')),
+    moveFrom: vi.fn(answers.moveFrom ?? fake.unexpected('moveFrom')),
+  });
+}
+
+export type OrganizationErasureFake = PortFake<OrganizationErasurePort>;
+
+export function organizationErasureFake(
+  answers: Partial<OrganizationErasurePort> = {},
+): OrganizationErasureFake {
+  const fake = fakeOf<OrganizationErasurePort>('OrganizationErasurePort');
+  return fake.track({
+    eraseUnlessHeld: vi.fn(answers.eraseUnlessHeld ?? fake.unexpected('eraseUnlessHeld')),
+  });
+}
+
 export type AbilityFake = PortFake<AbilityPort>;
 
 export function abilityFake(answers: Partial<AbilityPort> = {}): AbilityFake {
@@ -111,5 +141,63 @@ export function requestTenantFake(answers: Partial<RequestTenantPort> = {}): Req
   const fake = fakeOf<RequestTenantPort>('RequestTenantPort');
   return fake.track({
     stamp: vi.fn(answers.stamp ?? fake.unexpected('stamp')),
+  });
+}
+
+export type CredentialIssuanceFake = PortFake<CredentialIssuancePort>;
+
+export function credentialIssuanceFake(
+  answers: Partial<CredentialIssuancePort> = {},
+): CredentialIssuanceFake {
+  const fake = fakeOf<CredentialIssuancePort>('CredentialIssuancePort');
+  return fake.track({
+    assertMayIssue: vi.fn(answers.assertMayIssue ?? fake.unexpected('assertMayIssue')),
+  });
+}
+
+export type CredentialResolverFake = PortFake<CredentialResolverPort, 'kind' | 'singleUse'>;
+
+export function credentialResolverFake(
+  answers: Partial<CredentialResolverPort> = {},
+): CredentialResolverFake {
+  const fake = fakeOf<CredentialResolverPort>('CredentialResolverPort');
+  return fake.track({
+    kind: answers.kind ?? 'fake',
+    singleUse: answers.singleUse,
+    recognises: vi.fn(answers.recognises ?? fake.unexpected('recognises')),
+    resolve: vi.fn(answers.resolve ?? fake.unexpected('resolve')),
+  });
+}
+
+export type CredentialCutoffRepositoryFake = PortFake<CredentialCutoffRepositoryPort>;
+
+export function credentialCutoffRepositoryFake(
+  answers: Partial<CredentialCutoffRepositoryPort> = {},
+): CredentialCutoffRepositoryFake {
+  const fake = fakeOf<CredentialCutoffRepositoryPort>('CredentialCutoffRepositoryPort');
+  return fake.track({
+    findCutoff: vi.fn(answers.findCutoff ?? fake.unexpected('findCutoff')),
+  });
+}
+
+export type OAuthGrantRepositoryFake = PortFake<OAuthGrantRepositoryPort>;
+
+export function oauthGrantRepositoryFake(
+  answers: Partial<OAuthGrantRepositoryPort> = {},
+): OAuthGrantRepositoryFake {
+  const fake = fakeOf<OAuthGrantRepositoryPort>('OAuthGrantRepositoryPort');
+  return fake.track({
+    revokeAllForUser: vi.fn(answers.revokeAllForUser ?? fake.unexpected('revokeAllForUser')),
+  });
+}
+
+export type DeviceAccountsFake = PortFake<DeviceAccountsPort>;
+
+export function deviceAccountsFake(answers: Partial<DeviceAccountsPort> = {}): DeviceAccountsFake {
+  const fake = fakeOf<DeviceAccountsPort>('DeviceAccountsPort');
+  return fake.track({
+    list: vi.fn(answers.list ?? fake.unexpected('list')),
+    signOut: vi.fn(answers.signOut ?? fake.unexpected('signOut')),
+    signOutAll: vi.fn(answers.signOutAll ?? fake.unexpected('signOutAll')),
   });
 }

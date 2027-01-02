@@ -1,4 +1,4 @@
-import { PAGINATION } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, PAGINATION, type UserId } from '@oppenheimer/shared';
 import { statementsOfRequest } from '../../__tests__/sent-statements.spec-support';
 import {
   type CredentialApi,
@@ -30,12 +30,12 @@ const AT = `timestamptz '2026-01-01 00:00:00.123456+00' - make_interval(mins => 
   - (g % 3 / 2) * interval '1 microsecond'`;
 
 interface Person {
-  id: string;
+  id: UserId;
   email: string;
   sessionToken: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** A bot of theirs, for the lists that hang from one. */
-  botId: string;
+  botId: BotId;
 }
 
 interface ListCase {
@@ -155,6 +155,29 @@ const LISTS: Record<string, ListCase> = {
     ],
     expected: ({ organizationId }) => [
       `SELECT id AS key FROM bot_memory_fact WHERE "organizationId" = $1 ORDER BY "createdAt" DESC, id DESC`,
+      [organizationId],
+    ],
+  },
+  // Against their dates, where a page read by them would come out.
+  'bot memory, as placed': {
+    path: ({ botId }) => `/bots/${botId}/memory/page?order=placed`,
+    // Every other fact is about the person, kept by another bot of theirs.
+    seed: ({ organizationId, id, botId }, from, to) => [
+      [
+        `INSERT INTO bot (id, "organizationId", name, "createdByUserId")
+         VALUES (md5($1 || 'sibling')::uuid, $1::uuid, 'Sibling', $2) ON CONFLICT DO NOTHING`,
+        [organizationId, id],
+      ],
+      [
+        `INSERT INTO bot_memory_fact ("organizationId", "botId", content, scope, "createdAt", position)
+         SELECT $1::uuid, CASE WHEN g % 2 = 0 THEN $2::uuid ELSE md5($1 || 'sibling')::uuid END, 'fact ' || g,
+                CASE WHEN g % 2 = 0 THEN 'bot' ELSE 'person' END, ${AT}, g / 3 + 0.5
+           FROM generate_series($3::int, $4::int) g`,
+        [organizationId, botId, from, to],
+      ],
+    ],
+    expected: ({ organizationId }) => [
+      `SELECT id AS key FROM bot_memory_fact WHERE "organizationId" = $1 ORDER BY position DESC, id DESC`,
       [organizationId],
     ],
   },
@@ -449,11 +472,11 @@ describe('Lists walked by key (integration)', () => {
 
   async function person(email: string): Promise<Person> {
     const user = await signUp(email);
-    const [{ organizationId }] = await query<{ organizationId: string }>([
+    const [{ organizationId }] = await query<{ organizationId: OrganizationId }>([
       'SELECT "organizationId" FROM member WHERE "userId" = $1',
       [user.id],
     ]);
-    const [bot] = await query<{ id: string }>([
+    const [bot] = await query<{ id: BotId }>([
       `INSERT INTO bot ("organizationId", name, "createdByUserId") VALUES ($1, 'Ava', $2) RETURNING id`,
       [organizationId, user.id],
     ]);

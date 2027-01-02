@@ -48,6 +48,7 @@ import { BotDreamResolver } from './application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from './application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from './application/memory/bot-summary-trigger.policy';
 import { BotArtifactToolsFactory } from './application/messages/bot-artifact-tools.factory';
+import { BotAttachmentStorePolicy } from './application/messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from './application/messages/bot-chat-image.resolver';
 import { BotEffectToolsFactory } from './application/messages/bot-effect-tools.factory';
 import { BotImageToolsFactory } from './application/messages/bot-image-tools.factory';
@@ -85,11 +86,13 @@ import { BotSubagentRunnerFactory } from './application/turns/bot-subagent-runne
 import { BotSubagentToolsFactory } from './application/turns/bot-subagent-tools.factory';
 import { BotTurnAftermathPolicy } from './application/turns/bot-turn-aftermath.policy';
 import { BotTurnChannelPolicy } from './application/turns/bot-turn-channel.policy';
+import { BotTurnClosePolicy } from './application/turns/bot-turn-close.policy';
 import { BotTurnContextResolver } from './application/turns/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from './application/turns/bot-turn-failure-report.policy';
 import { BotTurnHoldPolicy } from './application/turns/bot-turn-hold.policy';
 import { BotTurnKeyFailoverResolver } from './application/turns/bot-turn-key-failover.resolver';
 import { BotTurnOpeningResolver } from './application/turns/bot-turn-opening.resolver';
+import { BotTurnStoreResolver } from './application/turns/bot-turn-store.resolver';
 import { BotWakeTurnsResolver } from './application/turns/bot-wake-turns.resolver';
 import { TurnCancelWatchFactory } from './application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from './application/turns/turn-write.factory';
@@ -157,6 +160,7 @@ import { DismissBotQuestionCommandHandler } from './commands/dismiss-bot-questio
 import { DismissBotQuestionHttpController } from './commands/dismiss-bot-question/dismiss-bot-question.http.controller';
 import { DreamBotMemoryCommandHandler } from './commands/dream-bot-memory/dream-bot-memory.command-handler';
 import { FinishBotLoopRunCommandHandler } from './commands/finish-bot-loop-run/finish-bot-loop-run.command-handler';
+import { PurgeBotAttachmentsCommandHandler } from './commands/purge-bot-attachments/purge-bot-attachments.command-handler';
 import { ReactAsBotCommandHandler } from './commands/react-as-bot/react-as-bot.command-handler';
 import { ReactToBotMessageCommandHandler } from './commands/react-to-bot-message/react-to-bot-message.command-handler';
 import { ReactToBotMessageHttpController } from './commands/react-to-bot-message/react-to-bot-message.http.controller';
@@ -219,9 +223,11 @@ import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamMapper } from './database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from './database/bot-memory-dream.repository';
+import { BotMemoryDreamClearRepository } from './database/bot-memory-dream-clear.repository';
 import { BotMessageMapper } from './database/bot-message.mapper';
 import { BotMessageOrmEntity } from './database/bot-message.orm-entity';
 import { BotMessageRepository } from './database/bot-message.repository';
+import { BotMessageWriteRepository } from './database/bot-message-write.repository';
 import { BotModelCallOrmEntity } from './database/bot-model-call.orm-entity';
 import { BotPermissionCopyRepository } from './database/bot-permission-copy.repository';
 import { BotPermissionRuleMapper } from './database/bot-permission-rule.mapper';
@@ -242,6 +248,7 @@ import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
 import { BotApprovalResponseMapper } from './dtos/bot-approval-response.mapper';
 import { BotAttachmentResponseMapper } from './dtos/bot-attachment-response.mapper';
+import { BotConversationResponseMapper } from './dtos/bot-conversation-response.mapper';
 import { BotFollowUpResponseMapper } from './dtos/bot-follow-up-response.mapper';
 import { BotFormResponseMapper } from './dtos/bot-form-response.mapper';
 import { BotGoalResponseMapper } from './dtos/bot-goal-response.mapper';
@@ -292,6 +299,7 @@ import { FindBotLoopHttpController } from './queries/find-bot-loop/find-bot-loop
 import { FindBotLoopQueryHandler } from './queries/find-bot-loop/find-bot-loop.query-handler';
 import { FindBotMemoryDreamHttpController } from './queries/find-bot-memory-dream/find-bot-memory-dream.http.controller';
 import { FindBotMemoryDreamQueryHandler } from './queries/find-bot-memory-dream/find-bot-memory-dream.query-handler';
+import { FindBotMessageQueryHandler } from './queries/find-bot-message/find-bot-message.query-handler';
 import { FindBotPermissionsHttpController } from './queries/find-bot-permissions/find-bot-permissions.http.controller';
 import { FindBotPermissionsQueryHandler } from './queries/find-bot-permissions/find-bot-permissions.query-handler';
 import { FindBotQuestionQueryHandler } from './queries/find-bot-question/find-bot-question.query-handler';
@@ -355,6 +363,7 @@ const httpControllers = [
 ];
 
 const commandHandlers: Provider[] = [
+  PurgeBotAttachmentsCommandHandler,
   SendBotMessageCommandHandler,
   UploadBotAttachmentCommandHandler,
   SendBotPeerMessageCommandHandler,
@@ -414,6 +423,7 @@ const queryHandlers: Provider[] = [
   FindBotQuestionQueryHandler,
   FindPendingBotQuestionQueryHandler,
   FindBotFormQueryHandler,
+  FindBotMessageQueryHandler,
   FindPendingBotFormQueryHandler,
   FindBotApprovalsQueryHandler,
   FindWorkspaceBotApprovalsQueryHandler,
@@ -483,9 +493,13 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     // The duplicate of a bot asks where its source asks.
     ...BotsModule.contributeCopy([BotPermissionCopyRepository]),
+    // A cleared memory takes its last dream with it.
+    ...BotsModule.contributeMemoryClear([BotMemoryDreamClearRepository]),
     BotTurnMapper,
     BotTurnResponseMapper,
     BotMessageMapper,
+    BotMessageWriteRepository,
+    BotConversationResponseMapper,
     BotMessageResponseMapper,
     BotApprovalMapper,
     BotApprovalResponseMapper,
@@ -515,6 +529,7 @@ const queryHandlers: Provider[] = [
     BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
     BotTurnOpeningResolver,
+    BotAttachmentStorePolicy,
     BotOpeningMediaResolver,
     BotSlackImagesResolver,
     BotWhatsappVoiceNoteResolver,
@@ -542,6 +557,8 @@ const queryHandlers: Provider[] = [
     BotSkillReviewTriggerPolicy,
     BotSkillReviewResolver,
     BotSkillCurationResolver,
+    BotTurnStoreResolver,
+    BotTurnClosePolicy,
     BotTurnAftermathPolicy,
     BotModelAccessResolver,
     BotTurnChannelPolicy,

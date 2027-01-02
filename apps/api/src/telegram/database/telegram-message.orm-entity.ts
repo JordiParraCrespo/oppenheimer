@@ -1,4 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { TELEGRAM_CHAT_KINDS, type TelegramChatKind } from '@oppenheimer/shared';
 import type { TelegramMediaKind } from '@oppenheimer/shared/protocol';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
@@ -16,7 +18,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
 @Index('IDX_telegram_message_bot', ['sentByBotId'], { where: '"sentByBotId" IS NOT NULL' })
 /** The `/new` commands of a chat by Telegram's id (`1794241820830-AnswerOnTelegram`). */
 @Index('IDX_telegram_message_new', { synchronize: false })
-@Check('CHK_telegram_message_chat_kind', `"chatKind" IN ('direct', 'group')`)
+@Check('CHK_telegram_message_chat_kind', `"chatKind" IN (${sqlList(TELEGRAM_CHAT_KINDS)})`)
 export class TelegramMessageOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -25,7 +27,7 @@ export class TelegramMessageOrmEntity {
   accountId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 21 })
   externalId!: string;
@@ -34,7 +36,7 @@ export class TelegramMessageOrmEntity {
   chatId!: string;
 
   @Column({ type: 'varchar', length: 8 })
-  chatKind!: 'direct' | 'group';
+  chatKind!: TelegramChatKind;
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   chatName!: string | null;
@@ -64,7 +66,7 @@ export class TelegramMessageOrmEntity {
   sentAt!: Date;
 
   @Column({ type: 'uuid', nullable: true })
-  sentByBotId!: string | null;
+  sentByBotId!: BotId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

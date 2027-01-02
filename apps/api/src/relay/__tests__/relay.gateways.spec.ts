@@ -1,10 +1,26 @@
+import {
+  defineAbilitiesFromPermissions,
+  type HostId,
+  type OrganizationId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
-import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import {
+  hostAccessFake,
+  hostAssertionFake,
+  hostKeyFake,
+  hostPresenceFake,
+  hostRemoteControlFake,
+} from '../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  recordSessionEventsFake,
   type SessionSpawnFake,
   sessionLookupFake,
+  sessionReconciliationFake,
   sessionSpawnFake,
 } from '../../sessions/__tests__/sessions-ports.spec-support';
 import {
@@ -18,8 +34,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
-import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
+import { AppError, Duration, FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   ATTACHMENT_CREDIT_WINDOW_BYTES,
@@ -30,19 +45,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
-import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
-import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import type { DesktopTicket } from '../../hosts/application/desktop/desktop-ticket.port';
 import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import type {
   RecordSessionEventsPort,
@@ -80,10 +95,7 @@ import {
 } from './relay-sockets.spec-support';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
-const remoteControl: HostRemoteControlPort = {
-  sendToHost: async () => {},
-  sendToOwner: async () => {},
-};
+const remoteControl = hostRemoteControlFake({ sendToHost: async () => undefined });
 
 /**
  * The two sockets, end to end, minus Postgres and Redis: a runner that dials
@@ -95,11 +107,11 @@ const remoteControl: HostRemoteControlPort = {
  * a socket with no credential must be closed before any frame is handled.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SESSION = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
-const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SESSION = testId<SessionId>('c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4');
+const ORG = testId<OrganizationId>('b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
 const INPUT_STREAM = '0b3f8d52-6c1e-4f7a-9a55-2d8e4c7b1f60';
-const USER = 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c';
+const USER = testId<UserId>('a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c');
 const FINGERPRINT = 'f'.repeat(64);
 
 const hostFacts = {
@@ -155,40 +167,51 @@ interface Harness {
 async function harness(options: { fingerprint?: string | null } = {}): Promise<Harness> {
   Logger.overrideLogger(false);
   const slowAssertion = held<void>(undefined);
-  const assertions: HostAssertionPort = {
+  const assertions = hostAssertionFake({
     recognises: (bearer) => bearer.startsWith('valid.'),
     verify: async (bearer) => {
       if (bearer === 'valid.host')
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: false };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: false,
+        };
       if (bearer === 'valid.unpaired')
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: true };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: true,
+        };
       if (bearer === 'valid.slow') {
         await slowAssertion.answer();
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: false };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: false,
+        };
       }
       // The store behind the replay guard is down: a fault, not a verdict.
       if (bearer === 'valid.outage') throw new Error('connect ECONNREFUSED 127.0.0.1:6379');
       throw new AppError(HostErrors.ASSERTION_REJECTED);
     },
-  };
-  const presence: HostPresencePort = {
-    observe: vi.fn().mockResolvedValue('recorded'),
-    connectedFrom: vi.fn().mockResolvedValue(undefined),
-  };
-  const events: RecordSessionEventsPort = {
-    record: vi.fn(async (batch: RunnerEventBatch) => ({
+  });
+  const presence = hostPresenceFake({
+    observe: async () => 'recorded',
+    connectedFrom: async () => undefined,
+  });
+  const events = recordSessionEventsFake({
+    record: async (batch) => ({
       batchId: batch.batchId,
       accepted: batch.events.map((event) => event.idempotencyKey),
       rejected: [],
-    })),
-  };
+    }),
+  });
   const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
-  const lookup: SessionLookupPort = {
-    findAttachTarget: vi.fn(async (id) =>
-      id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' as const } : null,
-    ),
-    findCredentialTarget: vi.fn().mockResolvedValue(null),
-  };
+  const lookup = sessionLookupFake({
+    findAttachTarget: async (id) =>
+      id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' } : null,
+    findCredentialTarget: async () => null,
+  });
   const tickets = new Map<string, AttachTicket | DesktopTicket>();
   const cache = memoryCacheFake();
   cache.take.mockImplementation(async (key) => {
@@ -196,55 +219,49 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     tickets.delete(key);
     return value;
   });
-  const workspaces: WorkspaceLookupPort = {
-    slugOf: vi.fn().mockResolvedValue('jordi'),
-    isMember: vi.fn().mockResolvedValue(true),
-    ownedBy: vi.fn().mockResolvedValue([]),
-    ownedOnlyBy: vi.fn().mockResolvedValue([]),
-    ownerOf: vi.fn().mockResolvedValue(null),
-  };
+  const workspaces = workspaceLookupFake({ isMember: async () => true });
   const config = new ConfigService({
     'hosts.signingKeyFingerprint':
       options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
     'app.frontendUrl': 'http://localhost:3000',
+    'app.trustProxy': 0,
     'relay.iceServers': ['stun:stun.example.com:3478'],
   });
 
-  const registry = new InProcessLinkRegistry(() => 0);
-  const reconciliation: SessionReconciliationPort = {
-    reconcile: vi
-      .fn()
-      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
-    settleStops: vi.fn().mockResolvedValue(undefined),
-  };
-  const scopes: ScopeResolverPort = {
-    resolve: vi.fn(async ({ userId, organizationId }) => ({
+  const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
+  const reconciliation = sessionReconciliationFake({
+    reconcile: async () => ({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: async () => undefined,
+  });
+  const scopes = scopeResolverFake({
+    resolve: async ({ userId, organizationId }) => ({
       userId,
       organizationId,
       teamIds: [],
       grants: new Map(),
       bypass: false,
-    })),
-  };
-  const hostAccess: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-    requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
-  };
+    }),
+  });
+  const hostAccess = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const owners = credentialOwnerFake({
+    findActiveOwner: async () => activeOwner({ id: USER }),
+  });
   // The workspace owner's rule, as the seeded `owner` role grants it.
-  const abilities: AbilityPort = {
-    forRequest: vi.fn(async () =>
+  const abilities = abilityFake({
+    forRequest: async () =>
       defineAbilitiesFromPermissions([
         { action: 'manage', subject: 'Session', conditions: { organizationId: ORG } },
       ]),
-    ),
-    permissionsForUser: vi.fn(),
-  };
+  });
   // `terminal_direct_path` off unless a test turns it on.
   const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
-  const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
+  const processor = new RelayEventsProcessor(
+    events,
+    presence,
+    reconciliation,
+    remoteControl,
+    systemClock,
+  );
   const credentials = new CredentialsProcessor(
     lookup,
     repositoryAccessFake(),
@@ -266,6 +283,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     new TelegramLinkProcessor(commandBusFake()),
     new InProcessLinkStreams(),
     new BotHomeLinkProcessor(commandBusFake()),
+    systemClock,
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -675,29 +693,30 @@ describe('runner link', () => {
     const gates: (() => void)[] = [];
 
     async function linkUp(): Promise<FakeSocket> {
-      const events: RecordSessionEventsPort = {
+      const events = recordSessionEventsFake({
         // The database is slow: nothing is answered until the test says so.
-        record: vi.fn(async (batch: RunnerEventBatch) => {
+        record: async (batch) => {
           await new Promise<void>((resolve) => gates.push(resolve));
           return {
             batchId: batch.batchId,
             accepted: batch.events.map((event) => event.idempotencyKey),
             rejected: [],
           };
-        }),
-      };
+        },
+      });
       const processor = new RelayEventsProcessor(
         events,
         h.presence,
         h.reconciliation,
         remoteControl,
+        systemClock,
       );
       const gateway = new RunnerLinkGateway(
         hostAssertionFake({
           recognises: () => true,
           verify: async () => ({ hostId: HOST, expiresAt: new Date(), unpaired: false }),
         }),
-        new InProcessLinkRegistry(() => 0),
+        new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0))),
         processor,
         new CredentialsProcessor(
           sessionLookupFake(),
@@ -706,12 +725,13 @@ describe('runner link', () => {
           credentialOwnerFake(),
         ),
         new SessionSpawnProcessor(sessionSpawnFake()),
-        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT }),
+        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT, 'app.trustProxy': 0 }),
         new InProcessLinkReplies(),
         new WhatsappLinkProcessor(commandBusFake()),
         new TelegramLinkProcessor(commandBusFake()),
         new InProcessLinkStreams(),
         new BotHomeLinkProcessor(commandBusFake()),
+        systemClock,
       );
       const socket = openSocketFake();
       const dial = new IncomingMessage(new Socket());
@@ -832,15 +852,15 @@ describe('runner link', () => {
     // between ping and pong gives a negative one, which the presence row's
     // check refuses, and the heartbeat it rides on with it.
     it.each([
-      ['set back an hour', -3_600_000],
-      ['set on an hour', 3_600_000],
+      ['set back an hour', Duration.hours(-1)],
+      ['set on an hour', Duration.hours(1)],
     ])('is what passed when the clock is %s before the pong', async (_, step) => {
       const { socket, roundTrip } = await linkUp();
       monotonic = 90_000;
       vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
       expect(socket.ping).toHaveBeenCalledTimes(1);
       monotonic += 41;
-      vi.setSystemTime(Date.now() + step);
+      vi.setSystemTime(Time.now().add(step).toDate());
       socket.emit('pong');
       expect(roundTrip()).toBe(41);
       socket.emit('close', 1000, Buffer.alloc(0));
@@ -903,6 +923,7 @@ describe('runner link', () => {
             expect.objectContaining({
               idempotencyKey: `refused-${commandId}:1`,
               kind: 'session.failed',
+              occurredAt: expect.stringMatching(/^\d{4}-.*Z$/),
             }),
           ],
         }),
@@ -965,7 +986,9 @@ describe('runner link', () => {
   });
 
   it('answers a session.spawn with the child the sessions module made, for the host that asked', async () => {
-    h.spawnPort.spawn.mockResolvedValueOnce({ sessionId: 'c0ffee00-0000-4000-8000-000000000021' });
+    h.spawnPort.spawn.mockResolvedValueOnce({
+      sessionId: testId('c0ffee00-0000-4000-8000-000000000021'),
+    });
     const runner = await runnerUp(h);
     sockets.push(runner);
     const ask = {
@@ -1304,7 +1327,7 @@ describe('browser attach socket', () => {
     sockets.push(browser);
     await opened(browser);
     await membership.entered;
-    const sentAt = Date.now();
+    const sentAt = performance.now();
     const attached = nextMessage(runner);
     browser.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
     await readByServer(browser);
@@ -1312,7 +1335,7 @@ describe('browser attach socket', () => {
 
     const attach = await attached;
     expect(attach.text).toMatchObject({ type: 'session.attach', cols: 120, rows: 40 });
-    expect(Date.now() - sentAt).toBeLessThan(1_000);
+    expect(performance.now() - sentAt).toBeLessThan(1_000);
   });
 
   it('opens no attachment for a browser that left while its ticket was redeemed', async () => {
@@ -1502,7 +1525,9 @@ describe('browser attach socket', () => {
     browser.send(Buffer.alloc(65 * 1024));
     await expect(gone).resolves.toMatchObject({ code: 1009 });
     membership.release();
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'attach socket error' }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Ticket socket error', socket: 'attach' }),
+    );
     expect(JSON.stringify(warn.mock.calls)).not.toContain(ticket);
     await stillServing();
   });
@@ -1535,7 +1560,9 @@ describe('browser attach socket', () => {
     rawSocket(browser).write(INVALID_UTF8_FRAME);
     await expect(gone).resolves.toMatchObject({ code: 1007 });
     membership.release();
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'attach socket error' }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Ticket socket error', socket: 'attach' }),
+    );
     await stillServing();
   });
 
@@ -2091,9 +2118,9 @@ describe('browser attach socket', () => {
 
   describe('through a share', () => {
     const SHARE = 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b';
-    const VIEWER = 'f0e1d2c3-b4a5-4697-8a9b-cadbecfd0e1f';
+    const VIEWER = testId<UserId>('f0e1d2c3-b4a5-4697-8a9b-cadbecfd0e1f');
 
-    function shareTicket(readOnly: boolean, viewerUserId: string = VIEWER): string {
+    function shareTicket(readOnly: boolean, viewerUserId: UserId = VIEWER): string {
       const ticket = `s-${Math.random().toString(36).slice(2)}`;
       h.tickets.set(`attach:${ticket}`, {
         sessionId: SESSION,
@@ -2409,7 +2436,7 @@ describe('browser attach socket', () => {
       expect(messages).toEqual([]);
       expect(error).toHaveBeenCalledTimes(1);
       expect(error).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'attach ticket could not be judged' }),
+        expect.objectContaining({ message: 'Socket ticket could not be judged', socket: 'attach' }),
       );
       expect(JSON.stringify(error.mock.calls)).not.toContain(ticket);
       expect(unhandled).not.toHaveBeenCalled();

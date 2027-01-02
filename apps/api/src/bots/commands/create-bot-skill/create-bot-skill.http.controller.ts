@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -54,9 +55,20 @@ export class CreateBotSkillHttpController {
     description: 'The bot has as many skills as it can keep',
     code: 'BOTS_040',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The skill was removed before it could be read back',
+    code: 'BOTS_038',
+  })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, a reserved name, a skill that neither a person nor the bot could invoke, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: CreateBotSkillRequest,
   ): Promise<BotSkillResponseDto> {
     const skillId = await this.commandBus.execute<CreateBotSkillCommand, string>(

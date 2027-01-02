@@ -1,11 +1,16 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import {
+  type AutomationId,
   createAutomationSchema,
+  FIELD_BOUNDS,
   listAutomationRunsQuerySchema,
+  type OrganizationId,
   runHistoryQuerySchema,
+  type UserId,
 } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
@@ -23,6 +28,8 @@ import { DuplicateAutomationCommand } from '../commands/duplicate-automation/dup
 import { DuplicateAutomationCommandHandler } from '../commands/duplicate-automation/duplicate-automation.command-handler';
 import { PauseAutomationCommand } from '../commands/pause-automation/pause-automation.command';
 import { PauseAutomationCommandHandler } from '../commands/pause-automation/pause-automation.command-handler';
+import { RestageStalledRunsCommand } from '../commands/restage-stalled-runs/restage-stalled-runs.command';
+import { RestageStalledRunsCommandHandler } from '../commands/restage-stalled-runs/restage-stalled-runs.command-handler';
 import { RunAutomationCommand } from '../commands/run-automation/run-automation.command';
 import { RunAutomationCommandHandler } from '../commands/run-automation/run-automation.command-handler';
 import { RunBotRoutineCommand } from '../commands/run-bot-routine/run-bot-routine.command';
@@ -52,13 +59,17 @@ import {
  */
 const NOW = new Date('2026-12-02T10:00:00.000Z');
 const clock = new FakeClock(Time.fromDate(NOW));
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 
 describe('a change stamps the automation', () => {
   it.each<[string, AutomationEntity, (automation: AutomationEntity) => void]>([
     ['an edit', sessionAutomation(), (it) => it.change({ name: 'Weekly audit' }, NOW)],
-    ['a new revision', sessionAutomation(), (it) => it.reviseSession({}, 'user-1', NOW)],
-    ['a new prompt', routine(), (it) => it.reviseRoutine({ prompt: 'Look.' }, 'user-1', NOW)],
+    ['a new revision', sessionAutomation(), (it) => it.reviseSession({}, testId('user-1'), NOW)],
+    [
+      'a new prompt',
+      routine(),
+      (it) => it.reviseRoutine({ prompt: 'Look.' }, testId('user-1'), NOW),
+    ],
     ['a pause', sessionAutomation(), (it) => it.pause('user', NOW)],
     [
       'a resume',
@@ -74,8 +85,8 @@ describe('a change stamps the automation', () => {
 
 describe('a change stamps the run', () => {
   const firing = {
-    organizationId: 'org-1',
-    automationId: 'automation-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    automationId: testId<AutomationId>('automation-1'),
     revisionId: 'revision-3',
     triggerId: null,
     cause: 'manual' as const,
@@ -83,7 +94,7 @@ describe('a change stamps the run', () => {
     causeSummary: { label: 'Manual run', text: '', eventType: 'manual' },
     inboundEventId: null,
     scheduledFor: null,
-    requestedByUserId: 'user-1',
+    requestedByUserId: testId<UserId>('user-1'),
   };
   const pending = () => AutomationRunEntity.fire(firing, new Date('2026-12-02T09:00:00.000Z'));
 
@@ -127,7 +138,7 @@ describe('a handler hands on the instant it read', () => {
       saveForSystem: async () => undefined,
     });
     await new HostUnpairedPausesAutomationsDomainEventHandler(automations, clock).handle({
-      aggregateId: 'host-1',
+      aggregateId: testId('host-1'),
     });
     expect(onHost).toMatchObject({ pausedReason: 'host_unpaired', pausedAt: NOW });
   });
@@ -142,7 +153,7 @@ describe('a handler hands on the instant it read', () => {
     const deleted = routine();
     const { routines, automations } = setup(deleted);
     await new DeleteBotRoutineCommandHandler(routines, automations, clock).execute(
-      new DeleteBotRoutineCommand({ scope, botId: 'bot-1', routineId: deleted.id }),
+      new DeleteBotRoutineCommand({ scope, botId: testId('bot-1'), routineId: deleted.id }),
     );
     expect(deleted.deletedAt).toEqual(NOW);
   });
@@ -150,11 +161,24 @@ describe('a handler hands on the instant it read', () => {
   it('to a copy, whose schedule fires next after it', async () => {
     const { automations, inserted } = setup(sessionAutomation());
     await new DuplicateAutomationCommandHandler(automations, clock).execute(
-      new DuplicateAutomationCommand({ scope, automationId: 'automation-1' }),
+      new DuplicateAutomationCommand({ scope, automationId: testId('automation-1') }),
     );
     expect(inserted[0]?.revision.createdAt).toEqual(NOW);
     // Friday at 9:30 in Madrid, the first of the original's Mondays and Fridays after it.
     expect(inserted[0]?.nextRunAt()).toEqual(new Date('2026-12-04T08:30:00.000Z'));
+  });
+
+  // One character past the bound and the insert fails: the copy is never made.
+  it.each([
+    ['cut when the original’s is the longest', 'n'.repeat(FIELD_BOUNDS.displayName.max), ''],
+    ['cut before an emoji, not inside it', 'n'.repeat(FIELD_BOUNDS.displayName.max - 1), '😀'],
+  ])('to a copy whose name fits, %s', async (_, kept, lost) => {
+    const name = `${kept}${lost}`;
+    const { automations, inserted } = setup(sessionAutomation({ name }));
+    await new DuplicateAutomationCommandHandler(automations, clock).execute(
+      new DuplicateAutomationCommand({ scope, automationId: testId('automation-1') }),
+    );
+    expect(inserted[0]?.name).toBe(kept);
   });
 
   it('to a new automation and to an edit of one', async () => {
@@ -164,7 +188,7 @@ describe('a handler hands on the instant it read', () => {
         findOneById: async () =>
           Some(
             ProjectEntity.createNew({
-              organizationId: 'org-1',
+              organizationId: testId('org-1'),
               name: 'Atlas',
               slug: 'atlas',
               repositories: [],
@@ -217,13 +241,17 @@ describe('a handler hands on the instant it read', () => {
   it('to a run asked for by hand, which may start from then on', async () => {
     const byHand = setup(sessionAutomation());
     await new RunAutomationCommandHandler(byHand.automations, byHand.runs, clock).execute(
-      new RunAutomationCommand({ scope, automationId: 'automation-1', idempotencyKey: null }),
+      new RunAutomationCommand({
+        scope,
+        automationId: testId('automation-1'),
+        idempotencyKey: null,
+      }),
     );
     const ofABot = setup(routine());
     await new RunBotRoutineCommandHandler(ofABot.routines, ofABot.runs, clock).execute(
       new RunBotRoutineCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         routineId: 'routine-1',
         idempotencyKey: null,
       }),
@@ -244,8 +272,12 @@ describe('a handler hands on the instant it read', () => {
       instants.push((command as unknown as { now: Date }).now);
       return 0;
     });
-    await new AutomationSchedulesProcessor(bus, runs, queueFake({}), clock).process();
-    expect(instants).toEqual([NOW, NOW]);
+    await new AutomationSchedulesProcessor(bus, queueFake({}), clock).process();
+    expect(instants).toEqual([NOW, NOW, NOW]);
+
+    await new RestageStalledRunsCommandHandler(runs).execute(
+      new RestageStalledRunsCommand({ now: NOW }),
+    );
     expect(restageStalled).toHaveBeenCalledWith({
       staleBefore: new Date('2026-12-02T09:50:00.000Z'),
       now: NOW,

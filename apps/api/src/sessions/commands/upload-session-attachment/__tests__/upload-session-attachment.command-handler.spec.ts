@@ -1,25 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { ParkedFilePort } from '../../../../links/application/parked-file.port';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { parkedFileFake } from '../../../../links/__tests__/links-ports.spec-support';
 import { UploadSessionAttachmentCommand } from '../upload-session-attachment.command';
 import { UploadSessionAttachmentCommandHandler } from '../upload-session-attachment.command-handler';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 
 function harness() {
-  const store = {
-    park: vi.fn(),
-    stage: vi.fn().mockResolvedValue('staged-1'),
-    claim: vi.fn(),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort;
+  const store = parkedFileFake({ stage: async () => 'staged-1' });
   return { store, handler: new UploadSessionAttachmentCommandHandler(store) };
 }
 
 const upload = (
   data: Buffer | undefined,
-  organizationId: string | null = 'org-acme',
+  organizationId: OrganizationId | null = testId('org-acme'),
   hint: { mediaType?: string; fileName?: string } = {},
-) => new UploadSessionAttachmentCommand({ organizationId, userId: 'user-1', data, hint });
+) => new UploadSessionAttachmentCommand({ organizationId, userId: testId('user-1'), data, hint });
 
 describe('UploadSessionAttachmentCommandHandler', () => {
   it('keeps an image for its uploader and says what it is by its bytes', async () => {
@@ -41,13 +38,15 @@ describe('UploadSessionAttachmentCommandHandler', () => {
 
     const pdf = Buffer.from('%PDF-1.7\n');
     expect(
-      await handler.execute(upload(pdf, 'org-acme', { mediaType: 'application/pdf' })),
+      await handler.execute(upload(pdf, testId('org-acme'), { mediaType: 'application/pdf' })),
     ).toMatchObject({
       mediaType: 'application/pdf',
     });
     const notes = Buffer.from('# Notes\n');
     expect(
-      await handler.execute(upload(notes, 'org-acme', { mediaType: '', fileName: 'notes.md' })),
+      await handler.execute(
+        upload(notes, testId('org-acme'), { mediaType: '', fileName: 'notes.md' }),
+      ),
     ).toMatchObject({ mediaType: 'text/markdown' });
     expect(store.stage).toHaveBeenCalledTimes(2);
   });
@@ -62,7 +61,9 @@ describe('UploadSessionAttachmentCommandHandler', () => {
     const { store, handler } = harness();
 
     await expect(
-      handler.execute(upload(data, 'org-acme', { mediaType: 'text/plain', fileName: 'notes.txt' })),
+      handler.execute(
+        upload(data, testId('org-acme'), { mediaType: 'text/plain', fileName: 'notes.txt' }),
+      ),
     ).rejects.toMatchObject({ code: 'SESSIONS_013' });
     expect(store.stage).not.toHaveBeenCalled();
   });

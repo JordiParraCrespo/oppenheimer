@@ -2,6 +2,7 @@ import { Controller, Get, Param, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -44,8 +45,8 @@ export class GetMembershipHttpController {
   @ApiResponse({ status: 200, type: MemberResponseDto })
   async getMembership(
     // Already checked: `@OrganizationScoped` refuses a malformed id (AUTHZ_003).
-    @Param('orgId') orgId: string,
-    @CurrentUser('id') userId: string,
+    @Param('orgId') orgId: OrganizationId,
+    @CurrentUser('id') userId: UserId,
   ): Promise<MemberResponseDto> {
     const membership = await this.queryBus.execute<GetMembershipQuery, Membership>(
       new GetMembershipQuery({ organizationId: orgId, userId }),

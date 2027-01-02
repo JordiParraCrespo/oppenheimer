@@ -62,4 +62,9 @@ describe('sessionLaunchBody', () => {
       sessionLaunchBody({ hostId: 'h', task: 't', folder: '/srv', permission: 'auto' }).launch,
     ).toEqual({ permission: 'auto', model: undefined });
   });
+
+  it('names no place when there is neither a folder nor a checkout', () => {
+    const body = sessionLaunchBody({ hostId: 'h', task: 't' });
+    expect(Object.keys(body)).toEqual(['hostId', 'agent', 'projectId', 'name', 'prompt']);
+  });
 });

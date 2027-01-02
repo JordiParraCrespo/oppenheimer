@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { BotAttachment } from '@oppenheimer/shared';
+import { type BotAttachment, SHARED_FILE_ID_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import {
   FindSessionSharedPreviewQuery,
@@ -8,16 +8,23 @@ import {
 } from '../../../../../sessions/queries/find-session-shared-preview/find-session-shared-preview.query';
 import type { BotShownImagesPort } from '../../../../application/messages/bot-shown-images.port';
 import {
+  type BotToolAnswer,
   type BotToolArea,
   type BotToolCallContext,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../../application/tools/bot-tool.factory';
 import { BOT_SHOWN_IMAGES } from '../../../../bots-chat.di-tokens';
 import { isShowableSharedFile } from '../../../../domain/messages/bot-shared-file.policy';
-import { SHOWN_IMAGES_PER_TURN } from '../../../../domain/messages/bot-shown-image.policy';
+import {
+  IMAGES_SPENT,
+  SHOWN_IMAGES_PER_TURN,
+  sharedFileImageName,
+} from '../../../../domain/messages/bot-shown-image.policy';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
+import { RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
 
 /**
  * A file a session's agent shared, shown to the person under the bot's reply:
@@ -49,11 +56,12 @@ export class BotSessionFileToolsFactory implements BotToolArea {
         input: z.object({
           session_id: z
             .uuid()
+            .brand<'SessionId'>()
             .describe(promptText('sessions/tools-file.show-session-file-session-id')),
           file_id: z
             .string()
             .min(1)
-            .max(64)
+            .max(SHARED_FILE_ID_MAX)
             .describe(promptText('sessions/tools-file.show-session-file-file-id')),
         }),
         run: async (input, context) => {
@@ -67,13 +75,16 @@ export class BotSessionFileToolsFactory implements BotToolArea {
               fileId: input.file_id,
             }),
           );
-          if (read.kind !== 'preview') return refusalOf(read, input.file_id);
+          if (read.kind !== 'preview') return notShown(read, input.file_id);
           if (!isShowableSharedFile(read.file))
-            return refusalOf({ kind: 'no_preview', file: read.file }, input.file_id);
+            return notShown({ kind: 'no_preview', file: read.file }, input.file_id);
           if (!context.budget.take('show_image', SHOWN_IMAGES_PER_TURN)) {
-            return promptText('sessions/tools-file.show-session-file-refused-turn-has', {
-              shownImagesPerTurn: String(SHOWN_IMAGES_PER_TURN),
-            });
+            return notDone(
+              promptText('sessions/tools-file.show-session-file-refused-turn-has', {
+                shownImagesPerTurn: String(SHOWN_IMAGES_PER_TURN),
+              }),
+              IMAGES_SPENT,
+            );
           }
           const shown = await this.store(Buffer.from(read.data, 'base64'), read.file.name, context);
           return {
@@ -100,13 +111,28 @@ export class BotSessionFileToolsFactory implements BotToolArea {
       bytes,
       mimeType: 'image/jpeg',
       extension: 'jpg',
-      name: cut(name, 200),
+      name: sharedFileImageName(name),
     });
   }
 }
 
+type NotShown = Exclude<SessionSharedPreviewRead, { kind: 'preview' }>;
+
+/** Why no image was shown, for the person's chat. */
+const NOT_SHOWN: Record<NotShown['kind'], BotStepCause> = {
+  unknown_file: causeOf('fileUnknown'),
+  no_preview: causeOf('fileNotImage'),
+  host_offline: causeOf('sessionHostOffline'),
+  not_supported: causeOf('sessionHostTooOld'),
+  timed_out: causeOf('sessionHostQuiet'),
+  gone: causeOf('fileNotGiven'),
+};
+
+const notShown = (read: NotShown, fileId: string): BotToolAnswer =>
+  notDone(refusalOf(read, fileId), NOT_SHOWN[read.kind]);
+
 /** Why nothing was shown, in words the model passes on or acts on. */
-function refusalOf(read: Exclude<SessionSharedPreviewRead, { kind: 'preview' }>, fileId: string) {
+function refusalOf(read: NotShown, fileId: string) {
   switch (read.kind) {
     case 'unknown_file':
       return promptText('sessions/tools-file.refusal-of-refused-session-lists', { fileId });

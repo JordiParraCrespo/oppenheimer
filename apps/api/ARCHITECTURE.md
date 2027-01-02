@@ -56,9 +56,9 @@ no import shows, and a practice holds each: that a use case runs no statement
 its answer, and nothing else of `application/` (`controller-skips-the-bus`). A mapper
 builds it, and has no port. Where an answer needs one, a factory in `application/`
 builds it: `SessionResponseFactory`, which the import rule
-`application-knows-no-interface` lets through by name. Four controllers of `profile`
-ask the avatar storage themselves. `controllers-inject-no-port` names those four,
-until `GetProfileQuery` answers with the avatar's link.
+`application-knows-no-interface` lets through by name. A link that a
+storage signs is the query's to ask for: `GetProfileQuery` answers the account and its
+avatar's link. `controllers-inject-no-port` refuses a DI token in any controller.
 
 ## The module contract
 
@@ -157,7 +157,7 @@ users/
 ├── commands/                         # state-changing use cases
 │   └── update-user/
 │       ├── update-user.command.ts        # extends CommandBase
-│       ├── update-user.command-handler.ts # @CommandHandler (returns AggregateID)
+│       ├── update-user.command-handler.ts # @CommandHandler (returns the id, UserId)
 │       ├── update-user.http.controller.ts
 │       └── update-user.request.dto.ts    # Zod DTO via createZodDto
 ├── queries/                          # read-only use cases
@@ -197,8 +197,7 @@ All base classes come from `@oppenheimer/backend-ddd`.
 
 Extends `AggregateRoot`/`Entity`. Always valid: invariants live in `validate()`.
 State changes go through methods that may raise domain events. No `@nestjs/*`,
-no `typeorm`. `now` is the instant that the handler read from the injected `Clock`:
-`users` itself still reads the system clock, and `api-tokens` is the module to copy.
+no `typeorm`. `now` is the instant that the handler read from the injected `Clock`.
 
 ```typescript
 export class UserEntity extends AggregateRoot<UserProps> {
@@ -251,7 +250,7 @@ declares it, with the arguments that bound it.
 // user.repository.port.ts
 // No `save`: other writers reach this row, so a copy read earlier is never written back.
 export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'save'> {
-  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
+  edit(id: UserId, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }
@@ -262,7 +261,7 @@ ORM entity and the domain entity. It maps via the mapper and stages the
 aggregate's domain events on the outbox, atomically with the write. Which base
 it extends depends on the aggregate:
 
-- **Non-tenant** (users, feature flags, user settings): extend
+- **Non-tenant** (users, user settings): extend
   `TypeOrmRepositoryBase<Aggregate, Orm>` from `@oppenheimer/backend-ddd`. It
   owns `insert`, `save`, `findOneById` and `delete` (map, write through
   `OutboxService`, map back); the adapter injects the ORM
@@ -273,6 +272,8 @@ it extends depends on the aggregate:
   `idColumn = 'userId'`). The inherited `save` writes every column of the copy
   it is handed: which write to use instead is
   [`CONTRIBUTING.md`, section 4](./CONTRIBUTING.md#4-insert-and-update-boundaries).
+  Feature flags and their segments do not extend it: every write of theirs takes
+  the manager that `FeatureFlagRepository.serialized` hands out under its lock.
 - **Tenant-scoped** (projects, sessions, hosts, automations): extend
   `ScopedRepositoryBase` from `@oppenheimer/backend-authz`, whose reads all
   take an `AccessScope`. The port does not extend `RepositoryPort`.
@@ -288,7 +289,7 @@ stays with the adapter, after the call returns.
 
 ```typescript
 export class UpdateUserCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   // ...
   constructor(props: CommandProps<UpdateUserCommand>) {
     super(props); /* assign */
@@ -298,14 +299,14 @@ export class UpdateUserCommand extends CommandBase {
 @CommandHandler(UpdateUserCommand)
 export class UpdateUserCommandHandler implements ICommandHandler<
   UpdateUserCommand,
-  AggregateID
+  UserId
 > {
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
     @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
     private readonly clock: Clock,
   ) {}
-  async execute(command: UpdateUserCommand): Promise<AggregateID> {
+  async execute(command: UpdateUserCommand): Promise<UserId> {
     const now = this.clock.now().toDate();
     // The change is made on the row as it is now, held until it is committed.
     const found = await this.repo.edit(command.userId, (user) =>
@@ -466,7 +467,7 @@ shows what it changed.
 | `GET /v1/bot-approvals` (`findWorkspaceBotApprovals`) | workspace and `status` (default `pending`) · `createdAt, id` desc · `WORKSPACE_BOT_APPROVALS_MAX` (100) unless pending · two statements, plus every bot of the workspace read to drop orphans | pending: one per bot (`UQ_bot_approval_pending`), bots uncapped. Other statuses: arbitrary cut at 100 | console Inbox and rail (pending only, whole list), e2e `fleet/inbox-stress` | keyset on `(createdAt, id)` desc in every status, the cursor bound to `status`; no cut. Console reads it |
 | `GET /v1/bot-notices` (`findWorkspaceBotNotices`) | workspace · `updatedAt, id` desc · none · one statement joined to `bot` | one per bot (upsert on `UQ_bot_notice_bot`), bots uncapped | console Inbox, whole list | keyset on `(updatedAt, id)` desc. Console reads it |
 | `GET /v1/inbox/marks` (`findInboxMarks`) | the caller in the workspace, ended snoozes dropped before the cut · `updatedAt, id` desc · `INBOX_MARKS_MAX` (1,000) · one statement, sorts the caller's rows (no index on `updatedAt`) | arbitrary cut; older marks found only by key. Characterized: `inbox/__tests__/inbox-mark-list-contract.integration.spec.ts` | e2e only (`api/inbox-marks`, `web/inbox`, `fleet/inbox-stress`); the console uses the lookup | keyset on `(updatedAt, id)` desc; no cut. Sorts the caller’s rows, as the array does: an index waits for a reader that needs one |
-| `GET /v1/bots/:id/memory` (`findBotMemory`) | the bot's facts and the person facts of every bot its owner made · `createdAt, id` desc · none · two statements, nested subqueries on `bot` | a bot's own facts: 500 (`BOT_MEMORY_FACTS_MAX`, counted under the bot's row lock). The shared person facts: none, bots uncapped | console bot Memory and keepsakes (whole list, count, by id), e2e `api/bots` | keyset on `(createdAt, id)` desc over both kinds of fact in one statement. Console reads it |
+| `GET /v1/bots/:id/memory` (`findBotMemory`) | the bot's facts and the person facts of every bot its owner made · `createdAt, id` desc · none · two statements, nested subqueries on `bot` | a bot's own facts: 500 (`BOT_MEMORY_FACTS_MAX`, counted under the bot's row lock). The shared person facts: none, bots uncapped | console bot Memory and keepsakes (whole list, count, by id), e2e `api/bots` | keyset on `(createdAt, id)` desc, or `(position, id)` desc with `?order=placed`, over both kinds of fact in one statement. Console reads it as placed. A save can move a fact either way, so a walk may miss it or read it twice; the next read puts it right |
 | `GET /v1/slack/accounts` (`findSlackAccounts`) | the caller in the workspace · `createdAt, id` asc · none · one statement | one per bot (`UQ_slack_account_bot`), bots uncapped | console bot Slack, looked up by `botId` | keyset on `(createdAt, id)` asc, narrowed by `?botId=`. Console reads it |
 | `GET /v1/calendar/events` (`findCalendarEvents`) | workspace and a `from`–`to` window · `date, startTime` asc, no tie-breaker · none · one statement | the window: 62 days (`CALENDAR_RANGE_MAX_DAYS`, `CALENDAR_003`). The events in it: none | console Calendar, view counts, today's count, the saved event (by id) | keyset on `(date and startTime, id)` asc, all-day events first in their day, the same window. Console reads it |
 | `GET /v1/admin/users/:id/sessions` (`listUserSessions`) | the user's unexpired sessions, delegated ones included · `createdAt` desc, no tie-breaker · none · Better Auth's adapter read by offset, 500 a read, until a short read | sessions expire after 7 days; nothing caps sign-ins | generated client only | keyset on `(createdAt, id)` desc, from `admin`’s `AccountSessionRepository`; the caller’s right to list is still Better Auth’s |
@@ -642,8 +643,8 @@ still be unnavigable.
   waits for. Adding a name to one of those lists deserves the same scrutiny as
   deleting the rule.
 - **`pnpm check:practices`** holds the rules of `CONTRIBUTING.md` and
-  `.agents/rules/` that a script can see. Each practice is a file in
-  `scripts/practices/`, its old breaches counted in a ledger beside it
+  `.agents/rules/` that a script can see. Each practice is a file in an
+  area of `scripts/practices/`, its old breaches counted in a ledger beside it
   (`CONTRIBUTING.md`, section 18).
 - **`pnpm ci:local`** runs them in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run

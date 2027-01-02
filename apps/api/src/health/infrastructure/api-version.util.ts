@@ -17,6 +17,7 @@ export function readApiVersion(from: string = __dirname): string {
       return manifest.version;
     }
     if (dirname(dir) === dir) {
+      // allow(plain-error): a build without its package.json stops the start, before any client
       throw new Error(`No package.json named ${PACKAGE_NAME} above ${from}`);
     }
   }

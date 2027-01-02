@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
@@ -11,9 +13,9 @@ import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/turns/bot-turn.enti
  */
 function running(): BotTurnEntity {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -71,7 +73,7 @@ describe('BotTurnEntity, between bots', () => {
 
   it('queues a message from a bot in the bots lane, one bot deeper in the chain your message started', () => {
     const yours = running();
-    const target = randomUUID();
+    const target = newId<BotId>();
     const asked = BotTurnEntity.queueFromBot(yours, {
       botId: target,
       ...engine,
@@ -91,7 +93,7 @@ describe('BotTurnEntity, between bots', () => {
     });
     asked.start(new Date());
     const further = BotTurnEntity.queueFromBot(asked, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
@@ -100,15 +102,15 @@ describe('BotTurnEntity, between bots', () => {
 
   it('gives the asked turn no more reach than the asking one: its zone and credential scopes', () => {
     const asking = BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       ...engine,
       timeZone: 'Europe/Madrid',
       credentialScopes: ['bots:read'],
     });
     const asked = BotTurnEntity.queueFromBot(asking, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
@@ -119,7 +121,7 @@ describe('BotTurnEntity, between bots', () => {
   it('answers an ask that ended on the asker, at its depth, marked as answering it', () => {
     const yours = running();
     const asked = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
@@ -142,9 +144,9 @@ describe('BotTurnEntity, between bots', () => {
   it('answers an ask made on WhatsApp in that conversation, as a WhatsApp turn', () => {
     const conversationId = randomUUID();
     const asking = BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       ...engine,
       conversationId,
       origin: 'whatsapp',
@@ -152,7 +154,7 @@ describe('BotTurnEntity, between bots', () => {
       sourceKey: `whatsapp:${randomUUID()}:${randomUUID()}`,
     });
     const asked = BotTurnEntity.queueFromBot(asking, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
@@ -169,23 +171,29 @@ describe('BotTurnEntity, between bots', () => {
   it('refuses to answer an ask still running, or a message that asked for no answer', () => {
     const yours = running();
     const asked = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
     asked.start(new Date());
     expect(() => BotTurnEntity.queueAnswer(asked, { botId: yours.botId, ...engine })).toThrow(
-      'Only an ended ask is answered',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only an ended ask is answered'),
+      }),
     );
     const told = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
     told.start(new Date());
     told.end('completed', new Date());
     expect(() => BotTurnEntity.queueAnswer(told, { botId: yours.botId, ...engine })).toThrow(
-      'Only an ended ask is answered',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only an ended ask is answered'),
+      }),
     );
   });
 
@@ -195,17 +203,22 @@ describe('BotTurnEntity, between bots', () => {
       props: { ...running().getProps(), requestedByUserId: null },
     });
     expect(() =>
-      BotTurnEntity.queueFromBot(orphan, { botId: randomUUID(), ...engine, replyRequested: false }),
-    ).toThrow('no longer has an account');
+      BotTurnEntity.queueFromBot(orphan, { botId: newId(), ...engine, replyRequested: false }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('no longer has an account'),
+      }),
+    );
   });
 });
 
 describe('BotTurnEntity.queue as a steer', () => {
   it('lets only a message of yours steer, never a routine run', () => {
     const steer = {
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId<OrganizationId>(),
+      botId: newId<BotId>(),
+      requestedByUserId: newId<UserId>(),
       provider: 'glm' as const,
       model: 'glm-5.3',
       effort: null,
@@ -213,7 +226,10 @@ describe('BotTurnEntity.queue as a steer', () => {
     };
     expect(BotTurnEntity.queue(steer).steer).toBe(true);
     expect(() => BotTurnEntity.queue({ ...steer, origin: 'routine' })).toThrow(
-      'Only a message of yours steers',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only a message of yours steers'),
+      }),
     );
   });
 });
@@ -221,9 +237,9 @@ describe('BotTurnEntity.queue as a steer', () => {
 describe('BotTurnEntity.queue, effort', () => {
   const queued = (provider: 'chatgpt' | 'anthropic', model: string, effort: 'high' | null) =>
     BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       provider,
       model,
       effort,
@@ -248,5 +264,42 @@ describe('BotTurnEntity.queue, effort', () => {
 
   it('sends no effort to a model that takes none', () => {
     expect(queued('anthropic', 'claude-haiku-4-5', null).effort).toBeNull();
+  });
+});
+
+// What breaks this: a write whose answer was lost taken for another worker's, or
+// another worker's run of the same turn taken for this one.
+describe('BotTurnEntity.isSameRunAs', () => {
+  const at = (iso: string) => new Date(iso);
+  const copy = (turn: BotTurnEntity, props: Partial<ReturnType<BotTurnEntity['getProps']>> = {}) =>
+    BotTurnEntity.create({ id: turn.id, props: { ...turn.getProps(), ...props } });
+
+  it('knows its own run as the database stored it', () => {
+    const turn = running();
+    expect(turn.isSameRunAs(copy(turn))).toBe(true);
+    turn.end('completed', at('2026-10-01T10:00:00Z'));
+    expect(turn.isSameRunAs(copy(turn))).toBe(true);
+  });
+
+  it.each([
+    ['not started', { status: 'queued', startedAt: null }],
+    ['started by another worker', { startedAt: at('2026-10-01T09:00:00Z') }],
+    ['ended by another worker', { endedAt: at('2026-10-01T09:30:00Z') }],
+    ['ended another way', { status: 'cancelled' }],
+  ] as const)('is not a run %s', (_, props) => {
+    const turn = running();
+    turn.end('completed', at('2026-10-01T10:00:00Z'));
+    expect(turn.isSameRunAs(copy(turn, props))).toBe(false);
+  });
+});
+
+// What breaks this: an end that is tried again keeping the message a try that did
+// not commit had held the answer for.
+describe('BotTurnEntity.holdReplyFor', () => {
+  it('goes by the last answer, none included', () => {
+    const turn = running();
+    turn.holdReplyFor(randomUUID());
+    turn.holdReplyFor(null);
+    expect(turn.heldForTurnId).toBeNull();
   });
 });

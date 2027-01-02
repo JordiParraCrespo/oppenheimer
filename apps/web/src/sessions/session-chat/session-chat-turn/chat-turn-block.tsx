@@ -1,7 +1,14 @@
-import { ChatMarker, ProposedPlanCard, ReasoningRow } from '@oppenheimer/design-system-web';
+import {
+  ChatMarker,
+  ProposedPlanCard,
+  Trace,
+  TraceNote,
+  TraceStep,
+} from '@oppenheimer/design-system-web';
 import {
   Archive,
   ArrowRightLeft,
+  Brain,
   CircleAlert,
   CircleCheck,
   CircleDashed,
@@ -89,19 +96,16 @@ export function ChatTurnBlock({
         ? t('sessions.chat.thoughtFor', { seconds: block.seconds })
         : t('sessions.chat.thought');
       return (
-        <ReasoningRow
-          key={thinking ? 'thinking' : 'thought'}
-          defaultOpen={thinking}
-          label={
-            thinking ? (
-              <span className="motion-safe:animate-shimmer">{t('sessions.chat.thinking')}</span>
-            ) : (
-              thought
-            )
-          }
-        >
-          {block.text}
-        </ReasoningRow>
+        <Trace key={thinking ? 'thinking' : 'thought'}>
+          <TraceStep
+            live={thinking}
+            defaultOpen={thinking}
+            icon={<Brain />}
+            title={thinking ? t('sessions.chat.thinking') : thought}
+          >
+            <TraceNote>{block.text}</TraceNote>
+          </TraceStep>
+        </Trace>
       );
     }
     case 'tools':

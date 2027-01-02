@@ -161,14 +161,12 @@ const responseDone = (
     },
   },
 });
-const message = (text: string): OpenAiStreamEvent => ({
+const messageOf = (...content: object[]): OpenAiStreamEvent => ({
   type: 'run_item_stream_event',
   name: 'message_output_created',
-  item: {
-    type: 'message_output_item',
-    rawItem: { role: 'assistant', content: [{ type: 'output_text', text }] },
-  },
+  item: { type: 'message_output_item', rawItem: { role: 'assistant', content } },
 });
+const message = (text: string) => messageOf({ type: 'output_text', text });
 const toolCalled = (callId: string, name: string, args: string): OpenAiStreamEvent => ({
   type: 'run_item_stream_event',
   name: 'tool_called',
@@ -188,6 +186,20 @@ const toolOutput = (callId: string, name: string, output: string): OpenAiStreamE
 });
 
 describe('OpenAiBotEngine', () => {
+  // What breaks this: a refusal drawn as an empty answer, since its words are in a part of their own.
+  it('reports the words of a refusal as the message', async () => {
+    scripted(async function* () {
+      yield messageOf(
+        { type: 'output_text', text: 'Sorry. ' },
+        { type: 'refusal', refusal: 'I can’t help with that.' },
+      );
+    });
+
+    const events = await collect(new OpenAiBotEngine().run(request()));
+
+    expect(events).toContainEqual({ type: 'text.done', text: 'Sorry. I can’t help with that.' });
+  });
+
   it('streams text, reports each message, summed usage and a completed end', async () => {
     scripted(async function* () {
       yield textDelta('Hel');
@@ -481,6 +493,26 @@ describe('OpenAiBotEngine', () => {
     expect(done.rateLimit?.resetAt?.getTime()).toBeGreaterThanOrEqual(before + 30_000);
   });
 
+  it('keeps the reset of a request to slow down that came as a 503', async () => {
+    scripted(async function* () {
+      yield textDelta('Hi');
+      throw Object.assign(new Error('503 Slow down'), {
+        status: 503,
+        code: 'slow_down',
+        headers: new Headers({ 'retry-after': '30' }),
+      });
+    });
+    const before = Date.now();
+
+    const done = (await collect(new OpenAiBotEngine().run(request()))).at(-1) as {
+      failure?: string;
+      rateLimit?: { resetAt: Date | null };
+    };
+
+    expect(done.failure).toBe('rate_limit');
+    expect(done.rateLimit?.resetAt?.getTime()).toBeGreaterThanOrEqual(before + 30_000);
+  });
+
   it('leaves any other failure unmarked', async () => {
     scripted(async function* () {
       yield textDelta('Hi');
@@ -493,6 +525,18 @@ describe('OpenAiBotEngine', () => {
     expect(done).not.toHaveProperty('rateLimit');
   });
 
+  // A Chat Completions-shaped error names itself in `type`, with no code and no status.
+  it('reads an error with only a type by that type', async () => {
+    scripted(async function* () {
+      yield textDelta('Hi');
+      throw Object.assign(new Error('Slow down'), { type: 'rate_limit_error', code: null });
+    });
+
+    const done = (await collect(new OpenAiBotEngine().run(request()))).at(-1);
+
+    expect(done).toMatchObject({ failure: 'rate_limit', rateLimit: { resetAt: null } });
+  });
+
   // The chat says whether sending it again can help: a spent quota or a refused
   // key never passes on a retry, and a spent quota must not be waited out as a
   // rate limit either.
@@ -502,6 +546,7 @@ describe('OpenAiBotEngine', () => {
     [402, undefined, 'usage_limit'],
     [429, 'insufficient_quota', 'usage_limit'],
     [400, undefined, 'refused'],
+    [400, 'context_length_exceeded', 'context'],
     [404, 'model_not_found', 'refused'],
     [503, undefined, 'unavailable'],
     [418, undefined, 'other'],

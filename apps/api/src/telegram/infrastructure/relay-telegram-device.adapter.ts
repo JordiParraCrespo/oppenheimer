@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { TelegramLinkMessage, TelegramSendMessage } from '@oppenheimer/shared/protocol';
-import type { LinkRegistryPort } from '../../links/application/link-registry.port';
+import type { LinkReach, LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   TelegramDevicePort,
-  TelegramDeviceReach,
   TelegramLinkAttempt,
   TelegramSendOutcome,
 } from '../application/telegram-device.port';
@@ -43,13 +43,13 @@ export class RelayTelegramDeviceAdapter implements TelegramDevicePort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  reach(hostId: string): TelegramDeviceReach {
+  reach(hostId: HostId): LinkReach {
     const link = this.links.find(hostId);
     if (!link) return 'offline';
     return link.capabilities.includes('telegram') ? 'online' : 'unsupported';
   }
 
-  link(hostId: string, token: string): TelegramLinkAttempt {
+  link(hostId: HostId, token: string): TelegramLinkAttempt {
     const link = this.links.find(hostId);
     if (!link?.capabilities.includes('telegram')) {
       return { sent: false, refused: Promise.resolve(null) };
@@ -68,14 +68,14 @@ export class RelayTelegramDeviceAdapter implements TelegramDevicePort {
     };
   }
 
-  unlink(hostId: string): boolean {
+  unlink(hostId: HostId): boolean {
     const link = this.links.find(hostId);
     if (!link?.capabilities.includes('telegram')) return false;
     return link.send({ type: 'telegram.unlink', commandId: randomUUID() });
   }
 
   async send(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     text: string,
     replyToId?: string,

@@ -1,4 +1,6 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkRepositoryPort } from '../../../database/inbox-mark.repository.port';
 import { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
@@ -18,10 +20,12 @@ function setup(found: InboxMarkEntity | null) {
   return { marks, handler: new DeleteInboxMarkCommandHandler(inboxMarkRepositoryFake(marks)) };
 }
 
-const command = (overrides: Partial<{ organizationId: string | null; itemKey: string }> = {}) =>
+const command = (
+  overrides: Partial<{ organizationId: OrganizationId | null; itemKey: string }> = {},
+) =>
   new DeleteInboxMarkCommand({
-    organizationId: 'org-1',
-    userId: 'user-1',
+    organizationId: testId('org-1'),
+    userId: testId('user-1'),
     itemKey: 'run:r-1',
     ...overrides,
   });
@@ -31,8 +35,8 @@ describe('DeleteInboxMarkCommandHandler', () => {
     const mark = InboxMarkEntity.create({
       id: 'm-1',
       props: {
-        organizationId: 'org-1',
-        userId: 'user-1',
+        organizationId: testId('org-1'),
+        userId: testId('user-1'),
         itemKey: 'run:r-1',
         mark: 'low',
         until: null,

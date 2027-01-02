@@ -7,13 +7,17 @@
  * `enqueueLoopRun`). Whether a busy bot skips is the repository's, under its
  * lock (the integration suite).
  */
-
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { Option } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
@@ -22,9 +26,9 @@ import { RunBotLoopCommand } from '../run-bot-loop.command';
 import { RunBotLoopCommandHandler } from '../run-bot-loop.command-handler';
 
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -32,12 +36,15 @@ const PROPS = {
   credentialScopes: ['bots:read' as const],
 };
 
-function loop(nextRunAt: Date, expiresAt = new Date(Date.now() + 86_400_000)): BotLoopEntity {
+function loop(
+  nextRunAt: Date,
+  expiresAt = Time.fromDate(CALL_AT).add(Duration.days(1)).toDate(),
+): BotLoopEntity {
   return BotLoopEntity.create({
     id: 'loop-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'check the deploy',
       intervalMinutes: 5,
@@ -51,7 +58,9 @@ function loop(nextRunAt: Date, expiresAt = new Date(Date.now() + 86_400_000)): B
 }
 
 function setup(stored: BotLoopEntity | null, owned = true) {
-  const loops = { findForRun: vi.fn(async () => stored) } satisfies Partial<BotLoopRepositoryPort>;
+  const loops = {
+    findForRun: vi.fn(async () => Option(stored)),
+  } satisfies Partial<BotLoopRepositoryPort>;
   const turns = {
     enqueueLoopRun: vi.fn<BotTurnRepositoryPort['enqueueLoopRun']>(async () => 'staged'),
   };
@@ -65,6 +74,7 @@ function setup(stored: BotLoopEntity | null, owned = true) {
     botTurnRepositoryFake(turns),
     botStreamFake(stream),
     botLoopResolverFake(loopsOf),
+    CALL_CLOCK,
   );
   return { handler, turns, stream, loopsOf };
 }
@@ -74,7 +84,7 @@ const due = (at: Date, run = 1) =>
 
 describe('RunBotLoopCommandHandler', () => {
   it('queues the run as the owner, keyed by the loop and its count, with the next one due an interval on', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, stream } = setup(loop(at));
     await handler.execute(due(at));
     const [turn, opening, , , times] = vi.mocked(turns.enqueueLoopRun).mock.calls[0];
@@ -85,13 +95,15 @@ describe('RunBotLoopCommandHandler', () => {
       credentialScopes: ['bots:read'],
     });
     expect(opening.event).toMatchObject({ kind: 'loop', activity: 'ran', run: 2 });
-    expect(times.next?.getTime()).toBe(at.getTime() + 5 * 60_000);
+    expect(times.next?.getTime()).toBe(
+      Time.fromDate(at).add(Duration.minutes(5)).toEpochMilliseconds(),
+    );
     expect(stream.publish).toHaveBeenCalledWith('bot-1', expect.objectContaining({ type: 'turn' }));
   });
 
   it('does nothing for a job that is not the next run any more, nor for a loop gone', async () => {
-    const at = new Date(Date.now() - 1_000);
-    const moved = setup(loop(new Date(at.getTime() + 60_000)));
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
+    const moved = setup(loop(Time.fromDate(at).add(Duration.minutes(1)).toDate()));
     await moved.handler.execute(due(at));
     await moved.handler.execute(due(at, 2));
     const gone = setup(null);
@@ -102,7 +114,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('ends an expired loop with its line instead of running it', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, loopsOf } = setup(loop(at, at));
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(
@@ -114,7 +126,7 @@ describe('RunBotLoopCommandHandler', () => {
   });
 
   it('stops the loop of an owner who can no longer act in the workspace', async () => {
-    const at = new Date(Date.now() - 1_000);
+    const at = Time.fromDate(CALL_AT).subtract(Duration.seconds(1)).toDate();
     const { handler, turns, loopsOf } = setup(loop(at), false);
     await handler.execute(due(at));
     expect(loopsOf.end).toHaveBeenCalledWith(

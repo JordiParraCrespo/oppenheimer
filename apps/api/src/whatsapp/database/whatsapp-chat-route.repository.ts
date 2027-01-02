@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { escapeLike } from '@oppenheimer/backend-core';
+import type { BotId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import type { WhatsappChatFacets } from '../domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
@@ -138,16 +139,16 @@ const ROW_COLUMNS = `"chatId", kind, name, "messageCount", "lastAt", "isOwner", 
 
 interface ChatRow {
   chatId: string;
-  kind: 'direct' | 'group';
+  kind: WhatsappChatKind;
   name: string | null;
   messageCount: number;
   lastAt: Date | null;
   isOwner: boolean;
   grantId: string | null;
-  grantKind: 'direct' | 'group' | null;
+  grantKind: WhatsappChatKind | null;
   grantName: string | null;
-  botId: string | null;
-  grantedByBotId: string | null;
+  botId: BotId | null;
+  grantedByBotId: BotId | null;
   stoppedAt: Date | null;
   grantedAt: Date | null;
   grantUpdatedAt: Date | null;
@@ -162,7 +163,7 @@ interface FacetRow {
   answered: number;
   none: number;
   default: number;
-  bots: { botId: string; count: number }[];
+  bots: { botId: BotId; count: number }[];
 }
 
 @Injectable()
@@ -240,6 +241,7 @@ export class WhatsappChatRouteRepository implements WhatsappChatRouteRepositoryP
                         WHERE answer = 'bot' GROUP BY "botId") b) AS bots`,
       params,
     );
+    // allow(plain-error): a SELECT of aggregates with no FROM always answers one row
     if (!row) throw new Error('The chats facets query answered no row');
     return {
       tabCounts: { group: row.group, person: row.person },

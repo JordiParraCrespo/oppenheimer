@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
+  botHomeFilesFake,
   botRepositoryFake,
 } from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
@@ -16,8 +21,8 @@ import { RevertBotDocumentCommand } from '../revert-bot-document.command';
 import { RevertBotDocumentCommandHandler } from '../revert-bot-document.command-handler';
 
 /** Revert from the revisions list: the old content as a new revision, or a 404 for none. */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -34,10 +39,10 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: onHost ? 'host-1' : null,
+    homeHostId: onHost ? testId('host-1') : null,
     provider: 'anthropic',
   });
-  if (onHost) bot.edit({ runtime: 'host' });
+  if (onHost) bot.edit({ runtime: 'host' }, NOW);
   const document = BotDocumentEntity.create({
     id: `${bot.id}:soul`,
     props: {
@@ -72,15 +77,14 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   const bots = {
     findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;
-  const homes = {
-    write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
-    look: vi.fn<BotHomeFilesPort['look']>(),
-    read: vi.fn<BotHomeFilesPort['read']>(),
-  } satisfies BotHomeFilesPort;
+  const homes = botHomeFilesFake({
+    write: async () => onHost ?? { kind: 'written' },
+  });
   const handler = new RevertBotDocumentCommandHandler(
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
+    CLOCK,
   );
   const revert = (revision: number) =>
     handler.execute(new RevertBotDocumentCommand({ scope, botId: bot.id, name: 'soul', revision }));
@@ -92,7 +96,12 @@ describe('RevertBotDocumentCommandHandler', () => {
     const { document, documents, revert } = setup();
     await revert(1);
     expect(documents.save).toHaveBeenCalledWith(document);
-    expect(document.pendingRevision).toMatchObject({ revision: 3, content: 'v1', revertedFrom: 1 });
+    expect(document.pendingRevision).toMatchObject({
+      revision: 3,
+      content: 'v1',
+      revertedFrom: 1,
+      createdAt: NOW,
+    });
   });
 
   // What breaks this: a restore of a bot that works on its host saved only
@@ -116,7 +125,19 @@ describe('RevertBotDocumentCommandHandler', () => {
   it('refuses a revision the document never had with BOTS_007 and writes nothing', async () => {
     const { documents, revert } = setup();
     documents.findRevision.mockResolvedValueOnce(None);
-    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_007' });
+    await expect(revert(9)).rejects.toMatchObject({
+      code: 'BOTS_007',
+      detail: 'soul has no revision 9',
+    });
+    expect(documents.findRevision).toHaveBeenCalledWith(scope, expect.any(String), 'soul', 9);
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('says the document is not found, not its revision, when neither is there', async () => {
+    const { documents, revert } = setup();
+    documents.findOne.mockResolvedValueOnce(None);
+    documents.findRevision.mockResolvedValueOnce(None);
+    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_005' });
     expect(documents.save).not.toHaveBeenCalled();
   });
 });

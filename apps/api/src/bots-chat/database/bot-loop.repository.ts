@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
@@ -11,8 +12,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotLoopMapper } from './bot-loop.mapper';
 import { BotLoopOrmEntity } from './bot-loop.orm-entity';
 import type { BotLoopRepositoryPort } from './bot-loop.repository.port';
-import { BotMessageMapper } from './bot-message.mapper';
-import { insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 
 /** The job that runs a loop's next run when it is due; its payload is `{ loopId, run, at }`. */
 export const RUN_BOT_LOOP_JOB = 'run-bot-loop';
@@ -30,21 +30,21 @@ export class BotLoopRepository
     protected readonly repository: Repository<BotLoopOrmEntity>,
     private readonly outbox: OutboxService,
     private readonly mapper: BotLoopMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
   ) {
     super();
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<BotLoopEntity | null> {
+  async findForBot(organizationId: OrganizationId, botId: BotId): Promise<Option<BotLoopEntity>> {
     // UQ_bot_loop_bot.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findForRun(loopId: string): Promise<BotLoopEntity | null> {
+  async findForRun(loopId: string): Promise<Option<BotLoopEntity>> {
     // PK_bot_loop.
     const record = await this.repository.findOne({ where: { id: loopId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   schedule(loop: BotLoopEntity, at: Date, correlationId: string | null): Promise<boolean> {
@@ -82,7 +82,7 @@ export class BotLoopRepository
       }
       const result = await query.execute();
       if (result.affected !== 1) return false;
-      if (line) await insertMessageWithin(manager, this.messages, line);
+      if (line) await this.messages.insertWithin(manager, line);
       return true;
     });
   }
@@ -167,7 +167,7 @@ export async function stageLoopRunWithin(
  */
 export async function owesLoopWithin(
   manager: EntityManager,
-  turn: { organizationId: string; id: string; sourceKey: string | null },
+  turn: { organizationId: OrganizationId; id: string; sourceKey: string | null },
 ): Promise<boolean> {
   if (turn.sourceKey?.startsWith(LOOP_KEY_PREFIX)) return true;
   const set: unknown[] = await manager.query(

@@ -1,6 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
@@ -21,7 +23,7 @@ import { FindBotSuggestionQueryHandler } from '../find-bot-suggestion.query-hand
  * conversation, never a channel's. The model, the cache and the spend are
  * `BotSuggestionResolver`'s spec.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const answered: SuggestionMessage[] = [
   { id: 'm-1', role: 'user', content: 'run the tests' },
   { id: 'm-2', role: 'assistant', content: 'All green. Open the pull request?' },
@@ -31,8 +33,8 @@ function stored({ id, role, content }: SuggestionMessage): BotMessageEntity {
   return BotMessageEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: 'turn-1',
       role,
       content,
@@ -46,18 +48,18 @@ function setup(options: { recent?: SuggestionMessage[]; running?: boolean } = {}
   const recent = (options.recent ?? answered).map(stored);
   const bot = storedBot();
   const running = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: null,
   });
-  const lookup = {
-    bot: vi.fn(async () => bot),
-  } satisfies BotLookupPort;
+  const lookup = botLookupFake({
+    bot: async () => bot,
+  });
   const turns = {
-    findRunningIn: vi.fn(async () => (options.running ? running : null)),
+    findRunningIn: vi.fn(async () => (options.running ? Some(running) : None)),
   } satisfies Pick<BotTurnRepositoryPort, 'findRunningIn'>;
   const messages = {
     findConversation: vi.fn(async () => recent),
@@ -71,7 +73,7 @@ function setup(options: { recent?: SuggestionMessage[]; running?: boolean } = {}
     botMessageRepositoryFake(messages),
     botSuggestionResolverFake(suggestions),
   );
-  const run = () => handler.execute(new FindBotSuggestionQuery(scope, 'bot-1'));
+  const run = () => handler.execute(new FindBotSuggestionQuery(scope, testId('bot-1')));
   return { run, messages, suggestions, bot, recent };
 }
 

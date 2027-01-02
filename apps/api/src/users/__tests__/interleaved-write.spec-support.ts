@@ -6,6 +6,7 @@ import {
   type QueryEvent,
 } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 
 interface Armed {
   statement: RegExp;
@@ -89,18 +90,9 @@ export class InterleavedWrites implements EntitySubscriberInterface {
     });
     // `during` awaits it and reports its failure; this keeps it from being unhandled until then.
     this.other.catch(() => undefined);
-    while (!settled && !(await this.someoneIsBlocked())) {
+    while (!settled && (await sessionsWaitingForALock(this.rival)) === 0) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-  }
-
-  private async someoneIsBlocked(): Promise<boolean> {
-    const [{ blocked }] = await this.rival.query(
-      `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-                       WHERE datname = current_database()
-                         AND cardinality(pg_blocking_pids(pid)) > 0) AS blocked`,
-    );
-    return blocked;
   }
 
   /** The names of the events staged for `aggregateId`, oldest first. */

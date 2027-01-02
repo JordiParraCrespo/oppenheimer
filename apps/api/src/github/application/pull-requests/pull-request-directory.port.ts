@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { GithubRefusal } from '../../infrastructure/github-pulls.port';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import type { WorkspaceRepository } from './pull-request-access.port';
 
 /**

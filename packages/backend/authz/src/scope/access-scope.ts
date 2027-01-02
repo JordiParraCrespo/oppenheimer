@@ -1,4 +1,4 @@
-import type { AbilityScopeContext, ScopeGrant } from '@oppenheimer/shared';
+import type { AbilityScopeContext, OrganizationId, ScopeGrant, UserId } from '@oppenheimer/shared';
 
 /**
  * Everything the caller may reach, before capabilities are considered.
@@ -8,9 +8,9 @@ import type { AbilityScopeContext, ScopeGrant } from '@oppenheimer/shared';
  * ability. Both must pass.
  */
 export interface AccessScope {
-  userId: string;
+  userId: UserId;
   /** Active organization. `null` only for platform-tier callers acting globally. */
-  organizationId: string | null;
+  organizationId: OrganizationId | null;
   /** Teams the caller belongs to within the active organization. */
   teamIds: readonly string[];
   /**
@@ -26,7 +26,10 @@ export interface AccessScope {
 }
 
 /** A scope that can reach nothing. The safe value to fall back to. */
-export function emptyScope(userId: string, organizationId: string | null = null): AccessScope {
+export function emptyScope(
+  userId: UserId,
+  organizationId: OrganizationId | null = null,
+): AccessScope {
   return {
     userId,
     organizationId,

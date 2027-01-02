@@ -8,7 +8,9 @@ import {
   automationPlaceFits,
   GITHUB_EVENT_TYPES,
   GMAIL_EVENT_TYPES,
+  RUN_HISTORY_DAYS,
   RUN_WINDOWS,
+  type RunWindow,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MAX_DAY_OF_MONTH,
   SLACK_EVENT_TYPES,
@@ -20,6 +22,7 @@ import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { calendarDaysCovered, Duration } from '../time/index.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
+import { automationIdSchema, botIdSchema, hostIdSchema, projectIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
 import {
   codingAgentSchema,
@@ -27,6 +30,7 @@ import {
   githubRepoIdSchema,
   gitRefSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
 } from './primitives.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
@@ -46,8 +50,13 @@ import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.
 export const MAX_AUTOMATION_TRIGGERS = 10;
 /** How many of the project's repositories an automation may work in. */
 export const MAX_AUTOMATION_REPOSITORIES = 20;
+/** The highest hourly cap on its own runs that an automation takes. */
+export const AUTOMATION_RUNS_PER_HOUR_MAX = 1_000;
 
-export const timeZoneSchema = z.string().min(1).max(64).refine(isValidTimeZone);
+/** The longest name of a time zone; the IANA database's own take half of it at most. */
+export const TIME_ZONE_MAX = 64;
+
+export const timeZoneSchema = z.string().min(1).max(TIME_ZONE_MAX).refine(isValidTimeZone);
 
 const hourSchema = z.number().int().min(0).max(23);
 const minuteSchema = z.number().int().min(0).max(59);
@@ -214,7 +223,7 @@ export type TriggerInputDto = z.infer<typeof triggerInputSchema>;
  * field must not make.
  */
 export const automationLaunchSchema = z.object({
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   permission: z.enum(AUTOMATION_PERMISSIONS).default('auto'),
   effort: z.enum(SESSION_EFFORTS).optional(),
 });
@@ -246,7 +255,7 @@ const repositoriesSchema = z
  */
 const automationFields = z.object({
   /** Where it runs: the project it is listed under, its repositories and host. */
-  projectId: uuidSchema,
+  projectId: projectIdSchema,
   repositories: repositoriesSchema,
   /**
    * Where each run's session runs: on the host (the default), in Claude Code's
@@ -255,7 +264,7 @@ const automationFields = z.object({
    */
   place: z.enum(AUTOMATION_PLACES),
   /** The host a run starts on, or starts the cloud session from; null at a vendor. */
-  hostId: uuidSchema.nullable(),
+  hostId: hostIdSchema.nullable(),
   /** Task. */
   name: displayNameSchema,
   /** Trigger: any trigger starts a run. */
@@ -273,7 +282,7 @@ const automationFields = z.object({
   /** What a firing does while a run of this automation is still live. Null inherits the workspace's. */
   overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
   /** This automation's own hourly cap, under the workspace's. Null inherits. */
-  maxRunsPerHour: z.number().int().min(1).max(1000).nullable().optional(),
+  maxRunsPerHour: z.number().int().min(1).max(AUTOMATION_RUNS_PER_HOUR_MAX).nullable().optional(),
 });
 
 /**
@@ -364,7 +373,7 @@ const automationsPageFields = paginationSchema.extend({
  * would show under the other filters.
  */
 export const listAutomationsQuerySchema = automationsPageFields.extend({
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
 });
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
@@ -372,7 +381,7 @@ export type ListAutomationsQueryInput = z.input<typeof listAutomationsQuerySchem
 
 /** `GET /automations/routines`: the same page over every bot's routines, narrowed to a bot. */
 export const listRoutinesQuerySchema = automationsPageFields.extend({
-  botId: uuidSchema.optional(),
+  botId: botIdSchema.optional(),
 });
 
 export type ListRoutinesQueryDto = z.infer<typeof listRoutinesQuerySchema>;
@@ -401,6 +410,15 @@ export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>
 
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
+
+/** The window the runs list reads when a reader names none. */
+export const RUN_WINDOW_DEFAULT = '30d' satisfies RunWindow;
+
+/** The most runs one page of the Runs tab holds. */
+export const RUNS_LIMIT_MAX = 100;
+
+/** The runs on a page when a reader names no number. */
+export const RUNS_PAGE_SIZE = 10;
 
 /**
  * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
@@ -449,10 +467,10 @@ const statusListSchema = z.preprocess(
  */
 export const listAutomationRunsQuerySchema = z
   .object({
-    automationId: uuidSchema.optional(),
-    projectId: uuidSchema.optional(),
+    automationId: automationIdSchema.optional(),
+    projectId: projectIdSchema.optional(),
     status: statusListSchema.optional(),
-    window: z.enum(RUN_WINDOWS).default('30d'),
+    window: z.enum(RUN_WINDOWS).default(RUN_WINDOW_DEFAULT),
     /**
      * Calendar days in `timeZone`, both included: the console's period picker.
      * Given together, they win over `window`.
@@ -462,7 +480,7 @@ export const listAutomationRunsQuerySchema = z
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
     page: paginationSchema.shape.page,
-    limit: z.coerce.number<number>().int().min(1).max(100).default(10),
+    limit: z.coerce.number<number>().int().min(1).max(RUNS_LIMIT_MAX).default(RUNS_PAGE_SIZE),
   })
   .superRefine(checkPickedDays);
 
@@ -474,9 +492,9 @@ export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQueryS
  */
 export const runHistoryQuerySchema = z
   .object({
-    automationId: uuidSchema.optional(),
-    projectId: uuidSchema.optional(),
-    days: z.coerce.number<number>().int().min(1).max(90).default(30),
+    automationId: automationIdSchema.optional(),
+    projectId: projectIdSchema.optional(),
+    days: z.coerce.number<number>().int().min(1).max(RUN_RANGE_MAX_DAYS).default(RUN_HISTORY_DAYS),
     /**
      * Calendar days in `timezone`, both included: the period the runs list
      * picked. Given together, they win over `days`.

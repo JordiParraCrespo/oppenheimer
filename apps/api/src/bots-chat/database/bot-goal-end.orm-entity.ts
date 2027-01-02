@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_GOAL_ENDINGS, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -8,20 +9,17 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 @Entity('bot_goal_end')
 @Index('IDX_bot_goal_end_bot', ['organizationId', 'botId', 'endedAt'])
 @Index('IDX_bot_goal_end_ended', ['organizationId', 'endedAt'])
-@Check(
-  'CHK_bot_goal_end_ending',
-  `"ending" IN ('met', 'stopped', 'cleared', 'exhausted', 'replaced')`,
-)
+@Check('CHK_bot_goal_end_ending', `"ending" IN (${sqlList(BOT_GOAL_ENDINGS)})`)
 @Check('CHK_bot_goal_end_counts', `"continuations" >= 0 AND "tokensUsed" >= 0`)
 export class BotGoalEndOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_goal_end' })
   goalId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   ending!: string;

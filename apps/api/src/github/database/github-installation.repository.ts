@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { IsNull, Not, Repository } from 'typeorm';
 import {
@@ -49,7 +50,10 @@ export class GithubInstallationRepository
     super();
   }
 
-  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+  async namesUserOutside(
+    userId: UserId,
+    organizationIds: readonly OrganizationId[],
+  ): Promise<boolean> {
     const [row]: { held: boolean }[] = await this.repository.query(
       `SELECT EXISTS (
          SELECT 1 FROM "github_installation"
@@ -153,7 +157,7 @@ export class GithubInstallationRepository
   }
 
   async findDisconnectedForOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubInstallationId: number,
   ): Promise<Option<GithubInstallationEntity>> {
     const record = await this.unscopedQuery(

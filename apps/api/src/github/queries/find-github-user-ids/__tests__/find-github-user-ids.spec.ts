@@ -1,4 +1,6 @@
+import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   githubTokenRepositoryFake,
   githubUserGrantRepositoryFake,
@@ -17,7 +19,7 @@ const CHECKED_AT = new Date('2026-12-01T10:00:00Z');
 
 function grantOf(githubUserId: number): GithubUserGrantRecord {
   return {
-    userId: 'user-pau',
+    userId: testId('user-pau'),
     githubUserId,
     login: 'pau',
     accessTokenSealed: Buffer.from('sealed'),
@@ -30,7 +32,7 @@ function grantOf(githubUserId: number): GithubUserGrantRecord {
 function tokenOf(githubUserId: number): GithubTokenRecord {
   return {
     id: `token-${githubUserId}`,
-    userId: 'user-pau',
+    userId: testId('user-pau'),
     label: 'Laptop',
     kind: 'classic',
     githubUserId,
@@ -48,7 +50,7 @@ function tokenOf(githubUserId: number): GithubTokenRecord {
 
 function handler(grant: number | null, tokens: number[]) {
   const grants = githubUserGrantRepositoryFake({
-    findByUserId: async () => (grant === null ? null : grantOf(grant)),
+    findByUserId: async () => (grant === null ? None : Some(grantOf(grant))),
   });
   const store = githubTokenRepositoryFake({
     findOwn: async () => tokens.map(tokenOf),
@@ -63,7 +65,7 @@ function handler(grant: number | null, tokens: number[]) {
 describe('FindGithubUserIdsQueryHandler', () => {
   it("answers the connected account's id and every token's, each once", async () => {
     const { run, grants, store } = handler(5101, [5101, 7702]);
-    expect(await run.execute(new FindGithubUserIdsQuery({ userId: 'user-pau' }))).toEqual([
+    expect(await run.execute(new FindGithubUserIdsQuery({ userId: testId('user-pau') }))).toEqual([
       '5101',
       '7702',
     ]);
@@ -71,8 +73,17 @@ describe('FindGithubUserIdsQueryHandler', () => {
     expect(store.findOwn).toHaveBeenCalledWith('user-pau');
   });
 
+  it('answers the connected account’s id to a person with no token', async () => {
+    const { run } = handler(5101, []);
+    expect(await run.execute(new FindGithubUserIdsQuery({ userId: testId('user-pau') }))).toEqual([
+      '5101',
+    ]);
+  });
+
   it('answers none for a person who connected nothing', async () => {
     const { run } = handler(null, []);
-    expect(await run.execute(new FindGithubUserIdsQuery({ userId: 'user-ana' }))).toEqual([]);
+    expect(await run.execute(new FindGithubUserIdsQuery({ userId: testId('user-ana') }))).toEqual(
+      [],
+    );
   });
 });

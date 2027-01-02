@@ -6,6 +6,9 @@
  * `bot-whatsapp-wake.integration.spec.ts`.
  */
 
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -28,7 +31,7 @@ import { OggOpusVoiceNoteDecoderAdapter } from '../../../infrastructure/ogg-opus
 import { TranscribeWhatsappVoiceNoteCommand } from '../transcribe-whatsapp-voice-note.command';
 import { TranscribeWhatsappVoiceNoteCommandHandler } from '../transcribe-whatsapp-voice-note.command-handler';
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
 /** One second of a 440 Hz tone as WhatsApp records a voice note: Ogg/Opus, mono, 12 kbit/s (made with ffmpeg). */
 const NOTE = Buffer.from(
   [
@@ -68,8 +71,8 @@ const NOTE = Buffer.from(
 
 const account = WhatsappAccountEntity.link({
   organizationId: ORG,
-  userId: '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5',
-  hostId: '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5',
+  userId: testId('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5'),
+  hostId: testId('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5'),
   label: 'Spare',
 });
 
@@ -106,7 +109,7 @@ function setup(opts: {
       organizationId === ORG && id === account.id ? Some(account) : None,
   };
   const messages: Pick<WhatsappMessageRepositoryPort, 'findById' | 'saveTranscript'> = {
-    findById: vi.fn(async () => (opts.message === undefined ? voiceNote() : opts.message)),
+    findById: vi.fn(async () => (opts.message === null ? None : Some(opts.message ?? voiceNote()))),
     saveTranscript: vi.fn(async () => {}),
   };
   const device: Pick<WhatsappDevicePort, 'voiceNote'> = {
@@ -149,6 +152,7 @@ describe('TranscribeWhatsappVoiceNoteCommandHandler', () => {
 
     await expect(run()).resolves.toBe('[voice note, 0:12] Call the bank tomorrow');
 
+    expect(messages.findById).toHaveBeenCalledWith(expect.anything(), 'row-1');
     expect(device.voiceNote).toHaveBeenCalledWith(
       account.hostId,
       '34600999888@s.whatsapp.net',

@@ -1,4 +1,12 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_LEDGER_ORIGINS,
+  BOT_PROVIDERS,
+  BOT_TURN_FAILURES,
+  type BotId,
+  MODEL_ID_MAX,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,19 +26,13 @@ const PK = 'PK_bot_usage';
  */
 @Entity('bot_usage')
 @Index('IDX_bot_usage_hour', ['organizationId', 'hourStart'])
-@Check(
-  'CHK_bot_usage_origin',
-  `"origin" IN ('message', 'approval', 'question', 'routine', 'subscription', 'goal', 'loop', 'telegram', 'whatsapp', 'slack', 'github', 'check_back', 'background')`,
-)
+@Check('CHK_bot_usage_origin', `"origin" IN (${sqlList(BOT_LEDGER_ORIGINS)})`)
 @Check('CHK_bot_usage_status', `"status" IN ('completed', 'cancelled', 'failed')`)
 @Check(
   'CHK_bot_usage_failure',
-  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other'))`,
+  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN (${sqlList(BOT_TURN_FAILURES)}))`,
 )
-@Check(
-  'CHK_bot_usage_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
-)
+@Check('CHK_bot_usage_provider', `"provider" IN (${sqlList(BOT_PROVIDERS)})`)
 @Check('CHK_bot_usage_model', `char_length("model") > 0`)
 @Check(
   'CHK_bot_usage_counts',
@@ -42,10 +44,10 @@ const PK = 'PK_bot_usage';
 )
 export class BotUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  botId!: string;
+  botId!: BotId;
 
   @PrimaryColumn({ type: TIMESTAMP_COLUMN_TYPE, primaryKeyConstraintName: PK })
   hourStart!: Date;
@@ -64,7 +66,7 @@ export class BotUsageOrmEntity {
   @PrimaryColumn({ type: 'varchar', length: 16, primaryKeyConstraintName: PK })
   provider!: string;
 
-  @PrimaryColumn({ type: 'varchar', length: 128, primaryKeyConstraintName: PK })
+  @PrimaryColumn({ type: 'varchar', length: MODEL_ID_MAX, primaryKeyConstraintName: PK })
   model!: string;
 
   @Column({ type: 'integer', default: 0 })

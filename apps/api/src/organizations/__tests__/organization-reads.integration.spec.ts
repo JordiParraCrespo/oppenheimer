@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
@@ -51,8 +54,8 @@ describe('reading organizations and members (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function seedUser(name = 'Ada'): Promise<string> {
-    const id = randomUUID();
+  async function seedUser(name = 'Ada'): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, $2, $3, $2, 'L')`,
@@ -61,8 +64,8 @@ describe('reading organizations and members (integration)', () => {
     return id;
   }
 
-  async function seedOrganization(...userIds: string[]): Promise<string> {
-    const id = randomUUID();
+  async function seedOrganization(...userIds: UserId[]): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id}`],
@@ -76,7 +79,7 @@ describe('reading organizations and members (integration)', () => {
     return id;
   }
 
-  async function seedTeam(organizationId: string, ...userIds: string[]): Promise<string> {
+  async function seedTeam(organizationId: OrganizationId, ...userIds: UserId[]): Promise<string> {
     const id = randomUUID();
     await dataSource.query(
       `INSERT INTO "team" ("id", "name", "organizationId") VALUES ($1, 'Core', $2)`,
@@ -92,7 +95,7 @@ describe('reading organizations and members (integration)', () => {
   }
 
   /** A role called `name`, held by `userId` in `organizationId`, or everywhere when null. */
-  async function assignRole(name: string, userId: string, organizationId: string | null) {
+  async function assignRole(name: string, userId: UserId, organizationId: OrganizationId | null) {
     const id = randomUUID();
     await dataSource.query(
       `INSERT INTO "role" ("id", "name", "description", "isSystem", "permissions", "organizationId")
@@ -110,8 +113,8 @@ describe('reading organizations and members (integration)', () => {
 
   it('lists the organizations a person is in, and only those their credential is pinned to', async () => {
     const [ada, grace] = [await seedUser(), await seedUser()];
-    const mine = [await seedOrganization(ada), await seedOrganization(ada, grace)];
-    const theirs = await seedOrganization(grace);
+    const mine = [await seedOrganization(testId(ada)), await seedOrganization(ada, grace)];
+    const theirs = await seedOrganization(testId(grace));
 
     const all = await organizations.findOrganizationsOf(
       { userId: ada, allowed: null },
@@ -144,9 +147,9 @@ describe('reading organizations and members (integration)', () => {
   it('leaves out a workspace of an organization the person has left', async () => {
     const ada = await seedUser();
     const [joined, left] = [await seedOrganization(ada), await seedOrganization()];
-    const team = await seedTeam(joined, ada);
+    const team = await seedTeam(testId(joined), ada);
     await seedTeam(joined);
-    await seedTeam(left, ada);
+    await seedTeam(testId(left), ada);
 
     const read = (allowed: string[] | null) =>
       organizations.findWorkspacesOf({ userId: ada, allowed }, { limit: 10 });
@@ -157,8 +160,8 @@ describe('reading organizations and members (integration)', () => {
 
   it('lists the workspaces of one organization', async () => {
     const [mine, theirs] = [await seedOrganization(), await seedOrganization()];
-    const team = await seedTeam(mine);
-    await seedTeam(theirs);
+    const team = await seedTeam(testId(mine));
+    await seedTeam(testId(theirs));
 
     const page = await organizations.findWorkspacesIn(mine, { limit: 10 });
 
@@ -168,11 +171,11 @@ describe('reading organizations and members (integration)', () => {
   it('finds a membership only in the organization it is in', async () => {
     const ada = await seedUser();
     const [mine, other] = [await seedOrganization(ada), await seedOrganization()];
-    const found = (await members.findMembership(mine, ada)).unwrap();
+    const found = (await members.findMembership(testId(mine), ada)).unwrap();
 
     expect(found.userId).toBe(ada);
     expect((await members.findMembershipById(mine, found.id)).isSome()).toBe(true);
-    expect((await members.findMembership(other, ada)).isNone()).toBe(true);
+    expect((await members.findMembership(testId(other), ada)).isNone()).toBe(true);
     expect((await members.findMembershipById(other, found.id)).isNone()).toBe(true);
   });
 
@@ -182,7 +185,7 @@ describe('reading organizations and members (integration)', () => {
     ['\\', 'Ada\\L'],
   ])('reads "%s" in a search as itself, not as a wildcard', async (search, name) => {
     const [match, plain] = [await seedUser(name), await seedUser('Grace')];
-    const organizationId = await seedOrganization(match, plain);
+    const organizationId = await seedOrganization(testId(match), plain);
 
     const found = await members.findMembers(organizationId, { search });
 
@@ -193,12 +196,12 @@ describe('reading organizations and members (integration)', () => {
   // organization would list its holder under that role in another.
   it('matches a role held here or everywhere, never one held in another organization', async () => {
     const [here, everywhere, elsewhere] = [await seedUser(), await seedUser(), await seedUser()];
-    const organizationId = await seedOrganization(here, everywhere, elsewhere);
-    const other = await seedOrganization(elsewhere);
+    const organizationId = await seedOrganization(testId(here), everywhere, elsewhere);
+    const other = await seedOrganization(testId(elsewhere));
     const name = `Reviewer ${randomUUID()}`;
     const roleIds = [
       await assignRole(name, here, organizationId),
-      await assignRole(name, everywhere, null),
+      await assignRole(name, testId(everywhere), null),
       await assignRole(name, elsewhere, other),
     ];
 

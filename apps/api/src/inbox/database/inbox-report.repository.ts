@@ -8,7 +8,7 @@ import {
   keysetPage,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
-import type { InboxReportStatus } from '@oppenheimer/shared';
+import type { InboxReportStatus, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { InboxReportEntity } from '../domain/inbox-report.entity';
@@ -47,14 +47,14 @@ export class InboxReportRepository implements InboxReportRepositoryPort {
     report.clearEvents();
   }
 
-  async findOne(organizationId: string, id: string): Promise<Option<InboxReportEntity>> {
+  async findOne(organizationId: OrganizationId, id: string): Promise<Option<InboxReportEntity>> {
     // PK_inbox_report.
     const record = await this.repository.findOne({ where: { id, organizationId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findPage(
-    organizationId: string,
+    organizationId: OrganizationId,
     status: InboxReportStatus,
     limit: number,
     after?: KeysetCursor,

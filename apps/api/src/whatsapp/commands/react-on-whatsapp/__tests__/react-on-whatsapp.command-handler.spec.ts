@@ -1,4 +1,6 @@
 import { Logger } from '@nestjs/common';
+import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -37,9 +39,9 @@ const CHAT = '34600333444@s.whatsapp.net';
 
 function account(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
+    hostId: testId('host-1'),
     label: 'Spare',
   });
 }
@@ -70,7 +72,7 @@ function messages(message: WhatsappMessage) {
   return guarded(
     whatsappMessageRepositoryFake({
       findById: vi.fn<WhatsappMessageRepositoryPort['findById']>(async (_ref, id) =>
-        id === message.id ? message : null,
+        id === message.id ? Some(message) : None,
       ),
     }),
   );
@@ -105,7 +107,7 @@ function setup(outcome: WhatsappSendOutcome) {
         chatId: CHAT,
         messageRowId: message.id,
         emoji: '👍',
-        botId: 'bot-1',
+        botId: testId('bot-1'),
       }),
     );
   return { linked, host, react };

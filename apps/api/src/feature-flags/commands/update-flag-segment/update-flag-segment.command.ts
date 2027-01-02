@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { FlagCondition } from '@oppenheimer/shared/feature-flags';
 
 export class UpdateFlagSegmentCommand extends CommandBase {
@@ -6,7 +7,7 @@ export class UpdateFlagSegmentCommand extends CommandBase {
   readonly name?: string;
   readonly description?: string | null;
   readonly conditions?: FlagCondition[];
-  readonly actorId: string | null;
+  readonly actorId: UserId | null;
   readonly comment?: string;
 
   constructor(props: CommandProps<UpdateFlagSegmentCommand>) {

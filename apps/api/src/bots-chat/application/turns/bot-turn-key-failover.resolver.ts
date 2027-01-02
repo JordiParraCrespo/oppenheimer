@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotEngine, BotEngineEvent, BotSteering } from '@oppenheimer/backend-agents';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import type {
   TurnCredential,
@@ -16,7 +16,6 @@ import { type TranscriptWrite, TurnTranscript } from './turn-transcript.policy';
 /** What a run of the engine needs besides the turn: where it writes, and what watches it. */
 export interface BotTurnRunIo {
   signal: AbortSignal;
-  scratchDir: string;
   write: (written: TranscriptWrite) => Promise<void>;
   saw: (event: BotEngineEvent) => void;
 }
@@ -59,6 +58,7 @@ export class BotTurnKeyFailoverResolver {
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
     private readonly context: BotTurnContextResolver,
     private readonly steering: BotSteeringFactory,
+    private readonly clock: Clock,
   ) {}
 
   async run(turn: BotTurnEntity, first: ResolvedBotTurn, io: BotTurnRunIo): Promise<BotTurnRun> {
@@ -67,13 +67,9 @@ export class BotTurnKeyFailoverResolver {
       const run = await this.attempt(turn, shape, io, attempt < MODEL_PROVIDER_KEYS_MAX);
       const { organizationId, provider } = turn;
       if (run.refusedForCredit) {
-        const next = await this.credentials.spent(
-          organizationId,
-          provider,
-          shape.credential,
-          new Date(),
-        );
-        const again = next && run.heldBack ? await this.context.resolve(turn, new Date()) : null;
+        const now = this.clock.now().toDate();
+        const next = await this.credentials.spent(organizationId, provider, shape.credential, now);
+        const again = next && run.heldBack ? await this.context.resolve(turn, now) : null;
         if (again) {
           this.logger.log({
             message: 'A bot turn moved to its provider’s next key',
@@ -127,7 +123,7 @@ export class BotTurnKeyFailoverResolver {
           };
         })()
       : undefined;
-    const request = { ...shape.request, signal: io.signal, scratchDir: io.scratchDir, steering };
+    const request = { ...shape.request, signal: io.signal, steering };
     let wrote = false;
     let heldBack: BotEngineEvent | null = null;
     let refusedForCredit = false;

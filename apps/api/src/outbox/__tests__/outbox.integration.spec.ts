@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   type OutboxMessageRecord,
   OutboxMessageSchema,
@@ -190,7 +191,7 @@ describe('the outbox table (integration)', () => {
     });
 
     it('deletes only processed rows older than the cutoff, at most a batch at a time', async () => {
-      const cutoff = new Date(Date.now() - 7 * 86_400_000);
+      const cutoff = Time.now().subtract(Duration.days(7)).toDate();
       await expect(outbox.deleteProcessedBefore(cutoff, 2)).resolves.toBe(2);
       await expect(outbox.deleteProcessedBefore(cutoff, 2)).resolves.toBe(1);
       await expect(outbox.deleteProcessedBefore(cutoff, 2)).resolves.toBe(0);

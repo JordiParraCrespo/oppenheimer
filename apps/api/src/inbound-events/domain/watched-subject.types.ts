@@ -1,4 +1,4 @@
-import type { GmailTrackDto } from '@oppenheimer/shared';
+import type { GmailTrackDto, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * A subject some live trigger watches, and what the triggers on it narrow
@@ -7,7 +7,7 @@ import type { GmailTrackDto } from '@oppenheimer/shared';
  * depends on what that trigger alone has told before.
  */
 export interface WatchedSubject {
-  organizationId: string;
+  organizationId: OrganizationId;
   subjectRef: string;
   filters: (string | null)[];
   tracked: TrackedWatch[];

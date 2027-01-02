@@ -1,13 +1,14 @@
 import { None, type Option, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import type { Membership } from '../../../domain/membership.types';
 import { GetMembershipQuery } from '../get-membership.query';
 import { GetMembershipQueryHandler } from '../get-membership.query-handler';
 
 const membership: Membership = {
   id: 'm1',
-  organizationId: 'org-b',
-  userId: 'u1',
+  organizationId: testId('org-b'),
+  userId: testId('u1'),
   role: 'owner',
   createdAt: new Date('2026-09-27T00:00:00Z'),
   user: {
@@ -37,7 +38,7 @@ describe('GetMembershipQueryHandler', () => {
     const handler = new GetMembershipQueryHandler(members);
 
     const result = await handler.execute(
-      new GetMembershipQuery({ organizationId: 'org-b', userId: 'u1' }),
+      new GetMembershipQuery({ organizationId: testId('org-b'), userId: testId('u1') }),
     );
 
     expect(members.findMembership).toHaveBeenCalledWith('org-b', 'u1');
@@ -48,7 +49,9 @@ describe('GetMembershipQueryHandler', () => {
     const handler = new GetMembershipQueryHandler(membersAnswering(None));
 
     await expect(
-      handler.execute(new GetMembershipQuery({ organizationId: 'org-b', userId: 'u1' })),
+      handler.execute(
+        new GetMembershipQuery({ organizationId: testId('org-b'), userId: testId('u1') }),
+      ),
     ).rejects.toMatchObject({ code: 'ORG_003' });
   });
 });

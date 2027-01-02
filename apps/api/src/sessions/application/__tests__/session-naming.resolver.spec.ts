@@ -1,19 +1,23 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { LlmError, LlmService } from '@oppenheimer/backend-llm';
+import { Option } from 'oxide.ts';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
-import type {
-  UtilityLlm,
-  UtilityLlmPort,
-} from '../../../bots/application/model-access/utility-llm.port';
+import { testId } from '../../../__tests__/ids.spec-support';
+import { utilityLlmFake } from '../../../bots/__tests__/bots-ports.spec-support';
+import type { UtilityLlm } from '../../../bots/application/model-access/utility-llm.port';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../__tests__/session-rows.spec-support';
 import { sessionConversationResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
-import { sessionCloudChatRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
+import {
+  sessionCloudChatRepositoryFake,
+  sessionTranscriptFake,
+} from '../../__tests__/sessions-ports.spec-support';
 import type {
   CloudChatLine,
   SessionCloudChatRepositoryPort,
@@ -36,11 +40,11 @@ import type {
 type NameSource = WorkSessionProps['nameSource'];
 
 const session = (nameSource: NameSource = null) =>
-  storedSession('session-1', { name: 'Fix the bug', nameSource });
+  storedSession(testId('session-1'), { name: 'Fix the bug', nameSource });
 
 /** A Claude Code cloud session whose chat its hook sends here. */
 const cloudSession = (nameSource: NameSource = 'model') =>
-  storedSession('session-1', {
+  storedSession(testId('session-1'), {
     name: 'Fix the bug',
     nameSource,
     hostId: null,
@@ -90,7 +94,7 @@ function repository(lastMark: ConversationMark | null = null): WorkSessionReposi
     appendEvents: async () => appended,
     appendEventsIf: async () => appended,
     appendConversationName: async () => true,
-    findConversationNameMark: async () => lastMark,
+    findConversationNameMark: async () => Option(lastMark),
   });
 }
 
@@ -109,20 +113,20 @@ const line = (
   });
 
 /** A conversation short enough that the read from its end holds all of it. */
-function transcript(...entries: string[]): SessionTranscriptPort {
+function transcript(...entries: string[]) {
   const outcome: SessionTranscriptOutcome = {
     kind: 'page',
     page: { entries, from: 0, next: 5_000, atEnd: true, conversation: 'c1' },
   };
-  return { read: vi.fn().mockResolvedValue(outcome) };
+  return sessionTranscriptFake({ read: async () => outcome });
 }
 
 /** A cloud session's stored chat: the lines numbered from `first` on. */
 function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
   const held: CloudChatLine[] = lines.map((line, index) => ({ seq: first + index, line }));
   return sessionCloudChatRepositoryFake({
-    findLastLines: vi.fn(async (_id: string, limit: number) => held.slice(-limit)),
-    findLines: vi.fn(async (_id: string, _from: number | undefined, limit: number) =>
+    findLastLines: vi.fn(async (_org: string, _id: string, limit: number) => held.slice(-limit)),
+    findLines: vi.fn(async (_org: string, _id: string, _from: number | undefined, limit: number) =>
       held.slice(0, limit),
     ),
   });
@@ -131,7 +135,8 @@ function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
 /** The runner's word on what the agent does now. */
 const agentObserved = (state: string) =>
   WorkSessionEventEntity.createNew({
-    sessionId: 'session-1',
+    occurredAt: new Date(),
+    sessionId: testId('session-1'),
     seq: 1,
     idempotencyKey: 'run-1:1',
     source: 'runner',
@@ -139,12 +144,13 @@ const agentObserved = (state: string) =>
     payload: { state },
   });
 
-const noTranscript = (): SessionTranscriptPort => ({ read: vi.fn() });
+const noTranscript = () => sessionTranscriptFake();
 
 /** The workspace on automatic: the server's model when it has one, else none. */
-const serverModel = (client: LlmService): UtilityLlmPort => ({
-  for: async () => (client.isConfigured() ? { llm: client, sampling: true } : null),
-});
+const serverModel = (client: LlmService) =>
+  utilityLlmFake({
+    for: async () => (client.isConfigured() ? { llm: client, sampling: true } : null),
+  });
 
 function namer(
   sessions: WorkSessionRepositoryPort,
@@ -158,6 +164,7 @@ function namer(
     new SessionConversationResolver(transcripts, chat),
     serverModel(client),
     values,
+    systemClock,
   );
 }
 
@@ -237,8 +244,9 @@ describe('SessionNamingResolver.propose', () => {
     const resolver = new SessionNamingResolver(
       repository(),
       sessionConversationResolverFake(),
-      { for: async () => own },
+      utilityLlmFake({ for: async () => own }),
       config({ 'sessions.namerModel': 'server-namer' }),
+      systemClock,
     );
 
     await expect(resolver.propose(session(), 'the wallet is empty')).resolves.toEqual({
@@ -253,20 +261,21 @@ describe('SessionNamingResolver.propose', () => {
 
   it('names from the prompt within the deadline when finding the model is slow', async () => {
     const client = llm(answer('never'));
-    const stuck: UtilityLlmPort = { for: () => new Promise(() => {}) };
+    const stuck = utilityLlmFake({ for: () => new Promise(() => {}) });
     const resolver = new SessionNamingResolver(
       repository(),
       sessionConversationResolverFake(),
       stuck,
       config({ 'sessions.namerTimeoutMs': 20 }),
+      systemClock,
     );
 
-    const started = Date.now();
+    const started = performance.now();
     await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
       name: 'Add dark mode',
       source: 'prompt',
     });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(performance.now() - started).toBeLessThan(1_000);
     expect(client.complete).not.toHaveBeenCalled();
   });
 
@@ -278,8 +287,8 @@ describe('SessionNamingResolver.propose', () => {
       vi.restoreAllMocks();
     });
 
-    /** The model's budget when finding it took `elapsedMs` of 1500 and the wall clock stepped by `stepMs`. */
-    async function budgetAfter(elapsedMs: number, stepMs = 0) {
+    /** The model's budget when finding it took `elapsedMs` of 1500 and the wall clock stepped by `step`. */
+    async function budgetAfter(elapsedMs: number, step = Duration.ZERO) {
       let monotonic = 0;
       vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
       vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -287,14 +296,15 @@ describe('SessionNamingResolver.propose', () => {
       const resolver = new SessionNamingResolver(
         repository(),
         sessionConversationResolverFake(),
-        {
+        utilityLlmFake({
           for: async () => {
             monotonic += elapsedMs;
-            vi.setSystemTime(NOW + stepMs);
+            vi.setSystemTime(Time.fromEpochMilliseconds(NOW).add(step).toDate());
             return { llm: client, sampling: true };
           },
-        },
+        }),
         config(),
+        systemClock,
       );
       const proposal = await resolver.propose(session(), 'add dark mode');
       return { source: proposal?.source, timeoutMs: client.complete.mock.calls[0]?.[0].timeoutMs };
@@ -303,8 +313,8 @@ describe('SessionNamingResolver.propose', () => {
     // What breaks this: a budget read off the wall clock. Set on, it cancels a
     // call that had time left; set back, a create waits an hour for a title.
     it.each([
-      ['set on an hour', 3_600_000],
-      ['set back an hour', -3_600_000],
+      ['set on an hour', Duration.hours(1)],
+      ['set back an hour', Duration.hours(-1)],
     ])('is what is left of the deadline when the clock is %s', async (_, step) => {
       await expect(budgetAfter(400, step)).resolves.toEqual({ source: 'model', timeoutMs: 1_100 });
     });
@@ -326,19 +336,20 @@ describe('SessionNamingResolver.propose', () => {
 
   it('sends the prompt nowhere when the workspace chose no model, and names it from its words', async () => {
     const client = llm(answer('never'));
-    const off = vi.fn(async () => null);
+    const off = utilityLlmFake({ for: async () => null });
     const resolver = new SessionNamingResolver(
       repository(),
       sessionConversationResolverFake(),
-      { for: off },
+      off,
       config(),
+      systemClock,
     );
 
     await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
       name: 'Add dark mode',
       source: 'prompt',
     });
-    expect(off).toHaveBeenCalledWith('org-1', expect.any(Date));
+    expect(off.for).toHaveBeenCalledWith('org-1', expect.any(Date));
     expect(client.complete).not.toHaveBeenCalled();
   });
 
@@ -457,7 +468,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
 
   it('names a long conversation from its first and latest prompts, marking what was left out', async () => {
     const latest = ['three', 'four', 'five', 'six', 'seven'].map((text) => line('user', text));
-    const reader: SessionTranscriptPort = {
+    const reader = sessionTranscriptFake({
       read: vi
         .fn()
         .mockResolvedValueOnce({
@@ -474,7 +485,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
             conversation: 'c1',
           },
         }),
-    };
+    });
     const sessions = repository();
     const client = llm(answer('Seven'));
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
@@ -491,7 +502,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
 
   it('counts an entry both reads found once, by its id', async () => {
     const two = line('user', 'two', {}, 'u-two');
-    const reader: SessionTranscriptPort = {
+    const reader = sessionTranscriptFake({
       read: vi
         .fn()
         .mockResolvedValueOnce({
@@ -514,7 +525,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
             conversation: 'c1',
           },
         }),
-    };
+    });
     const client = llm(answer('Three'));
     await namer(repository(), reader, client, config()).nameFromBatch(session('model'), answered);
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
@@ -523,7 +534,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
   });
 
   it('keeps two prompts that only read alike, where the reads meet', async () => {
-    const reader: SessionTranscriptPort = {
+    const reader = sessionTranscriptFake({
       read: vi
         .fn()
         .mockResolvedValueOnce({
@@ -546,7 +557,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
             conversation: 'c1',
           },
         }),
-    };
+    });
     const client = llm(answer('Continue'));
     const sessions = repository();
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
@@ -576,7 +587,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
   });
 
   it('names nothing when another conversation opened between the two reads', async () => {
-    const reader: SessionTranscriptPort = {
+    const reader = sessionTranscriptFake({
       read: vi
         .fn()
         .mockResolvedValueOnce({
@@ -599,7 +610,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
             conversation: 'c2',
           },
         }),
-    };
+    });
     const sessions = repository();
     const client = llm(answer('never'));
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
@@ -676,7 +687,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
 
   it('titles nothing from one prompt when the conversation opened with other lines', async () => {
     const only = line('user', 'only prompt', {}, 'u-only');
-    const reader: SessionTranscriptPort = {
+    const reader = sessionTranscriptFake({
       read: vi
         .fn()
         .mockResolvedValueOnce({
@@ -699,7 +710,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
             conversation: 'c1',
           },
         }),
-    };
+    });
     const client = llm(answer('never'));
     const sessions = repository();
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
@@ -832,7 +843,7 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
       chat,
     ).renameFromConversation(cloudSession());
     // One line read, to learn how far it has gone; nothing more.
-    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['session-1', 1]]);
+    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['org-1', 'session-1', 1]]);
     expect(client.complete).not.toHaveBeenCalled();
   });
 

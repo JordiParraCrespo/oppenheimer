@@ -3,6 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -37,14 +38,14 @@ export class ChangeEmailHttpController {
   @ApiResponse({ status: 202, description: 'Confirmation link sent to the new address' })
   @ApiProblemResponse({
     status: 400,
-    description: 'The new address is the current one',
-    code: 'PROFILE_009',
+    description: 'The new address is the current one, or an invalid body',
+    code: ['PROFILE_009', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 404, description: 'Profile not found', code: 'PROFILE_001' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async changeEmail(
     @Req() request: Request,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: ChangeEmailRequest,
   ): Promise<void> {
     await this.commandBus.execute(

@@ -1,8 +1,6 @@
-import { hostExecSchema } from '@oppenheimer/shared/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   describeHostCommand,
-  hostCommandIdOf,
   hostCommandSummary,
 } from '../application/hosts/bot-host-command.policy';
 
@@ -23,6 +21,12 @@ describe('describeHostCommand', () => {
     expect(text).toContain('Exit code 1.');
     expect(text).toContain('<command_output>\npartial\n</command_output>');
     expect(text.match(/<\/command_output>/g)).toHaveLength(2);
+  });
+
+  it('says a run a signal ended rather than an exit code of null', () => {
+    const text = describeHostCommand({ kind: 'ran', run: { ...run, exitCode: null } }, 'build-02');
+    expect(text).toContain('Ended by a signal.');
+    expect(text).not.toContain('Exit code');
   });
 
   it('says a run stopped at its timeout rather than inventing an exit code', () => {
@@ -60,14 +64,5 @@ describe('hostCommandSummary', () => {
     expect(hostCommandSummary(['python3', '-c', "print('hi')"], 'build-02')).toBe(
       "Run `python3 -c 'print('\\''hi'\\'')'` on build-02",
     );
-  });
-});
-
-describe('hostCommandIdOf', () => {
-  it('names one approval the same way every time, as a command id the link accepts', () => {
-    const id = hostCommandIdOf('approval-1');
-    expect(hostCommandIdOf('approval-1')).toBe(id);
-    expect(hostCommandIdOf('approval-2')).not.toBe(id);
-    expect(hostExecSchema.shape.commandId.safeParse(id).success).toBe(true);
   });
 });

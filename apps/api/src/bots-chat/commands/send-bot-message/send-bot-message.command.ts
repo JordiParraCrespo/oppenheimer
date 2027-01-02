@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { Scope } from '@oppenheimer/shared';
+import type { BotId, Scope } from '@oppenheimer/shared';
 
 export class SendBotMessageCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly content: string;
   /** Images uploaded to the bot and not sent yet, in the order attached. */
   readonly attachmentIds: readonly string[];

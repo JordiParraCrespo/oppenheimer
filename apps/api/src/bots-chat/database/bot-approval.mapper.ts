@@ -1,35 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { storableJson, storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import {
-  BOT_APPROVAL_REACHES,
-  type BotApprovalReach,
-  type BotApprovalStatus,
-  SCOPES,
-  type Scope,
-} from '@oppenheimer/shared';
+import { BOT_APPROVAL_REACHES, type BotApprovalStatus, knownScopes } from '@oppenheimer/shared';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { causeOfRecord } from '../domain/messages/bot-step-cause.policy';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
-
-/** The stored input, narrowed once: what the column holds is what the tool validated. */
-function asInput(raw: unknown): Record<string, unknown> {
-  return raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
-}
-
-/** The stored reach, narrowed once; anything else reads as none. */
-function asReach(raw: string | null | undefined): BotApprovalReach | null {
-  return BOT_APPROVAL_REACHES.includes(raw as BotApprovalReach) ? (raw as BotApprovalReach) : null;
-}
-
-/** The stored scopes, narrowed once; an unknown one is dropped, never widened to all. */
-function asScopes(raw: unknown): Scope[] | null {
-  if (raw === null || raw === undefined) return null;
-  return Array.isArray(raw)
-    ? raw.filter((scope): scope is Scope => SCOPES.includes(scope as Scope))
-    : [];
-}
 
 @Injectable()
 export class BotApprovalMapper
@@ -53,7 +29,8 @@ export class BotApprovalMapper
     record.subjectLabel = entity.subject?.label ?? null;
     record.sharesOutside = entity.sharesOutside;
     record.perCallOnly = entity.perCallOnly;
-    record.reviewNote = entity.reviewNote;
+    record.reviewNote = entity.reviewNote === null ? null : storableText(entity.reviewNote);
+    record.reviewCause = entity.reviewCause && storableJson(entity.reviewCause);
     record.reach = entity.reach;
     record.decidedByUserId = entity.decidedByUserId;
     record.decidedWithScopes = entity.decidedWithScopes ? [...entity.decidedWithScopes] : null;
@@ -72,7 +49,7 @@ export class BotApprovalMapper
         botId: record.botId,
         turnId: record.turnId,
         tool: record.tool,
-        input: asInput(record.input),
+        input: recordOf(record.input),
         summary: record.summary,
         status: record.status as BotApprovalStatus,
         result: record.result,
@@ -85,9 +62,10 @@ export class BotApprovalMapper
         sharesOutside: record.sharesOutside ?? false,
         perCallOnly: record.perCallOnly ?? false,
         reviewNote: record.reviewNote ?? null,
-        reach: asReach(record.reach),
+        reviewCause: causeOfRecord(record.reviewCause),
+        reach: oneOf(BOT_APPROVAL_REACHES, record.reach),
         decidedByUserId: record.decidedByUserId,
-        decidedWithScopes: asScopes(record.decidedWithScopes),
+        decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,
         callStartedAt: record.callStartedAt,
       },

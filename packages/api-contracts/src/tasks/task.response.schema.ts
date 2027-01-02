@@ -20,7 +20,7 @@ export const taskResponseSchema = z
     projectId: uuidSchema.meta({
       description: 'Always set: a task with no project is filed under the Unassigned one.',
     }),
-    milestoneId: uuidSchema.nullable().optional(),
+    milestoneId: uuidSchema.nullable().optional().meta({ description: 'Null when it is in none.' }),
     status: z.enum(TASK_STATUSES),
     rank: z.string().meta({
       description:
@@ -30,13 +30,16 @@ export const taskResponseSchema = z
     title: z.string().meta({ example: 'Biometric unlock on Android' }),
     notes: z.string().meta({ description: 'Free text; empty when there are none.' }),
     dueDate: calendarDateSchema.nullable().optional().meta({
-      description: 'A calendar day, read in the viewer’s timezone.',
+      description: 'A calendar day, read in the viewer’s timezone. Null when none is set.',
       example: '2026-10-07',
     }),
-    dueTime: z.string().nullable().optional().meta({ example: '09:00' }),
+    dueTime: z.string().nullable().optional().meta({
+      description: 'The time of day it is due, `HH:MM`; null when none is set.',
+      example: '09:00',
+    }),
     focusDate: calendarDateSchema.nullable().optional().meta({
       description:
-        'The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.',
+        'The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done. Null when it has none.',
       example: '2026-10-06',
     }),
     offTodo: z.boolean().meta({
@@ -48,12 +51,18 @@ export const taskResponseSchema = z
       description:
         'How much it matters, most first: urgent, high, medium or low; null when it has none. It never changes the order of a column.',
     }),
-    completedAt: instantSchema.nullable().optional(),
+    completedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it was completed; null while it is not Done.' }),
     blockedReason: z.string().nullable().optional().meta({
       description: 'Why the task waits on a person; null when it does not. Done clears it.',
       example: 'Waiting on the keystore fix for Pixel 6',
     }),
-    blockedAt: instantSchema.nullable().optional(),
+    blockedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it was blocked; null while it is not.' }),
     version: z.number().meta({
       description:
         'Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.',

@@ -8,18 +8,21 @@ import {
 import {
   BOT_PERMISSION_RULE_EFFECTS,
   BOT_PERMISSION_RULE_MAX,
+  type BotId,
   type BotPermissionRuleEffect,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 
 export interface BotPermissionRuleProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** `allow` lets a matching call run without a card; `ask` makes one ask. */
   effect: BotPermissionRuleEffect;
   /** The rule in the owner's words: "Merging is fine in acme/docs". */
   text: string;
   /** Who wrote it; null once that account is gone. */
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
 }
 
 /**
@@ -33,11 +36,11 @@ export class BotPermissionRuleEntity extends AggregateRoot<BotPermissionRuleProp
   }
 
   static write(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     effect: BotPermissionRuleEffect;
     text: string;
-    userId: string | null;
+    userId: UserId | null;
   }): BotPermissionRuleEntity {
     const rule = new BotPermissionRuleEntity({
       id: randomUUID(),
@@ -53,10 +56,10 @@ export class BotPermissionRuleEntity extends AggregateRoot<BotPermissionRuleProp
     return rule;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get effect(): BotPermissionRuleEffect {
@@ -65,7 +68,7 @@ export class BotPermissionRuleEntity extends AggregateRoot<BotPermissionRuleProp
   get text(): string {
     return this.props.text;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
 

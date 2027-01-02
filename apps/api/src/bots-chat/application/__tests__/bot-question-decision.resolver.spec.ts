@@ -1,7 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotQuestionAnswer, Scope } from '@oppenheimer/shared';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotQuestionAnswer,
+  botDefaultModel,
+  type OrganizationId,
+  type Scope,
+} from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
@@ -10,6 +14,7 @@ import {
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { AnswerBotQuestionCommand } from '../../commands/answer-bot-question/answer-bot-question.command';
 import { AnswerBotQuestionCommandHandler } from '../../commands/answer-bot-question/answer-bot-question.command-handler';
 import { DismissBotQuestionCommand } from '../../commands/dismiss-bot-question/dismiss-bot-question.command';
@@ -28,9 +33,10 @@ import { BotQuestionDecisionResolver } from '../questions/bot-question-decision.
  * decided, or one that loses the conditional write to a new message, is
  * `BOTS_037` and announces nothing.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -38,7 +44,7 @@ const scope: AccessScope = {
 
 function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[] | null } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -90,7 +96,7 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
     stream,
   );
   const answer = (answers: BotQuestionAnswer[], credentialScopes: Scope[] | null = null) =>
-    new AnswerBotQuestionCommandHandler(decisions).execute(
+    new AnswerBotQuestionCommandHandler(decisions, CALL_CLOCK).execute(
       new AnswerBotQuestionCommand({
         scope,
         botId: bot.id,
@@ -100,15 +106,15 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
         credentialScopes,
       }),
     );
-  const dismiss = (note: string | null) =>
-    new DismissBotQuestionCommandHandler(decisions).execute(
+  const dismiss = (note: string | null, credentialScopes: Scope[] | null = null) =>
+    new DismissBotQuestionCommandHandler(decisions, CALL_CLOCK).execute(
       new DismissBotQuestionCommand({
         scope,
         botId: bot.id,
         questionId: card.id,
         note,
         deciderName: 'Ana',
-        credentialScopes: null,
+        credentialScopes,
       }),
     );
   return { bot, card, questions, stream, answer, dismiss };
@@ -140,12 +146,20 @@ describe('answering and dismissing a card of questions', () => {
     });
   });
 
-  it('gives the next turn only what both the asking turn and the answering token cover', async () => {
-    const { questions, answer } = setup({ askedWith: ['bots:write', 'sessions:read'] });
-    await answer([{ picks: [0], other: null }], ['bots:write']);
-    const [, continuation] = questions.saveTransition.mock.calls[0];
-    expect(continuation?.turn.credentialScopes).toEqual(['bots:read', 'bots:write']);
-  });
+  it.each(['answering', 'dismissing'])(
+    'gives the next turn only what both the asking turn and the %s token cover',
+    async (decision) => {
+      const { card, questions, answer, dismiss } = setup({
+        askedWith: ['bots:write', 'sessions:read'],
+      });
+      if (decision === 'dismissing') await dismiss(null, ['bots:write']);
+      else await answer([{ picks: [0], other: null }], ['bots:write']);
+      // What the card keeps is what it was decided with, at the instant it was.
+      expect(card).toMatchObject({ decidedAt: CALL_AT, decidedWithScopes: ['bots:write'] });
+      const [, continuation] = questions.saveTransition.mock.calls[0];
+      expect(continuation?.turn.credentialScopes).toEqual(['bots:read', 'bots:write']);
+    },
+  );
 
   it('refuses answers that do not fit with BOTS_036, writing nothing', async () => {
     const { card, questions, answer } = setup();

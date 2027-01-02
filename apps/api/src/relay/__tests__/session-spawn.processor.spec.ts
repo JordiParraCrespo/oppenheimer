@@ -2,7 +2,9 @@ import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { QueryFailedError } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
+import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 
@@ -17,7 +19,7 @@ describe('what a session.spawn logs', () => {
   const ask: SessionSpawnMessage = {
     type: 'session.spawn',
     requestId: 'ask-1',
-    parentSessionId: 'session-1',
+    parentSessionId: testId('session-1'),
     agent: 'claude-code',
     prompt: 'write to Ana',
     folder: '/srv/app',
@@ -34,8 +36,14 @@ describe('what a session.spawn logs', () => {
 
   async function refusedWith(failure: Error) {
     const send = vi.fn();
-    const processor = new SessionSpawnProcessor({ spawn: vi.fn().mockRejectedValue(failure) });
-    await processor.onSpawn(runnerLinkFake({ hostId: 'host-1', send }), ask);
+    const processor = new SessionSpawnProcessor(
+      sessionSpawnFake({
+        spawn: async () => {
+          throw failure;
+        },
+      }),
+    );
+    await processor.onSpawn(runnerLinkFake({ hostId: testId('host-1'), send }), ask);
     return send;
   }
 
@@ -51,6 +59,15 @@ describe('what a session.spawn logs', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ code: SessionErrors.CHILD_FAILED.code }),
     );
+  });
+
+  // What breaks it: a detail over the wire's 500 characters, which the runner refuses whole.
+  it('cuts a refusal’s detail to what the message carries', async () => {
+    const send = await refusedWith(
+      new AppError(SessionErrors.TOO_MANY_CHILDREN, { detail: 'd'.repeat(501) }),
+    );
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ detail: 'd'.repeat(500) }));
   });
 
   it('logs nothing for a refusal it answers with its catalog code', async () => {

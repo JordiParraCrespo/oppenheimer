@@ -86,18 +86,22 @@ export function formatToolList(
   return `${heading} (${lines.length}):\n${lines.map((line) => `- ${line}`).join('\n')}${tail}`;
 }
 
+/** `text` within `max` characters, an ellipsis for its last when it was cut, never half a pair. */
+export function clipped(text: string, max: number): string {
+  return text.length > max ? `${startOf(text, max - 1)}…` : text;
+}
+
 /** `text` cut to `max` characters, the cut said. */
 export function cut(text: string, max: number): string {
   return text.length > max ? `${startOf(text, max)}… (cut)` : text;
 }
 
 /** How much of a task, a prompt or an answer a Needs input card shows. */
-const WORDS_ON_CARD_MAX = 200;
+export const WORDS_ON_CARD_MAX = 200;
 
 /** Someone's words in one line, cut to fit a Needs input card, the mark among what is kept. */
 export function clippedForCard(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > WORDS_ON_CARD_MAX ? `${flat.slice(0, WORDS_ON_CARD_MAX - 1)}…` : flat;
+  return clipped(text.replace(/\s+/g, ' ').trim(), WORDS_ON_CARD_MAX);
 }
 
 /**
@@ -122,3 +126,6 @@ export function neutraliseTags(text: string, tags: readonly string[]): string {
   const names = tags.map((tag) => tag.replace(/[^A-Za-z0-9_]/g, '')).join('|');
   return text.replace(new RegExp(`<(\\s*/?\\s*(?:${names})\\b)`, 'gi'), '&lt;$1');
 }
+
+/** A text's first line that says something, trimmed. */
+export const firstLine = (text: string): string => text.trim().split('\n', 1)[0]?.trim() ?? '';

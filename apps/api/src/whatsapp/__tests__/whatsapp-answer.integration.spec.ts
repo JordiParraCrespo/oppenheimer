@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_ACCOUNTS_MAX,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -58,8 +64,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
   let accounts: WhatsappAccountRepository;
   let messages: WhatsappMessageRepository;
   let resolver: WhatsappAnswerResolver;
-  let organizationId: string;
-  let ana: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
   let account: WhatsappAccountEntity;
 
   beforeAll(async () => {
@@ -150,8 +156,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
     account = await link(ana);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id}`],
@@ -159,8 +165,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
     return id;
   }
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -170,25 +176,25 @@ describe('deciding a WhatsApp batch (integration)', () => {
   }
 
   /** A number of `userId`'s on a host of its own, its owner confirmed. */
-  async function link(userId: string): Promise<WhatsappAccountEntity> {
-    const hostId = randomUUID();
+  async function link(userId: UserId): Promise<WhatsappAccountEntity> {
+    const hostId = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
       [hostId, userId, randomUUID()],
     );
     const linked = WhatsappAccountEntity.link({ organizationId, userId, hostId, label: 'Spare' });
-    linked.report({ state: 'connected', phone: SPARE });
+    linked.report({ state: 'connected', phone: SPARE }, new Date());
     const now = new Date();
     linked.confirmOwner(linked.nameOwner(OWNER, now)?.code ?? '', now);
-    await accounts.insert(linked);
+    await accounts.insert(linked, WHATSAPP_ACCOUNTS_MAX);
     return linked;
   }
 
   /** Bots of these names, in the Employees order they are given in; answers their ids. */
   async function insertBots(
     names: readonly string[],
-    of: { organizationId?: string; userId?: string | null } = {},
+    of: { organizationId?: OrganizationId; userId?: UserId | null } = {},
   ): Promise<string[]> {
     const ids = names.map(() => randomUUID());
     await dataSource.query(
@@ -235,6 +241,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
     const { drafts } = await resolver.decide(
       account,
       names.map((name, at) => fromOwner(`M${at}`, `${name}: hi`)),
+      new Date(),
     );
     return drafts.map((draft, at) => [names[at] ?? '', draft.switchesToBotId]);
   }
@@ -306,7 +313,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
 
     it('asks nothing of the database for a batch that names nobody', async () => {
       const sent = await sentStatements(() =>
-        resolver.decide(account, [fromOwner('M0', 'what sold?')]),
+        resolver.decide(account, [fromOwner('M0', 'what sold?')], new Date()),
       );
       expect(sent).toEqual([]);
     });
@@ -317,7 +324,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
       fromOwner(externalId, `about ${quotedId}`, { quotedId });
 
     const repliesTo = async (drafts: WhatsappMessageDraft[]) => {
-      const batch = await resolver.decide(account, drafts);
+      const batch = await resolver.decide(account, drafts, new Date());
       return drafts.map((draft) => {
         const action = batch.actionOf(draft);
         return action.kind === 'owner' ? action.repliesTo : action.kind;

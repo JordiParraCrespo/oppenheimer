@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import {
   checkoutDirectoryCandidates,
@@ -13,6 +14,7 @@ import { SessionWakeRequestedDomainEvent } from '../domain/events/session-wake-r
 import { mintSessionSlug, SESSION_SLUG_PATTERN } from '../domain/naming/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { storedSession } from './session-rows.spec-support';
 
 /**
  * The aggregate's invariants, and the two naming rules that are functions of rows
@@ -27,10 +29,10 @@ function entry(kind: string, payload: unknown = {}) {
 
 function session(overrides: Partial<Parameters<typeof WorkSessionEntity.request>[0]> = {}) {
   return WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     ...overrides,
@@ -68,7 +70,9 @@ describe('a requested session', () => {
   it('refuses a slug that is not a directory name', () => {
     // An invalid slug is not a display problem a client could work around: it is a
     // path and a git ref that cannot be created.
-    expect(() => session({ slug: 'Not A Slug' })).toThrow();
+    expect(() => session({ slug: 'Not A Slug' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -88,37 +92,42 @@ describe('where a session runs', () => {
 
   it('refuses a checkout in a folder session: the folder is the person’s', () => {
     const work = session({ place: 'folder', folder: '/home/jordi/notes' });
-    expect(() => work.attachCheckout(checkout(work, 'xrp-mobile'))).toThrow(/no checkouts/);
+    expect(() => work.attachCheckout(checkout(work, 'xrp-mobile'))).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringMatching(/no checkouts/),
+      }),
+    );
     expect(work.checkouts).toEqual([]);
   });
 
   it('holds its place as the stored fact it is', () => {
     const props = session().getProps();
     const stored = WorkSessionEntity.create({
-      id: 'session-1',
+      id: testId('session-1'),
       props: { ...props, place: 'folder', folderPath: '/srv' },
     });
     expect(stored.place).toBe('folder');
-    expect(WorkSessionEntity.create({ id: 'session-2', props }).place).toBe('worktree');
+    expect(WorkSessionEntity.create({ id: testId('session-2'), props }).place).toBe('worktree');
   });
 });
 
-describe('recordEvent is the only mutator of the fold', () => {
+describe('recordEvents is the only mutator of the fold', () => {
   it('raises a state-changed event only on a real transition', () => {
     const work = session();
     work.clearEvents();
     const stateChanges = () =>
       work.domainEvents.filter((event) => event instanceof SessionStateChangedDomainEvent);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.REQUESTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.REQUESTED)]);
     expect(stateChanges()).toHaveLength(0);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
     expect(stateChanges()).toHaveLength(1);
 
     // A second start is the same state: nothing changed, so nobody is owed a
     // notification.
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
     expect(stateChanges()).toHaveLength(1);
   });
 
@@ -138,7 +147,7 @@ describe('recordEvent is the only mutator of the fold', () => {
     expect(updates()[0]).toMatchObject({ aggregateId: work.id, origin: work.origin });
 
     work.clearEvents();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STOPPED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STOPPED)]);
     expect(updates()).toHaveLength(1);
   });
 
@@ -166,7 +175,7 @@ describe('recordEvent is the only mutator of the fold', () => {
     const closed = session();
     closed.recordEvents([entry(SESSION_EVENT_KINDS.STARTED), entry(SESSION_EVENT_KINDS.CLOSED)]);
     expect(closed.inputRefusal?.code).toBe('SESSIONS_005');
-    expect(closed.group()).toBe('resolved');
+    expect(closed.group(new Date())).toBe('resolved');
   });
 });
 
@@ -176,7 +185,7 @@ describe('the checkouts the aggregate holds', () => {
     const first = checkout(work, 'xrp-mobile', '1');
     work.attachCheckout(first);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
     expect(work.cwdCheckoutId).toBe(first.id);
   });
 
@@ -184,9 +193,9 @@ describe('the checkouts the aggregate holds', () => {
     const work = session();
     const first = checkout(work, 'xrp-mobile', '1');
     work.attachCheckout(first);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: first.id })]);
 
     expect(work.cwdCheckoutId).toBeNull();
     expect(work.liveCheckouts).toHaveLength(0);
@@ -201,9 +210,9 @@ describe('the checkouts the aggregate holds', () => {
     const second = checkout(work, 'design-system', '2');
     work.attachCheckout(first);
     work.attachCheckout(second);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: second.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: second.id })]);
 
     expect(work.cwdCheckoutId).toBe(first.id);
   });
@@ -264,7 +273,7 @@ describe('a moved session', () => {
     // A project is metadata: nothing on disk names it, so this is the whole move.
     const work = session();
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1', to: 'project-2' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1', to: 'project-2' })]);
 
     expect(work.projectId).toBe('project-2');
   });
@@ -281,7 +290,7 @@ describe('a moved session', () => {
   it('ignores a move that names no project', () => {
     const work = session();
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1' })]);
 
     expect(work.projectId).toBe('project-1');
   });
@@ -289,19 +298,45 @@ describe('a moved session', () => {
 
 describe('the place', () => {
   it('takes a folder only with the folder place, and the folder place only with a folder', () => {
-    expect(() => session({ folder: '/home/jordi/notes' })).toThrow();
-    expect(() => session({ place: 'folder' })).toThrow();
-    expect(() => session({ place: 'cloud', folder: '/home/jordi/notes' })).toThrow();
+    expect(() => session({ folder: '/home/jordi/notes' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => session({ place: 'folder' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => session({ place: 'cloud', folder: '/home/jordi/notes' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+  });
+});
+
+describe('how the removal of its host leaves a session', () => {
+  const at = new Date('2026-12-01T00:00:00Z');
+  const closeRequest = { requestedAt: at, acceptUnpushedWork: false };
+
+  // What breaks this: a failed session stopped again, which moves its activity and
+  // brings back an Inbox reminder the person had put away.
+  it.each([
+    ['starting', {}, SESSION_EVENT_KINDS.STOPPED],
+    ['open', {}, SESSION_EVENT_KINDS.STOPPED],
+    ['open', { stoppedAt: at }, null],
+    ['failed', {}, null],
+    ['open', { closeRequest }, SESSION_EVENT_KINDS.CLOSED],
+    ['open', { closeRequest, stoppedAt: at }, SESSION_EVENT_KINDS.CLOSED],
+    ['failed', { closeRequest }, SESSION_EVENT_KINDS.CLOSED],
+    ['resolved', { closeRequest }, null],
+  ] as const)('%s, %o: %s', (state, rest, end) => {
+    expect(storedSession(testId('s1'), { state, ...rest }).endWithoutItsHost).toBe(end);
   });
 });
 
 describe('a cloud session', () => {
   it('is in the cloud place, and names its Claude Code session once the host started it', () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
       place: 'cloud',
@@ -309,12 +344,14 @@ describe('a cloud session', () => {
     expect(session.place).toBe('cloud');
     expect(session.cloudSessionId).toBeNull();
 
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(session.cloudSessionId).toBe('session_014a8EH8DJs95X1iK8ZH9Y82');
   });
 
@@ -326,12 +363,14 @@ describe('a cloud session', () => {
     ['019a2b3c-thread', 'https://chatgpt.com/codex'],
   ])('links a Codex cloud session started as %s to %s', (agentSessionId, url) => {
     const codex = session({ place: 'cloud', agent: 'codex' });
-    codex.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    codex.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(codex.vendorUrl).toBe(url);
   });
 });
@@ -339,12 +378,14 @@ describe('a cloud session', () => {
 describe('input to a cloud session', () => {
   it('is refused: it has no terminal on its host, and is answered on claude.ai', () => {
     const cloud = session({ place: 'cloud' });
-    cloud.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
-      occurredAt: new Date(),
-    });
+    cloud.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(cloud.inputRefusal?.code).toBe('SESSIONS_038');
     expect(session().inputRefusal).toBeNull();
   });
@@ -386,8 +427,10 @@ describe('a notice its agent sent', () => {
   // Bots that follow the session hear it by this event.
   it('is announced once, by the id the entry carried and never its words', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'Need a key' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
+    work.recordEvents([
+      entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'Need a key' }),
+    ]);
     expect(notified(work)).toEqual([expect.objectContaining({ noticeId: 'n-1' })]);
     expect(JSON.stringify(notified(work))).not.toContain('Need a key');
   });
@@ -396,13 +439,13 @@ describe('a notice its agent sent', () => {
   // fold, announcing that older notice a second time.
   it('is not announced for a malformed entry, nor once the session is closed', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'One' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'One' })]);
     work.clearEvents();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { text: 'no id' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { text: 'no id' })]);
     expect(notified(work)).toHaveLength(0);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CLOSED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-2', text: 'Late' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CLOSED)]);
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-2', text: 'Late' })]);
     expect(notified(work)).toHaveLength(0);
   });
 });
@@ -418,21 +461,21 @@ describe('an agent that asks for the person', () => {
   // first report, which the sidebar does not take as waiting on anyone.
   it('asks once its host has reported the block twice', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
-    work.recordEvent(blocked());
+    work.recordEvents([entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' })]);
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(0);
-    work.recordEvent(blocked());
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(1);
   });
 
   // A vendor's word on its own session is no guess, and comes once a minute.
   it('asks at once when a cloud session’s vendor says so', () => {
     const work = WorkSessionEntity.create({
-      id: 'session-1',
+      id: testId('session-1'),
       props: { ...session().getProps(), place: 'cloud', hostId: null },
     });
-    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
-    work.recordEvent(blocked());
+    work.recordEvents([entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' })]);
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(1);
   });
 });

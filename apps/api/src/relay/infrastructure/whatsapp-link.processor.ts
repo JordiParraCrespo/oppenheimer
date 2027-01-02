@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Duration } from '@oppenheimer/backend-core';
 import type {
   WhatsappChatsMessage,
   WhatsappIdentitiesMessage,
@@ -12,6 +11,7 @@ import { ReceiveWhatsappMessagesCommand } from '../../whatsapp/commands/receive-
 import { RecordWhatsappChatsCommand } from '../../whatsapp/commands/record-whatsapp-chats/record-whatsapp-chats.command';
 import { RecordWhatsappIdentitiesCommand } from '../../whatsapp/commands/record-whatsapp-identities/record-whatsapp-identities.command';
 import { RecordWhatsappStateCommand } from '../../whatsapp/commands/record-whatsapp-state/record-whatsapp-state.command';
+import { withinMinute } from './intake-window.util';
 
 /**
  * Intake frames one link may have waiting behind the one being stored. Past
@@ -34,12 +34,10 @@ export const WHATSAPP_INTAKE_PER_MINUTE = 600;
  */
 export const WHATSAPP_CHATS_FRAMES_PER_MINUTE = 30;
 
-const MINUTE_MS = Duration.minutes(1).toMilliseconds();
-
 interface LinkIntake {
   tail: Promise<void>;
   waiting: number;
-  /** When each message of the last minute was taken, oldest first. */
+  /** When each message of the last minute was taken, on the monotonic clock, oldest first. */
   taken: number[];
 }
 
@@ -72,8 +70,9 @@ export class WhatsappLinkProcessor {
   }
 
   /** The chats a host's device can be reached in, one frame at a time, bounded per minute. */
-  async onChats(link: RunnerLink, message: WhatsappChatsMessage, now = Date.now()): Promise<void> {
-    const taken = (this.chatFrames.get(link) ?? []).filter((at) => at > now - MINUTE_MS);
+  async onChats(link: RunnerLink, message: WhatsappChatsMessage): Promise<void> {
+    const now = performance.now();
+    const taken = withinMinute(this.chatFrames.get(link) ?? [], now);
     if (taken.length >= WHATSAPP_CHATS_FRAMES_PER_MINUTE) {
       this.logger.warn({
         message: 'WhatsApp chat lists over their bound; the frame is dropped',
@@ -97,12 +96,9 @@ export class WhatsappLinkProcessor {
    * message sent after the owner's move (a reconnect sends the list, then
    * what waited) must find them held, never classified before the move is in.
    */
-  onIdentities(
-    link: RunnerLink,
-    message: WhatsappIdentitiesMessage,
-    now = Date.now(),
-  ): Promise<void> {
-    const taken = (this.identityFrames.get(link) ?? []).filter((at) => at > now - MINUTE_MS);
+  onIdentities(link: RunnerLink, message: WhatsappIdentitiesMessage): Promise<void> {
+    const now = performance.now();
+    const taken = withinMinute(this.identityFrames.get(link) ?? [], now);
     if (taken.length >= WHATSAPP_CHATS_FRAMES_PER_MINUTE) {
       this.logger.warn({
         message: 'WhatsApp identity lists over their bound; the frame is dropped',
@@ -124,9 +120,9 @@ export class WhatsappLinkProcessor {
     return run;
   }
 
-  onMessages(link: RunnerLink, message: WhatsappMessagesMessage, now = Date.now()): Promise<void> {
+  onMessages(link: RunnerLink, message: WhatsappMessagesMessage): Promise<void> {
     const intake = this.intakeOf(link);
-    if (intake.waiting >= WHATSAPP_INTAKE_QUEUE_MAX || !this.admit(intake, message, now)) {
+    if (intake.waiting >= WHATSAPP_INTAKE_QUEUE_MAX || !this.admit(intake, message)) {
       this.logger.warn({
         message: 'WhatsApp intake over its bound; the frame waits on the host',
         hostId: link.hostId,
@@ -152,10 +148,9 @@ export class WhatsappLinkProcessor {
   }
 
   /** Takes the frame's messages from the minute's allowance, or none of them. */
-  private admit(intake: LinkIntake, message: WhatsappMessagesMessage, now: number): boolean {
-    while (intake.taken.length > 0 && (intake.taken[0] ?? now) <= now - MINUTE_MS) {
-      intake.taken.shift();
-    }
+  private admit(intake: LinkIntake, message: WhatsappMessagesMessage): boolean {
+    const now = performance.now();
+    intake.taken = withinMinute(intake.taken, now);
     if (intake.taken.length + message.messages.length > WHATSAPP_INTAKE_PER_MINUTE) return false;
     for (const _ of message.messages) intake.taken.push(now);
     return true;

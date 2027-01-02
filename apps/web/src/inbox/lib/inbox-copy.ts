@@ -10,9 +10,9 @@ export interface InboxCopy {
   short: string;
   /** Where it comes from, without its projects or its sender. */
   source: string;
-  /** The card's question. */
+  /** The card's question; on an approval, the quiet line that says who wants to run what. */
   title: string;
-  /** The card's sentence under it. */
+  /** The card's sentence under it; on an approval, the question itself. */
   body: string;
 }
 
@@ -207,7 +207,7 @@ export function matchesQuery(copy: InboxCopy, query: string): boolean {
   return [copy.sender, copy.short, copy.body, copy.source].join(' ').toLowerCase().includes(words);
 }
 
-/** "XRP Mobile · acme/app": the item's projects, then its source, as the message writes it under its sender. */
+/** "XRP Mobile · acme/app": the item's projects, then its source, as the message writes it after its sender. */
 export function inboxFrom(
   item: InboxItem,
   source: string,

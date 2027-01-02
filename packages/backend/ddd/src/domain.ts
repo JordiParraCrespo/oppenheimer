@@ -10,6 +10,7 @@ export {
   type CommandMetadata,
   type CommandProps,
 } from './command.base';
+export { describeError } from './describe-error';
 export {
   DomainEvent,
   type DomainEventMetadata,
@@ -29,6 +30,7 @@ export {
   type ErrorDefinition,
   ExceptionBase,
   NotFoundException,
+  PayloadTooLargeException,
   VersionConflictException,
 } from './exceptions';
 export {
@@ -37,8 +39,10 @@ export {
   type LogTextSource,
   loggedError,
   loggedStack,
+  rootCauseOf,
 } from './logged-error';
 export type { Mapper, ResponseMapper } from './mapper.interface';
+export { newId } from './new-id';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';

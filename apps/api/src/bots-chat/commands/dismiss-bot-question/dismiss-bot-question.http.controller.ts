@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -54,11 +55,12 @@ export class DismissBotQuestionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Questions not found', code: 'BOTS_035' })
   @ApiProblemResponse({ status: 409, description: 'Already answered', code: 'BOTS_037' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async dismiss(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,
     @CurrentScope() credential: ScopeContext | null,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('questionId', new ParseUUIDPipe()) questionId: string,
     @Body() body: DismissBotQuestionRequest,
   ): Promise<BotQuestionResponseDto> {

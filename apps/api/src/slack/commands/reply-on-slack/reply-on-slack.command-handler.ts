@@ -1,11 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { redactSecrets } from '../../../sessions/domain/transcript/session-transcript.policy';
 import { SlackBotAppResolver } from '../../application/slack-bot-app.resolver';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackErrors } from '../../domain/slack.errors';
+import { slackTokenRefusal } from '../../domain/slack-refusal.policy';
 import { slackMessages, slackMrkdwn, slackThreadOf } from '../../domain/slack-text.policy';
 import { SLACK_ACCOUNT_REPOSITORY } from '../../slack.di-tokens';
 import { ReplyOnSlackCommand } from './reply-on-slack.command';
@@ -16,9 +17,10 @@ import { ReplyOnSlackCommand } from './reply-on-slack.command';
  * Everyone in a channel reads its threads, so a secret in the words (a token,
  * a key, a password as the session transcript finds them) goes as
  * `[redacted]`; the console keeps the words as written. Otherwise nothing
- * goes (it was disconnected while the turn ran). A token
- * Slack refuses marks the app `revoked`, so its settings say why the bot went
- * quiet. Answers how many messages went.
+ * goes (it was disconnected while the turn ran). An app Slack lets post no
+ * more, its token refused or without the scope for it (`slackTokenRefusal`), is
+ * marked `revoked`, so its settings say why the bot went quiet. Answers how
+ * many messages went.
  */
 @CommandHandler(ReplyOnSlackCommand)
 export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackCommand, number> {
@@ -26,6 +28,7 @@ export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackC
     @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
     private readonly apps: SlackBotAppResolver,
     private readonly lines: SlackLineResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ReplyOnSlackCommand): Promise<number> {
@@ -44,8 +47,11 @@ export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackC
         sent = count;
       });
     } catch (error) {
-      if (error instanceof AppError && error.code === SlackErrors.TOKEN_REFUSED.code) {
-        account.revoke(error.detail ?? SlackErrors.TOKEN_REFUSED.message);
+      if (error instanceof AppError && slackTokenRefusal('post', error) === 'revoked') {
+        account.revoke(
+          error.detail ?? SlackErrors.TOKEN_REFUSED.message,
+          this.clock.now().toDate(),
+        );
         await this.accounts.saveStatus(account);
       }
       if (sent === 0) throw error;

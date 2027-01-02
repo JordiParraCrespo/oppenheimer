@@ -1,5 +1,5 @@
+import { listOf, parsedRecordOf, recordOf } from '@oppenheimer/shared/json';
 import type { RefusalReader } from '../upstream-limiter';
-import { jsonOf, list, record } from './google-json';
 
 /**
  * What a call to Google counts against: one Google account (a connection, so a
@@ -34,8 +34,8 @@ const PROJECT_REASONS = new Set(['rateLimitExceeded', 'quotaExceeded', 'dailyLim
  */
 export function readQuotaRefusal(personBucket: GoogleBucket, quota: GoogleQuota): RefusalReader {
   return (errorBody) => {
-    const error = record(jsonOf(errorBody).error);
-    const reasons = list(error.errors).map((entry) => String(record(entry).reason ?? ''));
+    const error = recordOf(parsedRecordOf(errorBody).error);
+    const reasons = listOf(error.errors).map((entry) => String(recordOf(entry).reason ?? ''));
     const person = reasons.some((reason) => PERSON_REASONS.has(reason));
     const project =
       reasons.some((reason) => PROJECT_REASONS.has(reason)) ||

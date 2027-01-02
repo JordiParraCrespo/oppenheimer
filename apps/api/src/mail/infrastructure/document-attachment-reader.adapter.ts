@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
+import { BOT_IMAGE_MIME_TYPES } from '@oppenheimer/shared';
 import { strFromU8, unzipSync } from 'fflate';
 import {
   ATTACHMENT_TEXT_MAX,
@@ -13,7 +14,6 @@ const ZIP_ENTRY_MAX_BYTES = 20 * 1024 * 1024;
 /** The most pages of a PDF read for text. */
 const PDF_PAGES_MAX = 50;
 
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const TEXT_EXTENSIONS = new Set([
   'txt',
   'csv',
@@ -60,9 +60,8 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
     const mimeType = file.mimeType.toLowerCase();
     const extension = file.filename.toLowerCase().split('.').pop() ?? '';
     try {
-      if (IMAGE_TYPES.has(mimeType)) {
-        return { kind: 'image', mimeType: mimeType as 'image/png' };
-      }
+      const imageType = BOT_IMAGE_MIME_TYPES.find((type) => type === mimeType);
+      if (imageType) return { kind: 'image', mimeType: imageType };
       if (mimeType === 'application/pdf' || extension === 'pdf') {
         return await this.pdf(file.bytes);
       }
@@ -77,11 +76,17 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
         return fitted('text', file.bytes.toString('utf8'));
       }
     } catch {
-      return { kind: 'unreadable', reason: 'The file could not be read; it may be damaged.' };
+      return {
+        kind: 'unreadable',
+        reason: 'The file could not be read; it may be damaged.',
+        why: 'damaged',
+      };
     }
+    const type = file.mimeType || extension;
     return {
       kind: 'unreadable',
-      reason: `Files of type ${file.mimeType || extension || 'unknown'} are not opened; only its name and size are known.`,
+      reason: `Files of type ${type || 'unknown'} are not opened; only its name and size are known.`,
+      ...(type ? { why: 'type', type } : { why: 'untyped' }),
     };
   }
 
@@ -94,6 +99,7 @@ export class DocumentAttachmentReaderAdapter implements AttachmentReaderPort {
       return {
         kind: 'unreadable',
         reason: `The PDF has ${totalPages} page(s) and no text layer: it is a scan, which is not read in this version.`,
+        why: 'scan',
       };
     }
     const body = pages

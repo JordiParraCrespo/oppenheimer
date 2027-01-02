@@ -2,8 +2,6 @@ import { AppError } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it } from 'vitest';
 import {
-  asArray,
-  asRecord,
   type BetterAuthFailure,
   betterAuthFields,
   betterAuthInvoker,
@@ -11,38 +9,6 @@ import {
   unwrap,
   unwrapArray,
 } from '../infrastructure/better-auth.util';
-
-describe('asRecord', () => {
-  it('returns the object itself when given a plain object', () => {
-    const obj = { a: 1 };
-    expect(asRecord(obj)).toBe(obj);
-  });
-
-  it('returns an empty object for non-objects and null', () => {
-    expect(asRecord(null)).toEqual({});
-    expect(asRecord(undefined)).toEqual({});
-    expect(asRecord('string')).toEqual({});
-    expect(asRecord(42)).toEqual({});
-  });
-
-  it('treats an array as an object (typeof array === object)', () => {
-    const arr = [1, 2];
-    expect(asRecord(arr)).toBe(arr);
-  });
-});
-
-describe('asArray', () => {
-  it('returns arrays untouched', () => {
-    const arr = [1, 2, 3];
-    expect(asArray(arr)).toBe(arr);
-  });
-
-  it('returns an empty array for non-arrays', () => {
-    expect(asArray(null)).toEqual([]);
-    expect(asArray({})).toEqual([]);
-    expect(asArray('nope')).toEqual([]);
-  });
-});
 
 describe('unwrap', () => {
   it('unwraps a single-key envelope', () => {
@@ -128,6 +94,25 @@ describe('betterAuthInvoker', () => {
 
     expect(err.code).toBe('ORG_001');
     expect(err.extensions).toEqual({});
+  });
+
+  it('keeps the error’s own message when the body holds none that is text', async () => {
+    const apiError = new APIError('BAD_REQUEST', {});
+    Object.assign(apiError, { body: { message: 42, code: 7 }, message: 'no such member' });
+
+    const err = await invoke(() => Promise.reject(apiError)).catch((e: AppError) => e);
+
+    expect(err.upstreamMessage).toBe('no such member');
+    expect(err.extensions).toEqual({});
+  });
+
+  it('prefers the body’s message to the error’s own', async () => {
+    const apiError = new APIError('BAD_REQUEST', {});
+    Object.assign(apiError, { body: { message: 'from the body' }, message: 'its own' });
+
+    const err = await invoke(() => Promise.reject(apiError)).catch((e: AppError) => e);
+
+    expect(err.upstreamMessage).toBe('from the body');
   });
 
   const hangUp = new Error('socket hang up');

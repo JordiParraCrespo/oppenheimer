@@ -184,3 +184,36 @@ describe('GoogleCalendarGateway and a calendar larger than it reads', () => {
     expect(fetch).toHaveBeenCalledTimes(5);
   });
 });
+
+describe('GoogleCalendarGateway and who consented', () => {
+  const idToken = `header.${Buffer.from(JSON.stringify({ sub: '1098', email: 'ana@example.test' })).toString('base64url')}.signature`;
+  const account = { subject: '1098', email: 'ana@example.test' };
+
+  // What breaks this: a grant with no account, which the connect refuses, so nobody can connect a calendar.
+  it('answers the account the ID token of the exchange names', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json(200, { access_token: 'ya29.token', refresh_token: '1//ana', id_token: idToken }),
+      ),
+    );
+    await expect(new GoogleCalendarGateway(config).exchange('code')).resolves.toMatchObject({
+      refreshToken: '1//ana',
+      account,
+    });
+  });
+
+  // What breaks this: a connection stored without Google's own id for the account never gets it.
+  it('answers the account with the events when the refreshed token names it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json(200, { access_token: 'ya29.token', id_token: idToken }))
+        .mockResolvedValueOnce(json(200, { items: [] })),
+    );
+    await expect(new GoogleCalendarGateway(config).listEvents(ANA, RANGE)).resolves.toMatchObject({
+      account,
+    });
+  });
+});

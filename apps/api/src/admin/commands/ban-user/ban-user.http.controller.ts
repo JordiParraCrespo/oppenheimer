@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -47,12 +47,18 @@ export class BanUserHttpController {
       'Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it a new ban stays until it is lifted, and one already timed keeps its end.',
   })
   @ApiResponse({ status: 201, type: AdminUserResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The role is not assignable, or the request was otherwise rejected; or an invalid body',
+    code: ['ADMIN_005', 'ADMIN_007', 'VALIDATION_FAILED'],
+  })
   async ban(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: BanUserRequest,
   ): Promise<AdminUserResponseDto> {
-    await this.commandBus.execute<BanUserCommand, AggregateID>(
+    await this.commandBus.execute<BanUserCommand, UserId>(
       new BanUserCommand({
         headers: req.headers,
         userId: id,

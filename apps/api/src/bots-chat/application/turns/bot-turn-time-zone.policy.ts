@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 
@@ -14,9 +15,10 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 export async function turnTimeZone(
   turns: Pick<BotTurnRepositoryPort, 'findLastTimeZone'>,
   turn: BotTurnEntity,
-  ownerUserId: string | null,
+  ownerUserId: UserId | null,
 ): Promise<string | null> {
   if (turn.timeZone !== null || turn.contact !== null) return turn.timeZone;
   if (ownerUserId === null) return null;
-  return turns.findLastTimeZone(turn.organizationId, ownerUserId, turn.createdAt);
+  const zone = await turns.findLastTimeZone(turn.organizationId, ownerUserId, turn.createdAt);
+  return zone.isSome() ? zone.unwrap() : null;
 }

@@ -1,5 +1,18 @@
-import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
+import {
+  type PlanTaskEventKind,
+  type ProjectId,
+  TASK_STATUSES,
+  type TaskStatus,
+} from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 import type { PlanChange } from './plan-change.types';
+
+/** The changes of a task that Stats counts by the week. */
+export const COUNTED_TASK_EVENT_KINDS = [
+  'created',
+  'completed',
+] as const satisfies readonly PlanTaskEventKind[];
 
 /** The changes a follower hears of: all Plan logs but a TODO day, which is the person's own planning. */
 export type TaskActivityKind = Exclude<PlanTaskEventKind, 'focused'>;
@@ -9,7 +22,7 @@ export interface TaskActivity {
   kind: TaskActivityKind;
   from: TaskStatus | null;
   to: TaskStatus | null;
-  previous: { projectId: string; milestoneId: string | null } | null;
+  previous: { projectId: ProjectId; milestoneId: string | null } | null;
 }
 
 /**
@@ -25,11 +38,11 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
   const base = { kind, previous: null };
   switch (kind) {
     case 'status_changed':
-      return { ...base, from: statusOf(payload.from), to: statusOf(payload.to) ?? status };
+      return { ...base, from: taskStatusOf(payload.from), to: taskStatusOf(payload.to) ?? status };
     case 'completed':
-      return { ...base, from: statusOf(payload.from), to: 'done' };
+      return { ...base, from: taskStatusOf(payload.from), to: 'done' };
     case 'reopened':
-      return { ...base, from: 'done', to: statusOf(payload.to) ?? status };
+      return { ...base, from: 'done', to: taskStatusOf(payload.to) ?? status };
     case 'deleted':
       return { ...base, from: status, to: null };
     case 'reassigned':
@@ -39,13 +52,14 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
   }
 }
 
-function statusOf(value: unknown): TaskStatus | null {
-  return TASK_STATUSES.find((status) => status === value) ?? null;
+/** The column a logged change names; null for none, or one this build does not know. */
+export function taskStatusOf(value: unknown): TaskStatus | null {
+  return oneOf(TASK_STATUSES, value);
 }
 
 function placeOf(value: unknown): TaskActivity['previous'] {
   if (typeof value !== 'object' || value === null) return null;
   const { projectId, milestoneId } = value as Record<string, unknown>;
-  if (typeof projectId !== 'string') return null;
+  if (!isProjectId(projectId)) return null;
   return { projectId, milestoneId: typeof milestoneId === 'string' ? milestoneId : null };
 }

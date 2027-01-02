@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
+  newId,
 } from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_AVATAR_COLORS,
@@ -18,12 +18,16 @@ import {
   BOT_SECTIONS,
   type BotAvatarColor,
   type BotFace,
+  type BotId,
   type BotPermission,
   type BotProvider,
   type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
   botModelOf,
+  type HostId,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { Placement } from './bot.types';
@@ -31,11 +35,11 @@ import { resolveBotEngine } from './bot-launch.policy';
 import { BOT_DEFAULT_PERMISSION } from './creation/bot-creation.policy';
 
 export interface BotProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Who made it; null once that account is gone. The bot is the workspace's, not theirs. */
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   /** The bot that made it through `create_bot`; null when made in the console, or once that bot is deleted. */
-  createdByBotId?: string | null;
+  createdByBotId?: BotId | null;
   /** What makes its creation happen once: the tool call's key; null for the console's. */
   idempotencyKey?: string | null;
   name: string;
@@ -48,7 +52,7 @@ export interface BotProps {
   /** Its order inside its group, from 0. */
   position: number;
   /** The host its turns run on; null until one is chosen, or once it is removed. */
-  homeHostId: string | null;
+  homeHostId: HostId | null;
   /** Who answers it, and so which engine runs its turns. */
   provider: BotProvider;
   /** A model id the provider offers; null runs the provider's default. */
@@ -73,13 +77,13 @@ export interface BotProps {
 }
 
 export interface CreateBotProps {
-  organizationId: string;
-  createdByUserId: string;
+  organizationId: OrganizationId;
+  createdByUserId: UserId;
   name: string;
   description: string;
   avatarColor: BotAvatarColor;
   groupId: string | null;
-  homeHostId: string | null;
+  homeHostId: HostId | null;
   provider: BotProvider;
   /** A model id the provider offers; null or absent is the provider's default. */
   model?: string | null;
@@ -88,7 +92,7 @@ export interface CreateBotProps {
   /** Auto (the reviewer) unless named. */
   permission?: BotPermission;
   /** The bot that is creating it, and the key that makes that creation happen once. */
-  createdByBotId?: string | null;
+  createdByBotId?: BotId | null;
   idempotencyKey?: string | null;
   /** None unless named. */
   sections?: readonly BotSection[];
@@ -99,7 +103,7 @@ export interface BotEdit {
   description?: string;
   avatarColor?: BotAvatarColor;
   avatarFace?: BotFace | null;
-  homeHostId?: string | null;
+  homeHostId?: HostId | null;
   provider?: BotProvider;
   model?: string | null;
   effort?: SessionEffort | null;
@@ -132,7 +136,7 @@ export type BotEditedField =
  * started. Its documents and its memory are aggregates of their own, so editing
  * what it remembers never rewrites who it is.
  */
-export class BotEntity extends AggregateRoot<BotProps> {
+export class BotEntity extends AggregateRoot<BotProps, BotId> {
   private pendingPlacement: Placement | null = null;
   /**
    * The columns an edit set, and only those: two edits made at once from the
@@ -142,7 +146,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
    */
   private readonly edited = new Set<BotEditedField>();
 
-  static create(create: CreateEntityProps<BotProps>): BotEntity {
+  static create(create: CreateEntityProps<BotProps, BotId>): BotEntity {
     return new BotEntity(create);
   }
 
@@ -157,7 +161,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
       { model: props.model ?? null, effort: props.effort ?? null },
     );
     const bot = new BotEntity({
-      id: randomUUID(),
+      id: newId(),
       props: {
         organizationId: props.organizationId,
         createdByUserId: props.createdByUserId,
@@ -190,14 +194,14 @@ export class BotEntity extends AggregateRoot<BotProps> {
   static duplicateOf(
     source: BotEntity,
     copy: {
-      createdByUserId: string;
+      createdByUserId: UserId;
       name: string;
       avatarColor: BotAvatarColor;
-      homeHostId: string | null;
+      homeHostId: HostId | null;
     },
   ): BotEntity {
     const bot = new BotEntity({
-      id: randomUUID(),
+      id: newId(),
       props: {
         organizationId: source.organizationId,
         createdByUserId: copy.createdByUserId,
@@ -225,13 +229,13 @@ export class BotEntity extends AggregateRoot<BotProps> {
     return bot;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
-  get createdByBotId(): string | null {
+  get createdByBotId(): BotId | null {
     return this.props.createdByBotId ?? null;
   }
   get idempotencyKey(): string | null {
@@ -255,7 +259,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
   get position(): number {
     return this.props.position;
   }
-  get homeHostId(): string | null {
+  get homeHostId(): HostId | null {
     return this.props.homeHostId;
   }
   get provider(): BotProvider {
@@ -305,7 +309,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
     return this.pendingPlacement;
   }
 
-  edit(changes: BotEdit): void {
+  edit(changes: BotEdit, now: Date): void {
     const { props, edited } = this;
     if (changes.name !== undefined) {
       props.name = changes.name.trim();
@@ -357,7 +361,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
       Object.assign(props, resolveBotEngine(props, changes));
       edited.add('provider').add('model').add('effort');
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

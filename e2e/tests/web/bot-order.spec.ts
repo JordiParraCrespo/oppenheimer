@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { pickUp } from '../../support/drag';
 import { provisionedUser, signInAs } from '../../support/web';
 
 /**
@@ -49,8 +50,7 @@ test('a bot dragged under a section’s Bots heading moves there and in Employee
   expect(await names(page)).toEqual(['Cy', 'Ada', 'Bea']);
 
   // Bea picked up from the keyboard and put above Ada.
-  await heading.getByRole('link', { name: /Bea/ }).focus();
-  await page.keyboard.press('Space');
+  await pickUp(page, heading.getByRole('link', { name: /Bea/ }), 'Bea');
   await expect(heading.locator('[data-dragging]')).toHaveCount(1);
   await page.keyboard.press('ArrowUp');
   // What a screen reader hears once the row is over its new place.

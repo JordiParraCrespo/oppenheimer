@@ -2,6 +2,7 @@ import { Body, Controller, Param, Put, Req, UseGuards, Version } from '@nestjs/c
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -38,12 +39,17 @@ export class PutInboxMarkHttpController {
   })
   @ApiParam({ name: 'itemKey', description: 'The occurrence, e.g. `approval:<id>`.' })
   @ApiResponse({ status: 200, type: InboxMarkResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 400, description: 'Not an Inbox item key', code: 'INBOX_002' })
+  @ApiProblemResponse({ status: 404, description: 'The mark was cleared again', code: 'INBOX_004' })
   @ApiProblemResponse({ status: 422, description: 'Snooze not in the future', code: 'INBOX_003' })
   async put(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('itemKey') itemKey: string,
     @Body() body: PutInboxMarkRequest,
   ): Promise<InboxMarkResponseDto> {
@@ -58,7 +64,7 @@ export class PutInboxMarkHttpController {
       }),
     );
     const mark = await this.queryBus.execute<FindInboxMarkQuery, InboxMarkEntity>(
-      new FindInboxMarkQuery(organizationId ?? '', userId, itemKey),
+      new FindInboxMarkQuery(organizationId, userId, itemKey),
     );
     return this.mapper.toResponse(mark);
   }

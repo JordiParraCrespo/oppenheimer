@@ -10,13 +10,15 @@ import {
   BOT_LOOP_INTERVAL_MIN_MINUTES,
   BOT_LOOP_LIFETIME_MS,
   BOT_LOOP_PROMPT_MAX,
+  type BotId,
+  type OrganizationId,
   type Scope,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 
 export interface BotLoopProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The bot's turn that set it: its first run. */
   originTurnId: string;
   /** What each run does. */
@@ -82,10 +84,10 @@ export class BotLoopEntity extends AggregateRoot<BotLoopProps> {
     return loop;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get originTurnId(): string {

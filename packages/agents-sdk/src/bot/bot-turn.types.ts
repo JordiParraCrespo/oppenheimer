@@ -250,24 +250,27 @@ export type BotEngineEvent =
     }
   | {
       type: 'done';
-      reason: 'completed' | 'cancelled' | 'max_steps' | 'failed';
+      reason: (typeof BOT_ENGINE_END_REASONS)[number];
       error?: string;
       /** Set on a `failed` end: what kind of failure it was, so the chat can say whether a retry helps. */
       failure?: BotEngineFailure;
       /**
        * Set on a `failed` end the provider refused for rate or quota (a
-       * `429`, or the SDK naming a rate limit): when it said it may be
-       * called again, or null when it did not say.
+       * `429`, its code in the stream, or the SDK naming a rate limit): when it
+       * said it may be called again, or null when it did not say.
        */
       rateLimit?: { resetAt: Date | null };
     };
+
+/** How a turn's `done` says it ended: finished, stopped by its signal, out of the model calls it was given, or failed. */
+export const BOT_ENGINE_END_REASONS = ['completed', 'cancelled', 'max_steps', 'failed'] as const;
 
 /**
  * Why a turn failed, as far as the engine can tell from the provider's
  * answer: a rate limit, a spent quota or credit, a refused key or sign-in,
  * a request the provider refused (its content, the model), the provider
  * down or unreachable, the turn's context full past what compaction could
- * free, or none of those.
+ * free, a host that does not let the agent run on it, or none of those.
  */
 export const BOT_ENGINE_FAILURES = [
   'rate_limit',
@@ -276,6 +279,7 @@ export const BOT_ENGINE_FAILURES = [
   'refused',
   'unavailable',
   'context',
+  'host_blocked',
   'other',
 ] as const;
 export type BotEngineFailure = (typeof BOT_ENGINE_FAILURES)[number];

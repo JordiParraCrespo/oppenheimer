@@ -1,14 +1,17 @@
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
+  botConversationSummaryRepositoryFake,
   botMessageRepositoryFake,
   botUsageRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotCompletionResolver } from '../../../application/turns/bot-completion.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
-import type { BotConversationSummaryRepositoryPort } from '../../../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import { BotConversationSummaryEntity } from '../../../domain/memory/bot-conversation-summary.entity';
 import {
@@ -28,10 +31,16 @@ import { SummarizeBotConversationCommandHandler } from '../summarize-bot-convers
  * worker as an `LlmRateLimitError`, which delays the job (the processor's
  * spec). The write's SQL is the integration spec's.
  */
-let clock = Date.parse('2026-10-15T09:00:00Z');
+let clock = Time.fromDate(new Date('2026-10-15T09:00:00Z'));
 function stored(content: string, role: 'user' | 'assistant' = 'user'): SummarizableMessage {
-  clock += 1_000;
-  return { id: `m-${clock}`, createdAt: new Date(clock), role, content, turnEnded: true };
+  clock = clock.add(Duration.seconds(1));
+  return {
+    id: `m-${clock.toEpochMilliseconds()}`,
+    createdAt: clock.toDate(),
+    role,
+    content,
+    turnEnded: true,
+  };
 }
 /** Forty messages of about a thousand tokens each: past the trigger. */
 const long = () =>
@@ -65,15 +74,15 @@ function setup(
     return [{ type: 'text.done', text: options.answer ?? 'The person ships on Fridays.' }];
   });
   const complete = vi.spyOn(engine, 'completeWithUsage');
-  const summaries = {
-    findForBot: vi.fn(async () => (options.summary ? Some(options.summary) : None)),
-    save: vi.fn(async (summary: BotConversationSummaryEntity) => {
+  const summaries = botConversationSummaryRepositoryFake({
+    findForBot: async () => (options.summary ? Some(options.summary) : None),
+    save: async (summary: BotConversationSummaryEntity) => {
       if (options.wins === false) return false;
       summary.markPersisted();
       return true;
-    }),
-    stageSummarize: vi.fn(async () => undefined),
-  } satisfies BotConversationSummaryRepositoryPort;
+    },
+    stageSummarize: async () => undefined,
+  });
   const messages = {
     findUncovered: vi.fn(async () => options.uncovered ?? long()),
   } satisfies Pick<BotMessageRepositoryPort, 'findUncovered'>;
@@ -92,19 +101,24 @@ function setup(
       botUsageRepositoryFake({ recordCall: async () => undefined }),
     ),
     botModelAccessResolverFake(access),
+    CALL_CLOCK,
   );
   const run = () =>
     handler.execute(
-      new SummarizeBotConversationCommand({ organizationId: 'org-1', botId: 'bot-1' }),
+      new SummarizeBotConversationCommand({
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+      }),
     );
-  return { run, summaries, messages, requests, complete };
+  return { run, summaries, messages, requests, complete, access };
 }
 
 describe('SummarizeBotConversationCommandHandler', () => {
   it('writes a first summary of the oldest messages with the bot’s model, key and no tools', async () => {
     const uncovered = long();
-    const { run, summaries, requests } = setup({ uncovered });
+    const { run, summaries, requests, access } = setup({ uncovered });
     await run();
+    expect(access.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       provider: 'glm',
@@ -128,8 +142,8 @@ describe('SummarizeBotConversationCommandHandler', () => {
     const summary = BotConversationSummaryEntity.create({
       id: 'bot-1',
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         content: 'Staging is devbox.',
         coversThroughMessageId: 'm-0',
         coversThroughCreatedAt: new Date('2026-10-01T00:00:00Z'),

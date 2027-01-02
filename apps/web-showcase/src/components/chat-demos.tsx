@@ -6,9 +6,6 @@ import { AgentMark } from '@oppenheimer/design-system-web/agent-mark';
 import { Button } from '@oppenheimer/design-system-web/button';
 import {
   AnsweredQuestions,
-  BotExchange,
-  BotExchangeFoldTurn,
-  BotExchangeTurn,
   ChangedFileRow,
   ChangedFilesCard,
   ContextCard,
@@ -17,8 +14,6 @@ import {
   ProposedFileLine,
   ProposedPlanCard,
   QuestionsPill,
-  SubagentRow,
-  SubagentRunCard,
 } from '@oppenheimer/design-system-web/chat-cards';
 import { ChatComposer } from '@oppenheimer/design-system-web/chat-composer';
 import {
@@ -101,8 +96,8 @@ import {
   StreamingCaret,
   TurnHeader,
 } from '@oppenheimer/design-system-web/chat-transcript';
-import { Trace, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep } from '@oppenheimer/design-system-web/chat-trace';
-import { AgentActivity, ReasoningRow, ToolCallGroup, ToolCallLive, ToolCallOutput, ToolCallRow, ToolCallTail } from '@oppenheimer/design-system-web/chat-work';
+import { Trace, TraceCommand, TraceEvent, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep } from '@oppenheimer/design-system-web/chat-trace';
+import { AgentActivity, ToolCallOutput, ToolCallTail } from '@oppenheimer/design-system-web/chat-work';
 import { CodeBlock } from '@oppenheimer/design-system-web/code-block';
 import { DiffStat } from '@oppenheimer/design-system-web/diff-stat';
 import { DropdownMenuItem } from '@oppenheimer/design-system-web/dropdown-menu';
@@ -110,10 +105,11 @@ import { IconButton } from '@oppenheimer/design-system-web/icon-button';
 import {
   ActivityIcon,
   AlertCircleIcon,
-  ArrowRightIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
   BotIcon,
+  BotMessageSquareIcon,
+  BrainIcon,
   BoxesIcon,
   CheckCircleIcon,
   CheckIcon,
@@ -122,7 +118,6 @@ import {
   ClockIcon,
   CopyIcon,
   CpuIcon,
-  DatabaseIcon,
   DownloadIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -144,7 +139,8 @@ import {
   SlidersHorizontalIcon,
   SquareIcon,
   TerminalIcon,
-  WorkflowIcon,
+  UsersIcon,
+  WrenchIcon,
   XIcon,
 } from '@oppenheimer/design-system-web/icons';
 import { JsonTree } from '@oppenheimer/design-system-web/json-tree';
@@ -268,73 +264,28 @@ function ChatTranscriptBody() {
 function ChatWorkBody() {
   return (
     <div className="flex w-full max-w-184 flex-col gap-4">
-      <ToolCallGroup summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal · Listed runner" defaultOpen>
-        <ToolCallRow icon={<FileTextIcon />} verb="Read" target="gateway/cancel.ts" />
-        <ToolCallRow icon={<SearchIcon />} verb="Searched" target="abortSignal" meta="14 results" />
-        <ToolCallRow icon={<FileTextIcon />} verb="Read" target="runner/step.ts" />
-        <ToolCallRow
-          icon={<TerminalIcon />}
-          verb="Ran"
-          target="ls runner"
-          output={<ToolCallOutput>{'cancel.test.ts\nstep.test.ts\nstep.ts\nregistry.ts\nlog.ts\nindex.ts\nREADME.md\ntsconfig.json'}</ToolCallOutput>}
-        />
-      </ToolCallGroup>
-      <ToolCallGroup summary="Read 3 files, searched 2 patterns, ran 2 commands" failed="1 failed" defaultOpen>
-        <ToolCallRow icon={<FileTextIcon />} verb="Read" target="gateway/cancel.ts" meta="L1–96" />
-        <ToolCallRow icon={<SearchIcon />} verb="Searched" target="abortSignal" meta="14 results" />
-        <ToolCallRow icon={<GlobeIcon />} verb="Fetched" target="developer.mozilla.org/…/AbortSignal" />
-        <ToolCallRow
-          icon={<TerminalIcon />}
-          verb="Ran"
-          target="pnpm test runner"
-          meta="exit 1"
-          tone="danger"
-          error="✗ cancel.test.ts > tool ignores signal"
-          output={'$ pnpm test runner\n ✓ step.test.ts (36)\n ✗ cancel.test.ts > tool ignores signal\n   expected 5000 to be less than 5100\n Tests  1 failed | 37 passed'}
-        />
-        <ToolCallRow icon={<FileTextIcon />} verb="Edited" target="runner/step.ts" meta={<DiffStat additions={42} deletions={8} />} />
-        <ToolCallRow icon={<DatabaseIcon />} verb="Called" target="linear.get_issue" meta="MCP" />
-      </ToolCallGroup>
-      <ToolCallLive verb="Running" target="pnpm build --filter console" elapsed="6s" />
-      <ToolCallTail lines={['vite v7.2.0 building for production...', 'transforming (412) src/features/sessions/lib/chat-blocks.ts', 'rendering chunks (38)...']} />
-      <AgentActivity verb="Mustering" detail="4m 31s · ↓ 15.9k tokens · thinking with medium effort" />
-      <ReasoningRow label="Thought for 9s" defaultOpen>
-        The gateway already holds the run registry, so registering controllers there avoids a second lookup. A tool
-        that ignores the signal still needs a ceiling, so the grace period stays.
-      </ReasoningRow>
       <Trace>
-        <TraceStep icon={<CheckCircleIcon />} title="Thought">
+        <TraceStep icon={<BrainIcon />} title="Thought for 9s">
           <TraceNote>stopRun() only flips run.status, so cancel has to reach the step itself.</TraceNote>
         </TraceStep>
-        <TraceStep icon={<SearchIcon />} title="Searched abortSignal" meta="14 results" />
-        <TraceStep icon={<FileTextIcon />} title="Edited runner/step.ts" meta={<DiffStat additions={42} deletions={8} />} />
-        <TraceStep icon={<TerminalIcon />} title="Failed to run pnpm test runner" meta="2 failed" tone="danger" defaultOpen>
+        <TraceStep icon={<GlobeIcon />} title="Searched the web for “abort signal”" meta="14 results" />
+        <TraceStep icon={<FileTextIcon />} title="Edited" target="step.ts" meta={<DiffStat additions={42} deletions={8} />} />
+        <TraceStep
+          icon={<TerminalIcon />}
+          title="Ran"
+          target={<TraceCommand>pnpm test runner</TraceCommand>}
+          failed="failed"
+          error="✗ cancel.test.ts > tool ignores signal"
+          defaultOpen
+        >
           <TraceOutput>
-            {'FAIL  runner/step.test.ts\n  ✕ aborts a tool that ignores the signal (5012 ms)\n\nTests: 2 failed, 36 passed, 38 total'}
+            <ToolCallOutput>
+              {'FAIL  runner/step.test.ts\n  ✕ aborts a tool that ignores the signal (5012 ms)\n\nTests: 2 failed, 36 passed, 38 total'}
+            </ToolCallOutput>
           </TraceOutput>
         </TraceStep>
-        <TraceStep icon={<TerminalIcon />} title="Ran pnpm test runner" meta="40 passed">
-          <TraceOutput>{'PASS  runner/step.test.ts\n\nTests: 40 passed, 40 total'}</TraceOutput>
-        </TraceStep>
         <TraceStep
-          icon={<TerminalIcon />}
-          title="Start session build-02"
-          action={
-            <Button variant="ghost" size="xs">
-              <ExternalLinkIcon />
-              Open session
-            </Button>
-          }
-        />
-      </Trace>
-      <TraceGroup icon={<TerminalIcon />} summary="Used 4 tools" failed="1 failed" defaultOpen>
-        <TraceStep icon={<TerminalIcon />} title="List pull requests" target="mine">
-          <TraceOutput>{'#412 Cancel a step mid-run\n#409 Stream the runner log'}</TraceOutput>
-        </TraceStep>
-        <TraceStep icon={<TerminalIcon />} title="Get pull request" target="412" />
-        <TraceStep icon={<TerminalIcon />} title="Get pull request" target="409" meta="failed" tone="danger" />
-        <TraceStep
-          icon={<TerminalIcon />}
+          icon={<WrenchIcon />}
           title="Start session"
           target="build-02"
           action={
@@ -344,8 +295,29 @@ function ChatWorkBody() {
             </Button>
           }
         />
+      </Trace>
+      <TraceGroup icon={<SearchIcon />} summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal">
+        <TraceStep icon={<FileTextIcon />} title="Read" target="cancel.ts" />
+        <TraceStep icon={<SearchIcon />} title="Searched" target="abortSignal" />
+        <TraceStep icon={<FileTextIcon />} title="Read" target="step.ts" />
       </TraceGroup>
-      <TraceLive elapsed="12s">Searching run.status</TraceLive>
+      <TraceGroup icon={<WrenchIcon />} summary="Used 3 tools" failed="1 failed" defaultOpen>
+        <TraceStep icon={<WrenchIcon />} title="List pull requests" target="mine">
+          <TraceOutput>{'#412 Cancel a step mid-run\n#409 Stream the runner log'}</TraceOutput>
+        </TraceStep>
+        <TraceStep icon={<WrenchIcon />} title="Get pull request" target="412" note="Auto-approved: a read of your own repository" />
+        <TraceStep icon={<WrenchIcon />} title="Get pull request" target="409" failed="failed" />
+      </TraceGroup>
+      <TraceGroup live icon={<UsersIcon />} summary="Running 2 subagents · 1 done" meta="12s" defaultOpen>
+        <TraceStep live icon={<BotIcon />} title="Find the abort paths" note="Searching abortSignal · Explore" meta="12s" />
+        <TraceStep icon={<BotIcon />} title="Run the tests" failed="failed" error="Rate limit reached" note="Verify" meta="5s" />
+      </TraceGroup>
+      <Trace>
+        <TraceStep live icon={<TerminalIcon />} title="Running" target={<TraceCommand>pnpm build --filter console</TraceCommand>} meta="6s" />
+        <ToolCallTail lines={['vite v7.2.0 building for production...', 'transforming (412) src/features/sessions/lib/chat-blocks.ts', 'rendering chunks (38)...']} />
+      </Trace>
+      <TraceLive elapsed="12s">Thinking</TraceLive>
+      <AgentActivity verb="Mustering" detail="4m 31s · ↓ 15.9k tokens · thinking with medium effort" />
     </div>
   );
 }
@@ -556,20 +528,6 @@ function ChatCardsBody() {
           <li>Document the grace period in the runner notes.</li>
         </ol>
       </ProposedPlanCard>
-      <SubagentRunCard
-        live
-        onStopAll={() => {}}
-        summary={
-          <>
-            <span className="font-medium text-fg">3 subagents</span>·<span>1 running</span>·
-            <span className="text-danger">1 failed</span>·<span className="font-mono text-xs">48s</span>
-          </>
-        }
-      >
-        <SubagentRow name="Explorer" role="search" model="Claude Haiku 4.5" state="running" activity={'rg "signal" packages/tools'} elapsed="12s" />
-        <SubagentRow name="Tester" role="verify" model="GPT-5 Codex" state="completed" elapsed="31s" outcome="38 tests pass, including cancel.test.ts" />
-        <SubagentRow name="Reviewer" role="review" model="Claude Opus 4.1" state="failed" elapsed="5s" outcome="Rate limit reached" note="launched 2 subagents" />
-      </SubagentRunCard>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
           <QuestionsPill>2 questions</QuestionsPill>
@@ -583,35 +541,43 @@ function ChatCardsBody() {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <BotExchange>
-          <BotExchangeTurn
-            direction="out"
-            time="10:42"
-            lead={
-              <>
-                Sent to <strong>Plan Bot</strong>
-              </>
-            }
-          >
-            Is the cancel path on this week’s milestone, or can it wait for 0.9?
-          </BotExchangeTurn>
-          <BotExchangeFoldTurn direction="in" reply lead="Plan Bot replied">
-            It is on Friday’s milestone, as the second of three tasks. Ship it this week.
-          </BotExchangeFoldTurn>
-        </BotExchange>
-        <BotExchange>
-          <BotExchangeTurn
-            direction="in"
-            time="09:15"
-            lead={
-              <>
-                From <strong>Quota Bot</strong>
-              </>
-            }
-          >
-            acme-web is at 91% of its monthly runner minutes.
-          </BotExchangeTurn>
-        </BotExchange>
+        <TraceEvent
+          icon={<BotMessageSquareIcon />}
+          title={
+            <>
+              From <strong>Quota Bot</strong>
+            </>
+          }
+          defaultOpen
+        >
+          <TraceNote>acme-web is at 91% of its monthly runner minutes.</TraceNote>
+        </TraceEvent>
+        <TraceEvent
+          icon={<BotMessageSquareIcon />}
+          title={
+            <>
+              <strong>Plan Bot</strong> replied
+            </>
+          }
+        >
+          <TraceNote>It is on Friday’s milestone, as the second of three tasks. Ship it this week.</TraceNote>
+        </TraceEvent>
+        <TraceEvent
+          icon={<CheckCircleIcon />}
+          title="You approved: Start Claude Code on build-02"
+          action={
+            <Button variant="ghost" size="xs">
+              Open session
+              <ExternalLinkIcon />
+            </Button>
+          }
+        />
+        <TraceEvent
+          icon={<AlertCircleIcon />}
+          tone="danger"
+          title="It failed: Start Claude Code on build-02"
+          detail="The host is offline."
+        />
       </div>
       <ProposedInstructions />
       <div className="flex flex-col gap-2">
@@ -691,36 +657,7 @@ function ProposedInstructions() {
 function ChatStatusBody() {
   return (
     <div className="flex w-full max-w-184 flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <TranscriptDivider icon={<WorkflowIcon />}>
-          Context handoff <span>Claude Sonnet 4.5</span>
-          <ArrowRightIcon />
-          <span className="text-fg">
-            GPT-5 Codex <span className="text-fg-subtle">High</span>
-          </span>
-        </TranscriptDivider>
-        <TranscriptDivider icon={<AlertCircleIcon />} tone="danger">
-          Handoff failed <span>Claude Sonnet 4.5</span>
-          <ArrowRightIcon />
-          <span className="line-through">Gemini 2.5 Pro</span>
-        </TranscriptDivider>
-        <TranscriptDivider icon={<GitBranchIcon />}>
-          <a href="#chatstatus" className="text-operate text-link">
-            Continued from chat
-          </a>
-        </TranscriptDivider>
-        <TranscriptDivider
-          icon={<CheckCircleIcon />}
-          action={
-            <Button variant="ghost" size="xs">
-              <ExternalLinkIcon />
-              Open session
-            </Button>
-          }
-        >
-          You approved: Start Claude Code on build-02
-        </TranscriptDivider>
-      </div>
+      <TranscriptDivider>Yesterday</TranscriptDivider>
       <ChatErrorBanner
         title="Turn failed"
         onDismiss={() => {}}
@@ -1188,7 +1125,7 @@ function ChatChromeBody() {
           actions={<ChatFaceSkeleton />}
         >
           <ChatFace
-            avatar={<BotAvatar option={{ initials: 'JU' }} size={76} face={{ color: 'mint' }} />}
+            avatar={<BotAvatar option={{ initials: 'JU' }} size={56} face={{ color: 'mint' }} />}
             status={
               <StatusDot state="completed" density="compact">
                 <span className="sr-only">Connected</span>
@@ -1319,8 +1256,8 @@ export function ChatSection() {
         id="chatwork"
         title="Work and tools"
         meta="chat-work.tsx · chat-trace.tsx"
-        desc="What the agent did, in muted ink so it never reads as the answer. A settled run of calls folds into one verb summary with failures named in red; open, each ToolCallRow hangs from a hairline: the glyph, the verb, the target in mono, its meta. A command with output folds over it on the terminal ground. A run of read-only calls is the same fold as Explored (Exploring while it runs) with its targets in detail, a file read twice named once. ToolCallOutput keeps a call's text to its first five lines, a line too long to read cut to its head and tail, under +N lines. ToolCallLive is the call in flight, and ToolCallTail under a command in flight the last three lines it printed, read off the terminal, in a window that holds its height; AgentActivity is the agent's own word for the moment at the foot of a session's chat, its spinner glyph turning in Claude's clay and its counts in mono; ReasoningRow folds the thinking into Thought for 9s. A bot\'s chat draws its work as a Trace instead (chat-trace.tsx): a 15px TraceStep per call that opens to its TraceOutput (numbered lines, cut with Show more or kept behind Show raw output) or TraceNote, and TraceLive while it runs. A step's action sits at the end of its line, outside the fold (Open session on a call that started one)."
-        code={`<ToolCallGroup summary="Read 3 files, ran 2 commands" failed="1 failed"><ToolCallRow icon={<TerminalIcon />} verb="Ran" target="pnpm test" meta="exit 1" tone="danger" output={log} /></ToolCallGroup>`}
+        desc="What an agent did, the same in a bot's chat and a session's: a Trace, one 13px line per call under the 15px reply, with one icon, one text size and one baseline. Only a command (TraceCommand) and the facts after the words are mono, at 12px, and only the word that says a call failed, and why under it, are red. A line with something to show opens to its TraceOutput (mono, starting under the words) or TraceNote; ToolCallOutput keeps a long text to its first five lines under +N lines. Calls made together fold into a TraceGroup: Ran 3 commands, Used 4 tools for a mix, Explored for calls that only looked, with what they looked at in detail. live is the same line at work, a spinner for its icon, and ToolCallTail holds the last three lines a running command printed. A step's action sits at the end of its line, outside the fold. TraceLive is a bot between calls; AgentActivity is the agent's own word for the moment at the foot of a session's chat."
+        code={`<Trace><TraceStep icon={<TerminalIcon />} title="Ran" target={<TraceCommand>pnpm test</TraceCommand>} failed="failed" error="2 of 40 failed"><TraceOutput>{log}</TraceOutput></TraceStep></Trace>`}
       >
         <ChatWorkDemo />
       </Spec>
@@ -1339,7 +1276,7 @@ export function ChatSection() {
         id="chatcards"
         title="Cards"
         meta="chat-cards.tsx"
-        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
+        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. TraceEvent is what woke a bot or was decided while it waited, one quiet line on the left: its glyph takes the tone, why goes under the words, and what another bot said folds under them. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
         code={`<ChangedFilesCard title="3 files changed" additions={80} deletions={12} actions={…}><ChangedFileRow path="runner/step.ts" additions={42} deletions={8} /></ChangedFilesCard>`}
       >
         <ChatCardsDemo />
@@ -1349,7 +1286,7 @@ export function ChatSection() {
         id="chatstatus"
         title="Dividers and status"
         meta="chat-status.tsx"
-        desc="Boundaries and status. TranscriptDivider marks where who answers, or where the thread came from, changes; its action is a control after the label (Open session after an approval that started one). ChatErrorBanner is a failed turn: the error clamped to three lines with Show details and actions that name what they do. ChatNotice is one line about the run in its tone: a limit near or hit, a provider reconnecting. FloatingChip floats over the transcript while what it points to is scrolled away; its notice form is a quiet wash."
+        desc="Boundaries and status. TranscriptDivider marks where a new day starts, its date between two hairlines. ChatErrorBanner is a failed turn: the error clamped to three lines with Show details and actions that name what they do. ChatNotice is one line about the run in its tone: a limit near or hit, a provider reconnecting. FloatingChip floats over the transcript while what it points to is scrolled away; its notice form is a quiet wash."
         code={`<ChatErrorBanner title="Turn failed" actions={<ChatErrorAction variant="danger">Continue task</ChatErrorAction>} onDismiss={…}>{error}</ChatErrorBanner>`}
       >
         <ChatStatusDemo />

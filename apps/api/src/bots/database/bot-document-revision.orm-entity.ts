@@ -1,4 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { BOT_AUTHORS, BOT_DOCUMENT_MAX, BOT_REVISION_NOTE_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -15,9 +17,9 @@ import {
 @Index('IDX_bot_document_revision_author', ['authorUserId'], {
   where: '"authorUserId" IS NOT NULL',
 })
-@Check('CHK_bot_document_revision_content', `char_length("content") <= 32768`)
+@Check('CHK_bot_document_revision_content', `char_length("content") <= ${BOT_DOCUMENT_MAX}`)
 @Check('CHK_bot_document_revision_number', `"revision" >= 1`)
-@Check('CHK_bot_document_revision_author', `"author" IN ('user', 'bot')`)
+@Check('CHK_bot_document_revision_author', `"author" IN (${sqlList(BOT_AUTHORS)})`)
 @Check('CHK_bot_document_revision_bot_has_no_user', `"author" = 'user' OR "authorUserId" IS NULL`)
 @Check(
   'CHK_bot_document_revision_reverted_from',
@@ -28,10 +30,10 @@ export class BotDocumentRevisionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   name!: string;
@@ -46,9 +48,9 @@ export class BotDocumentRevisionOrmEntity {
   author!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  authorUserId!: string | null;
+  authorUserId!: UserId | null;
 
-  @Column({ type: 'varchar', length: 200, default: '' })
+  @Column({ type: 'varchar', length: BOT_REVISION_NOTE_MAX, default: '' })
   note!: string;
 
   @Column({ type: 'integer', nullable: true })

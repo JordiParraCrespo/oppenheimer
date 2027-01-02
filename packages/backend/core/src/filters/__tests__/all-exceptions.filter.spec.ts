@@ -481,6 +481,21 @@ describe('AllExceptionsFilter', () => {
       });
     });
 
+    // Nobody here can act on a person's own machine being offline, so the entry
+    // says so; one occurrence of a code that has other causes says it in the throw.
+    it('logs a 5xx marked as not reported, and reports nothing', () => {
+      const offline: ErrorDefinition = {
+        code: 'HOST_001',
+        message: 'The host is offline',
+        httpStatus: 503,
+      };
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      expect(report(new AppError({ ...offline, reported: false }))).toEqual([]);
+      expect(report(new AppError(offline, { reported: false }))).toEqual([]);
+      expect(logged).toHaveBeenCalledTimes(2);
+      logged.mockRestore();
+    });
+
     it('reports nothing below 500', () => {
       expect(report(new AppError(USER_NOT_FOUND))).toEqual([]);
       expect(report(new BadRequestException('nope'))).toEqual([]);

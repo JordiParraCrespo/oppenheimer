@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { botIdSchema } from './ids.js';
 import { listPageSchema } from './pagination.schema.js';
-import { absoluteUrlSchema, uuidSchema } from './scalars.js';
+import { absoluteUrlSchema } from './scalars.js';
 
 /**
  * Slack: a Slack app of the bot's own, so it has its own name and face in
@@ -13,6 +14,9 @@ import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 /** A bot token, as Slack's install page shows it. */
 export const SLACK_BOT_TOKEN_PATTERN = /^xoxb-[A-Za-z0-9-]{20,250}$/;
 
+/** Refuses a pasted text far longer than a token before the pattern reads it. */
+const SLACK_BOT_TOKEN_MAX_CHARS = 260;
+
 /** A signing secret, as the app's Basic Information page shows it. */
 export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 
@@ -20,9 +24,12 @@ export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 export const SLACK_ACCOUNT_STATUSES = ['connected', 'revoked'] as const;
 export type SlackAccountStatus = (typeof SLACK_ACCOUNT_STATUSES)[number];
 
+/** How long a `link` code records the owner, in minutes. */
+export const SLACK_OWNER_LINK_TTL_MINUTES = 10;
+
 /** `GET /slack/accounts/page`: your bots' apps, or only `botId`'s. */
 export const listSlackAccountsPageQuerySchema = listPageSchema.extend({
-  botId: uuidSchema.optional(),
+  botId: botIdSchema.optional(),
 });
 
 export type ListSlackAccountsPageQueryDto = z.infer<typeof listSlackAccountsPageQuerySchema>;
@@ -80,6 +87,9 @@ export const SLACK_CHANNEL_ID_PATTERN = /^[CG][A-Z0-9]{2,20}$/;
 /** A Slack user's id (`U…`, or `W…` in an Enterprise Grid org). */
 export const SLACK_USER_ID_PATTERN = /^[UW][A-Z0-9]{2,20}$/;
 
+/** Slack's longest short description of an app; the manifest cuts the bot's to it. */
+export const SLACK_APP_DESCRIPTION_MAX = 140;
+
 /** Slack's longest app name; the manifest cuts the bot's name to it. */
 export const SLACK_APP_NAME_MAX = 35;
 
@@ -88,8 +98,8 @@ export const SLACK_APP_NAME_MAX = 35;
  * signing secret, or hand the app already connected new ones.
  */
 export const connectSlackSchema = z.object({
-  botId: uuidSchema,
-  botToken: z.string().trim().max(260).regex(SLACK_BOT_TOKEN_PATTERN),
+  botId: botIdSchema,
+  botToken: z.string().trim().max(SLACK_BOT_TOKEN_MAX_CHARS).regex(SLACK_BOT_TOKEN_PATTERN),
   signingSecret: z.string().trim().toLowerCase().regex(SLACK_SIGNING_SECRET_PATTERN),
 });
 
@@ -133,7 +143,8 @@ export function slackAppManifest(bot: {
   return {
     display_information: {
       name,
-      description: bot.description.trim().slice(0, 140) || `${name}, from Oppenheimer`,
+      description:
+        bot.description.trim().slice(0, SLACK_APP_DESCRIPTION_MAX) || `${name}, from Oppenheimer`,
     },
     features: {
       app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false },

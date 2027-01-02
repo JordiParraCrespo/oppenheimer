@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon, LoaderIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Fold, FoldPanel, FoldTrigger } from '../internal/fold';
@@ -14,8 +14,8 @@ import { IconButton } from './icon-button';
 
 /**
  * The cards a turn leaves in the transcript (Chat Components, Cards):
- * what it changed, what it proposes, who it launched, what it asked, and
- * the objects it made or was given, what it said to another bot, and the
+ * what it changed, what it proposes, what it asked, and
+ * the objects it made or was given, and the
  * instructions it proposes for itself.
  */
 
@@ -237,153 +237,6 @@ function ProposedPlanCard({
   );
 }
 
-// Subagent run
-
-/**
- * SubagentRunCard — where a turn launched subagents, unboxed: a 28px line
- * with the spinner, in the status blue, while any runs, the summary ("3 subagents · 1 running ·
- * 1 failed · 48s") folding the rows, and Stop all on the right while any
- * runs. Open, one `SubagentRow` each, indented.
- */
-function SubagentRunCard({
-  summary,
-  live = false,
-  onStopAll,
-  stopAllLabel = 'Stop all',
-  defaultOpen = true,
-  className,
-  children,
-}: {
-  /** The summary's parts, already joined by the caller ("3 subagents · …"). */
-  summary: React.ReactNode;
-  live?: boolean;
-  onStopAll?: () => void;
-  stopAllLabel?: string;
-  defaultOpen?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Fold data-slot="subagent-run-card" defaultOpen={defaultOpen} className={cn('flex flex-col text-[13.5px]', className)}>
-      <div className="flex min-h-7 items-center gap-2">
-        {live ? <LoaderIcon aria-hidden className="size-3.5 text-info motion-safe:animate-spin" /> : null}
-        <FoldTrigger className="flex items-center gap-1.5 text-fg-muted">{summary}</FoldTrigger>
-        <span className="flex-1" />
-        {live && onStopAll ? (
-          <button
-            type="button"
-            onClick={onStopAll}
-            className="inline-flex h-6 items-center gap-1.5 rounded-pill px-2.5 text-[12.5px] text-fg-muted outline-none transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span aria-hidden className="size-1.75 rounded-[2px] bg-current" />
-            {stopAllLabel}
-          </button>
-        ) : null}
-      </div>
-      <FoldPanel className="ml-5 flex flex-col">{children}</FoldPanel>
-    </Fold>
-  );
-}
-
-type SubagentState = 'running' | 'completed' | 'failed';
-
-/**
- * One subagent, one 32px line, the way a terminal lists them under its
- * prompt: the dot, in the status blue (pulsing while it runs, softer once
- * done, red when it failed), its role in subtle ink, its name (the task), and on the
- * right its clock and `note` ("61K tokens") in mono. The state's word is
- * shown when it failed and read out otherwise; `model`, `activity` and
- * `outcome` say more where the row has room for them: the model after the
- * role, what it is doing now or how it ended after the name, in subtle ink.
- * `actions` (Stop, Message) show on hover. With `children` (what it did,
- * its own steps) the whole line folds them, its chevron at the end, and the
- * steps hang under it on a hairline.
- */
-function SubagentRow({
-  name,
-  role,
-  model,
-  state,
-  stateLabel,
-  elapsed,
-  activity,
-  outcome,
-  note,
-  actions,
-  defaultOpen = false,
-  className,
-  children,
-}: {
-  name: React.ReactNode;
-  role?: React.ReactNode;
-  model?: React.ReactNode;
-  state: SubagentState;
-  /** The state's word; English by default. */
-  stateLabel?: React.ReactNode;
-  elapsed?: React.ReactNode;
-  activity?: React.ReactNode;
-  outcome?: React.ReactNode;
-  note?: React.ReactNode;
-  actions?: React.ReactNode;
-  /** Whether the steps start open. */
-  defaultOpen?: boolean;
-  className?: string;
-  /** What it did, folded under the row. */
-  children?: React.ReactNode;
-}) {
-  const word = stateLabel ?? { running: 'Running', completed: 'Completed', failed: 'Failed' }[state];
-  const detail = state === 'running' ? activity : outcome;
-  const line = (
-    <>
-      <span
-        aria-hidden
-        className={cn(
-          'size-1.5 shrink-0 rounded-pill',
-          state === 'running' && 'bg-info motion-safe:animate-pulse',
-          state === 'completed' && 'bg-fg-subtle',
-          state === 'failed' && 'bg-danger',
-        )}
-      />
-      {role ? <span className="shrink-0 text-[12.5px] text-fg-subtle">{role}</span> : null}
-      {model ? <span className="shrink-0 text-[12.5px] text-fg-subtle">{model}</span> : null}
-      <span className={cn('min-w-0 truncate', detail ? 'shrink' : 'flex-1', state === 'running' ? 'text-fg' : 'text-fg-muted')}>{name}</span>
-      {detail ? <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg-subtle">{detail}</span> : null}
-      {state === 'failed' ? <span className="shrink-0 text-[12.5px] text-danger">{word}</span> : <span className="sr-only">{word}</span>}
-      {elapsed || note ? (
-        <span className="figures shrink-0 whitespace-nowrap font-mono text-[11.5px] text-fg-subtle">
-          {elapsed}
-          {elapsed && note ? ' · ' : null}
-          {note}
-        </span>
-      ) : null}
-    </>
-  );
-  const rowClass = cn(
-    'group/sub flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] transition-colors duration-instant hover:bg-hover-surface',
-    className,
-  );
-  if (!children) {
-    return (
-      <div data-slot="subagent-row" data-state={state} className={rowClass}>
-        {line}
-        {actions ? (
-          <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/sub:opacity-100 group-focus-within/sub:opacity-100">
-            {actions}
-          </span>
-        ) : null}
-      </div>
-    );
-  }
-  return (
-    <Fold data-slot="subagent-fold" defaultOpen={defaultOpen} className="flex flex-col">
-      <FoldTrigger data-slot="subagent-row" data-state={state} className={rowClass}>
-        {line}
-      </FoldTrigger>
-      <FoldPanel className="ml-3 flex flex-col gap-3 border-border-subtle border-l pt-1.5 pb-2 pl-4">{children}</FoldPanel>
-    </Fold>
-  );
-}
-
 // Questions
 
 /**
@@ -467,119 +320,6 @@ function AnsweredQuestionRow({ question, answer, context, blank = false }: Answe
         {blank ? null : <CheckIcon aria-hidden strokeWidth={1.75} className="size-4.5 shrink-0 text-fg-muted" />}
       </dd>
     </div>
-  );
-}
-
-// Bot to bot
-
-/**
- * BotExchange — what one bot said to another, in the transcript: a hairline
- * card at 13.5px, one `BotExchangeTurn` per message. The first turn is the
- * message (out: "Sent to **Plan Bot**", in: "From **Quota Bot**", with its
- * time in mono); the answer under it is a `BotExchangeTurn reply`, on the
- * hover wash under a hairline. The arrow points the way the words went. A
- * `BotExchangeFoldTurn` shows its lead alone until it is opened.
- *
- * ```tsx
- * <BotExchange>
- *   <BotExchangeTurn direction="out" time="10:42" lead={<>Sent to <strong>Plan Bot</strong></>}>…</BotExchangeTurn>
- *   <BotExchangeTurn direction="in" reply lead="Plan Bot replied">…</BotExchangeTurn>
- * </BotExchange>
- * ```
- */
-function BotExchange({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="bot-exchange"
-      className={cn('flex flex-col overflow-hidden rounded-md border border-border-subtle text-[13.5px]', className)}
-      {...props}
-    />
-  );
-}
-
-type BotExchangeTurnProps = {
-  /** `out`: this bot wrote it; `in`: the other one did. */
-  direction: 'out' | 'in';
-  /** The answer under the message: on the hover wash, under a hairline. */
-  reply?: boolean;
-  /** Who and which way, in muted ink; the bot's name in a `strong` takes full ink. */
-  lead: React.ReactNode;
-  time?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-};
-
-const TURN_CLASS =
-  'group/turn flex items-start gap-2.5 px-3 py-2.5 data-reply:border-t data-reply:border-border-subtle data-reply:bg-hover-surface';
-const LEAD_CLASS = 'min-w-0 text-fg-muted [&_strong]:font-medium [&_strong]:text-fg';
-const WORDS_CLASS = 'block pt-0.75 leading-normal text-pretty text-fg';
-
-/** A turn's anatomy, whichever root holds it: the arrow, the lead with its time, then the words. */
-function TurnBody({ lead, time, children }: { lead: React.ReactNode; time?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <>
-      <ArrowRightIcon aria-hidden className="mt-0.75 size-3.5 shrink-0 text-fg-muted group-data-[direction=in]/turn:rotate-180" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-baseline gap-2">
-          {lead}
-          {time ? <span className="figures shrink-0 font-mono text-[11px] text-fg-subtle">{time}</span> : null}
-        </span>
-        {children}
-      </span>
-    </>
-  );
-}
-
-function BotExchangeTurn({ direction, reply = false, lead, time, className, children }: BotExchangeTurnProps) {
-  return (
-    <div
-      data-slot="bot-exchange-turn"
-      data-direction={direction}
-      data-reply={reply || undefined}
-      className={cn(TURN_CLASS, className)}
-    >
-      <TurnBody lead={<span className={cn(LEAD_CLASS, 'flex-1')}>{lead}</span>} time={time}>
-        <span className={WORDS_CLASS}>{children}</span>
-      </TurnBody>
-    </div>
-  );
-}
-
-/**
- * BotExchangeFoldTurn — a `BotExchangeTurn` whose lead folds the words under
- * it, its chevron after the lead: closed until opened (`defaultOpen`), for an
- * answer that can run long.
- */
-function BotExchangeFoldTurn({
-  direction,
-  reply = false,
-  lead,
-  time,
-  defaultOpen = false,
-  className,
-  children,
-}: BotExchangeTurnProps & { defaultOpen?: boolean }) {
-  return (
-    <Fold
-      data-slot="bot-exchange-turn"
-      data-direction={direction}
-      data-reply={reply || undefined}
-      defaultOpen={defaultOpen}
-      className={cn(TURN_CLASS, className)}
-    >
-      <TurnBody
-        lead={
-          <FoldTrigger className={cn(LEAD_CLASS, 'inline-flex flex-1 items-center gap-1.5')}>
-            <span className="min-w-0">{lead}</span>
-          </FoldTrigger>
-        }
-        time={time}
-      >
-        <FoldPanel>
-          <span className={WORDS_CLASS}>{children}</span>
-        </FoldPanel>
-      </TurnBody>
-    </Fold>
   );
 }
 
@@ -721,9 +461,6 @@ function ContextCard({
 
 export {
   AnsweredQuestions,
-  BotExchange,
-  BotExchangeFoldTurn,
-  BotExchangeTurn,
   ChangedFileRow,
   ChangedFilesCard,
   ContextCard,
@@ -732,7 +469,5 @@ export {
   ProposedFileLine,
   ProposedPlanCard,
   QuestionsPill,
-  SubagentRow,
-  SubagentRunCard,
 };
-export type { ProposedPlanLabels, SubagentState };
+export type { ProposedPlanLabels };

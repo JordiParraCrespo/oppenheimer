@@ -6,9 +6,10 @@
 import { SafeMath } from '@oppenheimer/math';
 import { MODEL_EFFORT_SUFFIX } from '../agents/effort-levels.js';
 import { decimalOf } from '../decimal/index.js';
+import type { TokenCounts } from '../tokens/index.js';
 import { MODEL_PRICES, type ModelPrice } from './model-prices.js';
 
-export { MODEL_PRICES, type ModelPrice };
+export { MODEL_PRICES, type ModelPrice, type TokenCounts };
 
 /** A trailing release date, `-YYYYMMDD`. */
 const DATE_SUFFIX = /-\d{8}$/;
@@ -20,15 +21,6 @@ export function priceOf(model: string | null | undefined): ModelPrice | null {
   if (Object.hasOwn(MODEL_PRICES, id)) return MODEL_PRICES[id] ?? null;
   const base = id.replace(MODEL_EFFORT_SUFFIX, '');
   return Object.hasOwn(MODEL_PRICES, base) ? (MODEL_PRICES[base] ?? null) : null;
-}
-
-/** Tokens of one model, the way a turn or a meter bucket counts them. */
-export interface TokenCounts {
-  /** Input not read from the cache. */
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
 }
 
 export interface CostInput {
@@ -120,6 +112,7 @@ export function costOf({ model, tokens, reportedCostUsd }: CostInput): number | 
 export function costWeightOf(model: string, tokens: TokenCounts): number | null {
   const price = priceOf(model);
   if (!price) return null;
+  // allow(float-money): a weight, not an amount: it only splits a percent, which is itself a float.
   return (
     (tokens.inputTokens * price.input +
       tokens.outputTokens * price.output +

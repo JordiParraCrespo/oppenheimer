@@ -1,4 +1,5 @@
 import { mailPlanSchema } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { MailComposeResolver } from '../application/mail-compose.resolver';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import type { MailLocalFiles, MailRequest } from '../domain/mail-send.policy';
@@ -18,8 +19,8 @@ import { gmailProviderFake } from './mail-ports.spec-support';
  * prove what goes out. The Gmail HTTP is the gateway's spec.
  */
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',

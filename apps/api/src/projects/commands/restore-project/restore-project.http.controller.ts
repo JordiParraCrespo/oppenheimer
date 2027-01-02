@@ -8,18 +8,21 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
 import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
+import { FindProjectQuery } from '../../queries/find-project/find-project.query';
 import { RestoreProjectCommand, type RestoreProjectResult } from './restore-project.command';
 
 @ApiTags('Projects')
@@ -31,6 +34,7 @@ import { RestoreProjectCommand, type RestoreProjectResult } from './restore-proj
 export class RestoreProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly mapper: ProjectResponseMapper,
   ) {}
 
@@ -49,10 +53,13 @@ export class RestoreProjectHttpController {
   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   async restore(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: ProjectId,
   ): Promise<ProjectResponseDto> {
-    const { project } = await this.commandBus.execute<RestoreProjectCommand, RestoreProjectResult>(
+    await this.commandBus.execute<RestoreProjectCommand, RestoreProjectResult>(
       new RestoreProjectCommand({ scope, projectId: id }),
+    );
+    const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
+      new FindProjectQuery({ scope, projectId: id }),
     );
     return this.mapper.toResponse(project);
   }

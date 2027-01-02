@@ -3,6 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { NoPolicy } from '@oppenheimer/backend-authz';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import { CurrentHost } from '../../decorators/current-host.decorator';
 import { HostPrincipalGuard } from '../../guards/host-principal.guard';
@@ -46,7 +47,7 @@ export class UninstallHostHttpController {
     description: 'Someone else wrote the host meanwhile, again on the retry',
     code: 'HOSTS_009',
   })
-  async uninstall(@CurrentHost() hostId: string): Promise<void> {
+  async uninstall(@CurrentHost() hostId: HostId): Promise<void> {
     await this.commandBus.execute(new UninstallHostCommand({ hostId }));
   }
 }

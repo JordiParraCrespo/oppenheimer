@@ -39,17 +39,21 @@ function generateLog(seed: number, length: number): SessionLogEntry[] {
     state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
     return state;
   };
+  const payloadOf = (kind: (typeof KINDS)[number]) => {
+    switch (kind) {
+      case SESSION_EVENT_KINDS.NAMED:
+        return { name: `name-${next() % 100}`, source: next() % 2 === 0 ? 'user' : 'model' };
+      case SESSION_EVENT_KINDS.CLOSE_REQUESTED:
+        return { acceptUnpushedWork: next() % 2 === 0 };
+      case SESSION_EVENT_KINDS.COMMAND_FAILED:
+        return { command: next() % 2 === 0 ? 'session.close' : 'session.stop', code: 'GIT_003' };
+      default:
+        return { agentSessionId: `agent-${next() % 10}` };
+    }
+  };
   return Array.from({ length }, () => {
     const kind = KINDS[next() % KINDS.length];
-    const payload =
-      kind === SESSION_EVENT_KINDS.NAMED
-        ? { name: `name-${next() % 100}`, source: next() % 2 === 0 ? 'user' : 'model' }
-        : kind === SESSION_EVENT_KINDS.CLOSE_REQUESTED
-          ? { acceptUnpushedWork: next() % 2 === 0 }
-          : kind === SESSION_EVENT_KINDS.COMMAND_FAILED
-            ? { command: next() % 2 === 0 ? 'session.close' : 'session.stop', code: 'GIT_003' }
-            : { agentSessionId: `agent-${next() % 10}` };
-    return entry(kind, payload);
+    return entry(kind, payloadOf(kind));
   });
 }
 
@@ -686,6 +690,17 @@ describe('the agent report the fold keeps', () => {
     expect(again.agentReport).toMatchObject({ kind: 'question', message: 'which one?' });
     expect(again.lastObservedState).toBe('blocked');
     expect(again.observedSince).not.toBeNull();
+  });
+
+  // What breaks this: a newer runner's word is stored as the state, and the API answers what its contract has not.
+  it('passes over a state this build does not know', () => {
+    const blocked = foldSessionLog([
+      entry(SESSION_EVENT_KINDS.STARTED),
+      observed({ state: 'blocked' }),
+    ]);
+    expect(foldSessionEvent(blocked, observed({ state: 'levitating' }))).toMatchObject({
+      lastObservedState: 'blocked',
+    });
   });
 
   it('clears it when the session stops, fails, closes or restarts', () => {

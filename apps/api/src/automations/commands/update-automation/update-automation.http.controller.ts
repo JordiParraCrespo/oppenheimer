@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -59,12 +60,18 @@ export class UpdateAutomationHttpController {
     description: 'The automation was changed by someone else',
     code: 'AUTOMATIONS_003',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, or a name of only spaces, or a trigger the automation does not take',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) automationId: string,
+    @Param('id', new ParseUUIDPipe()) automationId: AutomationId,
     @Body() body: UpdateAutomationRequest,
   ): Promise<AutomationResponseDto> {
-    await this.commandBus.execute<UpdateAutomationCommand, string>(
+    await this.commandBus.execute<UpdateAutomationCommand, AutomationId>(
       new UpdateAutomationCommand({ scope, automationId, input: body }),
     );
     const detail = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(

@@ -49,8 +49,8 @@ export class ConnectInstallationHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active',
-    code: ['GITHUB_005', 'GITHUB_006', 'GITHUB_011'],
+      'The install state was missing, expired, used or someone else’s; the authorization code was expired or already used; or no organization is active; or an invalid body',
+    code: ['GITHUB_005', 'GITHUB_006', 'GITHUB_011', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({
     status: 403,

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   BROWSER_UNVERIFIED_ACTIONS,
   BROWSER_VIEWPORT_HEIGHT,
@@ -9,8 +8,24 @@ import type {
   HostBrowserOutcome,
   HostBrowserPage,
 } from '../../../../../sessions/modules/host-access/application/host-browser.port';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import {
+  type BotStepOutcome,
+  failedBecause,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  cut,
+  fenceUntrusted,
+  WORDS_ON_CARD_MAX,
+} from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  type HostOutcome,
+  type HostRefusals,
+  hostFailure,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_browser` call as its words are drawn from: the action and what it carries. */
 export interface BrowserCall {
@@ -58,7 +73,7 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     whole: (call) => Boolean(call.url),
     carries: ['url'],
     missing: 'open needs url.',
-    says: (call) => `Open ${cut(call.url ?? '', 200)} in`,
+    says: (call) => `Open ${cut(call.url ?? '', WORDS_ON_CARD_MAX)} in`,
   },
   read: { whole: always, carries: [], missing: '', says: () => 'Read the page in' },
   screenshot: { whole: always, carries: [], missing: '', says: () => 'Look at the page in' },
@@ -73,7 +88,7 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     carries: ['ref', 'snapshot', 'text'],
     missing: 'type needs text.',
     says: (call) =>
-      `Type \`${cut(call.text ?? '', 200)}\`${call.ref ? ` into ${call.ref}` : ''} in`,
+      `Type \`${cut(call.text ?? '', WORDS_ON_CARD_MAX)}\`${call.ref ? ` into ${call.ref}` : ''} in`,
   },
   key: {
     whole: (call) => Boolean(call.keys?.length),
@@ -109,10 +124,10 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     says: () => 'Submit in',
     card: (call, host) =>
       promptText('browser/tools.card-submit', {
-        label: cut(call.label ?? '', 200),
+        label: cut(call.label ?? '', WORDS_ON_CARD_MAX),
         host,
-        details: (call.details ?? []).map((detail) => cut(detail, 200)).join(' · '),
-        confirm: cut(call.confirm ?? '', 200),
+        details: (call.details ?? []).map((detail) => cut(detail, WORDS_ON_CARD_MAX)).join(' · '),
+        confirm: cut(call.confirm ?? '', WORDS_ON_CARD_MAX),
       }),
   },
 };
@@ -153,7 +168,7 @@ export function browserSummary(call: BrowserCall, host: string): string {
  * Each refusal the runner makes: what it means, said plainly, and what to
  * tell the person when only they can change it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice?: string }> = {
   BROWSER_001: {
     meaning: promptText('browser/tools.refusals-browser-001'),
     advice: promptText('browser/tools.refusals-browser-001-advice'),
@@ -187,6 +202,8 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     advice: promptText('browser/tools.refusals-browser-009-advice'),
   },
 };
+
+export const browserRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, outcome);
 
 /** The page as the model reads it: where it is, what can be acted on, what it says. */
 function pageText(page: HostBrowserPage): string {
@@ -258,7 +275,7 @@ export function describeBrowser(
     case 'timed_out':
       return promptText('browser/tools.timed-out', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       const code = known ? `${outcome.code}: ${known.meaning}` : outcome.code;
       return [
         `${host} refused (${code}): ${outcome.detail ?? 'no reason given'}.`,
@@ -269,6 +286,12 @@ export function describeBrowser(
         .join(' ');
     }
   }
+}
+
+/** Why a submit is not known to have gone through, for the person's chat; null only when the page confirmed it. */
+export function submitFailure(outcome: HostBrowserOutcome, host: string): BotStepOutcome | null {
+  if (outcome.kind !== 'page') return hostFailure(outcome, host, browserRefusal(outcome));
+  return outcome.page.submitted === 'confirmed' ? null : failedBecause(causeOf('unconfirmed'));
 }
 
 /**
@@ -282,8 +305,8 @@ export function describeSubmit(
   host: string,
   call: BrowserCall,
 ): string {
-  const label = cut(call.label ?? '', 200);
-  const confirm = cut(call.confirm ?? '', 200);
+  const label = cut(call.label ?? '', WORDS_ON_CARD_MAX);
+  const confirm = cut(call.confirm ?? '', WORDS_ON_CARD_MAX);
   switch (outcome.kind) {
     case 'page': {
       const said =
@@ -301,7 +324,7 @@ export function describeSubmit(
     case 'timed_out':
       return promptText('browser/tools.submit-unknown', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       // A refusal the runner names was made before anything was pressed;
       // anything else came from a browser that may have pressed it.
       if (!known) return promptText('browser/tools.submit-unknown', { host });
@@ -317,15 +340,4 @@ export function describeSubmit(
         .join(' ');
     }
   }
-}
-
-/**
- * The `browser.act` command id of an approved call: the same for every retry
- * of that approval's job, so a worker that crashed after the host clicked
- * gets that action's page back instead of clicking a second time with no
- * second approval. UUID-shaped, as the link's command ids are.
- */
-export function browserCommandIdOf(approvalId: string): string {
-  const hex = createHash('sha256').update(`browser.act:${approvalId}`).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

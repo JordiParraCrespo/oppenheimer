@@ -1,9 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
+import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import type { BotAttachmentRepositoryPort } from '../../../../database/bot-attachment.repository.port';
@@ -12,13 +16,16 @@ import {
   SHOWN_IMAGES_DATA_KEY,
   SHOWN_IMAGES_PER_TURN,
 } from '../../../../domain/messages/bot-shown-image.policy';
+import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
+import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
-import type {
-  WebImageResult,
-  WebPagePort,
-  WebPageResult,
-} from '../../infrastructure/web-page.port';
+import { webPageFake } from '../../__tests__/web-ports.spec-support';
+import type { WebImageResult, WebPageResult } from '../../infrastructure/web-page.port';
 import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
 /**
@@ -29,9 +36,9 @@ import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.facto
  * address checks are the adapter's and the policy's specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -39,17 +46,26 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
+/** A refusal as the adapter words it: what happened, then advice for the bot only. */
+const NOT_PUBLIC = promptText('web/tools.resolve-reason-address-public-internet');
+
+/** A miss for a call the test does not look at. */
+const UNUSED = {
+  kind: 'failed' as const,
+  reason: 'The connection failed.',
+  cause: causeOf('connectionFailed'),
+};
+
 function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
-  const web = {
-    fetch: vi.fn<WebPagePort['fetch']>(async () => result),
-    fetchImage: vi.fn<WebPagePort['fetchImage']>(async (url) =>
-      image ? image(url) : { kind: 'failed', reason: 'unused' },
-    ),
-  };
+  const web = webPageFake({
+    fetch: async () => result,
+    fetchImage: async (url) => (image ? image(url) : UNUSED),
+  });
   const attachments = { insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => {}) };
   const files = {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => {}),
@@ -58,8 +74,10 @@ function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   const [definition, showImage] = new BotWebToolsFactory(
     web,
     new BotShownImagesResolver(
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake(files),
+      new BotAttachmentStorePolicy(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake(files),
+      ),
     ),
   ).definitions();
   return { web, attachments, files, definition, showImage };
@@ -183,32 +201,41 @@ describe('BotWebToolsFactory', () => {
   it('says why a page was refused', async () => {
     const { definition } = setup({
       kind: 'refused',
-      reason: 'That address is not on the public internet.',
+      reason: NOT_PUBLIC,
+      cause: causeOf('addressPrivate'),
     });
-    const { content } = await definition
+    const { content, isError, data } = await definition
       .bind(context())
       .run({ url: 'http://10.0.0.1/' }, { signal });
-    expect(content).toBe('Refused: That address is not on the public internet.');
+    expect(content).toBe(`Refused: ${NOT_PUBLIC}`);
+    // Without this the person's chat says the page was fetched.
+    expect(isError).toBe(false);
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: 'That address is not on the public internet.',
+      cause: { code: 'addressPrivate', values: {} },
+    });
   });
 
   it(`stops a turn at ${WEB_FETCHES_PER_TURN} pages, and starts the next turn afresh`, async () => {
-    const { web, definition } = setup({ kind: 'failed', reason: 'The connection failed.' });
+    const { web, definition } = setup(UNUSED);
     const turn = definition.bind(context());
     for (let call = 0; call < WEB_FETCHES_PER_TURN; call++) {
       await turn.run({ url: 'https://example.com/' }, { signal });
     }
     const over = await turn.run({ url: 'https://example.com/' }, { signal });
     expect(over.content).toContain('the limit');
+    expect(codedReason(over.data)).toBe(`Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`);
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN);
     await definition.bind(context()).run({ url: 'https://example.com/' }, { signal });
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN + 1);
   });
 
   it('shows an image as the bot’s own attachment, named by its caption or its address', async () => {
-    const { showImage, files, attachments, web } = setup(
-      { kind: 'failed', reason: 'unused' },
-      (url) => ({ kind: 'image', image: { url, bytes: PNG } }),
-    );
+    const { showImage, files, attachments, web } = setup(UNUSED, (url) => ({
+      kind: 'image',
+      image: { url, bytes: PNG },
+    }));
     const result = await showImage.bind(context()).run(
       {
         images: [
@@ -225,6 +252,7 @@ describe('BotWebToolsFactory', () => {
     );
     expect(result.isError).toBeFalsy();
     expect(result.content).toContain('Shown to the person under your reply: 2 of 2.');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
     const stored = attachments.insert.mock.calls.map(([attachment]) => attachment);
     expect(stored.map((attachment) => attachment.name)).toEqual([
       'Revenue by quarter',
@@ -245,25 +273,24 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('refuses a body that is not an image, whatever its server called it, and stores nothing', async () => {
-    const { showImage, files, attachments } = setup(
-      { kind: 'failed', reason: 'unused' },
-      (url) => ({
-        kind: 'image',
-        image: { url, bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
-      }),
-    );
+    const { showImage, files, attachments } = setup(UNUSED, (url) => ({
+      kind: 'image',
+      image: { url, bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
+    }));
     const result = await showImage
       .bind(context())
       .run({ images: [{ url: 'https://example.com/x.svg' }] }, { signal });
     expect(result.content).toContain('Nothing was shown.');
+    // The reason starts with why, not with the address, which may fill the line.
+    expect(codedReason(result.data)).toBe('Not a PNG, JPEG, GIF or WebP image');
     expect(result.content).toContain('not a PNG, JPEG, GIF or WebP');
-    expect(result.data).toBeUndefined();
+    expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
     expect(files.store).not.toHaveBeenCalled();
     expect(attachments.insert).not.toHaveBeenCalled();
   });
 
   it(`stops a turn at ${SHOWN_IMAGES_PER_TURN} images, fetching none past it`, async () => {
-    const { showImage, web } = setup({ kind: 'failed', reason: 'unused' }, (url) => ({
+    const { showImage, web } = setup(UNUSED, (url) => ({
       kind: 'image',
       image: { url, bytes: PNG },
     }));
@@ -275,6 +302,45 @@ describe('BotWebToolsFactory', () => {
     await turn.run({ images: four }, { signal });
     const over = await turn.run({ images: four.slice(0, 1) }, { signal });
     expect(over.content).toContain('the limit');
+    expect(codedReason(over.data)).toBe(
+      `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`,
+    );
     expect(web.fetchImage).toHaveBeenCalledTimes(SHOWN_IMAGES_PER_TURN);
   });
+
+  it('counts a call that showed some of its images as done', async () => {
+    const { showImage } = setup(UNUSED, (url) =>
+      url.endsWith('.png')
+        ? { kind: 'image', image: { url, bytes: PNG } }
+        : { kind: 'refused', reason: 'a private address', cause: causeOf('addressPrivate') },
+    );
+    const { content, data } = await showImage
+      .bind(context())
+      .run({ images: [{ url: 'https://a.test/x' }, { url: 'https://a.test/y.png' }] }, { signal });
+    expect(content).toContain('1 of 2');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+  });
+
+  it.each([
+    [causeOf('imageTooLarge'), 'None of the 2 images could be shown'],
+    [
+      causeOf('addressPrivate'),
+      'None of the 2 images could be shown: That address is not on the public internet.',
+    ],
+  ])(
+    'says why none of several images could be shown, the second one for %j',
+    async (other, reason) => {
+      const { showImage } = setup(UNUSED, (url) => ({
+        kind: 'refused',
+        ...(url.endsWith('a')
+          ? { reason: NOT_PUBLIC, cause: causeOf('addressPrivate') }
+          : { reason: 'advice', cause: other }),
+      }));
+      const { data, content } = await showImage
+        .bind(context())
+        .run({ images: [{ url: 'https://x.test/a' }, { url: 'https://x.test/b' }] }, { signal });
+      expect(codedReason(data)).toBe(reason);
+      expect(content).toContain(`https://x.test/a: refused, ${NOT_PUBLIC}`);
+    },
+  );
 });

@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotProvider, ModelProvider } from '@oppenheimer/shared';
+import type { BotProvider, ModelProvider, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 
@@ -9,19 +9,16 @@ export type AddModelProviderKeyOutcome = 'added' | 'full';
 export interface ModelProviderCredentialRepositoryPort {
   /** The workspace's stored keys, every provider's, each provider's in its stored order. */
   findAll(scope: AccessScope): Promise<ModelProviderCredentialEntity[]>;
-  /** Whether the workspace has one: the provider's first key in turn order (`keysInTurnOrder`). */
-  findOne(
-    scope: AccessScope,
-    provider: ModelProvider,
-  ): Promise<Option<ModelProviderCredentialEntity>>;
+  /** Whether the workspace has a key of the provider. */
+  hasKey(scope: AccessScope, provider: ModelProvider): Promise<boolean>;
   /** The worker's read: the key a call in `organizationId` tries first (`keysInTurnOrder`). */
   findForRun(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
   ): Promise<Option<ModelProviderCredentialEntity>>;
   /** The worker's read: every key of the provider, in the order a call tries them. */
   findAllForRun(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
   ): Promise<ModelProviderCredentialEntity[]>;
   /**
@@ -77,3 +74,6 @@ export interface ModelProviderCredentialRepositoryPort {
   /** Removes the credential only while it is still the one read: false when it was replaced or removed first. */
   deleteIfUnchanged(credential: ModelProviderCredentialEntity): Promise<boolean>;
 }
+
+/** What another module may ask of the keys: whether there is one, never the key. */
+export type ModelProviderKeyReader = Pick<ModelProviderCredentialRepositoryPort, 'hasKey'>;

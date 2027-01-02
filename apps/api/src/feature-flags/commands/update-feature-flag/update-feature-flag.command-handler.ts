@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { getFlagDefinition, isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
 import {
@@ -30,6 +31,7 @@ export class UpdateFeatureFlagCommandHandler
     private readonly flags: FeatureFlagRepositoryPort,
     @Inject(FLAG_SEGMENT_REPOSITORY)
     private readonly segments: FlagSegmentRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateFeatureFlagCommand): Promise<AggregateID> {
@@ -66,7 +68,11 @@ export class UpdateFeatureFlagCommandHandler
         ? found.unwrap()
         : FeatureFlagEntity.createFor(key, definition.defaultValue);
 
-      flag.replaceTargeting(targeting, { actorId: command.actorId, comment: command.comment });
+      flag.replaceTargeting(
+        targeting,
+        { actorId: command.actorId, comment: command.comment },
+        this.clock.now().toDate(),
+      );
       await this.flags.save(flag, manager);
       return flag.id;
     });

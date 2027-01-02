@@ -2,7 +2,9 @@ import type { Type } from '@nestjs/common';
 import { ModuleRef, NestContainer } from '@nestjs/core';
 import { type IQuery, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
@@ -28,8 +30,8 @@ import { FindPendingBotQuestionQuery } from '../queries/find-pending-bot-questio
  * finds is its handler's.
  */
 
-const BOT = '11111111-1111-4111-8111-111111111111';
-const scope = emptyScope('user-1', 'org-1');
+const BOT = testId<BotId>('11111111-1111-4111-8111-111111111111');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 const CREATED = new Date('2026-12-01T08:00:00.000Z');
 
 /** The container a bus asks for its handlers. This one has none and says so. */
@@ -49,7 +51,7 @@ class NoHandlers extends ModuleRef {
 }
 
 /** A bus that answers `expected` for this bot, in this scope, and throws on anything else. */
-function answering(expected: Type<IQuery & { scope: unknown; botId: string }>, answer: unknown) {
+function answering(expected: Type<IQuery & { scope: unknown; botId: BotId }>, answer: unknown) {
   const bus = new QueryBus(new NoHandlers());
   vi.spyOn(bus, 'execute').mockImplementation(async (query: IQuery) => {
     if (!(query instanceof expected) || query.botId !== BOT || query.scope !== scope) {
@@ -66,7 +68,7 @@ function goal(overrides: Partial<Parameters<typeof BotGoalEntity.create>[0]['pro
     createdAt: CREATED,
     updatedAt: CREATED,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId: BOT,
       originTurnId: 'turn-1',
       objective: 'Tag every invoice',
@@ -124,7 +126,7 @@ describe('GET /bots/:id/loop', () => {
       createdAt: CREATED,
       updatedAt: CREATED,
       props: {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         botId: BOT,
         originTurnId: 'turn-1',
         prompt: 'Check the deploy',
@@ -172,7 +174,7 @@ describe('GET /bots/:id/question', () => {
       createdAt: CREATED,
       updatedAt: CREATED,
       props: {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         botId: BOT,
         turnId: 'turn-1',
         questions: [

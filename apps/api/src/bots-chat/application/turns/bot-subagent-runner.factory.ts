@@ -1,23 +1,19 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
-import { Time } from '@oppenheimer/backend-core';
-import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
+import { Clock, Time } from '@oppenheimer/backend-core';
+import type { BotId, BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_STREAM } from '../../bots-chat.di-tokens';
-import { cut } from '../../domain/tools/bot-tool-text.policy';
 import {
   composeSubagentPrompt,
   composeSubagentTask,
   SUBAGENT_CONCURRENCY,
   SUBAGENT_MAX_STEPS,
-  SUBAGENT_RESULT_MAX,
   SUBAGENT_TIME_LIMIT_MS,
-  subagentFailure,
+  subagentEnd,
   subagentStatusOf,
   toQueuedSubagentProgress,
 } from '../../domain/turns/bot-subagent.policy';
+import type { EngineEndReason } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import type { BotSubagentRunner, BotSubagentTask } from '../tools/bot-tool.factory';
 
@@ -29,7 +25,7 @@ export type BotSubagentEngine = Pick<
 
 /** The turn a runner's children belong to, whose chat watches them. */
 export interface BotSubagentTurn {
-  botId: string;
+  botId: BotId;
   turnId: string;
 }
 
@@ -60,6 +56,7 @@ export class BotSubagentRunnerFactory {
   constructor(
     @Inject(BOT_ENGINE) private readonly engine: BotEngine,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   create(
@@ -108,15 +105,15 @@ export class BotSubagentRunnerFactory {
       cacheWrite: 0,
     };
     // A child still waiting for a slot when the turn is stopped never starts.
-    if (turn.aborted) return progress.ended(ended(task, 'cancelled', null, tally));
-    progress.started(Time.now());
+    if (turn.aborted)
+      return progress.ended(ended(task, 'cancelled', { error: null, started: false }, tally));
+    progress.started(this.clock.now());
     const clock = AbortSignal.timeout(SUBAGENT_TIME_LIMIT_MS);
     const signal = AbortSignal.any([turn, clock]);
-    let reason: 'completed' | 'cancelled' | 'max_steps' | 'failed' = 'failed';
+    let reason: EngineEndReason = 'failed';
     let error: string | null = null;
-    let scratchDir: string | undefined;
+    let started = true;
     try {
-      scratchDir = await mkdtemp(join(tmpdir(), 'bot-subagent-'));
       for await (const event of this.engine.run({
         ...engine,
         systemPrompt,
@@ -125,7 +122,6 @@ export class BotSubagentRunnerFactory {
         tools,
         maxSteps: SUBAGENT_MAX_STEPS,
         signal,
-        scratchDir,
       })) {
         if (event.type === 'text.done') tally.texts.push(event.text);
         else if (event.type === 'tool.started') {
@@ -142,13 +138,18 @@ export class BotSubagentRunnerFactory {
         }
       }
     } catch {
-      error = 'It could not start.';
-    } finally {
-      if (scratchDir) await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
+      started = false;
     }
-    const stopped = turn.aborted ? 'turn' : clock.aborted ? 'time_limit' : null;
-    return progress.ended(ended(task, subagentStatusOf(reason, stopped), error, tally));
+    return progress.ended(
+      ended(task, subagentStatusOf(reason, stoppedBy(turn, clock)), { error, started }, tally),
+    );
   }
+}
+
+/** What cut a child short: its turn, which wins, or its own clock. */
+function stoppedBy(turn: AbortSignal, clock: AbortSignal): 'turn' | 'time_limit' | null {
+  if (turn.aborted) return 'turn';
+  return clock.aborted ? 'time_limit' : null;
 }
 
 /** One child's hand on the board: what it reports as it moves. */
@@ -212,23 +213,17 @@ interface Tally {
   cacheWrite: number;
 }
 
-/**
- * A child's run: its answer, or, for one that did not complete, why, then
- * what it had written by then.
- */
+/** A child's run: what it answered or, for one that did not complete, why and what it had written (`subagentEnd`). */
 function ended(
   task: string,
   status: BotSubagentRun['status'],
-  error: string | null,
+  failure: { error: string | null; started: boolean },
   tally: Tally,
 ): BotSubagentRun {
-  const said = tally.texts.join('\n\n').trim();
-  const why = status === 'completed' ? '' : subagentFailure(status, error);
-  const result = !why ? said : said ? `${why}\n\nWhat it had written:\n${said}` : why;
   return {
     task,
     status,
-    result: cut(result, SUBAGENT_RESULT_MAX),
+    ...subagentEnd(status, tally.texts.join('\n\n').trim(), failure),
     toolCalls: tally.toolCalls,
     inputTokens: tally.input,
     outputTokens: tally.output,

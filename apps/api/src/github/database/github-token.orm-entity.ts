@@ -1,5 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { GithubTokenKind } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
+import { GITHUB_TOKEN_KINDS, type GithubTokenKind } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -22,7 +23,7 @@ import type { GithubTokenRepositoryRecord } from './github-token.repository.port
 @Unique('UQ_github_token_user_label', ['userId', 'label'])
 @Unique('UQ_github_token_user_id', ['userId', 'id'])
 @Check('CHK_github_token_label', `char_length("label") > 0`)
-@Check('CHK_github_token_kind', `"kind" IN ('fine_grained', 'classic', 'other')`)
+@Check('CHK_github_token_kind', `"kind" IN (${sqlList(GITHUB_TOKEN_KINDS)})`)
 @Check('CHK_github_token_repositories', `jsonb_typeof("repositories") = 'array'`)
 @Index('IDX_github_token_user_created', ['userId', 'createdAt'])
 export class GithubTokenOrmEntity {
@@ -30,7 +31,7 @@ export class GithubTokenOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: 80 })
   label!: string;

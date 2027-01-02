@@ -6,7 +6,9 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   toVisual,
@@ -20,9 +22,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup() {
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -31,6 +33,7 @@ function setup() {
     permissions: NO_PERMISSIONS,
     approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const flags = { htmlOn: true };

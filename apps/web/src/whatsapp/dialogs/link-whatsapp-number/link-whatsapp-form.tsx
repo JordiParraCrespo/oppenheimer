@@ -11,6 +11,10 @@ import { useZodResolver } from '@oppenheimer/frontend-web';
 import { type LinkWhatsappDto, linkWhatsappSchema } from '@oppenheimer/shared/schemas/whatsapp';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import type { z } from 'zod';
+
+/** What the form holds before the schema has read it. */
+type LinkWhatsappValues = z.input<typeof linkWhatsappSchema>;
 
 /**
  * Which host holds the number, and what to call it, over the shared schema.
@@ -33,7 +37,7 @@ export function LinkWhatsappForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LinkWhatsappDto>({
+  } = useForm<LinkWhatsappValues, unknown, LinkWhatsappDto>({
     resolver: useZodResolver(linkWhatsappSchema),
     defaultValues: { hostId: hosts.find((host) => host.online)?.id ?? '', label: '' },
   });

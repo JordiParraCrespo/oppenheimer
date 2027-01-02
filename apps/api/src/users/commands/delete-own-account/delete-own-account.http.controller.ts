@@ -3,6 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -36,9 +37,14 @@ export class DeleteOwnAccountHttpController {
   })
   @ApiResponse({ status: 204, description: 'Account deleted' })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The account is already gone',
+    code: 'USER_001',
+  })
+  @ApiProblemResponse({
     status: 400,
-    description: 'The confirmation is not the account’s email',
-    code: 'USER_003',
+    description: 'The confirmation is not the account’s email, or an invalid body',
+    code: ['USER_003', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({
     status: 409,
@@ -47,7 +53,7 @@ export class DeleteOwnAccountHttpController {
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async deleteOwnAccount(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: DeleteOwnAccountRequest,
   ): Promise<void> {
     await this.commandBus.execute<DeleteUserCommand, void>(

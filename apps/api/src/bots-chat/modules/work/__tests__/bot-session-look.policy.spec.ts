@@ -4,9 +4,11 @@
  * (or none) is `checkFor`'s table, in `bot-subscription.policy.spec.ts`; the
  * job that carries the looks is `check-stalled-session.command-handler.spec.ts`.
  */
+import { Duration } from '@oppenheimer/backend-core';
 import {
   activityMarkOf,
   BOT_LOOK_GAPS_MS,
+  lookStateOf,
   nextLookOf,
   readLook,
   type SessionActivity,
@@ -21,7 +23,7 @@ describe('the looks at a running task', () => {
     latestTurn: { seq: 1, state: 'in_progress' },
     ...overrides,
   });
-  const minutes = (ms: number) => ms / 60_000;
+  const minutes = (ms: number) => Duration.milliseconds(ms).toMinutes();
 
   // What breaks this: a heartbeat of the same state read as news, so every
   // check spends a turn; or a real change read as nothing.
@@ -62,5 +64,24 @@ describe('the looks at a running task', () => {
     expect(readLook(look, 'a', 61_000)).toEqual({ mark: 'a', changed: false, quietMs: 60_000 });
     expect(readLook(look, 'b', 61_000)).toEqual({ mark: 'b', changed: true, quietMs: 0 });
     expect(readLook(null, 'a', 61_000)).toEqual({ mark: 'a', changed: true, quietMs: 0 });
+  });
+});
+
+describe('lookStateOf', () => {
+  const look = { seen: 'a', since: 1_000, step: 2, handedOffAt: 0 };
+
+  it('reads the looks a job carries, and nothing else it carries', () => {
+    expect(lookStateOf({ ...look, extra: true })).toEqual(look);
+  });
+
+  // What breaks this: a job of an earlier build waking the bot at `NaN`.
+  it.each([
+    ['no looks', undefined],
+    ['null', null],
+    ['no mark', { ...look, seen: 7 }],
+    ['a time that is no number', { ...look, since: '1000' }],
+    ['a missing step', { ...look, step: undefined }],
+  ])('reads %s as none', (_what, value) => {
+    expect(lookStateOf(value)).toBeNull();
   });
 });

@@ -1,4 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
@@ -6,6 +9,7 @@ import type { WatchedSubject } from '../../../../inbound-events/domain/watched-s
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
+  mailWatchStateRepositoryFake,
   tokenSealerFake,
 } from '../../../__tests__/mail-ports.spec-support';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
@@ -41,6 +45,7 @@ afterEach(() => {
 });
 
 const NOW = new Date('2026-12-21T12:00:00Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 const SHIPMENTS = {
   keyAfter: 'shipment',
   states: ['delivered', 'out for delivery', 'shipped'],
@@ -49,8 +54,8 @@ const SHIPMENTS = {
 
 function connection(accountEmail: string): GmailConnectionEntity {
   return GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: `sub-${accountEmail}`,
     accountEmail,
     label: 'Personal',
@@ -102,14 +107,19 @@ function connectionRows(read: GmailConnectionEntity[]) {
 }
 
 function ledger(): MailWatchStateRepositoryPort {
-  return {
-    findMany: vi.fn<MailWatchStateRepositoryPort['findMany']>(async () => []),
-    write: vi.fn<MailWatchStateRepositoryPort['write']>(async () => true),
-  };
+  return mailWatchStateRepositoryFake({
+    findMany: async () => [],
+    write: async () => true,
+  });
 }
 
 function subject(read: GmailConnectionEntity, tracked: WatchedSubject['tracked'] = []) {
-  return { organizationId: 'org-1', subjectRef: read.id, filters: [null], tracked };
+  return {
+    organizationId: testId<OrganizationId>('org-1'),
+    subjectRef: read.id,
+    filters: [null],
+    tracked,
+  };
 }
 
 /** The poll over the real reads; the bus is Nest's class, not a port. */
@@ -118,7 +128,7 @@ function poller(
   rows: GmailConnectionRepositoryPort,
   watched: WatchedSubject[],
 ) {
-  const calls = new GmailCallResolver(provider, sealer(), rows);
+  const calls = new GmailCallResolver(provider, sealer(), rows, clock);
   const hub = guarded(commandBusFake());
   return new PollWatchedMailCommandHandler(
     guarded(watchedSubjectsFake({ findWatchedSubjects: async () => watched })),

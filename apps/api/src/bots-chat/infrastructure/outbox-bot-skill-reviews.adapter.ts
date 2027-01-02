@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { BOT_SKILL_REVIEW_DELAY_MS } from '../domain/skills/bot-skill-review.policy';
@@ -16,7 +16,10 @@ export const REVIEW_BOT_SKILLS_JOB = 'review-bot-skills';
  */
 @Injectable()
 export class OutboxBotSkillReviewsAdapter implements BotSkillReviewsPort {
-  constructor(private readonly outbox: OutboxService) {}
+  constructor(
+    private readonly outbox: OutboxService,
+    private readonly clock: Clock,
+  ) {}
 
   async stage(review: SkillReviewDue, correlationId: string | null): Promise<void> {
     await this.outbox.transaction((manager) =>
@@ -27,7 +30,10 @@ export class OutboxBotSkillReviewsAdapter implements BotSkillReviewsPort {
         reason: `bot ${review.botId}: turn ${review.turnId} ended; review its skills once the chat is quiet`,
         aggregateId: review.turnId,
         correlationId,
-        availableAt: Time.now().add(Duration.milliseconds(BOT_SKILL_REVIEW_DELAY_MS)).toDate(),
+        availableAt: this.clock
+          .now()
+          .add(Duration.milliseconds(BOT_SKILL_REVIEW_DELAY_MS))
+          .toDate(),
       }),
     );
   }

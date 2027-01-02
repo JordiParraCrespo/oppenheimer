@@ -1,7 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import type { SubmitPullRequestReviewDto } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestWriteFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestAddress } from '../../../../github/application/pull-requests/pull-request-access.port';
 import type { PullRequestWritePort } from '../../../../github/application/pull-requests/pull-request-write.port';
@@ -20,8 +21,8 @@ import { SubmitPullRequestReviewCommandHandler } from '../submit-pull-request-re
  * adapter's, covered by the GitHub module.
  */
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -57,6 +58,7 @@ function submit(
     pullRequestWriteFake(port),
     pullRequestRepositoryFake(stored.pulls),
     pullRequestSyncJobsFake(stored.jobs),
+    systemClock,
   ).execute(
     new SubmitPullRequestReviewCommand({
       scope: SCOPE,

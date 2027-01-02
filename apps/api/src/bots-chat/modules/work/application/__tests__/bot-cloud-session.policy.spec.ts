@@ -1,3 +1,5 @@
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { SessionCloudRunEntity } from '../../../../../sessions/domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
@@ -21,21 +23,28 @@ import {
  * reported; a launched one by the page its vendor gave, with the run.
  */
 const base = {
-  organizationId: 'org-1',
-  projectId: 'project-1',
-  createdByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  projectId: testId<ProjectId>('project-1'),
+  createdByUserId: testId<UserId>('owner-1'),
   slug: 'bold-otter-3f9a7k',
 };
 
 function hostStarted(agent: 'claude-code' | 'codex', id: string | null): WorkSessionEntity {
-  const session = WorkSessionEntity.request({ ...base, hostId: 'host-1', agent, place: 'cloud' });
+  const session = WorkSessionEntity.request({
+    ...base,
+    hostId: testId('host-1'),
+    agent,
+    place: 'cloud',
+  });
   if (id) {
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: id, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: id, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
   }
   return session;
 }
@@ -43,12 +52,12 @@ function hostStarted(agent: 'claude-code' | 'codex', id: string | null): WorkSes
 function launched(pullRequestUrl: string | null): WorkSessionEntity {
   return WorkSessionEntity.requestCloud({
     ...base,
-    id: 'session-1',
+    id: testId('session-1'),
     agent: 'cursor',
     cloudRun: SessionCloudRunEntity.launched(
       {
-        organizationId: 'org-1',
-        sessionId: 'session-1',
+        organizationId: testId('org-1'),
+        sessionId: testId('session-1'),
         provider: 'cursor',
         externalId: 'bc-session-1',
         url: 'https://cursor.com/agents?id=bc-session-1',
@@ -62,7 +71,11 @@ function launched(pullRequestUrl: string | null): WorkSessionEntity {
 
 describe('the cloud half of a session', () => {
   it('is nothing for a session that runs on its host', () => {
-    const session = WorkSessionEntity.request({ ...base, hostId: 'host-1', agent: 'claude-code' });
+    const session = WorkSessionEntity.request({
+      ...base,
+      hostId: testId('host-1'),
+      agent: 'claude-code',
+    });
     expect(cloudLinkOf(session)).toBeNull();
     expect(describeCloudSession(session)).toBeNull();
   });
@@ -97,14 +110,16 @@ describe('the cloud half of a session', () => {
   // claude.ai, which stopped there with other hosts online.
   it('points a failed host-started cloud at another signed-in host', () => {
     const session = hostStarted('claude-code', null);
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.FAILED,
-      payload: { reason: 'agent_failed' },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.FAILED,
+        payload: { reason: 'agent_failed' },
+        occurredAt: new Date(),
+      },
+    ]);
     const plan = { kind: 'host', agent: 'claude-code', hostId: 'host-1' } as CloudSessionPlan;
-    const answer = cloudStartAnswer(plan, 'session-1', session);
+    const answer = cloudStartAnswer(plan, testId('session-1'), session);
     expect(answer).toContain('could not start its Claude Code cloud session');
     expect(answer).toContain(
       'try another online host that has claude (list_hosts shows it installed; signed-in shows only when it starts)',
@@ -118,7 +133,7 @@ describe('the cloud half of a session', () => {
  * on code points so the stored summary never holds half an emoji.
  */
 describe('a batch of cloud sessions on its card', () => {
-  const project = projectOf('project-1', 'App', {
+  const project = projectOf(testId('project-1'), 'App', {
     repositories: projectRepositoriesOf('acme/app'),
   });
 
@@ -126,12 +141,12 @@ describe('a batch of cloud sessions on its card', () => {
     const summary = cloudSessionsSummary(
       [
         {
-          input: { task: 'a', project_id: 'project-1', name: 'One' },
+          input: { task: 'a', project_id: testId('project-1'), name: 'One' },
           project,
           hostName: 'build-02',
         },
         {
-          input: { task: 'b', project_id: 'project-1', name: 'Two', agent: 'cursor' },
+          input: { task: 'b', project_id: testId('project-1'), name: 'Two', agent: 'cursor' },
           project,
           hostName: null,
         },
@@ -149,7 +164,7 @@ describe('a batch of cloud sessions on its card', () => {
     const items = Array.from({ length: 10 }, (_, index) => ({
       input: {
         task: `Review the payments module number ${index} for race conditions and limits`,
-        project_id: 'project-1',
+        project_id: testId<ProjectId>('project-1'),
         ...(index === 9 ? { agent: 'cursor' as const, model: 'gpt-5' } : {}),
       },
       project,
@@ -164,7 +179,7 @@ describe('a batch of cloud sessions on its card', () => {
   // What breaks this: the places alone passing the card's limit (one entry
   // per repository, or per host), so the stored card is cut mid-place.
   it('names places more coarsely when each one would not fit, keeping the cloud and the key', () => {
-    const repos = projectOf('project-1', 'Services', {
+    const repos = projectOf(testId('project-1'), 'Services', {
       repositories: projectRepositoriesOf(
         ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${'x'.repeat(20)}-${index}`),
       ),
@@ -172,7 +187,7 @@ describe('a batch of cloud sessions on its card', () => {
     const perRepository = Array.from({ length: 10 }, (_, index) => ({
       input: {
         task: `Review ${index}`,
-        project_id: 'project-1',
+        project_id: testId<ProjectId>('project-1'),
         repository: `acme-corp/service-${'x'.repeat(20)}-${index}`,
         ...(index === 9 ? { agent: 'cursor' as const } : {}),
       },
@@ -199,7 +214,7 @@ describe('a batch of cloud sessions on its card', () => {
   });
 
   it('merges a vendor key’s entries across models when nothing finer fits, counting the models', () => {
-    const repos = projectOf('project-1', 'Services', {
+    const repos = projectOf(testId('project-1'), 'Services', {
       repositories: projectRepositoriesOf(
         ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${index}`),
       ),
@@ -208,7 +223,7 @@ describe('a batch of cloud sessions on its card', () => {
     const items = Array.from({ length: 10 }, (_, index) => ({
       input: {
         task: `Review ${index}`,
-        project_id: 'project-1',
+        project_id: testId<ProjectId>('project-1'),
         repository: `acme-corp/service-${index}`,
         ...(index >= 4 ? { agent: 'cursor' as const, model: models[index - 4] } : {}),
       },
@@ -225,7 +240,7 @@ describe('a batch of cloud sessions on its card', () => {
   it('cuts a long name on code points, never inside an emoji', () => {
     const label = cloudSessionsItemLabel({
       task: 'x',
-      project_id: 'p',
+      project_id: testId('p'),
       name: `${'a'.repeat(46)}🚀🚀🚀`,
     });
     expect(label).toBe(`${'a'.repeat(46)}🚀…`);
@@ -238,7 +253,7 @@ describe('where sessions_start runs a session', () => {
   const task = 'Fix the failing test';
 
   it('runs work on a repository in the cloud by default', () => {
-    expect(sessionStartOf({ task, project_id: 'project-1' })).toMatchObject({
+    expect(sessionStartOf({ task, project_id: testId('project-1') })).toMatchObject({
       where: 'cloud',
       input: { task, project_id: 'project-1' },
     });
@@ -246,16 +261,21 @@ describe('where sessions_start runs a session', () => {
 
   it('runs on a host what only a host runs: a folder, a host agent, full access', () => {
     expect(sessionStartOf({ task, folder: '/srv/app' })).toMatchObject({ where: 'host' });
-    expect(sessionStartOf({ task, project_id: 'p', agent: 'opencode' })).toMatchObject({
+    expect(sessionStartOf({ task, project_id: testId('p'), agent: 'opencode' })).toMatchObject({
       where: 'host',
     });
-    expect(sessionStartOf({ task, project_id: 'p', permission: 'full' })).toMatchObject({
+    expect(sessionStartOf({ task, project_id: testId('p'), permission: 'full' })).toMatchObject({
       where: 'host',
     });
   });
 
   it('runs on a host when the call says so, without its cloud-only fields', () => {
-    const form = sessionStartFormOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    const form = sessionStartFormOf({
+      task,
+      project_id: testId('p'),
+      where: 'host',
+      wait_seconds: 60,
+    });
     if (!('input' in form)) throw new Error('the call was not read as one session');
     const start = sessionStartOf(form.input);
     expect(start).toMatchObject({ where: 'host', input: { project_id: 'p' } });
@@ -265,16 +285,16 @@ describe('where sessions_start runs a session', () => {
   it('refuses what the place it names cannot take, before anything starts', () => {
     expect(sessionStartOf({ task, folder: '/srv/app', where: 'cloud' })).toHaveProperty('refusal');
     expect(
-      sessionStartOf({ task, project_id: 'p', where: 'cloud', permission: 'full' }),
+      sessionStartOf({ task, project_id: testId('p'), where: 'cloud', permission: 'full' }),
     ).toHaveProperty('refusal');
     expect(
-      sessionStartOf({ task, project_id: 'p', where: 'cloud', agent: 'opencode' }),
+      sessionStartOf({ task, project_id: testId('p'), where: 'cloud', agent: 'opencode' }),
     ).toHaveProperty('refusal');
     expect(
-      sessionStartOf({ task, project_id: 'p', where: 'host', agent: 'cursor' }),
+      sessionStartOf({ task, project_id: testId('p'), where: 'host', agent: 'cursor' }),
     ).toHaveProperty('refusal');
     expect(
-      sessionStartOf({ task, project_id: 'p', where: 'host', codex_environment: 'env-1' }),
+      sessionStartOf({ task, project_id: testId('p'), where: 'host', codex_environment: 'env-1' }),
     ).toHaveProperty('refusal');
   });
 
@@ -289,12 +309,14 @@ describe('where sessions_start runs a session', () => {
 // beside a batch that half its entries would ignore.
 describe('one session or several on one card', () => {
   const sessions = [
-    { task: 'a', project_id: 'p' },
-    { task: 'b', project_id: 'p' },
+    { task: 'a', project_id: testId<ProjectId>('p') },
+    { task: 'b', project_id: testId<ProjectId>('p') },
   ];
 
   it('reads a task as one start and sessions as a batch in the cloud', () => {
-    expect(sessionStartFormOf({ task: 'a', project_id: 'p' })).toMatchObject({ form: 'one' });
+    expect(sessionStartFormOf({ task: 'a', project_id: testId('p') })).toMatchObject({
+      form: 'one',
+    });
     expect(sessionStartFormOf({ sessions, where: 'cloud', watch: false })).toEqual({
       form: 'batch',
       entries: sessions,
@@ -302,9 +324,9 @@ describe('one session or several on one card', () => {
   });
 
   it('refuses neither, a batch on a host, a field beside it, and a wait past the batch’s', () => {
-    expect(sessionStartFormOf({ project_id: 'p' })).toHaveProperty('refusal');
+    expect(sessionStartFormOf({ project_id: testId('p') })).toHaveProperty('refusal');
     expect(sessionStartFormOf({ sessions, where: 'host' })).toHaveProperty('refusal');
-    expect(sessionStartFormOf({ sessions, project_id: 'p' })).toHaveProperty('refusal');
+    expect(sessionStartFormOf({ sessions, project_id: testId('p') })).toHaveProperty('refusal');
     expect(
       sessionStartFormOf({ sessions, wait_seconds: CLOUD_SESSIONS_WAIT_MAX_SECONDS + 1 }),
     ).toHaveProperty('refusal');

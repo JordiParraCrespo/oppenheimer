@@ -8,11 +8,9 @@ import { useTranslation } from 'react-i18next';
  */
 export function BotPermissionChip({
   value,
-  disabled,
   onValueChange,
 }: {
   value: BotPermission;
-  disabled?: boolean;
   onValueChange: (value: BotPermission) => void;
 }) {
   const { t } = useTranslation();
@@ -24,7 +22,6 @@ export function BotPermissionChip({
         const level = BOT_PERMISSIONS.find((candidate) => candidate === next);
         if (level) onValueChange(level);
       }}
-      disabled={disabled}
       aria-label={t('bots.chat.permission.label')}
       options={BOT_PERMISSIONS.map((level) => ({
         value: level,

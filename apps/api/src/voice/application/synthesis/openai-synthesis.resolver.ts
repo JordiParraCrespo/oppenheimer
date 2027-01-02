@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
@@ -19,11 +20,11 @@ export class OpenAiSynthesisResolver implements Synthesizer<TurnCredential> {
     @Inject(OPENAI_SPEECH) private readonly gateway: OpenAiSpeechPort,
   ) {}
 
-  availableFor(organizationId: string): Promise<boolean> {
+  availableFor(organizationId: OrganizationId): Promise<boolean> {
     return this.credentials.has(organizationId, 'openai');
   }
 
-  grantFor(organizationId: string, now: Date): Promise<TurnCredential> {
+  grantFor(organizationId: OrganizationId, now: Date): Promise<TurnCredential> {
     return this.credentials.forTurn(organizationId, 'openai', now);
   }
 

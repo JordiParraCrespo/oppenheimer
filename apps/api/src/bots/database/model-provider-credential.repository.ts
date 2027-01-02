@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { type BotProvider, MODEL_PROVIDER_KEYS_MAX, type ModelProvider } from '@oppenheimer/shared';
+import {
+  type BotProvider,
+  MODEL_PROVIDER_KEYS_MAX,
+  type ModelProvider,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
@@ -48,25 +53,21 @@ export class ModelProviderCredentialRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findOne(
-    scope: AccessScope,
-    provider: ModelProvider,
-  ): Promise<Option<ModelProviderCredentialEntity>> {
-    const records = await this.scopedQuery(scope)
+  async hasKey(scope: AccessScope, provider: ModelProvider): Promise<boolean> {
+    return this.scopedQuery(scope)
       .andWhere('credential.provider = :provider', { provider })
-      .getMany();
-    return firstOf(keysInTurnOrder(records.map((record) => this.mapper.toDomain(record))));
+      .getExists();
   }
 
   async findForRun(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
   ): Promise<Option<ModelProviderCredentialEntity>> {
     return firstOf(await this.findAllForRun(organizationId, provider));
   }
 
   async findAllForRun(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
   ): Promise<ModelProviderCredentialEntity[]> {
     // IDX_model_provider_credential_order; MODEL_PROVIDER_KEYS_MAX rows at most.
@@ -228,7 +229,7 @@ export class ModelProviderCredentialRepository
    */
   private async lockedKeys(
     manager: EntityManager,
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
   ): Promise<ModelProviderCredentialOrmEntity[]> {
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [

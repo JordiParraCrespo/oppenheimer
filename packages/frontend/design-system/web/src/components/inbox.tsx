@@ -387,13 +387,13 @@ const SWIPE_IGNORES =
 
 /**
  * The answers on the card in hand, in reading order: the options of the
- * question in view, a session's choices, then the answer rows (Approve, Merge,
+ * question in view, a decision's rows (`DecisionChoices`), then the answer rows (Approve, Merge,
  * Send answers, Open session). The deck writes each one's number on it
  * (`data-answer-key`), which its badge shows (`globals.css`, `inbox-deck`),
  * so the digit a person presses is the badge they read.
  */
 const ANSWERS =
-  '[data-slot=inbox-question-options] > *, [data-slot=inbox-message-choices] > *, [data-slot=inbox-message-actions] > *';
+  '[data-slot=inbox-question-options] > *, [data-slot=decision-choices] > *, [data-slot=inbox-message-actions] > *';
 
 /**
  * The `n`th answer on the deck's card in hand (from 1), or null when there is
@@ -416,7 +416,7 @@ function inboxDeckAnswer(deck: HTMLElement | null, n: number): HTMLElement | nul
  * swipe. `leaving` sends the card off that way (right, left or up) over the
  * base duration; the caller swaps in the next item once it has gone. The
  * answers wear their number from 1 where there is a keyboard to press them
- * with (`inboxDeckAnswer`).
+ * with (`inboxDeckAnswer`); a decision's rows carry their own, on touch too.
  */
 function InboxDeck({
   behind = 0,
@@ -752,11 +752,11 @@ function InboxAnswerSummary({
 }
 
 /**
- * InboxMessage — the item in hand, read as a message: its question as the
- * heading, then who it is from on a round glyph with where it comes from
- * under the name and how long ago on the right, over a hairline; then what
- * the caller composes under it (`InboxMessageBody`, `InboxMessageFacts`, the
- * answers, `InboxMessageActions`). At the reading measure, centred.
+ * InboxMessage — the item in hand, in the look of a decision in the chat: a
+ * quiet line says who it is from, where it comes from and how long ago, then
+ * its question at 17px in regular weight, then what the caller composes under
+ * it (`InboxMessageBody`, `InboxMessageFacts`, the answers as
+ * `DecisionChoices` or `InboxMessageActions`). At the reading measure, centred.
  */
 function InboxMessage({
   icon,
@@ -785,22 +785,17 @@ function InboxMessage({
       )}
       {...props}
     >
-      <h2 className="text-[17px] leading-[1.35] font-semibold tracking-[-0.011em] text-pretty">
-        {title}
-      </h2>
-      <div className="flex items-center gap-2.5 border-b border-border-subtle pb-3.5">
-        <span
-          aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-pill bg-control text-fg [&_svg]:size-3.5"
-        >
+      <div className="-mb-2 flex items-start gap-3 text-[13.5px] text-fg-muted">
+        <span className="flex min-w-0 flex-1 items-start gap-1.5 [&_svg]:mt-[0.27em] [&_svg]:size-3.5 [&_svg]:shrink-0">
           {icon}
+          <span className="min-w-0 break-words">
+            {sender}
+            {meta ? <span className="text-fg-subtle"> · {meta}</span> : null}
+          </span>
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13px] font-medium">{sender}</span>
-          {meta ? <span className="truncate text-[12px] text-fg-muted">{meta}</span> : null}
-        </div>
-        {age ? <span className="figures shrink-0 text-[12px] text-fg-subtle">{age}</span> : null}
+        {age ? <span className="figures shrink-0 text-[12px] leading-5 text-fg-subtle">{age}</span> : null}
       </div>
+      <h2 className="text-[17px] leading-[1.35] font-normal text-pretty break-words">{title}</h2>
       {children}
     </article>
   );
@@ -828,7 +823,7 @@ function InboxMessageFacts({ className, ...props }: React.ComponentProps<'div'>)
 }
 
 /**
- * The card's answers, the first one the main one: full-width rows of the
+ * The card's answers where it is not a decision (`DecisionChoices`), the first one the main one: full-width rows of the
  * control height, two side by side when there are exactly two, else one
  * under the other. Each answer is a `Button` the caller styles (the first
  * `primary`, the rest `secondary`); where there is a keyboard the deck wears
@@ -841,24 +836,6 @@ const ANSWER_ROWS =
 function InboxMessageActions({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div data-slot="inbox-message-actions" className={cn(ANSWER_ROWS, className)} {...props} />
-  );
-}
-
-/**
- * InboxMessageChoices — the answers a session waits on, in the order the
- * agent offers them (a permission's Yes, Yes and don't ask again, No): one
- * `Button` each, the first the primary, as answer rows one under the other.
- * A label too long for the card is cut, with the whole of it on the button's
- * own `title`.
- */
-function InboxMessageChoices({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      role="group"
-      data-slot="inbox-message-choices"
-      className={cn(ANSWER_ROWS, 'sm:[&:has(>:nth-child(2):last-child)]:grid-cols-1', className)}
-      {...props}
-    />
   );
 }
 
@@ -1008,7 +985,6 @@ export {
   InboxMessage,
   InboxMessageActions,
   InboxMessageBody,
-  InboxMessageChoices,
   InboxMessageFacts,
   InboxQuestion,
   InboxQuestionOption,

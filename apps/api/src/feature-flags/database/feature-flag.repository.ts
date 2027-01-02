@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
-import type { Option } from 'oxide.ts';
+import { OutboxService } from '@oppenheimer/backend-ddd';
+import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import type { FeatureFlagEntity } from '../domain/feature-flag.entity';
 import { FeatureFlagMapper } from './feature-flag.mapper';
@@ -12,21 +12,17 @@ import type { FeatureFlagRepositoryPort } from './feature-flag.repository.port';
 const FLAG_WRITE_LOCK = 0x666c6167;
 
 @Injectable()
-export class FeatureFlagRepository
-  extends TypeOrmRepositoryBase<FeatureFlagEntity, FeatureFlagOrmEntity>
-  implements FeatureFlagRepositoryPort
-{
+export class FeatureFlagRepository implements FeatureFlagRepositoryPort {
   constructor(
     @InjectRepository(FeatureFlagOrmEntity)
-    protected readonly repository: Repository<FeatureFlagOrmEntity>,
-    protected readonly mapper: FeatureFlagMapper,
-    protected readonly outbox: OutboxService,
-  ) {
-    super();
-  }
+    private readonly repository: Repository<FeatureFlagOrmEntity>,
+    private readonly mapper: FeatureFlagMapper,
+    private readonly outbox: OutboxService,
+  ) {}
 
   async findOneByKey(key: string, manager?: EntityManager): Promise<Option<FeatureFlagEntity>> {
-    return this.toOption(await this.on(manager).findOneBy({ key }));
+    const record = await this.on(manager).findOneBy({ key });
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findAll(manager?: EntityManager): Promise<FeatureFlagEntity[]> {
@@ -43,8 +39,7 @@ export class FeatureFlagRepository
     return (row as { digest: string } | undefined)?.digest ?? '';
   }
 
-  async save(entity: FeatureFlagEntity, manager?: EntityManager): Promise<FeatureFlagEntity> {
-    if (!manager) return super.save(entity);
+  async save(entity: FeatureFlagEntity, manager: EntityManager): Promise<FeatureFlagEntity> {
     const record = await manager
       .getRepository(FeatureFlagOrmEntity)
       .save(this.mapper.toPersistence(entity));

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CODING_AGENT_IDS } from '../agents/catalog.js';
+import { utf8ByteLength } from '../text/utf8-byte-length.js';
 import { offsetInstantSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -36,6 +37,20 @@ export const FIELD_BOUNDS = {
   hostPath: { min: 1, max: 4096 },
   /** A Codex cloud environment's id, as ChatGPT Settings → Codex Cloud shows it. */
   codexEnvironment: { min: 1, max: 128 },
+} as const;
+
+/** The longest id or alias of a model that a coding agent or a provider is given. */
+export const MODEL_ID_MAX = 128;
+
+/** The longest text a runner may report of each fact about its machine. */
+export const HOST_FACT_MAX_CHARS = {
+  osName: 80,
+  kernelVersion: 64,
+  cpuModel: 128,
+  virtualization: 24,
+  cloudProvider: 24,
+  timezone: 64,
+  serviceManager: 16,
 } as const;
 
 /** Printable text: no control characters (a Codex environment's id or label). */
@@ -98,15 +113,7 @@ export const CLOUD_SESSION_ID_PATTERN = /^session_[A-Za-z0-9]{8,64}$/;
 
 /** How long a prompt is, as the event log counts it: UTF-8 bytes. */
 export function promptByteLength(value: string): number {
-  let bytes = 0;
-  // `for…of` walks code points, so a surrogate pair counts once, as four bytes.
-  // Written out rather than `TextEncoder` or `Buffer`: this package is imported
-  // by a browser bundle and by Node, and neither global belongs in its types.
-  for (const character of value) {
-    const code = character.codePointAt(0) ?? 0;
-    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
-  }
-  return bytes;
+  return utf8ByteLength(value);
 }
 
 /**
@@ -225,16 +232,16 @@ export const hostFactsSchema = z.object({
    * are the runner's words and stay open strings, so a newer runner's value is
    * kept rather than refused.
    */
-  osName: z.string().max(80).optional(),
-  kernelVersion: z.string().max(64).optional(),
-  cpuModel: z.string().max(128).optional(),
+  osName: z.string().max(HOST_FACT_MAX_CHARS.osName).optional(),
+  kernelVersion: z.string().max(HOST_FACT_MAX_CHARS.kernelVersion).optional(),
+  cpuModel: z.string().max(HOST_FACT_MAX_CHARS.cpuModel).optional(),
   memoryTotalBytes: z.number().int().min(1).optional(),
   diskTotalBytes: z.number().int().min(1).optional(),
-  virtualization: z.string().max(24).optional(),
-  cloudProvider: z.string().max(24).optional(),
-  timezone: z.string().max(64).optional(),
+  virtualization: z.string().max(HOST_FACT_MAX_CHARS.virtualization).optional(),
+  cloudProvider: z.string().max(HOST_FACT_MAX_CHARS.cloudProvider).optional(),
+  timezone: z.string().max(HOST_FACT_MAX_CHARS.timezone).optional(),
   bootedAt: offsetInstantSchema.optional(),
-  serviceManager: z.string().max(16).optional(),
+  serviceManager: z.string().max(HOST_FACT_MAX_CHARS.serviceManager).optional(),
   /**
    * The claude.ai account the host's `claude` is signed in as (its email): the
    * account a Claude Code cloud session started there runs on. Omitted when it

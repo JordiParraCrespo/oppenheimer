@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotComputerFileResponse, BotComputerResponse } from '@oppenheimer/shared';
+import type { BotComputerFileResponse, BotComputerResponse, BotId } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { BOT_HOME_FILES } from '../../bots.di-tokens';
@@ -28,7 +28,7 @@ export class BotComputerResolver {
     @Inject(BOT_HOME_FILES) private readonly homes: BotHomeFilesPort,
   ) {}
 
-  async look(scope: AccessScope, botId: string): Promise<BotComputerResponse> {
+  async look(scope: AccessScope, botId: BotId): Promise<BotComputerResponse> {
     const home = await this.home(scope, botId);
     if (!home.hostId) return emptyComputerView('not_on_host', null);
     const outcome = await this.homes.look(home.hostId, home.name);
@@ -39,14 +39,15 @@ export class BotComputerResolver {
       case 'not_supported':
         return emptyComputerView(outcome.kind, home.hostId);
       case 'timed_out':
+        throw hostUnavailable(outcome.kind);
       case 'failed':
-        throw this.unreadable(outcome.kind, 'detail' in outcome ? outcome.detail : undefined);
+        throw unreadable(outcome.kind, outcome.detail);
     }
   }
 
   async read(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     target: BotComputerReadTarget,
   ): Promise<BotComputerFileResponse> {
     // The link refuses a job id of another shape; one never matches a job either.
@@ -67,23 +68,34 @@ export class BotComputerResolver {
         throw new BotHomeFileNotFoundError({
           detail: 'path' in target ? `No file at ${target.path}` : `No log for job ${target.job}`,
         });
-      default:
-        throw this.unreadable(outcome.kind, 'detail' in outcome ? outcome.detail : undefined);
+      case 'host_offline':
+      case 'timed_out':
+        throw hostUnavailable(outcome.kind);
+      case 'not_supported':
+        throw unreadable(outcome.kind);
+      case 'failed':
+        throw unreadable(outcome.kind, outcome.detail);
     }
   }
 
-  private async home(scope: AccessScope, botId: string) {
+  private async home(scope: AccessScope, botId: BotId) {
     const bot = await this.lookup.bot(scope, botId);
     const name = botHomeName(bot.id);
     if (!botDocumentsOnHost(bot) || !bot.homeHostId) return { hostId: null, name };
     await this.hosts.assertUsable(scope, bot.homeHostId);
     return { hostId: bot.homeHostId, name };
   }
+}
 
-  private unreadable(reason: string, detail: string | undefined): AppError {
-    return new BotHomeNotReadableError({
-      detail: detail || reason,
-      extensions: { reason },
-    });
-  }
+/** The host is its owner's to bring back, so this is not reported. */
+function hostUnavailable(reason: 'host_offline' | 'timed_out'): AppError {
+  return new BotHomeNotReadableError({
+    detail: reason,
+    extensions: { reason },
+    reported: false,
+  });
+}
+
+function unreadable(reason: 'not_supported' | 'failed', detail?: string): AppError {
+  return new BotHomeNotReadableError({ detail: detail || reason, extensions: { reason } });
 }

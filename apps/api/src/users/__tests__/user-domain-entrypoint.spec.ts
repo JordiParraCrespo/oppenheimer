@@ -8,15 +8,18 @@
  */
 import * as dddRoot from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { UserDeactivatedDomainEvent } from '../domain/events/user-deactivated.domain-event';
 import { UserDeletedDomainEvent } from '../domain/events/user-deleted.domain-event';
 import { UserEntity } from '../domain/user.entity';
 import { Email } from '../domain/value-objects/email.value-object';
 import { Username } from '../domain/value-objects/username.value-object';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 function makeUser(isActive = true): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -37,7 +40,7 @@ function makeUser(isActive = true): UserEntity {
 describe('the users domain', () => {
   it('raises events that are the root DomainEvent, named for the handlers that subscribe', () => {
     const user = makeUser();
-    user.updateProfile({ isActive: false });
+    user.updateProfile({ isActive: false }, NOW);
     user.delete();
 
     const [deactivated, deleted] = user.domainEvents;
@@ -53,7 +56,7 @@ describe('the users domain', () => {
 
   it('raises no deactivation for an account that was already inactive', () => {
     const user = makeUser(false);
-    user.updateProfile({ isActive: false });
+    user.updateProfile({ isActive: false }, NOW);
 
     expect(user.domainEvents).toEqual([]);
   });
@@ -69,10 +72,10 @@ describe('the users domain', () => {
   it('refuses invalid input with the root exception classes', () => {
     expect(() => new Email({ value: 'not-an-email' })).toThrow(dddRoot.ArgumentInvalidException);
     expect(() => Username.from('ad--ri')).toThrow(dddRoot.ArgumentInvalidException);
-    expect(() => makeUser().updateProfile({ username: 'adri_parra' })).toThrow(
+    expect(() => makeUser().updateProfile({ username: 'adri_parra' }, NOW)).toThrow(
       dddRoot.ArgumentInvalidException,
     );
-    expect(() => makeUser().updateProfile({ firstName: '' })).toThrow(
+    expect(() => makeUser().updateProfile({ firstName: '' }, NOW)).toThrow(
       dddRoot.ArgumentNotProvidedException,
     );
   });

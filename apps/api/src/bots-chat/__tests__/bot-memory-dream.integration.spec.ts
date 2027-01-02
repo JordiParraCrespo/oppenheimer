@@ -9,8 +9,15 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
+import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -23,6 +30,7 @@ import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-r
 import { BotMemoryFactMapper } from '../../bots/database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
+import { BotMemoryRewriteRepository } from '../../bots/database/bot-memory-rewrite.repository';
 import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { type BotActor, userActor } from '../../bots/domain/bot.types';
@@ -32,14 +40,16 @@ import { BotMemoryDreamMapper } from '../database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from '../database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from '../database/bot-memory-dream.repository';
 import type { DreamWrite } from '../database/bot-memory-dream.repository.port';
+import { BotMemoryDreamClearRepository } from '../database/bot-memory-dream-clear.repository';
+import { chatState, memoryClears } from './bot-rows.spec-support';
 
 describe('BotMemoryDreamRepository (integration)', () => {
   let dataSource: DataSource;
   let bots: BotRepository;
   let memory: BotMemoryFactRepository;
   let dreams: BotMemoryDreamRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   const bot: BotActor = { kind: 'bot' };
 
   beforeAll(async () => {
@@ -70,11 +80,15 @@ describe('BotMemoryDreamRepository (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     dreams = new BotMemoryDreamRepository(
       dataSource,
       new OutboxService(dataSource),
       new BotMemoryDreamMapper(),
+      new BotMemoryRewriteRepository(),
+      chatState,
+      systemClock,
     );
   }, 180000);
 
@@ -83,8 +97,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -108,13 +122,16 @@ describe('BotMemoryDreamRepository (integration)', () => {
       provider: 'anthropic',
     });
     const docs = (['soul', 'instructions'] as const).map((name) =>
-      BotDocumentEntity.initial({
-        organizationId,
-        botId: created.id,
-        name,
-        content: '',
-        actor: userActor(userId),
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId,
+          botId: created.id,
+          name,
+          content: '',
+          actor: userActor(userId),
+        },
+        new Date(),
+      ),
     );
     expect(await bots.insert(created, docs)).toBe('saved');
     return created;
@@ -142,6 +159,14 @@ describe('BotMemoryDreamRepository (integration)', () => {
       .map((fact) => ({ id: fact.id, updatedAt: fact.updatedAt }));
   }
 
+  const ownerScope = (): AccessScope => ({
+    userId,
+    organizationId,
+    teamIds: [],
+    grants: new Map(),
+    bypass: false,
+  });
+
   function dreamOf(owner: BotEntity, read: DreamWrite['read']): DreamWrite {
     return {
       id: randomUUID(),
@@ -154,6 +179,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
           tier: 'profile',
           scope: 'person',
           createdAt: new Date('2026-10-20T00:00:00Z'),
+          keeps: null,
         },
       ],
       note: 'Merged two.',
@@ -188,6 +214,97 @@ describe('BotMemoryDreamRepository (integration)', () => {
       rewritable: 1,
       writesSince: 0,
     });
+  });
+
+  // What breaks this: a tidy-up, or its undo, that sends the lines a person
+  // put somewhere back to where their dates are, gives one it left alone a new
+  // id, or lifts what it rewrote over newer lines.
+  it('leaves a line it kept as it was, places the rest by date, and undoes both', async () => {
+    const ada = await createBot();
+    const low = await remember(ada, 'Low');
+    await remember(ada, 'High');
+    await dataSource.query('UPDATE bot_memory_fact SET position = position + 100 WHERE id = $1', [
+      low.id,
+    ]);
+    const document = async () =>
+      (await memory.findPageForBot(ownerScope(), ada.id, 'placed', { limit: 50 })).items;
+    const lines = async () => (await document()).map((fact) => fact.content);
+    const before = await document();
+    expect(await lines()).toEqual(['Low', 'High']);
+    const line = { tier: 'log', scope: 'bot', createdAt: low.createdAt, keeps: null } as const;
+    const day = new Date('2026-10-20T00:00:00Z');
+    const dream: DreamWrite = {
+      ...dreamOf(ada, await ownFacts(ada)),
+      facts: [
+        { ...line, content: 'Old, in other words', createdAt: day },
+        { ...line, content: 'As old', createdAt: day },
+        { ...line, content: 'Low', keeps: low.id, createdAt: day },
+      ],
+    };
+    await remember(ada, 'Mine', userActor(userId));
+    expect(await dreams.apply(dream, BOT_MEMORY_FACTS_MAX)).toBe('applied');
+    expect(await lines()).toEqual(['Low', 'Mine', 'Old, in other words', 'As old']);
+    expect((await document())[0]).toMatchObject({
+      id: low.id,
+      createdAt: day,
+      updatedAt: before[0].updatedAt,
+    });
+
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+    expect(await lines()).toEqual(['Low', 'Mine', 'High']);
+  });
+
+  // What breaks this: an undo that takes back what the person did to a line the dream never changed.
+  it('leaves a line it kept where the person has moved it since, when undone', async () => {
+    const ada = await createBot();
+    const [kept, other] = [await remember(ada, 'Kept'), await remember(ada, 'Other')];
+    // The database stamps the date, so the one to come back to is the stored one.
+    const stored = (await memory.findOneById(ownerScope(), ada.id, kept.id)).unwrap();
+    const dream = dreamOf(ada, await ownFacts(ada));
+    const day = new Date('2026-10-20T00:00:00Z');
+    const facts = [
+      { content: 'Kept', tier: 'log', scope: 'bot', createdAt: day, keeps: kept.id },
+    ] as const;
+    expect(await dreams.apply({ ...dream, facts }, BOT_MEMORY_FACTS_MAX)).toBe('applied');
+    const moved = (await memory.findOneById(ownerScope(), ada.id, kept.id)).unwrap();
+    moved.edit({ tier: 'profile' }, userActor(userId), new Date());
+    expect(await memory.save(moved)).toBe('saved');
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+    const back = await memory.findAll(ownerScope(), ada.id);
+    expect(back.map(({ id, tier }) => [id, tier])).toEqual([
+      [other.id, 'log'],
+      [kept.id, 'profile'],
+    ]);
+    expect(back[1].createdAt).toEqual(stored.createdAt);
+  });
+
+  it('undoes a dream from before facts had a place, each where its date puts it', async () => {
+    const ada = await createBot();
+    for (const content of ['one', 'two', 'three']) await remember(ada, content);
+    // Facts of one instant, as an earlier dream dates two it drew from one.
+    await dataSource.query('UPDATE bot_memory_fact SET "createdAt" = $2 WHERE "botId" = $1', [
+      ada.id,
+      new Date('2026-10-20T00:00:00Z'),
+    ]);
+    const before = (await memory.findAll(ownerScope(), ada.id)).map((fact) => fact.id);
+    expect(await dreams.apply(dreamOf(ada, await ownFacts(ada)), BOT_MEMORY_FACTS_MAX)).toBe(
+      'applied',
+    );
+    await dataSource.query(
+      `UPDATE bot_memory_dream SET snapshot =
+         (SELECT jsonb_agg(fact - 'position' ORDER BY nth)
+            FROM jsonb_array_elements(snapshot) WITH ORDINALITY AS kept(fact, nth))
+        WHERE "botId" = $1`,
+      [ada.id],
+    );
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+    const { items } = await memory.findPageForBot(ownerScope(), ada.id, 'placed', { limit: 50 });
+    expect(items.map((fact) => fact.id)).toEqual(before);
+    const places: { position: string }[] = await dataSource.query(
+      'SELECT DISTINCT position FROM bot_memory_fact WHERE "botId" = $1',
+      [ada.id],
+    );
+    expect(places).toHaveLength(3);
   });
 
   it('writes nothing when the bot saved after the dream read its memory', async () => {
@@ -251,9 +368,88 @@ describe('BotMemoryDreamRepository (integration)', () => {
     expect(await contents(ada)).toEqual([]);
   });
 
+  it('clears and rewrites only the memory it is asked to, whatever ids it is handed', async () => {
+    const [ada, grace] = [await createBot(), await createBot()];
+    await remember(grace, 'one');
+    expect(await dreams.apply(dreamOf(grace, await ownFacts(grace)), BOT_MEMORY_FACTS_MAX)).toBe(
+      'applied',
+    );
+    await memory.clear(ada);
+    expect((await dreams.findState(organizationId, grace.id)).latest).not.toBeNull();
+
+    const [kept] = await ownFacts(grace);
+    const rewrites = new BotMemoryRewriteRepository();
+    for (const other of [
+      { organizationId, botId: ada.id },
+      { organizationId: newId<OrganizationId>(), botId: grace.id },
+    ]) {
+      await new BotMemoryDreamClearRepository().clearWithin(dataSource.manager, other);
+      await rewrites.takeBackWithin(dataSource.manager, other, [kept.id]);
+      await rewrites.swapWithin(dataSource.manager, other, [kept.id], []);
+      await rewrites.swapWithin(
+        dataSource.manager,
+        { organizationId, botId: ada.id },
+        [kept.id],
+        [{ id: kept.id, content: 'x', tier: 'log', scope: 'bot', createdAt: new Date(0) }],
+      );
+    }
+    expect((await dreams.findState(organizationId, grace.id)).latest).not.toBeNull();
+    expect(await contents(grace)).toEqual(['Ana prefers squash merges.']);
+    expect((await memory.findAll(ownerScope(), grace.id))[0].createdAt).not.toEqual(new Date(0));
+  });
+
+  it('puts a fact back as it was: its tier, whom it is about, and when it was written and edited', async () => {
+    const ada = await createBot();
+    const fact = await remember(ada, 'Ana works from Madrid');
+    // One put between others many times over: more digits than a JavaScript number holds.
+    const place = '1798727065.31912345678901234567890123';
+    await dataSource.query(
+      `UPDATE bot_memory_fact SET tier = 'profile', scope = 'person',
+              "createdAt" = '2026-10-01T08:00:00Z', "updatedAt" = '2026-10-02T09:00:00Z',
+              position = $2::numeric
+        WHERE id = $1`,
+      [fact.id, place],
+    );
+    const [before] = await memory.findAllForTurn(organizationId, ada.id);
+    await dreams.apply(dreamOf(ada, await ownFacts(ada)), BOT_MEMORY_FACTS_MAX);
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+
+    const [back] = await memory.findAllForTurn(organizationId, ada.id);
+    expect(back).toMatchObject({ tier: 'profile', scope: 'person' });
+    expect([back.id, back.createdAt, back.updatedAt]).toEqual([
+      before.id,
+      before.createdAt,
+      before.updatedAt,
+    ]);
+    expect(
+      await dataSource.query('SELECT position::text AS place FROM bot_memory_fact WHERE id = $1', [
+        fact.id,
+      ]),
+    ).toEqual([{ place }]);
+  });
+
+  it('makes room only with the bot’s own log facts, never its profile or another bot’s', async () => {
+    const [ada, grace] = [await createBot(), await createBot()];
+    await remember(grace, 'hers, the oldest');
+    const profile = await remember(ada, 'profile, older than the logs');
+    await dataSource.query(`UPDATE bot_memory_fact SET tier = 'profile' WHERE id = $1`, [
+      profile.id,
+    ]);
+    await remember(ada, 'log one');
+    await remember(ada, 'log two');
+
+    const rewrites = new BotMemoryRewriteRepository();
+    // Two over: the count is Ada's three, not the workspace's four.
+    await rewrites.trimWithin(dataSource.manager, { organizationId, botId: ada.id }, 2);
+    expect(await contents(ada)).toEqual(['log two', 'profile, older than the logs']);
+    await rewrites.trimWithin(dataSource.manager, { organizationId, botId: ada.id }, 0);
+    expect(await contents(ada)).toEqual(['profile, older than the logs']);
+    expect(await contents(grace)).toEqual(['hers, the oldest']);
+  });
+
   it('answers missing for a bot that is gone; a Tidy now is pending until its job settles', async () => {
     const ada = await createBot();
-    const gone = { ...dreamOf(ada, []), botId: randomUUID() };
+    const gone = { ...dreamOf(ada, []), botId: newId<BotId>() };
     expect(await dreams.apply(gone, BOT_MEMORY_FACTS_MAX)).toBe('missing');
 
     await dreams.requestDream(organizationId, ada.id, null);
@@ -273,7 +469,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const ada = await createBot();
     const fact = await remember(ada, 'one');
     const read = await ownFacts(ada);
-    fact.edit({ content: 'one, as the owner put it' }, userActor(userId));
+    fact.edit({ content: 'one, as the owner put it' }, userActor(userId), new Date());
     expect(await memory.save(fact)).toBe('saved');
 
     expect(await dreams.apply(dreamOf(ada, read), BOT_MEMORY_FACTS_MAX)).toBe('changed');
@@ -290,7 +486,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const dreamed = (await memory.findAllForTurn(organizationId, ada.id)).find(
       (fact) => fact.source === 'bot',
     );
-    dreamed?.edit({ content: 'Ana squashes, she said so herself' }, userActor(userId));
+    dreamed?.edit({ content: 'Ana squashes, she said so herself' }, userActor(userId), new Date());
     if (dreamed) expect(await memory.save(dreamed)).toBe('saved');
 
     await dreams.undo(organizationId, ada.id, 2);
@@ -300,7 +496,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
   it('claims the day when the trigger stages a dream, so a second turn stages none', async () => {
     const ada = await createBot();
     await remember(ada, 'one');
-    const day = 24 * 60 * 60 * 1000;
+    const day = Duration.days(1).toMilliseconds();
 
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(false);
@@ -318,26 +514,31 @@ describe('BotMemoryDreamRepository (integration)', () => {
   });
 
   it('claims the curator’s day on the bot, apart from the dream’s, so a second turn stages none', async () => {
-    const ada = await createBot();
-    const day = 24 * 60 * 60 * 1000;
-    const timing = { intervalMs: day, delayMs: 30 * 60 * 1000 };
+    const [ada, grace] = [await createBot(), await createBot()];
+    const day = Duration.days(1).toMilliseconds();
+    const timing = { intervalMs: day, delayMs: Duration.minutes(30).toMilliseconds() };
     const due = (intervalMs = day) => dreams.isCurationDue(organizationId, ada.id, intervalMs);
 
     // Asking claims nothing; the staging does, and the answer follows it.
     expect([await due(), await due()]).toEqual([true, true]);
-    expect(await dreams.isCurationDue(randomUUID(), ada.id, day)).toBe(false);
+    expect(await dreams.isCurationDue(newId(), ada.id, day)).toBe(false);
     expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(true);
     expect([await due(), await due(0)]).toEqual([false, true]);
+    // Another bot's day is its own.
+    expect(await dreams.isCurationDue(organizationId, grace.id, day)).toBe(true);
+    expect(await dreams.stageCuration(organizationId, grace.id, timing, null)).toBe(true);
     expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(false);
     const staged: { eventName: string; availableAt: Date }[] = await dataSource.query(
       `SELECT "eventName", "availableAt" FROM outbox_message WHERE "aggregateId" = $1 AND topic = 'bot-dreams'`,
       [ada.id],
     );
     expect(staged.map((row) => row.eventName)).toEqual(['curate-bot-skills']);
-    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 1000);
+    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(
+      systemClock.now().add(Duration.minutes(20)).toEpochMilliseconds(),
+    );
     // The dream's day and its count of memory writes are untouched.
     expect((await dreams.weigh(organizationId, ada.id)).lastDreamAt).toBeNull();
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
-    expect(await dreams.stageCuration(organizationId, randomUUID(), timing, null)).toBe(false);
+    expect(await dreams.stageCuration(organizationId, newId(), timing, null)).toBe(false);
   });
 });

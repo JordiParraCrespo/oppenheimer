@@ -44,6 +44,7 @@ export class DeleteArtifactHttpController {
   @ApiResponse({ status: 204, description: 'The artifact is gone.' })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 404, description: 'Artifact not found', code: 'ARTIFACTS_001' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async remove(
     @Req() request: ScopedRequest,
     @Param('id', new ParseUUIDPipe()) artifactId: string,

@@ -2,6 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -9,7 +10,9 @@ import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopeContext, ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import { personalCredentialOf } from '../../domain/calling-credential.policy';
 import { CurrentCredentialResponseDto } from '../../dtos/current-credential.response.dto';
+import { CurrentCredentialResponseMapper } from '../../dtos/current-credential-response.mapper';
 import { FindCurrentCredentialQuery } from './find-current-credential.query';
 import type { CurrentCredentialScopes } from './find-current-credential.query-handler';
 
@@ -19,7 +22,10 @@ import type { CurrentCredentialScopes } from './find-current-credential.query-ha
 @UseGuards(ApiAuthGuard)
 @Controller('me')
 export class FindCurrentCredentialHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: CurrentCredentialResponseMapper,
+  ) {}
 
   @Get('credential')
   @NoPolicy('describes only the calling credential itself')
@@ -35,19 +41,11 @@ export class FindCurrentCredentialHttpController {
   @ApiResponse({ status: 200, type: CurrentCredentialResponseDto })
   async current(
     @Req() request: ScopedRequest,
-    @CurrentUser() user: { id: string; email: string; role?: string },
+    @CurrentUser() user: { id: UserId; email: string; role?: string },
     @CurrentScope() scope: ScopeContext | null,
   ): Promise<CurrentCredentialResponseDto> {
-    // This route describes a *person's* credential. A host's assertion is a
-    // credential with no person behind it and never reaches here — `ApiAuthGuard`
-    // refuses it before the handler runs — so narrowing it away keeps the
-    // mapping below total without inventing a kind the response can return.
-    const credential = scope?.kind === 'host' ? null : scope;
-
-    const { grantedScopes, effectiveScopes } = await this.queryBus.execute<
-      FindCurrentCredentialQuery,
-      CurrentCredentialScopes
-    >(
+    const credential = personalCredentialOf(scope);
+    const scopes = await this.queryBus.execute<FindCurrentCredentialQuery, CurrentCredentialScopes>(
       new FindCurrentCredentialQuery({
         userId: user.id,
         role: user.role,
@@ -56,14 +54,6 @@ export class FindCurrentCredentialHttpController {
       }),
     );
 
-    return {
-      kind: credential?.kind ?? 'session',
-      userId: user.id,
-      email: user.email,
-      grantedScopes,
-      effectiveScopes,
-      organizationIds: credential?.resourceScope.organizationIds ?? null,
-      expiresAt: credential?.expiresAt?.toISOString() ?? null,
-    };
+    return this.mapper.toResponse(user, credential, scopes);
   }
 }

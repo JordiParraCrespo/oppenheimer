@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import type { BotId } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import {
@@ -21,7 +22,7 @@ import { SetBotToolDecisionCommand } from './set-bot-tool-decision.command';
  */
 @CommandHandler(SetBotToolDecisionCommand)
 export class SetBotToolDecisionCommandHandler
-  implements ICommandHandler<SetBotToolDecisionCommand, string>
+  implements ICommandHandler<SetBotToolDecisionCommand, BotId>
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
@@ -30,7 +31,7 @@ export class SetBotToolDecisionCommandHandler
     private readonly toolbox: BotToolboxFactory,
   ) {}
 
-  async execute({ scope, botId, tool, decision }: SetBotToolDecisionCommand): Promise<string> {
+  async execute({ scope, botId, tool, decision }: SetBotToolDecisionCommand): Promise<BotId> {
     const bot = await this.lookup.bot(scope, botId);
     // A tool kept apart per place is set per place, by the name Settings lists it under.
     const listed = this.toolbox

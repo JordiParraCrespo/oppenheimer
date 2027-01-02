@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotId } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -34,7 +35,7 @@ export class ExportBotConversationQueryHandler
     return this.pages(scope, botId);
   }
 
-  private async *pages(scope: AccessScope, botId: string): AsyncIterable<BotMessageEntity[]> {
+  private async *pages(scope: AccessScope, botId: BotId): AsyncIterable<BotMessageEntity[]> {
     let after: BotMessageEntity | null = null;
     while (true) {
       const page = await this.messages.findExportPage(scope, botId, after, EXPORT_PAGE_SIZE);

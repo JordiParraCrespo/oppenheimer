@@ -5,8 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { WEBHOOK_BODY_MAX_BYTES } from '@oppenheimer/shared/automations';
-import { botsProviderKeyOf } from '../config/bots.config';
 import { mountRawBodyParser } from '../config/raw-body-parser';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
@@ -33,9 +33,11 @@ import { AutomationWatchedSubjects } from './application/triggers/automation-wat
 import { BranchSessionBotsResolver } from './application/triggers/branch-session-bots.resolver';
 import {
   AUTOMATION_REPOSITORY,
+  AUTOMATION_RUN_COUNT_READER,
   AUTOMATION_RUN_REPOSITORY,
   AUTOMATION_SETTINGS_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
+  SESSION_RUN_READER,
   WEBHOOK_SECRET_SEALER,
 } from './automations.di-tokens';
 import { AutomationResource } from './automations.resource';
@@ -59,6 +61,7 @@ import { PauseAutomationCommandHandler } from './commands/pause-automation/pause
 import { PauseAutomationHttpController } from './commands/pause-automation/pause-automation.http.controller';
 import { ReceiveRoutineWebhookCommandHandler } from './commands/receive-routine-webhook/receive-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookHttpController } from './commands/receive-routine-webhook/receive-routine-webhook.http.controller';
+import { RestageStalledRunsCommandHandler } from './commands/restage-stalled-runs/restage-stalled-runs.command-handler';
 import { ResumeAutomationCommandHandler } from './commands/resume-automation/resume-automation.command-handler';
 import { ResumeAutomationHttpController } from './commands/resume-automation/resume-automation.http.controller';
 import { RevokeRoutineWebhookCommandHandler } from './commands/revoke-routine-webhook/revoke-routine-webhook.command-handler';
@@ -154,6 +157,7 @@ const commandHandlers: Provider[] = [
   FireEventTriggersCommandHandler,
   FireDueSchedulesCommandHandler,
   EnforceRunLimitsCommandHandler,
+  RestageStalledRunsCommandHandler,
   DispatchAutomationRunCommandHandler,
   SaveBotRoutineCommandHandler,
   IssueRoutineWebhookCommandHandler,
@@ -239,6 +243,8 @@ const queryHandlers: Provider[] = [
     ...InboundEventsModule.contributeWatchedSubjects(AutomationWatchedSubjects),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: AUTOMATION_RUN_REPOSITORY, useClass: AutomationRunRepository },
+    { provide: AUTOMATION_RUN_COUNT_READER, useExisting: AUTOMATION_RUN_REPOSITORY },
+    { provide: SESSION_RUN_READER, useExisting: AUTOMATION_RUN_REPOSITORY },
     { provide: AUTOMATION_SETTINGS_REPOSITORY, useClass: AutomationSettingsRepository },
     { provide: AUTOMATION_WEBHOOK_REPOSITORY, useClass: AutomationWebhookRepository },
     // A routine runs on its bot's provider, whose keys are sealed under this
@@ -246,12 +252,12 @@ const queryHandlers: Provider[] = [
     configKeySealer(WEBHOOK_SECRET_SEALER, {
       configKey: 'bots.providerKey',
       envName: 'BOTS_PROVIDER_KEY',
-      keyOf: botsProviderKeyOf,
+      keyOf: sealingKeyBytes,
     }),
   ],
   // The run a session was started for, so the workspace feed can say that run
   // moved; the registry, for the targets other modules contribute.
-  exports: [AUTOMATION_RUN_REPOSITORY, AutomationRunTargetRegistry],
+  exports: [AUTOMATION_RUN_COUNT_READER, SESSION_RUN_READER, AutomationRunTargetRegistry],
 })
 export class AutomationsModule implements NestModule {
   constructor(

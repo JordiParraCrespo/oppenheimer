@@ -1,6 +1,8 @@
 import { ConfigService } from '@nestjs/config';
+import type { CacheService } from '@oppenheimer/backend-cache';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CursorCloudAgentsGateway, keyBucket } from '../cursor-cloud-agents.gateway';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { CursorCloudAgentsGateway } from '../cursor-cloud-agents.gateway';
 
 /**
  * Cursor's gateway against a `fetch` double: what a launch sends (Basic auth
@@ -17,9 +19,9 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function gateway(): CursorCloudAgentsGateway {
+function gateway(cache?: CacheService): CursorCloudAgentsGateway {
   const config = new ConfigService({ 'cloudAgents.cursorApiUrl': 'https://cursor.test/' });
-  return new CursorCloudAgentsGateway(config);
+  return new CursorCloudAgentsGateway(config, cache);
 }
 
 function stubFetch(...answers: Response[]) {
@@ -32,6 +34,19 @@ function stubFetch(...answers: Response[]) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('CursorCloudAgentsGateway', () => {
+  // Cursor lets a key list its repositories once a minute: the picker asks more often.
+  it('asks Cursor for the repositories once, and keeps the answer ten minutes', async () => {
+    const fetch = stubFetch(json(200, { items: [{ url: 'https://github.com/acme/api' }] }));
+    const cache = memoryCacheFake();
+    const cursor = gateway(cache);
+
+    const listed = await cursor.repositories(ACCESS);
+
+    expect(await cursor.repositories(ACCESS)).toEqual(listed);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(cache.getOrSet).toHaveBeenCalledWith(expect.anything(), 600, expect.anything());
+  });
+
   it('launches on the person’s key, naming the agent with our id, and reads back its first run', async () => {
     const fetch = stubFetch(
       json(201, {
@@ -269,6 +284,17 @@ describe('CursorCloudAgentsGateway', () => {
     ).resolves.toMatchObject({ status: 'running' });
   });
 
+  it('pauses a new key Cursor limited, and not another one', async () => {
+    const fetch = stubFetch(json(429, {}, { 'retry-after': '30' }));
+    const cursor = gateway();
+    for (const _again of [1, 2]) {
+      await expect(cursor.me('crsr_one')).rejects.toMatchObject({ code: 'CLOUD_AGENTS_007' });
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockResolvedValueOnce(json(200, { userEmail: 'ana@example.com' }));
+    await expect(cursor.me('crsr_two')).resolves.toMatchObject({ email: 'ana@example.com' });
+  });
+
   it('lists models without Cursor’s own default, which a launch names no model for', async () => {
     stubFetch(
       json(200, {
@@ -285,7 +311,7 @@ describe('CursorCloudAgentsGateway', () => {
     ]);
   });
 
-  it('says whose a key is, bucketing the question by a digest of the key, never the key', async () => {
+  it('says whose a key is', async () => {
     const fetch = stubFetch(
       json(200, { apiKeyName: 'Laptop', userId: 184, userEmail: 'ana@example.com' }),
     );
@@ -295,7 +321,5 @@ describe('CursorCloudAgentsGateway', () => {
       email: 'ana@example.com',
     });
     expect(fetch.mock.calls[0][0]).toBe('https://cursor.test/v1/me');
-    expect(keyBucket('crsr_new_key')).toMatch(/^key:[0-9a-f]{16}$/);
-    expect(keyBucket('crsr_new_key')).not.toContain('crsr');
   });
 });

@@ -293,6 +293,7 @@ left for a reviewer: a fresh one is asked it before the push
 | no `refetchInterval` outside `live-poll.ts` | `check:structure` |
 | `units.cjs` names only units and files that exist | `check:structure` |
 | no second copy of a file the kit ships (by file name) | `check:structure` |
+| a function at the top of a file is not written again, under its name or another | `check:practices` |
 | no import from another module, or of a folder unit's private file | `arch` |
 | no package imports one above it | `arch`; the design system is not read, and depends on no workspace package |
 | `components/`, `forms/`, the loose files of `tables/` and undeclared private files import neither the query hooks nor the router | `arch`; one that calls a hook of ours that reads, `check:structure`, which does not look in a unit's private files |
@@ -305,7 +306,7 @@ left for a reviewer: a fresh one is asked it before the push
 | a rule of the product is in the domain package | question 1 above |
 | a hook covers one interaction, no more and no less | read what must fail together |
 | what one unit uses is in that unit, not the module's shared folders | `git grep` its importers |
-| a helper is not written twice under two names | search by what it does |
+| a helper is not written twice in other words, or inside another function | search by what it does |
 | no component takes a prop only to forward it | read its props |
 | state is in the lowest component that reads it | `*-render.spec.tsx` where cost matters |
 
@@ -350,8 +351,8 @@ names, what may sit in `src/lib/`, and where a query is subscribed.
 `scripts/checks/frontend/structure.mjs` lists the rules.
 
 `pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
-control, a ternary inside another, a late answer that wins). `scripts/practices/` is
-the list.
+control, a ternary inside another, a late answer that wins). `scripts/practices/`
+is the list, a folder for each area.
 
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.

@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { BrowserActMessage, BrowserPageMessage } from '@oppenheimer/shared/protocol';
 
 /** What to do in a bot's browser on a host: `browser.act` without its envelope. */
@@ -33,5 +34,5 @@ export interface HostBrowserPort {
    * across retries: a runner that already did it answers with the page it
    * left instead of doing it again.
    */
-  act(hostId: string, request: HostBrowserRequest, commandId?: string): Promise<HostBrowserOutcome>;
+  act(hostId: HostId, request: HostBrowserRequest, commandId?: string): Promise<HostBrowserOutcome>;
 }

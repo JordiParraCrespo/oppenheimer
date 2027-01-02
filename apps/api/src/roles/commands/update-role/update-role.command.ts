@@ -1,14 +1,14 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import type { OrganizationId, PermissionDefinition, UserId } from '@oppenheimer/shared';
 
 export class UpdateRoleCommand extends CommandBase {
   readonly roleId: string;
   readonly description?: string;
   readonly permissions?: PermissionDefinition[];
 
-  readonly actorId?: string;
+  readonly actorId?: UserId;
   readonly actorRole?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 
   constructor(props: CommandProps<UpdateRoleCommand>) {
     super(props);

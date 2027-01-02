@@ -61,10 +61,12 @@ class EngineLlmService extends LlmService {
 
   async complete(request: LlmCompletionRequest): Promise<LlmCompletion> {
     if (request.temperature !== undefined || request.maxTokens !== undefined) {
+      // allow(plain-error): a caller in our own code sent what an engine cannot take; no request of a client gets here
       throw new TypeError('A bot engine takes no temperature or maxTokens');
     }
     const [message, ...rest] = request.messages;
     if (message?.role !== 'user' || rest.length > 0) {
+      // allow(plain-error): a caller in our own code sent what an engine cannot take; no request of a client gets here
       throw new TypeError('A bot engine completes one user message, with no history');
     }
     if (!this.isConfigured()) {

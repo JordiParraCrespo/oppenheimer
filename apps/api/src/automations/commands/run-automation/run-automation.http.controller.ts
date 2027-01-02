@@ -13,6 +13,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -55,9 +56,14 @@ export class RunAutomationHttpController {
   })
   @ApiResponse({ status: 201, type: AutomationRunResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The run was deleted meanwhile',
+    code: 'AUTOMATIONS_008',
+  })
   async run(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) automationId: string,
+    @Param('id', new ParseUUIDPipe()) automationId: AutomationId,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<AutomationRunResponseDto> {
     const runId = await this.commandBus.execute<RunAutomationCommand, string>(

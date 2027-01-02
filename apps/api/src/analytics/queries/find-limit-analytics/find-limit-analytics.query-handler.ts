@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { analyticsDays } from '@oppenheimer/shared';
 import type {
   SessionAnalyticsRange,
@@ -25,12 +26,13 @@ export class FindLimitAnalyticsQueryHandler
     @Inject(SESSION_ANALYTICS_READER)
     private readonly sessions: SessionAnalyticsReader,
     private readonly mapper: AnalyticsResponseMapper,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, range }: FindLimitAnalyticsQuery): Promise<LimitAnalyticsResponseDto> {
     requireTenant(scope);
     const span: SessionAnalyticsRange = {
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       userId: scope.userId,
       from: range.from,
       to: range.to,
@@ -41,7 +43,7 @@ export class FindLimitAnalyticsQueryHandler
       this.sessions.bounds(span),
     ]);
     const days = analyticsDays(range.from, range.to);
-    const now = Date.now();
+    const now = this.clock.now().toEpochMilliseconds();
     return this.mapper.toLimitsResponse({
       range: { from: range.from, to: range.to, timeZone: range.timeZone },
       days,

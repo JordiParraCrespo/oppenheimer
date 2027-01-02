@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import {
   type CredentialApi,
   credentialFlows,
@@ -37,7 +38,7 @@ describe('OAuth grants and the credential cutoff (integration)', () => {
   // Pre-account squatting: someone registers the victim's address first and
   // issues a credential that would outlive the real owner's password reset.
   describe('an account whose email is not verified', () => {
-    let squatter: { id: string; email: string; sessionToken: string };
+    let squatter: { id: UserId; email: string; sessionToken: string };
 
     beforeAll(async () => {
       squatter = await signUp('squatter@example.com', { verified: false });
@@ -50,6 +51,21 @@ describe('OAuth grants and the credential cutoff (integration)', () => {
       expect(exchanged.body?.code).toBe('TOKEN_010');
       expect(exchanged.body?.error).toBe('access_denied');
       expect(await oauthGrantCount(squatter.id)).toBe(0);
+    });
+
+    // The gate names the account from the session here, before any code is looked up.
+    it('is refused when it accepts a client on the consent screen', async () => {
+      const accepted = await call('/api/auth/oauth2/consent', {
+        method: 'POST',
+        headers: {
+          cookie: `better-auth.session_token=${squatter.sessionToken}`,
+          origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
+        },
+        body: { accept: true, consent_code: 'never-issued' },
+      });
+
+      expect(accepted.status).toBe(403);
+      expect(accepted.body?.code).toBe('TOKEN_010');
     });
 
     // Better Auth reads any JSON value for `code` and stringifies it.

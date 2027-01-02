@@ -1,6 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import {
+  Duration,
+  loggedError,
+  UpstreamLimiter,
+  upstreamRateLimitOf,
+} from '@oppenheimer/backend-core';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { BotsChatWeatherRateLimitedError } from '../application/places-errors.factory';
 import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast.policy';
@@ -25,7 +30,7 @@ export const WARNINGS_READ_MAX = 10;
  */
 const FORECAST_TTL_SECONDS = 600;
 const WARNINGS_TTL_SECONDS = 300;
-const CAP_TTL_SECONDS = 3_600;
+const CAP_TTL_SECONDS = Duration.hours(1).toSeconds();
 
 /**
  * AEMET does not publish a limit for these files on www.aemet.es (OpenData's

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -9,6 +10,10 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  HOST_NETWORK_OPERATOR_MAX,
+  HOST_NETWORK_PLACE_MAX,
+} from '../domain/inventory/host-metadata.types';
 
 /**
  * Persistence model for `host_network`: one row per public address a host has
@@ -27,7 +32,7 @@ export class HostNetworkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  hostId!: string;
+  hostId!: HostId;
 
   @Column({ type: 'inet' })
   ip!: string;
@@ -36,17 +41,17 @@ export class HostNetworkOrmEntity {
   @Column({ type: 'char', length: 2, nullable: true })
   countryCode!: string | null;
 
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: HOST_NETWORK_PLACE_MAX, nullable: true })
   region!: string | null;
 
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: HOST_NETWORK_PLACE_MAX, nullable: true })
   city!: string | null;
 
   /** The autonomous system the address belongs to: the ISP or the cloud. */
   @Column({ type: 'integer', nullable: true })
   asn!: number | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: HOST_NETWORK_OPERATOR_MAX, nullable: true })
   asnOrg!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })

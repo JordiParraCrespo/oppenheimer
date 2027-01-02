@@ -1,4 +1,6 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   agentFunnelOf,
   analyticsWindow,
@@ -77,6 +79,14 @@ describe('the analytics window', () => {
     expect(window.from.toISOString()).toBe('2026-12-05T18:30:00.000Z');
     expect(window.previousFrom.toISOString()).toBe('2026-12-04T18:30:00.000Z');
     expect(daysOf(window)).toEqual(['2026-12-06']);
+  });
+
+  it('starts at local midnight a day whose clocks change after it, east of UTC', () => {
+    // Auckland goes from UTC+12 to UTC+13 at 02:00 on Sep 27 2026: at UTC's midnight
+    // the change is done, and at the local one, twelve hours before, it is not.
+    const window = analyticsWindow('today', new Date('2026-09-27T03:00:00Z'), 'Pacific/Auckland');
+    expect(window.from.toISOString()).toBe('2026-09-26T12:00:00.000Z');
+    expect(daysOf(window)).toEqual(['2026-09-27']);
   });
 
   it('starts a day whose midnight the clocks skip at its first instant, not the evening before', () => {
@@ -174,7 +184,7 @@ describe('the agent funnel', () => {
 
 describe('a review session’s time', () => {
   const START = new Date('2026-12-04T10:00:00Z');
-  const at = (iso: string) => ({ sessionId: 's1', occurredAt: new Date(iso) });
+  const at = (iso: string) => ({ sessionId: testId<SessionId>('s1'), occurredAt: new Date(iso) });
 
   // `stoppedAt` is cleared by a restart; the log keeps the first stop, which is when the review ended.
   it('runs to the first stop, not to a later one after a restart', () => {
@@ -192,16 +202,16 @@ describe('a review session’s time', () => {
   it('counts an open review apart from the measured ones, never as a duration', () => {
     const { summary, hours } = reviewSessionSummaryOf(
       [
-        { sessionId: 'a', startedAt: START },
-        { sessionId: 'b', startedAt: START },
-        { sessionId: 'c', startedAt: START },
-        { sessionId: 'open', startedAt: START },
+        { sessionId: testId('a'), startedAt: START },
+        { sessionId: testId('b'), startedAt: START },
+        { sessionId: testId('c'), startedAt: START },
+        { sessionId: testId('open'), startedAt: START },
       ],
       [
-        { sessionId: 'a', occurredAt: new Date('2026-12-04T11:00:00Z') },
-        { sessionId: 'b', occurredAt: new Date('2026-12-04T12:00:00Z') },
-        { sessionId: 'c', occurredAt: new Date('2026-12-04T15:00:00Z') },
-        { sessionId: 'c', occurredAt: new Date('2026-12-04T19:00:00Z') },
+        { sessionId: testId('a'), occurredAt: new Date('2026-12-04T11:00:00Z') },
+        { sessionId: testId('b'), occurredAt: new Date('2026-12-04T12:00:00Z') },
+        { sessionId: testId('c'), occurredAt: new Date('2026-12-04T15:00:00Z') },
+        { sessionId: testId('c'), occurredAt: new Date('2026-12-04T19:00:00Z') },
       ],
     );
 

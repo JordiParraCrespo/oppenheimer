@@ -10,8 +10,11 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AllExceptionsFilter, AppError, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
+import { Option } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -28,11 +31,14 @@ import { GithubErrors } from '../domain/github.errors';
 import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
-import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokensHttpController } from '../queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from '../queries/find-github-tokens/find-github-tokens.query-handler';
-import { githubTokenRepositoryFake } from './github-ports.spec-support';
+import {
+  githubTokenRepositoryFake,
+  githubTokensFake,
+  userTokenSealerFake,
+} from './github-ports.spec-support';
 
 /**
  * What the routes that answer a person's own GitHub token send, over HTTP:
@@ -72,7 +78,7 @@ const inspection = (): GithubTokenInspection => ({
 
 const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
   id: TOKEN,
-  userId: 'ana',
+  userId: testId('ana'),
   label: 'billing',
   kind: 'classic',
   githubUserId: 583231,
@@ -90,11 +96,11 @@ const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
 
 /** The person's tokens in memory, answered to that person only. */
 function tokensOf(rows: GithubTokenRecord[]) {
-  const own = (userId: string, id: string) =>
+  const own = (userId: UserId, id: string) =>
     rows.find((row) => row.userId === userId && row.id === id);
   return githubTokenRepositoryFake({
     findOwn: async (userId) => rows.filter((row) => row.userId === userId),
-    findOneOwn: async (userId, id) => own(userId, id) ?? null,
+    findOneOwn: async (userId, id) => Option(own(userId, id)),
     insert: async (token) => {
       if (rows.some((row) => row.userId === token.userId && row.label === token.label)) {
         return 'label_taken';
@@ -119,11 +125,11 @@ function tokensOf(rows: GithubTokenRecord[]) {
   });
 }
 
-const sealer: UserTokenSealerPort = {
+const sealer = userTokenSealerFake({
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
   open: (sealed) => sealed.toString(),
-};
+});
 
 describe('a person’s GitHub token over HTTP', () => {
   let app: INestApplication;
@@ -134,10 +140,10 @@ describe('a person’s GitHub token over HTTP', () => {
   beforeEach(async () => {
     rows = [
       kept({ id: OTHER, label: 'older', createdAt: new Date('2026-09-01T00:00:00.000Z') }),
-      kept({ id: MISSING, userId: 'bruno' }),
+      kept({ id: MISSING, userId: testId('bruno') }),
     ];
     inspect = async () => inspection();
-    const github: GithubTokensPort = { inspect: (token) => inspect(token) };
+    const github = githubTokensFake({ inspect: (token) => inspect(token) });
     const moduleRef = await Test.createTestingModule({
       imports: [CqrsModule, ConfigModule.forRoot({ ignoreEnvFile: true })],
       controllers: [
@@ -168,7 +174,10 @@ describe('a person’s GitHub token over HTTP', () => {
       .overrideInterceptor(AccessScopeInterceptor)
       .useValue({
         intercept: (context: ExecutionContext, next: CallHandler) => {
-          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope('ana', 'org-1');
+          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope(
+            testId('ana'),
+            testId('org-1'),
+          );
           return next.handle();
         },
       })

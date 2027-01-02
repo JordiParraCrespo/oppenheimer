@@ -1,5 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
+import { systemClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
+  SESSION_CHILD_MAX_RUNNING,
+  type SessionId,
+  SYSTEM_ROLE_PERMISSIONS,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -43,14 +54,14 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 describe('sessions: the log, the fold and the keys (integration)', () => {
   let dataSource: DataSource;
   let repository: WorkSessionRepository;
-  let organizationId: string;
-  let otherOrganizationId: string;
-  let projectId: string;
-  let foreignProjectId: string;
+  let organizationId: OrganizationId;
+  let otherOrganizationId: OrganizationId;
+  let projectId: ProjectId;
+  let foreignProjectId: ProjectId;
   let installationId: string;
   let foreignInstallationId: string;
-  let hostId: string;
-  let userId: string;
+  let hostId: HostId;
+  let userId: UserId;
 
   const scope = () => ({
     userId,
@@ -144,6 +155,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 
@@ -152,10 +164,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    otherOrganizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
+    organizationId = newId();
+    otherOrganizationId = newId();
+    userId = newId();
+    hostId = newId();
 
     for (const [id, name] of [
       [organizationId, 'Acme'],
@@ -184,8 +196,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     foreignInstallationId = await insertInstallation(otherOrganizationId);
   });
 
-  async function insertProject(org: string, slug: string): Promise<string> {
-    const id = randomUUID();
+  async function insertProject(org: string, slug: string): Promise<ProjectId> {
+    const id = newId<ProjectId>();
     await dataSource.query(
       `INSERT INTO "project" ("id", "organizationId", "name", "slug")
        VALUES ($1, $2, $3, $4)`,
@@ -213,7 +225,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     return id;
   }
 
-  const events = (sessionId: string) =>
+  const events = (sessionId: SessionId) =>
     dataSource.query(
       `SELECT "seq", "kind", "idempotencyKey", "source" FROM "work_session_event"
         WHERE "sessionId" = $1 ORDER BY "seq"`,
@@ -223,6 +235,14 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
   /** Every statement `run` sends to Postgres, in order. */
   const statementsOf = async (run: () => Promise<unknown>): Promise<string[]> =>
     (await sentStatements(run)).map((statement) => statement.sql);
+
+  /** One entry of the runner's, as it reports a session's lifecycle. */
+  const reported = (kind: string, payload: Record<string, unknown> = {}) => ({
+    idempotencyKey: `${kind}:${randomUUID()}`,
+    source: 'runner' as const,
+    kind,
+    payload,
+  });
 
   const observed = (key: string) => ({
     idempotencyKey: key,
@@ -292,6 +312,41 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         [parent.id],
       );
       expect(count).toBe(SESSION_CHILD_MAX_RUNNING);
+    });
+
+    // What breaks this: a cap that counts only the children still starting, or one
+    // that counts a child whose agent is gone, so a parent runs out of places for good.
+    it('counts the open children under the cap, and not a failed, closed or stopped one', async () => {
+      const parent = session();
+      await repository.createIfUnclaimed(parent, requested());
+      const spawn = async () => {
+        const child = WorkSessionEntity.request({
+          organizationId,
+          projectId,
+          createdByUserId: userId,
+          hostId,
+          slug: mintSessionSlug(),
+          agent: 'claude-code',
+          idempotencyKey: `spawn:${randomUUID()}`,
+          child: { parentSessionId: parent.id, outliveParent: false, quiet: false, keep: false },
+        });
+        const { refused } = await repository.createIfUnclaimed(child, requested());
+        if (!refused) await repository.appendEvents(child, [reported(SESSION_EVENT_KINDS.STARTED)]);
+        return { child, refused };
+      };
+      const open: WorkSessionEntity[] = [];
+      for (let i = 0; i < SESSION_CHILD_MAX_RUNNING; i += 1) open.push((await spawn()).child);
+      expect((await spawn()).refused).toBe('too-many-children');
+
+      for (const [index, kind] of [
+        SESSION_EVENT_KINDS.FAILED,
+        SESSION_EVENT_KINDS.CLOSED,
+        SESSION_EVENT_KINDS.STOPPED,
+      ].entries()) {
+        await repository.appendEvents(open[index] as WorkSessionEntity, [reported(kind)]);
+        expect([kind, (await spawn()).refused]).toEqual([kind, null]);
+        expect((await spawn()).refused).toBe('too-many-children');
+      }
     });
 
     it('keeps the commit a child’s checkout is cut from, and refuses one that is not a commit id', async () => {
@@ -469,7 +524,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         kind,
         payload,
       });
-      const owedOnHost = async (held: string[] = []) =>
+      const owedOnHost = async (held: SessionId[] = []) =>
         (await repository.findStoppedToSettleForMachine(hostId, held)).filter(
           (row) => row.id === work.id,
         );
@@ -559,7 +614,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
           );
         },
       );
-      expect(Math.abs(updated.updatedAt.getTime() - Date.now())).toBeLessThan(60_000);
+      const off = Time.fromDate(updated.updatedAt).since(Time.now());
+      expect(Math.abs(off.toMinutes())).toBeLessThan(1);
     });
   });
 
@@ -767,12 +823,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       const work = session();
       await repository.createIfUnclaimed(work, requested());
 
-      const elsewhere = await repository.appendEventsForHost(randomUUID(), work.id, [
+      const elsewhere = await repository.appendEventsForHost(newId(), work.id, [
         observed('run-1:1'),
       ]);
-      const missing = await repository.appendEventsForHost(hostId, randomUUID(), [
-        observed('run-1:1'),
-      ]);
+      const missing = await repository.appendEventsForHost(hostId, newId(), [observed('run-1:1')]);
 
       expect(elsewhere.isNone()).toBe(true);
       expect(missing.isNone()).toBe(true);
@@ -1067,15 +1121,15 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // Regression: a routine's own bot opened a pull request through a
       // session, and nothing could tell it was that bot's, so the routine woke
       // it to review its own work.
-      const botId = randomUUID();
-      const otherBotId = randomUUID();
+      const botId = newId<BotId>();
+      const otherBotId = newId<BotId>();
       for (const id of [botId, otherBotId]) {
         await dataSource.query(
           `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
           [id, organizationId],
         );
       }
-      const started = (bot: string | null) =>
+      const started = (bot: BotId | null) =>
         WorkSessionEntity.request({
           organizationId,
           projectId,
@@ -1198,6 +1252,121 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
     });
 
+    // What breaks this: a column missing from the statement that writes the turns
+    // together, or one turn's value landing on another.
+    it('writes every turn one append moved, each with its own fields', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const from = (source: 'api' | 'runner', kind: string, payload: Record<string, unknown>) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source,
+        kind,
+        payload,
+      });
+      const sql = await statementsOf(() =>
+        repository.appendEvents(work, [
+          from('api', SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'First 🚀 "quoted"' }),
+          from('runner', TURN_EVENT_KINDS.ENDED, {
+            exitCode: 0,
+            costUsd: 0.25,
+            result: 'Done',
+            inputTokens: 1200,
+          }),
+          from('api', SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'Second' }),
+        ]),
+      );
+      expect(
+        sql.filter((statement) => statement.includes('INSERT INTO "session_turn"')),
+      ).toHaveLength(1);
+
+      const stored = await dataSource.query(
+        `SELECT "state", "prompt", "exitCode", "costUsd", "startedAt", "endedAt"
+           FROM "session_turn" WHERE "sessionId" = $1 ORDER BY "seq"`,
+        [work.id],
+      );
+      expect(stored).toHaveLength(2);
+      expect(stored[0]).toMatchObject({
+        state: 'completed',
+        prompt: 'First 🚀 "quoted"',
+        exitCode: 0,
+        costUsd: '0.250000',
+        endedAt: expect.any(Date),
+      });
+      expect(stored[1]).toMatchObject({
+        prompt: 'Second',
+        exitCode: null,
+        costUsd: null,
+        endedAt: null,
+      });
+      expect(stored[1].state).not.toBe('completed');
+    });
+
+    // What breaks this: a column left out of the statement that writes the turns, out
+    // of its order, or out of the list a conflict updates.
+    it.each([
+      ['inserted', 'at once'],
+      ['updated', 'one by one'],
+    ])('keeps every column of a turn %s, when its events come %s', async (_how, when) => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const at = (minute: number) => new Date(Date.UTC(2026, 11, 30, 10, minute));
+      const entry = (minute: number, kind: string, payload: Record<string, unknown>) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'runner' as const,
+        kind,
+        payload,
+        occurredAt: at(minute),
+      });
+      const entries = [
+        entry(0, SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'Fix the login test' }),
+        entry(1, SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }),
+        entry(2, SESSION_EVENT_KINDS.FAILED, { code: 'X', detail: 'The pane was lost' }),
+        entry(3, TURN_EVENT_KINDS.ENDED, {
+          exitCode: 7,
+          agentSessionId: 'agent-1',
+          result: 'Half done',
+          costUsd: 0.25,
+          permissionDenials: 2,
+          outputRef: 'out/1',
+          model: 'claude-opus-5-6',
+          inputTokens: 11,
+          outputTokens: 12,
+          cacheReadTokens: 13,
+          cacheWriteTokens: 14,
+        }),
+      ];
+      const batches = when === 'at once' ? [entries] : entries.map((each) => [each]);
+      for (const batch of batches) await repository.appendEvents(work, batch);
+
+      const [{ id: _id, createdAt: _created, updatedAt: _updated, ...stored }, ...others] =
+        await dataSource.query(`SELECT * FROM "session_turn" WHERE "sessionId" = $1`, [work.id]);
+      expect(others).toEqual([]);
+      expect(stored).toEqual({
+        organizationId,
+        sessionId: work.id,
+        seq: 1,
+        origin: 'follow_up',
+        drive: 'headless',
+        state: 'failed',
+        prompt: 'Fix the login test',
+        observedWorking: true,
+        startedAt: at(1),
+        endedAt: at(2),
+        exitCode: 7,
+        agentSessionId: 'agent-1',
+        result: 'Half done',
+        failureDetail: 'The pane was lost',
+        costUsd: '0.250000',
+        permissionDenials: 2,
+        outputRef: 'out/1',
+        model: 'claude-opus-5-6',
+        inputTokens: '11',
+        outputTokens: '12',
+        cacheReadTokens: '13',
+        cacheWriteTokens: '14',
+      });
+    });
+
     // What breaks this: a cost that overflows `numeric(12,6)` reaching the
     // insert, which rolls back the append and leaves the turn live for good.
     it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {
@@ -1289,6 +1458,24 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(rowOf(open.id)?.prompt).toBeUndefined();
     });
 
+    // What breaks this: a read of the running states alone. The host still holds a
+    // failed session's worktrees, and one stopped after it failed is still owed its stop.
+    it('gives a host its failed sessions with the rest it holds, and not the closed ones', async () => {
+      const failed = session();
+      const closed = session();
+      for (const work of [failed, closed]) await repository.createIfUnclaimed(work, requested());
+      await repository.appendEvents(failed, [
+        reported(SESSION_EVENT_KINDS.FAILED),
+        reported(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      await repository.appendEvents(closed, [reported(SESSION_EVENT_KINDS.CLOSED)]);
+
+      const held = await repository.findUnresolvedForHostForMachine(hostId);
+      expect(held.map((row) => row.session.id)).toEqual([failed.id]);
+      const owed = await repository.findStoppedToSettleForMachine(hostId, [closed.id]);
+      expect(owed.map((work) => work.id)).toEqual([failed.id]);
+    });
+
     // What breaks this: a walk that pages by offset, or by a time several sessions
     // share, while the sessions it already handed out leave the result.
     it('hands the system every session once, oldest first, while each batch is stopped', async () => {
@@ -1332,14 +1519,6 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(woken.flat()).toEqual(watching);
       expect(woken.length).toBeGreaterThan(1);
 
-      const stopped = await walk(repository.findRunningOnHostForSystem(hostId), (ids) =>
-        dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = ANY($1)`, [
-          ids,
-        ]),
-      );
-      expect(stopped.flat()).toEqual(everyone);
-      expect(await walk(repository.findRunningOnHostForSystem(hostId))).toEqual([]);
-
       const closed = await walk(repository.findUnresolvedOnHostForSystem(hostId), (ids) =>
         dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = ANY($1)`, [
           ids,
@@ -1368,7 +1547,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         work.id,
       ]);
       expect(await attach()).toEqual({ ...target, state: 'resolved' });
-      expect(await lookup.findAttachTarget(randomUUID())).toBeNull();
+      expect(await lookup.findAttachTarget(newId())).toBeNull();
     });
 
     it('reads a folder session back with its place and its path', async () => {
@@ -1426,7 +1605,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // A worktree session is not a folder anybody picked.
       await repository.createIfUnclaimed(session(), requested());
       // Someone else's folder session on the same host is theirs.
-      const other = randomUUID();
+      const other = newId<UserId>();
       await dataSource.query(
         `INSERT INTO "user" ("id", "email", "name", "firstName", "lastName", "emailVerified")
          VALUES ($1, $2, 'Ana', 'Ana', 'B', false)`,
@@ -1843,7 +2022,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
+    function cloudSession(report = run(), id = newId<SessionId>(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1877,7 +2056,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // The insert's conflict target is the key's index, so without the lock the
       // slower request can fail on the primary key instead of reading the first.
       for (let round = 0; round < 15; round += 1) {
-        const id = randomUUID();
+        const id = newId<SessionId>();
         const key = `retry:${id}`;
         const outcomes = await Promise.all(
           Array.from({ length: 4 }, () =>
@@ -1890,7 +2069,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     });
 
     it('waits for the request creating under the same key', async () => {
-      const id = randomUUID();
+      const id = newId<SessionId>();
       const key = `retry:${id}`;
       const first = dataSource.createQueryRunner();
       await first.connect();
@@ -1917,12 +2096,12 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
-      const botId = randomUUID();
+      const botId = newId<BotId>();
       await dataSource.query(
         `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
         [botId, organizationId],
       );
-      const id = randomUUID();
+      const id = newId<SessionId>();
       const work = WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1977,7 +2156,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       });
       // The vendor's report folded like a runner's: open, and working.
       expect(read.state).toBe('open');
-      expect(read.group()).toBe('working');
+      expect(read.group(new Date())).toBe('working');
 
       const listed = await repository.findAllPaginated(scope(), { page: 1, limit: 20 });
       expect(listed.data.find((row) => row.id === work.id)?.cloudRun?.status).toBe('running');
@@ -2032,7 +2211,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(kinds.filter((kind) => kind === SESSION_EVENT_KINDS.STARTED)).toHaveLength(1);
       expect(kinds.filter((kind) => kind === SESSION_EVENT_KINDS.AGENT_OBSERVED)).toHaveLength(1);
       const read = (await repository.findOneById(scope(), work.id)).unwrap();
-      expect(read.group()).toBe('idle');
+      expect(read.group(new Date())).toBe('idle');
     });
 
     it('goes with its session’s workspace', async () => {

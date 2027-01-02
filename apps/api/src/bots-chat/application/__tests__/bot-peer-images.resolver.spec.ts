@@ -1,9 +1,13 @@
-import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { BOT_IMAGE_MAX_BYTES, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
 import { BotPeerImagesResolver } from '../peers/bot-peer-images.resolver';
 
@@ -18,15 +22,19 @@ import { BotPeerImagesResolver } from '../peers/bot-peer-images.resolver';
  * repository's SQL, held by the integration suite.
  */
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const from = { organizationId: 'org-1', botId: 'ada', conversationId: 'whatsapp-chat' };
-const grace = { id: 'grace', name: 'Grace', provider: 'anthropic' as const };
+const from = {
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('ada'),
+  conversationId: 'whatsapp-chat',
+};
+const grace = { id: testId<BotId>('grace'), name: 'Grace', provider: 'anthropic' as const };
 
 const whatsappImage = (id: string) =>
   BotAttachmentEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      botId: 'ada',
+      organizationId: testId('org-1'),
+      botId: testId('ada'),
       uploadedByUserId: null,
       messageId: 'message-1',
       storageKey: `bot-attachments/org-1/ada/${id}.jpg`,
@@ -46,18 +54,17 @@ function setup(known: BotAttachmentEntity[], bytes: Buffer | null = PNG) {
     ),
     insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => undefined),
   };
-  const files = {
-    read: vi.fn<BotAttachmentFilesPort['read']>(async () => {
+  const files = botAttachmentFilesFake({
+    read: async () => {
       if (!bytes) throw new Error('gone');
       return bytes;
-    }),
-    store: vi.fn<BotAttachmentFilesPort['store']>(async () => undefined),
-    remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => undefined),
-  };
+    },
+    store: async () => undefined,
+    remove: async () => undefined,
+  });
   const repository = botAttachmentRepositoryFake(attachments);
   const resolver = new BotPeerImagesResolver(
-    repository,
-    files,
+    new BotAttachmentStorePolicy(repository, files),
     new BotChatImageResolver(repository, files),
   );
   return { resolver, attachments, files };
@@ -118,7 +125,7 @@ describe('BotPeerImagesResolver', () => {
   it('refuses images for a bot whose provider reads none, before reading any', async () => {
     const image = whatsappImage('11111111-1111-4111-8111-111111111111');
     const { resolver, attachments, files } = setup([image]);
-    const glm = { id: 'zhipu', name: 'Zhipu', provider: 'glm' as const };
+    const glm = { id: testId<BotId>('zhipu'), name: 'Zhipu', provider: 'glm' as const };
     expect(await resolver.copy(from, glm, [image.id])).toEqual({
       refusal: expect.stringContaining('Zhipu runs on'),
     });

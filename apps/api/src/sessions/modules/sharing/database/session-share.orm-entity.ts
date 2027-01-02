@@ -1,5 +1,11 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { SessionShareAccess, SessionShareAudience } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
+import {
+  SESSION_SHARE_ACCESS,
+  SESSION_SHARE_AUDIENCES,
+  type SessionShareAccess,
+  type SessionShareAudience,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -21,8 +27,8 @@ import {
  * row, so the next share of the session gets a new address.
  */
 @Entity('session_share')
-@Check('CHK_session_share_access', `access IN ('read', 'write')`)
-@Check('CHK_session_share_audience', `audience IN ('people', 'link')`)
+@Check('CHK_session_share_access', `access IN (${sqlList(SESSION_SHARE_ACCESS)})`)
+@Check('CHK_session_share_audience', `audience IN (${sqlList(SESSION_SHARE_AUDIENCES)})`)
 @Check('CHK_session_share_people', `(audience = 'people') = (cardinality(people) > 0)`)
 @Check('CHK_session_share_link_reads', `audience = 'people' OR access = 'read'`)
 @Check(
@@ -36,13 +42,13 @@ export class SessionShareOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'uuid' })
-  sharedByUserId!: string;
+  sharedByUserId!: UserId;
 
   @Index('UQ_session_share_slug', { unique: true })
   @Column({ type: 'varchar', length: 22 })

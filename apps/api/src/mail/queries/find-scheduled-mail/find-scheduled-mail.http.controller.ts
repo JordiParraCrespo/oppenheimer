@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { KeysetPage } from '@oppenheimer/backend-ddd';
 import { SCHEDULED_MAIL_PAGE_DEFAULT, SCHEDULED_MAIL_PAGE_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -40,6 +40,11 @@ export class FindScheduledMailHttpController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: SCHEDULED_MAIL_PAGE_DEFAULT })
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiResponse({ status: 200, type: ScheduledMailPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindScheduledMailRequest,

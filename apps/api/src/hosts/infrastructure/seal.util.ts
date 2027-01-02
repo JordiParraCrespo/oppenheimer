@@ -40,6 +40,7 @@ const CURVE25519_P = (1n << 255n) - 19n;
 
 export function seal(base64Ed25519PublicKey: string, plaintext: Uint8Array): Buffer {
   const hostEdPublic = Buffer.from(base64Ed25519PublicKey, 'base64');
+  // allow(plain-error): `register-host` refuses a key of another length
   if (hostEdPublic.byteLength !== 32) throw new RangeError('an Ed25519 public key is 32 bytes');
   const hostX25519 = x25519PublicFromEd25519(hostEdPublic);
 
@@ -64,6 +65,7 @@ function x25519PublicFromEd25519(edPublic: Buffer): KeyObject {
   // The top bit of the last byte is the sign of x; y is the rest, little-endian.
   encoded[31] &= 0x7f;
   const y = bytesToBigIntLE(encoded);
+  // allow(plain-error): no key pair encodes to this, so no runner holds its private half
   if (y >= CURVE25519_P) throw new RangeError('not a canonical Ed25519 public key');
   const u = mod((1n + y) * modInverse(mod(1n - y), CURVE25519_P));
   return createPublicKey({
@@ -81,6 +83,7 @@ function mod(value: bigint): bigint {
 function modInverse(value: bigint, modulus: bigint): bigint {
   // Extended Euclid; `value` is 0 only for y = 1, the identity point, which is no valid public key.
   let [a, m, x0, x1] = [mod(value), modulus, 0n, 1n];
+  // allow(plain-error): no key pair encodes to this, so no runner holds its private half
   if (a === 0n) throw new RangeError('no inverse');
   while (a > 1n) {
     const q = a / m;

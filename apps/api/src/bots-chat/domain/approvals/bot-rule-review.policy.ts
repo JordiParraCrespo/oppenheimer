@@ -1,4 +1,4 @@
-import type { BotPermissionRuleEffect } from '@oppenheimer/shared';
+import type { BotPermissionRuleEffect, BotToolDecision } from '@oppenheimer/shared';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import type { BotPermissions } from './bot-tool-permission.policy';
 
@@ -34,13 +34,16 @@ export interface BotReviewedCall {
  */
 export function rulesToReview(
   permissions: BotPermissions,
-  decision: 'allow' | 'ask',
+  decision: Exclude<BotToolDecision, 'off'>,
 ): BotPermissions['rules'] {
   const changes: BotPermissionRuleEffect = decision === 'ask' ? 'allow' : 'ask';
   return permissions.rules.some((rule) => rule.effect === changes) ? permissions.rules : [];
 }
 
 export const BOT_RULE_REVIEWER_PROMPT = promptText('core/job-rule-review.system');
+
+/** How much of a call's input, as JSON, the reviewer reads, in characters. */
+const REVIEWED_INPUT_MAX = 4_000;
 
 /** The reviewer's message: the rules, numbered from 1, then the call as data. */
 export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['rules']): string {
@@ -49,7 +52,7 @@ export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['
   );
   let input: string;
   try {
-    input = JSON.stringify(call.input ?? {}).slice(0, 4_000);
+    input = JSON.stringify(call.input ?? {}).slice(0, REVIEWED_INPUT_MAX);
   } catch {
     input = '{}';
   }
@@ -72,11 +75,14 @@ export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['
  */
 export function ruleVerdict(answer: string, rules: BotPermissions['rules']): BotRuleVerdict {
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
+  // allow(plain-error): no client hears it: a review that throws has the owner asked
   if (!json) throw new Error('The rule review gave no verdict');
   const matches: unknown = (JSON.parse(json) as { matches?: unknown }).matches;
+  // allow(plain-error): as above, the owner is asked
   if (!Array.isArray(matches)) throw new Error('The rule review gave no matches');
   const matched = matches.map((value) => {
     const rule = Number.isInteger(value) ? rules[(value as number) - 1] : undefined;
+    // allow(plain-error): as above, the owner is asked
     if (!rule) throw new Error(`The rule review named no rule ${String(value)}`);
     return rule;
   });
@@ -92,11 +98,3 @@ export function ruleVerdict(answer: string, rules: BotPermissions['rules']): Bot
 export function ruleAllowedLine(text: string): string {
   return `Auto-approved by your rule “${text}”`;
 }
-
-/** A call a rule made ask, as its card says it. */
-export function rulePausedNote(text: string): string {
-  return `Paused by your rule “${text}”`;
-}
-
-/** A call whose review failed: it asks, and its card says why. */
-export const RULES_UNCHECKED_NOTE = 'Your rules could not be checked just now, so this asks.';

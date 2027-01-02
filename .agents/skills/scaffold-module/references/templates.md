@@ -65,7 +65,7 @@ bookmarks/
 Not shown, because they are not the module's code: the migration
 (`pnpm migration:new bookmarks CreateBookmark`, designed with
 `/design-database`), the `bookmarks` group in
-`packages/shared/src/scopes/catalog.ts`, `renameBookmarkSchema` in
+`packages/shared/src/scopes/bookmarks.scopes.ts`, listed in `catalog.ts` there, `renameBookmarkSchema` in
 `packages/shared/src/schemas/`, the two rows in
 `apps/api/src/__tests__/route-scopes.inventory.json`, the error rows in
 `apps/docs/docs/errors.md` with their messages in every locale, and
@@ -115,10 +115,11 @@ import {
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { BookmarkRenamedDomainEvent } from './events/bookmark-renamed.domain-event';
 
 export interface BookmarkProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   title: string;
   url: string;
 }
@@ -128,7 +129,7 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
     return new BookmarkEntity(create);
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -165,9 +166,10 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
 
 ```typescript
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class BookmarkRenamedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly title: string;
 
   constructor(props: DomainEventProps<BookmarkRenamedDomainEvent>) {
@@ -220,6 +222,7 @@ Dates are `TIMESTAMP_COLUMN_TYPE`; the version column backs `writeVersioned`. Th
 
 ```typescript
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -237,7 +240,7 @@ export class BookmarkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 120 })
   title!: string;
@@ -534,7 +537,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -577,6 +580,7 @@ export class FindBookmarksHttpController {
     description: `Bookmarks per page: ${PAGINATION.DEFAULT_LIMIT} unless asked, at most ${PAGINATION.MAX_LIMIT}.`,
   })
   @ApiResponse({ status: 200, type: BookmarkPageResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindBookmarksRequest,
@@ -724,7 +728,7 @@ export class RenameBookmarkRequest extends createZodDto(renameBookmarkSchema) {}
 
 ## `commands/rename-bookmark/rename-bookmark.http.controller.ts`
 
-The command answers an id; the controller reads the bookmark back with a query and maps it. Every failure the handler can raise has an `@ApiProblemResponse`.
+The command answers an id; the controller reads the bookmark back with a query and maps it. Every failure the handler can raise, and the 400 of the body's schema, has an `@ApiProblemResponse`.
 
 ```typescript
 import {
@@ -778,6 +782,7 @@ export class RenameBookmarkHttpController {
       'Only the title changes: the address stays. Answers with the bookmark as it is now.',
   })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })
   @ApiProblemResponse({
     status: 409,
@@ -869,6 +874,7 @@ A rule in `domain/` has a spec of its own: the entity, no container and no fake.
 
 ```typescript
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BookmarkEntity } from '../domain/bookmark.entity';
 
 const now = new Date('2026-01-01T00:00:00Z');
@@ -876,7 +882,7 @@ const now = new Date('2026-01-01T00:00:00Z');
 function bookmark(): BookmarkEntity {
   return BookmarkEntity.create({
     id: 'bookmark-1',
-    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+    props: { organizationId: testId('org-1'), title: 'Runbook', url: 'https://example.com' },
   });
 }
 
@@ -910,14 +916,15 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { bookmarkRepositoryFake } from '../../../__tests__/bookmarks-ports.spec-support';
 import { BookmarkEntity } from '../../../domain/bookmark.entity';
 import { RenameBookmarkCommand } from '../rename-bookmark.command';
 import { RenameBookmarkCommandHandler } from '../rename-bookmark.command-handler';
 
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -928,7 +935,7 @@ const clock = new FakeClock(Time.fromDate(new Date('2026-01-01T00:00:00Z')));
 const stored = () =>
   BookmarkEntity.create({
     id: 'bookmark-1',
-    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+    props: { organizationId: testId('org-1'), title: 'Runbook', url: 'https://example.com' },
   });
 
 /** What the caller is told when the bookmark is not theirs, or someone else keeps writing it. */

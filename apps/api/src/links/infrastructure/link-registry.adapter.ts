@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 
 /**
@@ -14,8 +16,7 @@ export class InProcessLinkRegistry implements LinkRegistryPort {
   private readonly links = new Map<string, RunnerLink>();
   private readonly epochs = new Map<string, number>();
 
-  /** Injected in tests; the wall clock otherwise. */
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(private readonly clock: Clock) {}
 
   register(link: RunnerLink): RunnerLink | undefined {
     const previous = this.links.get(link.hostId);
@@ -27,7 +28,7 @@ export class InProcessLinkRegistry implements LinkRegistryPort {
     if (this.links.get(link.hostId) === link) this.links.delete(link.hostId);
   }
 
-  find(hostId: string): RunnerLink | undefined {
+  find(hostId: HostId): RunnerLink | undefined {
     return this.links.get(hostId);
   }
 
@@ -38,8 +39,11 @@ export class InProcessLinkRegistry implements LinkRegistryPort {
    * many redials as it had epochs. The wall clock in milliseconds is the floor,
    * so the first epoch after a restart is already past every epoch before it.
    */
-  nextEpoch(hostId: string): number {
-    const epoch = Math.max((this.epochs.get(hostId) ?? 0) + 1, this.now());
+  nextEpoch(hostId: HostId): number {
+    const epoch = Math.max(
+      (this.epochs.get(hostId) ?? 0) + 1,
+      this.clock.now().toEpochMilliseconds(),
+    );
     this.epochs.set(hostId, epoch);
     return epoch;
   }

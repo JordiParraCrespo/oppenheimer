@@ -1,11 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotAuthor } from '@oppenheimer/shared';
+import type { BotAuthor, BotId } from '@oppenheimer/shared';
 import type { BotSkillChange } from '../../domain/skills/bot-skill.entity';
 
 export class UpdateBotSkillCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly skillId: string;
   readonly change: BotSkillChange;
   /** Who changes it: a person in Settings (the default), or the bot through `save_skill`. */

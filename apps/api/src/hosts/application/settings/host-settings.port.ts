@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { HostSettingsMessage, HostSettingsSetMessage } from '@oppenheimer/shared/protocol';
 
 /** What to change on a host: `host.settings.set` without its envelope. */
@@ -32,7 +33,7 @@ export interface HostSettingsPort {
    * `not_supported`.
    */
   set(
-    hostId: string,
+    hostId: HostId,
     change: HostSettingsChange,
     options?: { preferences?: boolean },
   ): Promise<HostSettingsOutcome>;

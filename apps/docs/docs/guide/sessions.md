@@ -56,7 +56,7 @@ Sessions that need input, failed, or have not started after a minute also appear
 The session pane has a bar with the name, the state, **Chat / Terminal**, the preview toggle and **Share**.
 
 - **Terminal** is the agent's real terminal. A shared session, or one whose agent has no chat, opens here. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
-- **Chat** (the default) shows the same conversation, read from its transcript on the host: messages, tool calls grouped ("read 3 files, ran 2 commands"), images, shared files and Claude Code's recap. Write and attach files in its composer; what you send while the agent works or asks waits its turn. Sending clears words left unsent in the terminal (Claude Code, Grok, Qwen Code, ZCode). Answer the agent's permissions and questions there too, in your own words if you like (in ZCode and Hermes, only its questions). When only the terminal shows what it waits on, the chat says so, with **Open Terminal**. The empty composer shows the next message Claude Code suggests; press **Tab** to take it. Every agent has a chat but Pi, Oh My Pi, fx, Muse and a blank terminal.
+- **Chat** (the default) shows the same conversation, read from its transcript on the host: messages, tool calls grouped ("Ran 3 commands"), images, shared files and Claude Code's recap. Write and attach files in its composer; what you send while the agent works or asks waits its turn. Sending clears words left unsent in the terminal (Claude Code, Grok, Qwen Code, ZCode). Answer the agent's permissions and questions there too, in your own words if you like (in ZCode and Hermes, only its questions). When only the terminal shows what it waits on, the chat says so, with **Open Terminal**. The empty composer shows the next message Claude Code suggests; press **Tab** to take it. Every agent has a chat but Pi, Oh My Pi, fx, Muse and a blank terminal.
 
 The console shows window 0, the agent's window. `runner sessions window` makes extra shell windows on the host; the console has no tab strip for them yet.
 
@@ -81,7 +81,7 @@ The preview toggle opens a pane beside the terminal:
 - **Stopped**: the agent and terminal end, the checkout stays. Opening its page restarts it on its conversation; the sidebar and side pane never do. If its host is offline or that fails, **Restart** and the reason show.
 - **Idle**: a session finished or at its prompt for 2 hours, unwatched, is stopped (never deleted). Working, waiting, attached and kept sessions are left alone. `RUNNER_IDLE_STOP`, set before `runner install`, changes the wait (`4h`) or turns it `off`.
 - **Delete** stops the session, pushes each checkout's branch if it has commits, removes the worktree and session folder from the host, and drops the transcript. Commits already pushed stay on the remote. If there is work that is not pushed, delete stops unless you tick **Also discard work that is not pushed**. Oppenheimer never commits for you.
-- Deleting a folder session only ends its terminal; the folder stays. If the host is offline, the session is removed when the host is back.
+- Deleting a folder session only ends its terminal; the folder stays. If the host is offline, the session is removed when the host is back; if the host was removed, at once.
 
 A host reboot leaves sessions stopped, waiting for Restart. A session marked **kept** comes back on its own after a reboot; keeping is set from inside the session with `runner sessions keep` (there is no console switch).
 

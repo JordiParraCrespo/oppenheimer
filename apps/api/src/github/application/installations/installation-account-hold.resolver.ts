@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
 import type { AccountHoldPort } from '../../../users/application/account-erasure.port';
@@ -15,7 +16,7 @@ export class InstallationAccountHold implements AccountHoldPort {
     private readonly installations: GithubInstallationRepositoryPort,
   ) {}
 
-  async holdsAccount(userId: string): Promise<boolean> {
+  async holdsAccount(userId: UserId): Promise<boolean> {
     return this.installations.namesUserOutside(userId, await this.workspaces.ownedOnlyBy(userId));
   }
 }

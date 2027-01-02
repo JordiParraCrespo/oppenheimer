@@ -1,7 +1,10 @@
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
-import type { BotStreamEvent } from '@oppenheimer/shared';
+import { type Clock, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { BotId, BotStreamEvent } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botEngineFake } from '../../../__tests__/platform-fakes.spec-support';
 import { botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { SUBAGENT_CONCURRENCY } from '../../domain/turns/bot-subagent.policy';
 import { BotSubagentRunnerFactory } from '../turns/bot-subagent-runner.factory';
 
@@ -13,11 +16,11 @@ import { BotSubagentRunnerFactory } from '../turns/bot-subagent-runner.factory';
  * turn. The engine is a double that answers each task as the spec says.
  */
 const MODEL = { provider: 'anthropic', apiKey: 'sk-key', model: 'claude-x', effort: null } as const;
-const TURN = { botId: 'bot-1', turnId: 'turn-1' };
+const TURN = { botId: testId<BotId>('bot-1'), turnId: 'turn-1' };
 
 type Script = (request: BotTurnRequest) => AsyncIterable<BotEngineEvent>;
 
-function setup(script: Script) {
+function setup(script: Script, clock: Clock = CALL_CLOCK) {
   const requests: BotTurnRequest[] = [];
   const engine = botEngineFake({
     run: (request: BotTurnRequest) => {
@@ -31,7 +34,7 @@ function setup(script: Script) {
       published.push(event);
     },
   });
-  return { requests, published, factory: new BotSubagentRunnerFactory(engine, stream) };
+  return { requests, published, factory: new BotSubagentRunnerFactory(engine, stream, clock) };
 }
 
 /** A child that calls a tool, writes `text`, and ends as told. */
@@ -189,12 +192,39 @@ describe('BotSubagentRunnerFactory', () => {
     expect(runs[1]?.result).toBe('model overloaded\n\nWhat it had written:\nHalf way');
   });
 
+  it('says a child whose engine threw could not start, as a code', async () => {
+    // biome-ignore lint/correctness/useYield: it throws before it says anything
+    const { factory } = setup(async function* () {
+      throw new Error('spawn ENOENT');
+    });
+    const [run] = await factory
+      .create(MODEL, 'Oppie', [], TURN)
+      .run([{ task: 'alpha' }], new AbortController().signal);
+    expect(run).toMatchObject({
+      status: 'failed',
+      result: 'It could not start.',
+      cause: { code: 'notStarted' },
+    });
+  });
+
+  it('says a child that ran and failed with no words so, never that it could not start', async () => {
+    const { factory } = setup(async function* () {
+      yield { type: 'tool.started', callId: 'c1', name: 'list_hosts', input: {} };
+      yield { type: 'done', reason: 'failed' };
+    });
+    const [run] = await factory
+      .create(MODEL, 'Oppie', [tool], TURN)
+      .run([{ task: 'alpha' }], new AbortController().signal);
+    expect(run).toMatchObject({ toolCalls: ['list_hosts'], cause: { code: 'failedUnsaid' } });
+  });
+
   it('stops every child, running or waiting, when the turn is stopped, and reports each cancelled', async () => {
     const signals: AbortSignal[] = [];
     const { factory } = setup(async function* (request) {
       signals.push(request.signal);
       await aborted(request.signal);
-      yield { type: 'done', reason: 'cancelled' };
+      // An engine cut short may call it a failure: the turn's stop says otherwise.
+      yield { type: 'done', reason: 'failed' };
     });
     const turn = new AbortController();
 
@@ -213,7 +243,11 @@ describe('BotSubagentRunnerFactory', () => {
       'cancelled',
     ]);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
-    expect(runs[0]?.result).toBe('Stopped with the turn.');
+    expect(runs[0]).toMatchObject({
+      result: 'Stopped with the turn.',
+      written: '',
+      cause: { code: 'stoppedWithTurn' },
+    });
   });
 
   describe('how long a child took', () => {
@@ -223,12 +257,12 @@ describe('BotSubagentRunnerFactory', () => {
     async function timed(startMs: number, elapsedMs: number, stepMs: number) {
       let monotonic = startMs;
       vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
-      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+      const clock = new FakeClock(Time.fromEpochMilliseconds(NOW));
       const { published, factory } = setup(async function* () {
         monotonic += elapsedMs;
-        vi.setSystemTime(NOW + stepMs);
+        clock.advance(Duration.milliseconds(stepMs));
         yield { type: 'done', reason: 'completed' };
-      });
+      }, clock);
       const [run] = await factory
         .create(MODEL, 'Oppie', [], TURN)
         .run([{ task: 'alpha' }], new AbortController().signal, 'call-9');
@@ -237,7 +271,6 @@ describe('BotSubagentRunnerFactory', () => {
     }
 
     afterEach(() => {
-      vi.useRealTimers();
       vi.restoreAllMocks();
     });
 

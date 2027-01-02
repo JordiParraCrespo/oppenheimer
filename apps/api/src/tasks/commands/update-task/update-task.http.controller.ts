@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { TaskId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -62,10 +63,16 @@ export class UpdateTaskHttpController {
     code: 'TASKS_007',
   })
   @ApiProblemResponse({ status: 409, description: 'Changed since it was read', code: 'TASKS_008' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Invalid body, a due time on a task with no due date, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @PlanCaller() caller: PlanCallerOf,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Body() body: UpdateTaskRequest,
   ): Promise<TaskResponseDto> {
     await this.commandBus.execute(

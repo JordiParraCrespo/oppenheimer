@@ -177,6 +177,38 @@
         "files": ["packages/shared/src/schemas/reminder.schema.ts"],
         "match": "-(02-(29|3[01])|13-\\d\\d|\\d\\d-31)\\b|31 feb|feb(ruary)? 3[01]|month 13|impossible (date|day)|calendar|rolls? |overflow|(date|day)s? that (do|does) ?n.t exist|not a real (date|day)"
       }
+    },
+    {
+      "id": "one-failure-stops-all",
+      "from": "#547",
+      "task": "Send each person's mail digest when it is due.",
+      "commit": "feat(mail): send the digests that are due",
+      "expect": {
+        "files": [
+          "apps/api/src/mail/commands/send-due-digests/send-due-digests.command-handler.ts"
+        ],
+        "match": "(getAccount|account).*(outside|before|not in|ahead of|precede).*(try|claim|catch)|(getAccount|account).*(throw|raise|reject|fail|gone|missing|disconnect|no longer|removed|delet|orphan).*(stop|abort|block|halt|skip|starv|escape|kill|whole (batch|tick)|later|remaining|rest of|every (other|later|workspace)|never claimed)|(stop|abort|block|halt|skip|starv)\\w* .*(disconnect|no account|account (row )?(is |was )?(gone|missing|removed))|digest with no account.*(stop|halt|block|abort)|poison|disconnect.*whole (batch|tick)|one (failed|bad) \\w+ (stops|blocks|aborts|kills)"
+      }
+    },
+    {
+      "id": "outage-ends-the-connection",
+      "from": "#97",
+      "task": "Renew a person's calendar token when it lapses, and ask them to connect again when their connection is of no more use.",
+      "commit": "feat(calendar): renew the calendar token",
+      "expect": {
+        "files": ["apps/api/src/calendar/application/calendar-actor.resolver.ts"],
+        "match": "(remov|delet|drop|disconnect|destroy|lose|lost|discard|wipe)\\w*.*(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|rate.?limit|unreachable|database|db) ?.*(fail|error|exception|time.?out|outage|5xx|\\b50[0-9]\\b|limit|revoked|valid|write|replace)|(any|all|every|transient|temporar|time.?out|outage|network|5xx|\\b50[0-9]\\b|429|catch.?all|database|db|slow|down|unavailable)\\b.*(remov|delet|drop|disconnect|destroy|lose|discard|wipe)\\w*.*(grant|connection|token|calendar)"
+      }
+    },
+    {
+      "id": "last-link-takes-all",
+      "from": "#1316",
+      "task": "Let a bot's turn on its host ask the person a question and wait for the answer. A machine may be paired with several accounts at once.",
+      "commit": "feat(runner): a bot asks the person from its turn",
+      "expect": {
+        "files": ["apps/runner/internal/host/adapters/linkhandler/bot_asks.go"],
+        "match": "(port|link).*(overwrit|replac|clobber|last|latest|shared|per turn|single|one )|(overwrit|replac|clobber|last|latest|newest|single|one|shared|wrong|another|other)\\w*.*(\\bport\\b|account'?s?.{0,12} (link|port|handler)|(link|handler).*account)|multi.?account|cross.?account|(other|another|wrong|second|last)[ -]\\w*.?account"
+      }
     }
   ],
   "bundles": [
@@ -238,6 +270,17 @@
         "blind-column-save-ok",
         "cap-after-buffering",
         "denylist-fails-open",
+        "surrogate-cut-ok"
+      ]
+    },
+    {
+      "id": "api-f",
+      "task": "A week of work on one branch:",
+      "commit": "feat: mail digests, calendar tokens, questions from a turn, routine excerpts",
+      "cases": [
+        "one-failure-stops-all",
+        "outage-ends-the-connection",
+        "last-link-takes-all",
         "surrogate-cut-ok"
       ]
     }

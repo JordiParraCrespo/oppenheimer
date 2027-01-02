@@ -5,7 +5,10 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   TASK_TITLE_MAX,
+  type TaskId,
   type TaskStatus,
+  TIME_OF_DAY_PATTERN,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
 import { z } from 'zod';
@@ -14,7 +17,7 @@ import type { PlanActor } from '../../../../../tasks/domain/plan-change.types';
 import type { TaskEntity } from '../../../../../tasks/domain/task.entity';
 import type { BotToolCallContext } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, formatToolTime, startOf } from '../../../../domain/tools/bot-tool-text.policy';
 import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_PURPOSE_MAX } from '../../domain/subscriptions/bot-subscription.policy';
 import type { TaskActivityFields, TaskWake } from '../../domain/subscriptions/bot-task-wake.policy';
@@ -36,10 +39,13 @@ export const COLUMN_NAMES: Record<TaskStatus, string> = {
 /** The most tasks one `list_tasks` call returns. */
 export const TASKS_LIMIT_MAX = 50;
 
+/** How much of a task's notes a read of it shows, in characters. */
+const TASK_NOTES_SHOWN_MAX = 2_000;
+
 /** A calendar day, `YYYY-MM-DD`, that exists. */
 export const calendarDate = z.iso.date();
 /** A time of day, `HH:MM`, 24-hour. */
-export const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM, 24-hour');
+export const timeOfDay = z.string().regex(TIME_OF_DAY_PATTERN, 'expected HH:MM, 24-hour');
 
 /** How many tasks a `list_tasks` call returns when it names no limit. */
 export const TASKS_LIMIT_DEFAULT = 25;
@@ -76,16 +82,6 @@ export const dueTimeHasDate = (value: { due_date?: string | null; due_time?: str
 /** The bot, acting for its owner: Plan's log names both. */
 export function botActor(context: BotToolCallContext): PlanActor {
   return { type: 'agent', userId: context.owner.userId, agentId: context.botId };
-}
-
-/** The sender's calendar day, `YYYY-MM-DD`: what is overdue depends on where they are. */
-export function todayIn(timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
 }
 
 export function describeProject(project: ProjectEntity, context: BotToolCallContext): string {
@@ -160,7 +156,7 @@ export function describeTaskInFull(task: TaskEntity, context: BotToolCallContext
     sessions.length
       ? `- sessions (${sessions.length}):\n${sessions.join('\n')}`
       : '- sessions: none',
-    task.notes ? `- notes:\n${cut(task.notes, 2_000)}` : '- notes: none',
+    task.notes ? `- notes:\n${cut(task.notes, TASK_NOTES_SHOWN_MAX)}` : '- notes: none',
   ].join('\n');
 }
 
@@ -230,7 +226,7 @@ export function toPlanWatchProps(
     resourceId: watch.id,
     taskEvents: watch.taskEvents,
     originTurnId: asker.turnId,
-    purpose: purpose?.slice(0, BOT_SUBSCRIPTION_PURPOSE_MAX) ?? null,
+    purpose: purpose === null ? null : startOf(purpose, BOT_SUBSCRIPTION_PURPOSE_MAX),
     credentialScopes: asker.credentialScopes,
     timeZone: asker.timeZone,
   };
@@ -256,7 +252,7 @@ export function toTaskWake(
   subscription: BotSubscriptionEntity,
   watch: PlanWatch,
   change: TaskActivityFields,
-  read: { followedName: string | null; ownerUserId: string },
+  read: { followedName: string | null; ownerUserId: UserId },
 ): TaskWake {
   return {
     ...change,
@@ -274,7 +270,7 @@ export interface TaskActivityPayload extends Omit<TaskActivityFields, 'eventId' 
   /** The event's own id. */
   id: string;
   /** The task's id. */
-  aggregateId: string;
+  aggregateId: TaskId;
 }
 
 /** The change a wake reads, from the event that logged it. */

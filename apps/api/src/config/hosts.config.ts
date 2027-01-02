@@ -1,7 +1,9 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
+import { Duration } from '@oppenheimer/backend-core';
 import { absoluteUrlSchema } from '@oppenheimer/shared';
+import { HOST_RELEASE_CHANNELS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -54,7 +56,7 @@ const schema = z
      */
     signingKey: z.string().optional(),
     releaseBaseUrl: absoluteUrlSchema.optional(),
-    releaseChannel: z.enum(['stable', 'beta']).default('stable'),
+    releaseChannel: z.enum(HOST_RELEASE_CHANNELS).default('stable'),
     installUrl: absoluteUrlSchema.optional(),
     /**
      * SHA-256 of the installer at `installUrl`, hex, as `scripts/runner/release.sh`
@@ -83,7 +85,7 @@ const schema = z
      * terminal, short enough that a token left in a chat log is worthless by
      * the time anyone reads it.
      */
-    pairingTokenTtlSeconds: positiveInt(3_600),
+    pairingTokenTtlSeconds: positiveInt(Duration.hours(1).toSeconds()),
     /**
      * Unspent, unexpired pairing tokens one user may hold at once. Each is a
      * live way to add a machine to the account for its lifetime, and the

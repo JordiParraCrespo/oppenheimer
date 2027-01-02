@@ -1,7 +1,7 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { routineSourceKey } from '../domain/follow-ups/bot-routine.policy';
 import {
   automationRunIdOf,
-  freshInputTokens,
   goalEndingOf,
   hourStartOf,
   type LedgerTurn,
@@ -18,8 +18,8 @@ import {
 describe('bot ledger policy', () => {
   const turn = (over: Partial<LedgerTurn> = {}): LedgerTurn => ({
     id: 'turn-1',
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     origin: 'message',
     status: 'completed',
     failure: null,
@@ -33,11 +33,6 @@ describe('bot ledger policy', () => {
     cacheReadTokens: 700,
     cacheWriteTokens: 200,
     ...over,
-  });
-
-  it('keeps fresh input: the input less its cache reads and writes, never below zero', () => {
-    expect(freshInputTokens(turn())).toBe(100);
-    expect(freshInputTokens({ ...turn(), inputTokens: 10 })).toBe(0);
   });
 
   it('counts a turn in the UTC hour it ended, with the time it ran', () => {
@@ -69,7 +64,7 @@ describe('bot ledger policy', () => {
 
   it("reads a routine run's id from its turn's key, and none from any other key", () => {
     const runId = 'b1f5c0de-0000-4000-8000-00000000abcd';
-    const key = routineSourceKey('a1f5c0de-0000-4000-8000-000000001234', runId);
+    const key = routineSourceKey(testId('a1f5c0de-0000-4000-8000-000000001234'), runId);
     expect(automationRunIdOf(key)).toBe(runId);
     expect(turnLedgerEntry(turn({ sourceKey: key }), new Date()).automationRunId).toBe(runId);
     expect(automationRunIdOf(`goal:${runId}:1`)).toBeNull();

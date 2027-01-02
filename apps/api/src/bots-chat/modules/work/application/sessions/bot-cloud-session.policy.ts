@@ -4,8 +4,12 @@ import {
   type CloudAgentProviderId,
   type CreateSessionDto,
   createSessionSchema,
+  type HostId,
+  type ProjectId,
+  type SessionId,
   type StartCloudSessionDto,
   startCloudSessionSchema,
+  type TaskId,
 } from '@oppenheimer/shared';
 import {
   CODING_AGENT_IDS,
@@ -72,11 +76,11 @@ type CloudField = (typeof CLOUD_FIELDS)[number];
 /** What `sessions_start` takes for a cloud session. */
 export interface StartCloudSessionInput {
   task: string;
-  project_id: string;
+  project_id: ProjectId;
   repository?: string;
   name?: string;
   agent?: CloudSessionAgent;
-  host_id?: string;
+  host_id?: HostId;
   codex_environment?: string;
   /** Claude Code's: a catalog model, its name or family; Cursor's: the vendor's model id. */
   model?: string;
@@ -131,7 +135,7 @@ const CLOUD_RULES: Readonly<Record<CloudSessionAgent, CloudRule>> = {
  * key (`StartCloudSessionCommand`, as `POST /sessions/cloud`).
  */
 export type CloudSessionPlan =
-  | { kind: 'host'; agent: BotHostCloudAgent; hostId: string; body: CreateSessionDto }
+  | { kind: 'host'; agent: BotHostCloudAgent; hostId: HostId; body: CreateSessionDto }
   | { kind: 'launched'; agent: CloudAgentProviderId; body: StartCloudSessionDto };
 
 /** The cloud a call names: Claude Code's when it names none. */
@@ -152,7 +156,7 @@ function isLaunchedCloud(agent: CloudSessionAgent): agent is CloudAgentProviderI
 export function planCloudSession(
   input: StartCloudSessionInput,
   project: ProjectEntity,
-  homeHostId: string | null,
+  homeHostId: HostId | null,
 ): CloudSessionPlan | { refusal: string } {
   const agent = cloudAgentOf(input);
   const misfit = cloudFieldRefusal(input);
@@ -267,8 +271,8 @@ export function cloudFieldRefusal(input: StartCloudSessionInput): string | null 
 export function cloudSessionHostId(
   input: StartCloudSessionInput,
   project: ProjectEntity | null,
-  homeHostId: string | null,
-): string | null {
+  homeHostId: HostId | null,
+): HostId | null {
   return isLaunchedCloud(cloudAgentOf(input)) ? null : sessionHostId(input, project, homeHostId);
 }
 
@@ -337,14 +341,12 @@ function keyPhrase(
   models: readonly string[],
 ): string {
   if (!place.onKey) return '';
-  const distinct = [...new Set(models)];
-  const model =
-    distinct.length === 0
-      ? ''
-      : distinct.length === 1
-        ? `, model ${distinct[0]}`
-        : `, ${distinct.length} models`;
-  return `, on your ${place.label} key${model}`;
+  return `, on your ${place.label} key${modelPhrase([...new Set(models)])}`;
+}
+
+function modelPhrase(distinct: readonly string[]): string {
+  if (distinct.length === 0) return '';
+  return distinct.length === 1 ? `, model ${distinct[0]}` : `, ${distinct.length} models`;
 }
 
 function fromHost(host: string | null): string {
@@ -502,7 +504,7 @@ const BATCH_ANSWER_LABEL_MAX = 40;
 export function cloudBatchLine(
   number: number,
   input: StartCloudSessionInput,
-  sessionId: string,
+  sessionId: SessionId,
   session: WorkSessionEntity | null | undefined,
 ): string {
   const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
@@ -567,7 +569,7 @@ function clipPoints(text: string, max: number): string {
  * was not read: the call ended (its time limit, a stop) while it waited, or
  * the read failed. It exists, so it is never reported as not started.
  */
-export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: string): string {
+export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: SessionId): string {
   const rule = CLOUD_RULES[plan.agent];
   return promptText('sessions/tools.cloud-created', {
     sessionId,
@@ -583,7 +585,7 @@ export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: string): s
  */
 export function cloudStartAnswer(
   plan: CloudSessionPlan,
-  sessionId: string,
+  sessionId: SessionId,
   session: WorkSessionEntity | null,
 ): string {
   const rule = CLOUD_RULES[plan.agent];
@@ -769,7 +771,7 @@ const ONE_START_FIELDS = [
 export interface SessionStartCall extends Omit<SessionStartInput, 'task'> {
   task?: string;
   sessions?: StartCloudSessionInput[];
-  task_id?: string;
+  task_id?: TaskId;
   wait_seconds?: number;
 }
 

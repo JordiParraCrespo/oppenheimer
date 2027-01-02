@@ -1,8 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { type HostId, type OrganizationId, WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
@@ -40,6 +41,7 @@ export class LinkWhatsappCommandHandler
     private readonly device: WhatsappDevicePort,
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, hostId, label }: LinkWhatsappCommand): Promise<AggregateID> {
@@ -58,25 +60,25 @@ export class LinkWhatsappCommandHandler
 
   private async accountFor(
     scope: AccessScope,
-    organizationId: string,
-    hostId: string,
+    organizationId: OrganizationId,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<WhatsappAccountEntity> {
     const held = await this.heldBy(scope, hostId, label);
     if (held) return held;
-    const own = await this.accounts.findAllOwn(scope);
-    if (own.length >= WHATSAPP_ACCOUNTS_MAX) {
-      throw new WhatsappAccountLimitReachedError({
-        detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
-      });
-    }
     const account = WhatsappAccountEntity.link({
       organizationId,
       userId: scope.userId,
       hostId,
       label: label ?? '',
     });
-    if (await this.accounts.insert(account)) return account;
+    const outcome = await this.accounts.insert(account, WHATSAPP_ACCOUNTS_MAX);
+    if (outcome === 'inserted') return account;
+    if (outcome === 'limit_reached') {
+      throw new WhatsappAccountLimitReachedError({
+        detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
+      });
+    }
     // Another link of this host landed first: this one is answered as if it came after.
     const first = await this.heldBy(scope, hostId, label);
     if (!first) throw new WhatsappAccountNotFoundError({ extensions: { hostId } });
@@ -86,7 +88,7 @@ export class LinkWhatsappCommandHandler
   /** The caller's number already on the host, asked to pair again when it can; null for a free host. */
   private async heldBy(
     scope: AccessScope,
-    hostId: string,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<WhatsappAccountEntity | null> {
     const found = await this.accounts.findByHostForSystem(hostId);
@@ -96,7 +98,7 @@ export class LinkWhatsappCommandHandler
       throw new WhatsappHostTakenError();
     }
     if (PAIRABLE.has(account.status)) {
-      account.repair(label);
+      account.repair(label, this.clock.now().toDate());
       await this.accounts.saveRepair(account);
     }
     return account;

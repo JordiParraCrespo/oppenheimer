@@ -1,14 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  botDefaultModel,
+  botFormSpecSchema,
+  type OrganizationId,
+  type Scope,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupResolverFake } from '../../../../bots/__tests__/bots-collaborators.spec-support';
 import {
   modelProviderCredentialRepositoryFake,
   providerKeySealerFake,
 } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-access/model-provider-credential.entity';
 import {
   botApprovalRepositoryFake,
   botAttachmentRepositoryFake,
@@ -21,6 +29,7 @@ import {
   botGoalResolverFake,
   botLoopResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotWaitingCardResolver } from '../../../application/approvals/bot-waiting-card.resolver';
 import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
 import type { BotLoopResolver } from '../../../application/follow-ups/bot-loop.resolver';
@@ -49,9 +58,10 @@ import { SendBotMessageCommandHandler } from '../send-bot-message.command-handle
  * `/loop …` its loop; `/goal` alone, `/goal clear` and `/loop stop` are
  * refused before anything is written.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -71,7 +81,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -103,15 +113,10 @@ function setup(
       uploads.filter((upload) => ids.includes(upload.id)),
     ),
   } satisfies Partial<BotAttachmentRepositoryPort>;
-  const stored = ModelProviderCredentialEntity.createNew({
-    organizationId: bot.organizationId,
-    provider: bot.provider,
-    sealedKey: Buffer.from('sealed'),
-    keyHint: 'k3y4',
-    updatedByUserId: scope.userId,
-  });
   const credentials = {
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
+    hasKey: vi.fn(async (_scope: AccessScope, provider: string) => {
+      return provider === bot.provider && (options.key ?? true);
+    }),
   };
   const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
   const stream = botStreamFake({ publish: async () => undefined });
@@ -171,12 +176,14 @@ function setup(
       botQuestionRepositoryFake(questions),
       botFormRepositoryFake(forms),
       stream,
+      CALL_CLOCK,
     ),
     new BotMessageAttachmentsResolver(botAttachmentRepositoryFake(attachments)),
     new BotSentTurnResolver(
       botTurnRepositoryFake(turns),
       botGoalResolverFake(goals),
       botLoopResolverFake(loops),
+      CALL_CLOCK,
     ),
   );
   const upload = () => {
@@ -213,7 +220,7 @@ function setup(
 
 const send = (
   handler: SendBotMessageCommandHandler,
-  botId: string,
+  botId: BotId,
   timeZone: string | null = null,
   credentialScopes: Scope[] | null = null,
   attachmentIds: string[] = [],
@@ -316,7 +323,11 @@ describe('SendBotMessageCommandHandler', () => {
   it('expires the card the bot is waiting on: nobody decided, and an open chat is told', async () => {
     const { handler, bot, approvals, card, stream } = setup({ pending: true });
     await send(handler, bot.id);
-    expect(card).toMatchObject({ status: 'expired', decidedByUserId: null });
+    expect(card).toMatchObject({
+      status: 'expired',
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(approvals.saveTransition).toHaveBeenCalledWith(card);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'approval',
@@ -328,7 +339,12 @@ describe('SendBotMessageCommandHandler', () => {
   it('retires a card of questions the same way: unanswered, and an open chat is told', async () => {
     const { handler, bot, questions, asked, stream } = setup({ question: true });
     await send(handler, bot.id);
-    expect(asked).toMatchObject({ status: 'expired', answers: null, decidedByUserId: null });
+    expect(asked).toMatchObject({
+      status: 'expired',
+      answers: null,
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(questions.saveTransition).toHaveBeenCalledWith(asked);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'question',
@@ -340,7 +356,12 @@ describe('SendBotMessageCommandHandler', () => {
   it('retires a form the same way: nothing sent, and an open chat is told', async () => {
     const { handler, bot, forms, filling, stream } = setup({ form: true });
     await send(handler, bot.id);
-    expect(filling).toMatchObject({ status: 'expired', values: null, decidedByUserId: null });
+    expect(filling).toMatchObject({
+      status: 'expired',
+      values: null,
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(forms.saveTransition).toHaveBeenCalledWith(filling);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'form',
@@ -384,8 +405,8 @@ describe('SendBotMessageCommandHandler', () => {
 
   it('cancels the continuation the goal a /goal replaced left waiting', async () => {
     const replaced = BotGoalEntity.set({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Triage the bugs',
       tokenBudget: null,
@@ -417,14 +438,15 @@ describe('SendBotMessageCommandHandler', () => {
       intervalMinutes: 5,
       credentialScopes: ['bots:write'],
       timeZone: 'Europe/Madrid',
+      nextRunAt: CALL_CLOCK.now().add(Duration.minutes(5)).toDate(),
     });
   });
 
   it('cancels the run the loop a /loop replaced left waiting', async () => {
     const replacedLoop = BotLoopEntity.set(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         originTurnId: 'turn-0',
         prompt: 'watch PR 42',
         intervalMinutes: null,

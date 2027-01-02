@@ -12,7 +12,12 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import {
+  ApiAuthProblemResponses,
+  ApiProblemResponse,
+  ifMatchVersion,
+} from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -52,7 +57,7 @@ export class DeleteMilestoneHttpController {
   })
   async delete(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('id', ParseUUIDPipe) id: string,
     @Headers('if-match') ifMatch?: string,
   ): Promise<void> {
@@ -60,15 +65,9 @@ export class DeleteMilestoneHttpController {
       new DeleteMilestoneCommand({
         scope,
         actor: userActor(userId),
-        expectedVersion: versionOf(ifMatch),
+        expectedVersion: ifMatchVersion(ifMatch),
         milestoneId: id,
       }),
     );
   }
-}
-
-/** `If-Match: 3` or `If-Match: "3"`; anything else names no version. */
-function versionOf(header: string | undefined): number | null {
-  const version = Number(header?.trim().replace(/^"|"$/g, ''));
-  return Number.isInteger(version) && version >= 1 ? version : null;
 }

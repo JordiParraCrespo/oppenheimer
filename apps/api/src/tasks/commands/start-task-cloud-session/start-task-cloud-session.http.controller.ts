@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@n
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { TaskId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -80,17 +81,15 @@ export class StartTaskCloudSessionHttpController {
     code: ['RATE_001', 'CLOUD_AGENTS_007'],
   })
   @ApiProblemResponse({ status: 502, description: 'No answer', code: 'CLOUD_AGENTS_006' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
     @PlanCaller() caller: PlanCallerOf,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Body() body: StartTaskCloudSessionRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<StartTaskSessionResponseDto> {
-    const { sessionId, hints } = await this.commandBus.execute<
-      StartTaskSessionCommand,
-      SessionCommandResult
-    >(
+    const { sessionId, hints }: SessionCommandResult = await this.commandBus.execute(
       new StartTaskSessionCommand({
         scope,
         ...caller,
@@ -103,6 +102,6 @@ export class StartTaskCloudSessionHttpController {
     const task = await this.queryBus.execute<FindTaskQuery, TaskEntity>(
       new FindTaskQuery({ scope, taskId: id }),
     );
-    return { task: this.mapper.toResponse(task), sessionId, hints };
+    return this.mapper.toStartedResponse(task, { sessionId, hints });
   }
 }

@@ -1,7 +1,8 @@
 import { Controller, Get, Header, Query, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { ClientFeatureFlags } from '@oppenheimer/shared/feature-flags';
+import { ApiProblemResponse } from '@oppenheimer/backend-core';
+import { CLIENT_FLAG_PLATFORMS, type ClientFeatureFlags } from '@oppenheimer/shared/feature-flags';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
@@ -30,7 +31,7 @@ export class GetClientFeatureFlagsHttpController {
     description:
       'Every client-visible flag, evaluated for the caller: their user, their active organization, and the platform and build the client reports. Values only — targeting rules never leave the server. Works signed out.',
   })
-  @ApiQuery({ name: 'platform', required: false, enum: ['web', 'ios', 'android'] })
+  @ApiQuery({ name: 'platform', required: false, enum: CLIENT_FLAG_PLATFORMS })
   @ApiQuery({
     name: 'appVersion',
     required: false,
@@ -38,6 +39,7 @@ export class GetClientFeatureFlagsHttpController {
     description: 'Client build, semver',
   })
   @ApiResponse({ status: 200, type: ClientFeatureFlagsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   getClientFeatureFlags(
     @Query() query: GetClientFeatureFlagsRequest,
     @Req() request: ScopedRequest,

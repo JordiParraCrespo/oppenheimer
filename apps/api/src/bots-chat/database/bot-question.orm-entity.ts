@@ -1,5 +1,12 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_NOTE_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_APPROVAL_NOTE_MAX,
+  BOT_QUESTION_STATUSES,
+  BOT_QUESTIONS_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,10 +25,10 @@ import {
 @Index('IDX_bot_question_decided_by', ['decidedByUserId'], {
   where: '"decidedByUserId" IS NOT NULL',
 })
-@Check('CHK_bot_question_status', `"status" IN ('pending', 'answered', 'dismissed', 'expired')`)
+@Check('CHK_bot_question_status', `"status" IN (${sqlList(BOT_QUESTION_STATUSES)})`)
 @Check(
   'CHK_bot_question_questions',
-  `jsonb_typeof("questions") = 'array' AND jsonb_array_length("questions") BETWEEN 1 AND 4`,
+  `jsonb_typeof("questions") = 'array' AND jsonb_array_length("questions") BETWEEN 1 AND ${BOT_QUESTIONS_MAX}`,
 )
 @Check('CHK_bot_question_summary', `char_length("summary") > 0`)
 @Check('CHK_bot_question_answers', `("status" = 'answered') = ("answers" IS NOT NULL)`)
@@ -31,10 +38,10 @@ export class BotQuestionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   turnId!: string;
@@ -57,7 +64,7 @@ export class BotQuestionOrmEntity {
   note!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  decidedByUserId!: string | null;
+  decidedByUserId!: UserId | null;
 
   @Column({ type: 'jsonb', nullable: true })
   decidedWithScopes!: string[] | null;

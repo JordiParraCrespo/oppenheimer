@@ -1,4 +1,6 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
   memberRepositoryFake,
@@ -12,8 +14,8 @@ describe('RemoveMemberCommandHandler', () => {
     const headers = { cookie: 'session=abc' };
     const member = {
       id: 'm1',
-      organizationId: 'org1',
-      userId: 'u1',
+      organizationId: testId<OrganizationId>('org1'),
+      userId: testId<UserId>('u1'),
       role: 'member',
       createdAt: '2024-01-01T00:00:00.000Z',
       user: null,
@@ -24,7 +26,7 @@ describe('RemoveMemberCommandHandler', () => {
     const handler = new RemoveMemberCommandHandler(organizations, members, membershipAccess);
 
     const result = await handler.execute(
-      new RemoveMemberCommand({ headers, organizationId: 'org1', memberIdOrEmail: 'm1' }),
+      new RemoveMemberCommand({ headers, organizationId: testId('org1'), memberIdOrEmail: 'm1' }),
     );
 
     expect(result.id).toBe('m1');

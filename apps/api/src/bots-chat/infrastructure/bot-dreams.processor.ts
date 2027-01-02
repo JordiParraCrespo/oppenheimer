@@ -1,9 +1,10 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
-import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { Clock } from '@oppenheimer/backend-core';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
+import { dreamJobOutcome } from '../application/memory/model-job-outcome.policy';
 import { CurateBotSkillsCommand } from '../commands/curate-bot-skills/curate-bot-skills.command';
 import { DreamBotMemoryCommand } from '../commands/dream-bot-memory/dream-bot-memory.command';
 import { ReviewBotSkillsCommand } from '../commands/review-bot-skills/review-bot-skills.command';
@@ -11,7 +12,6 @@ import {
   CURATE_BOT_SKILLS_JOB,
   DREAM_BOT_MEMORY_JOB,
 } from '../database/bot-memory-dream.repository';
-import { summaryRetryAt } from '../domain/memory/bot-summary.policy';
 import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
 
 /**
@@ -21,14 +21,20 @@ import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
  * skills are curated (`CURATE_BOT_SKILLS_JOB`), the dream's second half. The queue retries
  * a job that throws (a model that failed); the write is refused when the memory
  * changed since the dream read it, so a retry or a second job never writes over
- * a newer memory. A rate limit on the workspace's key delays this job alone
- * until the reset, spending no attempt, as the summary worker does.
+ * a newer memory. What a job the provider refused comes to is
+ * `dreamJobOutcome`'s: a rate limit on the
+ * workspace's key delays this job alone until the reset, spending no attempt,
+ * and a final refusal ends it with no retry and no report. The skill
+ * review and the curation end themselves on one, and log what they left undone.
  */
 @Processor(QUEUE_NAMES.BOT_DREAMS)
 export class BotDreamsProcessor extends WorkerHost {
   private readonly logger = new Logger(BotDreamsProcessor.name);
 
-  constructor(private readonly commandBus: CommandBus) {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -42,24 +48,36 @@ export class BotDreamsProcessor extends WorkerHost {
     try {
       await this.commandBus.execute(command);
     } catch (error) {
-      if (!(error instanceof LlmRateLimitError)) throw error;
-      const retryAt = summaryRetryAt(error.resetAt, new Date());
-      this.logger.warn({
-        message: 'A bot-dreams job was refused for rate; delayed until the reset',
-        jobName: job.name,
-        botId,
-        retryAt: retryAt.toISOString(),
-      });
-      await job.moveToDelayed(retryAt.getTime(), token);
-      throw new DelayedError();
+      const outcome = dreamJobOutcome(error, this.clock.now().toDate());
+      switch (outcome.kind) {
+        case 'retry':
+          throw error;
+        case 'end':
+          this.logger.warn({
+            message: 'A bot-dreams job was refused for good; not tried again',
+            jobName: job.name,
+            botId,
+            failure: outcome.failure,
+          });
+          return;
+        case 'delay':
+          this.logger.warn({
+            message: 'A bot-dreams job was refused for rate; delayed until the reset',
+            jobName: job.name,
+            botId,
+            retryAt: outcome.until.toISOString(),
+          });
+          await job.moveToDelayed(outcome.until.getTime(), token);
+          throw new DelayedError();
+      }
     }
   }
 }
 
 /** What a `bot-dreams` job carries; each job reads the fields its command needs. */
 type BotDreamsJobData = {
-  organizationId?: string;
-  botId?: string;
+  organizationId?: OrganizationId;
+  botId?: BotId;
   force?: boolean;
   turnId?: string;
 };

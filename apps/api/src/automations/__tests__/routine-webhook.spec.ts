@@ -5,6 +5,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   AppError,
   CapabilitiesService,
+  Duration,
   FakeClock,
   type KeySealer,
   Time,
@@ -12,8 +13,9 @@ import {
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
@@ -22,11 +24,7 @@ import { IssueRoutineWebhookCommand } from '../commands/issue-routine-webhook/is
 import { IssueRoutineWebhookCommandHandler } from '../commands/issue-routine-webhook/issue-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookCommand } from '../commands/receive-routine-webhook/receive-routine-webhook.command';
 import { ReceiveRoutineWebhookCommandHandler } from '../commands/receive-routine-webhook/receive-routine-webhook.command-handler';
-import type {
-  AutomationWebhookRepositoryPort,
-  IssuedRoutineWebhook,
-  RoutineWebhookRecord,
-} from '../database/automation-webhook.repository.port';
+import type { IssuedRoutineWebhook } from '../database/automation-webhook.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
@@ -36,6 +34,7 @@ import {
   automationRepositoryFake,
   automationRunRepositoryFake,
   automationSettingsRepositoryFake,
+  automationWebhookRepositoryFake,
 } from './automations-ports.spec-support';
 
 /**
@@ -47,7 +46,7 @@ import {
  * retried POST running twice, or the body reaching the bot as instructions.
  */
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const NOW = new Date('2026-12-30T10:00:00.000Z');
 /** A sealer that only marks the secret, so the test reads what was kept. */
 const sealer: KeySealer = {
@@ -70,9 +69,9 @@ function setup(
 ) {
   const clock = new FakeClock(Time.fromDate(NOW));
   const routine = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Deploy watch',
     prompt: 'Say whether the deploy went out.',
     triggers: options.triggers ?? [webhookTrigger()],
@@ -81,9 +80,8 @@ function setup(
     now: NOW,
   });
   let stored: (IssuedRoutineWebhook & { lastReceivedAt: Date | null }) | null = null;
-  const webhooks: AutomationWebhookRepositoryPort = {
-    revokeIssuedUnverified: vi.fn(async () => 0),
-    issue: vi.fn(async (webhook: IssuedRoutineWebhook) => {
+  const webhooks = automationWebhookRepositoryFake({
+    issue: async (webhook) => {
       stored = { ...webhook, lastReceivedAt: null };
       return {
         automationId: webhook.automationId,
@@ -92,13 +90,13 @@ function setup(
         issuedAt: webhook.issuedAt,
         lastReceivedAt: null,
       };
-    }),
-    revoke: vi.fn(async () => {
+    },
+    revoke: async () => {
       stored = null;
-    }),
-    findByTokenHash: vi.fn(async (hash: string): Promise<RoutineWebhookRecord | null> => {
-      if (!stored || stored.tokenHash !== hash) return null;
-      return {
+    },
+    findByTokenHash: async (hash) => {
+      if (!stored || stored.tokenHash !== hash) return None;
+      return Some({
         organizationId: stored.organizationId,
         automationId: stored.automationId,
         tokenPrefix: stored.tokenPrefix,
@@ -106,11 +104,11 @@ function setup(
         issuedAt: stored.issuedAt,
         lastReceivedAt: stored.lastReceivedAt,
         signingSecretSealed: stored.signingSecretSealed,
-      };
-    }),
-    findViews: vi.fn(async () => new Map()),
-    markReceived: vi.fn(async () => undefined),
-  };
+      });
+    },
+    findViews: async () => new Map(),
+    markReceived: async () => undefined,
+  });
   const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     findOneByIdForSystem: vi.fn(async (id: string) => (id === routine.id ? Some(routine) : None)),
@@ -141,9 +139,8 @@ function setup(
     }),
     new ConfigService({}),
   );
-  const owners: CredentialOwnerPort = {
-    findActiveOwner: vi.fn(),
-    requireActiveOwner: vi.fn(async (id: string) => ({
+  const owners = credentialOwnerFake({
+    requireActiveOwner: async (id) => ({
       id,
       email: 'owner@example.com',
       firstName: 'Owner',
@@ -151,8 +148,8 @@ function setup(
       role: 'user',
       isActive: true,
       emailVerified: options.emailVerified ?? true,
-    })),
-  };
+    }),
+  });
   const keySealer = options.sealer ?? sealer;
   const issue = new IssueRoutineWebhookCommandHandler(
     new BotRoutineResolver(automations),
@@ -160,6 +157,7 @@ function setup(
     keySealer,
     new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
     clock,
+    new ConfigService({ 'app.betterAuthUrl': 'https://api.example.com' }),
   );
   // What the replay guard claims a signature in.
   const cache = memoryCacheFake();
@@ -189,7 +187,7 @@ function setup(
     issue.execute(
       new IssueRoutineWebhookCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         routineId: routine.id,
         signed: signed ?? undefined,
       }),
@@ -218,6 +216,7 @@ describe("a routine's webhook", () => {
     const issued = await issueUrl();
     expect(getStored()?.issuedAt).toEqual(NOW);
     expect(issued.token).toMatch(/^owh_/);
+    expect(issued.view).toMatchObject({ signed: false });
     expect(getStored()?.tokenHash).not.toContain(issued.token);
     expect(issued.signingSecret).toBeNull();
 
@@ -302,7 +301,7 @@ describe("a routine's webhook", () => {
     expect(
       await codeOf(post(token, '{"ok":false}', { signature: sign(signingSecret, body, now) })),
     ).toBe('AUTOMATIONS_011');
-    const tenMinutesAgo = new Date(now.getTime() - 10 * 60_000);
+    const tenMinutesAgo = Time.fromDate(now).subtract(Duration.minutes(10)).toDate();
     expect(
       await codeOf(post(token, body, { signature: sign(signingSecret, body, tenMinutesAgo) })),
     ).toBe('AUTOMATIONS_011');
@@ -310,6 +309,26 @@ describe("a routine's webhook", () => {
 
     const answer = await post(token, body, { signature: sign(signingSecret, body, now) });
     expect(answer.status).toBe('queued');
+    expect(fired).toHaveLength(1);
+  });
+
+  it('takes a signature for five minutes and no longer, as its refusal and the route say', async () => {
+    const { issueUrl, post, fired } = setup();
+    const { token, signingSecret } = await issueUrl(true);
+    if (!signingSecret) throw new Error('no secret');
+    const fiveMinutesAgo = Time.fromDate(NOW).subtract(Duration.minutes(5));
+    const signedAt = (at: Time) => sign(signingSecret, '{}', at.toDate());
+
+    await expect(
+      post(token, '{}', { signature: signedAt(fiveMinutesAgo.subtract(Duration.seconds(1))) }),
+    ).rejects.toMatchObject({
+      code: 'AUTOMATIONS_011',
+      detail: 'The signature’s timestamp is more than five minutes from now',
+    });
+    expect(fired).toHaveLength(0);
+
+    const last = await post(token, '{}', { signature: signedAt(fiveMinutesAgo) });
+    expect(last.status).toBe('queued');
     expect(fired).toHaveLength(1);
   });
 
@@ -455,8 +474,16 @@ describe("a routine's webhook", () => {
     const retry = await post(token, '{}', { idempotencyKey: 'deploy-42' });
     expect(retry).toEqual({ runId: first.runId, status: 'duplicate', skipReason: null });
 
+    // A sender's key is kept to its first 128 characters.
+    const long = 'k'.repeat(128);
+    const kept = await post(token, '{}', { idempotencyKey: `${long}a` });
+    expect(await post(token, '{}', { idempotencyKey: `${long}b` })).toMatchObject({
+      runId: kept.runId,
+      status: 'duplicate',
+    });
+
     const over = await post(token, '{}', { idempotencyKey: 'deploy-43' });
     expect(over).toMatchObject({ status: 'skipped', skipReason: 'automation_rate_limited' });
-    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped']);
+    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped', 'skipped']);
   });
 });

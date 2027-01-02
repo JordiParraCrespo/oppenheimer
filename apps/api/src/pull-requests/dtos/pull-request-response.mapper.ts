@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated } from '@oppenheimer/backend-ddd';
 import type {
   PullRequestSnapshot,
   WorkspaceRepository,
@@ -13,12 +15,15 @@ import { blockerOf, mergeFactsOf } from '../application/merge-facts.factory';
 import { decideLane, foldersOf } from '../domain/pull-request-lane.policy';
 import {
   authorKindOf,
+  checkStateOf,
+  checkTallyOf,
   hasConflicts,
   mergeGates,
   scopeOf,
   waitingSecondsOf,
 } from '../domain/pull-request-merge.policy';
 import { reviewerStates } from '../domain/pull-request-reviewer.policy';
+import type { CiFindingResponseDto } from './ci-finding.response.dto';
 import type {
   PullRequestActivityItemDto,
   PullRequestCommentDto,
@@ -27,6 +32,7 @@ import type {
   PullRequestReviewerDto,
   PullRequestRowDto,
   WatchedRepositoryDto,
+  WatchedRepositoryPageDto,
 } from './pull-request.response.dto';
 
 /**
@@ -54,7 +60,7 @@ export class PullRequestResponseMapper {
       laneReason: decision.reason,
       additions: pull.additions,
       deletions: pull.deletions,
-      checks: snapshot.checks.value?.state ?? 'unavailable',
+      checks: checkStateOf(snapshot.checks.value),
       checksRefusal: snapshot.checks.refusal,
       unread: [
         ...(snapshot.files.refusal ? (['files'] as const) : []),
@@ -72,7 +78,8 @@ export class PullRequestResponseMapper {
     snapshot: PullRequestSnapshot,
     viewerLogin: string | null,
     now: Date,
-  ): Omit<PullRequestDetailResponseDto, 'ciFindings'> {
+    ciFindings: CiFindingResponseDto[],
+  ): PullRequestDetailResponseDto {
     const { pull } = snapshot;
     const gates = mergeGates(mergeFactsOf(snapshot));
     return {
@@ -83,15 +90,14 @@ export class PullRequestResponseMapper {
       state: pull.merged ? 'merged' : pull.state,
       changedFiles: pull.changedFiles,
       folders: foldersOf(snapshot.files.value ?? []),
-      checkCounts: snapshot.checks.value
-        ? { ...snapshot.checks.value, failing: snapshot.checks.value.failing ?? [] }
-        : { state: 'unavailable', total: 0, passed: 0, failed: 0, pending: 0, failing: [] },
+      checkCounts: checkTallyOf(snapshot.checks.value),
       gates: (['checks', 'conflicts', 'merge'] as const).map((id) => ({
         id,
         state: gates[id],
       })),
       reviewers: this.reviewersOf(snapshot),
       viewerLogin,
+      ciFindings,
     };
   }
 
@@ -126,7 +132,7 @@ export class PullRequestResponseMapper {
       author: item.login,
       authorIsInsider: item.kind === 'comment' || item.kind === 'review' ? item.insider : null,
       at: item.at,
-      body: item.kind === 'commit' ? item.message : item.kind === 'event' ? null : item.body,
+      body: bodyOf(item),
       state: item.kind === 'review' ? item.state : null,
       sha: item.kind === 'commit' ? item.sha : null,
       event: item.kind === 'event' ? item.event : null,
@@ -144,6 +150,13 @@ export class PullRequestResponseMapper {
     };
   }
 
+  toWatchPage(
+    { rows, total }: { rows: WatchedRepositoryDto[]; total: number },
+    { page, limit }: Pick<Paginated<unknown>, 'page' | 'limit'>,
+  ): WatchedRepositoryPageDto {
+    return { data: rows, meta: toPageMeta({ count: total, page, limit }) };
+  }
+
   private reviewersOf(snapshot: PullRequestSnapshot): PullRequestReviewerDto[] {
     const { pull } = snapshot;
     return reviewerStates(
@@ -152,4 +165,9 @@ export class PullRequestResponseMapper {
       pull.requestedReviewers,
     ).map(({ login, state }) => ({ login, state }));
   }
+}
+
+function bodyOf(item: GithubTimelineItem): string | null {
+  if (item.kind === 'event') return null;
+  return item.kind === 'commit' ? item.message : item.body;
 }

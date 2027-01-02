@@ -5,11 +5,11 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { BOT_GROUP_NAME_MAX } from '@oppenheimer/shared';
+import { BOT_GROUP_NAME_MAX, type OrganizationId } from '@oppenheimer/shared';
 import type { Placement } from '../bot.types';
 
 export interface BotGroupProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   name: string;
   /** Its order in the sidebar, from 0. */
   position: number;
@@ -27,7 +27,7 @@ export class BotGroupEntity extends AggregateRoot<BotGroupProps> {
   }
 
   /** A new group goes last. */
-  static createNew(props: { organizationId: string; name: string }): BotGroupEntity {
+  static createNew(props: { organizationId: OrganizationId; name: string }): BotGroupEntity {
     const group = new BotGroupEntity({
       id: randomUUID(),
       props: { organizationId: props.organizationId, name: props.name.trim(), position: 0 },
@@ -37,7 +37,7 @@ export class BotGroupEntity extends AggregateRoot<BotGroupProps> {
     return group;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
   get name(): string {
@@ -50,9 +50,9 @@ export class BotGroupEntity extends AggregateRoot<BotGroupProps> {
     return this.pendingPlacement;
   }
 
-  rename(name: string): void {
+  rename(name: string, now: Date): void {
     this.props.name = name.trim();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

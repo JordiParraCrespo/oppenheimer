@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import type { WebSocket } from 'ws';
 import type {
@@ -49,14 +50,14 @@ export class SocketRunnerLink implements RunnerLink {
   private readonly commands = new Map<string, SentSessionCommand>();
   /** Set by the gateway on every pong; see `RunnerLink.roundTripMillis`. */
   roundTripMillis: number | null = null;
-  /** When the link opened, for `host_presence.connectedAt`. */
-  readonly connectedAt = new Date();
 
   constructor(
-    readonly hostId: string,
+    readonly hostId: HostId,
     readonly runId: string,
     readonly epoch: number,
     private readonly socket: WebSocket,
+    /** When the link opened, for `host_presence.connectedAt`. */
+    readonly connectedAt: Date,
     readonly capabilities: readonly RunnerCapability[] = [],
   ) {}
 

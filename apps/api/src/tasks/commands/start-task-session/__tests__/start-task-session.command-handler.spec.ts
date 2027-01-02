@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import { FIELD_BOUNDS, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
@@ -19,20 +21,23 @@ import { StartTaskSessionCommandHandler } from '../start-task-session.command-ha
  * that overrides a name the caller sent, or a title past a session name's
  * bound refused instead of cut.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope = emptyScope(userId, organizationId);
 
-function setup(title: string) {
+const NOW = new Date('2026-12-07T09:00:00Z');
+
+function setup(title: string, origin: 'person' | 'agent' = 'person') {
   const task = TaskEntity.createNew({
+    now: new Date(),
     organizationId,
-    projectId: randomUUID(),
+    projectId: newId(),
     milestoneId: null,
     status: 'todo',
     title,
     createdByUserId: userId,
     actor: userActor(userId),
-    origin: 'person',
+    origin,
   });
   const tasks = taskRepositoryFake({
     findOneById: vi.fn(async () => Option(task)),
@@ -42,7 +47,11 @@ function setup(title: string) {
     sessionId: randomUUID(),
     hints: [],
   }));
-  const handler = new StartTaskSessionCommandHandler(tasks, commandBusFake(execute));
+  const handler = new StartTaskSessionCommandHandler(
+    tasks,
+    commandBusFake(execute),
+    new FakeClock(Time.fromDate(NOW)),
+  );
   const start = (input: StartTaskSessionCommand['input']) =>
     handler.execute(
       new StartTaskSessionCommand({
@@ -56,18 +65,32 @@ function setup(title: string) {
       }),
     );
   const sent = () => execute.mock.calls[0][0];
-  return { start, sent };
+  return { start, sent, task, tasks };
 }
 
 const session = (name?: string): StartTaskSessionCommand['input'] => ({
   session: {
-    hostId: randomUUID(),
+    hostId: newId(),
     agent: 'claude-code',
     checkouts: [],
     prompt: 'Biometric unlock\n\nFace ID on the lock screen',
     ...(name ? { name } : {}),
   },
   seenStatus: 'todo',
+});
+
+describe('StartTaskSessionCommandHandler: the task it starts', () => {
+  // What breaks this: a task an agent made left in its person's Inbox after they started it.
+  it('is taken up by the start, and dated the same as its link', async () => {
+    const { start, task, tasks } = setup('Rotate the staging keys', 'agent');
+    await start(session());
+    expect(task.triagedAt).toEqual(NOW);
+    expect(tasks.attach).toHaveBeenCalledWith(
+      task,
+      expect.objectContaining({ linkedByUserId: userId, linkedAt: NOW }),
+      'todo',
+    );
+  });
 });
 
 describe('StartTaskSessionCommandHandler: the session is named after the task', () => {

@@ -1,10 +1,12 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappRouteChanges } from '../domain/whatsapp-chat-route.policy';
 
 /** A number's place: every read of its grants is by the number, found as its owner first. */
 export interface WhatsappGrantsOf {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
 }
 
@@ -21,9 +23,12 @@ export interface WhatsappChatGrantRepositoryPort {
   findAll(of: WhatsappGrantsOf): Promise<WhatsappChatGrantEntity[]>;
   findById(of: WhatsappGrantsOf, id: string): Promise<Option<WhatsappChatGrantEntity>>;
   findByChat(of: WhatsappGrantsOf, chatId: string): Promise<Option<WhatsappChatGrantEntity>>;
-  count(of: WhatsappGrantsOf): Promise<number>;
-  /** A new grant; a chat already allowed answers `taken` (`UQ_whatsapp_chat_grant_chat`). */
-  insert(grant: WhatsappChatGrantEntity): Promise<'inserted' | 'taken'>;
+  /**
+   * A new grant, while the number allows fewer than `limit` chats; a chat
+   * already allowed answers `taken` (`UQ_whatsapp_chat_grant_chat`). This and
+   * `route` add to a number's grants one at a time, so together they never pass it.
+   */
+  insert(grant: WhatsappChatGrantEntity, limit: number): Promise<CappedInsertOutcome>;
   /**
    * Writes the columns the caller changed, and no other: who answers (Settings)
    * and the stop (the person, in the chat) change at once, and a copy loaded
@@ -39,7 +44,12 @@ export interface WhatsappChatGrantRepositoryPort {
    * of a chat already allowed, only its bot is written.
    * A chat allowed meanwhile keeps the grant it was given (its id, who allowed
    * it, its name, its stop) and takes this change's bot; so a retry of a change
-   * already made changes nothing.
+   * already made changes nothing. A change that allows new chats and would
+   * leave the number allowing more than `limit` writes nothing.
    */
-  route(of: WhatsappGrantsOf, changes: WhatsappRouteChanges): Promise<void>;
+  route(
+    of: WhatsappGrantsOf,
+    changes: WhatsappRouteChanges,
+    limit: number,
+  ): Promise<'routed' | 'limit_reached'>;
 }

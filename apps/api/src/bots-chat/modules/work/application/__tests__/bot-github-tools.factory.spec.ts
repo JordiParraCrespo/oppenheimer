@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { listed } from '../../../../../github/__tests__/github-ports.spec-support';
 import { FindInstallationsQuery } from '../../../../../github/queries/find-installations/find-installations.query';
@@ -9,6 +10,7 @@ import { FindPullRequestActivityQuery } from '../../../../../pull-requests/queri
 import { FindPullRequestCommentsQuery } from '../../../../../pull-requests/queries/find-pull-request-comments/find-pull-request-comments.query';
 import { FindPullRequestFilesQuery } from '../../../../../pull-requests/queries/find-pull-request-files/find-pull-request-files.query';
 import { FindPullRequestsQuery } from '../../../../../pull-requests/queries/find-pull-requests/find-pull-requests.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
@@ -21,11 +23,11 @@ import { BotGithubToolsFactory } from '../github/bot-github-tools.factory';
  * Settings), and fences everything a stranger can write on GitHub inside
  * `<github_content>` as data. The queries themselves are their modules' specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -33,6 +35,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };

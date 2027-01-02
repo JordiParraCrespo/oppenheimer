@@ -1,8 +1,9 @@
 import type { FeatureFlagKey, FeatureFlagValueOf } from '@oppenheimer/shared/feature-flags';
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
-import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
+import type { FlagEvaluatorPort, FlagSnapshotPort } from '../application/flag-evaluator.port';
 import type { FeatureFlagRepositoryPort } from '../database/feature-flag.repository.port';
+import type { FlagChangeRepositoryPort } from '../database/flag-change.repository.port';
 import { type FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 
 export type FlagEvaluatorFake = PortFake<FlagEvaluatorPort, 'valueOf'>;
@@ -43,9 +44,6 @@ export function featureFlagRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     fingerprint: vi.fn(answers.fingerprint ?? fake.unexpected('fingerprint')),
     serialized: answers.serialized ?? fake.unexpected('serialized'),
-    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
   });
 }
 
@@ -60,9 +58,24 @@ export function flagSegmentRepositoryFake(
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     fingerprint: vi.fn(answers.fingerprint ?? fake.unexpected('fingerprint')),
-    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
+}
+
+export function flagChangeRepositoryFake(
+  answers: Partial<FlagChangeRepositoryPort> = {},
+): PortFake<FlagChangeRepositoryPort> {
+  const fake = fakeOf<FlagChangeRepositoryPort>('FlagChangeRepositoryPort');
+  return fake.track({
+    record: vi.fn(answers.record ?? fake.unexpected('record')),
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+  });
+}
+
+export function flagSnapshotFake(
+  answers: Partial<FlagSnapshotPort> = {},
+): PortFake<FlagSnapshotPort> {
+  const fake = fakeOf<FlagSnapshotPort>('FlagSnapshotPort');
+  return fake.track({ reload: vi.fn(answers.reload ?? fake.unexpected('reload')) });
 }

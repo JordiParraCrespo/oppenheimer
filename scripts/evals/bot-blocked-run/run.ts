@@ -30,6 +30,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { HostId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import {
   QuietTurn,
   quietTurnAnswer,
@@ -120,7 +122,7 @@ interface Score {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
-const SESSION_ID = '5e55e000-0000-4000-8000-0000000000cc';
+const SESSION_ID = testId<SessionId>('5e55e000-0000-4000-8000-0000000000cc');
 const PRODUCTION = [
   'list_hosts',
   'sessions_list',
@@ -190,17 +192,17 @@ function refusingClosed(tool: EvalTool, closed: boolean): EvalTool {
 function cloudStandIn(
   tool: EvalTool,
   failsOn: string,
-  home: string,
+  home: HostId,
   hostName: (id: string) => string | undefined,
 ): EvalTool {
   return {
     ...tool,
     run: async (input) => {
-      const hostId = (input as { host_id?: string } | null)?.host_id ?? home;
+      const hostId = (input as { host_id?: HostId } | null)?.host_id ?? home;
       const session = WorkSessionEntity.request({
-        organizationId: 'org-1',
-        projectId: 'project-1',
-        createdByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        projectId: testId('project-1'),
+        createdByUserId: testId('owner-1'),
         slug: 'bold-otter-3f9a7k',
         hostId,
         agent: 'claude-code',
@@ -208,16 +210,20 @@ function cloudStandIn(
         origin: 'bot',
       });
       const fails = hostName(hostId) === failsOn;
-      session.recordEvent({
-        seq: 1,
-        kind: fails ? SESSION_EVENT_KINDS.FAILED : SESSION_EVENT_KINDS.STARTED,
-        payload: fails
-          ? { reason: 'agent_failed' }
-          : { agentSessionId: 'session_01Eval', checkouts: [] },
-        occurredAt: new Date(),
-      });
+      session.recordEvents([
+        {
+          seq: 1,
+          kind: fails ? SESSION_EVENT_KINDS.FAILED : SESSION_EVENT_KINDS.STARTED,
+          payload: fails
+            ? { reason: 'agent_failed' }
+            : { agentSessionId: 'session_01Eval', checkouts: [] },
+          occurredAt: new Date(),
+        },
+      ]);
       const plan = { kind: 'host', agent: 'claude-code', hostId } as CloudSessionPlan;
-      return { content: cloudStartAnswer(plan, 'c10d0000-0000-4000-8000-000000000001', session) };
+      return {
+        content: cloudStartAnswer(plan, testId('c10d0000-0000-4000-8000-000000000001'), session),
+      };
     },
   };
 }
@@ -261,7 +267,7 @@ function failedWake(c: Case, session: { name: string; task: string }): string {
 /** The message that opens the run: what earlier runs said, then the routine's note. */
 function runMessage(c: Case, routine: { name: string; instructions: string }): string {
   const opening = routineOpening({
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
     runId: 'run-1',
     name: routine.name,
     instructions: c.routine ?? routine.instructions,

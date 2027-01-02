@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
@@ -19,9 +19,7 @@ import { UploadAvatarCommand } from './upload-avatar.command';
  * user their picture.
  */
 @CommandHandler(UploadAvatarCommand)
-export class UploadAvatarCommandHandler
-  implements ICommandHandler<UploadAvatarCommand, AggregateID>
-{
+export class UploadAvatarCommandHandler implements ICommandHandler<UploadAvatarCommand, UserId> {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepositoryPort,
@@ -29,9 +27,10 @@ export class UploadAvatarCommandHandler
     private readonly avatars: AvatarStoragePort,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: UploadAvatarCommand): Promise<AggregateID> {
+  async execute(command: UploadAvatarCommand): Promise<UserId> {
     // Asked before anything is stored; the edit below reads the account again.
     requireFound(await this.userRepository.findOneById(command.userId), ProfileNotFoundError);
 
@@ -46,7 +45,7 @@ export class UploadAvatarCommandHandler
     let previousKey = null as string | null;
     const edited = await this.userRepository.edit(command.userId, (account) => {
       previousKey = account.avatarUrl;
-      account.updateProfile({ avatarUrl: key });
+      account.updateProfile({ avatarUrl: key }, this.clock.now().toDate());
     });
     const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);

@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Clock } from '@oppenheimer/backend-core';
 import { AuthUnauthenticatedError } from '../application/auth-errors.factory';
 import type { CredentialScopePort } from '../application/credential-scope.port';
 import type { RequestTenantPort } from '../application/request-tenant.port';
@@ -44,6 +45,7 @@ export class ApiAuthGuard implements CanActivate {
     @Inject(REQUEST_TENANT)
     protected readonly tenants: RequestTenantPort,
     private readonly reflector: Reflector,
+    private readonly clock: Clock,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -114,7 +116,7 @@ export class ApiAuthGuard implements CanActivate {
     // A session outlives the account's standing: a deactivation deletes no
     // session rows, and a ban expires on its own clock. So the rule the
     // credential owner lookup applies is asked here too, on every request.
-    const refused = session !== null && !isAccessAllowed(session.user, new Date());
+    const refused = session !== null && !isAccessAllowed(session.user, this.clock.now().toDate());
     if (refused) {
       this.logger.log({ message: 'session refused: account may not act', userId: session.user.id });
     }

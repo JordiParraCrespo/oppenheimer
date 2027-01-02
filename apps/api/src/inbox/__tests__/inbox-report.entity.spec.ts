@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { InboxReportChangedDomainEvent } from '../domain/events/inbox-report-changed.domain-event';
 import { InboxReportEntity, type PostInboxReportProps } from '../domain/inbox-report.entity';
 
@@ -9,8 +10,8 @@ import { InboxReportEntity, type PostInboxReportProps } from '../domain/inbox-re
 const NOW = new Date('2026-11-09T12:00:00Z');
 const PNG = { mimeType: 'image/png' as const, sizeBytes: 12, name: 'shot.png', extension: 'png' };
 const props: PostInboxReportProps = {
-  organizationId: 'org-1',
-  createdByUserId: 'user-1',
+  organizationId: testId('org-1'),
+  createdByUserId: testId('user-1'),
   title: 'Checkout is down',
   body: '',
   source: 'qa-explorer',
@@ -47,7 +48,7 @@ describe('InboxReportEntity', () => {
   it('takes one answer, from whom and when, with its own event', () => {
     const report = InboxReportEntity.post(props);
     report.clearEvents();
-    report.answerWith('Roll it back', 'owner-1', NOW);
+    report.answerWith('Roll it back', testId('owner-1'), NOW);
     expect(report).toMatchObject({
       status: 'answered',
       answer: 'Roll it back',
@@ -59,9 +60,13 @@ describe('InboxReportEntity', () => {
 
   it('refuses a second answer and keeps the first', () => {
     const report = InboxReportEntity.post(props);
-    report.answerWith('Roll it back', 'owner-1', NOW);
+    expect(report.isAnswered).toBe(false);
+    report.answerWith('Roll it back', testId('owner-1'), NOW);
+    expect(report.isAnswered).toBe(true);
     report.clearEvents();
-    expect(() => report.answerWith('Never mind', 'owner-1', NOW)).toThrow();
+    expect(() => report.answerWith('Never mind', testId('owner-1'), NOW)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
     expect(report.answer).toBe('Roll it back');
     expect(report.domainEvents).toHaveLength(0);
   });
@@ -74,14 +79,18 @@ describe('InboxReportEntity', () => {
     ['a picture that is not an image', { images: [{ ...PNG, mimeType: 'text/plain' as never }] }],
     ['a picture past 5 MB', { images: [{ ...PNG, sizeBytes: 5 * 1024 * 1024 + 1 }] }],
   ])('refuses %s', (_, change) => {
-    expect(() => InboxReportEntity.post({ ...props, ...change })).toThrow();
+    expect(() => InboxReportEntity.post({ ...props, ...change })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('refuses an empty answer, and a stored report whose status and answer disagree', () => {
-    expect(() => InboxReportEntity.post(props).answerWith('', 'owner-1', NOW)).toThrow();
+    expect(() => InboxReportEntity.post(props).answerWith('', testId('owner-1'), NOW)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
     const open = InboxReportEntity.post(props);
     expect(() =>
       InboxReportEntity.create({ id: 'r-1', props: { ...open.getProps(), status: 'answered' } }),
-    ).toThrow();
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 });

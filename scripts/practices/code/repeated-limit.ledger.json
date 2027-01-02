@@ -1,0 +1,12 @@
+{
+  "apps/api/src/telegram/database/telegram-account.orm-entity.ts": 1,
+  "apps/api/src/whatsapp/database/whatsapp-account.orm-entity.ts": 1,
+  "apps/mcp/src/tools/sessions.tools.ts": 1,
+  "apps/web/src/sessions/session-pane/session-side-pane/session-device/lib/device-gesture.ts": 1,
+  "packages/shared/src/schemas/automation.schema.ts": 1,
+  "packages/translations/en/auth.json": 1,
+  "packages/translations/en/bots.json": 4,
+  "packages/translations/en/errors.json": 9,
+  "packages/translations/en/landing.json": 1,
+  "packages/translations/en/sessions.json": 2
+}

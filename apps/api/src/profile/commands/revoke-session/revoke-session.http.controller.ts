@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentSession } from '../../../auth/decorators/current-session.decorator';
@@ -52,7 +53,7 @@ export class RevokeProfileSessionHttpController {
   })
   async revokeSession(
     @Req() request: Request,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentSession('id') currentSessionId: string | undefined,
     @Param('id', ParseUUIDPipe) sessionId: string,
   ): Promise<void> {

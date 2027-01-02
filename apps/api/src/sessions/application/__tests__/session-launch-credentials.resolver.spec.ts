@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { repositoryTokenFactoryFake } from '../../__tests__/sessions-collaborators.spec-support';
 import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -10,10 +11,10 @@ import { SessionLaunchCredentials } from '../launch/session-launch-credentials.r
  */
 function session(place: 'worktree' | 'cloud') {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     place,

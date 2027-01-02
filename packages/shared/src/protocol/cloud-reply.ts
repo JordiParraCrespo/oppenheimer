@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CLOUD_SESSION_ID_PATTERN } from '../schemas/primitives.js';
 import { commandIdSchema } from './primitives.js';
 
 /**
@@ -26,7 +27,7 @@ export const CLOUD_REPLY_MAX_CHARS = 21_000;
 export const cloudReplySchema = z.object({
   type: z.literal('cloud.reply'),
   commandId: commandIdSchema,
-  cloudSessionId: z.string().regex(/^session_[A-Za-z0-9]{8,64}$/),
+  cloudSessionId: z.string().regex(CLOUD_SESSION_ID_PATTERN),
   text: z.string().min(1).max(CLOUD_REPLY_MAX_CHARS),
 });
 

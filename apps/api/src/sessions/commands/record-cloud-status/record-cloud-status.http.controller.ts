@@ -12,7 +12,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -46,6 +46,8 @@ export class RecordCloudStatusHttpController {
       "The browser extension's view of the person's Claude Code cloud sessions on claude.ai. The ones this workspace launched (`place: cloud`) record it as the agent's observed state, which draws their dot; the rest are ignored.",
   })
   @ApiOkResponse({ type: ReportCloudStatusResponse })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async report(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: ReportCloudStatusRequest,

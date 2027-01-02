@@ -1,4 +1,11 @@
-import type { BotPlanWatchScope } from '@oppenheimer/shared';
+import type {
+  BotId,
+  BotPlanWatchScope,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+} from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 export interface BotSubscriptionRepositoryPort {
@@ -6,17 +13,22 @@ export interface BotSubscriptionRepositoryPort {
    * Stores a new subscription, or, when the bot already follows that
    * session, pull request, project or milestone, replaces what it follows
    * and why while keeping its id, its newest wake and its wake count.
-   * Answers the subscription as stored.
+   * Answers the subscription as stored, or `full`, and stores nothing, when
+   * the bot already follows `max` others: counted under the lock the insert
+   * holds, so two watches at once never pass it together.
    */
-  subscribe(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity>;
+  subscribe(
+    subscription: BotSubscriptionEntity,
+    max: number,
+  ): Promise<BotSubscriptionEntity | 'full'>;
 
   /** By id alone: the wake's read, whose job carries nothing else it can trust. */
-  findForWake(subscriptionId: string): Promise<BotSubscriptionEntity | null>;
+  findForWake(subscriptionId: string): Promise<Option<BotSubscriptionEntity>>;
   /** The ids of every bot subscription to a session, in the event's workspace. */
-  findIdsForSession(organizationId: string, sessionId: string): Promise<string[]>;
+  findIdsForSession(organizationId: OrganizationId, sessionId: SessionId): Promise<string[]>;
   /** The ids of every bot subscription to a pull request, in the event's workspace. */
   findIdsForPullRequest(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: string,
     pullNumber: number,
   ): Promise<string[]>;
@@ -25,13 +37,13 @@ export interface BotSubscriptionRepositoryPort {
    * in the change's workspace: those a logged change to a task wakes.
    */
   findIdsForPlan(
-    organizationId: string,
-    places: { projectIds: readonly string[]; milestoneIds: readonly string[] },
+    organizationId: OrganizationId,
+    places: { projectIds: readonly ProjectId[]; milestoneIds: readonly string[] },
   ): Promise<string[]>;
   /** The subscriptions of one bot, oldest first, at most `limit`. */
   findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotSubscriptionEntity[]>;
 
@@ -58,24 +70,24 @@ export interface BotSubscriptionRepositoryPort {
    */
   end(subscription: BotSubscriptionEntity): Promise<boolean>;
   /** The bot stops following the session. Whether it was following it. */
-  unsubscribe(organizationId: string, botId: string, sessionId: string): Promise<boolean>;
+  unsubscribe(organizationId: OrganizationId, botId: BotId, sessionId: SessionId): Promise<boolean>;
   /** The bot stops following the pull request. Whether it was following it. */
   unsubscribePullRequest(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     pull: { githubRepoId: string; number: number },
   ): Promise<boolean>;
   /** The bot stops following the project or the milestone. Whether it was following it. */
   unsubscribePlan(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     scope: BotPlanWatchScope,
     resourceId: string,
   ): Promise<boolean>;
   /** Every bot stops following a milestone that is gone. How many did. */
-  endForMilestone(organizationId: string, milestoneId: string): Promise<number>;
+  endForMilestone(organizationId: OrganizationId, milestoneId: string): Promise<number>;
   /** The subscription that asked for this terminal watch, if one still does. */
-  findForTerminalWatch(watchId: string): Promise<BotSubscriptionEntity | null>;
+  findForTerminalWatch(watchId: string): Promise<Option<BotSubscriptionEntity>>;
   /**
    * Names the terminal watch the subscription follows, resetting its match
    * count; answers the watch it named before, which the caller removes.

@@ -1,0 +1,60 @@
+diff --git a/packages/frontend/consumer/src/modules/hosts/hosts.errors.ts b/packages/frontend/consumer/src/modules/hosts/hosts.errors.ts
+index d114b31c8..f5e63b73c 100644
+--- a/packages/frontend/consumer/src/modules/hosts/hosts.errors.ts
++++ b/packages/frontend/consumer/src/modules/hosts/hosts.errors.ts
+@@ -50,4 +50,8 @@ export const HostsErrors = {
+     code: 'HOSTS_CLIENT_012',
+     message: 'Failed to check the host',
+   },
++  REVOKE_PAIRING_FAILED: {
++    code: 'HOSTS_CLIENT_013',
++    message: 'Failed to revoke the host registration token',
++  },
+ } as const satisfies Record<string, ErrorDefinition>;
+diff --git a/packages/frontend/consumer/src/modules/hosts/hosts.repository.ts b/packages/frontend/consumer/src/modules/hosts/hosts.repository.ts
+index bca325166..8e70c8dfd 100644
+--- a/packages/frontend/consumer/src/modules/hosts/hosts.repository.ts
++++ b/packages/frontend/consumer/src/modules/hosts/hosts.repository.ts
+@@ -95,6 +95,13 @@ export class HostsRepository {
+     });
+   }
+ 
++  /** The command that carries the token pairs nothing from now on. */
++  revokePairing(id: string): Promise<void> {
++    return callApi(HostsErrors.REVOKE_PAIRING_FAILED, async (api) => {
++      await api.result(heyApiSdk.revokePairingToken({ path: { id } }));
++    });
++  }
++
+   /** Display only: nothing on any machine derives from a host's name. */
+   rename(id: string, name: string): Promise<HostEntity> {
+     return callApi(HostsErrors.RENAME_FAILED, async (api) => {
+diff --git a/packages/frontend/consumer/src/react/hosts.queries.ts b/packages/frontend/consumer/src/react/hosts.queries.ts
+index e1038fce1..2305e9b22 100644
+--- a/packages/frontend/consumer/src/react/hosts.queries.ts
++++ b/packages/frontend/consumer/src/react/hosts.queries.ts
+@@ -242,6 +242,12 @@ export function usePairingTokens(
+   });
+ }
+ 
++/** Leaves the token on screen alone: refetching a pairing's detail mints a new one. */
++export const useRevokePairing = mutation<void, string>({
++  run: (app, id) => app.hosts.revokePairing(id),
++  invalidates: () => [hostsKeys.pairingLists()],
++});
++
+ export const useRemoveHost = mutation<void, { id: string; wipe?: boolean }>({
+   run: (app, { id, wipe }) => app.hosts.remove(id, wipe),
+   invalidates: () => [hostsKeys.lists()],
+diff --git a/packages/frontend/consumer/src/react/index.ts b/packages/frontend/consumer/src/react/index.ts
+index 8f3bbf5cb..5e8fc1737 100644
+--- a/packages/frontend/consumer/src/react/index.ts
++++ b/packages/frontend/consumer/src/react/index.ts
+@@ -220,6 +220,7 @@ export {
+   useHostsSnapshot,
+   useRemoveHost,
+   useRenameHost,
++  useRevokePairing,
+   useSuspenseHostPreferences,
+   useSuspenseHostPresence,
+   useSuspenseHosts,

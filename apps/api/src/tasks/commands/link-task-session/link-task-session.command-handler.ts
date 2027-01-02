@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
+import type { TaskId } from '@oppenheimer/shared';
 import { TaskNotFoundError, TaskSessionNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
@@ -15,22 +15,24 @@ import { LinkTaskSessionCommand } from './link-task-session.command';
  */
 @CommandHandler(LinkTaskSessionCommand)
 export class LinkTaskSessionCommandHandler
-  implements ICommandHandler<LinkTaskSessionCommand, AggregateID>
+  implements ICommandHandler<LinkTaskSessionCommand, TaskId>
 {
   constructor(
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: LinkTaskSessionCommand): Promise<AggregateID> {
+  async execute(command: LinkTaskSessionCommand): Promise<TaskId> {
     const { scope, taskId, sessionId } = command;
     const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
-    task.actingAs(command.actor).triage(command.origin);
+    const now = this.clock.now().toDate();
+    task.actingAs(command.actor).triage(command.origin, now);
     const outcome = await this.tasks.attach(
       task,
-      { sessionId, origin: 'linked', linkedByUserId: command.userId, linkedAt: new Date() },
+      { sessionId, origin: 'linked', linkedByUserId: command.userId, linkedAt: now },
       command.seenStatus,
     );
     if (outcome === 'session-not-found') {

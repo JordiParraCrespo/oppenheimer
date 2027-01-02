@@ -1,16 +1,17 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   cloudAgentCredentialRepositoryFake,
   cloudAgentProviderFake,
+  keySealerFake,
 } from '../../../__tests__/cloud-agents-ports.spec-support';
 import { CloudAgentResolver } from '../../../application/cloud-agent.resolver';
 import type { CloudAgentProvider } from '../../../application/cloud-agent-provider.port';
 import { CloudAgentProviderRegistry } from '../../../application/cloud-agent-provider.registry';
 import type { CloudAgentCredentialRepositoryPort } from '../../../database/cloud-agent-credential.repository.port';
 import { CloudAgentErrors } from '../../../domain/cloud-agents.errors';
-import type { KeySealerPort } from '../../../infrastructure/key-sealer.port';
 import { PutCloudAgentCredentialCommand } from '../put-cloud-agent-credential.command';
 import { PutCloudAgentCredentialCommandHandler } from '../put-cloud-agent-credential.command-handler';
 
@@ -20,17 +21,16 @@ import { PutCloudAgentCredentialCommandHandler } from '../put-cloud-agent-creden
  * vendor's answer beside it and only its last four characters in the clear.
  */
 
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 
 function setup(identify: CloudAgentProvider['identify'], configured = true) {
   const resolver = new CloudAgentResolver(
     new CloudAgentProviderRegistry([cloudAgentProviderFake({ identify })]),
   );
-  const sealer: KeySealerPort = {
+  const sealer = keySealerFake({
     isConfigured: () => configured,
     seal: (plain) => Buffer.from(`sealed:${plain.length}`),
-    open: vi.fn(),
-  };
+  });
   const credentials: Pick<CloudAgentCredentialRepositoryPort, 'put'> = { put: vi.fn() };
   const handler = new PutCloudAgentCredentialCommandHandler(
     resolver,
@@ -55,6 +55,18 @@ describe('PutCloudAgentCredentialCommandHandler', () => {
     expect(stored.sealedKey.toString()).not.toContain('crsr_secret');
     expect(stored).toMatchObject({ keyHint: '9f3a', keyName: 'Laptop', accountId: '184' });
     expect(stored.userId).toBe('user-1');
+  });
+
+  // The vendor names the key as long as it likes; the column holds 100, and refuses more.
+  it('keeps the first 100 characters of a longer key name', async () => {
+    const keyName = `${'a'.repeat(100)}b`;
+    const { handler, credentials } = setup(
+      vi.fn().mockResolvedValue({ keyName, email: 'ana@example.com', accountId: '184' }),
+    );
+
+    await handler.execute(command());
+
+    expect(vi.mocked(credentials.put).mock.calls[0][0].keyName).toBe('a'.repeat(100));
   });
 
   it('stores nothing when the vendor refuses the key', async () => {

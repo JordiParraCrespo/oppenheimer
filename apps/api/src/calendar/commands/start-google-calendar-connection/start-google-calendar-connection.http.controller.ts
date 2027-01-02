@@ -17,6 +17,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { CalendarConnectionResponseMapper } from '../../dtos/calendar-connection-response.mapper';
 import { GoogleCalendarConnectStartResponseDto } from '../../dtos/google-calendar-connection.response.dto';
 import { StartGoogleCalendarConnectionCommand } from './start-google-calendar-connection.command';
 import type { StartedGoogleConnection } from './start-google-calendar-connection.command-handler';
@@ -29,7 +30,10 @@ import { StartGoogleCalendarConnectionRequest } from './start-google-calendar-co
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('calendar')
 export class StartGoogleCalendarConnectionHttpController {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly mapper: CalendarConnectionResponseMapper,
+  ) {}
 
   @Post('google/connections')
   @Version('1')
@@ -48,7 +52,11 @@ export class StartGoogleCalendarConnectionHttpController {
       'Five accounts already connected, or no such connection of the caller’s to reconnect',
     code: ['CALENDAR_011', 'CALENDAR_007'],
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'CALENDAR_004' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
@@ -58,6 +66,6 @@ export class StartGoogleCalendarConnectionHttpController {
       StartGoogleCalendarConnectionCommand,
       StartedGoogleConnection
     >(new StartGoogleCalendarConnectionCommand({ scope, input: body ?? {} }));
-    return { url: started.url, expiresAt: started.expiresAt.toISOString() };
+    return this.mapper.toStartResponse(started);
   }
 }

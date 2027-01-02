@@ -1,4 +1,11 @@
-import { addCalendarDays, calendarDaysBetween } from '@oppenheimer/shared/time';
+import { CALENDAR_DAY_PARTS_PATTERN } from '@oppenheimer/shared/automations';
+import {
+  addCalendarDays,
+  calendarDayIn,
+  calendarDaysBetween,
+  Duration,
+  Time,
+} from '@oppenheimer/shared/time';
 
 /**
  * A place's opening hours as Google Places (New) describes them, and which
@@ -91,11 +98,9 @@ const AROUND_THE_CLOCK: DayRange = {
 /** The days the current schedule covers: today and the six after it. */
 export const CURRENT_HOURS_DAYS = 7;
 
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /** Whether `value` is a real calendar date written `YYYY-MM-DD`. */
 export function isLocalDate(value: string): boolean {
-  const match = DATE.exec(value);
+  const match = CALENDAR_DAY_PARTS_PATTERN.exec(value);
   if (!match) return false;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const at = new Date(Date.UTC(year, month - 1, day));
@@ -118,14 +123,10 @@ export function placeToday(
   fallbackZone: string,
 ): string {
   if (utcOffsetMinutes !== null) {
-    return new Date(now.getTime() + utcOffsetMinutes * 60_000).toISOString().slice(0, 10);
+    const local = Time.fromDate(now).add(Duration.minutes(utcOffsetMinutes)).toDate();
+    return local.toISOString().slice(0, 10);
   }
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: fallbackZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+  return calendarDayIn(now, fallbackZone);
 }
 
 /**

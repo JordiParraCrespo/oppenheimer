@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { CreateMailDraftCommand } from '../../../../../mail/commands/create-mail-draft/create-mail-draft.command';
@@ -14,6 +15,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import { BotOwnImagesResolver } from '../../../../application/messages/bot-own-images.resolver';
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
@@ -25,6 +27,7 @@ import {
 import { BotAttachmentEntity } from '../../../../domain/messages/bot-attachment.entity';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
+import { sendSummary } from '../bot-mail-text.policy';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
 
 const watch = watchUnexpectedCalls();
@@ -39,8 +42,8 @@ const watch = watchUnexpectedCalls();
  * module's spec.
  */
 const ACCOUNT = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -72,9 +75,9 @@ const signal = new AbortController().signal;
 const RECEIPT = BotAttachmentEntity.create({
   id: '7c2f0d2e-4c39-4d8e-9a11-0f5b2b6f1a10',
   props: {
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    uploadedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    uploadedByUserId: testId('owner-1'),
     messageId: null,
     name: 'receipt.png',
     mimeType: 'image/png',
@@ -92,9 +95,9 @@ function setup(
     approvalId: 'approval-1',
   }));
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -102,11 +105,14 @@ function setup(
     permission,
     permissions,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };
   const queries = vi.fn(async (query: unknown): Promise<unknown> => {
-    if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
+    if (query instanceof FindGmailConnectionsQuery) {
+      return [{ connection: ACCOUNT, readAt: new Date() }];
+    }
     if (query instanceof PlanMailQuery) return PLAN;
     throw new Error('unexpected query');
   });
@@ -197,6 +203,22 @@ describe('BotMailWriteToolsFactory', () => {
       .bind(context)
       .run({ account: 'Personal', to: ['bo@client.test'] }, { signal });
     expect(result.isError).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    expect(commands).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: the plan's own kinds offered whole, so the model plans a
+  // draft from a body and no draft is behind the card.
+  it('refuses a message of kind draft as bad input, raising no card and planning nothing', async () => {
+    const { context, request, commands, definition, queries } = setup('auto');
+
+    const result = await definition('mail_send')
+      .bind(context)
+      .run({ ...SEND, kind: 'draft' }, { signal });
+
+    expect(result.isError).toBe(true);
+    expect(result.content).toMatch(/^Invalid input: .*kind/);
+    expect(queries).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
     expect(commands).not.toHaveBeenCalled();
   });
@@ -359,5 +381,20 @@ describe('BotMailWriteToolsFactory', () => {
     expect(command).toBeInstanceOf(ScheduleMailCommand);
     expect(command).toMatchObject({ approvalId: 'approval-1', plan: PLAN });
     expect(command.sendAt.toISOString()).toBe('2030-01-07T08:00:00.000Z');
+  });
+});
+
+describe('sendSummary', () => {
+  // What breaks this: a card that says Send over what is a reply or a forward.
+  it.each([
+    ['draft', 'Send the draft'],
+    ['forward', 'Forward'],
+    ['new', 'Send'],
+    ['reply', 'Reply'],
+    ['reply_all', 'Reply'],
+  ] as const)('heads the card of a %s with "%s"', (kind, words) => {
+    expect(sendSummary({ ...PLAN, kind })).toBe(
+      `${words} from ana@gmail.test to bo@client.test: "Invoice 42"`,
+    );
   });
 });

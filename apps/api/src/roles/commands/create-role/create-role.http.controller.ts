@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -41,6 +42,11 @@ export class CreateRoleHttpController {
   })
   @ApiResponse({ status: 201, type: RoleResponseDto })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The role was deleted before it could be read back',
+    code: 'ROLE_001',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'A role with this name already exists',
     code: 'ROLE_002',
@@ -48,8 +54,8 @@ export class CreateRoleHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role',
-    code: ['VALIDATION_FAILED', 'ROLE_008'],
+      'A rule is malformed, its conditions use something the permission engine ignores, or its action or subject is only spaces; or there is no active organization, and the caller cannot create a global role',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_NOT_PROVIDED', 'ROLE_008'],
   })
   @ApiProblemResponse({
     status: 403,
@@ -58,7 +64,7 @@ export class CreateRoleHttpController {
   })
   async create(
     @Body() body: CreateRoleRequest,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest & AbilityRequest,
   ): Promise<RoleResponseDto> {
     const organizationId = tenantOrganizationIdOf(request);

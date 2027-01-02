@@ -1,15 +1,20 @@
 import { useRef, useState } from 'react';
+import type { BotFile } from '../../../../lib/document-files';
 
 /** What stands beside the chat in the activity panel's place. */
-export type ChatSideView = { kind: 'feed' } | { kind: 'session'; sessionId: string };
+export type ChatSideView =
+  | { kind: 'feed' }
+  | { kind: 'session'; sessionId: string }
+  | { kind: 'file'; file: BotFile; full: boolean };
 
 /**
- * What opens beside the chat in the activity panel's place, the activity feed
- * or one session, and what opened it, which takes the focus back on `close`.
+ * What opens beside the chat in the activity panel's place, the activity feed,
+ * one session or one of the bot's files, and what opened it, which takes the
+ * focus back on `close`.
  * A session opened from the feed goes back to the row that opened the feed,
  * since the feed's own rows are gone by then; one opened from the chat, to its
- * line there. `dismiss` drops the view
- * without that, as when the panel goes with it.
+ * line there. `dismiss` drops the view without that, as when the panel goes
+ * with it.
  */
 export function useChatSide() {
   const [view, setView] = useState<ChatSideView | null>(null);
@@ -26,6 +31,11 @@ export function useChatSide() {
     view,
     openFeed: () => open({ kind: 'feed' }),
     openSession: (sessionId: string) => open({ kind: 'session', sessionId }),
+    openFile: (file: BotFile) => open({ kind: 'file', file, full: false }),
+    /** Another file in the editor that is open; what opened the editor stays its way back. */
+    switchFile: (file: BotFile) =>
+      setView((now) => (now?.kind === 'file' ? { ...now, file } : now)),
+    setFull: (full: boolean) => setView((now) => (now?.kind === 'file' ? { ...now, full } : now)),
     close: () => {
       setView(null);
       requestAnimationFrame(() =>

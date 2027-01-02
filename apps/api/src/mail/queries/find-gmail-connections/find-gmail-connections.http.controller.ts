@@ -9,9 +9,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
 import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
+import type { GmailConnectionView } from '../find-gmail-connection/find-gmail-connection.query';
 import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 
 @ApiTags('Mail')
@@ -40,9 +40,8 @@ export class FindGmailConnectionsHttpController {
   async find(@CurrentAccessScope() scope: AccessScope): Promise<GmailConnectionResponseDto[]> {
     const connections = await this.queryBus.execute<
       FindGmailConnectionsQuery,
-      GmailConnectionEntity[]
+      GmailConnectionView[]
     >(new FindGmailConnectionsQuery({ scope }));
-    const now = new Date();
-    return connections.map((connection) => this.mapper.toResponse(connection, now));
+    return connections.map((connection) => this.mapper.toResponse(connection));
   }
 }

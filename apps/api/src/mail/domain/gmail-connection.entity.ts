@@ -4,16 +4,21 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { GMAIL_LABEL_MAX, type GmailWatchState } from '@oppenheimer/shared';
+import {
+  GMAIL_LABEL_MAX,
+  type GmailWatchState,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { GmailConnectionChangedDomainEvent } from './events/gmail-connection-changed.domain-event';
 import { type GmailWatchCheck, watchStateOf } from './mail-watch.policy';
 
 export type GmailConnectionStatus = 'active' | 'revoked';
 
 export interface GmailConnectionProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose Gmail it is. Only they, and their bots, use it. */
-  userId: string;
+  userId: UserId;
   /** Google's `sub`: what tells one account from another, whatever its address becomes. */
   googleSubject: string;
   accountEmail: string;
@@ -60,10 +65,10 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get googleSubject(): string {
@@ -104,9 +109,8 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
   }
 
   /** Google said the grant is gone; Settings offers Reconnect. */
-  revoke(): void {
+  revoke(now: Date): void {
     if (!this.isActive) return;
-    const now = new Date();
     this.props.status = 'revoked';
     this.props.disconnectedAt = now;
     this.setUpdatedAt(now);
@@ -118,7 +122,7 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
    * time): the new grant replaces the old one and the account is active
    * again. Its label stays.
    */
-  reconnect(grant: GmailGrantProps): void {
+  reconnect(grant: GmailGrantProps, now: Date): void {
     this.props.googleSubject = grant.googleSubject;
     this.props.accountEmail = grant.accountEmail;
     this.props.refreshTokenSealed = grant.refreshTokenSealed;
@@ -126,7 +130,7 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
     const wasRevoked = !this.isActive;
     this.props.status = 'active';
     this.props.disconnectedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     if (wasRevoked) this.raiseChanged();
   }
 
@@ -137,11 +141,11 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
   }
 
   /** A blank label falls back to the address, so a bot can always name the account. */
-  rename(label: string): void {
+  rename(label: string, now: Date): void {
     const trimmed = label.trim();
     this.props.label = trimmed || this.props.accountEmail.slice(0, GMAIL_LABEL_MAX);
     this.validate();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   public validate(): void {

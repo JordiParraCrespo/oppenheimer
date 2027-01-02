@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
@@ -18,13 +20,16 @@ import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-what
 import { ReadWhatsappChatQuery } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   type BotPermissions,
   NO_PERMISSIONS,
 } from '../../domain/approvals/bot-tool-permission.policy';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotWhatsappAccountsResolver } from '../channels/bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from '../channels/bot-whatsapp-grant-tools.factory';
+import { describeWhatsappAccount } from '../channels/bot-whatsapp-text.policy';
 import { BotWhatsappToolsFactory } from '../channels/bot-whatsapp-tools.factory';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
@@ -38,9 +43,9 @@ const watch = watchUnexpectedCalls();
  * the module's, reached through the bus; their rules are its specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -48,22 +53,26 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
 const SPARE = WhatsappAccountEntity.link({
-  organizationId: 'org-1',
-  userId: 'owner-1',
-  hostId: 'host-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
+  hostId: testId('host-1'),
   label: 'Spare',
 });
-SPARE.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+SPARE.report(
+  { state: 'connected', phone: '34600111222@s.whatsapp.net' },
+  CALL_CLOCK.now().toDate(),
+);
 
 const HOSTILE: WhatsappMessage = {
   id: 'm1',
   accountId: SPARE.id,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   externalId: '3EB0',
   chatId: '34600333444@s.whatsapp.net',
   chatKind: 'direct',
@@ -99,19 +108,19 @@ const UNHEARD: WhatsappMessage = {
 };
 
 const OWN_BOTS = [
-  botOf({ id: 'bot-1', name: 'Juno' }),
-  botOf({ id: 'bot-2', name: 'Shop' }),
-  botOf({ id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' }),
+  botOf({ id: testId('bot-1'), name: 'Juno' }),
+  botOf({ id: testId('bot-2'), name: 'Shop' }),
+  botOf({ id: testId('bot-3'), name: 'Shop', createdByUserId: testId('someone-else') }),
 ];
 
 const FAMILY = WhatsappChatGrantEntity.allow({
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   accountId: SPARE.id,
   chatId: '120363000000000001@g.us',
   chatKind: 'group',
   chatName: 'Family',
-  botId: 'bot-2',
-  grantedByBotId: 'bot-1',
+  botId: testId('bot-2'),
+  grantedByBotId: testId('bot-1'),
 });
 
 /** What the text-to-speech server hands back, as the voice module judged it. */
@@ -180,6 +189,27 @@ describe('BotWhatsappToolsFactory', () => {
     expect(fenced).toContain('id 3EB1: [voice note, 0:12] Call me back after lunch');
     expect(fenced).toContain('id 3EB2: [voice note, 0:05, not transcribed]');
     expect(content).not.toContain('[audio]');
+  });
+
+  it.each([
+    ['connected', true, 'connected)'],
+    [
+      'logged_out',
+      true,
+      promptText('whatsapp/tools.account-needs-pairing', { replace: 'logged out' }),
+    ],
+    ['connected', false, promptText('whatsapp/tools.account-host-offline')],
+  ] as const)('names a %s number’s state with its host online %s', (state, hostOnline, words) => {
+    const account = WhatsappAccountEntity.link({
+      organizationId: testId('org-1'),
+      userId: testId('owner-1'),
+      hostId: testId('host-1'),
+      label: 'Spare',
+    });
+    account.report({ state }, CALL_CLOCK.now().toDate());
+    expect(describeWhatsappAccount(account, hostOnline)).toContain(
+      `"Spare" not paired yet (account id ${account.id}, ${words}`,
+    );
   });
 
   it('only reads, except the send, which asks and reaches outside, and the owner’s grants', () => {
@@ -255,21 +285,24 @@ describe('BotWhatsappToolsFactory', () => {
   // owner's bots, so one past them is "not found", and a name two bots share
   // across that line grants the chat to the one the list happened to hold.
   it('finds the owner’s bot by id or name past any list, and refuses a name two bots share', async () => {
-    const late = '0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11';
+    const late = testId<BotId>('0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11');
     const bots = [
       OWN_BOTS[0],
       ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
-        botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+        botOf({ id: testId(`filler-${at}`), name: `Filler ${at}` }),
       ),
       botOf({ id: late, name: 'Late' }),
-      botOf({ id: 'bot-9', name: 'juno' }),
+      botOf({ id: testId('bot-9'), name: 'juno' }),
     ];
-    const { command, tool } = setup({ bots });
+    const { query, command, tool } = setup({ bots });
 
     const byId = await tool('allow_whatsapp_chat')
       .bind(context())
       .run({ chat: 'Family', bot: late }, { signal });
     expect(byId.isError).toBeFalsy();
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: { ids: [late], createdByUserId: 'owner-1' }, limit: 1 }),
+    );
     expect(command).toHaveBeenCalledWith(expect.objectContaining({ botId: late }));
 
     command.mockClear();

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
 /**
@@ -9,7 +10,7 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 @Entity('organization')
 export class OrganizationOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  id!: string;
+  id!: OrganizationId;
 
   @Column({ type: 'varchar' })
   name!: string;

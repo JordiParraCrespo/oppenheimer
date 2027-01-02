@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { ExternalEventSourcePort } from '../application/external-event-source.port';
 import type { InboundEventLookupPort } from '../application/inbound-event-lookup.port';
 import type { WatchedSubjectsPort } from '../application/watched-subjects.port';
 import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
@@ -52,5 +53,19 @@ export function watchedSubjectsFake(
     findWatchedSubjects: vi.fn(
       answers.findWatchedSubjects ?? fake.unexpected('findWatchedSubjects'),
     ),
+  });
+}
+
+export type ExternalEventSourceFake = PortFake<ExternalEventSourcePort, 'id'>;
+
+export function externalEventSourceFake(
+  answers: Partial<ExternalEventSourcePort> = {},
+): ExternalEventSourceFake {
+  const fake = fakeOf<ExternalEventSourcePort>('ExternalEventSourcePort');
+  return fake.track({
+    id: answers.id ?? 'github',
+    accepts: vi.fn(answers.accepts ?? fake.unexpected('accepts')),
+    resolveTenants: vi.fn(answers.resolveTenants ?? fake.unexpected('resolveTenants')),
+    normalize: vi.fn(answers.normalize ?? fake.unexpected('normalize')),
   });
 }

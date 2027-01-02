@@ -159,7 +159,7 @@ document.
 
 `pnpm check:practices` — the rules of `.agents/rules/` that a script can see: a
 form that loses what was typed, a limit written a second time, a condition on a
-record that two screens decide. Each is a file in `scripts/practices/`.
+record that two screens decide. Each is a file in an area of `scripts/practices/`.
 
 Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
 `useMemo`/`useCallback`/`memo` outside `hooks/`, no nested components.

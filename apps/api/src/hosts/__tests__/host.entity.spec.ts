@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { HostUnpairedDomainEvent } from '../domain/events/host-unpaired.domain-event';
 import { HostEntity, platformLabelOf } from '../domain/host.entity';
 import { keyFingerprint } from '../infrastructure/host-assertion.util';
@@ -15,9 +16,9 @@ function key() {
 function host(overrides: Partial<Parameters<typeof HostEntity.create>[0]['props']> = {}) {
   const current = key();
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: 'devbox.local',
       os: 'macos',
@@ -39,8 +40,8 @@ describe('HostEntity.register', () => {
     const current = key();
 
     const registered = HostEntity.register({
-      id: 'host-1',
-      ownerUserId: 'jordi',
+      id: testId('host-1'),
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       publicKey: current.base64,
       publicKeyFingerprint: current.fingerprint,
@@ -60,8 +61,8 @@ describe('HostEntity.register', () => {
   it('is the key the machine presented, and the fingerprint of it', () => {
     const current = key();
     const registered = HostEntity.register({
-      id: 'host-1',
-      ownerUserId: 'jordi',
+      id: testId('host-1'),
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       publicKey: current.base64,
       publicKeyFingerprint: current.fingerprint,
@@ -104,16 +105,24 @@ describe('unpair', () => {
 
 describe('invariants', () => {
   it('refuses a fingerprint that is not a SHA-256 digest', () => {
-    expect(() => host({ publicKeyFingerprint: 'abc' })).toThrow();
+    expect(() => host({ publicKeyFingerprint: 'abc' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('refuses a host with no owner', () => {
-    expect(() => host({ ownerUserId: '' })).toThrow();
+    expect(() => host({ ownerUserId: testId('') })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
   });
 
   it('refuses an empty name, on create and on rename', () => {
-    expect(() => host({ name: '' })).toThrow();
-    expect(() => host().rename('  ', NOW)).toThrow();
+    expect(() => host({ name: '' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
+    expect(() => host().rename('  ', NOW)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
+    );
   });
 });
 

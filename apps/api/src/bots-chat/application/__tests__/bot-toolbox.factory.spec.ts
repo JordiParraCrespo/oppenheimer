@@ -1,8 +1,12 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../__tests__/coded-reason.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { type BotStepCause, causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
   BOT_SKILL_NUDGE_AFTER_STEPS,
   withoutSkillNudge,
@@ -14,7 +18,7 @@ import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support'
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { type BotToolArea, type BotToolContext, defineBotTool } from '../tools/bot-tool.factory';
-import type { BotToolboxFactory, HeldScopes } from '../tools/bot-toolbox.factory';
+import type { BotStanding, BotToolboxFactory, HeldScopes } from '../tools/bot-toolbox.factory';
 
 const watch = watchUnexpectedCalls();
 
@@ -52,9 +56,9 @@ const area: BotToolArea = {
 const toolbox = botToolboxOver(area);
 
 const context: BotToolContext = {
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -62,6 +66,7 @@ const context: BotToolContext = {
   permission: 'full',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -281,6 +286,10 @@ describe('BotToolboxFactory', () => {
     expect(result?.isError).toBe(true);
     expect(result?.content).toContain('(sessions:write)');
     expect(result?.content).toContain('granted');
+    expect(codedCause(result?.data)).toEqual({
+      code: 'ownerLacksScope',
+      values: { scope: 'sessions:write' },
+    });
     expect(startSession).not.toHaveBeenCalled();
     expect(asking.approvals.request).not.toHaveBeenCalled();
   });
@@ -303,6 +312,48 @@ describe('BotToolboxFactory', () => {
     expect(second?.content).toContain('(sessions:write)');
     expect(startSession).toHaveBeenCalledTimes(1);
   });
+
+  // What breaks this: two refusals swapped, so a tool the owner turned off is told as a token's fault.
+  it.each<[string, string[] | null, HeldScopes, BotStanding, BotStepCause]>([
+    ['no_such_tool', null, EVERYTHING, STANDING, causeOf('toolGone', { tool: 'no_such_tool' })],
+    [
+      'send_to_session',
+      ['bots:write'],
+      EVERYTHING,
+      STANDING,
+      causeOf('credentialLacksScope', { scope: 'sessions:write' }),
+    ],
+    [
+      'send_to_session',
+      null,
+      holding('sessions:read'),
+      STANDING,
+      causeOf('ownerLacksScope', { scope: 'sessions:write' }),
+    ],
+    [
+      'send_to_session',
+      null,
+      EVERYTHING,
+      {
+        ...STANDING,
+        permissions: { ...NO_PERMISSIONS, decisions: new Map([['send_to_session', 'off']]) },
+      },
+      causeOf('toolOff', { tool: 'send_to_session' }),
+    ],
+  ])(
+    'says why it did not run an approved %s, as a code',
+    async (tool, granted, held, standing, cause) => {
+      const refused = await toolbox.runApproved(
+        { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
+        granted as Scope[] | null,
+        held,
+        { tool, input: {} },
+        new AbortController().signal,
+        standing,
+      );
+      expect(refused).toMatchObject({ isError: true, outcome: { kind: 'failed', cause } });
+    },
+  );
 
   it('runs nothing approved once the owner has lost the role the card needed', async () => {
     const result = await toolbox.runApproved(

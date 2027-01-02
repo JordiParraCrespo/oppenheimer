@@ -13,6 +13,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { WHATSAPP_ROUTE_CHATS_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -47,8 +48,7 @@ export class RouteWhatsappChatsHttpController {
   // whatever its scopes.
   @ApiOperation({
     summary: 'Choose who answers a set of a WhatsApp number’s chats',
-    description:
-      'Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the chats named as they are now, in the order the number lists them.',
+    description: `Up to ${WHATSAPP_ROUTE_CHATS_MAX} chats the number lists at once: \`none\` stops answering them (their messages are only kept), \`default\` has the number’s default bot answer them, \`bot\` one of the caller’s bots (\`botId\`). A chat not allowed yet is allowed. Answers the chats named as they are now, in the order the number lists them.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
   @ApiResponse({ status: 200, type: [WhatsappChatRouteResponseDto] })
@@ -74,6 +74,7 @@ export class RouteWhatsappChatsHttpController {
     code: 'WHATSAPP_018',
   })
   @ApiProblemResponse({ status: 404, description: 'No such bot of the caller’s', code: 'BOTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async route(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

@@ -12,6 +12,7 @@ const sdk = vi.hoisted(() => ({
   findBots: vi.fn(),
   createBot: vi.fn(),
   updateBotDocument: vi.fn(),
+  saveBotMemory: vi.fn(),
   findBotDocumentRevisions: vi.fn(),
   findBotFollowUps: vi.fn(),
   findBotApprovals: vi.fn(),
@@ -34,7 +35,7 @@ function refused(status: number, body: unknown) {
 }
 
 const { BotsRepository } = await import('../bots.repository');
-const { documentConflictRevision } = await import('../bot.entity');
+const { documentConflictRevision, isMemoryConflict } = await import('../bot.entity');
 
 function botDto(overrides: Record<string, unknown> = {}) {
   return {
@@ -154,6 +155,21 @@ describe('BotsRepository', () => {
       body: { content: '# Job', baseRevision: 2 },
     });
     expect(saved.revision).toBe(3);
+  });
+
+  it('tells a memory save refused for changed facts from any other failure', async () => {
+    const save = {
+      changed: [],
+      added: [],
+      removed: [{ id: 'f-1', seenAt: '2026-10-14T10:00:00Z' }],
+    };
+    const failing = async (status: number, code: string) => {
+      sdk.saveBotMemory.mockResolvedValue(refused(status, { type: 'x', title: 'x', status, code }));
+      return repository.saveMemory('bot-1', save).catch((thrown: unknown) => thrown);
+    };
+    expect(isMemoryConflict(await failing(409, 'BOTS_057'))).toBe(true);
+    expect(isMemoryConflict(await failing(409, 'BOTS_006'))).toBe(false);
+    expect(sdk.saveBotMemory).toHaveBeenCalledWith({ path: { id: 'bot-1' }, body: save });
   });
 
   it('hands a save over a newer revision back with the server’s code and revision', async () => {
@@ -339,6 +355,7 @@ describe('BotsRepository', () => {
                 mailDraft: null,
                 visual: null,
                 rateLimit: null,
+                outcome: null,
               },
             ],
             createdAt: '2026-10-15T09:00:01.000Z',
@@ -446,7 +463,7 @@ describe('BotsRepository', () => {
     expect(conversation.sentTexts).toEqual(['Ship it', 'Run the tests']);
   });
 
-  it('keeps the session an approved call started, and which of its lines it is, for the chat to draw', async () => {
+  it('keeps the session an approved call started, which of its lines it is and why it failed, for the chat to draw', async () => {
     sdk.findBotConversation.mockResolvedValue(
       ok({
         messages: [
@@ -467,6 +484,7 @@ describe('BotsRepository', () => {
               sessionId: 's-1',
               approvalId: 'a-1',
               stage: 'finished',
+              reason: 'Exit code 1',
             },
             createdAt: '2026-10-15T09:00:01.000Z',
           },
@@ -481,6 +499,7 @@ describe('BotsRepository', () => {
       sessionId: 's-1',
       approvalId: 'a-1',
       stage: 'finished',
+      reason: 'Exit code 1',
     });
   });
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
@@ -25,13 +26,13 @@ export class BotToolPermissionRepository
     super();
   }
 
-  findAll(scope: AccessScope, botId: string): Promise<BotToolPermissionEntity[]> {
+  findAll(scope: AccessScope, botId: BotId): Promise<BotToolPermissionEntity[]> {
     return this.newestFirst(
       this.scopedQuery(scope).andWhere('permission.botId = :botId', { botId }),
     );
   }
 
-  findAllForTurn(organizationId: string, botId: string): Promise<BotToolPermissionEntity[]> {
+  findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotToolPermissionEntity[]> {
     return this.newestFirst(
       this.repository
         .createQueryBuilder('permission')
@@ -58,7 +59,7 @@ export class BotToolPermissionRepository
     return upsertDecisionWithin(this.dataSource.manager, this.mapper.toPersistence(permission));
   }
 
-  async clearDecision(organizationId: string, botId: string, tool: string): Promise<void> {
+  async clearDecision(organizationId: OrganizationId, botId: BotId, tool: string): Promise<void> {
     await this.repository
       .createQueryBuilder()
       .delete()
@@ -70,7 +71,7 @@ export class BotToolPermissionRepository
       .execute();
   }
 
-  async deleteGrant(scope: AccessScope, botId: string, grantId: string): Promise<boolean> {
+  async deleteGrant(scope: AccessScope, botId: BotId, grantId: string): Promise<boolean> {
     const found = await this.scopedQuery(scope)
       .andWhere('permission.botId = :botId AND permission.id = :grantId', { botId, grantId })
       .andWhere('permission.subjectKind IS NOT NULL')

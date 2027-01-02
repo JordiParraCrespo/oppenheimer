@@ -13,7 +13,8 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import type { SessionChangesResponse } from '@oppenheimer/shared';
+import type { SessionChangesResponse, SessionId } from '@oppenheimer/shared';
+import { SESSION_CHANGES_SCOPES } from '@oppenheimer/shared/protocol';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -48,7 +49,7 @@ export class FindSessionChangesHttpController {
   @ApiQuery({
     name: 'scope',
     required: false,
-    enum: ['base', 'uncommitted'],
+    enum: SESSION_CHANGES_SCOPES,
     description: 'What to compare with; `base` when absent',
   })
   @ApiResponse({ status: 200, type: SessionChangesResponseDto })
@@ -56,9 +57,11 @@ export class FindSessionChangesHttpController {
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'That session is closed', code: 'SESSIONS_005' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Query() query: FindSessionChangesRequest,
   ): Promise<SessionChangesResponseDto> {
     return this.queryBus.execute<FindSessionChangesQuery, SessionChangesResponse>(

@@ -1,4 +1,13 @@
-import type { AutomationListStatus, BotRoutineOrder } from '@oppenheimer/shared';
+import type {
+  AutomationId,
+  AutomationListStatus,
+  BotId,
+  BotRoutineOrder,
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+} from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
@@ -8,14 +17,15 @@ import type {
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
+import type { AutomationRunTargetKind } from './automation.types';
 import type { RoutineTurnTrace } from './routines/routine-run-report.policy';
 import type { RoutineWebhookView } from './routines/routine-webhook.types';
 import type { RunCauseSummary } from './runs/automation-run.entity';
 
 /** A bot routine as its bot's chat names it. */
 export interface BotRoutineRef {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   name: string;
 }
 
@@ -26,17 +36,17 @@ export interface BotRoutineRef {
  */
 export interface RunReadModel {
   id: string;
-  automationId: string;
+  automationId: AutomationId;
   automationName: string;
   automationDeleted: boolean;
   /** Null for a bot routine's run, which belongs to no project. */
-  projectId: string | null;
+  projectId: ProjectId | null;
   status: AutomationRunStatus;
   outcome: AutomationRunOutcome;
   skipReason: AutomationSkipReason | null;
   cause: AutomationRunCause;
   causeSummary: RunCauseSummary;
-  sessionId: string | null;
+  sessionId: SessionId | null;
   sessionName: string | null;
   sessionNamed: boolean;
   branch: string | null;
@@ -44,7 +54,7 @@ export interface RunReadModel {
   /** Null for a bot routine's run, as `projectId` and `hostId` are: its bot runs it. */
   agent: string | null;
   model: string | null;
-  hostId: string | null;
+  hostId: HostId | null;
   createdAt: Date;
   scheduledFor: Date | null;
   dispatchedAt: Date | null;
@@ -101,9 +111,9 @@ export interface AutomationListing {
  * search over the automation's name and its project's.
  */
 export interface AutomationListFilter {
-  runTarget: 'session' | 'bot';
-  projectId?: string;
-  botId?: string;
+  runTarget: AutomationRunTargetKind;
+  projectId?: ProjectId;
+  botId?: BotId;
   status: AutomationListStatus;
   trigger?: TriggerSource;
   q?: string;

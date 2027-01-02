@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import { toolDecision } from '../../domain/approvals/bot-tool-permission.policy';
@@ -51,7 +52,11 @@ export class BotSkillCurationResolver {
     private readonly queryBus: QueryBus,
   ) {}
 
-  async curate(organizationId: string, botId: string, now: Date): Promise<SkillCuration | null> {
+  async curate(
+    organizationId: OrganizationId,
+    botId: BotId,
+    now: Date,
+  ): Promise<SkillCuration | null> {
     const bot = await this.access.findBot(organizationId, botId);
     if (!bot?.learnAutomatically) return null;
     const permissions = await this.settings.forBot(organizationId, botId);
@@ -65,26 +70,27 @@ export class BotSkillCurationResolver {
     const kept = candidates.filter((skill) => !unused.includes(skill));
     const whole = mergeable(kept);
     const merges =
-      whole.length >= 2 ? await this.merges(organizationId, botId, skills, unused, whole) : [];
+      whole.length >= 2 ? await this.merges(organizationId, botId, skills, unused, whole, now) : [];
     if (unused.length === 0 && merges.length === 0) return null;
     return { owner, skills, unused, merges };
   }
 
   /** Every skill of the bot's, read as its owner. */
-  skills(owner: AccessScope, botId: string): Promise<BotSkillEntity[]> {
+  skills(owner: AccessScope, botId: BotId): Promise<BotSkillEntity[]> {
     return this.queryBus.execute<FindBotSkillsQuery, BotSkillEntity[]>(
       new FindBotSkillsQuery({ scope: owner, botId }),
     );
   }
 
   private async merges(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     skills: readonly BotSkillEntity[],
     unused: readonly BotSkillEntity[],
     whole: ReturnType<typeof mergeable>,
+    now: Date,
   ): Promise<CurationMerge[]> {
-    const target = await this.access.ownModel(organizationId, botId, new Date());
+    const target = await this.access.ownModel(organizationId, botId, now);
     if (!target) return [];
     const answer = await this.completions.complete(
       {

@@ -1,10 +1,12 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -29,9 +31,9 @@ const signal = new AbortController().signal;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const context = (overrides: Partial<BotToolContext> = {}): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'conversation-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -39,6 +41,7 @@ const context = (overrides: Partial<BotToolContext> = {}): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   approvals: { request: vi.fn() },
   seesImages: true,
   credentialScopes: null,
@@ -49,9 +52,9 @@ const sent = (overrides: { mimeType?: 'image/png'; sizeBytes?: number } = {}) =>
   BotAttachmentEntity.create({
     id: '7c1d2e4f-0a3b-4c5d-8e9f-1a2b3c4d5e6f',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      uploadedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      uploadedByUserId: testId('owner-1'),
       messageId: 'message-1',
       storageKey: 'bot-attachments/org-1/bot-1/7c1d2e4f.png',
       mimeType: overrides.mimeType ?? 'image/png',

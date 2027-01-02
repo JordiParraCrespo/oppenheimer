@@ -24,7 +24,7 @@ export class FindToolAnalyticsQueryHandler
     requireTenant(scope);
     const projectId = range.projectId ?? null;
     const read = await this.sources.read({
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       userId: scope.userId,
       from: range.from,
       to: range.to,

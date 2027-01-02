@@ -2,6 +2,7 @@ import { Controller, Delete, HttpCode, Req, UseGuards, Version } from '@nestjs/c
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentSession } from '../../../auth/decorators/current-session.decorator';
@@ -31,7 +32,7 @@ export class RevokeOtherSessionsHttpController {
   @ApiResponse({ status: 204, description: 'Other sessions revoked' })
   async revokeOtherSessions(
     @Req() request: Request,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentSession('id') sessionId: string | undefined,
   ): Promise<void> {
     await this.commandBus.execute(

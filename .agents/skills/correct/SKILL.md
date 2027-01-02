@@ -53,7 +53,7 @@ One incident is a bug fix, not a class.
    `packages/shared`, a union instead of a string, a branded id. If bad code
    still compiles, add a check whose message names the file, type or function
    to use instead. What a script can see in the code is a **practice**, one
-   file in `scripts/practices/`. `scripts/practices/README.md` says how to
+   file in an area of `scripts/practices/`. `scripts/practices/README.md` says how to
    write and test one, and how its ledger lets the old breaches stand and
    fails a new one. Three kinds of rule have a check that sees more:
    - the layout of a module or a feature: a class in

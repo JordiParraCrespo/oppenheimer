@@ -3,17 +3,19 @@ import {
   BOT_PROVIDER_CATALOG,
   type BotGoalActivity,
   type BotGoalPauseReason,
+  type BotId,
   type BotProvider,
   type BotTurnFailure,
   type BotTurnStatus,
   botGoalCommandOf,
+  type OrganizationId,
   parseBotSlashCommand,
   type Scope,
 } from '@oppenheimer/shared';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BotTurnEntity, isTurnLimitFailure } from '../turns/bot-turn.entity';
-import { BotGoalEntity, goalKeyPrefix } from './bot-goal.entity';
+import { BotGoalEntity, GOAL_KEY_PREFIX, goalKeyPrefix } from './bot-goal.entity';
 import type { BotGoalVerdict } from './bot-goal-review.policy';
 
 /**
@@ -49,8 +51,8 @@ export interface EndedTurn {
 
 /** The turn a person's message queued, as the goal it sets keeps it. */
 export interface GoalSettingTurn {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   id: string;
   credentialScopes: readonly Scope[] | null;
   timeZone: string | null;
@@ -120,6 +122,37 @@ export function isGoalTurn(
   );
 }
 
+/** The turn a goal tool is called from, and when it and the goal were asked for. */
+export interface GoalCaller {
+  id: string;
+  sourceKey: string | null;
+  queuedAt: Date;
+  /** When the newest of the person's messages in it was said, however late the turn took it; null when it has none. */
+  toldAt: Date | null;
+  goalAskedAt: Date;
+}
+
+/**
+ * Whether a turn's tool call may act on the goal the bot has now: one of its
+ * turns, or one that was asked, or heard from the person, after the goal was
+ * asked for. Compared with when the goal was asked for, not when it was stored:
+ * a "stop" sent while the bot works out its own goal is about that goal, and a
+ * message that was already waiting when the person typed `/goal` is not, however
+ * late its turn begins. A continuation of a goal this one replaced was queued by
+ * the old goal, so only what the person told it since counts.
+ */
+export function mayActOnGoal(
+  goal: Pick<BotGoalEntity, 'id' | 'originTurnId'>,
+  caller: GoalCaller,
+): boolean {
+  if (isGoalTurn(goal, caller)) return true;
+  const isContinuation = caller.sourceKey?.startsWith(GOAL_KEY_PREFIX) ?? false;
+  return (
+    (!isContinuation && caller.queuedAt > caller.goalAskedAt) ||
+    (caller.toldAt !== null && caller.toldAt > caller.goalAskedAt)
+  );
+}
+
 /**
  * Which of the goal's turns this is: 0 for the turn that set it, `n` for its
  * nth continuation (the number its key carries).
@@ -148,7 +181,8 @@ export function isDecidedTurn(
 /**
  * Why a failed turn pauses its goal, by the turn's failure: the provider's
  * limit, quota or sign-in waits until it is sorted (`usage_limit`), the loop
- * guard's stop needs the person (`blocked`), and any other failure is
+ * guard's stop, and a host that does not let the bot run, need the person
+ * (`blocked`), and any other failure is
  * `failed`. A new failure that pauses differently is a row here.
  */
 const FAILURE_PAUSES: Partial<Record<BotTurnFailure, BotGoalPauseReason>> = {
@@ -156,6 +190,7 @@ const FAILURE_PAUSES: Partial<Record<BotTurnFailure, BotGoalPauseReason>> = {
   usage_limit: 'usage_limit',
   credential: 'usage_limit',
   loop: 'blocked',
+  host_blocked: 'blocked',
 };
 
 /** The pause a failed turn of a goal causes (`FAILURE_PAUSES`). */
@@ -170,8 +205,8 @@ export function pauseReasonOf(failure: BotTurnFailure | null): BotGoalPauseReaso
  * provider refused for a limit, quota or sign-in pauses it (`usage_limit`),
  * to resume once that passes, unless the provider named when its limit ends:
  * then the decision was held until that time (`waiting`) and the goal goes
- * on by itself. One the loop guard stopped, or that failed otherwise, pauses
- * it (`blocked`, `failed`). A turn stopped without fault
+ * on by itself. One the loop guard stopped, or that the bot's host refused to run,
+ * pauses it as `blocked`, and any other failure as `failed`. A turn stopped without fault
  * (`isTurnLimitFailure`: its model went silent, its worker restarted), or one
  * refused for credit while the provider has another key left (`keyLeft`), goes
  * on like one that completed. Then: a claim that it is met is reviewed; a spent

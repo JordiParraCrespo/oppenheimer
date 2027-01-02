@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
+import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { STEP_OUTCOME_DATA_KEY } from '../../domain/messages/bot-step-outcome.policy';
 import { carrySkillNudge } from '../../domain/skills/bot-skill-learning.policy';
 import { RATE_LIMIT_DATA_KEY } from '../../domain/turns/bot-rate-limit.policy';
 import { SUBAGENT_DATA_KEY } from '../../domain/turns/bot-subagent.policy';
@@ -12,6 +15,7 @@ import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import {
   ADRIFT_ERROR,
   failureKindOf,
+  failureReasonOf,
   LOOP_ERROR,
   STALLED_ERROR,
   type TranscriptWrite,
@@ -27,9 +31,9 @@ import {
  */
 const turn = () =>
   BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -85,13 +89,10 @@ describe('TurnTranscript', () => {
       { type: 'done', reason: 'completed' },
     ]);
     expect(
-      writes.flatMap((write): ([number, string] | 'settled')[] =>
-        write.kind === 'text'
-          ? [[write.block, write.text]]
-          : write.kind === 'settled'
-            ? ['settled']
-            : [],
-      ),
+      writes.flatMap((write): ([number, string] | 'settled')[] => {
+        if (write.kind === 'text') return [[write.block, write.text]];
+        return write.kind === 'settled' ? ['settled'] : [];
+      }),
     ).toEqual([[0, 'One'], 'settled', [1, '  '], 'settled', [1, 'Two']]);
     expect(writes.findIndex((write) => write.kind === 'settled')).toBeGreaterThan(
       writes.findIndex((write) => write.kind === 'insert'),
@@ -142,6 +143,7 @@ describe('TurnTranscript', () => {
         mailDraft: null,
         visual: null,
         rateLimit: null,
+        outcome: null,
       },
       {
         callId: 'b',
@@ -155,14 +157,71 @@ describe('TurnTranscript', () => {
         mailDraft: null,
         visual: null,
         rateLimit: null,
+        outcome: null,
       },
     ]);
   });
 
-  it('keeps the session a call says it started on its step, never read from its words', () => {
+  it('keeps on a step what became of a call that did not do its work, one that errored included', () => {
+    const outcome = { kind: 'failed', reason: 'Exit code 1' };
+    const finished = (callId: string, isError: boolean, stored: string) => ({
+      type: 'tool.finished' as const,
+      callId,
+      name: 'run_command',
+      output: 'x',
+      isError,
+      data: { [STEP_OUTCOME_DATA_KEY]: stored },
+    });
+    const started = (callId: string) => ({
+      type: 'tool.started' as const,
+      callId,
+      name: 'run_command',
+      input: {},
+    });
+    const { writes } = run([
+      started('a'),
+      started('b'),
+      started('c'),
+      finished('a', false, JSON.stringify(outcome)),
+      finished('b', false, '{"kind":'),
+      finished('c', true, JSON.stringify(outcome)),
+    ]);
+    const steps = inserted(writes).flatMap((message) => message.steps);
+    expect(steps.map((step) => step.outcome)).toEqual([outcome, null, outcome]);
+  });
+
+  it('says a call the loop guard refused as a code, beside its words', () => {
+    const { writes } = run([
+      { type: 'tool.started', callId: 'a', name: 'search', input: {} },
+      {
+        type: 'tool.finished',
+        callId: 'a',
+        name: 'search',
+        output: 'Not run: same call.',
+        isError: true,
+        data: { [LOOP_GUARD_DATA_KEY]: 'refused' },
+      },
+    ]);
+    expect(inserted(writes)[0]?.steps[0]?.outcome).toEqual({
+      kind: 'failed',
+      reason: 'Not run: same call.',
+      cause: { code: 'loopGuard', values: {} },
+    });
+  });
+
+  it('keeps the session a call says it started on its step, never read from its words nor from a call that failed', () => {
     const { writes } = run([
       { type: 'tool.started', callId: 'a', name: 'sessions_start', input: {} },
       { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
+      { type: 'tool.started', callId: 'c', name: 'sessions_start', input: {} },
+      {
+        type: 'tool.finished',
+        callId: 'c',
+        name: 'sessions_start',
+        output: 'The host refused.',
+        isError: true,
+        data: { sessionId: 's-3' },
+      },
       {
         type: 'tool.finished',
         callId: 'a',
@@ -183,6 +242,7 @@ describe('TurnTranscript', () => {
     expect(activity.steps.map((step) => [step.callId, step.sessionId])).toEqual([
       ['a', 's-1'],
       ['b', null],
+      ['c', null],
     ]);
   });
 
@@ -671,18 +731,22 @@ describe('TurnTranscript', () => {
     expect(subject.error).toBeNull();
   });
 
-  it('cuts a long tool answer short', () => {
+  // The chat reads the "…" as a cut: pages counted "at least".
+  it.each([
+    [2_001, `${'x'.repeat(2_000)}…`],
+    [2_000, 'x'.repeat(2_000)],
+  ])('keeps the start of an answer of %i characters', (length, kept) => {
     const { writes } = run([
       { type: 'tool.started', callId: 'a', name: 'web_fetch', input: {} },
       {
         type: 'tool.finished',
         callId: 'a',
         name: 'web_fetch',
-        output: 'x'.repeat(5000),
+        output: 'x'.repeat(length),
         isError: false,
       },
     ]);
-    expect(inserted(writes)[0].steps[0].output).toHaveLength(2001);
+    expect(inserted(writes)[0].steps[0].output).toBe(kept);
   });
 });
 
@@ -697,5 +761,12 @@ describe('failureKindOf', () => {
     expect(failureKindOf(new AppError(BotErrors.CHATGPT_REFRESHING))).toBe('unavailable');
     expect(failureKindOf(new AppError(BotErrors.NOT_FOUND))).toBe('other');
     expect(failureKindOf(new Error('boom'))).toBe('other');
+  });
+});
+
+describe('failureReasonOf', () => {
+  it('shows the start of an engine’s long error, cut before an emoji and not inside it', () => {
+    const kept = 'x'.repeat(499);
+    expect(failureReasonOf(new Error(`${kept}😀`))).toBe(kept);
   });
 });

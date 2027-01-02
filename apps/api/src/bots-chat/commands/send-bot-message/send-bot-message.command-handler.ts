@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import {
   BOT_LOOKUP,
-  MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
+  MODEL_PROVIDER_KEY_READER,
   PROVIDER_KEY_SEALER,
 } from '../../../bots/bots.di-tokens';
-import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
+import type { ModelProviderKeyReader } from '../../../bots/database/model-provider-credential.repository.port';
 import type { ProviderKeySealerPort } from '../../../bots/infrastructure/provider-key-sealer.port';
 import { BotWaitingCardResolver } from '../../application/approvals/bot-waiting-card.resolver';
 import {
@@ -51,8 +50,8 @@ export class SendBotMessageCommandHandler
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
-    @Inject(MODEL_PROVIDER_CREDENTIAL_REPOSITORY)
-    private readonly credentials: ModelProviderCredentialRepositoryPort,
+    @Inject(MODEL_PROVIDER_KEY_READER)
+    private readonly keys: ModelProviderKeyReader,
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly cards: BotWaitingCardResolver,
@@ -73,14 +72,12 @@ export class SendBotMessageCommandHandler
     refuseConsoleCommand(content);
     const bot = await this.lookup.bot(scope, botId);
     if (!this.sealer.isConfigured()) throw new BotsChatProvidersNotConfiguredError();
-    requireFound(
-      await this.credentials.findOne(scope, bot.provider),
-      BotsChatProviderKeyMissingError,
-      {
+    if (!(await this.keys.hasKey(scope, bot.provider))) {
+      throw new BotsChatProviderKeyMissingError({
         detail: `The workspace has no ${bot.provider} key`,
         extensions: { provider: bot.provider },
-      },
-    );
+      });
+    }
     const attachments = await this.images.sendable(bot, attachmentIds);
     const turn = BotTurnEntity.queue({
       organizationId: bot.organizationId,

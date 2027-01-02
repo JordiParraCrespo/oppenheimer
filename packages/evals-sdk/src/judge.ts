@@ -1,5 +1,8 @@
 import { pool } from './pool';
 
+/** How much of an answer that is no label the report quotes. */
+const UNREAD_ANSWER_MAX_CHARS = 80;
+
 /** A judge's reading of one thing: `answer` is null when it cannot tell. */
 export interface Judgement<A> {
   answer: A | null;
@@ -28,7 +31,10 @@ export function labelJudge<I, L extends string>(
     const label = said.trim().replace(/^["'`*]+|["'`*.]+$/g, '');
     const answer = labels.find((each) => each === label);
     return answer === undefined
-      ? { answer: null, why: `the judge gave no label: "${said.trim().slice(0, 80)}"` }
+      ? {
+          answer: null,
+          why: `the judge gave no label: "${said.trim().slice(0, UNREAD_ANSWER_MAX_CHARS)}"`,
+        }
       : { answer };
   };
 }

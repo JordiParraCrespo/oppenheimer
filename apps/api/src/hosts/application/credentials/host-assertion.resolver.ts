@@ -1,10 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { AppError, Clock, Duration, Time } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
+import { type HostId, hostIdSchema } from '@oppenheimer/shared';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
+import {
+  assertionLifetimeRefusal,
+  replayWindowSeconds,
+} from '../../domain/pairing/host-assertion.policy';
 import { HOST_REPOSITORY, LEGACY_REPLAY_MARKER } from '../../hosts.di-tokens';
 import {
   assertionIsSignedBy,
@@ -15,19 +20,6 @@ import {
 import type { LegacyReplayMarkerPort } from '../../infrastructure/legacy-replay-marker.port';
 import { HostAssertionRejectedError } from '../host-errors.factory';
 import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.port';
-
-/**
- * The longest a boot assertion may live. The runner mints one per dial with a
- * five-minute expiry (`BootTokenTTL`), so anything claiming more than that was
- * not minted by a runner this control plane knows how to talk to.
- *
- * The lifetime is left where the runner put it rather than shortened, because
- * the replay guard below is what refuses a captured token — a shorter window
- * would only fail a slow dial from a phone tethering a laptop.
- */
-const MAX_LIFETIME_SECONDS = Duration.minutes(5).toSeconds();
-
-const CLOCK_SKEW_SECONDS = 30;
 
 /**
  * Four things about the token must hold, and any failure produces one answer:
@@ -98,13 +90,14 @@ export class HostAssertionResolver implements HostAssertionPort {
   /**
    * `iss` and `sub` must agree: the runner is both the issuer and the subject of
    * its own credential, and a token where they differ is describing some other
-   * relationship than "this host is calling".
+   * relationship than "this host is calling". The lookup comes before the
+   * signature, so a subject the `uuid` column cannot hold is refused here.
    */
-  private subjectOf(decoded: DecodedHostAssertion): string {
-    const subject = stringClaim(decoded.claims.sub);
-    const issuer = stringClaim(decoded.claims.iss);
-    if (!subject || subject !== issuer) throw this.rejected('issuer and subject disagree');
-    return subject;
+  private subjectOf(decoded: DecodedHostAssertion): HostId {
+    const subject = hostIdSchema.safeParse(decoded.claims.sub);
+    if (!subject.success) throw this.rejected('the subject is not a host id');
+    if (subject.data !== decoded.claims.iss) throw this.rejected('issuer and subject disagree');
+    return subject.data;
   }
 
   private expiryOf(decoded: DecodedHostAssertion, now: Date): Date {
@@ -113,31 +106,8 @@ export class HostAssertionResolver implements HostAssertionPort {
     if (expiresAt === null) throw this.rejected('no expiry');
     if (issuedAt === null) throw this.rejected('no issued-at');
 
-    const secondsLeft = Time.fromDate(expiresAt).since(Time.fromDate(now)).toSeconds();
-    if (secondsLeft <= -CLOCK_SKEW_SECONDS) throw this.rejected('expired');
-    if (secondsLeft > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
-      throw this.rejected('lives longer than a boot token');
-    }
-
-    // **Claimed life, not remaining life.** A token issued last week with four
-    // minutes left on it was not minted as a boot token, and capping only what
-    // is left would accept it. Both bounds matter: this one is what the token
-    // says about itself, the one above is what the replay window is sized
-    // against. That one goes first, so the span measured here is one a
-    // `Duration` can hold.
-    const claimedLifetime = Time.fromDate(expiresAt).since(Time.fromDate(issuedAt)).toSeconds();
-    if (claimedLifetime > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
-      throw this.rejected('minted with a longer life than a boot token');
-    }
-    // A future `iat` is either a clock that is wrong by more than the skew we
-    // tolerate, or a token minted to outlive this check.
-    if (
-      Time.fromDate(issuedAt)
-        .since(Time.fromDate(now))
-        .compareTo(Duration.seconds(CLOCK_SKEW_SECONDS)) > 0
-    ) {
-      throw this.rejected('issued in the future');
-    }
+    const refusal = assertionLifetimeRefusal({ issuedAt, expiresAt, now });
+    if (refusal) throw this.rejected(refusal);
     return expiresAt;
   }
 
@@ -167,17 +137,12 @@ export class HostAssertionResolver implements HostAssertionPort {
    * in the five and a half minutes before that deploy could otherwise be used
    * once more after it. See `LegacyReplayMarkerPort`.
    */
-  private async burn(hostId: string, jti: string, expiresAt: Date, now: Date): Promise<void> {
+  private async burn(hostId: HostId, jti: string, expiresAt: Date, now: Date): Promise<void> {
     if (await this.legacyMarkers.isBurned(hostId, jti)) throw this.rejected('already used');
-    const ttlSeconds = Math.max(
-      1,
-      Math.ceil(Time.fromDate(expiresAt).since(Time.fromDate(now)).toSeconds()) +
-        CLOCK_SKEW_SECONDS,
-    );
     const claimed = await this.cache.setIfAbsent(
       cacheKey<string>('host-assertion:jti', hostId, jti),
       now.toISOString(),
-      ttlSeconds,
+      replayWindowSeconds(expiresAt, now),
     );
     if (!claimed) throw this.rejected('already used');
   }

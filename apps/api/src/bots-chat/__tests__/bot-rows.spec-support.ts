@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, type OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
+import { BotMemoryClearRegistry } from '../../bots/application/bot-memory-clear.registry';
 import type { BotRepository } from '../../bots/database/bot.repository';
+import { BotChatStateRepository } from '../../bots/database/bot-chat-state.repository';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
 import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
@@ -9,7 +12,9 @@ import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotLoopMapper } from '../database/bot-loop.mapper';
+import { BotMemoryDreamClearRepository } from '../database/bot-memory-dream-clear.repository';
 import { BotMessageMapper } from '../database/bot-message.mapper';
+import { BotMessageWriteRepository } from '../database/bot-message-write.repository';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
@@ -23,8 +28,8 @@ import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
  */
 
 /** A workspace; its id. */
-export async function insertOrganization(dataSource: DataSource): Promise<string> {
-  const id = randomUUID();
+export async function insertOrganization(dataSource: DataSource): Promise<OrganizationId> {
+  const id = newId<OrganizationId>();
   await dataSource.query(
     `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
     [id, `acme-${id.slice(0, 8)}`],
@@ -33,8 +38,8 @@ export async function insertOrganization(dataSource: DataSource): Promise<string
 }
 
 /** A person; their id. */
-export async function insertUser(dataSource: DataSource): Promise<string> {
-  const id = randomUUID();
+export async function insertUser(dataSource: DataSource): Promise<UserId> {
+  const id = newId<UserId>();
   await dataSource.query(
     `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
      VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -46,7 +51,7 @@ export async function insertUser(dataSource: DataSource): Promise<string> {
 /** A bot `userId` made, stored with an empty instructions document and `soul` as its soul. */
 export async function insertBot(
   bots: BotRepository,
-  props: { organizationId: string; userId: string; name: string; soul?: string },
+  props: { organizationId: OrganizationId; userId: UserId; name: string; soul?: string },
 ): Promise<BotEntity> {
   const bot = BotEntity.createNew({
     organizationId: props.organizationId,
@@ -59,13 +64,16 @@ export async function insertBot(
     provider: 'anthropic',
   });
   const docs = (['soul', 'instructions'] as const).map((name) =>
-    BotDocumentEntity.initial({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      name,
-      content: name === 'soul' ? (props.soul ?? '') : '',
-      actor: userActor(props.userId),
-    }),
+    BotDocumentEntity.initial(
+      {
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        name,
+        content: name === 'soul' ? (props.soul ?? '') : '',
+        actor: userActor(props.userId),
+      },
+      new Date(),
+    ),
   );
   expect(await bots.insert(bot, docs)).toBe('saved');
   return bot;
@@ -74,7 +82,7 @@ export async function insertBot(
 /** A person's message to `bot` and the turn it queues, neither stored yet. */
 export function sentTurn(
   bot: BotEntity,
-  userId: string,
+  userId: UserId,
   content: string,
   options: { steer?: boolean } = {},
 ): { turn: BotTurnEntity; message: BotMessageEntity } {
@@ -99,6 +107,24 @@ export function sentTurn(
   return { turn, message };
 }
 
+/** What the chat writes on a bot's row: the bots module's own, as `BotsModule` binds it. */
+export const chatState = new BotChatStateRepository();
+
+/** What stores a new message, as every repository that owes one is given it. */
+export const messageWrites = new BotMessageWriteRepository(new BotMessageMapper(), chatState);
+
+/** What goes with a cleared memory, as `BotsChatModule` contributes it. */
+export function memoryClears(): BotMemoryClearRegistry {
+  const clears = new BotMemoryClearRegistry();
+  clears.registerAll([new BotMemoryDreamClearRepository()]);
+  return clears;
+}
+
+/** The conversations' repository over `dataSource`. */
+export function botConversationRepository(dataSource: DataSource): BotConversationRepository {
+  return new BotConversationRepository(dataSource, new BotConversationMapper(), chatState);
+}
+
 /** The turns' repository over `dataSource`, with the mappers and conversations it reads through. */
 export function botTurnRepository(
   dataSource: DataSource,
@@ -108,9 +134,10 @@ export function botTurnRepository(
     dataSource.getRepository(BotTurnOrmEntity),
     outbox,
     new BotTurnMapper(),
-    new BotMessageMapper(),
-    new BotConversationRepository(dataSource, new BotConversationMapper()),
+    messageWrites,
+    botConversationRepository(dataSource),
     new BotGoalMapper(),
     new BotLoopMapper(),
+    systemClock,
   );
 }

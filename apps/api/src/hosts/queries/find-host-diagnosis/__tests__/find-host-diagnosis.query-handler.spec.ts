@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostAccessFake, hostDiagnosisFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostDiagnosisOutcome } from '../../../application/diagnosis/host-diagnosis.port';
 import { HostNotFoundError } from '../../../application/host-errors.factory';
@@ -12,8 +14,8 @@ import { FindHostDiagnosisQueryHandler } from '../find-host-diagnosis.query-hand
  * The question and its answer on the wire are `relay-host-diagnosis.adapter.spec.ts`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SCOPE = emptyScope('jordi');
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SCOPE = emptyScope(testId('jordi'));
 
 const asking = (outcome: HostDiagnosisOutcome) =>
   new FindHostDiagnosisQueryHandler(
@@ -44,11 +46,15 @@ describe('FindHostDiagnosisQueryHandler', () => {
     for (const [outcome, refusal] of [
       [{ kind: 'host_offline' }, { code: 'HOSTS_008' }],
       [{ kind: 'not_supported' }, { code: 'HOSTS_011' }],
-      // The rest share one code, so the detail says which it was.
-      [{ kind: 'timed_out' }, { code: 'HOSTS_012', detail: `Host ${HOST} did not answer in time` }],
+      // The rest share one code, so the detail says which it was. A slow host is nobody's to fix
+      // here; a check that failed may be the runner's bug, so it is reported.
+      [
+        { kind: 'timed_out' },
+        { code: 'HOSTS_012', detail: `Host ${HOST} did not answer in time`, reported: false },
+      ],
       [
         { kind: 'failed', code: 'RUNNER_500' },
-        { code: 'HOSTS_012', detail: `Host ${HOST} could not be checked` },
+        { code: 'HOSTS_012', detail: `Host ${HOST} could not be checked`, reported: true },
       ],
       [
         { kind: 'failed', code: 'RUNNER_500', detail: 'a bug' },

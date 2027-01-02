@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable, Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-core';
+import { recordOf } from '@oppenheimer/shared/json';
 import { APIError } from 'better-auth/api';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
-import { asRecord, betterAuthHeaders, isoTimeOf } from './better-auth.util';
+import { betterAuthHeaders, isoTimeOf, userIdOf } from './better-auth.util';
 import type {
   CredentialVerifierPort,
   VerifiedOAuthGrant,
@@ -36,23 +37,27 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
     if (!session?.userId) return null;
 
     return {
-      userId: session.userId,
+      userId: userIdOf(session.userId),
       accessToken: session.accessToken,
       scopes: session.scopes,
       accessTokenExpiresAt: session.accessTokenExpiresAt,
       // The plugin answers the whole `oauthAccessToken` row, though its type
       // leaves `createdAt` out. Missing, it reads as an unknown issue time,
       // which a password reset refuses.
-      issuedAt: isoTimeOf(asRecord(session).createdAt),
+      issuedAt: isoTimeOf(recordOf(session).createdAt),
     };
   }
 
   async verifySession(headers: IncomingHttpHeaders): Promise<VerifiedSession | null> {
     try {
       const found = await auth.api.getSession({ headers: betterAuthHeaders(headers) });
-      return found;
+      if (!found) return null;
+      return {
+        session: { ...found.session, userId: userIdOf(found.session.userId) },
+        user: { ...found.user, id: userIdOf(found.user.id) },
+      };
     } catch (error) {
-      if (error instanceof APIError && Number(asRecord(error).statusCode) < 500) return null;
+      if (error instanceof APIError && Number(recordOf(error).statusCode) < 500) return null;
       throw error;
     }
   }

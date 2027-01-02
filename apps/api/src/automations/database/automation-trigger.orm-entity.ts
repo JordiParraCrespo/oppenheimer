@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -19,10 +20,10 @@ export class AutomationTriggerOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  automationId!: string;
+  automationId!: AutomationId;
 
   @Column({ type: 'smallint', default: 0 })
   position!: number;

@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /** What a bot's reaction on Slack came to (`ReactOnSlackCommandHandler`). */
 export type SlackReactOutcome = 'reacted' | 'not_sent' | 'no_name' | 'working_sign';
@@ -9,14 +10,14 @@ export type SlackReactOutcome = 'reacted' | 'not_sent' | 'no_name' | 'working_si
  * bot's reaction there before) comes off. Null `emoji` only takes it back.
  */
 export class ReactOnSlackCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   /** The conversation's chat: `<channel>:<thread ts>`. */
   readonly chatId: string;
   /** The Slack timestamp of the owner's message reacted to. */
   readonly ts: string;
   /** The Oppenheimer bot reacting: it must still be the app's. */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly emoji: string | null;
   readonly previous: string | null;
 

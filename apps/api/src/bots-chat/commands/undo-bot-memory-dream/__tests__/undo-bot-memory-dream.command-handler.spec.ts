@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {
@@ -6,6 +7,7 @@ import {
   botMessageRepositoryFake,
   botStreamFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { type StoredDream, undoLineId } from '../../../domain/memory/bot-dream.policy';
 import { UndoBotMemoryDreamCommand } from '../undo-bot-memory-dream.command';
 import { UndoBotMemoryDreamCommandHandler } from '../undo-bot-memory-dream.command-handler';
@@ -15,14 +17,14 @@ import { UndoBotMemoryDreamCommandHandler } from '../undo-bot-memory-dream.comma
  * bot can read; a line announced twice; nothing to undo answered as done. Which
  * facts come back is `bot-memory-dream.integration.spec.ts`.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const bot = storedBot();
 const DREAM = '5f0c6f0e-6f0b-4c0e-9a55-0d8f5a4f2f11';
 const undone = {
   id: DREAM,
   factsBefore: 12,
   factsAfter: 5,
-  undoneAt: new Date('2026-12-01T10:00:00Z'),
+  undoneAt: new Date('2026-12-01T09:00:00Z'),
 } as StoredDream;
 
 function setup(dream: StoredDream | null, inserted = true) {
@@ -34,6 +36,7 @@ function setup(dream: StoredDream | null, inserted = true) {
     botMemoryDreamRepositoryFake({ undo: async () => dream }),
     messages,
     stream,
+    CALL_CLOCK,
   );
   const run = () => handler.execute(new UndoBotMemoryDreamCommand({ scope, botId: bot.id }));
   return { lookup, messages, stream, run };
@@ -59,6 +62,16 @@ describe('UndoBotMemoryDreamCommandHandler', () => {
       turnId: null,
       messageId: line.id,
     });
+  });
+
+  it('dates the line by the undo, or by now for one stored with no instant', async () => {
+    const dated = setup(undone);
+    await dated.run();
+    expect(dated.messages.insertOnce.mock.calls[0][0].createdAt).toEqual(undone.undoneAt);
+
+    const undated = setup({ ...undone, undoneAt: null });
+    await undated.run();
+    expect(undated.messages.insertOnce.mock.calls[0][0].createdAt).toEqual(CALL_AT);
   });
 
   it('announces nothing when the chat already has the line', async () => {

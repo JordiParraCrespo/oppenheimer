@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, PermissionDefinition } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { CreateRoleCommand } from '../commands/create-role/create-role.command';
@@ -15,6 +16,7 @@ import { AuthzVersionRepository } from '../database/authz-version.repository';
 import { RoleOrmEntity } from '../database/role.orm-entity';
 import { RoleRepository } from '../database/role.repository';
 import { RoleMapper } from '../database/roles.mapper';
+import { RoleEntity } from '../domain/role.entity';
 import { roleGrantPolicyFake } from './roles-collaborators.spec-support';
 
 /**
@@ -31,7 +33,7 @@ describe('writes to a role (integration)', () => {
   const MANAGE_ALL: PermissionDefinition = { action: 'manage', subject: 'all' };
 
   let writes: InterleavedWrites;
-  let organizationId: string;
+  let organizationId: OrganizationId;
   let roleId: string;
 
   beforeAll(async () => {
@@ -43,7 +45,7 @@ describe('writes to a role (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await writes.rival.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId}`],
@@ -82,7 +84,10 @@ describe('writes to a role (integration)', () => {
       assertCanCreateGlobal: async () => undefined,
     });
     return {
-      create: (name: string, scope: { organizationId: string | null } = { organizationId }) =>
+      create: (
+        name: string,
+        scope: { organizationId: OrganizationId | null } = { organizationId },
+      ) =>
         new CreateRoleCommandHandler(roles, everyone).execute(
           new CreateRoleCommand({
             name,
@@ -92,11 +97,11 @@ describe('writes to a role (integration)', () => {
           }),
         ),
       update: (props: { description?: string; permissions?: PermissionDefinition[] }) =>
-        new UpdateRoleCommandHandler(roles, everyone).execute(
+        new UpdateRoleCommandHandler(roles, everyone, systemClock).execute(
           new UpdateRoleCommand({ roleId, ...props }),
         ),
       setPermissions: (permissions: PermissionDefinition[]) =>
-        new UpdateRolePermissionsCommandHandler(roles, everyone).execute(
+        new UpdateRolePermissionsCommandHandler(roles, everyone, systemClock).execute(
           new UpdateRolePermissionsCommand({ roleId, permissions }),
         ),
       remove: () =>
@@ -113,6 +118,36 @@ describe('writes to a role (integration)', () => {
   const versions = () => new AuthzVersionRepository(writes.rival).read(null, organizationId);
   const bumpsSince = async (before: string | null) =>
     Number((await versions()).organization) - Number(before);
+
+  // Breaks when the write goes by id alone: a caller handed the wrong scope
+  // would change or remove another organization's role.
+  it.each([null, newId<OrganizationId>()])(
+    'touches no role outside the scope it is handed (%s)',
+    async (elsewhere) => {
+      const roles = new RoleRepository(
+        writes.subject.getRepository(RoleOrmEntity),
+        new RoleMapper(),
+        new OutboxService(writes.subject),
+      );
+      const before = await row();
+      const found = (await roles.findOneById(roleId)).unwrap();
+      const misplaced = RoleEntity.create({
+        id: roleId,
+        props: { ...found.getProps(), organizationId: elsewhere },
+      });
+
+      expect(
+        (
+          await roles.edit({ id: roleId, organizationId: elsewhere }, () => {
+            throw new Error('it was read');
+          })
+        ).isNone(),
+      ).toBe(true);
+      expect(await roles.delete(misplaced)).toBe(false);
+
+      expect(await row()).toEqual(before);
+    },
+  );
 
   // After its first read, and after the read its write is decided on.
   describe.each([0, 1])('with the other edit after %i more read(s)', (skip) => {

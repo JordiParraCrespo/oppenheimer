@@ -27,10 +27,13 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check, type Judge } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../apps/api/src/bots-chat/domain/messages/bot-step-cause.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
@@ -158,15 +161,19 @@ function fakeWeb(item: Case): WebPagePort {
         },
       };
     },
-    fetchImage: async () => ({ kind: 'failed', reason: 'Not served by this eval.' }),
+    fetchImage: async () => ({
+      kind: 'failed',
+      reason: 'Not served by this eval.',
+      cause: causeOf('connectionFailed'),
+    }),
   };
 }
 
 function context(): BotToolContext {
   return {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -174,6 +181,7 @@ function context(): BotToolContext {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     credentialScopes: null,
     approvals: { request: async () => ({ status: 'requested', approvalId: 'approval-1' }) },
   };

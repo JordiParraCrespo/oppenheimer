@@ -1,11 +1,17 @@
-import type { BotEngineEvent, BotEngineFailure } from '@oppenheimer/backend-agents';
+import {
+  type BotEngineEvent,
+  type BotEngineFailure,
+  LOOP_GUARD_DATA_KEY,
+} from '@oppenheimer/backend-agents';
 import { AppError, Duration } from '@oppenheimer/backend-core';
 import {
   BOT_PROVIDER_CATALOG,
   BOT_TURN_IDLE_LIMIT_MS,
   type BotAttachment,
+  type BotTurnEndedStatus,
   type BotTurnFailure,
 } from '@oppenheimer/shared';
+import { isSessionId } from '../../../auth/domain/stored-id.policy';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import {
   ALLOWED_BY_DATA_KEY,
@@ -19,6 +25,12 @@ import {
   type BotToolStep,
 } from '../../domain/messages/bot-message.entity';
 import { SHOWN_IMAGES_DATA_KEY, toShownImages } from '../../domain/messages/bot-shown-image.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
+import {
+  erredBecause,
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { toVisual, VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { withoutSkillNudge } from '../../domain/skills/bot-skill-learning.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
@@ -36,6 +48,7 @@ import {
   type BotTurnContext,
   type BotTurnEntity,
   type BotTurnPlanLimits,
+  type EngineEndReason,
 } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamNudge } from '../../infrastructure/bot-stream.port';
 import type { TurnInterruption } from './turn-cancel-watch.factory';
@@ -58,7 +71,7 @@ export type TranscriptWrite =
 
 /** How the engine said the turn ended, and what it cost. */
 export interface TranscriptOutcome {
-  reason: 'completed' | 'cancelled' | 'max_steps' | 'failed';
+  reason: EngineEndReason;
   error: string | null;
   /** What kind of failure the engine said it was; null unless it failed. */
   failure: BotEngineFailure | null;
@@ -238,6 +251,7 @@ export class TurnTranscript {
       mailDraft: null,
       visual: null,
       rateLimit: null,
+      outcome: null,
     };
     if (this.activity) {
       this.activity.steps.push(step);
@@ -251,7 +265,7 @@ export class TurnTranscript {
 
   /**
    * A call's end: its words, cut and without the skill reminder, and what the tool said it made: the
-   * session it started, the children it ran, whose tokens are the turn's
+   * session it reached, the children it ran, whose tokens are the turn's
    * cost too, the draft it saved, or the images it showed, which follow the
    * line as a message.
    */
@@ -271,7 +285,12 @@ export class TurnTranscript {
     // every reader draws `isError` as a failure and `rateLimit` as a wait.
     step.isError = isError && limit === null;
     step.rateLimit = limit;
-    step.sessionId = isError ? null : (data?.sessionId ?? null);
+    step.outcome =
+      data?.[LOOP_GUARD_DATA_KEY] === 'refused'
+        ? erredBecause(output, causeOf('loopGuard'))
+        : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
+    const sessionId = data?.sessionId;
+    step.sessionId = !isError && isSessionId(sessionId) ? sessionId : null;
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;
     step.mailDraft = isError ? null : toMailDraft(data?.[MAIL_DRAFT_DATA_KEY]);
@@ -371,7 +390,7 @@ const INTERRUPTION_ERRORS: Readonly<Record<Exclude<TurnInterruption, 'stop'>, st
 
 /** How a turn ends: its status, and for a failure its words and kind. */
 export interface TurnEnding {
-  status: 'completed' | 'cancelled' | 'failed';
+  status: BotTurnEndedStatus;
   error: string | null;
   failure: BotTurnFailure | null;
 }
@@ -432,13 +451,17 @@ export function failUnstoredCall(line: BotMessageEntity, callId: string, cause: 
   step.mailDraft = null;
   step.visual = null;
   step.rateLimit = null;
+  step.outcome = erredBecause(step.output, causeOf('resultNotSaved'));
   return true;
 }
+
+/** How much of an engine's own error the chat shows, in characters. */
+const ENGINE_FAILURE_MAX = 500;
 
 /** A turn's failure in words a person can act on: the catalog's for ours, the engine's otherwise. */
 export function failureReasonOf(error: unknown): string {
   if (error instanceof AppError) return error.message;
-  return error instanceof Error ? error.message.slice(0, 500) : 'The turn failed';
+  return error instanceof Error ? startOf(error.message, ENGINE_FAILURE_MAX) : 'The turn failed';
 }
 
 /** How a turn that threw ended: its failure in words, and the kind it was. */

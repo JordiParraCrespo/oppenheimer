@@ -17,6 +17,7 @@ import {
  */
 
 /** A plain address check: something, an `@`, a domain with a dot. */
+// allow(repeated-pattern): what a form's answer is, not what an account signs in with; `Email` may grow stricter without a bot's form refusing an address
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Whether `YYYY-MM-DD` names a day the calendar has (no 31 February). */
@@ -31,6 +32,11 @@ function textMax(field: BotFormField): number {
   return field.kind === 'textarea' ? BOT_FORM_TEXTAREA_MAX : BOT_FORM_TEXT_MAX;
 }
 
+function numberOf(raw: unknown): number {
+  if (typeof raw === 'number') return raw;
+  return typeof raw === 'string' ? Number(raw.trim()) : NaN;
+}
+
 /** Why one value cannot fill this field, or the value as stored. */
 function readField(
   field: BotFormField,
@@ -40,8 +46,7 @@ function readField(
   const blank = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
   if (blank) return field.required ? { problem: `${name} is required` } : { value: null };
   if (field.kind === 'number') {
-    const value =
-      typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : NaN;
+    const value = numberOf(raw);
     if (!Number.isFinite(value)) return { problem: `${name} takes a number` };
     if (field.min !== null && value < field.min)
       return { problem: `${name} is at least ${field.min}` };

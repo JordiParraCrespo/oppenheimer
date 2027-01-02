@@ -59,6 +59,68 @@ func TestTwoProcessesCreateSessionsOnOneStoreAtOnce(t *testing.T) {
 	}
 }
 
+// A create lists the store's worktrees while another's checkout ends and is
+// unlocked, and git gives up on the list: the create asks again and goes on.
+// Any other failure, and one that never clears, still ends it. Regresses if
+// the list is asked for once ("failed to read 'worktrees/one/locked'"), or for
+// ever.
+func TestAListLostToAnUnlockIsAskedForAgain(t *testing.T) {
+	const lost = "fatal: failed to read 'worktrees/one/locked': No such file or directory"
+	for name, tc := range map[string]struct {
+		failure  string
+		failures int
+		works    bool
+		// How often git is asked before the create gives up.
+		lists int
+	}{
+		"once":         {failure: lost, failures: 1, works: true},
+		"never clears": {failure: lost, failures: 100, lists: 5},
+		"another file": {
+			failure: "fatal: failed to read 'worktrees/one/commondir': No such file or directory", failures: 1, lists: 1,
+		},
+		"a lock it may not read": {
+			failure: "fatal: failed to read 'worktrees/one/locked': Permission denied", failures: 1, lists: 1,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			remote := origin(t)
+			layout := domain.Layout{Root: t.TempDir()}
+			asked := filepath.Join(t.TempDir(), "asked")
+			ctx := t.Context()
+			first := gitadapter.New(gitadapter.Options{Layout: layout})
+			if err := first.Ensure(ctx, repo, remote, "main"); err != nil {
+				t.Fatal(err)
+			}
+			// The store's history is fetched in the background. It must land
+			// before the stand-in git is written, or a fork that holds the
+			// script open makes it "text file busy", and before the folders
+			// are removed, or it is still writing in them.
+			first.Wait()
+			flaky := executable(t, t.TempDir(), "git", fmt.Sprintf(`case "$*" in
+*"worktree list --porcelain"*)
+	echo >>%[1]q
+	if [ "$(wc -l <%[1]q)" -le %[2]d ]; then
+		echo %[3]q >&2
+		echo "branch refs/heads/oppenheimer/one"
+		exit 128
+	fi ;;
+esac
+exec git "$@"
+`, asked, tc.failures, tc.failure))
+			c := gitadapter.New(gitadapter.Options{Layout: layout, Binary: flaky})
+
+			err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true)
+
+			if (err == nil) != tc.works {
+				t.Errorf("add: %v, want it to work: %t", err, tc.works)
+			}
+			if lists, _ := os.ReadFile(asked); !tc.works && len(lists) != tc.lists {
+				t.Errorf("asked git for the list %d times, want %d", len(lists), tc.lists)
+			}
+		})
+	}
+}
+
 // A spare this process made and holds as ready may since have been taken by
 // another runner process, and a new one started at the same path that is
 // still being checked out. The next create checks what is on disk before

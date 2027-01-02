@@ -4,7 +4,14 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { WHATSAPP_LABEL_MAX, type WhatsappAccountStatus } from '@oppenheimer/shared';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_LABEL_MAX,
+  type WhatsappAccountStatus,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { WhatsappConnectionChangedDomainEvent } from './events/whatsapp-connection-changed.domain-event';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
@@ -17,11 +24,11 @@ import {
 } from './whatsapp-owner-code.policy';
 
 export interface WhatsappAccountProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose number it is. Only they, and their bots, read and write in it. */
-  userId: string;
+  userId: UserId;
   /** The host whose runner holds the linked device and its keys. One device per host. */
-  hostId: string;
+  hostId: HostId;
   /** What the person and their bots call it: "Spare", "Shop". */
   label: string;
   status: WhatsappAccountStatus;
@@ -43,7 +50,7 @@ export interface WhatsappAccountProps {
    * The Oppenheimer bot that answers the owner here by default; null while
    * none does. A switch by name ("Shop: …") overrides it per chat.
    */
-  answeringBotId: string | null;
+  answeringBotId: BotId | null;
   /** The owner's own number, as its JID, once the code sent to it was entered. */
   ownerPhone: string | null;
   /** The number a code was sent to, its SHA-256 and when it stops working; all null when none waits. */
@@ -93,9 +100,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
 
   /** A new number on a host, waiting for the phone to scan its first QR code. */
   static link(props: {
-    organizationId: string;
-    userId: string;
-    hostId: string;
+    organizationId: OrganizationId;
+    userId: UserId;
+    hostId: HostId;
     label: string;
   }): WhatsappAccountEntity {
     return new WhatsappAccountEntity({
@@ -123,13 +130,13 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
-  get hostId(): string {
+  get hostId(): HostId {
     return this.props.hostId;
   }
   get label(): string {
@@ -164,7 +171,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   get isConnected(): boolean {
     return this.props.status === 'connected';
   }
-  get answeringBotId(): string | null {
+  get answeringBotId(): BotId | null {
     return this.props.answeringBotId;
   }
   get ownerPhone(): string | null {
@@ -243,9 +250,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
 
   /** The Oppenheimer bot that answers here by default from now on; null for none. */
-  answerAs(botId: string | null): void {
+  answerAs(botId: BotId | null, now: Date): void {
     this.props.answeringBotId = botId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -302,14 +309,14 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
 
   /** Pair again: a fresh QR is on its way from the host. The label stays. */
-  repair(label?: string): void {
+  repair(label: string | undefined, now: Date): void {
     if (label?.trim()) this.props.label = label.trim();
     this.props.status = 'pairing';
     this.props.qr = null;
     this.props.qrExpiresAt = null;
     this.props.statusReason = null;
     this.validate();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
@@ -317,7 +324,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
    * pairing; the number and its name are kept once learned, so a reconnect
    * that does not repeat them does not forget them.
    */
-  report(report: WhatsappDeviceReport): void {
+  report(report: WhatsappDeviceReport, now: Date): void {
     this.props.status = report.state;
     const pairing = report.state === 'pairing';
     this.props.qr = pairing ? (report.qr ?? null) : null;
@@ -335,8 +342,8 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     if (report.phone) this.props.phone = report.phone;
     if (report.name) this.props.displayName = report.name;
     this.props.statusReason = report.reason ?? null;
-    this.trackLoss(new Date());
-    this.setUpdatedAt(new Date());
+    this.trackLoss(now);
+    this.setUpdatedAt(now);
   }
 
   /**

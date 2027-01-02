@@ -8,15 +8,18 @@ import {
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
+  BOT_SKILL_NAME_MAX,
   BOT_SKILL_NAME_PATTERN,
   BOT_SKILL_RESERVED_NAMES,
   type BotAuthor,
+  type BotId,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { authorOf, type BotActor } from '../bot.types';
 
 export interface BotSkillProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** Lowercase, digits and hyphens: what the person types after `/`. */
   name: string;
   /** When to reach for it, as every turn's prompt lists it. */
@@ -83,8 +86,8 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   static createNew(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     name: string;
     description: string;
     body: string;
@@ -113,17 +116,17 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   /** The same skill, with the same source, kept by `botId` (a duplicate of its bot), not yet used there. */
-  copyFor(botId: string): BotSkillEntity {
+  copyFor(botId: BotId): BotSkillEntity {
     return new BotSkillEntity({
       id: randomUUID(),
       props: { ...this.props, botId, lastUsedAt: null },
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get name(): string {
@@ -168,12 +171,12 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
-  pin(pinned: boolean): void {
+  pin(pinned: boolean, now: Date): void {
     const before = { ...this.props };
-    if (pinned && this.props.archivedAt) this.used(new Date());
+    if (pinned && this.props.archivedAt) this.used(now);
     this.props.pinned = pinned;
     if (pinned) this.props.archivedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.noteChanges(before);
   }
 
@@ -202,7 +205,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    * An unpin goes first and a pin last, so unpinning and archiving at once
    * works, and pinning brings back what the same change archived.
    */
-  edit(change: BotSkillChange, actor: BotActor): void {
+  edit(change: BotSkillChange, actor: BotActor, now: Date): void {
     const before = { ...this.props };
     this.words ??= { name: before.name, description: before.description, body: before.body };
     if (change.name !== undefined) this.props.name = change.name.trim();
@@ -211,9 +214,9 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     if (change.userInvocable !== undefined) this.props.userInvocable = change.userInvocable;
     if (change.modelInvocable !== undefined) this.props.modelInvocable = change.modelInvocable;
     if (change.usedAt) this.used(change.usedAt);
-    if (change.pinned === false) this.pin(false);
-    if (change.archived !== undefined) this.archive(change.archived, new Date());
-    if (change.pinned === true) this.pin(true);
+    if (change.pinned === false) this.pin(false, now);
+    if (change.archived !== undefined) this.archive(change.archived, now);
+    if (change.pinned === true) this.pin(true, now);
     if (
       change.name !== undefined ||
       change.description !== undefined ||
@@ -223,7 +226,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
       // Written even when it is who the copy read names: another edit may have changed it since.
       this.edited.add('source');
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     if (before.name !== this.props.name) this.refuseReservedName();
     this.noteChanges(before);
@@ -267,7 +270,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     }
     if (!BOT_SKILL_NAME_PATTERN.test(this.props.name)) {
       throw new ArgumentInvalidException(
-        'A skill is named in lowercase letters, digits and hyphens, at most 32',
+        `A skill is named in lowercase letters, digits and hyphens, at most ${BOT_SKILL_NAME_MAX}`,
       );
     }
     if (!this.props.description || this.props.description.length > BOT_SKILL_DESCRIPTION_MAX) {

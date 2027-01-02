@@ -6,7 +6,7 @@ sidebar_position: 11
 
 ## Can a bot run commands or read files?
 
-No. A bot runs inside Oppenheimer with no shell, no files and no access to the server. When work needs a shell or a checkout, it starts a session on one of your hosts, where a coding agent does it, and reports what the session shows. See [Bots](./bots.md).
+In Oppenheimer it has no shell or files of its own, and no access to the server. It can run a program on one of your hosts where that host allows it (`runner exec`), and an Anthropic or GLM bot can work in its own folder on its home host, with that host's shell. When other work needs a shell or a checkout, it starts a session on one of your hosts, where a coding agent does it, and reports what the session shows. See [Bots](./bots.md).
 
 ## Can a bot do anything I cannot?
 
@@ -78,4 +78,4 @@ Yes, with a **Google Places** key in **Settings → Model providers**. The bot f
 
 ## What is not available yet?
 
-Virtual machines and containers as hosts; teams; starting or following sessions from Slack (bots answer there: see [Slack](./slack.md)); people writing to a bot over mail, WhatsApp or Telegram; bot templates and group chats; the `/plan` and `/grill-me` commands; automation templates and headless runs; push guardrails; extra terminal windows in the console; pull requests from forks in review sessions.
+Virtual machines and containers as hosts; teams; starting or following sessions from Slack (bots answer there: see [Slack](./slack.md)); people other than you writing to a bot over mail, Slack or Telegram (on WhatsApp they can, in the chats you allow); bot templates and group chats; the `/plan` and `/grill-me` commands; automation templates and headless runs; push guardrails; extra terminal windows in the console; pull requests from forks in review sessions.

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { botSoulFor } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { botSoulFor, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -24,8 +26,8 @@ import { DuplicateBotCommandHandler } from '../duplicate-bot.command-handler';
  * documents and skills, placed after it. A source the caller cannot see is not
  * found and nothing is written. The single write is the integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -37,24 +39,24 @@ const scope: AccessScope = {
 function sourceBot(): BotEntity {
   const bot = BotEntity.createNew({
     organizationId,
-    createdByUserId: randomUUID(),
+    createdByUserId: newId(),
     name: 'Feynman',
     description: 'Reviews pull requests',
     avatarColor: 'mint',
     groupId: randomUUID(),
-    homeHostId: randomUUID(),
+    homeHostId: newId(),
     provider: 'anthropic',
     permission: 'full',
     sections: ['plan'],
   });
   bot.placed(3);
-  bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' });
+  bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' }, NOW);
   return bot;
 }
 
 function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
   const documents = source
-    ? BotDocumentEntity.firstOf(source, userActor(userId), { soul, instructions: 'Be brief.' })
+    ? BotDocumentEntity.firstOf(source, userActor(userId), { soul, instructions: 'Be brief.' }, NOW)
     : [];
   const skill = source
     ? BotSkillEntity.createNew({
@@ -74,17 +76,18 @@ function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
   };
   const docs = { findAll: vi.fn(async () => documents) };
   const skills = { findAll: vi.fn(async () => (skill ? [skill] : [])) };
-  const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => {
+  const hosts = hostAccessFake({
+    assertUsable: async () => {
       if (!hostUsable) throw new AppError(HostErrors.NOT_FOUND);
       return { probedTools: null };
-    }),
-  } satisfies HostAccessPort;
+    },
+  });
   const handler = new DuplicateBotCommandHandler(
     botRepositoryFake(bots),
     botDocumentRepositoryFake(docs),
     botSkillRepositoryFake(skills),
     hosts,
+    CLOCK,
   );
   const written = () => {
     const [bot, documents, options] = bots.insert.mock.calls[0];
@@ -158,6 +161,7 @@ describe('DuplicateBotCommandHandler', () => {
       ['soul', 'You review code.', 1, bot.id],
       ['instructions', 'Be brief.', 1, bot.id],
     ]);
+    expect(documents.map((d) => d.pendingRevision?.createdAt)).toEqual([NOW, NOW]);
     expect(skills).toHaveLength(1);
     expect(skills[0]).toMatchObject({
       botId: bot.id,
@@ -191,7 +195,7 @@ describe('DuplicateBotCommandHandler', () => {
     const { handler, bots } = setup(undefined, '');
 
     await expect(
-      handler.execute(new DuplicateBotCommand({ scope, botId: randomUUID() })),
+      handler.execute(new DuplicateBotCommand({ scope, botId: newId() })),
     ).rejects.toMatchObject({ code: 'BOTS_001' });
     expect(bots.insert).not.toHaveBeenCalled();
   });

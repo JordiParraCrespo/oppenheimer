@@ -4,14 +4,15 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { TERMINAL_WATCH_PATTERN_MAX } from '@oppenheimer/shared/protocol';
 
 /** The watches one session may hold at once. */
 export const SESSION_TERMINAL_WATCHES_MAX = 10;
 
 export interface SessionTerminalWatchProps {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   /** An RE2 regular expression the runner matches against each line of the screen. */
   pattern: string;
   /** The newest count of matching lines the runner reported; 0 before any. */
@@ -84,11 +85,11 @@ export class SessionTerminalWatchEntity extends AggregateRoot<SessionTerminalWat
     return new SessionTerminalWatchEntity(create);
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
-  get sessionId(): string {
+  get sessionId(): SessionId {
     return this.props.sessionId;
   }
 

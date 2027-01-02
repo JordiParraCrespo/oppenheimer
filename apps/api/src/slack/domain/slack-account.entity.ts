@@ -4,16 +4,25 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { SlackAccountStatus } from '@oppenheimer/shared';
+import {
+  type BotId,
+  type OrganizationId,
+  SLACK_OWNER_LINK_TTL_MINUTES,
+  type SlackAccountStatus,
+  type UserId,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
+import { SlackOwnerWroteDomainEvent } from './events/slack-owner-wrote.domain-event';
+import type { SlackInboundAction } from './slack-inbound.policy';
+import { slackChatIdOf } from './slack-text.policy';
 
 export interface SlackAccountProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Who connected it: the bot's maker, the only person it answers. */
-  userId: string;
+  userId: UserId;
   /** The Oppenheimer bot this Slack app is. One app per bot. */
-  botId: string;
+  botId: BotId;
   status: SlackAccountStatus;
   /** Why it is revoked, in Slack's words. */
   statusReason: string | null;
@@ -43,17 +52,24 @@ export interface SlackIdentity {
   botName: string;
 }
 
+/** The most characters kept of a Slack workspace's name. */
+export const SLACK_TEAM_NAME_MAX = 200;
+
+/** The most characters kept of the app's name in its workspace. */
+export const SLACK_BOT_NAME_MAX = 200;
+
+/** The most characters kept of why an app is revoked. */
+export const SLACK_STATUS_REASON_MAX = 200;
+
 /** How long a `link` code records the owner. */
-export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
+export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(
+  SLACK_OWNER_LINK_TTL_MINUTES,
+).toMilliseconds();
 
 /** A `link` code as stored: never the code itself. */
+// allow(repeated-function): the stored hashes are of Slack's codes alone, and a change of them here leaves Telegram's as they are.
 export function hashSlackOwnerCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
-}
-
-/** The last characters of a bot token, shown to tell two apart. */
-export function slackTokenHintOf(token: string): string {
-  return token.slice(-4);
 }
 
 /**
@@ -68,9 +84,9 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
 
   /** A bot's Slack app, its token checked by Slack: connected, and its owner not met yet. */
   static connect(props: {
-    organizationId: string;
-    userId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    userId: UserId;
+    botId: BotId;
     identity: SlackIdentity;
     sealedBotToken: Buffer;
     sealedSigningSecret: Buffer;
@@ -91,13 +107,13 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get status(): SlackAccountStatus {
@@ -144,12 +160,15 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
    * New credentials for the same bot. Another Slack app, or the same app in
    * another workspace, has never met the owner: they send a `link` code again.
    */
-  replaceCredentials(next: {
-    identity: SlackIdentity;
-    sealedBotToken: Buffer;
-    sealedSigningSecret: Buffer;
-    tokenHint: string;
-  }): void {
+  replaceCredentials(
+    next: {
+      identity: SlackIdentity;
+      sealedBotToken: Buffer;
+      sealedSigningSecret: Buffer;
+      tokenHint: string;
+    },
+    now: Date,
+  ): void {
     const sameApp =
       next.identity.teamId === this.props.teamId &&
       next.identity.botUserId === this.props.botUserId;
@@ -161,18 +180,18 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
       statusReason: null,
     });
     if (!sameApp) this.props.ownerSlackUserId = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
    * Slack refused the token on a call: it reads `revoked` until connected
    * again, and the first refusal says every channel it watched is lost.
    */
-  revoke(reason: string): void {
+  revoke(reason: string, now: Date): void {
     if (this.props.status === 'connected') this.lose('revoked', null);
     this.props.status = 'revoked';
-    this.props.statusReason = reason.slice(0, 200);
-    this.setUpdatedAt(new Date());
+    this.props.statusReason = reason.slice(0, SLACK_STATUS_REASON_MAX);
+    this.setUpdatedAt(now);
   }
 
   /** The person disconnects it: every channel it watched is lost with it. */
@@ -232,6 +251,30 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
     this.props.ownerLinkExpiresAt = null;
     this.setUpdatedAt(now);
     return true;
+  }
+
+  /** The owner's message as the event that wakes the bot; `position` is its place in the channel. */
+  ownerWrote(
+    asked: Extract<SlackInboundAction, { kind: 'owner' }>,
+    position: string,
+    correlationId: string | undefined,
+  ): SlackOwnerWroteDomainEvent {
+    return new SlackOwnerWroteDomainEvent({
+      aggregateId: this.id,
+      reason: `the owner of bot ${this.props.botId}'s Slack app asked it (${asked.command})`,
+      metadata: { correlationId },
+      organizationId: this.props.organizationId,
+      userId: this.props.userId,
+      botId: this.props.botId,
+      channel: asked.channel,
+      chatId: slackChatIdOf(asked.channel, asked.threadTs),
+      ts: asked.ts,
+      position,
+      command: asked.command,
+      text: asked.command === 'stop' ? '' : asked.text,
+      images: asked.images,
+      skippedFiles: asked.skippedFiles,
+    });
   }
 
   /** An app is always someone in a workspace: Slack named both when its token was checked. */

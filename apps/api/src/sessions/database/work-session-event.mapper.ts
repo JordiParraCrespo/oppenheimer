@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import {
   SESSION_NAME_HIT,
   type SessionSearchRow,
@@ -22,6 +23,11 @@ export interface AppendedEventRow {
   payload: unknown;
   occurredAt: Date;
   recordedAt: Date;
+}
+
+/** A row of the session search: its session's id, and the rest as the driver sent it. */
+export interface SearchedRow extends Record<string, unknown> {
+  sessionId: SessionId;
 }
 
 /**
@@ -66,10 +72,9 @@ export class WorkSessionEventMapper {
    * A batch as the append's single `INSERT` reads it: a JSON array for
    * `jsonb_to_recordset`, each entry numbered so the statement can keep the
    * caller's order when it hands out `seq`. An absent payload is `{}`, an absent
-   * `occurredAt` is now.
+   * `occurredAt` is `now`.
    */
-  static toAppendRecordset(events: readonly NewSessionEvent[]): string {
-    const now = new Date();
+  static toAppendRecordset(events: readonly NewSessionEvent[], now: Date): string {
     return JSON.stringify(
       events.map((event, ord) => ({
         ord,
@@ -83,7 +88,7 @@ export class WorkSessionEventMapper {
   }
 
   /** A row the batched append landed, as the log entry the fold reads. */
-  static appendedToDomain(sessionId: string, row: AppendedEventRow): WorkSessionEventEntity {
+  static appendedToDomain(sessionId: SessionId, row: AppendedEventRow): WorkSessionEventEntity {
     return WorkSessionEventEntity.create({
       id: row.id ?? '',
       createdAt: row.recordedAt,
@@ -107,14 +112,13 @@ export class WorkSessionEventMapper {
    * payload by the same fields the index reads; a name hit's words are the
    * name it carries.
    */
-  static searchRowOf(row: unknown): SessionSearchRow<SessionSearchHit> {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
+  static searchRowOf(record: SearchedRow): SessionSearchRow<SessionSearchHit> {
     const kind = String(record.kind);
     const at = record.at instanceof Date ? record.at : new Date(String(record.at));
     const text =
       kind === SESSION_NAME_HIT
         ? String(record.name ?? '')
         : sessionSearchText(kind, record.payload);
-    return { sessionId: String(record.sessionId), hit: { kind, at, text } };
+    return { sessionId: record.sessionId, hit: { kind, at, text } };
   }
 }

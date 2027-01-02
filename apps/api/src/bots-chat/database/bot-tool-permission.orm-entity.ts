@@ -1,4 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_TOOL_DECISIONS,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -20,7 +26,7 @@ import {
 @Index('IDX_bot_tool_permission_created_by', ['createdByUserId'], {
   where: `"createdByUserId" IS NOT NULL`,
 })
-@Check('CHK_bot_tool_permission_decision', `"decision" IN ('allow', 'ask', 'off')`)
+@Check('CHK_bot_tool_permission_decision', `"decision" IN (${sqlList(BOT_TOOL_DECISIONS)})`)
 @Check('CHK_bot_tool_permission_tool', `char_length("tool") > 0`)
 @Check(
   'CHK_bot_tool_permission_subject',
@@ -32,10 +38,10 @@ export class BotToolPermissionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 64 })
   tool!: string;
@@ -53,7 +59,7 @@ export class BotToolPermissionOrmEntity {
   subjectLabel!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

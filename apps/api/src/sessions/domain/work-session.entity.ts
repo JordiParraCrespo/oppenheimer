@@ -1,22 +1,29 @@
-import { randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
   type ErrorDefinition,
+  newId,
 } from '@oppenheimer/backend-ddd/domain';
 import type {
+  BotId,
+  HostId,
+  OrganizationId,
+  ProjectId,
   SessionAgentReport,
   SessionDecision,
   SessionGroup,
+  SessionId,
   SessionNotice,
   SessionPlace,
   SessionSharedFile,
   SessionState,
   SessionWatchedPull,
+  UserId,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
   type SessionUnattended,
   sessionQuietPeriod,
@@ -35,10 +42,10 @@ import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested
 import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
 import {
-  type AgentObservedState,
   foldSessionEvent,
   INITIAL_SESSION_FOLD,
   launchPermissionFor,
+  RUNNING_SESSION_STATES,
   SESSION_EVENT_KINDS,
   type SessionAgent,
   type SessionCloseRefusalFold,
@@ -55,22 +62,24 @@ import {
   type SessionTurnFold,
   sameTurn,
 } from './transcript/session-turn.policy';
-import type { WorkSessionEventEntity } from './work-session-event.entity';
+
+/** A log entry the database took. `recordedAt` is its time for the write, the row's `updatedAt` too. */
+export type RecordedLogEntry = SessionLogEntry & { recordedAt?: Date };
 
 export interface WorkSessionProps extends SessionFold {
-  organizationId: string;
+  organizationId: OrganizationId;
   /**
    * The project the session is listed under. Folded from `session.moved`; never
    * null on a row. A project is metadata, so nothing on disk depends on it.
    */
-  projectId: string;
-  createdByUserId: string;
+  projectId: ProjectId;
+  createdByUserId: UserId;
   /**
    * Guarded by a handler, not a key: see `WorkSessionOrmEntity`. Null only for
    * a cloud session the control plane launched at its vendor (Cursor's), which
    * no host starts; Claude Code's cloud session names the host that started it.
    */
-  hostId: string | null;
+  hostId: HostId | null;
   slug: string;
   agent: SessionAgent;
   /**
@@ -102,27 +111,27 @@ export interface WorkSessionProps extends SessionFold {
    * bot sessions from before it was kept. Immutable. A routine reads it to
    * tell its own bot's pull requests from a person's (`ownSessionGuard`).
    */
-  botId: string | null;
+  botId: BotId | null;
   /**
    * The session whose agent started this one (`session.spawn`), and null for
    * every other session, and once that session's row is gone. Immutable.
    */
-  parentSessionId: string | null;
+  parentSessionId: SessionId | null;
   /** How the host keeps a child, resent with every launch of it. Null for no child. */
   childOptions: SessionChildOptions | null;
   /**
    * The session's latest turn, as the repository last read it under the row
-   * lock. Null before the first prompt. Folded by `recordEvent` like every other
+   * lock. Null before the first prompt. Folded by `recordEvents` like every other
    * projection; the changed turns are written back by the repository.
    */
   latestTurn: SessionTurnFold | null;
 }
 
 export interface CreateWorkSessionProps {
-  organizationId: string;
-  projectId: string;
-  createdByUserId: string;
-  hostId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
+  createdByUserId: UserId;
+  hostId: HostId;
   slug: string;
   agent: SessionAgent;
   /**
@@ -140,7 +149,7 @@ export interface CreateWorkSessionProps {
   /** Absent is a person's session. */
   origin?: SessionOrigin;
   /** The bot that asked, with origin `bot` and only with it. */
-  botId?: string | null;
+  botId?: BotId | null;
   /** The session whose agent asked for this one, and how the host keeps it. */
   child?: SessionChild;
 }
@@ -153,22 +162,22 @@ export interface SessionChildOptions {
 }
 
 export interface SessionChild extends SessionChildOptions {
-  parentSessionId: string;
+  parentSessionId: SessionId;
 }
 
 /** A session in a vendor's cloud: no host, folder or checkout; its agent is the vendor's. */
 export interface CreateCloudSessionProps {
   /** Chosen before the vendor is asked, so the vendor's agent can carry it. */
-  id: string;
+  id: SessionId;
   /**
    * What the vendor started under that id; null for a Claude Code session
    * started on claude.ai that the browser extension brought here, which no
    * vendor run of ours describes.
    */
   cloudRun: SessionCloudRunEntity | null;
-  organizationId: string;
-  projectId: string;
-  createdByUserId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
+  createdByUserId: UserId;
   slug: string;
   agent: SessionAgent;
   name?: string;
@@ -179,7 +188,7 @@ export interface CreateCloudSessionProps {
   nameSource?: 'user' | 'model';
   idempotencyKey?: string | null;
   origin?: SessionOrigin;
-  botId?: string | null;
+  botId?: BotId | null;
 }
 
 /**
@@ -189,7 +198,7 @@ export interface CreateCloudSessionProps {
  * (Cursor's), whose log the API writes from what the vendor says about its
  * run.
  *
- * **`recordEvent` is the only mutator.** There are no setters:
+ * **`recordEvents` is the only mutator.** There are no setters:
  * every `work_session` column, launch checkout and sidebar inputs included,
  * is a projection of the append-only log, and a direct write would be a
  * second truth a replay disagrees with.
@@ -202,14 +211,14 @@ export interface CreateCloudSessionProps {
  * `uq (organizationId, slug)` is the tombstone that stops a new session inheriting a
  * retired directory name, and with it a stranger's agent conversation state.
  */
-export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
+export class WorkSessionEntity extends AggregateRoot<WorkSessionProps, SessionId> {
   /**
    * Turns the fold changed since the repository last took them. Not a prop: it
    * is the write-back list of one append, never part of what the row is.
    */
   private changedTurns = new Map<number, SessionTurnFold>();
 
-  static create(create: CreateEntityProps<WorkSessionProps>): WorkSessionEntity {
+  static create(create: CreateEntityProps<WorkSessionProps, SessionId>): WorkSessionEntity {
     return new WorkSessionEntity(create);
   }
 
@@ -226,7 +235,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       throw new ArgumentInvalidException('A folder session names its folder, and only it does');
     }
     const session = new WorkSessionEntity({
-      id: randomUUID(),
+      id: newId(),
       props: {
         ...INITIAL_SESSION_FOLD,
         // The request event states the launch; until it is folded, the level is
@@ -311,7 +320,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -319,11 +328,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.origin;
   }
 
-  get botId(): string | null {
+  get botId(): BotId | null {
     return this.props.botId;
   }
 
-  get parentSessionId(): string | null {
+  get parentSessionId(): SessionId | null {
     return this.props.parentSessionId;
   }
 
@@ -351,7 +360,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return turns;
   }
 
-  get projectId(): string {
+  get projectId(): ProjectId {
     return this.props.projectId;
   }
 
@@ -364,7 +373,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.checkouts[0]?.branch ?? null;
   }
 
-  get createdByUserId(): string {
+  get createdByUserId(): UserId {
     return this.props.createdByUserId;
   }
 
@@ -374,7 +383,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /** Null for a cloud session no host started; a host-only command asks {@link hostRefusal} first. */
-  get hostId(): string | null {
+  get hostId(): HostId | null {
     return this.props.hostId;
   }
 
@@ -461,7 +470,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /** What the agent was last observed doing, and since when that was confirmed; null until reported. */
-  get lastObservedState(): AgentObservedState | null {
+  get lastObservedState(): ObservedAgentState | null {
     return this.props.lastObservedState;
   }
 
@@ -563,13 +572,37 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Whether closing it is the control plane's alone to record. A cloud session
+   * Whether closing it is the control plane's alone to record, its host there or
+   * not (a removed host is `HostAccessPort.isRemoved`'s to say). A cloud session
    * keeps nothing on its host — no worktree, no branch of ours, no terminal —
    * so there is nothing for the host to push or remove, and nothing to wait for
    * it to answer. The session stays at its vendor, where it is archived.
    */
   get closesWithoutItsHost(): boolean {
     return this.place === 'cloud';
+  }
+
+  /**
+   * How the removal of its host leaves it: closed when a close is owed, since nobody
+   * is left to answer it, stopped when it still runs, and as it is (null) otherwise.
+   */
+  get endWithoutItsHost():
+    | typeof SESSION_EVENT_KINDS.CLOSED
+    | typeof SESSION_EVENT_KINDS.STOPPED
+    | null {
+    if (this.isResolved) return null;
+    if (this.closeRequest) return SESSION_EVENT_KINDS.CLOSED;
+    const running =
+      RUNNING_SESSION_STATES.some((state) => state === this.state) && this.stoppedAt === null;
+    return running ? SESSION_EVENT_KINDS.STOPPED : null;
+  }
+
+  /**
+   * Whether a restart sends its launch again: its host has not said it
+   * started it, so the launch is still owed to that host.
+   */
+  get restartLaunches(): boolean {
+    return this.state === 'starting';
   }
 
   /**
@@ -603,12 +636,12 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.checkouts.map((checkout) => checkout.directoryName);
   }
 
-  group(now: Date = new Date()): SessionGroup {
+  group(now: Date): SessionGroup {
     return sessionGroup(this.fold, now);
   }
 
   /** Whether this live session has sat quiet for `afterMinutes` and should appear in the Inbox. */
-  unattended(afterMinutes: number, now: Date = new Date()): SessionUnattended | null {
+  unattended(afterMinutes: number, now: Date): SessionUnattended | null {
     return sessionUnattended(this.id, this.fold, afterMinutes, now);
   }
 
@@ -683,19 +716,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Apply one log entry: delegates to {@link recordEvents} so single-entry and
-   * batch appends share the exact same domain event emission rules.
-   */
-  recordEvent(entry: SessionLogEntry): void {
-    this.recordEvents([entry]);
-  }
-
-  /**
    * Apply a batch of committed log entries in order. Asks for at most one
    * unattended check per batch when the final folded state enters or advances
    * a live quiet period; the handler times it from the deployment's setting.
    */
-  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
+  recordEvents(entries: readonly RecordedLogEntry[]): void {
     if (entries.length === 0) return;
     const beforeQuiet = sessionQuietPeriod(this.fold);
     for (const entry of entries) {
@@ -705,6 +730,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         payload: entry.payload,
         occurredAt: entry.occurredAt,
       });
+      if (entry.recordedAt) this.setUpdatedAt(entry.recordedAt);
     }
     const afterQuiet = sessionQuietPeriod(this.fold);
     if (
@@ -735,7 +761,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     }
     const folded = this.fold;
     this.foldTurn(entry);
-    this.setUpdatedAt(new Date());
     this.validate();
 
     // One per write, however many entries it lands: the row is re-read once.
@@ -826,7 +851,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     }
     if (this.props.checkouts.some((existing) => existing.id === checkout.id)) return;
     this.props.checkouts.push(checkout);
-    this.setUpdatedAt(new Date());
   }
 
   /** The key the API uses for its own log entries: the command that caused them. */
@@ -898,7 +922,7 @@ function terminalMatchOf(payload: unknown): { watchId: string; count: number } |
 }
 
 /** A session names the bot that started it only when a bot did; the row's CHECK holds the same. */
-function botIdOf(props: { origin?: SessionOrigin; botId?: string | null }): string | null {
+function botIdOf(props: { origin?: SessionOrigin; botId?: BotId | null }): BotId | null {
   if (!props.botId) return null;
   if (props.origin !== 'bot') {
     throw new ArgumentInvalidException('Only a bot session names the bot that started it');

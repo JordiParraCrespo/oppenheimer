@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
@@ -21,6 +22,7 @@ import { PoliciesGuard } from '../../../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../../../authz/interceptors/access-scope.interceptor';
 import { SessionShareNotFoundError } from '../../application/sharing-errors.factory';
+import { WRITE_SHARE_MAX_HOURS } from '../../domain/session-share.entity';
 import { SessionShareResponseDto } from '../../dtos/session-share.response.dto';
 import { SessionShareResponseMapper } from '../../dtos/session-share-response.mapper';
 import {
@@ -51,8 +53,7 @@ export class PutSessionShareHttpController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Share this session’s terminal',
-    description:
-      'Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.',
+    description: `Named people, or anyone signed in with the address. \`read\` watches; \`write\` types, as you, for named people only and for ${WRITE_SHARE_MAX_HOURS} hours at most. Sharing again replaces the settings and keeps the address.`,
   })
   @ApiResponse({ status: 200, type: SessionShareResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
@@ -63,10 +64,12 @@ export class PutSessionShareHttpController {
   })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'That session is closed', code: 'SESSIONS_005' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async put(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Body() body: PutSessionShareRequest,
   ): Promise<SessionShareResponseDto> {
     await this.commandBus.execute(

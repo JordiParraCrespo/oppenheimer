@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../../../__tests__/integration-services';
 import { outboxServiceFake } from '../../../../__tests__/platform-fakes.spec-support';
@@ -28,10 +31,10 @@ describe('sessions: sharing a session (integration)', () => {
   let dataSource: DataSource;
   let shares: SessionShareRepository;
   let sessions: WorkSessionRepository;
-  let organizationId: string;
-  let projectId: string;
-  let hostId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let projectId: ProjectId;
+  let hostId: HostId;
+  let userId: UserId;
 
   const outbox = () =>
     outboxServiceFake({
@@ -69,8 +72,9 @@ describe('sessions: sharing a session (integration)', () => {
     bypass: false,
   });
 
-  const share = (sessionId: string, settings: Partial<SessionShareSettings> = {}) =>
+  const share = (sessionId: SessionId, settings: Partial<SessionShareSettings> = {}) =>
     SessionShareEntity.share({
+      now: new Date(),
       organizationId,
       sessionId,
       sharedByUserId: userId,
@@ -98,6 +102,7 @@ describe('sessions: sharing a session (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
     shares = new SessionShareRepository(
       dataSource.getRepository(SessionShareOrmEntity),
@@ -110,10 +115,10 @@ describe('sessions: sharing a session (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
-    projectId = randomUUID();
+    organizationId = newId();
+    userId = newId();
+    hostId = newId();
+    projectId = newId();
 
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
@@ -190,7 +195,7 @@ describe('sessions: sharing a session (integration)', () => {
     });
   }
 
-  const setPeople = (sessionId: string, people: string[]) =>
+  const setPeople = (sessionId: SessionId, people: string[]) =>
     new SetSessionSharePeopleCommandHandler(new SessionLoaderResolver(sessions), shares).execute(
       new SetSessionSharePeopleCommand({ scope: scope(), sessionId, people }),
     );

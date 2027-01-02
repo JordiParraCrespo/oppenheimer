@@ -6,12 +6,18 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
-import { AllExceptionsFilter, QuietBootLogger, SanitizePipe } from '@oppenheimer/backend-core';
+import {
+  AllExceptionsFilter,
+  Clock,
+  QuietBootLogger,
+  SanitizePipe,
+} from '@oppenheimer/backend-core';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import { betterAuthAccountSelection } from './auth/infrastructure/account-selection.adapter';
+import { trustProxyHops } from './config/trust-proxy';
 import {
   exitWhenShutdownStalls,
   SHUTDOWN_SIGNALS,
@@ -45,12 +51,7 @@ async function bootstrap() {
     logger.warn({ message: 'Shutdown did not finish in time; exiting', deadlineMs }),
   );
 
-  // Trust the configured number of reverse-proxy hops so `req.ip` is the real
-  // client (the throttler keys on it, and API-token IP allowlists and audit
-  // logs record it). 0 means no proxy — leave `trust proxy` off so a direct
-  // client cannot spoof `X-Forwarded-For`.
-  const trustProxy = configService.get<number>('app.trustProxy') ?? 0;
-  if (trustProxy > 0) app.set('trust proxy', trustProxy);
+  trustProxyHops(app, configService.getOrThrow<number>('app.trustProxy'));
 
   app.use(helmet());
   app.enableCors({
@@ -66,7 +67,7 @@ async function bootstrap() {
   // Better Auth's handler (mounted on the adapter when the app initializes)
   // and before any guard: a Nest middleware never sees `/api/auth/*`. After
   // CORS, so a refusal carries the headers the console needs to read it.
-  app.use(betterAuthAccountSelection(new AllExceptionsFilter(configService)));
+  app.use(betterAuthAccountSelection(new AllExceptionsFilter(configService), app.get(Clock)));
 
   // The `local` storage backend hands the client an absolute `<publicUrl>/uploads/<key>`
   // pointing back here (`LocalStorageService`), since the documented Tier-1 serves the
@@ -76,8 +77,8 @@ async function bootstrap() {
   // Only the `avatars/` subtree is mounted, never the upload root: this route has no
   // guard, which suits avatars (public, loaded cross-origin by an `<img>`). Anything
   // else added here must be public by nature too, or it needs a guarded route.
-  if ((configService.get<string>('storage.provider') ?? 'local') === 'local') {
-    const uploadDir = resolve(configService.get<string>('storage.uploadDir') ?? './uploads');
+  if (configService.getOrThrow<string>('storage.provider') === 'local') {
+    const uploadDir = resolve(configService.getOrThrow<string>('storage.uploadDir'));
     app.useStaticAssets(resolve(uploadDir, 'avatars'), {
       prefix: '/uploads/avatars',
       // These files are public and loaded cross-origin by the SPA, so relax

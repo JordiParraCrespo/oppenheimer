@@ -493,12 +493,14 @@ on those routes are still `GITHUB_015`.
 repositories the App will never be installed on. `GITHUB_018` is GitHub
 answering `401` when a token is added or checked again: mistyped, expired,
 revoked, or an organisation's fine-grained token still waiting for an owner's
-approval; nothing is stored from it. `GITHUB_019` is also somebody else's
+approval; nothing is stored from it. Checking a token kept under a
+`GITHUB_USER_TOKEN_KEY` that has since been replaced answers it too, and changes
+nothing: remove the token and add it again. `GITHUB_019` is also somebody else's
 token. `GITHUB_021` means the server has no `GITHUB_USER_TOKEN_KEY` to seal
 tokens with. `GITHUB_022` answers a review, comment, merge or review session
 on a repository read through a token: those happen on GitHub. `GITHUB_023`
-means no token of the person's that GitHub still accepts opens the
-repository, or a pin names a token that does not open it.
+means no token of the person's that GitHub still accepts, and this server can
+still open, opens the repository, or a pin names a token that does not open it.
 
 ## Pull requests
 
@@ -925,6 +927,7 @@ history, and what it remembers, kept in the API; its turns run on its home host.
 | `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
 | `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
 | `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
+| `BOTS_057` <a id="bots_057" />       | The memory was changed since it was loaded | 409  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -941,7 +944,8 @@ the save was stale, the problem's `revision` extension is the revision that is
 current now. Reload and save again.
 
 `BOTS_009` is a fact added by hand to a bot that already keeps 500, both tiers
-together. Forget one first. A bot saving through `remember` is not refused: its
+together, or a save of the memory's document that would leave it with more. Forget
+one first. A bot saving through `remember` is not refused: its
 oldest log fact makes room, and only a memory of profile facts alone is full.
 
 `BOTS_010` is a model id the bot's provider does not offer
@@ -953,8 +957,9 @@ model provider's key, so no bot can answer. `BOTS_012` is a provider other than
 
 `BOTS_013` is a message to a bot whose provider has no key in the workspace;
 store one in Settings → Model providers. A turn that finds the key gone when
-it runs fails with the same words. `BOTS_014` is a turn that is not this bot's,
-or not in the caller's workspace.
+it runs fails with the same words, and so does one whose every key was stored
+under a `BOTS_PROVIDER_KEY` that has since been replaced: store it again.
+`BOTS_014` is a turn that is not this bot's, or not in the caller's workspace.
 
 `BOTS_015` is an approval (a Needs input card) that is not this bot's, or not
 in the caller's workspace. `BOTS_016` is a decision on one that was already
@@ -1020,7 +1025,7 @@ caller's workspace. `BOTS_039` is a name another of the bot's skills has: a
 skill's name is its slash command, so rename one of them. `BOTS_040` is a
 skill past the bot's fifty: delete one first.
 
-`BOTS_041` is an undo of a bot's dream (Settings → Memory) when its memory was
+`BOTS_041` is an undo of a bot's dream when its memory was
 never dreamed, or its latest dream was undone already: only the latest can be.
 
 `BOTS_042` is a delete of a bot that answers you on a Telegram bot. Choose
@@ -1071,6 +1076,12 @@ host that could not be read: offline, a runner from before the tab, or no
 answer in time; its `reason` extension says which. Listing the home
 (`GET /bots/:id/computer`) answers an offline or older host as a `state`
 instead, and `BOTS_056` only when the host did not answer in time.
+
+`BOTS_057` is `PATCH /bots/:id/memory`, the memory saved as one document, over a
+fact that was changed or forgotten since its `seenAt`, or that this bot does not
+keep: one another of your bots shares is changed on that bot. Nothing of the save
+was written; the problem's `factIds` extension names the facts. Read the memory again,
+and send the save with what they say now.
 
 ## Voice
 
@@ -1283,8 +1294,9 @@ send-as addresses (Gmail → Settings → Accounts).
 `MAIL_014` is a draft edited, sent or deleted after the card that approved
 sending it was raised: nothing was sent, and the bot asks again.
 
-`MAIL_015` is an approved send that was started and never confirmed: it may
-have gone. It is never sent a second time on its own; check Gmail's Sent.
+`MAIL_015` is an approved send that was started and never confirmed, because an
+earlier attempt stopped partway or Gmail did not answer this one: it may have
+gone. It is never sent a second time on its own; check Gmail's Sent.
 
 `MAIL_016` is a scheduled send's time that has passed by the time the person
 says yes, or that is more than 90 days ahead.
@@ -1415,11 +1427,18 @@ owner in the thread they asked in.
 | `SLACK_007` <a id="slack_007" /> | Slack’s rate limit was reached                | 429  |
 | `SLACK_008` <a id="slack_008" /> | The Slack event’s signature does not match    | 401  |
 
-`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept.
+`SLACK_001` is also an app whose token was kept under a `SLACK_TOKEN_KEY` since
+replaced: this server cannot open it, so connect the app again in the bot's Slack
+settings, or put the old key back.
+`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept,
+and an app connected before the key was taken away stops until it is back.
 `SLACK_004` is Slack refusing the bot token when it is connected, or later
 when the bot answers (the app was uninstalled, or its token revoked): the app
 then reads `revoked` until it is connected again; `upstreamCode` carries
-Slack's error. `SLACK_005` is one Slack app pasted for a second bot: each bot
+Slack's error. An app made before the manifest asked for reactions or for
+reading channels goes on without them (`missing_scope`) and stays connected;
+one that lacks the scope to answer reads `revoked` too, since every answer
+would be lost. `SLACK_005` is one Slack app pasted for a second bot: each bot
 needs its own. `SLACK_007` carries `Retry-After`. `SLACK_008` is answered to
 Slack, never to a person: a request not signed with the app's signing secret,
 or signed more than five minutes ago.
@@ -1747,7 +1766,7 @@ code keeps its meaning whatever the words beside it.
 | `DOCTOR_030` <a id="doctor_030" /> | This machine cannot run the runner | Running as root, or a system that is not macOS, Debian or Ubuntu. |
 | `DOCTOR_031` <a id="doctor_031" /> | A required tool is missing | `git` or `tmux`. |
 | `DOCTOR_032` <a id="doctor_032" /> | No coding agent is installed | Sessions open, with a shell and nobody to work. |
-| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB where sessions live, so no new session is made; or a write was refused for want of space. |
+| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB free where sessions live, less than a new one is likely to need; or a write was refused for want of space. Sessions are still made: nothing refuses one for a low disk. |
 | `DOCTOR_034` <a id="doctor_034" /> | The work folder cannot be written | A read-only mount or another owner. |
 | `DOCTOR_040` <a id="doctor_040" /> | Sessions are not being saved | Writing `~/.oppenheimer/state` fails. Sessions go on, and a restart would forget what changed since. |
 | `DOCTOR_041` <a id="doctor_041" /> | A session's file was damaged | Set aside in the last week; the session was restored from its copy where there was one. |
@@ -1767,15 +1786,21 @@ with their own codes rather than as a blanket 500:
 | `GENERIC.ARGUMENT_OUT_OF_RANGE` <a id="generic_argument_out_of_range" /> | 400  |
 | `GENERIC.CONFLICT` <a id="generic_conflict" />                           | 409  |
 | `GENERIC.NOT_FOUND` <a id="generic_not_found" />                         | 404  |
+| `GENERIC.PAYLOAD_TOO_LARGE` <a id="generic_payload_too_large" />         | 413  |
 | `GENERIC.VERSION_CONFLICT` <a id="generic_version_conflict" />         | 409  |
+
+`GENERIC.PAYLOAD_TOO_LARGE` is a body read raw that passed its route's limit: a
+GitHub or Slack delivery, or the bundle of a bot's home. A routine's webhook
+answers its own code instead (`AUTOMATIONS_012`).
 
 `GENERIC.VERSION_CONFLICT` is a versioned write (`writeVersioned`) refused
 because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
 code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
-times changed under both tries at an edit of them. Nothing was written either
-way.
+times changed under both tries at an edit of them, and so does
+`POST /v1/bots/{id}/follow-ups/{followUpId}/cancel`, when the follow-up moved
+under every try to cancel it. Nothing was written in either case.
 
 ## Handling errors as a client
 
@@ -1855,9 +1880,9 @@ raised.
 These are not an `AppError` at all:
 
 - **Domain invariants**, the `GENERIC.*` codes above.
-- **A webhook body over its size limit** (413), **the metrics endpoint without
-  its token** (404) and **an invalid key in local file storage** (400): the
-  framework's own exceptions, answered with no `code`.
+- **The metrics endpoint without its token** (404) and **an invalid key in
+  local file storage** (400): the framework's own exceptions, answered
+  with no `code`.
 - **Faults**, a plain `Error`: a broken invariant in the code, a missing
   setting at boot, a queue job or the relay failing. One that reaches a
   request is a `500` that says nothing but its correlation id.

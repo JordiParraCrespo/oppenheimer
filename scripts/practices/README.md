@@ -17,7 +17,20 @@ Often a practice holds one half and a question asks the other. Start with the te
 
 ## A practice
 
-One file, `<id>.mjs`. The comment at the top of `scripts/checks/repo/practices.mjs` lists its fields; `nested-ternary.mjs` is a short one to copy.
+One file, `<area>/<id>.mjs`, with its test and its ledger beside it:
+
+| Area | What its practices are about |
+| --- | --- |
+| `api/` | the API's layers, ports, events, jobs, settings, time, ids, logs and calls to vendors |
+| `http/` | what the API takes and answers: controllers, DTOs, contracts, errors |
+| `database/` | what a repository runs: statements, tables and migrations |
+| `console/` | what people see: screens, controls, state, forms and copy |
+| `tests/` | specs and fakes |
+| `code/` | any code: types, names, numbers, comments, copies, and what is listed of it |
+
+A practice that fits two goes beside the one most like it. No two have one name, whatever their areas. One may move with its test and its ledger: what main counted is found by the name.
+
+The comment at the top of `scripts/checks/repo/practices.mjs` lists its fields; `code/nested-ternary.mjs` is a short one to copy.
 
 1. Write it, then read what it finds in the whole tree: `node scripts/checks/repo/practices.mjs --only <id> --list`. If one hit in ten is code you would leave as it is, narrow it, or write a question instead.
 2. Write `<id>.test.mjs` with `support/harness.mjs`: the code it must find, and the code beside it that it must leave alone.
@@ -110,7 +123,7 @@ A hit that no reason can excuse, in a practice where the others can be, is repor
 
 ## The tests
 
-`pnpm check:practices` runs on every branch: the practices over the whole tree, and the tests that read this repository, such as `samples.test.mjs`. The tests of the tools take minutes, so they run on `main` and on a branch that changes a tool (`isTool` in `scripts/ci/selection.mjs`). They are `pnpm test:practices` for this folder, the review step and `stale-sentences.mjs`, `pnpm check:tests-prove` for `tests-prove.mjs`, and `pnpm check:hooks` for the hooks.
+`pnpm check:practices` runs on every branch: the practices over the whole tree, and the tests that read this repository, such as `samples.test.mjs`. The tests of the tools take minutes, so they run on `main` and on a branch that changes a tool or something else that they may read (`toolTestsNeeded` in `scripts/ci/selection.mjs`). They are `pnpm test:practices` for this folder, the review step and `stale-sentences.mjs`, `pnpm check:tests-prove` for `tests-prove.mjs`, and `pnpm check:hooks` for the hooks.
 
 A test that asks whether something is still in the repository belongs to the first. Give it a quick file of its own and name that file in `check:practices`. Among the others, the branch that breaks it would pass. The same goes for a test that reads a ledger or `held.json`: many branches change those, so neither counts as a tool.
 

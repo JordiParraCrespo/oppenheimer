@@ -23,6 +23,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_IMAGE_MAX_BYTES, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -66,8 +67,7 @@ export class UploadBotAttachmentHttpController {
   })
   @ApiOperation({
     summary: 'Upload an image for a message to a bot',
-    description:
-      'A PNG, JPEG, GIF or WebP image of up to 5 MB, judged by its bytes. Send it by naming its id in `attachmentIds` on `POST /bots/:id/messages`; one never sent is deleted after a day.',
+    description: `A PNG, JPEG, GIF or WebP image of up to ${BOT_IMAGE_MAX_BYTES / 1024 / 1024} MB, judged by its bytes. Send it by naming its id in \`attachmentIds\` on \`POST /bots/:id/messages\`; one never sent is deleted after a day.`,
   })
   @ApiResponse({ status: 201, type: BotAttachmentResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
@@ -79,9 +79,14 @@ export class UploadBotAttachmentHttpController {
     code: 'BOTS_028',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The image was removed before it could be read back',
+    code: 'BOTS_026',
+  })
   async upload(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<BotAttachmentResponseDto> {
     // `BotAttachmentInterceptor` has already refused a request with no file.

@@ -65,7 +65,7 @@ export const BotErrors = {
     message: 'No such model provider',
     httpStatus: 404,
   },
-  /** The bot's provider has no key in the workspace, so it cannot answer. */
+  /** The bot's provider has no key in the workspace that this server can open, so it cannot answer. */
   PROVIDER_KEY_MISSING: {
     code: 'BOTS_013',
     message: "The bot's model provider has no key",
@@ -334,5 +334,11 @@ export const BotErrors = {
     code: 'BOTS_056',
     message: 'The bot’s host could not be read',
     httpStatus: 503,
+  },
+  /** A fact the save names was changed or forgotten since it was read, or this bot does not keep it; nothing was saved. */
+  MEMORY_CONFLICT: {
+    code: 'BOTS_057',
+    message: 'The memory was changed since it was loaded',
+    httpStatus: 409,
   },
 } as const satisfies Record<string, ErrorDefinition>;

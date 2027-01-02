@@ -4,25 +4,31 @@ import {
   FakeBotEngine,
   type FakeScriptEvent,
 } from '@oppenheimer/backend-agents';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type Clock, Duration, FakeClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../bots/application/model-access/turn-credentials.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import {
   botMessageRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import {
   botChannelReplyResolverFake,
   botTurnAftermathPolicyFake,
+  botTurnContextResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/channels/bot-channel-as-it-goes.factory';
 import { BotSteeringFactory } from '../../../application/turns/bot-steering.factory';
-import type { BotTurnContextResolver } from '../../../application/turns/bot-turn-context.resolver';
+import { BotTurnClosePolicy } from '../../../application/turns/bot-turn-close.policy';
 import { BotTurnFailureReportPolicy } from '../../../application/turns/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../../application/turns/bot-turn-key-failover.resolver';
+import { BotTurnStoreResolver } from '../../../application/turns/bot-turn-store.resolver';
 import { TurnCancelWatchFactory } from '../../../application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from '../../../application/turns/turn-write.factory';
 import {
@@ -34,7 +40,6 @@ import type {
   BotTurnRepositoryPort,
 } from '../../../database/bot-turn.repository.port';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { RunBotTurnCommand } from '../run-bot-turn.command';
 import { RunBotTurnCommandHandler } from '../run-bot-turn.command-handler';
 
@@ -64,9 +69,9 @@ class RecordingReporter extends ErrorReporter {
 
 function queued(status: 'queued' | 'running' = 'queued') {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -90,8 +95,11 @@ function setup(
     takesSteers?: boolean;
     /** The provider's keys, in the order a turn tries them; one unless said. */
     keys?: string[];
+    /** The time as the turn reads it; one that stands still unless said. */
+    clock?: Clock;
   } = {},
 ) {
+  const { clock = CALL_CLOCK } = options;
   const keys = options.keys ?? ['key'];
   let current = 0;
   const credentialOf = (index: number) => ({ apiKey: keys[index], keyId: `id-${keys[index]}` });
@@ -126,24 +134,23 @@ function setup(
   } satisfies Partial<BotMessageRepositoryPort>;
   /** What reached the bot's stream, in order. */
   const heard: string[] = [];
-  const stream = {
-    publish: vi.fn(async (_botId: string, event: { type: string }) => {
+  const stream = botStreamFake({
+    publish: async (_botId: string, event: { type: string }) => {
       heard.push(event.type);
-    }),
-    write: vi.fn(async (_botId: string, _turnId: string, block: number, text: string) => {
+    },
+    write: async (_botId: string, _turnId: string, block: number, text: string) => {
       heard.push(`write ${block} ${text}`);
-    }),
-    settle: vi.fn(async () => {
+    },
+    settle: async () => {
       heard.push('settle');
-    }),
-    forget: vi.fn(async () => {
+    },
+    forget: async () => {
       heard.push('forget');
-    }),
-    inFlight: vi.fn(async () => []),
-    subscribe: vi.fn(),
-  } satisfies BotStreamPort;
-  const context = {
-    resolve: vi.fn(async () => {
+    },
+    inFlight: async () => [],
+  });
+  const context = botTurnContextResolverFake({
+    resolve: async () => {
       if (options.resolve) throw options.resolve;
       if (options.nothingToSay) return null;
       return {
@@ -160,27 +167,28 @@ function setup(
         takesSteers: options.takesSteers ?? true,
         credential: credentialOf(current),
       };
-    }),
-  };
+    },
+  });
   const summaries = botTurnAftermathPolicyFake({ afterTurn: async () => undefined });
-  // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
-  const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
+  const writes = new TurnWriteFactory(botMessageRepositoryFake(messages), stream, clock);
+  const store = new BotTurnStoreResolver(botTurnRepositoryFake(turns));
   const handler = new RunBotTurnCommandHandler(
-    botTurnRepositoryFake(turns),
-    stream,
-    contexts,
+    store,
+    context,
     new TurnCancelWatchFactory(botTurnRepositoryFake(turns)),
-    summaries,
+    new BotTurnClosePolicy(store, stream, writes, summaries),
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
       turnCredentialsFake(credentials),
-      contexts,
+      context,
       new BotSteeringFactory(botTurnRepositoryFake(turns)),
+      clock,
     ),
-    new TurnWriteFactory(botMessageRepositoryFake(messages), stream),
+    writes,
     new BotTurnFailureReportPolicy(reporter),
     new BotChannelAsItGoesFactory(botChannelReplyResolverFake()),
+    clock,
   );
   return { handler, turns, messages, stream, summaries, heard, context, reporter, credentials };
 }
@@ -199,29 +207,38 @@ describe('RunBotTurnCommandHandler', () => {
   // What breaks this: a workspace with a second key still sees "out of credit" and no answer.
   it('runs the turn again on the next key when the first is out of credit, saying nothing of it', async () => {
     const turn = queued();
+    const clock = new FakeClock(CALL_CLOCK.now());
+    const refusedAt = clock.now().add(Duration.minutes(1)).toDate();
+    const answeredAt = clock.now().add(Duration.minutes(2)).toDate();
     const { handler, messages, credentials, context } = setup(
       turn,
-      (request) =>
-        request.apiKey === 'spent'
+      (request) => {
+        // Each attempt takes the provider a minute.
+        clock.advance(Duration.minutes(1));
+        return request.apiKey === 'spent'
           ? [outOfCredit]
           : [
               { type: 'text.done', text: 'Hello' },
               { type: 'done', reason: 'completed' },
-            ],
-      { keys: ['spent', 'fresh'] },
+            ];
+      },
+      { keys: ['spent', 'fresh'], clock },
     );
     await run(handler, turn.id);
     expect(credentials.spent).toHaveBeenCalledWith(
       turn.organizationId,
       'glm',
       { apiKey: 'spent', keyId: 'id-spent' },
-      expect.any(Date),
+      refusedAt,
     );
     // Read afresh, so the turn's reviewers and subagents run on the new key too.
-    expect(context.resolve).toHaveBeenCalledTimes(2);
+    expect(context.resolve.mock.calls).toEqual([
+      [turn, CALL_AT],
+      [turn, refusedAt],
+    ]);
     expect(messages.insert).toHaveBeenCalledTimes(1);
     expect(messages.insert).toHaveBeenCalledWith(expect.objectContaining({ content: 'Hello' }));
-    expect(turn).toMatchObject({ status: 'completed' });
+    expect(turn).toMatchObject({ status: 'completed', startedAt: CALL_AT, endedAt: answeredAt });
     expect(credentials.worked).toHaveBeenCalledWith(turn.organizationId, 'glm', {
       apiKey: 'fresh',
       keyId: 'id-fresh',
@@ -301,7 +318,7 @@ describe('RunBotTurnCommandHandler', () => {
     await run(handler, turn.id);
     expect(engine).not.toHaveBeenCalled();
     expect(messages.insert).not.toHaveBeenCalled();
-    expect(turn).toMatchObject({ status: 'completed' });
+    expect(turn).toMatchObject({ status: 'completed', endedAt: CALL_AT });
     expect(summaries.afterTurn).toHaveBeenCalledWith(turn, expect.any(String));
   });
 
@@ -348,11 +365,11 @@ describe('RunBotTurnCommandHandler', () => {
 
   it('puts a steer its sender sent after the line of the call that carried it, and opens a new line after it', async () => {
     const turn = queued();
-    const steerOf = (requestedByUserId: string | null) =>
+    const steerOf = (requestedByUserId: UserId | null) =>
       BotTurnEntity.queue({
         organizationId: turn.organizationId,
         botId: turn.botId,
-        requestedByUserId: requestedByUserId ?? randomUUID(),
+        requestedByUserId: requestedByUserId ?? newId(),
         provider: 'glm',
         model: 'glm-5.3',
         effort: null,
@@ -403,10 +420,13 @@ describe('RunBotTurnCommandHandler', () => {
     expect(turn).toMatchObject({ status: 'completed' });
   });
 
-  it('leaves the turn queued, and runs nothing, when the bot is busy', async () => {
+  it.each([
+    ['the bot is busy', 'busy'],
+    ['another worker has it', 'lost'],
+  ] as const)('leaves the turn, and runs nothing, when %s', async (_, claim) => {
     const turn = queued();
     const script = vi.fn(() => [] as FakeScriptEvent[]);
-    const { handler, turns, summaries } = setup(turn, script, { claim: 'busy' });
+    const { handler, turns, summaries } = setup(turn, script, { claim });
     await run(handler, turn.id);
     expect(script).not.toHaveBeenCalled();
     expect(turns.finish).not.toHaveBeenCalled();
@@ -419,9 +439,9 @@ describe('RunBotTurnCommandHandler', () => {
     const { handler, turns } = setup(turn, script);
     await run(handler, turn.id);
     expect(script).not.toHaveBeenCalled();
-    expect(turn).toMatchObject({ status: 'failed' });
+    expect(turn).toMatchObject({ status: 'failed', endedAt: CALL_AT });
     expect(turn.error).toMatch(/interrupted/);
-    expect(turns.finish).toHaveBeenCalledTimes(1);
+    expect(turns.finish).toHaveBeenCalledExactlyOnceWith(turn, expect.any(String));
   });
 
   it('fails with the engine’s reason', async () => {
@@ -475,7 +495,11 @@ describe('RunBotTurnCommandHandler', () => {
     const reset = new Error('connection reset');
     const { handler, turns, reporter } = setup(turn, () => [], { resolve: reset });
     await run(handler, turn.id);
-    expect(turn).toMatchObject({ status: 'failed', error: 'connection reset' });
+    expect(turn).toMatchObject({
+      status: 'failed',
+      error: 'connection reset',
+      endedAt: CALL_AT,
+    });
     expect(turns.finish).toHaveBeenCalledWith(turn, expect.any(String));
     expect(reporter.reports).toEqual([
       { error: reset, context: expect.objectContaining({ level: 'error' }) },

@@ -4,8 +4,10 @@ import {
   MAIL_SCHEDULE_MAX_DAYS,
   MAIL_SENDS_PER_DAY,
   type MailPlanAttachment,
+  type MailPlanKind,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { MailErrors } from './mail.errors';
 import type { MailSendStatus } from './mail-send.entity';
 
 /**
@@ -48,6 +50,26 @@ export function priorSendRefusal(status: MailSendStatus): string | null {
     : 'An earlier attempt at this send failed. Check Sent in Gmail, then ask again.';
 }
 
+/**
+ * Whether Gmail's answer to the request that sends leaves open that the
+ * message went: no answer came (null: a deadline, a dropped connection), or
+ * Gmail failed while it had the message (5xx). Any other refusal is before
+ * Gmail takes it.
+ */
+export function sendAnswerLeavesOpen(status: number | null): boolean {
+  return status === null || status >= 500;
+}
+
+/**
+ * Whether a failed send proves that nothing went out, by its code. Only
+ * `MAIL_015` does not: Gmail was asked to send and never said what became of
+ * it (`sendAnswerLeavesOpen`). Anything else stopped before that request, or
+ * is Gmail refusing it: its quota, a 4xx, a grant that is gone.
+ */
+export function provesUnsent(code: string | undefined): boolean {
+  return code !== MailErrors.SEND_UNCONFIRMED.code;
+}
+
 /** The window the daily cap counts over. */
 export function dayBefore(now: Date): Date {
   return Time.fromDate(now).subtract(Duration.days(1)).toDate();
@@ -55,7 +77,7 @@ export function dayBefore(now: Date): Date {
 
 /** What a bot asks to write: a new message, an answer, or a forward. */
 export interface MailRequest {
-  kind: 'new' | 'reply' | 'reply_all' | 'forward';
+  kind: Exclude<MailPlanKind, 'draft'>;
   /** The message answered or forwarded. */
   messageId: string | null;
   to: string[];

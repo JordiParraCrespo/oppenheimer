@@ -1,12 +1,19 @@
 import {
   type BotMessageEntity,
   type BotToolStep,
+  botSubagentFailure,
+  firstLine,
+  stepFailure,
   type ToolAction,
   toolAction,
+  wasAsked,
 } from '@oppenheimer/frontend-consumer';
+import { webSearchWords } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
+import { causeText } from '../../../../lib/cause-text';
 import { routineEventText } from '../../../../lib/routine-event';
+import { askedWords } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
 import { questionEventText } from './question-event';
 
@@ -23,29 +30,50 @@ import { questionEventText } from './question-event';
 export interface ChatExportWords {
   botName: string;
   formatTime: (date: Date) => string;
+  /** An instant days away, when only its date matters. */
+  formatDay: (date: Date) => string;
   t: TFunction;
+}
+
+/** The words and what they acted on, its first line only: each call is one item of the file's list. */
+function onOneLine(words: string, target: string | undefined): string {
+  return [words, firstLine(target ?? null)].filter(Boolean).join(' ');
+}
+
+function searchedFor(query: string | undefined, t: TFunction): string {
+  const { key, values } = webSearchWords(query, 'done');
+  return t(key, values);
+}
+
+/** What a call that is only on a card asked to do. */
+function askedOf(step: BotToolStep, action: ToolAction, t: TFunction): string {
+  const { key, values } = askedWords(step, action);
+  const target = action.kind === 'page' ? action.address : undefined;
+  return onOneLine(t(key, values), action.kind === 'command' ? action.command : target);
 }
 
 /** A call in the words the chat's trace has for its kind. */
 function saidOf(action: ToolAction, t: TFunction): string {
   switch (action.kind) {
     case 'search':
-      return action.query
-        ? t('bots.chat.activity.searchedFor', { query: action.query })
-        : t('bots.chat.activity.searched');
+      return searchedFor(action.query, t);
+    case 'page':
+      return onOneLine(t('common.chat.tools.done.page'), action.address);
+    case 'command':
+      return onOneLine(t('common.chat.tools.done.command'), action.command);
     case 'plan':
-      return t('bots.chat.activity.planned');
+      return t('common.chat.tools.done.plan');
     case 'delegate':
-      return t('bots.chat.activity.delegated', { count: action.tasks });
+      return t('common.chat.tools.group.agents', { count: action.tasks });
     case 'tool':
-      return action.target ? `${action.label} ${action.target}` : action.label;
+      return onOneLine(action.label, action.target);
   }
 }
 
 /** Why a call did not go through: a rate limit, with when it lifts, or a failure; null when it did. */
 function markOf(
   step: BotToolStep,
-  { formatTime, t }: Omit<ChatExportWords, 'botName'>,
+  { formatTime, formatDay, t }: Omit<ChatExportWords, 'botName'>,
 ): string | null {
   if (step.rateLimit) {
     return t('bots.chat.activity.stepLimited', {
@@ -53,21 +81,29 @@ function markOf(
       time: formatTime(step.rateLimit.resetAt),
     });
   }
-  return step.isError ? t('bots.chat.activity.stepFailed') : null;
+  const failure = stepFailure(step);
+  if (!failure) return null;
+  const why = causeText(failure, t, { time: formatTime, day: formatDay });
+  return [t('common.chat.tools.failed'), why].filter(Boolean).join(': ');
 }
 
 /**
  * One call, as the chat's trace says it, marked when it failed or when a
  * system's rate limit stopped it (a wait, with its time); a `delegate` call
- * with a line under it per subagent and how it ended.
+ * with a line under it per subagent, how it ended and why when it failed.
  */
 function stepLine(step: BotToolStep, words: Omit<ChatExportWords, 'botName'>): string {
   const { t } = words;
-  const children = (step.subagents ?? []).map(
-    (run) => `\n  - ${run.task} (${t(`bots.chat.activity.subagent.${run.status}`)})`,
-  );
+  const children = (step.subagents ?? []).map((run) => {
+    const failure = botSubagentFailure(run);
+    const why = failure && causeText(failure, t, { time: words.formatTime, day: words.formatDay });
+    const ended = [t(`bots.chat.activity.subagent.${run.status}`), why].filter(Boolean).join(': ');
+    return `\n  - ${run.task} (${ended})`;
+  });
   const mark = markOf(step, words);
-  return `- ${saidOf(toolAction(step), t)}${mark ? ` (${mark})` : ''}${children.join('')}`;
+  const action = toolAction(step);
+  const said = wasAsked(step) ? askedOf(step, action, t) : saidOf(action, t);
+  return `- ${said}${mark ? ` (${mark})` : ''}${children.join('')}`;
 }
 
 /** Who said it: you, the bot, another bot that messaged or answered it, or Oppenheimer. */
@@ -87,7 +123,9 @@ function body(message: BotMessageEntity, words: Omit<ChatExportWords, 'botName'>
   const { event } = message;
   if (message.role === 'event' && event?.kind === 'routine') return routineEventText(event, t);
   if (message.role === 'event' && event?.kind === 'approval') {
-    return t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
+    const line = t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
+    const why = causeText(event, t, { time: words.formatTime, day: words.formatDay });
+    return why ? `${line}\n${why}` : line;
   }
   if (message.role === 'event' && event?.kind === 'question') return questionEventText(event, t);
   if (message.role === 'event' && event?.kind === 'form') return formEventText(event, t);
@@ -114,9 +152,9 @@ export function chatExportHeader({ botName, formatTime, t }: ChatExportWords, ex
 /** One message's piece of the file, after a blank line; empty for a message with nothing to say. */
 export function chatExportChunk(
   message: BotMessageEntity,
-  { botName, formatTime, t }: ChatExportWords,
+  { botName, formatTime, formatDay, t }: ChatExportWords,
 ): string {
-  const text = body(message, { formatTime, t });
+  const text = body(message, { formatTime, formatDay, t });
   if (!text) return '';
   return `\n**${author(message, botName, t)}** · ${formatTime(message.createdAt)}\n\n${text}\n`;
 }

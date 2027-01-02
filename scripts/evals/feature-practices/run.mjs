@@ -27,11 +27,11 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { movesSince } from '../../../.agents/hooks/change-since.mjs';
+import { isListening } from '../../lib/ports.mjs';
 import { isGenerated } from '../../practices/support/paths.mjs';
 import {
   comparisonText,
@@ -315,18 +315,6 @@ async function changeOf(dir, apart = []) {
   };
 }
 
-const listening = (port) =>
-  new Promise((done) => {
-    const socket = connect({ host: '127.0.0.1', port, timeout: 1000 });
-    const end = (open) => {
-      socket.destroy();
-      done(open);
-    };
-    socket.on('connect', () => end(true));
-    socket.on('error', () => end(false));
-    socket.on('timeout', () => end(false));
-  });
-
 const row = (group, name, result) => ({
   group,
   name,
@@ -491,7 +479,7 @@ async function runChecks(dir, change, task, checks) {
 
 async function integrationSpecs(dir, modules) {
   const name = 'integration specs on a real Postgres';
-  const isUp = (await listening(5432)) && (await listening(6379));
+  const isUp = (await isListening(5432)) && (await isListening(6379));
   if (!isUp)
     return { group: 'tests', name, skipped: 'Postgres or Redis is not listening on 127.0.0.1' };
   const env = {

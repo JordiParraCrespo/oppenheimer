@@ -1,5 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { WhatsappMediaKind } from '@oppenheimer/shared/protocol';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX, type WhatsappChatKind } from '@oppenheimer/shared';
+import {
+  WHATSAPP_MESSAGE_ID_MAX_CHARS,
+  type WhatsappMediaKind,
+} from '@oppenheimer/shared/protocol';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -23,7 +28,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
 @Index('IDX_whatsapp_message_switches_to_bot', ['switchesToBotId'], {
   where: '"switchesToBotId" IS NOT NULL',
 })
-@Check('CHK_whatsapp_message_chat_kind', `"chatKind" IN ('direct', 'group')`)
+@Check('CHK_whatsapp_message_chat_kind', `"chatKind" IN (${sqlList(WHATSAPP_CHAT_KINDS)})`)
 // Not on `sentByBotId`: deleting the bot sets it null and keeps the reply.
 @Check('CHK_whatsapp_message_reply', `NOT "isReply" OR "fromMe"`)
 export class WhatsappMessageOrmEntity {
@@ -34,21 +39,21 @@ export class WhatsappMessageOrmEntity {
   accountId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: WHATSAPP_MESSAGE_ID_MAX_CHARS })
   externalId!: string;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: WHATSAPP_JID_MAX })
   chatId!: string;
 
   @Column({ type: 'varchar', length: 8 })
-  chatKind!: 'direct' | 'group';
+  chatKind!: WhatsappChatKind;
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   chatName!: string | null;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: WHATSAPP_JID_MAX })
   senderId!: string;
 
   @Column({ type: 'varchar', length: 200, nullable: true })
@@ -63,14 +68,14 @@ export class WhatsappMessageOrmEntity {
   @Column({ type: 'varchar', length: 16, nullable: true })
   media!: WhatsappMediaKind | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: WHATSAPP_MESSAGE_ID_MAX_CHARS, nullable: true })
   quotedId!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE })
   sentAt!: Date;
 
   @Column({ type: 'uuid', nullable: true })
-  sentByBotId!: string | null;
+  sentByBotId!: BotId | null;
 
   /** How long a voice note runs, in seconds; null on anything else. */
   @Column({ type: 'integer', nullable: true })
@@ -90,7 +95,7 @@ export class WhatsappMessageOrmEntity {
 
   /** The bot the owner's "Name: …" switched the chat to, resolved when it was stored. */
   @Column({ type: 'uuid', nullable: true })
-  switchesToBotId!: string | null;
+  switchesToBotId!: BotId | null;
 
   /** The bot's answer to the owner's message, which does not count toward its sends a day. */
   @Column({ type: 'boolean', default: false })

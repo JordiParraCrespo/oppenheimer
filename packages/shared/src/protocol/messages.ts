@@ -5,13 +5,14 @@ import {
   SESSION_EFFORTS,
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
-import { FIELD_BOUNDS } from '../schemas/primitives.js';
+import { FIELD_BOUNDS, MODEL_ID_MAX } from '../schemas/primitives.js';
 import {
   botComputerFileSchema,
   botComputerLookSchema,
   botComputerReadSchema,
   botComputerViewSchema,
   botHomeBackupSchema,
+  botHomeSlug,
   botHomeWriteSchema,
   botHomeWrittenSchema,
   botJobEndedSchema,
@@ -41,10 +42,14 @@ import {
   deviceInputSchema,
   deviceSelectSchema,
 } from './devices.js';
-import { wireInstant, wireUuid } from './formats.js';
+import { DIRECTORY_NAME_MAX_CHARS, FS_FIND_MIN_QUERY } from './folder-names.js';
+import { wireInstant, wireStreamId, wireUuid } from './formats.js';
+import { DETAIL_MAX_CHARS, REASON_MAX_CHARS } from './free-text.js';
 import { hintSchema } from './hint.js';
 import {
+  HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS,
   HOST_DEVICE_SCREEN_WIDTH_PATTERN,
+  HOST_IDLE_STOP_MAX_CHARS,
   HOST_IDLE_STOP_PATTERN,
   HOST_PREFERENCE_NAMES,
   HOST_PREFERENCE_SWITCHES,
@@ -75,15 +80,20 @@ import {
   gitAuthorSchema,
   githubRepoIdSchema,
   gitRefSchema,
+  HOST_ID_MAX_CHARS,
   hostFactsSchema,
   hostPathSchema,
+  ICE_SERVER_URL_MAX_CHARS,
+  ICE_SERVERS_MAX,
   launchOptionsSchema,
   promptTextSchema,
   protocolAgentSchema,
   protocolRangeSchema,
+  SDP_MAX_CHARS,
   sessionIdSchema,
   sessionSnapshotSchema,
   sessionWindowSchema,
+  TERMINAL_CELLS_MAX,
   windowAgentSchema,
   windowIndexSchema,
 } from './primitives.js';
@@ -471,6 +481,15 @@ export function knownCapabilities(named: readonly string[]): RunnerCapability[] 
   );
 }
 
+/** The longest version of a runner, as a hello names its own and `host.update` asks for one. */
+const RUNNER_VERSION_MAX_CHARS = 64;
+
+/** The longest id a runner gives one run of its process. */
+const RUN_ID_MAX_CHARS = 64;
+
+/** The longest name of one capability. */
+const CAPABILITY_NAME_MAX_CHARS = 64;
+
 /**
  * The first message after the upgrade. The control plane reconciles the
  * snapshot against its own state rather than replaying a queue, and refuses a
@@ -479,10 +498,10 @@ export function knownCapabilities(named: readonly string[]): RunnerCapability[] 
  */
 export const helloSchema = z.object({
   type: z.literal('hello'),
-  runnerVersion: z.string().min(1).max(64),
+  runnerVersion: z.string().min(1).max(RUNNER_VERSION_MAX_CHARS),
   protocol: protocolRangeSchema,
   /** A random id the runner mints at process start; event idempotency keys are `<runId>:<n>`. */
-  runId: z.string().min(1).max(64),
+  runId: z.string().min(1).max(RUN_ID_MAX_CHARS),
   host: hostFactsSchema,
   /** Every session this host holds, however the control plane thinks they stand. */
   sessions: z.array(sessionSnapshotSchema),
@@ -494,17 +513,23 @@ export const helloSchema = z.object({
    * comes. Absent is none. Open-ended on purpose; read through
    * `knownCapabilities`.
    */
-  capabilities: z.array(z.string().min(1).max(64)).max(HELLO_CAPABILITIES_MAX).default([]),
+  capabilities: z
+    .array(z.string().min(1).max(CAPABILITY_NAME_MAX_CHARS))
+    .max(HELLO_CAPABILITIES_MAX)
+    .default([]),
 });
 
 export type HelloMessage = z.infer<typeof helloSchema>;
+
+/** The longest name of the channel a host's releases come from. */
+export const RELEASE_CHANNEL_MAX_CHARS = 64;
 
 /** Every 15 s. What changes about a host and its sessions while nothing is asked of it. */
 export const heartbeatSchema = z.object({
   type: z.literal('heartbeat'),
   sentAt: wireInstant(),
   /** The update channel this host follows, so the control plane can offer the right release. */
-  channel: z.string().min(1).max(64),
+  channel: z.string().min(1).max(RELEASE_CHANNEL_MAX_CHARS),
   /**
    * The host's facts, re-read — **the same `Facts` shape registration sends**, not
    * a thinner summary: a second, narrower host-facts variant is how two
@@ -526,6 +551,19 @@ export type HeartbeatMessage = z.infer<typeof heartbeatSchema>;
 /** The cap on one event's payload. It never carries pane text: PTY bytes never reach Postgres. */
 export const PROTOCOL_MAX_EVENT_PAYLOAD_BYTES = 8 * 1024;
 
+/** The longest key of one event, and the longest id of the batch it travels in. */
+export const EVENT_IDEMPOTENCY_KEY_MAX_CHARS = 128;
+export const EVENT_BATCH_ID_MAX_CHARS = 64;
+
+/** The shortest key: one character of a run's id, the colon and one digit. */
+const EVENT_IDEMPOTENCY_KEY_MIN_CHARS = 3;
+
+/** The longest name of what an event records (`agent.notified`). */
+const EVENT_KIND_MAX_CHARS = 64;
+
+/** The most events of one session a batch carries. */
+const EVENT_BATCH_MAX_EVENTS = 256;
+
 /**
  * `<runId>:<n>` — the writer's own idempotency key. It depends on nothing the
  * control plane hands out, so it survives any reconnect, and it is what the
@@ -533,8 +571,8 @@ export const PROTOCOL_MAX_EVENT_PAYLOAD_BYTES = 8 * 1024;
  */
 export const eventIdempotencyKeySchema = z
   .string()
-  .min(3)
-  .max(128)
+  .min(EVENT_IDEMPOTENCY_KEY_MIN_CHARS)
+  .max(EVENT_IDEMPOTENCY_KEY_MAX_CHARS)
   .regex(/^[A-Za-z0-9_-]+:\d+$/);
 
 /**
@@ -545,7 +583,7 @@ export const eventIdempotencyKeySchema = z
  */
 export const sessionEventSchema = z.object({
   idempotencyKey: eventIdempotencyKeySchema,
-  kind: z.string().min(1).max(64),
+  kind: z.string().min(1).max(EVENT_KIND_MAX_CHARS),
   /**
    * The event's payload, as a **JSON string** rather than an object.
    *
@@ -576,9 +614,9 @@ export type SessionEvent = z.infer<typeof sessionEventSchema>;
  */
 export const eventsAppendSchema = z.object({
   type: z.literal('events.append'),
-  batchId: z.string().min(1).max(64),
+  batchId: z.string().min(1).max(EVENT_BATCH_ID_MAX_CHARS),
   sessionId: sessionIdSchema,
-  events: z.array(sessionEventSchema).min(1).max(256),
+  events: z.array(sessionEventSchema).min(1).max(EVENT_BATCH_MAX_EVENTS),
 });
 
 export type EventsAppendMessage = z.infer<typeof eventsAppendSchema>;
@@ -594,7 +632,7 @@ export type EventsAppendMessage = z.infer<typeof eventsAppendSchema>;
  */
 export const eventsAckSchema = z.object({
   type: z.literal('events.ack'),
-  batchId: z.string().min(1).max(64),
+  batchId: z.string().min(1).max(EVENT_BATCH_ID_MAX_CHARS),
   accepted: z.array(eventIdempotencyKeySchema),
   /**
    * Keys the control plane refuses and the runner must not resend — an
@@ -605,7 +643,7 @@ export const eventsAckSchema = z.object({
     .array(
       z.object({
         idempotencyKey: eventIdempotencyKeySchema,
-        reason: z.string().min(1).max(200),
+        reason: z.string().min(1).max(REASON_MAX_CHARS),
       }),
     )
     .optional(),
@@ -816,8 +854,8 @@ export const sessionAttachSchema = z.object({
   window: windowIndexSchema,
   attachmentId: attachmentIdSchema,
   /** The browser's viewport at attach, so the pane is not resized a frame later. */
-  cols: z.number().int().min(1).max(10_000),
-  rows: z.number().int().min(1).max(10_000),
+  cols: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
+  rows: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
   /**
    * A watcher, not a typist: the host attaches tmux with `read-only,ignore-size`,
    * so the client can neither type into the pane nor resize it for the people
@@ -847,7 +885,7 @@ export const sessionAttachSchema = z.object({
    * same stream ends the earlier one, whose late keystrokes would otherwise
    * be typed twice. Set only for a runner that named that capability.
    */
-  inputStream: z.uuid().optional(),
+  inputStream: wireStreamId().optional(),
 });
 
 export type SessionAttachMessage = z.infer<typeof sessionAttachSchema>;
@@ -919,8 +957,8 @@ export const sessionResizeSchema = z.object({
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
   attachmentId: attachmentIdSchema,
-  cols: z.number().int().min(1).max(10_000),
-  rows: z.number().int().min(1).max(10_000),
+  cols: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
+  rows: z.number().int().min(1).max(TERMINAL_CELLS_MAX),
 });
 
 export type SessionResizeMessage = z.infer<typeof sessionResizeSchema>;
@@ -934,7 +972,7 @@ export const sessionWindowOpenSchema = z.object({
   type: z.literal('session.window.open'),
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
-  name: z.string().min(1).max(200).optional(),
+  name: z.string().min(1).max(FIELD_BOUNDS.displayName.max).optional(),
   /**
    * A second coding agent to start in the new window, in the same worktree.
    * Absent is a plain shell. Sent only to a runner whose hello named
@@ -952,7 +990,7 @@ export const sessionWindowOpenSchema = z.object({
    * a schema used twice is lifted into the JSON Schema's `$defs`, which would
    * rename `session.create`'s launch fields for every generator.
    */
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   permission: z.enum(SESSION_PERMISSIONS).optional(),
   /** As `launchOptionsSchema.effort`: a level the model does not offer is dropped. */
   effort: z.enum(SESSION_EFFORTS).optional(),
@@ -1130,6 +1168,9 @@ export const HOST_DIAGNOSIS_MAX_FINDINGS = 100;
 /** The longest sentence of a finding, in UTF-16 units; the runner cuts to it. */
 export const HOST_FINDING_MAX_TEXT = 2_000;
 
+/** The longest name of what a check looked at. */
+const HOST_FINDING_CHECK_MAX_CHARS = 64;
+
 /** What each check found, the ones with nothing to say against the host included. */
 export const hostDiagnosisSchema = z.object({
   type: z.literal('host.diagnosis'),
@@ -1138,7 +1179,7 @@ export const hostDiagnosisSchema = z.object({
     .array(
       z.object({
         /** What was looked at, in a word or two. */
-        check: z.string().min(1).max(64),
+        check: z.string().min(1).max(HOST_FINDING_CHECK_MAX_CHARS),
         status: z.enum(HOST_FINDING_STATUSES),
         /**
          * Names the problem for good (`DOCTOR_033`), whatever its words; absent
@@ -1205,9 +1246,6 @@ export type FsListMessage = z.infer<typeof fsListSchema>;
 /** How many directories one `fs.listing` names at most. */
 export const FS_LISTING_MAX_ENTRIES = 500;
 
-/** The shortest name `fs.find` searches for: one letter matches nearly everything. */
-export const FS_FIND_MIN_QUERY = 2;
-
 /** How many levels under its `path` `fs.find` walks. */
 export const FS_FIND_MAX_DEPTH = 4;
 
@@ -1226,12 +1264,12 @@ export const fsListingSchema = z.object({
   /** The home directory, so the picker can show `~`. */
   home: hostPathSchema,
   /** The listed directory's own branch, when it is a repository. */
-  branch: z.string().min(1).max(255).optional(),
+  branch: z.string().min(1).max(FIELD_BOUNDS.gitRef.max).optional(),
   entries: z
     .array(
       z.object({
-        name: z.string().min(1).max(255),
-        branch: z.string().min(1).max(255).optional(),
+        name: z.string().min(1).max(DIRECTORY_NAME_MAX_CHARS),
+        branch: z.string().min(1).max(FIELD_BOUNDS.gitRef.max).optional(),
       }),
     )
     .max(FS_LISTING_MAX_ENTRIES),
@@ -1280,11 +1318,7 @@ export const hostExecSchema = z.object({
   argv: z.array(z.string().min(1).max(HOST_EXEC_MAX_ARG_LENGTH)).min(1).max(HOST_EXEC_MAX_ARGS),
   cwd: hostPathSchema.optional(),
   /** The bot's own folder's name: lowercase letters, digits and dashes. */
-  home: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9-]*$/),
+  home: botHomeSlug(),
   timeoutSeconds: z.number().int().min(1).max(HOST_EXEC_MAX_TIMEOUT_SECONDS),
 });
 
@@ -1323,8 +1357,15 @@ export type HostSwitchState = (typeof HOST_SWITCH_STATES)[number];
 /** The most programs one `host.settings.set` adds to the exec allowlist. */
 export const HOST_EXEC_ALLOW_MAX = 32;
 
+/** The longest entry a `host.settings.set` adds to it. */
+const HOST_EXEC_ALLOW_ENTRY_MAX_CHARS = 1_024;
+
 /** One exec allowlist entry: a program name, or an absolute path or glob. */
-const hostExecAllowEntrySchema = z.string().min(1).max(1_024).regex(/^\S+$/);
+const hostExecAllowEntrySchema = z
+  .string()
+  .min(1)
+  .max(HOST_EXEC_ALLOW_ENTRY_MAX_CHARS)
+  .regex(/^\S+$/);
 
 /**
  * Change what this host lets bots do, when the person asked a bot to:
@@ -1356,11 +1397,15 @@ export const hostSettingsSetSchema = z.object({
    * takes effect on the next update check, the rest when the runner restarts,
    * which it does on its own after answering when one of them changed.
    */
-  idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+  idleStop: z.string().max(HOST_IDLE_STOP_MAX_CHARS).regex(HOST_IDLE_STOP_PATTERN).optional(),
   agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
   whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
   telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
-  deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+  deviceScreenWidth: z
+    .string()
+    .max(HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS)
+    .regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN)
+    .optional(),
   releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
   /**
    * The account's "Show sessions in the Claude app": `on` starts this host's
@@ -1374,6 +1419,15 @@ export const hostSettingsSetSchema = z.object({
 
 export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
 
+/** The size of the file a host keeps its exec allowlist in, which bounds the list and each entry. */
+const HOST_EXEC_ALLOW_FILE_MAX_BYTES = 64 * 1024;
+
+/**
+ * The longest idle stop or device screen width a host reports: more than the
+ * console may set, because the host's own environment can hold another form.
+ */
+const HOST_PREFERENCE_VALUE_MAX_CHARS = 16;
+
 /** What a host lets bots do after a `host.settings.set`. */
 export const hostSettingsSchema = z.object({
   type: z.literal('host.settings'),
@@ -1386,7 +1440,9 @@ export const hostSettingsSchema = z.object({
    * exec allow` bounds neither the count nor an entry, so neither is bounded
    * here below what that file can carry, or a saved change would read as lost.
    */
-  execAllow: z.array(z.string().max(65_536)).max(65_536),
+  execAllow: z
+    .array(z.string().max(HOST_EXEC_ALLOW_FILE_MAX_BYTES))
+    .max(HOST_EXEC_ALLOW_FILE_MAX_BYTES),
   /**
    * What the host's preferences are now, each as it is in effect (the
    * environment's, else the saved choice, else `default`), from a runner
@@ -1394,11 +1450,11 @@ export const hostSettingsSchema = z.object({
    */
   preferences: z
     .object({
-      idleStop: z.string().max(16),
+      idleStop: z.string().max(HOST_PREFERENCE_VALUE_MAX_CHARS),
       agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES),
       whatsapp: z.enum(HOST_PREFERENCE_SWITCHES),
       telegram: z.enum(HOST_PREFERENCE_SWITCHES),
-      deviceScreenWidth: z.string().max(16),
+      deviceScreenWidth: z.string().max(HOST_PREFERENCE_VALUE_MAX_CHARS),
       releaseChannel: z.enum(HOST_RELEASE_CHANNELS),
       /** The ones set by the runner's environment on the host, which the console cannot change. */
       pinned: z.array(z.enum(HOST_PREFERENCE_NAMES)).max(HOST_PREFERENCE_NAMES.length),
@@ -1444,6 +1500,9 @@ export const TERMINAL_KEYS = [
 /** The most text one `terminal.drive` types. */
 export const TERMINAL_TEXT_MAX = 8_192;
 
+/** The most keys one `terminal.drive` presses. */
+export const TERMINAL_KEYS_MAX = 32;
+
 /** The longest `terminal.drive` waits for its pattern or for quiet, in seconds. */
 export const TERMINAL_WAIT_MAX_SECONDS = 60;
 
@@ -1472,7 +1531,7 @@ export const terminalDriveSchema = z.object({
   sessionId: sessionIdSchema,
   window: windowIndexSchema.optional(),
   text: z.string().max(TERMINAL_TEXT_MAX).optional(),
-  keys: z.array(z.enum(TERMINAL_KEYS)).max(32).optional(),
+  keys: z.array(z.enum(TERMINAL_KEYS)).max(TERMINAL_KEYS_MAX).optional(),
   waitFor: z.string().min(1).max(TERMINAL_WATCH_PATTERN_MAX).optional(),
   waitSeconds: z.number().int().min(0).max(TERMINAL_WAIT_MAX_SECONDS),
   history: z.number().int().min(0).max(TERMINAL_HISTORY_MAX_LINES).optional(),
@@ -1588,6 +1647,9 @@ export const computerActSchema = z.object({
 
 export type ComputerActMessage = z.infer<typeof computerActSchema>;
 
+/** The longest name of the screen a picture is of. */
+const COMPUTER_DISPLAY_MAX_CHARS = 64;
+
 /**
  * What the screen showed after a `computer.act`: a JPEG, base64-encoded, of
  * `width` by `height` pixels, its long edge at most `COMPUTER_SCREEN_MAX_EDGE`
@@ -1603,7 +1665,7 @@ export const computerScreenSchema = z.object({
     .max(Math.ceil(COMPUTER_SCREENSHOT_MAX_BYTES / 3) * 4),
   width: z.number().int().min(1).max(COMPUTER_SCREEN_MAX_EDGE),
   height: z.number().int().min(1).max(COMPUTER_SCREEN_MAX_EDGE),
-  display: z.string().max(64).optional(),
+  display: z.string().max(COMPUTER_DISPLAY_MAX_CHARS).optional(),
 });
 
 export type ComputerScreenMessage = z.infer<typeof computerScreenSchema>;
@@ -1739,15 +1801,22 @@ export const browserActSchema = z.object({
 
 export type BrowserActMessage = z.infer<typeof browserActSchema>;
 
+/** The most of an element's name, or of what it holds, that a page is read with. */
+export const BROWSER_ELEMENT_TEXT_MAX_CHARS = 200;
+
+/** The longest role of an element, and the longest title of a page. */
+const BROWSER_ELEMENT_ROLE_MAX_CHARS = 32;
+const BROWSER_TITLE_MAX_CHARS = 300;
+
 /** One thing on the page a bot can act on: a link, a button, a field. */
 export const browserElementSchema = z.object({
   ref: z.string().regex(BROWSER_REF_PATTERN),
   /** What it is: `link`, `button`, `textbox`, `checkbox`, `select`, … */
-  role: z.string().max(32),
+  role: z.string().max(BROWSER_ELEMENT_ROLE_MAX_CHARS),
   /** What it says, or what it is labelled. */
-  name: z.string().max(200),
+  name: z.string().max(BROWSER_ELEMENT_TEXT_MAX_CHARS),
   /** What a field holds now, when it holds something. */
-  value: z.string().max(200).optional(),
+  value: z.string().max(BROWSER_ELEMENT_TEXT_MAX_CHARS).optional(),
   /** It submits something consequential (pays, books, sends, posts): only `submit` clicks it. */
   consequential: z.boolean().optional(),
 });
@@ -1765,7 +1834,7 @@ export const browserPageSchema = z.object({
   type: z.literal('browser.page'),
   commandId: commandIdSchema,
   url: z.string().max(BROWSER_URL_MAX),
-  title: z.string().max(300),
+  title: z.string().max(BROWSER_TITLE_MAX_CHARS),
   elements: z.array(browserElementSchema).max(BROWSER_ELEMENTS_MAX).optional(),
   moreElements: z.boolean().optional(),
   text: z.string().optional(),
@@ -1798,7 +1867,7 @@ export const fsFindSchema = z.object({
   type: z.literal('fs.find'),
   commandId: commandIdSchema,
   /** Matched against each directory's name, without regard to case. */
-  query: z.string().min(FS_FIND_MIN_QUERY).max(255),
+  query: z.string().min(FS_FIND_MIN_QUERY).max(DIRECTORY_NAME_MAX_CHARS),
   path: hostPathSchema.optional(),
 });
 
@@ -1823,7 +1892,7 @@ export const fsFoundSchema = z.object({
     .array(
       z.object({
         path: hostPathSchema,
-        branch: z.string().min(1).max(255).optional(),
+        branch: z.string().min(1).max(FIELD_BOUNDS.gitRef.max).optional(),
       }),
     )
     .max(FS_FIND_MAX_RESULTS),
@@ -1845,8 +1914,8 @@ export type FsFoundMessage = z.infer<typeof fsFoundSchema>;
 export const hostUpdateSchema = z.object({
   type: z.literal('host.update'),
   commandId: commandIdSchema,
-  version: z.string().min(1).max(64).optional(),
-  channel: z.string().min(1).max(64),
+  version: z.string().min(1).max(RUNNER_VERSION_MAX_CHARS).optional(),
+  channel: z.string().min(1).max(RELEASE_CHANNEL_MAX_CHARS),
 });
 
 export type HostUpdateMessage = z.infer<typeof hostUpdateSchema>;
@@ -1967,7 +2036,7 @@ export const welcomeSchema = z.object({
   protocol: z.number().int().min(1),
   keyFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
   /** The link's own view of the host, so the runner can log what it is known as. */
-  hostId: z.string().min(1).max(64),
+  hostId: z.string().min(1).max(HOST_ID_MAX_CHARS),
   /**
    * The reconnect generation, allocated by the control plane per accepted link
    * on this host and bumped on every one. Both peers use this number: the
@@ -1990,7 +2059,7 @@ export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
   code: catalogCodeSchema,
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(DETAIL_MAX_CHARS).optional(),
 });
 
 export type CommandFailedMessage = z.infer<typeof commandFailedSchema>;
@@ -2019,7 +2088,7 @@ export type SessionDetachMessage = z.infer<typeof sessionDetachSchema>;
 export const attachmentClosedSchema = z.object({
   type: z.literal('attachment.closed'),
   attachmentId: attachmentIdSchema,
-  reason: z.string().max(200).optional(),
+  reason: z.string().max(REASON_MAX_CHARS).optional(),
   reattach: z.boolean().optional(),
 });
 
@@ -2031,11 +2100,7 @@ export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
  * An SDP blob, offer or answer, with every ICE candidate in it (no trickle).
  * A fresh schema per use: one shared instance becomes an unnamed `$defs` entry.
  */
-const sdp = () =>
-  z
-    .string()
-    .min(1)
-    .max(16 * 1024);
+const sdp = () => z.string().min(1).max(SDP_MAX_CHARS);
 
 /**
  * The control plane hands the runner a browser's offer for one attachment it
@@ -2049,7 +2114,10 @@ export const attachmentDirectOfferSchema = z.object({
   attachmentId: attachmentIdSchema,
   sdp: sdp(),
   /** STUN/TURN URLs the runner gathers candidates with; empty means host candidates only. */
-  iceServers: z.array(z.string().min(1).max(256)).max(8).default([]),
+  iceServers: z
+    .array(z.string().min(1).max(ICE_SERVER_URL_MAX_CHARS))
+    .max(ICE_SERVERS_MAX)
+    .default([]),
 });
 
 export type AttachmentDirectOfferMessage = z.infer<typeof attachmentDirectOfferSchema>;
@@ -2067,7 +2135,7 @@ export type AttachmentDirectAnswerMessage = z.infer<typeof attachmentDirectAnswe
 export const attachmentDirectRefusedSchema = z.object({
   type: z.literal('attachment.direct.refused'),
   attachmentId: attachmentIdSchema,
-  reason: z.string().max(200),
+  reason: z.string().max(REASON_MAX_CHARS),
 });
 
 export type AttachmentDirectRefusedMessage = z.infer<typeof attachmentDirectRefusedSchema>;

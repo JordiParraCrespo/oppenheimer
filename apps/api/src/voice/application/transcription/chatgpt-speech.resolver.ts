@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
@@ -23,11 +24,11 @@ export class ChatgptSpeechResolver implements SpeechProvider<TurnCredential> {
     @Inject(CHATGPT_SPEECH) private readonly gateway: ChatgptSpeechPort,
   ) {}
 
-  async availableFor(organizationId: string): Promise<boolean> {
+  async availableFor(organizationId: OrganizationId): Promise<boolean> {
     return this.credentials.has(organizationId, 'chatgpt');
   }
 
-  async grantFor(organizationId: string, now: Date): Promise<SpeechGrant<TurnCredential>> {
+  async grantFor(organizationId: OrganizationId, now: Date): Promise<SpeechGrant<TurnCredential>> {
     const access = await this.credentials.forTurn(organizationId, 'chatgpt', now);
     return { access, polishOn: { provider: 'chatgpt', credential: access } };
   }

@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 /**
- * The transcript as a reader scans it, top to bottom: the dividers, your
+ * The transcript as a reader scans it, top to bottom: the days, what woke the bot, your
  * messages, each turn by how it stands, and in it its trace lines, what it
  * said (`▍` where the write head is), what it is doing now and why it failed.
  */
@@ -62,6 +62,7 @@ function outline(root: HTMLElement): string[] {
   const parts = root.querySelectorAll(
     [
       '[data-slot="transcript-divider"]',
+      '[data-slot="trace-event"]',
       '[data-slot="chat-user-message"]',
       '[data-slot="bot-turn"]',
       '[data-slot="trace-step"][role="listitem"]',
@@ -75,6 +76,8 @@ function outline(root: HTMLElement): string[] {
     switch (part.getAttribute('data-slot')) {
       case 'transcript-divider':
         return [`── ${words(part)} ──`];
+      case 'trace-event':
+        return [`· ${words(part)}`];
       case 'chat-user-message':
         return [`you: ${words(part.firstElementChild)}`];
       case 'bot-turn':
@@ -108,34 +111,35 @@ describe('a settled week, replayed', () => {
     expect(outline(chat.container)).toEqual([
       'you: Draft the release notes for 2.4',
       'bot (completed)',
-      '  bots.chat.activity.explored common.chat.explored.read pull request',
+      '  common.chat.tools.explored common.chat.explored.read pull request',
       '  “Release 2.4 Dark mode in Settings A steadier sign-in”',
-      '── bots.chat.event.approved{"summary":"Run the release checklist"} bots.chat.openSession ──',
+      '· bots.chat.event.approved{"summary":"Run the release checklist"} bots.chat.openSession',
       'bot (completed)',
       '  Start session Run the checklist',
       '  “The checklist is running in its own session.”',
       '── Oct 29, 2026 ──',
       'you: Check the three open PRs in parallel',
       'bot (completed)',
-      '  bots.chat.activity.delegated{"count":3} bots.chat.activity.groupFailed{"count":1}',
+      '  common.chat.tools.group.agents{"count":3} common.chat.tools.failedCount{"count":1}',
       '  “Two are green; #820 could not be read.”',
-      '── Calendar: the release review moved to 16:00 ──',
+      '· Calendar: the release review moved to 16:00',
       'you: Publish them to the blog',
       'bot (failed)',
       '  ! bots.chat.failure.credential{"provider":"Anthropic"} 401 invalid x-api-key bots.chat.openProviders',
     ]);
     expect(chat.streamUrl).toBe('http://api.test/api/v1/bots/bot-release/stream');
-    expect(chat.strays).toEqual([]);
+    // The one read beside the chat's own: the session it names over the bot's words.
+    expect(chat.strays).toEqual(['http://api.test/api/v1/sessions/sess-42']);
   });
 
   it('folds reads made together into one Explored line, the same thing named once, that opens to each in the order they ran', async () => {
     const chat = await replayBotChat(releaseWeek);
 
-    const group = screen.getByRole('button', { name: /^bots\.chat\.activity\.explored/ });
+    const group = screen.getByRole('button', { name: /^common\.chat\.tools\.explored/ });
     expect(group.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(group);
     expect(outline(chat.container).slice(2, 5)).toEqual([
-      '  bots.chat.activity.explored common.chat.explored.read pull request',
+      '  common.chat.tools.explored common.chat.explored.read pull request',
       '    Read pull request',
       '    Read pull request',
     ]);
@@ -144,11 +148,12 @@ describe('a settled week, replayed', () => {
     expect(screen.queryByText(/## Release/)).toBeNull();
   });
 
-  it('links the session an approved call started, from the approval and from its step', async () => {
+  it('links the session an approved call started, from the approval, its step and the line over what the bot says', async () => {
     await replayBotChat(releaseWeek);
 
     const links = screen.getAllByRole('link', { name: 'bots.chat.openSession' });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/sessions/sess-42',
       '/sessions/sess-42',
       '/sessions/sess-42',
     ]);
@@ -157,17 +162,17 @@ describe('a settled week, replayed', () => {
   it('opens a delegate call to the subagents it ran, the one that failed said so', async () => {
     await replayBotChat(releaseWeek);
 
-    fireEvent.click(screen.getByRole('button', { name: /bots\.chat\.activity\.delegated/ }));
+    fireEvent.click(screen.getByRole('button', { name: /common\.chat\.tools\.group\.agents/ }));
     expect(screen.getByText('Check #812')).toBeTruthy();
     expect(screen.getByText('Check #820')).toBeTruthy();
     expect(screen.getByText(/bots\.chat\.activity\.subagent\.failed/)).toBeTruthy();
   });
 
-  it('shows an event this build cannot read as a divider of its first line, not as nothing', async () => {
+  it('shows an event this build cannot read as a line of its first words, not as nothing', async () => {
     await replayBotChat(releaseWeek);
 
     const line = screen.getByText('Calendar: the release review moved to 16:00');
-    expect(line.closest('[role="separator"]')).not.toBeNull();
+    expect(line.closest('[data-slot="trace-event"]')).not.toBeNull();
     expect(screen.queryByText(/It was at 14:00/)).toBeNull();
   });
 
@@ -197,6 +202,7 @@ it('draws no line where a turn compacted, and keeps the calls around it', async 
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
   });
   const message = (id: string, role: string, content: string, extra: object = {}) => ({
     id,
@@ -309,7 +315,7 @@ describe('a turn recorded while it ran, replayed', () => {
       'you: Summarise last night’s incident',
       'bot (working)',
       '  “The deploy at 02:10 failed its health check.”',
-      '  bots.chat.activity.delegated{"count":2}',
+      '  common.chat.tools.group.agents{"count":2}',
       '  “It ran out of memory,▍”',
       '  … bots.chat.turn.writing{} 12s',
     ]);
@@ -358,7 +364,7 @@ describe('a turn recorded while it ran, replayed', () => {
     ]);
     // The line stays the chat's last, under the event that queued the next turn, not above it.
     expect(outline(chat.container).slice(-3)).toEqual([
-      '── bots.chat.event.approved{"summary":"Run the release checklist"} ──',
+      '· bots.chat.event.approved{"summary":"Run the release checklist"}',
       'bot (queued)',
       '  … bots.chat.turn.musing.pondering{} 12s',
     ]);
@@ -372,7 +378,7 @@ describe('a turn recorded while it ran, replayed', () => {
       'you: Summarise last night’s incident',
       'bot (completed)',
       '  “The deploy at 02:10 failed its health check.”',
-      '  bots.chat.activity.delegated{"count":2}',
+      '  common.chat.tools.group.agents{"count":2}',
       '  “It ran out of memory, and was rolled back at 02:20.”',
     ]);
     expect(screen.getByRole('button', { name: 'bots.chat.copyReply' })).toBeTruthy();

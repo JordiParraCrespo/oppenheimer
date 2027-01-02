@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
-import type { MoveTaskDto } from '@oppenheimer/shared';
+import type { MoveTaskDto, TaskId } from '@oppenheimer/shared';
 import {
   TaskNotFoundError,
   TaskStalePositionError,
@@ -22,13 +21,13 @@ function placementOf(move: MoveTaskDto): TaskPlacement['after'] {
  * is a move to the top of Done, and unticking one a move to the top of To do.
  */
 @CommandHandler(MoveTaskCommand)
-export class MoveTaskCommandHandler implements ICommandHandler<MoveTaskCommand, AggregateID> {
+export class MoveTaskCommandHandler implements ICommandHandler<MoveTaskCommand, TaskId> {
   constructor(
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
   ) {}
 
-  async execute({ scope, actor, taskId, move }: MoveTaskCommand): Promise<AggregateID> {
+  async execute({ scope, actor, taskId, move }: MoveTaskCommand): Promise<TaskId> {
     const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });

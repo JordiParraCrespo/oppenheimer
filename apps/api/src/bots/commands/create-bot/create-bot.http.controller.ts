@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -41,8 +42,9 @@ export class CreateBotHttpController {
   @ApiResponse({ status: 201, type: BotResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace',
-    code: 'TENANT_001',
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   @ApiProblemResponse({
     status: 404,
@@ -55,7 +57,7 @@ export class CreateBotHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateBotRequest,
   ): Promise<BotResponseDto> {
-    const botId = await this.commandBus.execute<CreateBotCommand, string>(
+    const botId = await this.commandBus.execute<CreateBotCommand, BotId>(
       new CreateBotCommand({ scope, input: body }),
     );
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(

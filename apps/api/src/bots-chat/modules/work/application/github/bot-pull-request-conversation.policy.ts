@@ -4,7 +4,7 @@ import {
   describeToolFailure,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, firstLine, formatToolTime } from '../../../../domain/tools/bot-tool-text.policy';
 import { COMMENT_MAX, latestOf, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
 /**
@@ -60,7 +60,7 @@ export function describeConversation(
   if (activity.status === 'rejected') {
     notes.push(
       promptText('github/tools.conversation-unread', {
-        describeToolFailure: describeToolFailure(activity.reason),
+        describeToolFailure: describeToolFailure(activity.reason, context),
       }),
     );
   } else {
@@ -71,7 +71,7 @@ export function describeConversation(
   if (comments.status === 'rejected') {
     notes.push(
       promptText('github/tools.line-comments-unread', {
-        describeToolFailure: describeToolFailure(comments.reason),
+        describeToolFailure: describeToolFailure(comments.reason, context),
       }),
     );
   } else {
@@ -83,17 +83,16 @@ export function describeConversation(
       );
     }
   }
-  const block = entries.length
-    ? [
-        promptText('github/tools.conversation-and-line-comments', {
-          untrustedNote: UNTRUSTED_NOTE,
-          untrusted: untrusted(entries.join('\n')),
-        }),
-      ]
-    : notes.length === 0
-      ? [promptText('github/tools.conversation-empty')]
-      : [];
-  return [...block, ...notes];
+  if (entries.length === 0) {
+    return notes.length === 0 ? [promptText('github/tools.conversation-empty')] : notes;
+  }
+  return [
+    promptText('github/tools.conversation-and-line-comments', {
+      untrustedNote: UNTRUSTED_NOTE,
+      untrusted: untrusted(entries.join('\n')),
+    }),
+    ...notes,
+  ];
 }
 
 export function describeActivity(
@@ -111,8 +110,4 @@ export function describeActivity(
     default:
       return `${at} commented: ${cut(item.body ?? '', COMMENT_MAX)}`;
   }
-}
-
-export function firstLine(text: string): string {
-  return text.split('\n', 1)[0] ?? '';
 }

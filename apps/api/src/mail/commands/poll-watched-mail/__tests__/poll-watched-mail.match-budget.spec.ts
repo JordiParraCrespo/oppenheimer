@@ -1,14 +1,18 @@
 import { ConfigService } from '@nestjs/config';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
-import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
+import {
+  gmailConnectionRepositoryFake,
+  mailWatchStateRepositoryFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
-import type { MailWatchStateRepositoryPort } from '../../../database/mail-watch-state.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import type { MailWatchState } from '../../../domain/mail-track.types';
 import { GmailGateway } from '../../../infrastructure/gmail.gateway';
@@ -40,7 +44,10 @@ const config = new ConfigService(CONFIG);
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const LATE = 'late';
-const LATE_AT = NOW.getTime() - 60 * 60 * 1000;
+const LATE_SENT = Time.fromDate(NOW).subtract(Duration.hours(1));
+const LATE_AT = LATE_SENT.toEpochMilliseconds();
+/** Gmail's epoch milliseconds for a mail sent this long after `late`. */
+const afterLate = (wait: Duration) => LATE_SENT.add(wait).toEpochMilliseconds();
 const QUERY = 'from:alerts@busy.test';
 
 function json(status: number, body: unknown): Response {
@@ -54,7 +61,10 @@ function json(status: number, body: unknown): Response {
  */
 class GmailDouble {
   /** Newer than `late`, all matching the watched query: 5,000 of them, ten full pages. */
-  busy = Array.from({ length: 5_000 }, (_, i) => ({ id: `busy-${i}`, at: LATE_AT + 1_000 + i }));
+  busy = Array.from({ length: 5_000 }, (_, i) => ({
+    id: `busy-${i}`,
+    at: afterLate(Duration.milliseconds(1_000 + i)),
+  }));
   /** Whether `late` matches the watched query at all. */
   lateMatches = true;
   /** How many share `late`'s second, so a narrowed search fills a page too. */
@@ -93,7 +103,7 @@ class GmailDouble {
     const before = Number(q.match(/before:(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY) * 1000;
     const crowd = Array.from({ length: this.sameSecond }, (_, i) => ({
       id: `crowd-${i}`,
-      at: LATE_AT + 1,
+      at: afterLate(Duration.milliseconds(1)),
     }));
     const all = [...this.busy, ...crowd, ...(this.lateMatches ? [{ id: LATE, at: LATE_AT }] : [])]
       .filter((each) => each.at > after && each.at < before)
@@ -113,8 +123,8 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
   const gmail = new GmailDouble();
   vi.stubGlobal('fetch', gmail.fetch);
   const connection = GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -163,21 +173,21 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     },
   };
   const ledger = new Map<string, MailWatchState>();
-  const states: MailWatchStateRepositoryPort = {
+  const states = mailWatchStateRepositoryFake({
     findMany: async (ids) => [...ledger.values()].filter((row) => ids.includes(row.triggerId)),
     write: async (state) => {
       if ((ledger.get(state.triggerId)?.version ?? 0) !== state.version) return false;
       ledger.set(state.triggerId, { ...state, version: state.version + 1 });
       return true;
     },
-  };
+  });
   const delivered: ReceiveInboundDeliveryCommand[] = [];
   const bus = commandBusFake(async (command: ReceiveInboundDeliveryCommand) => {
     delivered.push(command);
   });
   const subjects = watchedSubjectsFake({
     findWatchedSubjects: async () => [
-      { organizationId: 'org-1', subjectRef: connection.id, ...subject },
+      { organizationId: testId('org-1'), subjectRef: connection.id, ...subject },
     ],
   });
   const handler = new PollWatchedMailCommandHandler(
@@ -247,7 +257,7 @@ describe('a watched query whose match is past the page budget', () => {
     // The watch read once already at 100, so this poll reads what arrived, not a catch-up.
     ledger.set(TRACKED.triggerId, {
       triggerId: TRACKED.triggerId,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       historyId: '100',
       items: [],
       pending: null,
@@ -270,7 +280,7 @@ describe('a watched query whose match is past the page budget', () => {
     gmail.sameSecond = 600;
     const before: MailWatchState = {
       triggerId: TRACKED.triggerId,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       historyId: '100',
       items: [],
       pending: null,

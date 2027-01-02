@@ -1,6 +1,8 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
   type MemberRepositoryFake,
@@ -15,8 +17,8 @@ const headers: IncomingHttpHeaders = { cookie: 'session=abc' };
 
 const member = {
   id: 'm1',
-  organizationId: 'org1',
-  userId: 'u1',
+  organizationId: testId<OrganizationId>('org1'),
+  userId: testId<UserId>('u1'),
   role: 'member',
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
   user: {
@@ -39,7 +41,12 @@ describe('UpdateMemberRoleCommandHandler', () => {
 
   const change = (role: string) =>
     handler.execute(
-      new UpdateMemberRoleCommand({ headers, organizationId: 'org1', memberId: 'm1', role }),
+      new UpdateMemberRoleCommand({
+        headers,
+        organizationId: testId('org1'),
+        memberId: 'm1',
+        role,
+      }),
     );
 
   beforeEach(() => {

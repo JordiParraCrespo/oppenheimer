@@ -11,7 +11,13 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
 import { runSteps } from './run.mjs';
-import { auditEvalNeeded, classify, isTool, rootManifestChange } from './selection.mjs';
+import {
+  auditEvalNeeded,
+  classify,
+  isTool,
+  rootManifestChange,
+  toolTestsNeeded,
+} from './selection.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -21,6 +27,7 @@ const affected = (...packages) => ({
   scope: 'affected',
   packages,
   filters: packages.map((name) => `--filter=${name}`),
+  toolTests: false,
   auditEval: false,
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
@@ -28,7 +35,8 @@ const WHOLE = everything('@oppenheimer/api', '@oppenheimer/web');
 /** The plan of a branch that changes one file outside every package, by its path alone. */
 const planFor = (file, { manifest, ...options } = {}) => {
   const { global, lintOnly, owners } = classify([file], { manifest });
-  return plan({ ...(global.length > 0 ? WHOLE : affected(...owners)), lintOnly }, options);
+  const scope = global.length > 0 ? WHOLE : affected(...owners);
+  return plan({ ...scope, lintOnly, toolTests: toolTestsNeeded([file], global) }, options);
 };
 const names = (steps) => steps.map((s) => s.id);
 const step = (steps, id) => steps.find((s) => s.id === id);
@@ -358,14 +366,14 @@ test('a change of the console runs those tests of our tools that read the reposi
     'scripts/practices/ledgers.test.mjs',
     'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',
-    'scripts/practices/unscoped-read.test.mjs',
+    'scripts/practices/database/unscoped-read.test.mjs',
     'scripts/checks/repo/rules-held.test.mjs',
     ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
   ]);
   for (const file of [
     COMPONENT,
     // Ordinary work changes these two, and the checks that run every time read them.
-    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/api/raw-time.ledger.json',
     'scripts/practices/held.json',
   ])
     for (const options of [{}, { dirty: true }]) {
@@ -451,6 +459,21 @@ test('every test that waits runs when a tool changes, or what a test of a tool i
     }
 });
 
+// Regression: a branch that changed a workflow waited up to 17 minutes for the tests of tools, which read none.
+test('a full run leaves out the tests of the tools where nothing they read changed, and runs every other', () => {
+  for (const file of ['.github/workflows/deploy-dev.yml', 'scripts/ci/plan.mjs']) {
+    const run = new Set(names(planFor(file)));
+    assert.deepEqual(
+      names(plan(WHOLE)).filter((id) => !run.has(id)),
+      ['lint/Tests of the practices', 'lint/Tests prove', 'lint/Agent hooks'],
+      file,
+    );
+  }
+  for (const file of ['pnpm-lock.yaml', 'scripts/lib/check.mjs', 'biome.json', 'package.json']) {
+    assert.deepEqual(names(planFor(file)), names(plan(WHOLE)), file);
+  }
+});
+
 test("a change of an eval, or of a script that starts one, runs the tests of every eval and of this pipeline, while a tool's wait", () => {
   const waiting = waitingTests();
   const ofNoTool = waiting.filter((file) => !isTool(file));
@@ -478,10 +501,11 @@ test('the tests of the evals run when something that one of them imports changes
 
 test("the frontend audit's fixtures run when a check that reads them changes, or a script that one imports", () => {
   const checks = [
+    'scripts/evals/frontend-audit/validate.mjs',
     'scripts/checks/frontend/structure.mjs',
     'scripts/checks/frontend/react-compiler.mjs',
   ];
-  const scripts = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
+  const scripts = [...withImports(checks)].filter((file) => /^(scripts|\.agents)\//.test(file));
   assert.ok(scripts.length > checks.length);
   assert.deepEqual(
     scripts.filter((file) => !auditEvalNeeded([file])),
@@ -499,7 +523,8 @@ test('a change to the console alone runs the tests it reaches, not the whole sui
   assert.ok(step(plan(affected('@oppenheimer/web')), 'test/turbo test'));
   // The audit eval still waits for whichever unit tests there are.
   const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
-  const { after } = step(audited, 'evals/Frontend audit eval fixtures');
+  const { after, args: fixtures } = step(audited, 'evals/Frontend audit eval fixtures');
+  assert.deepEqual(fixtures, ['scripts/evals/frontend-audit/validate.mjs']);
   assert.deepEqual(after, [PUSH_READY, 'test/Console tests the change reaches']);
 });
 

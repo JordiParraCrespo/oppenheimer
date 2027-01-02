@@ -35,6 +35,7 @@ export function botStep(fields: Partial<BotToolStep> = {}): BotToolStep {
     mailDraft: null,
     visual: null,
     rateLimit: null,
+    outcome: null,
     ...fields,
   };
 }

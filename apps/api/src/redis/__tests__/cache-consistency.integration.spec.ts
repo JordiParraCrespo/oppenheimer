@@ -1,6 +1,8 @@
 import { acquireLock, cacheKey, RedisCacheService } from '@oppenheimer/backend-cache';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import Redis from 'ioredis';
 import type { StartedTestContainer } from 'testcontainers';
+import { testId } from '../../__tests__/ids.spec-support';
 import { usePrivateRedis } from '../../__tests__/integration-services';
 import {
   CacheParkedFileAdapter,
@@ -231,7 +233,10 @@ describe('Cache consistency across replicas (integration)', () => {
   });
 
   describe('staged uploads', () => {
-    const owner = { organizationId: 'org-1', userId: 'user-1' };
+    const owner = {
+      organizationId: testId<OrganizationId>('org-1'),
+      userId: testId<UserId>('user-1'),
+    };
     const png = (byte: number, size = 3) => ({
       ...owner,
       mediaType: 'image/png' as const,

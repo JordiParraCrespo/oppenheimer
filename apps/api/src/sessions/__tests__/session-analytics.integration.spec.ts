@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionAnalyticsRepository } from '../database/session-analytics.repository';
@@ -18,15 +20,15 @@ describe('sessions: analytics reads (integration)', () => {
   let dataSource: DataSource;
   let reader: SessionAnalyticsRepository;
 
-  const organizationId = randomUUID();
+  const organizationId = newId<OrganizationId>();
   const otherOrganizationId = randomUUID();
   const projectId = randomUUID();
   const otherProjectId = randomUUID();
-  const userId = randomUUID();
+  const userId = newId<UserId>();
   const otherUserId = randomUUID();
   const hostId = randomUUID();
-  const sessionId = randomUUID();
-  const otherSessionId = randomUUID();
+  const sessionId = newId<SessionId>();
+  const otherSessionId = newId<SessionId>();
 
   // 2026-12-04 in Kolkata is 2026-12-03T18:30Z to 2026-12-04T18:30Z.
   const range: SessionAnalyticsRange = {

@@ -1,12 +1,18 @@
-import { firstLine } from './chat-text';
-import type { ChatStep, ChatSubagent, ChatToolCall, ChatTurn } from './session-chat-types';
+import { firstLine } from '../../chat/first-line';
+import type {
+  ChatStep,
+  ChatSubagent,
+  ChatSubagentState,
+  ChatToolCall,
+  ChatTurn,
+} from './session-chat-types';
 
 /**
  * How a subagent row reads its call: how the subagent stands, what it is
  * doing now, how it ended. A call whose subagent the host did not send (an
  * older host, Grok, a bot) reads the same off the call alone.
  */
-export type SubagentRowState = 'running' | 'completed' | 'failed' | 'stopped';
+export type SubagentRowState = ChatSubagentState;
 
 /**
  * How the subagent stands: its own word when the host sent it, else the
@@ -16,6 +22,12 @@ export function subagentStateOf(call: ChatToolCall): SubagentRowState {
   if (call.status === 'failed') return 'failed';
   if (call.subagent) return call.subagent.state;
   return call.status === 'running' ? 'running' : 'completed';
+}
+
+/** Whether it ended without doing its task: it failed, or was stopped. */
+export function subagentFailed(call: ChatToolCall): boolean {
+  const state = subagentStateOf(call);
+  return state === 'failed' || state === 'stopped';
 }
 
 /** The call it is making now, the newest one still open. */
@@ -28,16 +40,20 @@ export function subagentActivityOf(subagent: ChatSubagent | null): ChatToolCall 
   return null;
 }
 
-/** How it ended, in a line: its call's answer, else the last thing it said. */
-export function subagentOutcomeOf(call: ChatToolCall): string | null {
-  const answer = firstLine(call.output);
+/** How it ended, whole: its call's answer, else the last thing it said. */
+export function subagentAnswerOf(call: ChatToolCall): string | null {
+  const answer = call.output?.trim();
   // Codex's `spawn_agent` answers with the new thread, not with an outcome.
   if (answer && !answer.startsWith('{')) return answer;
   const said = [...(call.subagent?.steps ?? [])]
     .reverse()
     .find((step): step is Extract<ChatStep, { kind: 'reply' }> => step.kind === 'reply');
-  return firstLine(said?.text ?? null);
+  return said?.text ?? null;
 }
+
+/** How it ended, in a line. */
+export const subagentOutcomeOf = (call: ChatToolCall): string | null =>
+  firstLine(subagentAnswerOf(call));
 
 /** When it started, and when it was last heard from, for its clock. */
 export function subagentSpanOf(call: ChatToolCall): { from: Date | null; to: Date | null } {

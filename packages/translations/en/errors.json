@@ -409,6 +409,7 @@
     "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
     "BOTS_055": "The file is no longer in the bot’s home.",
     "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+    "BOTS_057": "The bot’s memory changed since you opened it. Nothing was saved. Reload it and save again.",
     "PROJECTS_CLIENT_005": "Some projects could not be loaded. The ones shown are those that were.",
     "PROJECTS_CLIENT_006": "Could not load that project.",
     "BOTS_CLIENT_067": "Some bots could not be loaded. The ones shown are those that were.",

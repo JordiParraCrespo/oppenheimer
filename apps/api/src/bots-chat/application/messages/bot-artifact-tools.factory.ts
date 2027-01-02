@@ -8,6 +8,8 @@ import {
   ARTIFACT_TITLE_MAX,
   ARTIFACTS_PER_TURN,
   ARTIFACTS_PER_WORKSPACE_MAX,
+  type BotId,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
 import {
@@ -130,12 +132,10 @@ export class BotArtifactToolsFactory implements BotToolArea {
           } catch (error) {
             throw refusalOf(error, artifactId);
           }
-          const answer = published.unshared
-            ? 'core/tools-artifacts.revised-unshared'
-            : published.revised
-              ? 'core/tools-artifacts.revised'
-              : 'core/tools-artifacts.published';
-          return promptText(answer, { title: input.title, artifactId: published.artifactId });
+          return promptText(publishedAnswer(published), {
+            title: input.title,
+            artifactId: published.artifactId,
+          });
         },
       }),
       defineBotTool({
@@ -212,7 +212,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
   /** One of the bot's own artifacts; another bot's, and one gone, refused as none. */
   private async ownArtifact(
     artifactId: string,
-    context: { organizationId: string; botId: string },
+    context: { organizationId: OrganizationId; botId: BotId },
   ): Promise<ArtifactEntity> {
     const artifact = await this.queryBus
       .execute<FindArtifactQuery, ArtifactEntity>(
@@ -251,4 +251,9 @@ function refusalOf(
     );
   }
   return error;
+}
+
+function publishedAnswer(published: PublishedArtifact) {
+  if (published.unshared) return 'core/tools-artifacts.revised-unshared';
+  return published.revised ? 'core/tools-artifacts.revised' : 'core/tools-artifacts.published';
 }

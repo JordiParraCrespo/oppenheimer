@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { OrganizationAuthMapper } from '../infrastructure/organization-auth.mapper';
-import { OrganizationUpstreamFailedError } from '../infrastructure/organization-error.util';
 
 const CREATED = '2024-01-01T00:00:00.000Z';
 const LATER = '2024-02-01T00:00:00.000Z';
@@ -84,7 +83,6 @@ describe('a Better Auth answer missing what its shape needs', () => {
     const { valid, read } = shapes[shape];
     for (const field of required) {
       const failure = failureOf(() => read({ ...valid, [field]: undefined }));
-      expect(failure, field).toBeInstanceOf(OrganizationUpstreamFailedError);
       expect(failure, field).toMatchObject({
         code: 'ORG_016',
         cause: { message: `Better Auth answered no usable "${field}"` },
@@ -99,30 +97,28 @@ describe('a Better Auth answer missing what its shape needs', () => {
     ['workspace', 'updatedAt', new Date(Number.NaN)],
   ] as const)('refuses a %s whose %s is malformed', (shape, field, value) => {
     const { valid, read } = shapes[shape];
-    expect(failureOf(() => read({ ...valid, [field]: value }))).toBeInstanceOf(
-      OrganizationUpstreamFailedError,
-    );
+    expect(failureOf(() => read({ ...valid, [field]: value }))).toMatchObject({ code: 'ORG_016' });
   });
 
   // Better Auth answers null for an organization or team its write did not find.
   it('refuses no record at all', () => {
-    expect(failureOf(() => OrganizationAuthMapper.toOrganization(null))).toBeInstanceOf(
-      OrganizationUpstreamFailedError,
-    );
+    expect(failureOf(() => OrganizationAuthMapper.toOrganization(null))).toMatchObject({
+      code: 'ORG_016',
+    });
   });
 
   it('refuses a full organization for one malformed member', () => {
     const answer = { ...organization, members: [member, { ...member, userId: undefined }] };
-    expect(failureOf(() => OrganizationAuthMapper.toFullOrganization(answer))).toBeInstanceOf(
-      OrganizationUpstreamFailedError,
-    );
+    expect(failureOf(() => OrganizationAuthMapper.toFullOrganization(answer))).toMatchObject({
+      code: 'ORG_016',
+    });
   });
 
   // The account id goes on to grant roles: "undefined" would be who is granted.
   it('refuses an accepted invitation that names no account', () => {
     expect(
       failureOf(() => OrganizationAuthMapper.toAcceptedInvitation({ invitation, member: null })),
-    ).toBeInstanceOf(OrganizationUpstreamFailedError);
+    ).toMatchObject({ code: 'ORG_016' });
   });
 });
 

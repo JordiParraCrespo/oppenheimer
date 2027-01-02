@@ -1,4 +1,6 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   ApiTokenEntity,
   isLastUseStale,
@@ -9,12 +11,14 @@ import { ApiTokenRevokedDomainEvent } from '../domain/events/api-token-revoked.d
 
 const issue = (overrides: Partial<Parameters<typeof ApiTokenEntity.issue>[0]> = {}) =>
   ApiTokenEntity.issue({
-    userId: 'user-1',
+    userId: testId('user-1'),
     name: 'CI deploy',
     scopes: ['users:read'],
     now: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
   });
+
+const notProvided = expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' });
 
 describe('ApiTokenEntity.issue', () => {
   it('returns a namespaced secret and stores only its digest', () => {
@@ -53,28 +57,28 @@ describe('ApiTokenEntity.issue', () => {
   });
 
   it('rejects a nonsensical lifetime', () => {
-    expect(() => issue({ expiresInDays: 0 })).toThrow();
-    expect(() => issue({ expiresInDays: -1 })).toThrow();
-    expect(() => issue({ expiresInDays: 1.5 })).toThrow();
-    expect(() => issue({ expiresInDays: 100_000 })).toThrow();
+    const outOfRange = expect.objectContaining({ code: 'GENERIC.ARGUMENT_OUT_OF_RANGE' });
+    for (const expiresInDays of [0, -1, 1.5, 100_000]) {
+      expect(() => issue({ expiresInDays }), `${expiresInDays} days`).toThrow(outOfRange);
+    }
   });
 
   it('treats an empty organization list as unrestricted, and normalizes a restricted one', () => {
     expect(issue({ organizationIds: [] }).token.organizationIds).toBeNull();
     expect(issue().token.organizationIds).toBeNull();
-    expect(issue({ organizationIds: ['org-b', 'org-a', 'org-b'] }).token.organizationIds).toEqual([
-      'org-a',
-      'org-b',
-    ]);
+    expect(
+      issue({ organizationIds: [testId('org-b'), testId('org-a'), testId('org-b')] }).token
+        .organizationIds,
+    ).toEqual(['org-a', 'org-b']);
   });
 
   it('refuses to mint a token that grants nothing', () => {
-    expect(() => issue({ scopes: [] })).toThrow();
+    expect(() => issue({ scopes: [] })).toThrow(notProvided);
   });
 
   it('refuses to mint a token with no name or owner', () => {
-    expect(() => issue({ name: '  ' })).toThrow();
-    expect(() => issue({ userId: '' })).toThrow();
+    expect(() => issue({ name: '  ' })).toThrow(notProvided);
+    expect(() => issue({ userId: testId('') })).toThrow(notProvided);
   });
 });
 
@@ -97,7 +101,7 @@ describe('ApiTokenEntity usability', () => {
 
   it('is due a last-used write once the granularity has passed, equality included', () => {
     const usedAt = new Date('2026-06-01T00:00:00.000Z');
-    const later = (ms: number) => new Date(usedAt.getTime() + ms);
+    const later = (ms: number) => Time.fromDate(usedAt).add(Duration.milliseconds(ms)).toDate();
 
     expect(isLastUseStale(null, usedAt)).toBe(true);
     expect(isLastUseStale(usedAt, later(LAST_USED_GRANULARITY_MS - 1))).toBe(false);

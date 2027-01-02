@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { CloudSessionReplyOutcome } from './cloud-session-reply.port';
 
 /**
@@ -7,14 +8,14 @@ import type { CloudSessionReplyOutcome } from './cloud-session-reply.port';
  */
 export interface CloudReplyRefusedLog {
   message: 'A host could not send a cloud reply; it waits for its hook';
-  sessionId: string;
+  sessionId: SessionId;
   replyId: string;
-  hostId: string;
+  hostId: HostId;
   code: string;
 }
 
 export function cloudReplyRefusedLog(fields: {
-  sessionId: string;
+  sessionId: SessionId;
   replyId: string;
   outcome: Extract<CloudSessionReplyOutcome, { kind: 'refused' }>;
 }): CloudReplyRefusedLog {

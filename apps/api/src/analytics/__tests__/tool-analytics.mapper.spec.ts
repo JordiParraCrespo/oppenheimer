@@ -4,13 +4,14 @@
  * stays the domain's (`tool-analytics.policy.spec.ts` covers the ranking).
  */
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { type SessionToolDayRow, toolReport } from '../domain/tool-analytics.policy';
 import { ToolAnalyticsResponseMapper } from '../dtos/tool-analytics-response.mapper';
 
 const DAY = '2026-12-04';
 
 const used = (tool: string, calls: number, errors: number | null): SessionToolDayRow => ({
-  projectId: 'web',
+  projectId: testId('web'),
   day: DAY,
   tool,
   calls,

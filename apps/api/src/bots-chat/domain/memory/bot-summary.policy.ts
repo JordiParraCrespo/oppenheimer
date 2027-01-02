@@ -10,7 +10,7 @@ import {
 } from '../messages/bot-history.policy';
 import { EARLIER_IMAGES_HEADROOM_TOKENS } from '../messages/bot-image.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { neutraliseTags } from '../tools/bot-tool-text.policy';
+import { clipped, neutraliseTags } from '../tools/bot-tool-text.policy';
 import { isAccountFailure } from '../turns/bot-provider-hold.policy';
 
 /** The longest summary kept (`bot_conversation_summary.content`); a longer one is cut. */
@@ -126,19 +126,22 @@ export function planSummary(uncovered: readonly SummarizableMessage[]): SummaryP
 /** How long a summary waits after a rate limit that named no reset. */
 export const BOT_SUMMARY_RATE_LIMIT_WAIT_MS = 60_000;
 
+/** The nearest reset worth waiting for: one sooner is as good as past by the time the job runs. */
+const SOONEST_RESET = Duration.seconds(1);
+
 /**
- * When a summary the provider refused for rate may be tried again: the reset
- * it named, or `BOT_SUMMARY_RATE_LIMIT_WAIT_MS` from now when it named none
- * or one already past.
+ * When a job the provider refused for rate may be tried again: the reset
+ * it named, or `BOT_SUMMARY_RATE_LIMIT_WAIT_MS` from now when it named none,
+ * one already past, or one less than `SOONEST_RESET` away.
  */
 export function summaryRetryAt(resetAt: Date | null, now: Date): Date {
-  const floor = now.getTime() + 1_000;
-  if (resetAt && resetAt.getTime() >= floor) return resetAt;
+  const soonest = Time.fromDate(now).add(SOONEST_RESET).toDate();
+  if (resetAt && resetAt >= soonest) return resetAt;
   return Time.fromDate(now).add(Duration.milliseconds(BOT_SUMMARY_RATE_LIMIT_WAIT_MS)).toDate();
 }
 
 /**
- * What a fold that failed said about why: the kind of failure the provider's
+ * What a fold, or a job of the `bot-dreams` queue, that failed said about why: the kind of failure the provider's
  * refusal named, and the reset a rate limit named. Null when the failure was
  * not the model's (the database, an empty answer).
  */
@@ -148,11 +151,11 @@ export interface SummaryRefusal {
 }
 
 /**
- * What the `bot-summaries` worker does with a fold that failed:
+ * What a worker does with a job whose model call failed:
  * - `delay`: a rate limit, waited out until `until`, spending no attempt;
- * - `end`: the provider refused the account (`isAccountFailure`), which no
- *   retry fixes; the summary is unchanged and the next turn past the
- *   threshold stages the fold again (Sentry OPPENHEIMER-API-7, 2026-11-17);
+ * - `end`: a refusal no retry fixes, `isFinal` of that worker; nothing is
+ *   written, and a later turn or day that owes the job stages it again
+ *   (Sentry OPPENHEIMER-API-7, 2026-11-17);
  * - `retry`: anything else, to the queue's retries and, past them, the report.
  */
 export type SummaryOutcome =
@@ -160,11 +163,15 @@ export type SummaryOutcome =
   | { kind: 'end'; failure: BotTurnFailure }
   | { kind: 'retry' };
 
-export function summaryOutcome(refusal: SummaryRefusal | null, now: Date): SummaryOutcome {
+export function summaryOutcome(
+  refusal: SummaryRefusal | null,
+  now: Date,
+  isFinal: (failure: BotTurnFailure) => boolean = isAccountFailure,
+): SummaryOutcome {
   if (refusal?.failure === 'rate_limit') {
     return { kind: 'delay', until: summaryRetryAt(refusal.resetAt ?? null, now) };
   }
-  if (refusal?.failure && isAccountFailure(refusal.failure)) {
+  if (refusal?.failure && isFinal(refusal.failure)) {
     return { kind: 'end', failure: refusal.failure };
   }
   return { kind: 'retry' };
@@ -209,8 +216,7 @@ export function composeSummaryRequest(
 
 /** The summary as kept: trimmed, and cut to `BOT_SUMMARY_MAX`. */
 export function summaryContent(text: string): string {
-  const trimmed = text.trim();
-  return trimmed.length > BOT_SUMMARY_MAX ? `${trimmed.slice(0, BOT_SUMMARY_MAX - 1)}…` : trimmed;
+  return clipped(text.trim(), BOT_SUMMARY_MAX);
 }
 
 /**

@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { AppError, Clock, requireFound } from '@oppenheimer/backend-core';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../hosts/domain/hosts.errors';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
@@ -35,9 +35,7 @@ import { DuplicateBotCommand } from './duplicate-bot.command';
  * source's. All of it is one write.
  */
 @CommandHandler(DuplicateBotCommand)
-export class DuplicateBotCommandHandler
-  implements ICommandHandler<DuplicateBotCommand, AggregateID>
-{
+export class DuplicateBotCommandHandler implements ICommandHandler<DuplicateBotCommand, BotId> {
   constructor(
     @Inject(BOT_REPOSITORY)
     private readonly bots: BotRepositoryPort,
@@ -47,9 +45,10 @@ export class DuplicateBotCommandHandler
     private readonly skills: BotSkillRepositoryPort,
     @Inject(HOST_ACCESS)
     private readonly hosts: HostAccessPort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: DuplicateBotCommand): Promise<AggregateID> {
+  async execute(command: DuplicateBotCommand): Promise<BotId> {
     const { scope } = command;
     requireTenant(scope);
     const source = requireFound(
@@ -71,11 +70,16 @@ export class DuplicateBotCommandHandler
     const contentOf = (name: string) =>
       documents.find((document) => document.name === name)?.content;
     const soul = contentOf('soul');
-    const firstDocuments = BotDocumentEntity.firstOf(copy, userActor(scope.userId), {
-      soul:
-        soul === undefined ? undefined : soulForDuplicate({ name: source.name, soul }, copy.name),
-      instructions: contentOf('instructions'),
-    });
+    const firstDocuments = BotDocumentEntity.firstOf(
+      copy,
+      userActor(scope.userId),
+      {
+        soul:
+          soul === undefined ? undefined : soulForDuplicate({ name: source.name, soul }, copy.name),
+        instructions: contentOf('instructions'),
+      },
+      this.clock.now().toDate(),
+    );
     const outcome = await this.bots.insert(copy, firstDocuments, {
       skills: skills.map((skill) => skill.copyFor(copy.id)),
       copyOf: source.id,
@@ -93,7 +97,7 @@ export class DuplicateBotCommandHandler
    * was unpaired or its grant revoked, which the source keeps until its owner picks
    * another, so the copy starts without one instead of being refused.
    */
-  private async usableHost(scope: AccessScope, hostId: string | null): Promise<string | null> {
+  private async usableHost(scope: AccessScope, hostId: HostId | null): Promise<HostId | null> {
     if (!hostId) return null;
     try {
       await this.hosts.assertUsable(scope, hostId);

@@ -1,11 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 export class ReactAsBotCommand extends CommandBase {
   /** The bot's owner's scope, as the turn holds it. */
   readonly scope: AccessScope;
-  readonly organizationId: string;
-  readonly botId: string;
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   /** The conversation the turn runs in: a reaction lands only on one of its messages. */
   readonly conversationId: string;
   /** The turn reacting: with no `messageId`, it reacts to the message that opened it. */

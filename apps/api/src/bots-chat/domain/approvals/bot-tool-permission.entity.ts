@@ -5,7 +5,14 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { BOT_TOOL_DECISIONS, type BotToolDecision } from '@oppenheimer/shared';
+import {
+  BOT_TOOL_DECISIONS,
+  type BotId,
+  type BotToolDecision,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 
 /** The one thing a call acts on, when its tool names one: a repository, a session. */
 export interface BotToolSubject {
@@ -22,15 +29,15 @@ const SUBJECT_KIND_MAX = 32;
 const SUBJECT_TEXT_MAX = 200;
 
 export interface BotToolPermissionProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The tool, as the bot knows it (`merge_pull_request`). */
   tool: string;
   decision: BotToolDecision;
   /** Null for the tool's own decision; set for a standing grant on one thing, which is always `allow`. */
   subject: BotToolSubject | null;
   /** Who set it; null once that account is gone. */
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
 }
 
 /**
@@ -46,33 +53,33 @@ export class BotToolPermissionEntity extends AggregateRoot<BotToolPermissionProp
 
   /** The tool's own decision, replacing any it had. */
   static decide(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     tool: string;
     decision: BotToolDecision;
-    userId: string | null;
+    userId: UserId | null;
   }): BotToolPermissionEntity {
     return BotToolPermissionEntity.make({ ...props, subject: null });
   }
 
   /** A standing yes for every call of the tool on `subject`. */
   static grant(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     tool: string;
     subject: BotToolSubject;
-    userId: string | null;
+    userId: UserId | null;
   }): BotToolPermissionEntity {
     return BotToolPermissionEntity.make({ ...props, decision: 'allow' });
   }
 
   private static make(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     tool: string;
     decision: BotToolDecision;
     subject: BotToolSubject | null;
-    userId: string | null;
+    userId: UserId | null;
   }): BotToolPermissionEntity {
     const permission = new BotToolPermissionEntity({
       id: randomUUID(),
@@ -89,10 +96,10 @@ export class BotToolPermissionEntity extends AggregateRoot<BotToolPermissionProp
     return permission;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get tool(): string {
@@ -104,7 +111,7 @@ export class BotToolPermissionEntity extends AggregateRoot<BotToolPermissionProp
   get subject(): BotToolSubject | null {
     return this.props.subject;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
 
@@ -138,6 +145,6 @@ export function fitSubject(subject: BotToolSubject): BotToolSubject {
   return {
     kind: subject.kind.slice(0, SUBJECT_KIND_MAX),
     key: subject.key.slice(0, SUBJECT_TEXT_MAX),
-    label: subject.label.slice(0, SUBJECT_TEXT_MAX),
+    label: startOf(subject.label, SUBJECT_TEXT_MAX),
   };
 }

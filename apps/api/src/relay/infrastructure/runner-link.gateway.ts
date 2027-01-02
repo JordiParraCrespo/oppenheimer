@@ -2,7 +2,8 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError, loggedError } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   helloSchema,
   knownCapabilities,
@@ -128,6 +129,7 @@ export class RunnerLinkGateway {
     @Inject(LINK_STREAMS)
     private readonly streams: LinkStreamsPort,
     private readonly homes: BotHomeLinkProcessor,
+    private readonly clock: Clock,
   ) {}
 
   async handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -143,7 +145,7 @@ export class RunnerLinkGateway {
       refuseUpgrade(socket, 401, 'a runner presents its boot assertion as a bearer');
       return;
     }
-    let hostId: string;
+    let hostId: HostId;
     let unpaired: boolean;
     try {
       ({ hostId, unpaired } = await this.assertions.verify(bearer));
@@ -178,7 +180,7 @@ export class RunnerLinkGateway {
     this.server.handleUpgrade(request, socket, head, (ws) => this.accept(ws, hostId, address));
   }
 
-  private accept(ws: WebSocket, hostId: string, address: string | null): void {
+  private accept(ws: WebSocket, hostId: HostId, address: string | null): void {
     const timer = setTimeout(
       () => ws.close(RUNNER_LINK_CLOSE_CODES.HELLO_TIMEOUT, 'hello expected'),
       HELLO_TIMEOUT_MS,
@@ -232,7 +234,7 @@ export class RunnerLinkGateway {
 
   private async open(
     ws: WebSocket,
-    hostId: string,
+    hostId: HostId,
     hello: ReturnType<typeof helloSchema.parse>,
     address: string | null,
   ): Promise<void> {
@@ -241,6 +243,7 @@ export class RunnerLinkGateway {
       hello.runId,
       this.links.nextEpoch(hostId),
       ws,
+      this.clock.now().toDate(),
       // A runner newer than this control plane may name capabilities it has
       // never heard of; those are dropped, never a reason to refuse the link.
       knownCapabilities(hello.capabilities),
@@ -582,7 +585,7 @@ export class RunnerLinkGateway {
 
   /** `TRUST_PROXY`: how many reverse-proxy hops to believe in `X-Forwarded-For`. */
   private get trustedProxyHops(): number {
-    return this.configService.get<number>('app.trustProxy') ?? 0;
+    return this.configService.getOrThrow<number>('app.trustProxy');
   }
 
   /** The fingerprint registration handed every host, which the runner pins. */

@@ -17,6 +17,7 @@ import {
 } from '../../domain/sessions/bot-session-wait.policy';
 import {
   BOT_SUBSCRIPTION_PURPOSE_MAX,
+  BOT_SUBSCRIPTION_UNTIL,
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   BOT_SUBSCRIPTIONS_PER_BOT,
   checkInAnswer,
@@ -59,9 +60,12 @@ export class BotWatchToolsFactory implements BotToolArea {
         subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
       }),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-watch.watch-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools-watch.watch-session-session-id')),
         until: z
-          .enum(['task', 'closed'])
+          .enum(BOT_SUBSCRIPTION_UNTIL)
           .optional()
           .describe(promptText('sessions/tools-watch.watch-session-until')),
         purpose: z
@@ -107,6 +111,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       input: z.object({
         session_id: z
           .uuid()
+          .brand<'SessionId'>()
           .describe(promptText('sessions/tools-watch.unwatch-session-session-id')),
       }),
       run: async (input, context) => {
@@ -167,6 +172,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       input: z.object({
         session_id: z
           .uuid()
+          .brand<'SessionId'>()
           .describe(promptText('sessions/tools-watch.wait-for-session-session-id')),
         seconds: z
           .number()
@@ -188,7 +194,10 @@ export class BotWatchToolsFactory implements BotToolArea {
             promptText('sessions/tools-watch.wait-for-session-have-waited-times'),
           );
         }
-        return this.waits.wait(context, input.session_id, input.seconds, signal);
+        return {
+          content: await this.waits.wait(context, input.session_id, input.seconds, signal),
+          sessionId: input.session_id,
+        };
       },
     });
   }

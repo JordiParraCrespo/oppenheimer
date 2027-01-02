@@ -13,7 +13,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_IMAGE_MIME_TYPES } from '@oppenheimer/shared';
+import { BOT_IMAGE_MIME_TYPES, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -49,7 +49,7 @@ export class ReadBotAttachmentHttpController {
   @ApiProblemResponse({ status: 404, description: 'Image not found', code: 'BOTS_026' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('attachmentId', new ParseUUIDPipe()) attachmentId: string,
   ): Promise<StreamableFile> {
     const image = await this.queryBus.execute<ReadBotAttachmentQuery, BotAttachmentContent>(

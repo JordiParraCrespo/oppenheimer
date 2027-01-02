@@ -13,6 +13,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -48,9 +49,14 @@ export class RecordSessionAttentionHttpController {
     description: 'Session not found, or the span is another person’s',
     code: 'SESSIONS_001',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or an hour that is off the hour, has not begun or is sent twice',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async recordAttention(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Param('spanId', ParseUUIDPipe) spanId: string,
     @Body() body: RecordSessionAttentionRequest,
   ): Promise<void> {

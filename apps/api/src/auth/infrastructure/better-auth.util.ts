@@ -1,9 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import { offsetInstantSchema } from '@oppenheimer/shared';
+import { type OrganizationId, offsetInstantSchema, type UserId } from '@oppenheimer/shared';
+import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
+import { z } from 'zod';
 
 /**
  * Helpers for the delegating façade modules (organizations, admin, profile)
@@ -17,18 +19,19 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
 }
 
 /**
- * Low-level shaping helpers for the façades' gateways and mappers. Better Auth's
- * `auth.api.*` returns broad, strongly-typed objects; the mappers accept `unknown`
- * and use these to narrow once, so services never carry `as`-casts.
+ * Better Auth types the ids of its rows as any text. They come from `uuid`
+ * columns, so only that they are text is checked: a stricter schema would be a
+ * new refusal in the middle of a sign-in or a revocation.
  */
-export type UnknownRecord = Record<string, unknown>;
+const userIdText = z.string().brand<'UserId'>();
+const organizationIdText = z.string().brand<'OrganizationId'>();
 
-export function asRecord(value: unknown): UnknownRecord {
-  return typeof value === 'object' && value !== null ? (value as UnknownRecord) : {};
+export function userIdOf(id: string): UserId {
+  return userIdText.parse(id);
 }
 
-export function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+export function organizationIdOf(id: string): OrganizationId {
+  return organizationIdText.parse(id);
 }
 
 /**
@@ -42,16 +45,20 @@ export function isoTimeOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return the value itself. */
+/**
+ * Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return
+ * the value itself. What `auth.api.*` answers reaches a mapper as `unknown`,
+ * which narrows it once, with these and `@oppenheimer/shared/json`.
+ */
 export function unwrap(value: unknown, key: string): unknown {
-  const record = asRecord(value);
+  const record = recordOf(value);
   return key in record ? record[key] : value;
 }
 
 /** Unwrap an array envelope (e.g. `{ members: [...] }`); otherwise coerce the value to an array. */
 export function unwrapArray(value: unknown, key: string): unknown[] {
-  const record = asRecord(value);
-  return key in record ? asArray(record[key]) : asArray(value);
+  const record = recordOf(value);
+  return key in record ? listOf(record[key]) : listOf(value);
 }
 
 /** An id as text; Better Auth's own type also allows a numeric one. */
@@ -71,7 +78,7 @@ function dateOf(value: unknown): Date | undefined {
   return date instanceof Date && !Number.isNaN(date.getTime()) ? date : undefined;
 }
 
-type FieldReader<T> = (record: UnknownRecord, field: string) => T;
+type FieldReader<T> = (record: Record<string, unknown>, field: string) => T;
 
 /**
  * Reads the fields a Better Auth answer must have. A mapper that coerced them
@@ -96,8 +103,18 @@ export function betterAuthFields(failure: (cause: Error) => Error) {
       record[field] == null ? null : read(record, field);
 
   const id = required(idOf);
+  const userId = required((value) => userIdText.safeParse(idOf(value)).data);
+  const organizationId = required((value) => organizationIdText.safeParse(idOf(value)).data);
   const date = required(dateOf);
-  return { id, idOrNull: orNull(id), text: required(textOf), date, dateOrNull: orNull(date) };
+  return {
+    id,
+    userId,
+    organizationId,
+    idOrNull: orNull(id),
+    text: required(textOf),
+    date,
+    dateOrNull: orNull(date),
+  };
 }
 
 /** What a Better Auth `APIError` carries, once narrowed. */
@@ -115,22 +132,19 @@ export interface BetterAuthFailure {
  */
 export type BetterAuthErrorMapper = (failure: BetterAuthFailure) => ErrorDefinition;
 
+const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 /**
  * An `APIError` carries an HTTP `statusCode` and a `body` (`{ message, code }`),
- * neither of which its public type surfaces, so read them through `asRecord`.
+ * neither of which its public type surfaces, so read them through `recordOf`.
  */
 function readApiError(err: APIError): BetterAuthFailure {
-  const e = asRecord(err);
-  const body = asRecord(e.body);
+  const e = recordOf(err);
+  const body = recordOf(e.body);
 
   return {
-    upstreamCode: typeof body.code === 'string' ? body.code : undefined,
-    message:
-      typeof body.message === 'string'
-        ? body.message
-        : typeof e.message === 'string'
-          ? e.message
-          : undefined,
+    upstreamCode: stringOf(body.code),
+    message: stringOf(body.message) ?? stringOf(e.message),
     status: typeof e.statusCode === 'number' ? e.statusCode : 500,
   };
 }

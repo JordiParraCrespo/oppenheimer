@@ -1,13 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
+import { systemClock } from '@oppenheimer/backend-core';
+import {
+  type KeysetCursor,
+  newId,
+  OutboxMessageSchema,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type BotMemoryScope,
+  type HostId,
+  MODEL_PROVIDER_KEYS_MAX,
+  type OrganizationId,
+  type SaveBotMemoryDto,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
+import { botMemoryCursors } from '../application/memory/bot-memory-cursor.policy';
 import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
 import { NewBotProviderResolver } from '../application/model-access/new-bot-provider.resolver';
 import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
@@ -19,6 +36,7 @@ import { DeleteModelProviderCredentialCommandHandler } from '../commands/delete-
 import { BotMapper } from '../database/bot.mapper';
 import { BotOrmEntity } from '../database/bot.orm-entity';
 import { BotRepository } from '../database/bot.repository';
+import { BotChatStateRepository } from '../database/bot-chat-state.repository';
 import { BotDocumentMapper } from '../database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../database/bot-document.repository';
@@ -32,6 +50,7 @@ import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository'
 import { BotSkillMapper } from '../database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { AddMemoryFactPosition1798727065319 } from '../database/migrations/1798727065319-AddMemoryFactPosition';
 import { ModelProviderCredentialMapper } from '../database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
@@ -44,6 +63,7 @@ import { BotEntity } from '../domain/bot.entity';
 import { userActor } from '../domain/bot.types';
 import { BotDocumentEntity } from '../domain/documents/bot-document.entity';
 import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { factsNamedBy, memoryWritesOf } from '../domain/memory/memory-save.policy';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
@@ -65,10 +85,10 @@ describe('bots (integration)', () => {
   let memory: BotMemoryFactRepository;
   let skills: BotSkillRepository;
   let credentials: ModelProviderCredentialRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (organization: string | null): AccessScope => ({
+  const scopeOf = (organization: OrganizationId | null): AccessScope => ({
     userId,
     organizationId: organization,
     teamIds: [],
@@ -126,6 +146,7 @@ describe('bots (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
@@ -144,16 +165,21 @@ describe('bots (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = randomUUID();
+    userId = await insertUser();
+  });
+
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
+      [id, `${id}@example.com`],
     );
-  });
+    return id;
+  }
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -161,8 +187,8 @@ describe('bots (integration)', () => {
     return id;
   }
 
-  async function insertHost(): Promise<string> {
-    const hostId = randomUUID();
+  async function insertHost(): Promise<HostId> {
+    const hostId = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -175,9 +201,9 @@ describe('bots (integration)', () => {
     name: string,
     options: {
       groupId?: string | null;
-      homeHostId?: string | null;
-      organization?: string;
-      createdBy?: string;
+      homeHostId?: HostId | null;
+      organization?: OrganizationId;
+      createdBy?: UserId;
     } = {},
   ): Promise<BotEntity> {
     const bot = BotEntity.createNew({
@@ -191,13 +217,16 @@ describe('bots (integration)', () => {
       provider: 'anthropic',
     });
     const docs = (['soul', 'instructions'] as const).map((documentName) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name: documentName,
-        content: documentName === 'soul' ? `You are ${name}.` : '',
-        actor: userActor(userId),
-      }),
+      BotDocumentEntity.initial(
+        {
+          organizationId: bot.organizationId,
+          botId: bot.id,
+          name: documentName,
+          content: documentName === 'soul' ? `You are ${name}.` : '',
+          actor: userActor(userId),
+        },
+        new Date(),
+      ),
     );
     expect(await bots.insert(bot, docs)).toBe('saved');
     return bot;
@@ -213,6 +242,51 @@ describe('bots (integration)', () => {
     (await bots.findAll(scope()))
       .filter((bot) => bot.groupId === groupId)
       .map((bot) => [bot.name, bot.position]);
+
+  it('stores a bot that comes with no documents', async () => {
+    const bot = BotEntity.createNew({
+      organizationId,
+      createdByUserId: userId,
+      name: 'Ada',
+      description: '',
+      avatarColor: 'mint',
+      groupId: null,
+      homeHostId: null,
+      provider: 'anthropic',
+    });
+    expect(await bots.insert(bot, [])).toBe('saved');
+    expect(await documents.findAll(scope(), bot.id)).toEqual([]);
+  });
+
+  // What breaks this: a write of the sidebar's line that names the workspace
+  // or the bot, not both, so one bot's words show on another's row.
+  it('writes the sidebar’s line on the one bot of the one workspace it is asked for', async () => {
+    const [ada, grace] = [await create('Ada'), await create('Grace')];
+    const state = new BotChatStateRepository();
+    const lines = async () =>
+      (await bots.findAll(scope())).map((bot) => [bot.name, bot.lastMessagePreview]);
+    const said = { role: 'user', content: 'Ship it' } as const;
+    const manager = dataSource.manager;
+
+    await state.recordWordsWithin(manager, { organizationId, botId: ada.id }, said);
+    await state.recordWordsWithin(manager, { organizationId: newId(), botId: grace.id }, said);
+    expect(await lines()).toEqual([
+      ['Ada', 'Ship it'],
+      ['Grace', null],
+    ]);
+
+    await state.clearWordsWithin(manager, { organizationId, botId: grace.id });
+    await state.clearWordsWithin(manager, { organizationId: newId(), botId: ada.id });
+    await state.replaceWordsWithin(
+      manager,
+      { organizationId: newId(), botId: ada.id },
+      { last: null, lastReplyAt: null },
+    );
+    expect(await lines()).toEqual([
+      ['Ada', 'Ship it'],
+      ['Grace', null],
+    ]);
+  });
 
   it('creates a bot last in its group, with both documents and their first revisions', async () => {
     await create('Ana');
@@ -238,7 +312,10 @@ describe('bots (integration)', () => {
     const blank = await create('Cleo');
     const instructions = await documents.findOne(scope(), blank.id, 'instructions');
     const document = instructions.unwrap();
-    document.write({ content: 'Review PRs.', baseRevision: 1, actor: userActor(userId) });
+    document.write(
+      { content: 'Review PRs.', baseRevision: 1, actor: userActor(userId) },
+      new Date(),
+    );
     expect(await documents.save(document)).toBe('saved');
 
     const stale = (await documents.findOne(scope(), blank.id, 'instructions')).unwrap();
@@ -246,7 +323,10 @@ describe('bots (integration)', () => {
       id: stale.id,
       props: { ...stale.getProps(), content: '', revision: 1 },
     });
-    rival.write({ content: 'Something else.', baseRevision: 1, actor: userActor(userId) });
+    rival.write(
+      { content: 'Something else.', baseRevision: 1, actor: userActor(userId) },
+      new Date(),
+    );
     expect(await documents.save(rival)).toBe('conflict');
     expect((await documents.findOne(scope(), blank.id, 'instructions')).unwrap().content).toBe(
       'Review PRs.',
@@ -279,9 +359,9 @@ describe('bots (integration)', () => {
     const recoloured = (await bots.findOneById(scope(), ana.id)).unwrap();
     const regrouped = (await bots.findOneById(scope(), ana.id)).unwrap();
 
-    recoloured.edit({ avatarColor: 'coral' });
+    recoloured.edit({ avatarColor: 'coral' }, new Date());
     regrouped.moveTo(group.id, undefined);
-    regrouped.edit({ model: 'claude-opus-5-5', effort: 'high' });
+    regrouped.edit({ model: 'claude-opus-5-5', effort: 'high' }, new Date());
     expect(await bots.save(recoloured)).toBe('saved');
     expect(await bots.save(regrouped)).toBe('saved');
 
@@ -297,12 +377,12 @@ describe('bots (integration)', () => {
     const ana = await create('Ana');
     const face = { hat: 'tophat', eyes: 'wink', mouth: 'grin' } as const;
     const picked = (await bots.findOneById(scope(), ana.id)).unwrap();
-    picked.edit({ avatarFace: face });
+    picked.edit({ avatarFace: face }, new Date());
     expect(await bots.save(picked)).toBe('saved');
     expect((await bots.findOneById(scope(), ana.id)).unwrap().avatarFace).toEqual(face);
 
     const dropped = (await bots.findOneById(scope(), ana.id)).unwrap();
-    dropped.edit({ avatarFace: null });
+    dropped.edit({ avatarFace: null }, new Date());
     expect(await bots.save(dropped)).toBe('saved');
     expect((await bots.findOneById(scope(), ana.id)).unwrap().avatarFace).toBeNull();
   });
@@ -425,8 +505,14 @@ describe('bots (integration)', () => {
     const bot = await create('Ana');
     const first = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
     const second = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
-    first.write({ content: 'Ship on Thursdays.', baseRevision: 1, actor: userActor(userId) });
-    second.write({ content: 'Ship on Fridays.', baseRevision: 1, actor: userActor(userId) });
+    first.write(
+      { content: 'Ship on Thursdays.', baseRevision: 1, actor: userActor(userId) },
+      new Date(),
+    );
+    second.write(
+      { content: 'Ship on Fridays.', baseRevision: 1, actor: userActor(userId) },
+      new Date(),
+    );
 
     expect(await documents.save(first)).toBe('saved');
     expect(await documents.save(second)).toBe('conflict');
@@ -444,12 +530,15 @@ describe('bots (integration)', () => {
     const bot = await create('Ana');
     for (const content of ['one', 'two']) {
       const document = (await documents.findOne(scope(), bot.id, 'soul')).unwrap();
-      document.write({ content, baseRevision: document.revision, actor: userActor(userId) });
+      document.write(
+        { content, baseRevision: document.revision, actor: userActor(userId) },
+        new Date(),
+      );
       expect(await documents.save(document)).toBe('saved');
     }
     const document = (await documents.findOne(scope(), bot.id, 'soul')).unwrap();
     const target = (await documents.findRevision(scope(), bot.id, 'soul', 2)).unwrap();
-    expect(document.revertTo(target, userActor(userId))).toBe('written');
+    expect(document.revertTo(target, userActor(userId), new Date())).toBe('written');
     expect(await documents.save(document)).toBe('saved');
 
     const history = await documents.findRevisions(scope(), bot.id, 'soul', 2);
@@ -469,11 +558,14 @@ describe('bots (integration)', () => {
     const bot = await create('Ana');
     for (let index = 2; index <= 7; index += 1) {
       const document = (await documents.findOne(scope(), bot.id, 'soul')).unwrap();
-      document.write({
-        content: `soul ${index}`,
-        baseRevision: document.revision,
-        actor: userActor(userId),
-      });
+      document.write(
+        {
+          content: `soul ${index}`,
+          baseRevision: document.revision,
+          actor: userActor(userId),
+        },
+        new Date(),
+      );
       expect(await documents.save(document)).toBe('saved');
     }
 
@@ -562,7 +654,7 @@ describe('bots (integration)', () => {
     });
     await memory.insert(first, 10);
     await memory.insert(second, 10);
-    first.edit({ content: 'uno' }, userActor(userId));
+    first.edit({ content: 'uno' }, userActor(userId), new Date());
     expect(await memory.save(first)).toBe('saved');
     expect((await memory.findOneById(scope(), bot.id, first.id)).unwrap()).toMatchObject({
       content: 'uno',
@@ -572,6 +664,311 @@ describe('bots (integration)', () => {
     expect((await memory.findAll(scope(), bot.id)).map((fact) => fact.content)).toEqual(['uno']);
     await memory.clear(bot);
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
+  });
+
+  const document = async (botId: BotId, limit = 50) => {
+    const facts: BotMemoryFactEntity[] = [];
+    let after: KeysetCursor | undefined;
+    do {
+      const page = await memory.findPageForBot(scope(), botId, 'placed', { limit, after });
+      facts.push(...page.items);
+      after = page.next
+        ? botMemoryCursors.placed.decode(botMemoryCursors.placed.encode(page.next))
+        : undefined;
+    } while (after);
+    return facts;
+  };
+
+  // What breaks this: a line that the person put somewhere back on top, or
+  // among others, once the document is opened again; one that has no room left
+  // under the line it was put under; what the bot learns next below it.
+  it('keeps each line of the document where the person put it', async () => {
+    const [bot, sibling] = [await create('Ana'), await create('Bea')];
+    const learn = async (content: string, botId = bot.id, about: BotMemoryScope = 'bot') => {
+      const fact = BotMemoryFactEntity.createNew({
+        organizationId,
+        botId,
+        content,
+        actor: { kind: 'bot' },
+        scope: about,
+      });
+      expect(await memory.insert(fact, 100)).toBe('inserted');
+      return fact.id;
+    };
+    const [one, shared, three] = [
+      await learn('one'),
+      await learn('shared', sibling.id, 'person'),
+      await learn('three'),
+    ];
+    const by = { organizationId, botId: bot.id, actor: userActor(userId), now: new Date() };
+    const put = async (lines: Partial<SaveBotMemoryDto>) => {
+      const save = { changed: [], added: [], removed: [], ...lines };
+      expect(
+        await memory.saveTogether(bot, factsNamedBy(save), 100, (kept) =>
+          memoryWritesOf(save, kept, by),
+        ),
+      ).toBe('saved');
+    };
+    const line = (content: string, after: string | null) => ({
+      id: randomUUID(),
+      content,
+      tier: 'log' as const,
+      after,
+    });
+    const order = async (limit?: number) =>
+      (await document(bot.id, limit)).map((fact) => fact.content);
+    expect(await order()).toEqual(['three', 'shared', 'one']);
+
+    const under = line('under shared', shared);
+    await put({ added: [under, line('under that', under.id), line('last', one)] });
+    await put({ added: [line('top', null)] });
+    await learn('four');
+    const read = ['four', 'top', 'three', 'shared', 'under shared', 'under that', 'one', 'last'];
+    expect(await order()).toEqual(read);
+    // A page at a time, on a place between two others.
+    expect(await order(1)).toEqual(read);
+
+    const seenAt = (await document(bot.id)).find(({ id }) => id === three)?.updatedAt as Date;
+    const moved = {
+      id: three,
+      content: 'three',
+      tier: 'log' as const,
+      seenAt: seenAt.toISOString(),
+    };
+    await put({ changed: [{ ...moved, after: one }] });
+    expect(await order()).toEqual([
+      'four',
+      'top',
+      'shared',
+      'under shared',
+      'under that',
+      'one',
+      'three',
+      'last',
+    ]);
+    // Read by date, as the bot and older clients do, no line moved.
+    const byDate = (await memory.findAll(scope(), bot.id)).map((fact) => fact.content);
+    expect(byDate).toEqual([
+      'four',
+      'top',
+      'under shared',
+      'under that',
+      'last',
+      'three',
+      'shared',
+      'one',
+    ]);
+    for (let nth = 0; nth < 60; nth += 1) await put({ added: [line(`n${nth}`, one)] });
+    const crowded = await order(7);
+    expect(crowded.slice(6, 66)).toEqual(Array.from({ length: 60 }, (_, nth) => `n${59 - nth}`));
+    // Over a line that is dated ahead, as one is when a clock was set back.
+    await dataSource.query('UPDATE bot_memory_fact SET position = position + 100 WHERE id = $1', [
+      three,
+    ]);
+    await put({ added: [line('over it', null)] });
+    expect((await order()).slice(0, 2)).toEqual(['over it', 'three']);
+    // Under lines that were forgotten meanwhile: on top of what is dated before, as they were written.
+    await put({ added: [line('lost one', randomUUID()), line('lost two', randomUUID())] });
+    expect((await order()).slice(2, 5)).toEqual(['lost one', 'lost two', 'four']);
+  });
+
+  // What breaks this: every memory shuffled on the day the column comes, or two facts of one instant with no room between them.
+  it('gives the facts that were there the place their dates gave them', async () => {
+    const bot = await create('Ana');
+    await dataSource.query(
+      `INSERT INTO bot_memory_fact ("organizationId", "botId", content, "createdAt")
+       SELECT $1, $2, 'fact ' || g, timestamptz '2026-01-01' - make_interval(days => g / 2)
+         FROM generate_series(1, 6) g`,
+      [organizationId, bot.id],
+    );
+    const runner = dataSource.createQueryRunner();
+    onTestFinished(async () => {
+      await runner.rollbackTransaction();
+      await runner.release();
+    });
+    await runner.startTransaction();
+    const migration = new AddMemoryFactPosition1798727065319();
+    await migration.down(runner);
+    await migration.up(runner);
+    const read = async (order: string): Promise<{ id: string; position: string }[]> =>
+      runner.query(
+        `SELECT id, position FROM bot_memory_fact WHERE "botId" = $1 ORDER BY ${order}`,
+        [bot.id],
+      );
+    const placed = await read('position DESC');
+    expect(placed).toEqual(await read('"createdAt" DESC, id DESC'));
+    expect(new Set(placed.map(({ position }) => position)).size).toBe(6);
+  });
+
+  // What breaks this: a save of the memory's document that lands in part, that
+  // writes over a line the bot changed meanwhile, or takes away one it added.
+  it('saves the lines of the memory’s document together, or none of them', async () => {
+    const bot = await create('Ana');
+    const fact = (content: string) =>
+      BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content,
+        actor: { kind: 'bot' },
+      });
+    for (const each of ['one', 'two', 'three']) await memory.insert(fact(each), 10);
+    const read = () => document(bot.id);
+    const [, two, one] = await read();
+    const by = { organizationId, botId: bot.id, actor: userActor(userId), now: new Date() };
+    const run = (lines: Partial<SaveBotMemoryDto>, max = 10) => {
+      const save = { changed: [], added: [], removed: [], ...lines };
+      return memory.saveTogether(bot, factsNamedBy(save), max, (kept) =>
+        memoryWritesOf(save, kept, by),
+      );
+    };
+    const added = ['four', 'five', 'six'].map((content) => ({
+      id: randomUUID(),
+      content,
+      tier: 'log' as const,
+      after: null,
+    }));
+    const edit = {
+      changed: [
+        { id: one.id, content: 'uno', tier: one.tier, seenAt: one.updatedAt.toISOString() },
+      ],
+      added,
+      removed: [{ id: two.id, seenAt: two.updatedAt.toISOString() }],
+    };
+    expect(await run(edit, 4)).toBe('full');
+    expect((await read()).map((each) => each.content)).toEqual(['three', 'two', 'one']);
+    expect(await run(edit, 5)).toBe('saved');
+    const after = await read();
+    // The new lines on top, in the order they were written in.
+    expect(after.map((each) => [each.content, each.tier, each.source])).toEqual([
+      ['four', 'log', 'user'],
+      ['five', 'log', 'user'],
+      ['six', 'log', 'user'],
+      ['three', 'profile', 'bot'],
+      ['uno', 'profile', 'user'],
+    ]);
+    expect(after[4].updatedAt.getTime()).toBeGreaterThan(one.updatedAt.getTime());
+    // The same save again, its answer lost.
+    expect(await run({ ...edit, removed: [] }, 5)).toBe('saved');
+    expect(await read()).toHaveLength(5);
+    // `one` as it was first read: the whole save is refused, its new line with it.
+    expect(
+      await run({
+        changed: [{ ...edit.changed[0], content: 'ein' }],
+        added: [{ id: randomUUID(), content: 'seven', tier: 'log', after: null }],
+      }),
+    ).toEqual({ conflicts: [one.id] });
+    expect((await read()).map((each) => each.content)).toEqual([
+      'four',
+      'five',
+      'six',
+      'three',
+      'uno',
+    ]);
+  });
+
+  it('moves a fact to the other part as whose it was', async () => {
+    const bot = await create('Ana');
+    const fact = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bot.id,
+      content: 'Staging is devbox.',
+      actor: { kind: 'bot' },
+      scope: 'person',
+    });
+    await memory.insert(fact, 10);
+    await memory.saveTogether(bot, [fact.id], 10, ([kept]) => {
+      kept.edit({ content: kept.content, tier: 'log' }, userActor(userId), new Date());
+      return { added: [], edited: [kept], removed: [], places: [] };
+    });
+    expect((await memory.findOneById(scope(), bot.id, fact.id)).unwrap()).toMatchObject({
+      tier: 'log',
+      source: 'bot',
+      scope: 'person',
+    });
+  });
+
+  // What breaks this: the row locks gone, so a save decides on words that an edit under way is changing.
+  it('waits for an edit of a fact it is saving, and never passes the cap beside an insert', async () => {
+    const bot = await create('Ana');
+    const fact = (content: string) =>
+      BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content,
+        actor: { kind: 'bot' },
+      });
+    const first = fact('one');
+    await memory.insert(first, 10);
+    const read: string[] = [];
+    let saving: Promise<unknown> = Promise.resolve();
+    await dataSource.transaction(async (manager) => {
+      await manager.query(`UPDATE bot_memory_fact SET content = 'elsewhere' WHERE id = $1`, [
+        first.id,
+      ]);
+      saving = memory.saveTogether(bot, [first.id], 10, ([kept]) => {
+        read.push(kept.content);
+        return { added: [], edited: [], removed: [], places: [] };
+      });
+      // Long enough for a save that does not wait to have read the old words.
+      await manager.query('SELECT pg_sleep(0.3)');
+    });
+    await saving;
+    expect(read).toEqual(['elsewhere']);
+
+    const outcomes = await Promise.all([
+      memory.insert(fact('two'), 2),
+      memory.saveTogether(bot, [], 2, () => ({
+        added: [fact('three')],
+        edited: [],
+        removed: [],
+        places: [],
+      })),
+    ]);
+    expect(outcomes.filter((outcome) => outcome === 'full')).toHaveLength(1);
+    expect(await memory.findAll(scope(), bot.id)).toHaveLength(2);
+  });
+
+  it('refuses a new line whose id another bot’s fact has, and says no more', async () => {
+    const [ana, bea] = [await create('Ana'), await create('Bea')];
+    const line = (botId: BotId, id?: string) =>
+      BotMemoryFactEntity.createNew({
+        id,
+        organizationId,
+        botId,
+        content: 'Taken.',
+        actor: { kind: 'bot' },
+      });
+    const theirs = line(bea.id);
+    await memory.insert(theirs, 10);
+    expect(
+      await memory.saveTogether(ana, [theirs.id], 10, () => ({
+        added: [line(ana.id, theirs.id)],
+        edited: [],
+        removed: [],
+        places: [],
+      })),
+    ).toEqual({ conflicts: [theirs.id] });
+  });
+
+  it('never writes a fact of another bot through a save of this one', async () => {
+    const [ana, bea] = [await create('Ana'), await create('Bea')];
+    const theirs = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bea.id,
+      content: 'Bea keeps this.',
+      actor: { kind: 'bot' },
+    });
+    await memory.insert(theirs, 10);
+    theirs.edit({ content: 'Taken.' }, userActor(userId), new Date());
+    const handed: string[] = [];
+    await memory.saveTogether(ana, [theirs.id], 10, (kept) => {
+      handed.push(...kept.map((fact) => fact.id));
+      return { added: [], edited: [theirs], removed: [theirs.id], places: [] };
+    });
+    expect(handed).toEqual([]);
+    expect((await memory.findOneById(scope(), bea.id, theirs.id)).unwrap().content).toBe(
+      'Bea keeps this.',
+    );
   });
 
   it('keeps both of two edits of a fact made from the same copy: its words and its tier', async () => {
@@ -585,10 +982,10 @@ describe('bots (integration)', () => {
     await memory.insert(fact, 10);
     const read = async () => (await memory.findOneById(scope(), bot.id, fact.id)).unwrap();
     const [reworded, moved, shared] = [await read(), await read(), await read()];
-    reworded.edit({ content: 'Releases go out on Fridays.' }, userActor(userId));
+    reworded.edit({ content: 'Releases go out on Fridays.' }, userActor(userId), new Date());
     // The console sends the words as it read them along with the tier: that is no change of them.
-    moved.edit({ content: moved.content, tier: 'log' }, userActor(userId));
-    shared.edit({ scope: 'person' }, userActor(userId));
+    moved.edit({ content: moved.content, tier: 'log' }, userActor(userId), new Date());
+    shared.edit({ scope: 'person' }, userActor(userId), new Date());
     for (const edited of [reworded, moved, shared]) expect(await memory.save(edited)).toBe('saved');
     expect(await read()).toMatchObject({
       content: 'Releases go out on Fridays.',
@@ -601,7 +998,7 @@ describe('bots (integration)', () => {
   it("shares a fact about the person with the person's other bots, and nothing else", async () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
-    const otherUserId = randomUUID();
+    const otherUserId = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
@@ -655,7 +1052,7 @@ describe('bots (integration)', () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
     const cy = await create('Cy');
-    const otherUserId = randomUUID();
+    const otherUserId = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
@@ -737,10 +1134,89 @@ describe('bots (integration)', () => {
     const theirs = await create('Theirs', { organization: other });
     expect((await bots.findOneById(scope(), theirs.id)).isNone()).toBe(true);
     expect(await bots.findAll(scope())).toEqual([]);
+    expect([...(await bots.namesById(scope()))]).toEqual([]);
+    expect([...(await bots.namesById(scopeOf(other)))]).toEqual([[theirs.id, 'Theirs']]);
     expect(await documents.findAll(scope(), theirs.id)).toEqual([]);
     expect((await documents.findRevisions(scope(), theirs.id, 'soul', 50)).items).toEqual([]);
     expect(await memory.findAll(scope(), theirs.id)).toEqual([]);
     expect(await bots.findAll(scopeOf(null))).toEqual([]);
+  });
+
+  // What breaks this: a read, or a list's total, without the workspace's clause.
+  it('names, pages and finds by key no other workspace’s bot, and narrows a page by creator', async () => {
+    const other = await insertOrganization();
+    const colleague = await insertUser();
+    const theirs = await create('Theirs', { organization: other });
+    await dataSource.query(`UPDATE bot SET "idempotencyKey" = 'key' WHERE id = $1`, [theirs.id]);
+    await create('Ana');
+    await create('Bea', { createdBy: colleague });
+
+    expect(await bots.namesIn(scope())).toEqual(['Ana', 'Bea']);
+    expect((await bots.findOneByIdempotencyKey(scope(), 'key')).isNone()).toBe(true);
+    expect((await bots.findOneByIdempotencyKey(scopeOf(other), 'key')).unwrap().id).toBe(theirs.id);
+
+    const page = await bots.findPage(scope(), { createdByUserId: userId }, 0, 50);
+    expect([page.total, page.items.map((bot) => bot.name)]).toEqual([1, ['Ana']]);
+    expect((await bots.findPage(scope(), {}, 0, 50)).total).toBe(2);
+    expect((await bots.findPage(scope(), { ids: [theirs.id] }, 0, 50)).total).toBe(0);
+  });
+
+  it('finds a bot for its home host alone', async () => {
+    const [home, another] = [await insertHost(), await insertHost()];
+    const ana = await create('Ana', { homeHostId: home });
+    expect((await bots.findForHomeHost(home, ana.id)).unwrap().id).toBe(ana.id);
+    expect((await bots.findForHomeHost(another, ana.id)).isNone()).toBe(true);
+  });
+
+  // What breaks this: a write that goes by the bot's id alone.
+  it('writes and deletes a bot only in the workspace the caller loaded it from', async () => {
+    const theirs = await create('Theirs', { organization: await insertOrganization() });
+    const claimed = () =>
+      BotEntity.create({ id: theirs.id, props: { ...theirs.getProps(), organizationId } });
+    const renamed = claimed();
+    renamed.edit({ name: 'Mine' }, new Date());
+    expect(await bots.save(renamed)).toBe('missing');
+    await bots.delete(claimed());
+    expect([...(await bots.namesById(scopeOf(theirs.organizationId)))]).toEqual([
+      [theirs.id, 'Theirs'],
+    ]);
+  });
+
+  it('renumbers no other workspace’s ungrouped bots when one is placed', async () => {
+    const other = await insertOrganization();
+    await create('First of theirs', { organization: other });
+    await create('Second of theirs', { organization: other });
+    await create('Ana');
+    const bea = await create('Bea');
+    bea.moveTo(null, 0);
+    expect(await bots.save(bea)).toBe('saved');
+    expect(await order(null)).toEqual([
+      ['Bea', 0],
+      ['Ana', 1],
+    ]);
+    expect((await bots.findAll(scopeOf(other))).map((bot) => [bot.name, bot.position])).toEqual([
+      ['First of theirs', 0],
+      ['Second of theirs', 1],
+    ]);
+  });
+
+  it('makes no bot from a creator or a source of another workspace', async () => {
+    const theirs = await create('Theirs', { organization: await insertOrganization() });
+    const made = () =>
+      BotEntity.createNew({
+        organizationId,
+        createdByUserId: userId,
+        name: 'Ana',
+        description: '',
+        avatarColor: 'mint',
+        groupId: null,
+        homeHostId: null,
+        provider: 'anthropic',
+      });
+    const creator = { botId: theirs.id, permission: theirs.permission };
+    expect(await bots.insert(made(), [], { creator })).toBe('creator-changed');
+    expect(await bots.insert(made(), [], { copyOf: theirs.id })).toBe('missing');
+    expect(await bots.findAll(scope())).toEqual([]);
   });
 
   it('deletes a bot with its documents, history and memory', async () => {
@@ -819,7 +1295,7 @@ describe('bots (integration)', () => {
   });
 
   describe('skills', () => {
-    const skill = (botId: string, name: string, organization = organizationId) =>
+    const skill = (botId: BotId, name: string, organization = organizationId) =>
       BotSkillEntity.createNew({
         organizationId: organization,
         botId,
@@ -854,7 +1330,7 @@ describe('bots (integration)', () => {
       expect(await skills.insert(skill(ben.id, 'triage'), 10)).toBe('inserted');
       const deploy = skill(ana.id, 'deploy');
       await skills.insert(deploy, 10);
-      deploy.edit({ name: 'triage' }, userActor(userId));
+      deploy.edit({ name: 'triage' }, userActor(userId), new Date());
       expect(await skills.save(deploy)).toBe('taken');
       expect((await skills.findOneById(scope(), ana.id, deploy.id)).unwrap().name).toBe('deploy');
     });
@@ -862,18 +1338,18 @@ describe('bots (integration)', () => {
     it('writes a change made on a body only while the skill still holds it, and is the bot’s', async () => {
       const bot = await create('Ana');
       const read = skill(bot.id, 'deploy');
-      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' }, new Date());
       await skills.insert(read, 10);
       const expected = { body: 'Pull, then deploy.', source: 'bot' as const };
       const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
-      person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId));
+      person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId), new Date());
       expect(await skills.save(person)).toBe('saved');
-      read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' });
+      read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' }, new Date());
       expect(await skills.save(read, expected)).toBe('changed');
       const kept = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
       expect(kept).toMatchObject({ body: 'Pull, migrate, then deploy.', source: 'user' });
       const fresh = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
-      fresh.edit({ body: 'Pull, migrate, build, then deploy.' }, { kind: 'bot' });
+      fresh.edit({ body: 'Pull, migrate, build, then deploy.' }, { kind: 'bot' }, new Date());
       expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
     });
 
@@ -883,8 +1359,8 @@ describe('bots (integration)', () => {
       const kept = skill(bot.id, 'triage');
       await skills.insert(archived, 10);
       await skills.insert(kept, 10);
-      archived.edit({ archived: true }, { kind: 'bot' });
-      kept.edit({ pinned: true }, userActor(userId));
+      archived.edit({ archived: true }, { kind: 'bot' }, new Date());
+      kept.edit({ pinned: true }, userActor(userId), new Date());
       expect(await skills.save(archived)).toBe('saved');
       expect(await skills.save(kept)).toBe('saved');
       expect(
@@ -905,12 +1381,12 @@ describe('bots (integration)', () => {
     it('writes a bot’s change only while the skill is unpinned, when asked to check it', async () => {
       const bot = await create('Ana');
       const read = skill(bot.id, 'deploy');
-      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' }, new Date());
       await skills.insert(read, 10);
       const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
-      person.edit({ pinned: true }, userActor(userId));
+      person.edit({ pinned: true }, userActor(userId), new Date());
       expect(await skills.save(person)).toBe('saved');
-      read.edit({ body: 'Merged steps.' }, { kind: 'bot' });
+      read.edit({ body: 'Merged steps.' }, { kind: 'bot' }, new Date());
       const expected = { body: 'Pull, then deploy.', source: 'bot' as const, pinned: false };
       expect(await skills.save(read, expected)).toBe('changed');
       expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().body).toBe(
@@ -934,8 +1410,8 @@ describe('bots (integration)', () => {
         pinned: false,
         unusedSince: readAt,
       };
-      used.edit({ archived: true }, { kind: 'bot' });
-      idle.edit({ archived: true }, { kind: 'bot' });
+      used.edit({ archived: true }, { kind: 'bot' }, new Date());
+      idle.edit({ archived: true }, { kind: 'bot' }, new Date());
       expect(await skills.save(used, expected)).toBe('changed');
       expect(await skills.save(idle, { ...expected, body: idle.body, source: idle.source })).toBe(
         'saved',
@@ -958,8 +1434,8 @@ describe('bots (integration)', () => {
 
     it('keeps both of two edits made from the same copy: the bot’s new steps and its owner’s pin and rename', async () => {
       const [improved, renamed, read] = await readTwice();
-      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
-      renamed.edit({ name: 'ship', pinned: true }, userActor(userId));
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' }, new Date());
+      renamed.edit({ name: 'ship', pinned: true }, userActor(userId), new Date());
       expect(await skills.save(improved)).toBe('saved');
       expect(await skills.save(renamed)).toBe('saved');
       expect(await read()).toMatchObject({
@@ -975,8 +1451,8 @@ describe('bots (integration)', () => {
     // may rewrite them.
     it('names the person as the source of words they wrote over a bot’s edit made at once', async () => {
       const [improved, reworded, read] = await readTwice();
-      improved.edit({ description: 'Ships it.' }, { kind: 'bot' });
-      reworded.edit({ body: 'Ask first.' }, userActor(userId));
+      improved.edit({ description: 'Ships it.' }, { kind: 'bot' }, new Date());
+      reworded.edit({ body: 'Ask first.' }, userActor(userId), new Date());
       await skills.save(improved);
       await skills.save(reworded);
       expect(await read()).toMatchObject({
@@ -997,9 +1473,13 @@ describe('bots (integration)', () => {
           source,
         ]);
         const [reworded, improved] = [await read(), await read()];
-        reworded.edit({ body: 'Ask first.' }, userActor(userId));
+        reworded.edit({ body: 'Ask first.' }, userActor(userId), new Date());
         // `save_skill` sends every field, the ones it leaves alone included.
-        improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
+        improved.edit(
+          { description: 'Ships it.', body: improved.body },
+          { kind: 'bot' },
+          new Date(),
+        );
         await skills.save(reworded);
         await skills.save(improved);
         expect(await read()).toMatchObject({
@@ -1012,8 +1492,8 @@ describe('bots (integration)', () => {
 
     it('names the bot as the source of a person’s skill it reworded with nothing written in between', async () => {
       const [improved, pinned, read] = await readTwice();
-      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
-      pinned.edit({ pinned: true }, userActor(userId));
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' }, new Date());
+      pinned.edit({ pinned: true }, userActor(userId), new Date());
       await skills.save(pinned);
       await skills.save(improved);
       expect(await read()).toMatchObject({
@@ -1025,8 +1505,8 @@ describe('bots (integration)', () => {
 
     it('stays a skill someone can run when two edits each turn off one of the two', async () => {
       const [byPerson, byBot, read] = await readTwice();
-      byPerson.edit({ userInvocable: false }, userActor(userId));
-      byBot.edit({ modelInvocable: false }, userActor(userId));
+      byPerson.edit({ userInvocable: false }, userActor(userId), new Date());
+      byBot.edit({ modelInvocable: false }, userActor(userId), new Date());
       await skills.save(byPerson);
       expect(await skills.save(byBot)).toBe('saved');
       expect(await read()).toMatchObject({ userInvocable: true, modelInvocable: false });
@@ -1034,8 +1514,8 @@ describe('bots (integration)', () => {
 
     it('is archived or pinned, whichever came last, when both are asked for at once', async () => {
       const [pinned, archived, read] = await readTwice();
-      pinned.edit({ pinned: true }, userActor(userId));
-      archived.edit({ archived: true }, userActor(userId));
+      pinned.edit({ pinned: true }, userActor(userId), new Date());
+      archived.edit({ archived: true }, userActor(userId), new Date());
       await skills.save(pinned);
       expect(await skills.save(archived)).toBe('saved');
       expect(await read()).toMatchObject({ pinned: false, archived: true });
@@ -1043,7 +1523,7 @@ describe('bots (integration)', () => {
 
     it('saves an edit that changes nothing', async () => {
       const [same, , read] = await readTwice();
-      same.edit({ name: same.name, userInvocable: true }, userActor(userId));
+      same.edit({ name: same.name, userInvocable: true }, userActor(userId), new Date());
       expect(await skills.save(same)).toBe('saved');
       expect((await read()).name).toBe('deploy');
     });
@@ -1070,7 +1550,7 @@ describe('bots (integration)', () => {
     });
 
     it('answers missing for a skill of a bot that is gone', async () => {
-      expect(await skills.insert(skill(randomUUID(), 'triage'), 10)).toBe('missing');
+      expect(await skills.insert(skill(newId(), 'triage'), 10)).toBe('missing');
     });
 
     it('reads no other workspace’s skill, and refuses one pointing into it', async () => {
@@ -1109,10 +1589,15 @@ describe('bots (integration)', () => {
         avatarColor: 'sky',
         homeHostId: null,
       });
-      const docs = BotDocumentEntity.firstOf(copy, userActor(userId), {
-        soul: 'You are Ana.',
-        instructions: 'Be brief.',
-      });
+      const docs = BotDocumentEntity.firstOf(
+        copy,
+        userActor(userId),
+        {
+          soul: 'You are Ana.',
+          instructions: 'Be brief.',
+        },
+        new Date(),
+      );
 
       expect(await bots.insert(copy, docs, { skills: [kept.copyFor(copy.id)] })).toBe('saved');
 
@@ -1151,9 +1636,13 @@ describe('bots (integration)', () => {
       });
 
       expect(
-        await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
-          copyOf: ana.id,
-        }),
+        await bots.insert(
+          copy,
+          BotDocumentEntity.firstOf(copy, userActor(userId), {}, new Date()),
+          {
+            copyOf: ana.id,
+          },
+        ),
       ).toBe('saved');
 
       const decisions = await dataSource.query(
@@ -1184,9 +1673,13 @@ describe('bots (integration)', () => {
       expect(await bots.delete(ana)).toBe('deleted');
 
       expect(
-        await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
-          copyOf: ana.id,
-        }),
+        await bots.insert(
+          copy,
+          BotDocumentEntity.firstOf(copy, userActor(userId), {}, new Date()),
+          {
+            copyOf: ana.id,
+          },
+        ),
       ).toBe('missing');
       expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
     });
@@ -1201,7 +1694,7 @@ describe('bots (integration)', () => {
       });
       const twice = skill(copy.id, 'triage');
       await expect(
-        bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+        bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}, new Date()), {
           skills: [twice, twice.copyFor(copy.id)],
         }),
       ).rejects.toThrow();
@@ -1357,7 +1850,9 @@ describe('bots (integration)', () => {
     const other = await insertOrganization();
     await credentials.put(credential('theirs-9999', other));
     expect(await credentials.findAll(scope())).toEqual([]);
-    expect((await credentials.findOne(scope(), 'glm')).isNone()).toBe(true);
+    expect(await credentials.hasKey(scope(), 'glm')).toBe(false);
+    expect(await credentials.hasKey(scopeOf(other), 'glm')).toBe(true);
+    expect(await credentials.hasKey(scopeOf(other), 'openai')).toBe(false);
     expect(await credentials.delete(scope(), 'glm')).toBe(false);
     expect(await credentials.findAll(scopeOf(other))).toHaveLength(1);
   });
@@ -1492,13 +1987,16 @@ describe('bots (integration)', () => {
         idempotencyKey,
       });
       const docs = (['soul', 'instructions'] as const).map((documentName) =>
-        BotDocumentEntity.initial({
-          organizationId,
-          botId: bot.id,
-          name: documentName,
-          content: '',
-          actor: userActor(userId),
-        }),
+        BotDocumentEntity.initial(
+          {
+            organizationId,
+            botId: bot.id,
+            name: documentName,
+            content: '',
+            actor: userActor(userId),
+          },
+          new Date(),
+        ),
       );
       return { bot, outcome: await bots.insert(bot, docs) };
     }
@@ -1507,10 +2005,9 @@ describe('bots (integration)', () => {
       new CreateBotCommandHandler(
         bots,
         groups,
-        {
-          assertUsable: async () => ({ probedTools: null }),
-        },
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
+        systemClock,
       );
 
     it('marks it as its creator’s, and keeps it, unmarked, when the creator is deleted', async () => {
@@ -1572,10 +2069,9 @@ describe('bots (integration)', () => {
       const racing = new CreateBotCommandHandler(
         lowering,
         groups,
-        {
-          assertUsable: async () => ({ probedTools: null }),
-        },
+        hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
         new NewBotProviderResolver({ defaultProvider: async () => 'anthropic' }),
+        systemClock,
       );
       await expect(
         racing.execute(

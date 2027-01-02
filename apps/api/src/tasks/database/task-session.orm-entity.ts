@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, TaskId, UserId } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -12,19 +13,19 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 @Check('CHK_task_session_origin', `"origin" IN ('started', 'linked')`)
 export class TaskSessionOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid' })
-  taskId!: string;
+  taskId!: TaskId;
 
   @PrimaryColumn({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'varchar', length: 16 })
   origin!: 'started' | 'linked';
 
   @Column({ type: 'uuid', nullable: true })
-  linkedByUserId!: string | null;
+  linkedByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

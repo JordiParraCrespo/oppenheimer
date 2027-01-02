@@ -1,9 +1,14 @@
-import { mcpServerOf, TOOL_FAILURE_RATE_MIN_CALLS, TOOL_RANKED_ROWS } from '@oppenheimer/shared';
-import type { AnalyticsSourceName } from './analytics-report.policy';
+import {
+  type AnalyticsSource,
+  mcpServerOf,
+  type ProjectId,
+  TOOL_FAILURE_RATE_MIN_CALLS,
+  TOOL_RANKED_ROWS,
+} from '@oppenheimer/shared';
 
 /** One project's calls of one tool in one day, from the sessions' meter. */
 export interface SessionToolDayRow {
-  projectId: string;
+  projectId: ProjectId;
   day: string;
   tool: string;
   calls: number;
@@ -34,7 +39,7 @@ export interface ToolCalls {
 }
 
 export interface ToolRow extends ToolCalls {
-  source: AnalyticsSourceName;
+  source: AnalyticsSource;
   tool: string;
   /** The MCP server of an agent's `mcp__server__tool`; null for an agent's own tools and every bot's. */
   server: string | null;
@@ -115,15 +120,15 @@ export function toolReport(
   current: ToolRows,
   previous: ToolRows,
   days: readonly string[],
-  projectId: string | null,
+  projectId: ProjectId | null,
 ): ToolReport {
   const dayIndex = new Map(days.map((day, i) => [day, i]));
   const zeros = () => days.map(() => 0);
   const inProject = (row: SessionToolDayRow) => projectId === null || row.projectId === projectId;
-  const keyOf = (source: AnalyticsSourceName, tool: string) => `${source}\u0000${tool}`;
+  const keyOf = (source: AnalyticsSource, tool: string) => `${source}\u0000${tool}`;
 
   const tools = new Map<string, ToolRow>();
-  const add = (source: AnalyticsSourceName, row: BotToolDayRow | SessionToolDayRow) => {
+  const add = (source: AnalyticsSource, row: BotToolDayRow | SessionToolDayRow) => {
     const key = keyOf(source, row.tool);
     let tool = tools.get(key);
     if (!tool) {
@@ -154,7 +159,7 @@ export function toolReport(
   for (const row of current.bots ?? []) add('bots', row);
 
   const before = new Map<string, number>();
-  const counted = (source: AnalyticsSourceName, row: { tool: string; calls: number }) => {
+  const counted = (source: AnalyticsSource, row: { tool: string; calls: number }) => {
     const key = keyOf(source, row.tool);
     before.set(key, (before.get(key) ?? 0) + row.calls);
   };
@@ -170,7 +175,7 @@ export function toolReport(
       : null,
     measuredCalls: list.reduce((total, row) => total + row.measuredCalls, 0),
   });
-  const ofSource = (source: AnalyticsSourceName) => rows.filter((row) => row.source === source);
+  const ofSource = (source: AnalyticsSource) => rows.filter((row) => row.source === source);
   const byDay = (list: readonly ToolRow[], pick: (row: ToolRow) => number[]) =>
     days.map((_, i) => list.reduce((total, row) => total + (pick(row)[i] ?? 0), 0));
 

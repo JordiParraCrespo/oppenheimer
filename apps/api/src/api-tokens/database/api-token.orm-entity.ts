@@ -1,5 +1,6 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { Scope } from '@oppenheimer/shared';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { API_TOKEN_NAME_MAX, type Scope } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -14,9 +15,9 @@ export class ApiTokenOrmEntity {
 
   @Index()
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
-  @Column({ type: 'varchar', length: 80 })
+  @Column({ type: 'varchar', length: API_TOKEN_NAME_MAX })
   name!: string;
 
   /** Non-secret display prefix, e.g. `oppenheimer_pat_a1b2c3`. */
@@ -33,7 +34,7 @@ export class ApiTokenOrmEntity {
 
   /** `null` means the token follows the owner's organization memberships. */
   @Column({ type: 'jsonb', nullable: true })
-  organizationIds!: string[] | null;
+  organizationIds!: OrganizationId[] | null;
 
   /** `null` means the token may be used from any source address. */
   @Column({ type: 'jsonb', nullable: true })

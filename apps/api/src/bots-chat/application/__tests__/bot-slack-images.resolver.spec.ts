@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import {
   botAttachmentFilesFake,
@@ -6,6 +8,7 @@ import {
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { slackOpeningText, slackTurn } from '../../domain/channels/bot-slack-turn.policy';
 import { BotSlackImagesResolver } from '../channels/bot-slack-images.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 
 /**
  * The images an owner shares on Slack reach the bot as a console upload's
@@ -22,10 +25,10 @@ const PNG = Buffer.from(
 );
 
 const source = {
-  organizationId: randomUUID(),
-  botId: randomUUID(),
+  organizationId: newId<OrganizationId>(),
+  botId: newId<BotId>(),
   slackAccountId: randomUUID(),
-  ownerUserId: randomUUID(),
+  ownerUserId: newId<UserId>(),
   images: [
     { id: 'F1', name: 'shot.png', url: 'https://files.slack.com/a.png' },
     { id: 'F2', name: 'fake.png', url: 'https://files.slack.com/b.png' },
@@ -46,8 +49,10 @@ describe('BotSlackImagesResolver', () => {
     const files = { store: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
     const resolver = new BotSlackImagesResolver(
       queryBusFake(queries.execute),
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake(files),
+      new BotAttachmentStorePolicy(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake(files),
+      ),
     );
 
     const { stored, unread } = await resolver.store(source);
@@ -69,8 +74,7 @@ describe('BotSlackImagesResolver', () => {
     const queries = { execute: vi.fn() };
     const resolver = new BotSlackImagesResolver(
       queryBusFake(queries.execute),
-      botAttachmentRepositoryFake(),
-      botAttachmentFilesFake(),
+      new BotAttachmentStorePolicy(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
     );
     await expect(resolver.store({ ...source, images: [] })).resolves.toEqual({
       stored: [],

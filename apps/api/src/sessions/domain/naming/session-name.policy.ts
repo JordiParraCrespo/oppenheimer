@@ -1,4 +1,11 @@
-import type { SessionTranscriptEntry } from '@oppenheimer/shared';
+import {
+  COMMAND_ARGS,
+  COMMAND_NAME,
+  capitalised,
+  LEADING_REMINDERS,
+  PASTED_CONTENT,
+  type SessionTranscriptEntry,
+} from '@oppenheimer/shared';
 import { sessionPromptText } from '../session-prompt-text.policy';
 
 /**
@@ -207,14 +214,8 @@ const CLI_LINES = [
   '<system-reminder>',
   '<bash-',
 ];
-const COMMAND_NAME = /<command-name>([^<]*)<\/command-name>/;
-const COMMAND_ARGS = /<command-args>([\s\S]*?)<\/command-args>/;
-/** System reminders the CLI puts before the person's words, in a block of their own or the same one. */
-const LEADING_REMINDERS = /^(?:\s*<system-reminder>[\s\S]*?<\/system-reminder>)+/;
 const REMINDER_OPEN = '<system-reminder>';
 const REMINDER_CLOSE = '</system-reminder>';
-/** The tags Claude Code wraps around a paste; the words inside are the person's. */
-const PASTED_CONTENT = /<\/?pasted_content(?:\s[^>]*)?>/g;
 
 /**
  * A `user` entry's text as the person typed it, or `''` when it is the CLI's
@@ -358,7 +359,7 @@ export function titleFromPrompt(prompt: string): string | null {
   // The first sentence is the task; what follows is usually how.
   const sentence = text.split(/(?<=[.!?])\s/)[0] ?? text;
   const title = fitWords(sentence.split(' ').slice(0, MAX_WORDS));
-  return title ? capitalise(title) : null;
+  return title ? capitalised(title) : null;
 }
 
 /**
@@ -398,8 +399,4 @@ function fitWords(words: readonly string[]): string {
   }
   if (!title) title = (words[0] ?? '').slice(0, SESSION_NAME_MAX_LENGTH);
   return title.replace(/[\s,;:.!?-]+$/, '');
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

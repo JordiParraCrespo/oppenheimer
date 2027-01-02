@@ -1,5 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  type OrganizationId,
+  WHATSAPP_CHAT_KINDS,
+  WHATSAPP_JID_MAX,
+  type WhatsappChatKind,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -19,19 +24,19 @@ import {
 @Entity('whatsapp_known_chat')
 @Index('UQ_whatsapp_known_chat_chat', ['accountId', 'chatId'], { unique: true })
 @Index('IDX_whatsapp_known_chat_account', ['organizationId', 'accountId', 'updatedAt'])
-@Check('CHK_whatsapp_known_chat_chat_kind', `"chatKind" IN ('direct', 'group')`)
+@Check('CHK_whatsapp_known_chat_chat_kind', `"chatKind" IN (${sqlList(WHATSAPP_CHAT_KINDS)})`)
 export class WhatsappKnownChatOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
   accountId!: string;
 
   /** The chat's JID: a person's `<digits>@s.whatsapp.net` or a group's `…@g.us`. */
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: WHATSAPP_JID_MAX })
   chatId!: string;
 
   @Column({ type: 'varchar', length: 8 })

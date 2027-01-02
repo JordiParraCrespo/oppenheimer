@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { BOT_SESSION_WAKE_STATES, SCOPES, type Scope } from '@oppenheimer/shared';
+import { BOT_SESSION_WAKE_STATES, knownScopes } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   subscriptionKindOf,
@@ -7,11 +8,6 @@ import {
 } from '../domain/subscriptions/bot-subscription.policy';
 import { knownTaskEvents } from '../domain/subscriptions/bot-task-wake.policy';
 import { BotSubscriptionOrmEntity } from './bot-subscription.orm-entity';
-
-/** The stored scopes, keeping only those the catalog still knows. */
-function scopesOf(stored: readonly string[]): Scope[] {
-  return stored.filter((scope): scope is Scope => (SCOPES as readonly string[]).includes(scope));
-}
 
 /**
  * A bot's subscription between its row and the aggregate; no route reads it
@@ -47,7 +43,7 @@ export class BotSubscriptionMapper {
   }
 
   toDomain(record: BotSubscriptionOrmEntity): BotSubscriptionEntity {
-    const lastState = BOT_SESSION_WAKE_STATES.find((known) => known === record.lastState) ?? null;
+    const lastState = oneOf(BOT_SESSION_WAKE_STATES, record.lastState);
     return BotSubscriptionEntity.create({
       id: record.id,
       createdAt: record.createdAt,
@@ -72,7 +68,7 @@ export class BotSubscriptionMapper {
         purpose: record.purpose,
         until: subscriptionUntilOf(record.until),
         watchedTurn: record.watchedTurn,
-        credentialScopes: record.credentialScopes ? scopesOf(record.credentialScopes) : null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         timeZone: record.timeZone,
         lastTurn: lastState ? record.lastTurn : null,
         lastState,

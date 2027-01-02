@@ -1,6 +1,8 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
+import type { GithubRefusal, OrganizationId } from '@oppenheimer/shared';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { RepositoryWalkResolver } from '../../application/repository-walk.resolver';
@@ -8,7 +10,6 @@ import { storedPullRequestOf } from '../../application/stored-pull-request.facto
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
 import {
-  type GithubRefusalCode,
   IDLE_WALK,
   isGoneRefusal,
   nextReconcileAt,
@@ -26,9 +27,8 @@ import { ReconcilePullRequestsCommand } from './reconcile-pull-requests.command'
  * One pass over a watched repository's open pull requests for one workspace,
  * read as the person whose watch it is: what it reads is written (never over
  * a newer answer), and once a walk (`walkStepOf`) has listed and read them
- * all, what it did not list goes. A refusal keeps what was stored, unless GitHub says
- * the repository is gone for this reader (`not_found` included): that counts
- * as answered, so the queue says why rather than syncing for ever.
+ * all, what it did not list goes. A refusal keeps what was stored, unless GitHub says the
+ * repository is gone for this reader (`not_found` included): that counts as answered.
  */
 @CommandHandler(ReconcilePullRequestsCommand)
 export class ReconcilePullRequestsCommandHandler
@@ -44,13 +44,14 @@ export class ReconcilePullRequestsCommandHandler
     @Inject(PULL_REQUEST_DIRECTORY)
     private readonly directory: PullRequestDirectoryPort,
     private readonly walks: RepositoryWalkResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
     organizationId,
     githubRepoId,
   }: ReconcilePullRequestsCommand): Promise<ReconcileResult> {
-    const passStartedAt = new Date();
+    const passStartedAt = this.clock.now().toDate();
     const reader = await this.watches.readerForSystem(organizationId, githubRepoId);
     if (!reader) {
       await this.pulls.dropRepository(organizationId, githubRepoId);
@@ -68,7 +69,8 @@ export class ReconcilePullRequestsCommandHandler
     const refusal = read.gaps.find((gap) => gap.what === 'repository')?.refusal;
     if (refusal) return this.refused(organizationId, githubRepoId, refusal, walk);
 
-    const writtenAt = new Date();
+    // Read again: GitHub was read since, and what it said is as of now.
+    const writtenAt = this.clock.now().toDate();
     const step = walkStepOf({ startedAt, resumedFrom: walk.cursor, ...read });
     await this.pulls.reconcile({
       organizationId,
@@ -94,12 +96,12 @@ export class ReconcilePullRequestsCommandHandler
 
   /** Recorded for the queue to say; a repository gone for this reader also loses its rows. */
   private async refused(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
-    refusal: GithubRefusalCode,
+    refusal: GithubRefusal,
     walk: RepositoryWalk,
   ): Promise<ReconcileResult> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const gone = isGoneRefusal(refusal);
     if (gone) await this.pulls.clearRepository(organizationId, githubRepoId);
     await this.pulls.recordSync({

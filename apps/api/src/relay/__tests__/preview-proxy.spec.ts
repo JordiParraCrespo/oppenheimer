@@ -15,10 +15,13 @@ import { createServer, type IncomingMessage, request, type Server } from 'node:h
 import { connect, type Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
@@ -36,7 +39,7 @@ import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
 
 const BASE = 'http://preview.localhost:3011';
 const CONSOLE = 'http://localhost:3000';
-const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const SESSION = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 const SECRET = 'a-secret-for-the-preview-cookie';
 
 /** A link whose port attachments are real TCP connections to this machine. */
@@ -45,7 +48,7 @@ function bridgeLink(): RunnerLink & { opened: number; drop(): void } {
   const sockets = new Map<number, Socket>();
   let next = 1;
   const link = {
-    hostId: 'host-1',
+    hostId: testId<HostId>('host-1'),
     runId: 'run-1',
     epoch: 1,
     capabilities: ['port.forward'] satisfies RunnerCapability[],
@@ -161,6 +164,16 @@ describe('preview proxy', () => {
         res.write('half');
         return;
       }
+      if (req.url === '/policies') {
+        res.setHeader('content-security-policy', ["img-src 'self'", "font-src 'self'"]);
+        res.end();
+        return;
+      }
+      if (req.url === '/policy') {
+        res.writeHead(200, { 'content-security-policy': "img-src 'self'" });
+        res.end();
+        return;
+      }
       res.writeHead(200, {
         'content-type': 'application/json',
         // Two `Domain`s: the browser honours the last, so both must go.
@@ -204,7 +217,7 @@ describe('preview proxy', () => {
     );
     vi.spyOn(attach, 'authorize').mockImplementation(async () =>
       allowed
-        ? { allowed: true, hostId: 'host-1' }
+        ? { allowed: true, hostId: testId('host-1') }
         : { allowed: false, reason: 'forbidden', code: 4403 },
     );
     gateway = new PreviewProxyGateway(
@@ -217,6 +230,7 @@ describe('preview proxy', () => {
       linkRegistryFake({ find: () => link }),
       flagEvaluatorFake({ isEnabled: () => true }),
       attach,
+      systemClock,
     );
     // Judged again every 50 ms here, rather than every minute.
     gateway.reauthorizeIntervalMs = 50;
@@ -237,9 +251,9 @@ describe('preview proxy', () => {
     const ticket = `t-${Math.random().toString(36).slice(2)}`;
     tickets.set(ticket, {
       sessionId: SESSION,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       window: 0,
-      userId: 'user-1',
+      userId: testId('user-1'),
       target: 'preview',
       port,
     });
@@ -322,7 +336,7 @@ describe('preview proxy', () => {
 
   describe('the cookie’s twelve hours', () => {
     const NOW = Date.parse('2026-12-23T12:00:00.000Z');
-    const TTL = 12 * 60 * 60_000;
+    const EXPIRY = Time.fromEpochMilliseconds(NOW).add(Duration.hours(12));
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -343,18 +357,24 @@ describe('preview proxy', () => {
         organizationId: 'org-1',
       };
       const body = JSON.parse(Buffer.from(value.split('.')[0] ?? '', 'base64url').toString('utf8'));
-      expect(body).toEqual({ s: SESSION, p: appPort, u: 'user-1', o: 'org-1', e: NOW + TTL });
+      expect(body).toEqual({
+        s: SESSION,
+        p: appPort,
+        u: 'user-1',
+        o: 'org-1',
+        e: EXPIRY.toEpochMilliseconds(),
+      });
       expect(verifyPreviewCookie(previewCookieKey(SECRET), value, NOW)).toEqual({
         ...claim,
-        expiresAt: NOW + TTL,
+        expiresAt: EXPIRY.toEpochMilliseconds(),
       });
     });
 
     it('serve the reader to the last millisecond, and end at the expiry', async () => {
       const cookie = await enter();
-      vi.setSystemTime(NOW + TTL - 1);
+      vi.setSystemTime(EXPIRY.subtract(Duration.milliseconds(1)).toDate());
       expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(200);
-      vi.setSystemTime(NOW + TTL);
+      vi.setSystemTime(EXPIRY.toDate());
       expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(401);
     });
   });
@@ -366,6 +386,18 @@ describe('preview proxy', () => {
     expect(answer.headers.location).toBe(`http://${previewHost}/home`);
     expect(answer.headers['x-frame-options']).toBeUndefined();
     expect(answer.headers['content-security-policy']).toBe(`frame-ancestors ${CONSOLE}`);
+  });
+
+  // Breaks when a page shown in the console's frame loses the policy its app set.
+  it('keeps the app’s own policies beside the one that frames it', async () => {
+    const cookie = await enter();
+    const frame = `frame-ancestors ${CONSOLE}`;
+    const one = await ask(apiPort, previewHost, '/policy', { cookie });
+    expect(one.headers['content-security-policy']).toBe(`img-src 'self', ${frame}`);
+    const two = await ask(apiPort, previewHost, '/policies', { cookie });
+    expect(two.headers['content-security-policy']).toBe(
+      `img-src 'self', font-src 'self', ${frame}`,
+    );
   });
 
   it('passes a WebSocket, as a dev server’s hot reload uses', async () => {
@@ -398,6 +430,27 @@ describe('preview proxy', () => {
       setTimeout(() => resolve(false), 2_000);
     });
     expect(closed).toBe(true);
+  });
+
+  // What breaks this: a verdict remembered past its interval, which goes on
+  // serving someone who was taken off the workspace.
+  it('refuses a request past the interval once its reader is no longer allowed', async () => {
+    gateway.reauthorizeIntervalMs = 60_000;
+    // A whole number: with the fraction of a real reading, 60 000 later can come out just under it.
+    const start = Math.ceil(performance.now());
+    const passed = vi.spyOn(performance, 'now').mockReturnValue(start);
+    try {
+      const cookie = await enter();
+      expect((await ask(apiPort, previewHost, '/', { cookie })).status).toBe(200);
+      const served = seen.length;
+
+      allowed = false;
+      passed.mockReturnValue(start + 60_000);
+      expect((await ask(apiPort, previewHost, '/', { cookie })).status).toBe(401);
+      expect(seen).toHaveLength(served);
+    } finally {
+      passed.mockRestore();
+    }
   });
 
   // What breaks this: piping the app's answer without ending the browser's when

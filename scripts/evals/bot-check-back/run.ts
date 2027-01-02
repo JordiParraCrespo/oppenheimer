@@ -34,8 +34,11 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { FollowUpStore } from '../../../apps/api/src/bots-chat/__tests__/follow-up-store.spec-support';
 import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
 import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-follow-up.resolver';
@@ -121,7 +124,7 @@ interface Score {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
-const SESSION_ID = '5e55e000-0000-4000-8000-0000000000cc';
+const SESSION_ID = testId<SessionId>('5e55e000-0000-4000-8000-0000000000cc');
 const PRODUCTION = [
   'list_hosts',
   'sessions_list',
@@ -166,12 +169,20 @@ function followUpTools(
 ): EvalTool[] {
   const turns = {
     findQueuedBySourcePrefix: async () => [],
-    findRunningIn: async () => null,
+    findRunningIn: async () => ({ isNone: () => true }),
   };
   const factory = new BotCheckBackToolsFactory(
-    { findOpening: async () => opening } as never,
+    {
+      findOpening: async () => ({ isSome: () => opening !== null, unwrap: () => opening }),
+    } as never,
     store,
-    new BotFollowUpResolver(store, turns as never, { publish: async () => undefined } as never),
+    new BotFollowUpResolver(
+      store,
+      turns as never,
+      { publish: async () => undefined } as never,
+      systemClock,
+    ),
+    systemClock,
   );
   return FOLLOW_UP_TOOLS.map((name) => {
     const definition = factory.definitions().find((d) => d.name === name);
@@ -280,7 +291,7 @@ const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
 
 const host = file.hosts[0] as HostSpec;
 const project = file.projects[0] as ProjectSpec;
-// The production tools plan on the real clock, so the turn and the kept
+// The production tools plan on the clock they are given, here the system's, so the turn and the kept
 // follow-up are on it too: anchored to the fixture's date, every deadline
 // the bot names would be in the past once the fixture is a day old.
 const now = new Date();
@@ -319,8 +330,8 @@ const runOf = async (c: Case) => {
   let opening: BotMessageEntity | null = null;
   if (c.seeded) {
     const followUp = BotFollowUpEntity.start({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-promise',
       conversationId: 'bot-1',
       target: about,
@@ -340,9 +351,9 @@ const runOf = async (c: Case) => {
     if (c.kind === 'look') {
       opening = checkBackTurn(
         {
-          organizationId: 'org-1',
-          botId: 'bot-1',
-          requestedByUserId: 'owner-1',
+          organizationId: testId('org-1'),
+          botId: testId('bot-1'),
+          requestedByUserId: testId('owner-1'),
           provider: 'anthropic',
           model: 'claude-sonnet-5-5',
           effort: null,

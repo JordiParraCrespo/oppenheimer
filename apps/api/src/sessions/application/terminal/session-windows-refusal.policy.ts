@@ -1,4 +1,4 @@
-import type { SessionTerminalWindow } from '@oppenheimer/shared';
+import type { HostId, SessionTerminalWindow } from '@oppenheimer/shared';
 import { SessionErrors } from '../../domain/sessions.errors';
 import {
   SessionFoldersTimedOutError,
@@ -24,7 +24,7 @@ const RUNNER_NOT_FOUND = 'SESS_001';
  */
 export function changedOrThrow(
   outcome: SessionWindowOpenOutcome,
-  hostId: string,
+  hostId: HostId,
 ): { windows: SessionTerminalWindow[]; opened?: number } {
   switch (outcome.kind) {
     case 'listed':

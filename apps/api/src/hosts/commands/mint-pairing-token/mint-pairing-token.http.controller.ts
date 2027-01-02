@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -64,8 +65,9 @@ export class MintPairingTokenHttpController {
       'The caller already holds as many unspent pairing tokens as one person may, or hit the rate limit',
     code: ['HOSTS_006', 'RATE_001'],
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async mint(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentAccessScope() scope: AccessScope,
     @Req() request: ScopedRequest,
     @Body() body: MintPairingTokenRequest,
@@ -82,11 +84,6 @@ export class MintPairingTokenHttpController {
       }),
     );
 
-    return {
-      ...this.mapper.toResponse(minted.token),
-      installCommand: minted.installCommand,
-      installScriptSha256: minted.installScriptSha256,
-      agentPrompt: minted.agentPrompt,
-    };
+    return this.mapper.toMintedResponse(minted);
   }
 }

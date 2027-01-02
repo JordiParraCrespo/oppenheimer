@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, systemClock } from '@oppenheimer/backend-core';
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import { type DomainEvent, newId } from '@oppenheimer/backend-ddd';
+import type { AutomationId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { cloudRunsFake } from '../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../cloud-agents/domain/cloud-agents.errors';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
@@ -64,9 +66,9 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
   let automations: AutomationRepository;
   let runs: AutomationRunRepository;
   let handler: DispatchAutomationRunCommandHandler;
-  let organizationId: string;
-  let projectId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let projectId: ProjectId;
+  let userId: UserId;
   let strangerId: string;
   let cloud: FakeCloud;
   let plan: ReturnType<typeof sessionPlanFactoryFake>;
@@ -173,15 +175,15 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
         dataSource,
         new WorkSessionMapper(),
         outbox,
+        systemClock,
       ),
-      {
+      cloudRunsFake({
         launch: (...asked) => cloud.launch(...asked),
         find: (...asked) => cloud.find(...asked),
-        read: () => Promise.reject(new Error('no run is read here')),
-        followUp: () => Promise.reject(new Error('no follow-up is sent here')),
-      },
+      }),
       plan,
       sessionNamingResolverFake({ propose: async () => null, record: async () => undefined }),
+      systemClock,
     );
     const targets = new AutomationRunTargetRegistry();
     targets.registerAll([
@@ -221,7 +223,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
   beforeEach(async () => {
     cloud = new FakeCloud();
     staged = [];
-    userId = randomUUID();
+    userId = newId();
     strangerId = randomUUID();
     for (const id of [userId, strangerId]) {
       await dataSource.query(
@@ -234,7 +236,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
   });
 
   async function insertWorkspace() {
-    const workspace = { organizationId: randomUUID(), projectId: randomUUID() };
+    const workspace = { organizationId: newId<OrganizationId>(), projectId: newId<ProjectId>() };
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [workspace.organizationId, `acme-${workspace.organizationId}`],
@@ -256,7 +258,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
     key: string;
     origin?: string;
     createdBy?: string;
-    workspace?: { organizationId: string; projectId: string };
+    workspace?: { organizationId: OrganizationId; projectId: ProjectId };
   }): Promise<string> {
     const id = randomUUID();
     await dataSource.query(
@@ -344,7 +346,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
     return rows.map((row) => row.id);
   };
 
-  async function stop(automationId: string, how: 'paused' | 'deleted'): Promise<void> {
+  async function stop(automationId: AutomationId, how: 'paused' | 'deleted'): Promise<void> {
     const automation = (await automations.findOneByIdForSystem(automationId)).unwrap();
     if (how === 'paused') automation.pause('user', new Date());
     else automation.delete(new Date());

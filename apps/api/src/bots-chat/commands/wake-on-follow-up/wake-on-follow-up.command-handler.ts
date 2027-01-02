@@ -1,5 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
@@ -36,10 +38,12 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
     private readonly ending: BotFollowUpResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ job, metadata }: WakeOnFollowUpCommand): Promise<void> {
-    const first = await this.followUps.findOne(job.organizationId, job.followUpId);
+    const found = await this.followUps.findOne(job.organizationId, job.followUpId);
+    const first = found.isSome() ? found.unwrap() : null;
     if (!first || followUpJobAction(first, job) === 'skip') {
       this.logger.log({ message: 'Follow-up job skipped', ...job, status: first?.status });
       return;
@@ -53,14 +57,17 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
       return;
     }
     for (let tries = 1; ; tries += 1) {
-      const followUp =
-        tries === 1 ? first : await this.followUps.findOne(job.organizationId, job.followUpId);
-      const action = followUp ? followUpJobAction(followUp, job) : 'skip';
-      if (!followUp || action === 'skip') return;
+      const current =
+        tries === 1 ? found : await this.followUps.findOne(job.organizationId, job.followUpId);
+      if (current.isNone()) return;
+      const followUp = current.unwrap();
+      const action = followUpJobAction(followUp, job);
+      if (action === 'skip') return;
       if (await this.act(followUp, action, job, bot, ownerUserId, metadata)) return;
       // Another writer moved the row (a check's report, a cancel): decide
       // again on what it holds now, and past the tries let the worker retry
       // the job, never drop it, or the follow-up would have nothing due.
+      // allow(plain-error): a queue's job, which nobody waits for
       if (tries >= CLAIM_TRIES) throw new Error(`Follow-up ${job.followUpId} kept moving`);
     }
   }
@@ -71,11 +78,11 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     action: Exclude<ReturnType<typeof followUpJobAction>, 'skip'>,
     job: WakeOnFollowUpCommand['job'],
     bot: WakeBot,
-    ownerUserId: string,
+    ownerUserId: UserId,
     metadata: WakeOnFollowUpCommand['metadata'],
   ): Promise<boolean> {
     if (action === 'expire') {
-      followUp.expire(new Date());
+      followUp.expire(this.clock.now().toDate());
       if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return false;
     }
     if (action === 'expire' || action === 'requeue_expiry') {
@@ -88,7 +95,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
       return true;
     }
     if (action === 'look') {
-      const next = nextFollowUpJob(followUp, job.step, new Date());
+      const next = nextFollowUpJob(followUp, job.step, this.clock.now().toDate());
       followUp.claimLook(next.at);
       if (!(await this.followUps.write(followUp, next, metadata.correlationId))) return false;
     }

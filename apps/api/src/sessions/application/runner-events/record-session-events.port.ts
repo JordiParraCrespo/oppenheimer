@@ -1,3 +1,5 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+
 /**
  * One entry as a runner sends it, mirroring `sessionEventSchema` in
  * `@oppenheimer/shared/protocol`. The caller parses the wire message with that
@@ -29,14 +31,14 @@ export interface RunnerEventBatch {
    * naming this id accounts for every key in it.
    */
   batchId: string;
-  sessionId: string;
+  sessionId: SessionId;
   events: RunnerSessionEvent[];
   /**
    * The host that presented the credential. The caller has already authenticated
    * it; this is what lets the log refuse a host reporting about somebody else's
    * session.
    */
-  hostId: string;
+  hostId: HostId;
 }
 
 /** The answer to a batch; the contract is `eventsAckSchema` in `@oppenheimer/shared`. */

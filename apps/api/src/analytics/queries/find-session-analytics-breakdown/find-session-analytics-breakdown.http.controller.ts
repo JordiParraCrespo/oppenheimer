@@ -3,7 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { ANALYTICS_BREAKDOWN_GROUPS } from '@oppenheimer/shared';
+import { ANALYTICS_BREAKDOWN_GROUPS, SESSION_ANALYTICS_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -30,8 +30,7 @@ export class FindSessionAnalyticsBreakdownHttpController {
   @RequireScopes('sessions:read', 'tasks:read')
   @ApiOperation({
     summary: 'The Sessions tab’s table, one page at a time',
-    description:
-      'Every session that lived from `from` to `to` (included, at most 90 days) in `timeZone`, measured as `GET /analytics/sessions` measures them, grouped by `group` (`sessions`, `tasks` or `projects`): the ones that kept agents blocked on you longest first, then the ones working longest, then by id. Each row has its time open, working and blocked, your attended time, its cost at API prices, restarts and the pull requests followed. Every row is in `meta.total`; a page past the end answers the last page. A session in two tasks counts in both, so task rows are not a split of the whole.',
+    description: `Every session that lived from \`from\` to \`to\` (included, at most ${SESSION_ANALYTICS_MAX_DAYS} days) in \`timeZone\`, measured as \`GET /analytics/sessions\` measures them, grouped by \`group\` (\`sessions\`, \`tasks\` or \`projects\`): the ones that kept agents blocked on you longest first, then the ones working longest, then by id. Each row has its time open, working and blocked, your attended time, its cost at API prices, restarts and the pull requests followed. Every row is in \`meta.total\`; a page past the end answers the last page. A session in two tasks counts in both, so task rows are not a split of the whole.`,
   })
   @ApiQuery({ name: 'from', required: true, type: String, format: 'date', example: '2026-11-05' })
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })
@@ -41,7 +40,11 @@ export class FindSessionAnalyticsBreakdownHttpController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiResponse({ status: 200, type: SessionAnalyticsBreakdownResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindSessionAnalyticsBreakdownRequest,

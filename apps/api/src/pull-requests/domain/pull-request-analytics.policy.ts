@@ -3,8 +3,9 @@ import {
   type CiFindingFlake,
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
+  type SessionId,
 } from '@oppenheimer/shared';
-import { addCalendarDays, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
+import { addCalendarDays, calendarDayIn, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
 
 /**
@@ -48,7 +49,7 @@ export function analyticsWindow(
   const days = RANGE_DAYS[range];
   const to = now;
   if (range === 'today') {
-    const localDay = localDateOf(now, timeZone);
+    const localDay = calendarDayIn(now, timeZone);
     return {
       days,
       from: startOfLocalDay(localDay, timeZone),
@@ -66,12 +67,6 @@ export function analyticsWindow(
   };
 }
 
-/** A moment's calendar date in `timeZone`, as `YYYY-MM-DD`. */
-export function localDateOf(at: Date, timeZone: string): string {
-  const { year, month, day } = zonedParts(at, timeZone);
-  return `${year}-${pad(month)}-${pad(day)}`;
-}
-
 /**
  * The instant a local date begins in `timeZone`. Guess the UTC midnight, take
  * the zone's offset there, then once more at the corrected instant: the second
@@ -81,17 +76,17 @@ export function localDateOf(at: Date, timeZone: string): string {
  * at its first instant, which the first read found.
  */
 export function startOfLocalDay(day: string, timeZone: string): Date {
-  const guess = Date.parse(`${day}T00:00:00Z`);
-  const first = guess - offsetOf(new Date(guess), timeZone);
-  const second = new Date(guess - offsetOf(new Date(first), timeZone));
-  return localDateOf(second, timeZone) === day ? second : new Date(first);
+  const guess = Time.fromDate(new Date(`${day}T00:00:00Z`));
+  const first = guess.subtract(offsetAt(guess, timeZone));
+  const second = guess.subtract(offsetAt(first, timeZone)).toDate();
+  return calendarDayIn(second, timeZone) === day ? second : first.toDate();
 }
 
-/** How far `timeZone`'s wall clock is ahead of UTC at `at`, in milliseconds. */
-function offsetOf(at: Date, timeZone: string): number {
-  const p = zonedParts(at, timeZone);
-  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return wall - Math.floor(at.getTime() / 1000) * 1000;
+/** How far `timeZone`'s wall clock is ahead of UTC at `at`, which holds no part of a second. */
+function offsetAt(at: Time, timeZone: string): Duration {
+  const p = zonedParts(at.toDate(), timeZone);
+  const wall = new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second));
+  return Time.fromDate(wall).since(at);
 }
 
 function zonedParts(at: Date, timeZone: string) {
@@ -115,10 +110,6 @@ function zonedParts(at: Date, timeZone: string) {
     minute: read('minute'),
     second: read('second'),
   };
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
 }
 
 export type Period = 'current' | 'previous' | null;
@@ -388,7 +379,7 @@ export function agentFunnelOf(
 
 /** One stop or close in a session's log. */
 export interface SessionEndingFact {
-  sessionId: string;
+  sessionId: SessionId;
   occurredAt: Date;
 }
 
@@ -420,7 +411,7 @@ export interface ReviewSessionSummary {
 
 /** The period's review sessions, with each one's time to its first stop or close. */
 export function reviewSessionSummaryOf(
-  reviews: readonly { sessionId: string; startedAt: Date }[],
+  reviews: readonly { sessionId: SessionId; startedAt: Date }[],
   endings: readonly SessionEndingFact[],
 ): { summary: ReviewSessionSummary; hours: Map<string, number | null> } {
   const bySession = new Map<string, SessionEndingFact[]>();

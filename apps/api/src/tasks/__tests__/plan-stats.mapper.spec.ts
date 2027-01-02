@@ -1,8 +1,10 @@
+import type { ProjectId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
 import type { PlanUsageWeek } from '../domain/plan-usage.types';
 import { PlanStatsResponseMapper } from '../dtos/plan-stats-response.mapper';
 
-const week = (weekStart: string, projectId: string, costUsd: string): PlanUsageWeek => ({
+const week = (weekStart: string, projectId: ProjectId, costUsd: string): PlanUsageWeek => ({
   weekStart,
   projectId,
   model: null,
@@ -27,10 +29,10 @@ describe('PlanStatsResponseMapper, costs', () => {
   // 100 as a float that is 100.49999999999999, and the week lost a cent.
   it('sums exactly, then rounds once to cents, a half up', () => {
     const { current, projects } = toResponse([
-      week('2026-12-07', 'a', '1.1'),
-      week('2026-12-07', 'b', '1.1'),
-      week('2026-12-14', 'a', '0.815'),
-      week('2026-12-14', 'b', '0.19'),
+      week('2026-12-07', testId('a'), '1.1'),
+      week('2026-12-07', testId('b'), '1.1'),
+      week('2026-12-14', testId('a'), '0.815'),
+      week('2026-12-14', testId('b'), '0.19'),
     ]);
     expect(current.costUsd).toBe(3.21);
     expect(current.costByWeek).toEqual([2.2, 1.01]);
@@ -46,15 +48,37 @@ describe('PlanStatsResponseMapper, order', () => {
   // The rows come from a GROUP BY without an ORDER BY. Regression: the projects came out as
   // they were first met, so the same period could list them differently on each read.
   it('lists the projects by tasks completed, then by id, however the rows arrive', () => {
-    const counts = [
-      { weekStart: '2026-12-07', projectId: 'c', kind: 'completed' as const, count: 1 },
-      { weekStart: '2026-12-07', projectId: 'b', kind: 'created' as const, count: 9 },
-      { weekStart: '2026-12-14', projectId: 'd', kind: 'completed' as const, count: 4 },
-      { weekStart: '2026-12-14', projectId: 'a', kind: 'created' as const, count: 1 },
+    const counts: PlanEventWeeklyCount[] = [
+      { weekStart: '2026-12-07', projectId: testId('c'), kind: 'completed', count: 1 },
+      { weekStart: '2026-12-07', projectId: testId('b'), kind: 'created', count: 9 },
+      { weekStart: '2026-12-14', projectId: testId('d'), kind: 'completed', count: 4 },
+      { weekStart: '2026-12-14', projectId: testId('a'), kind: 'created', count: 1 },
     ];
-    const listed = (rows: typeof counts) =>
+    const listed = (rows: PlanEventWeeklyCount[]) =>
       toResponse(null, rows).projects.map((project) => project.projectId);
     expect(listed(counts)).toEqual(['d', 'c', 'a', 'b']);
     expect(listed([...counts].reverse())).toEqual(['d', 'c', 'a', 'b']);
+  });
+});
+
+describe('PlanStatsResponseMapper, what was measured', () => {
+  // Said as measured with nothing read, the page draws zero tokens as a fact.
+  it('says tokens were measured only when some week has them', () => {
+    expect(toResponse([week('2026-12-07', testId('a'), '1')]).tokensMeasured).toBe('headless');
+    expect(toResponse([]).tokensMeasured).toBe('none');
+    expect(toResponse(null).tokensMeasured).toBe('none');
+  });
+
+  it('gives a project its tokens, and none rather than zero when nothing was measured', () => {
+    const counts: PlanEventWeeklyCount[] = [
+      { weekStart: '2026-12-07', projectId: testId('a'), kind: 'completed', count: 1 },
+    ];
+    const read = toResponse([week('2026-12-07', testId('a'), '1')], counts);
+    expect([read.current.tokens, read.projects[0]?.tokens]).toEqual([1, 1]);
+    for (const nothing of [[], null]) {
+      const { current, projects } = toResponse(nothing, counts);
+      expect(current).toMatchObject({ tokens: null, tokensByModel: null });
+      expect(projects).toMatchObject([{ projectId: 'a', tokens: null, costUsd: null }]);
+    }
   });
 });

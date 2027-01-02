@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId, WhatsappChatKind } from '@oppenheimer/shared';
 
 /**
  * Someone who is not the owner spoke to a linked number in a chat it allows,
@@ -6,15 +7,15 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * stored message.
  */
 export class WakeOnWhatsappContactCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who linked the number; only a bot they made answers on it. */
-  readonly userId: string;
+  readonly userId: UserId;
   /** The chat's bot: the one chosen for it, or the number's default. */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly whatsappAccountId: string;
   /** The allowed chat, as its JID: a person's or a group's. */
   readonly chatId: string;
-  readonly chatKind: 'direct' | 'group';
+  readonly chatKind: WhatsappChatKind;
   readonly chatName: string | null;
   readonly senderId: string;
   readonly senderName: string | null;

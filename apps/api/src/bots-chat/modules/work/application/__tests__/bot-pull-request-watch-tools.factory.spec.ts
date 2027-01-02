@@ -7,6 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   listed,
@@ -16,6 +17,7 @@ import type { GithubInstallationEntity } from '../../../../../github/domain/gith
 import { FindInstallationsQuery } from '../../../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../../../pull-requests/queries/find-pull-request/find-pull-request.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -28,7 +30,7 @@ import { BotPullRequestWatchResolver } from '../github/bot-pull-request-watch.re
 import { BotPullRequestWatchToolsFactory } from '../github/bot-pull-request-watch-tools.factory';
 import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
 const REPO = { githubRepoId: 821374923, fullName: 'acme-labs/app' };
 
@@ -38,13 +40,15 @@ function setup(
     usable?: boolean;
     state?: 'open' | 'merged' | 'closed';
     following?: BotSubscriptionEntity[];
+    /** The bot follows as many as it may: the write finds no room. */
+    full?: boolean;
     /** The listing ended before its last repository. */
     stoppedShort?: boolean;
   } = {},
 ) {
   const subscriptions = {
-    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(
-      async (subscription) => subscription,
+    subscribe: vi.fn<BotSubscriptionRepositoryPort['subscribe']>(async (subscription) =>
+      options.full ? 'full' : subscription,
     ),
     findForBot: vi.fn<BotSubscriptionRepositoryPort['findForBot']>(
       async () => options.following ?? [],
@@ -78,8 +82,8 @@ function setup(
   );
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -88,6 +92,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['pulls:read'],
   };
   const call = (name: string, input: unknown) => {
@@ -100,8 +105,8 @@ function setup(
 
 function followed(number: number, githubRepoId = '821374923') {
   return BotSubscriptionEntity.subscribeToPullRequest({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     pullRequest: { githubRepoId, repository: 'acme-labs/app', number },
     originTurnId: 'turn-0',
     purpose: null,
@@ -190,19 +195,16 @@ describe('BotPullRequestWatchToolsFactory', () => {
     expect(subscriptions.subscribe).not.toHaveBeenCalled();
   });
 
-  it('shares the per-bot limit with sessions, but lets a followed pull request be watched again', async () => {
-    const full = Array.from({ length: BOT_SUBSCRIPTIONS_PER_BOT }, (_, i) => followed(i + 1));
-    const refused = setup({ following: full.map((s, i) => (i === 0 ? followed(999, '7') : s)) });
-    const result = await refused.call('watch_pull_request', {
-      repository: 'acme-labs/app',
-      number: 128,
-    });
+  // The repository counts sessions and pull requests together, and takes one watched already.
+  it('hands the write the per-bot limit, and says so when there is no room', async () => {
+    const { subscriptions, call } = setup({ full: true });
+    const result = await call('watch_pull_request', { repository: 'acme-labs/app', number: 128 });
     expect(result.isError).toBe(true);
-    expect(refused.subscriptions.subscribe).not.toHaveBeenCalled();
-
-    const again = setup({ following: [...full.slice(1), followed(128)] });
-    await again.call('watch_pull_request', { repository: 'acme-labs/app', number: 128 });
-    expect(again.subscriptions.subscribe).toHaveBeenCalledOnce();
+    expect(result.content).toContain(String(BOT_SUBSCRIPTIONS_PER_BOT));
+    expect(subscriptions.subscribe).toHaveBeenCalledWith(
+      expect.any(BotSubscriptionEntity),
+      BOT_SUBSCRIPTIONS_PER_BOT,
+    );
   });
 
   it('unwatches only a pull request the bot follows, named as it watched it', async () => {

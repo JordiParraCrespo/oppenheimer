@@ -2,7 +2,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type BotEngine, engineLlm } from '@oppenheimer/backend-agents';
 import { loggedError } from '@oppenheimer/backend-core';
 import { LlmService } from '@oppenheimer/backend-llm';
-import { BOT_PROVIDER_CATALOG, botDefaultModel, UTILITY_MODEL_OFF } from '@oppenheimer/shared';
+import {
+  BOT_PROVIDER_CATALOG,
+  botDefaultModel,
+  type OrganizationId,
+  UTILITY_MODEL_OFF,
+} from '@oppenheimer/shared';
 import {
   TURN_CREDENTIALS,
   UTILITY_ENGINE,
@@ -23,8 +28,8 @@ import type { UtilityLlm, UtilityLlmPort } from './utility-llm.port';
  *
  * A chosen provider is the only place anything goes: when it cannot be used,
  * for whatever reason (no credential yet, the server holding no sealing key,
- * a ChatGPT refresh another replica holds, a key sealed under a replaced
- * key), there is no model, never the server's. So is a choice that cannot be
+ * a ChatGPT refresh another replica holds, every key sealed under a replaced
+ * one), there is no model, never the server's. So is a choice that cannot be
  * read. A workspace that picked its own provider, or `off`, is promised its
  * prompts go nowhere else.
  */
@@ -40,7 +45,7 @@ export class UtilityLlmResolver implements UtilityLlmPort {
     private readonly server: LlmService,
   ) {}
 
-  async for(organizationId: string, now: Date): Promise<UtilityLlm | null> {
+  async for(organizationId: OrganizationId, now: Date): Promise<UtilityLlm | null> {
     let choice: Awaited<ReturnType<UtilityModelSettingsRepositoryPort['find']>>;
     try {
       choice = await this.settings.find(organizationId);

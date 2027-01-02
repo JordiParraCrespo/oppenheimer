@@ -1,6 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacheServiceFake, memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   githubAccessResolverFake,
   pullRequestSnapshotResolverFake,
@@ -168,7 +169,7 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
   );
   const watches = watchedRepositoryRepositoryFake({
     readerForSystem: async () => ({
-      userId: 'user-1',
+      userId: testId('user-1'),
       address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
     }),
   });
@@ -179,6 +180,7 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       repository: vi.fn().mockResolvedValue(repositoryOf()),
     }),
     new RepositoryWalkResolver(listings),
+    systemClock,
   );
   const pass = async () => {
     const outcome = await handler.execute(
@@ -198,6 +200,7 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       watches,
       pullRequestRepositoryFake(table.port),
       pullRequestReadFake({ pullRequest: vi.fn().mockResolvedValue(snapshot) }),
+      systemClock,
     ).execute(
       new RefreshPullRequestCommand({
         organizationId: ORG,
@@ -304,7 +307,7 @@ describe('the reconcile over passes', () => {
     const { pass, fill } = setup(3, table);
 
     expect(await pass()).toBe('whole');
-    vi.advanceTimersByTime(READ_FRESH_MS - 3 * 60_000);
+    vi.advanceTimersByTime(READ_FRESH_MS - Duration.minutes(3).toMilliseconds());
     expect(await pass()).toBe('whole');
     expect(fill).toHaveBeenCalledTimes(3);
 
@@ -348,7 +351,7 @@ describe('the reconcile over passes', () => {
       });
       expect(table.syncedAt()).toBeNull();
       expect(table.last()?.refusal).toBe('rate_limited');
-      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+      expect(table.last()?.dueAt).toEqual(Time.now().add(Duration.minutes(14)).toDate());
 
       answers();
       expect(await pass()).toBe('whole');
@@ -366,7 +369,7 @@ describe('the reconcile over passes', () => {
       expect(table.walk().pending.map((pull) => pull.number)).toEqual([6, 7, 8]);
       expect(table.rows.size).toBe(5);
       expect(table.syncedAt()).toBeNull();
-      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+      expect(table.last()?.dueAt).toEqual(Time.now().add(Duration.minutes(14)).toDate());
 
       answers();
       expect(await pass()).toBe('whole');
@@ -468,7 +471,7 @@ describe('the reconcile over passes', () => {
       expect(table.walk().pending).toEqual([{ number: 2, updatedAt: '2026-12-19T09:00:00Z' }]);
       expect([...table.rows.keys()]).toEqual([1]);
       expect(table.syncedAt()).toBeNull();
-      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+      expect(table.last()?.dueAt).toEqual(Time.now().add(Duration.minutes(14)).toDate());
 
       answers();
       expect(await pass()).toBe('whole');
@@ -492,7 +495,7 @@ describe('the reconcile over passes', () => {
       expect(table.rows.get(1)?.gaps).toContainEqual({ what: 'files', refusal: 'failed' });
 
       // Stored part-read, it is not fresh: the next walk tries it again, within the window.
-      vi.advanceTimersByTime(4 * 60_000);
+      vi.advanceTimersByTime(Duration.minutes(4).toMilliseconds());
       await pass();
       expect(fill).toHaveBeenCalledTimes(4);
     });
@@ -510,7 +513,7 @@ describe('the reconcile over passes', () => {
       });
       expect(table.rows.get(2)?.gaps).toEqual([{ what: 'checks', refusal: 'rate_limited' }]);
 
-      vi.advanceTimersByTime(4 * 60_000);
+      vi.advanceTimersByTime(Duration.minutes(4).toMilliseconds());
       expect(await pass()).toBe('whole');
       expect(fill.mock.calls.slice(2).map((call) => call[2])).toEqual([2]);
       expect(table.rows.get(2)?.gaps).toEqual([]);
@@ -524,7 +527,7 @@ describe('the reconcile over passes', () => {
       expect(await pass()).toBe('whole');
       await refresh({ ...openSnapshot(1), checks: { value: null, refusal: 'forbidden' as const } });
 
-      vi.advanceTimersByTime(4 * 60_000);
+      vi.advanceTimersByTime(Duration.minutes(4).toMilliseconds());
       expect(await pass()).toBe('whole');
       expect(fill).toHaveBeenCalledTimes(1);
     });

@@ -10,9 +10,21 @@ import {
   BOT_GOAL_OBJECTIVE_MAX,
   BOT_GOAL_TOKEN_BUDGET_MIN,
   type BotGoalPauseReason,
+  type BotId,
+  type OrganizationId,
   type Scope,
 } from '@oppenheimer/shared';
+import { startOf } from '../tools/bot-tool-text.policy';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
+
+/** How much of the bot's words that the goal is met is kept, in characters. */
+export const BOT_GOAL_CLAIM_MAX = 1_000;
+
+/** How much of the note beside a pause is kept, in characters. */
+export const BOT_GOAL_PAUSE_NOTE_MAX = 500;
+
+/** How much of the name of the system a goal waits for is kept, in characters. */
+export const BOT_GOAL_WAITING_FOR_MAX = 64;
 
 /** What every goal continuation's key begins with. */
 export const GOAL_KEY_PREFIX = 'goal:';
@@ -23,8 +35,8 @@ export function goalKeyPrefix(goalId: string): string {
 }
 
 export interface BotGoalProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The bot's turn that set it. */
   originTurnId: string;
   /** What the bot keeps working toward, in its words. */
@@ -104,10 +116,10 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
     return goal;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get originTurnId(): string {
@@ -168,7 +180,7 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
 
   /** The bot says the goal is met: the reviewer checks it when the turn ends. */
   claimMet(words: string): void {
-    this.props.claim = words.trim().slice(0, 1_000) || 'The bot said the goal is met.';
+    this.props.claim = startOf(words.trim(), BOT_GOAL_CLAIM_MAX) || 'The bot said the goal is met.';
   }
 
   /** The reviewer found the claim does not hold yet: the goal goes on, the claim withdrawn. */
@@ -179,7 +191,11 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
   /** Pauses it in place; already paused keeps the first reason. */
   pause(reason: BotGoalPauseReason, note: string | null, now: Date): void {
     if (this.props.paused) return;
-    this.props.paused = { reason, note: note?.trim().slice(0, 500) || null, at: now };
+    this.props.paused = {
+      reason,
+      note: startOf(note?.trim() ?? '', BOT_GOAL_PAUSE_NOTE_MAX) || null,
+      at: now,
+    };
     this.props.waiting = null;
   }
 
@@ -202,9 +218,20 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
     );
   }
 
+  /**
+   * Whether `other`, read later, is this goal at the count this one holds:
+   * another end of the turn, a Stop or the owner may have moved it meanwhile.
+   */
+  isStill(other: BotGoalEntity): boolean {
+    return other.id === this.id && other.continuations === this.continuations;
+  }
+
   /** Its next decision waits out `limit`: the chat says so until it goes on. */
   hold(limit: BotRateLimit): void {
-    this.props.waiting = { system: limit.system.slice(0, 64), resetAt: limit.resetAt };
+    this.props.waiting = {
+      system: limit.system.slice(0, BOT_GOAL_WAITING_FOR_MAX),
+      resetAt: limit.resetAt,
+    };
   }
 
   /** Counts the next continuation and answers its number; a wait it was holding for is over. */

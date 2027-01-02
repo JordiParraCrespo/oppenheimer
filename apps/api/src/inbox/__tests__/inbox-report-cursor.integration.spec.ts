@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import {
-  ArgumentInvalidException,
-  OutboxMessageSchema,
-  OutboxService,
-} from '@oppenheimer/backend-ddd';
-import { INBOX_REPORT_STATUSES, type InboxReportStatus } from '@oppenheimer/shared';
+  INBOX_REPORT_STATUSES,
+  type InboxReportStatus,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { InboxReportMapper } from '../database/inbox-report.mapper';
@@ -23,7 +23,7 @@ import { FindInboxReportsQueryHandler } from '../queries/find-inbox-reports/find
 describe('inbox reports cursor (integration)', () => {
   let dataSource: DataSource;
   let handler: FindInboxReportsQueryHandler;
-  let organizationId: string;
+  let organizationId: OrganizationId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -48,7 +48,7 @@ describe('inbox reports cursor (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -63,7 +63,9 @@ describe('inbox reports cursor (integration)', () => {
     async (key) => {
       for (const status of INBOX_REPORT_STATUSES) {
         const forged = encodeInboxReportCursor(status, { key, id: randomUUID() });
-        await expect(page(status, 2, forged)).rejects.toBeInstanceOf(ArgumentInvalidException);
+        await expect(page(status, 2, forged)).rejects.toMatchObject({
+          code: 'GENERIC.ARGUMENT_INVALID',
+        });
       }
     },
   );

@@ -2,7 +2,7 @@ import { Controller, Param, ParseUUIDPipe, Post, Req, UseGuards, Version } from 
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -38,9 +38,9 @@ export class UnbanUserHttpController {
   @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async unban(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<AdminUserResponseDto> {
-    await this.commandBus.execute<UnbanUserCommand, AggregateID>(
+    await this.commandBus.execute<UnbanUserCommand, UserId>(
       new UnbanUserCommand({ headers: req.headers, userId: id }),
     );
     return this.queryBus.execute<GetUserQuery, AdminUserResponseDto>(

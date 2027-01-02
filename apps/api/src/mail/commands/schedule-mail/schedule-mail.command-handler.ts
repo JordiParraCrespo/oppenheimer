@@ -1,6 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { MAIL_SUBJECT_MAX } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import {
   MailScheduleFilesRefusedError,
@@ -26,6 +28,7 @@ export class ScheduleMailCommandHandler
   constructor(
     private readonly gmail: GmailCallResolver,
     @Inject(MAIL_SEND_REPOSITORY) private readonly sends: MailSendRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -38,7 +41,7 @@ export class ScheduleMailCommandHandler
     const connection = await this.gmail.activeConnection(scope, plan.connectionId);
     const prior = await this.sends.findByApproval(approvalId);
     if (prior.isSome()) return prior.unwrap().id;
-    const refusal = scheduleRefusal(sendAt, new Date());
+    const refusal = scheduleRefusal(sendAt, this.clock.now().toDate());
     if (refusal) throw new MailScheduleTimeRefusedError({ detail: refusal });
     if (plan.attachments.some((file) => file.source !== 'mail')) {
       throw new MailScheduleFilesRefusedError({
@@ -55,7 +58,7 @@ export class ScheduleMailCommandHandler
         kind: plan.kind,
         accountEmail: connection.accountEmail,
         recipients: [...plan.to, ...plan.cc, ...plan.bcc],
-        subject: plan.subject.slice(0, 998),
+        subject: plan.subject.slice(0, MAIL_SUBJECT_MAX),
       },
       plan,
       sendAt,

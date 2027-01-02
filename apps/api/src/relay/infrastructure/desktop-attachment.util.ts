@@ -1,9 +1,11 @@
 import type { Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   type AttachServerMessage,
   attachClientMessageSchema,
+  DETAIL_MAX_CHARS,
 } from '@oppenheimer/shared/protocol';
 import type { WebSocket } from 'ws';
 import type { RunnerLink } from '../../links/application/link-registry.port';
@@ -13,7 +15,7 @@ type AttachClosedReason = Extract<AttachServerMessage, { type: 'closed' }>['reas
 
 /** The judgement the ticket passed, as the gateway asks it again. */
 export type DesktopVerdict =
-  | { allowed: true; hostId: string }
+  | { allowed: true; hostId: HostId }
   | { allowed: false; reason: AttachClosedReason; code: number };
 
 /**
@@ -120,7 +122,8 @@ export class DesktopAttachment {
 
   private onStreamError(error: Error): void {
     if (error instanceof PortRefusedError) {
-      const detail = error.message === error.code ? undefined : error.message.slice(0, 500);
+      const detail =
+        error.message === error.code ? undefined : error.message.slice(0, DETAIL_MAX_CHARS);
       this.tell({ type: 'refused', code: error.code, ...(detail ? { detail } : {}) });
       this.end(ATTACH_CLOSE_CODES.REFUSED, 'desktop refused');
       return;

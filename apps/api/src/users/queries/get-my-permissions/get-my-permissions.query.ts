@@ -1,18 +1,19 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * The answer depends on the caller's live roles and active organization, so
  * only the server can compute it.
  */
 export class GetMyPermissionsQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly role?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     role?: string;
-    organizationId?: string | null;
+    organizationId?: OrganizationId | null;
   }) {
     super();
     this.userId = props.userId;

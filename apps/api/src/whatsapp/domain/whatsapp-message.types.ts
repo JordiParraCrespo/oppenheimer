@@ -1,3 +1,4 @@
+import type { BotId, OrganizationId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappMediaKind } from '@oppenheimer/shared/protocol';
 
 /**
@@ -8,11 +9,11 @@ import type { WhatsappMediaKind } from '@oppenheimer/shared/protocol';
 export interface WhatsappMessage {
   id: string;
   accountId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** WhatsApp's id, unique within its chat. */
   externalId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   senderId: string;
   senderName: string | null;
@@ -22,7 +23,7 @@ export interface WhatsappMessage {
   quotedId: string | null;
   sentAt: Date;
   /** The bot that sent it through `send_whatsapp_message`; null for everything else. */
-  sentByBotId: string | null;
+  sentByBotId: BotId | null;
   /**
    * How long a voice note runs, in seconds; null on anything else, and on a
    * voice note from a runner that cannot hand one over.
@@ -38,7 +39,7 @@ export interface WhatsappMessage {
  */
 export type WhatsappMessageDraft = Omit<WhatsappMessage, 'id'> & {
   /** The bot the owner's "Name: …" switched the chat to, resolved at intake. */
-  switchesToBotId: string | null;
+  switchesToBotId: BotId | null;
   /** A bot's answer to the owner's own message: not counted as one of its sends. */
   isReply: boolean;
   /**
@@ -58,7 +59,7 @@ export type WhatsappMessageDraft = Omit<WhatsappMessage, 'id'> & {
  * '0' for neither).
  */
 export interface WhatsappChatPlace {
-  botId: string | null;
+  botId: BotId | null;
   startsAt: string;
 }
 
@@ -73,7 +74,7 @@ export type WhatsappStoredMessage = WhatsappMessageDraft & {
 export interface WhatsappChat {
   accountId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   messageCount: number;
   last: WhatsappMessage;
@@ -82,14 +83,14 @@ export interface WhatsappChat {
 /** A chat the number's device says it can be reached in, before any message there. */
 export interface WhatsappKnownChat {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
 }
 
 /** Where a message goes: a chat the number has, or a new direct chat with a phone number. */
 export interface WhatsappChatTarget {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   /** The number has no message in this chat yet. */
   isNew: boolean;

@@ -1,12 +1,13 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class ListMembersQuery extends QueryBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly search: string | undefined;
   readonly roleIds: string[] | undefined;
 
   constructor(props: {
-    organizationId: string;
+    organizationId: OrganizationId;
     search: string | undefined;
     roleIds: string[] | undefined;
   }) {

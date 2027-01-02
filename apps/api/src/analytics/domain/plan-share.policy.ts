@@ -1,9 +1,10 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import { Duration } from '@oppenheimer/shared/time';
 
 /** One reading of a plan window on one host for one agent, as the meter stored it. */
 export interface PlanSample {
-  hostId: string;
+  hostId: HostId;
   agent: string;
   window: PlanLimitWindow;
   /** Epoch milliseconds. */
@@ -15,13 +16,13 @@ export interface PlanSample {
 
 /** What one session spent on one host and agent in one hour, the weight its share is split by. */
 export interface HourlyWork {
-  sessionId: string;
-  hostId: string;
+  sessionId: SessionId;
+  hostId: HostId;
   agent: string;
   /** Epoch milliseconds, on the hour. */
   hourStart: number;
   /** At API prices, as a float: a weight, never shown. Null when none of its models has a price. */
-  costUsd: number | null;
+  costWeight: number | null;
   tokens: number;
 }
 
@@ -133,8 +134,8 @@ function split(
   rise: number,
   key: keyof PlanShare,
 ): void {
-  const priced = rows.some((row) => (row.costUsd ?? 0) > 0);
-  const weightOf = (row: HourlyWork) => (priced ? (row.costUsd ?? 0) : row.tokens);
+  const priced = rows.some((row) => (row.costWeight ?? 0) > 0);
+  const weightOf = (row: HourlyWork) => (priced ? (row.costWeight ?? 0) : row.tokens);
   const total = rows.reduce((sum, row) => sum + weightOf(row), 0);
   for (const row of rows) {
     const part = total > 0 ? (rise * weightOf(row)) / total : rise / rows.length;
@@ -157,6 +158,6 @@ export function groupSeries(samples: readonly PlanSample[]): PlanSample[][] {
   return [...series.values()].map((list) => list.sort((a, b) => a.observedAt - b.observedAt));
 }
 
-function hourKey(hostId: string, agent: string, hourStart: number): string {
+function hourKey(hostId: HostId, agent: string, hourStart: number): string {
   return `${hostId}\u0000${agent}\u0000${hourStart}`;
 }

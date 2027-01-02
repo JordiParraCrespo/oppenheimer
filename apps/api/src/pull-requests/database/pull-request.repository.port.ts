@@ -1,14 +1,16 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { PullRequestLane, PullRequestQueueName, PullRequestScope } from '@oppenheimer/shared';
+import type {
+  GithubRefusal,
+  OrganizationId,
+  PullRequestLane,
+  PullRequestQueueName,
+  PullRequestScope,
+} from '@oppenheimer/shared';
 import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 import type { LaneReason } from '../domain/pull-request-lane.policy';
 import type { MergeBlocker, MergeFacts } from '../domain/pull-request-merge.policy';
-import type {
-  GithubRefusalCode,
-  RepositoryWalk,
-  StoredVersion,
-} from '../domain/pull-request-sync.policy';
+import type { RepositoryWalk, StoredVersion } from '../domain/pull-request-sync.policy';
 
 /**
  * One pull request of a watched repository as GitHub last answered for it,
@@ -16,7 +18,7 @@ import type {
  * GitHub left. Whose it is depends on who reads, so it is not stored.
  */
 export interface StoredPullRequest {
-  organizationId: string;
+  organizationId: OrganizationId;
   address: RepositoryAddress;
   repository: string;
   number: number;
@@ -86,14 +88,14 @@ export interface RepositorySyncState {
   githubRepoId: number;
   /** Null until GitHub answered for it whole. */
   syncedAt: Date | null;
-  refusal: GithubRefusalCode | null;
+  refusal: GithubRefusal | null;
   /** GitHub listed a pull request whose reads kept failing, never stored: the queue is missing it. */
   unread: boolean;
 }
 
 /** A repository one workspace watches, due to be reconciled. */
 export interface DueRepository {
-  organizationId: string;
+  organizationId: OrganizationId;
   githubRepoId: number;
 }
 
@@ -119,7 +121,7 @@ export interface PullRequestRepositoryPort {
    * wrote since. A walk cut short sweeps nothing.
    */
   reconcile(input: {
-    organizationId: string;
+    organizationId: OrganizationId;
     githubRepoId: number;
     rows: StoredPullRequest[];
     listed: number[];
@@ -128,18 +130,18 @@ export interface PullRequestRepositoryPort {
   }): Promise<void>;
   /** The version of GitHub's answer each stored pull request of the repository holds, when it was read, and what of its parts GitHub refused then. */
   storedVersionsForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
   ): Promise<Map<number, StoredVersion>>;
   /** Where the repository's walk stands: none under way is `IDLE_WALK`. */
-  walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk>;
+  walkForSystem(organizationId: OrganizationId, githubRepoId: number): Promise<RepositoryWalk>;
   /**
    * Marks one closed, unless the stored row is from a newer answer than
    * `updatedAt`. False when no row was stored for it: a reconcile may be about
    * to write it open, so the caller reads it again.
    */
   close(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     number: number,
     updatedAt: Date,
@@ -149,18 +151,18 @@ export interface PullRequestRepositoryPort {
    * nobody there watches it any more; nothing when a watch exists by then,
    * so an unwatch racing a new watch never takes the new one's sync row.
    */
-  dropRepository(organizationId: string, githubRepoId: number): Promise<void>;
+  dropRepository(organizationId: OrganizationId, githubRepoId: number): Promise<void>;
   /** The repository's rows only, its sync state kept: GitHub says it is gone for this reader. */
-  clearRepository(organizationId: string, githubRepoId: number): Promise<void>;
+  clearRepository(organizationId: OrganizationId, githubRepoId: number): Promise<void>;
 
   /** Starts tracking a repository someone in the workspace watches, due now. Idempotent. */
-  track(organizationId: string, githubRepoId: number): Promise<void>;
+  track(organizationId: OrganizationId, githubRepoId: number): Promise<void>;
   recordSync(input: {
-    organizationId: string;
+    organizationId: OrganizationId;
     githubRepoId: number;
     /** Set when GitHub answered for it whole; absent leaves the last one. */
     syncedAt?: Date;
-    refusal: GithubRefusalCode | null;
+    refusal: GithubRefusal | null;
     dueAt: Date;
     /** Where the walk resumes next pass; both null once it ended or was given up. */
     walk: RepositoryWalk;
@@ -168,10 +170,10 @@ export interface PullRequestRepositoryPort {
   /** Claims the repositories due by `now`, oldest due first, holding each until `leaseUntil`. */
   claimDue(now: Date, leaseUntil: Date, limit: number): Promise<DueRepository[]>;
   /** The workspaces that watch a repository: who a webhook about it concerns. */
-  organizationsTrackingForSystem(githubRepoId: number): Promise<string[]>;
+  organizationsTrackingForSystem(githubRepoId: number): Promise<OrganizationId[]>;
   /** The open pull requests of a repository whose head is a commit, in one workspace. */
   numbersAtHeadForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     headSha: string,
   ): Promise<number[]>;

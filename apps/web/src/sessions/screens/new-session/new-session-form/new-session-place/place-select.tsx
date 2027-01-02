@@ -75,7 +75,6 @@ export function PlaceSelect({
   environment,
   loading,
   failure,
-  disabled,
 }: {
   hosts: PlaceHost[];
   hostId: string | null;
@@ -105,7 +104,6 @@ export function PlaceSelect({
   environment?: string | null;
   loading?: boolean;
   failure?: string;
-  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const atVendor = cloud !== null;
@@ -171,7 +169,6 @@ export function PlaceSelect({
           <ChipSelectTrigger
             icon={vendor ? <AgentMark agent={vendor.agent} /> : <PlaceIcon place={place} />}
             open={popup.open}
-            disabled={disabled}
             variant="tab"
             aria-label={t('sessions.new.host.label')}
           >

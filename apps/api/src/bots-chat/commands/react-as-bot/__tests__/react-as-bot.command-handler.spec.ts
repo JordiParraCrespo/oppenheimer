@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
@@ -27,12 +28,12 @@ import { ReactAsBotCommandHandler } from '../react-as-bot.command-handler';
  * chat, to its own words, writes when it reacts with what is already there,
  * or shows in the console a reaction the channel never got.
  */
-const scope = emptyScope('u', 'org');
+const scope = emptyScope(testId('u'), testId('org'));
 
 const message = (props: Partial<BotMessageProps>) =>
   BotMessageEntity.createNew({
-    organizationId: 'org',
-    botId: 'bot',
+    organizationId: testId('org'),
+    botId: testId('bot'),
     turnId: 'turn',
     role: 'user',
     content: 'Book the room',
@@ -44,10 +45,10 @@ const message = (props: Partial<BotMessageProps>) =>
 /** The turn a message on Slack opened, under the key that names that message. */
 function slackTurnOf(id: string): BotTurnEntity {
   const queued = BotTurnEntity.queue({
-    organizationId: 'org',
-    botId: 'bot',
+    organizationId: testId('org'),
+    botId: testId('bot'),
     conversationId: 'slack-thread',
-    requestedByUserId: 'u',
+    requestedByUserId: testId('u'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -62,8 +63,8 @@ function handlerOver(
   channel: { outcome?: ChannelReactOutcome; opening?: BotMessageEntity | null } = {},
 ) {
   const messages: Pick<BotMessageRepositoryPort, 'findOne' | 'findOpening' | 'saveReaction'> = {
-    findOne: vi.fn(async () => found),
-    findOpening: vi.fn(async () => (channel.opening === undefined ? found : channel.opening)),
+    findOne: vi.fn(async () => Option(found)),
+    findOpening: vi.fn(async () => Option(channel.opening === undefined ? found : channel.opening)),
     saveReaction: vi.fn(async () => undefined),
   };
   const turns: Pick<BotTurnRepositoryPort, 'findOne'> = {
@@ -86,8 +87,8 @@ function handlerOver(
 const react = (emoji: string | null, messageId: string | null = null, conversationId = 'bot') =>
   new ReactAsBotCommand({
     scope,
-    organizationId: 'org',
-    botId: 'bot',
+    organizationId: testId('org'),
+    botId: testId('bot'),
     conversationId,
     turnId: 'turn',
     messageId,
@@ -109,6 +110,13 @@ describe('ReactAsBotCommandHandler', () => {
 
   it('refuses a message of another conversation and writes nothing', async () => {
     const { handler, messages } = handlerOver(message({ conversationId: 'whatsapp-chat' }));
+    await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'no_message' });
+    expect(messages.saveReaction).not.toHaveBeenCalled();
+  });
+
+  it('says there is no message when the turn has none, or the one named is gone', async () => {
+    const { handler, messages } = handlerOver(null);
+    await expect(handler.execute(react('👍'))).resolves.toEqual({ kind: 'no_message' });
     await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'no_message' });
     expect(messages.saveReaction).not.toHaveBeenCalled();
   });

@@ -13,6 +13,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { TaskId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -55,10 +56,11 @@ export class MoveTaskHttpController {
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   @ApiProblemResponse({ status: 409, description: 'Stale position', code: 'TASKS_006' })
   @ApiProblemResponse({ status: 409, description: 'Changed since it was read', code: 'TASKS_008' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async move(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Body() body: MoveTaskRequest,
   ): Promise<TaskResponseDto> {
     await this.commandBus.execute(

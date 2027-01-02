@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../../../auth/guards/api-auth.guard';
@@ -53,9 +54,14 @@ export class SetSessionSharePeopleHttpController {
   @ApiResponse({ status: 200, type: SessionShareResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   @ApiProblemResponse({ status: 404, description: 'Not shared', code: 'SESSIONS_021' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or the share is a link, which names no people',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async setPeople(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Body() body: SetSessionSharePeopleRequest,
   ): Promise<SessionShareResponseDto> {
     await this.commandBus.execute(

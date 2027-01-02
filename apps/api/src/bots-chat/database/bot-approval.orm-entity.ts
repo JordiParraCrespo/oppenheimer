@@ -1,5 +1,13 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_NOTE_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_APPROVAL_NOTE_MAX,
+  BOT_APPROVAL_REACHES,
+  BOT_APPROVAL_STATUSES,
+  type BotId,
+  type OrganizationId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -14,6 +22,7 @@ import {
   BOT_APPROVAL_REVIEW_NOTE_MAX,
   BOT_APPROVAL_SUMMARY_MAX,
 } from '../domain/approvals/bot-approval.entity';
+import type { BotStepCause } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * One call of an asking tool waiting for the bot's owner
@@ -32,10 +41,7 @@ import {
 @Index('IDX_bot_approval_session', ['organizationId', 'sessionId'], {
   where: '"sessionId" IS NOT NULL',
 })
-@Check(
-  'CHK_bot_approval_status',
-  `"status" IN ('pending', 'approved', 'denied', 'expired', 'failed')`,
-)
+@Check('CHK_bot_approval_status', `"status" IN (${sqlList(BOT_APPROVAL_STATUSES)})`)
 @Check('CHK_bot_approval_tool', `char_length("tool") > 0`)
 @Check('CHK_bot_approval_summary', `char_length("summary") > 0`)
 @Check('CHK_bot_approval_decided', `("status" = 'pending') = ("decidedAt" IS NULL)`)
@@ -43,16 +49,16 @@ import {
   'CHK_bot_approval_subject',
   `num_nonnulls("subjectKind", "subjectKey", "subjectLabel") IN (0, 3)`,
 )
-@Check('CHK_bot_approval_reach', `"reach" IS NULL OR "reach" IN ('once', 'tool', 'subject')`)
+@Check('CHK_bot_approval_reach', `"reach" IS NULL OR "reach" IN (${sqlList(BOT_APPROVAL_REACHES)})`)
 export class BotApprovalOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   turnId!: string;
@@ -73,9 +79,9 @@ export class BotApprovalOrmEntity {
   @Column({ type: 'varchar', length: BOT_APPROVAL_RESULT_MAX, nullable: true })
   result!: string | null;
 
-  /** The session the call started when it ran on the yes; null when it started none. */
+  /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   @Column({ type: 'uuid', nullable: true })
-  sessionId!: string | null;
+  sessionId!: SessionId | null;
 
   @Column({ type: 'varchar', length: BOT_APPROVAL_NOTE_MAX, nullable: true })
   note!: string | null;
@@ -99,11 +105,14 @@ export class BotApprovalOrmEntity {
   @Column({ type: 'varchar', length: BOT_APPROVAL_REVIEW_NOTE_MAX, nullable: true })
   reviewNote!: string | null;
 
+  @Column({ type: 'jsonb', nullable: true })
+  reviewCause!: BotStepCause | null;
+
   @Column({ type: 'varchar', length: 8, nullable: true })
   reach!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  decidedByUserId!: string | null;
+  decidedByUserId!: UserId | null;
 
   /** The deciding credential's scopes, read whole; null for a browser session. */
   @Column({ type: 'jsonb', nullable: true })

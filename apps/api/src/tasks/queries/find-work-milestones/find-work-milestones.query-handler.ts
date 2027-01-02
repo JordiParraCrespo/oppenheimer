@@ -28,7 +28,7 @@ export class FindWorkMilestonesQueryHandler
     const { to, timeZone, page, limit } = request;
     const answer = await this.work.openMilestonePage(
       {
-        organizationId: scope.organizationId as string,
+        organizationId: scope.organizationId,
         projectId: request.projectId ?? null,
         to,
         timeZone,

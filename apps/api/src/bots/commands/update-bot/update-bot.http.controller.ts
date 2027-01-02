@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -56,12 +57,17 @@ export class UpdateBotHttpController {
     description: 'That model cannot run a bot',
     code: 'BOTS_010',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: UpdateBotRequest,
   ): Promise<BotResponseDto> {
-    await this.commandBus.execute<UpdateBotCommand, string>(
+    await this.commandBus.execute<UpdateBotCommand, BotId>(
       new UpdateBotCommand({ scope, botId, input: body }),
     );
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(

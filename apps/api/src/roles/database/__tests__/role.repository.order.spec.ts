@@ -12,18 +12,20 @@
  * integration suite's.
  */
 
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { FindOperator } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
 import { RoleMapper } from '../roles.mapper';
 
-const ORG_A = '00000000-0000-4000-8000-00000000000a';
-const ORG_B = '00000000-0000-4000-8000-00000000000b';
+const ORG_A = testId<OrganizationId>('00000000-0000-4000-8000-00000000000a');
+const ORG_B = testId<OrganizationId>('00000000-0000-4000-8000-00000000000b');
 
-function row(id: string, name: string, organizationId: string | null): RoleOrmEntity {
+function row(id: string, name: string, organizationId: OrganizationId | null): RoleOrmEntity {
   return {
     id,
     name,
@@ -109,7 +111,7 @@ function repositoryOver(table: RoleOrmEntity[]) {
 
 async function walk(
   repository: RoleRepository,
-  params: { limit: number; search?: string; organizationId?: string | null },
+  params: { limit: number; search?: string; organizationId?: OrganizationId | null },
 ) {
   const pages = [];
   for (let page = 1; ; page += 1) {
@@ -127,7 +129,10 @@ async function walk(
 
 function expectedIds(filter: (record: RoleOrmEntity) => boolean): string[] {
   return ROLES.filter(filter)
-    .sort((a, b) => (a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1))
+    .sort((a, b) => {
+      const isBefore = a.name === b.name ? a.id < b.id : a.name < b.name;
+      return isBefore ? -1 : 1;
+    })
     .map((record) => record.id);
 }
 

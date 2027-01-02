@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
+import type { SessionId } from '@oppenheimer/shared';
 
 /** The pull request a review session reviews, as it was when it started. */
 export interface ReviewSessionLink {
-  sessionId: string;
+  sessionId: SessionId;
   installationId: string;
   githubRepoId: number;
   number: number;

@@ -1,4 +1,5 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { HostErrors } from '../../../hosts/domain/hosts.errors';
 import type { SessionCreateOutcome } from '../../database/work-session.repository.port';
 import {
@@ -13,7 +14,7 @@ import {
  */
 export function throwIfRefused(
   outcome: SessionCreateOutcome,
-  names: { projectSlug: string; hostId: string | null },
+  names: { projectSlug: string; hostId: HostId | null },
 ): void {
   if (outcome.refused === 'project-archived') {
     throw new SessionProjectArchivedError({

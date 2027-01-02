@@ -11,6 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -58,10 +59,11 @@ export class AssignUserRolesHttpController {
       'Assigning a role that grants more than the caller holds, or changing the roles of a superadmin without being one',
     code: ['ROLE_005', 'USER_005'],
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async assign(
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('userId', ParseUUIDPipe) userId: UserId,
     @Body() body: AssignUserRolesRequest,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest,
   ): Promise<RoleResponseDto[]> {
     const organizationId = tenantOrganizationIdOf(request);

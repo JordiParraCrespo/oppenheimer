@@ -65,10 +65,19 @@ describe('BetterAuthCredentialVerifierAdapter', () => {
 
   describe('verifySession', () => {
     it('hands back the session and its user', async () => {
-      const found = { session: { id: 's1', userId: 'u1' }, user: { id: 'u1' } };
+      const found = {
+        session: { id: 's1', userId: 'u1', activeOrganizationId: 'org-1' },
+        user: { id: 'u1', email: 'ana@example.com', banned: false },
+      };
       getSession.mockResolvedValue(found);
 
-      await expect(verifier.verifySession({ cookie: 'x' })).resolves.toBe(found);
+      await expect(verifier.verifySession({ cookie: 'x' })).resolves.toEqual(found);
+    });
+
+    it('answers no session when Better Auth finds none', async () => {
+      getSession.mockResolvedValue(null);
+
+      await expect(verifier.verifySession({ cookie: 'x' })).resolves.toBeNull();
     });
 
     it('answers no session for a credential Better Auth refuses', async () => {

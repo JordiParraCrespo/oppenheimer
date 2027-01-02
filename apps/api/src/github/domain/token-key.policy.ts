@@ -1,7 +1,8 @@
 /**
  * Which key reads a repository the App is not installed on. The App comes
  * first, and the caller only asks this for a repository no installation covers.
- * Among the person's tokens that open it and GitHub still accepts:
+ * Among the person's tokens that open it and GitHub still accepts (the caller leaves
+ * out one this server cannot open):
  *
  * 1. the token they pinned to the repository;
  * 2. otherwise the narrowest, the one that opens the fewest repositories;

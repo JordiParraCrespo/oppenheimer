@@ -10,7 +10,12 @@ import {
   OutboxService,
 } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
+import {
+  type BotApprovalStatus,
+  type BotId,
+  type OrganizationId,
+  QUEUE_NAMES,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -27,12 +32,12 @@ import type {
   NamedBotApproval,
 } from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { insertMessageWithin } from './bot-message.repository';
+import { lockBot } from './bot-lock.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';
@@ -65,7 +70,7 @@ export class BotApprovalRepository
     private readonly mapper: BotApprovalMapper,
     private readonly outbox: OutboxService,
     private readonly turns: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
     private readonly permissions: BotToolPermissionMapper,
   ) {
     super();
@@ -98,7 +103,7 @@ export class BotApprovalRepository
 
   async findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     approvalId: string,
   ): Promise<Option<BotApprovalEntity>> {
     const record = await this.scopedQuery(scope)
@@ -112,7 +117,10 @@ export class BotApprovalRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findPending(organizationId: string, botId: string): Promise<Option<BotApprovalEntity>> {
+  async findPending(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<Option<BotApprovalEntity>> {
     // UQ_bot_approval_pending.
     const record = await this.repository.findOne({
       where: { organizationId, botId, status: 'pending' },
@@ -122,7 +130,7 @@ export class BotApprovalRepository
 
   async findForBot(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     status: BotApprovalStatus | undefined,
     limit: number,
     after?: KeysetCursor,
@@ -188,7 +196,7 @@ export class BotApprovalRepository
   async findPendingBotIds(scope: AccessScope): Promise<string[]> {
     // IDX_bot_approval_org_status, read backwards; UQ_bot_approval_pending: one
     // pending card per bot at most.
-    const rows: { botId: string }[] = await this.scopedQuery(scope)
+    const rows: { botId: BotId }[] = await this.scopedQuery(scope)
       .select('approval.botId', 'botId')
       .andWhere(`approval.status = 'pending'`)
       .orderBy('approval.createdAt', 'DESC')
@@ -265,7 +273,7 @@ export class BotApprovalRepository
           correlationId,
         );
       }
-      if (effects.line) await insertMessageWithin(manager, this.messages, effects.line);
+      if (effects.line) await this.messages.insertWithin(manager, effects.line);
       if (effects.runCall) {
         await this.outbox.stageJob(manager, {
           queue: QUEUE_NAMES.BOT_APPROVALS,

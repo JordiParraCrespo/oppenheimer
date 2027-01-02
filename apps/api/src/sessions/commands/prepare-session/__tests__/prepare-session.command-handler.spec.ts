@@ -1,10 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repositories/repository-access.port';
-import { hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
-import type { HostKeyPort } from '../../../../hosts/application/credentials/host-key.port';
+import { hostAccessFake, hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { RepositoryTokenFactory } from '../../../application/launch/repository-token.factory';
 import type { SessionDispatchPort } from '../../../application/launch/session-dispatch.port';
@@ -17,22 +16,17 @@ import { PrepareSessionCommandHandler } from '../prepare-session.command-handler
  * the host's owner, not the caller, who may be using a host shared with them.
  */
 
-const SCOPE = {
-  userId: 'caller-1',
-  organizationId: 'org-acme',
+const SCOPE: AccessScope = {
+  userId: testId('caller-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
 function harness() {
-  const hosts: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
-  const keys: HostKeyPort = {
-    publicKeyOf: vi.fn().mockResolvedValue('key'),
-    sealFor: vi.fn().mockResolvedValue('c2VhbGVk'),
-  };
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const keys = hostKeyFake({ publicKeyOf: async () => 'key', sealFor: async () => 'c2VhbGVk' });
   const repositories: Pick<RepositoryAccessPort, 'repositoryOf' | 'mintRepositoryToken'> = {
     repositoryOf: vi.fn().mockResolvedValue({ fullName: 'acme/xrp-mobile', defaultBranch: 'main' }),
     mintRepositoryToken: vi
@@ -48,7 +42,7 @@ function harness() {
     keys,
     repositoryAccessFake(repositories),
     sessionDispatchFake(dispatch),
-    new RepositoryTokenFactory(repositoryAccessFake(repositories), hostKeyFake(keys)),
+    new RepositoryTokenFactory(repositoryAccessFake(repositories), keys),
   );
   return { dispatch, handler };
 }
@@ -57,7 +51,7 @@ const command = (scope: AccessScope = SCOPE) =>
   new PrepareSessionCommand({
     scope,
     input: {
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       checkouts: [{ installationId: 'installation-1', githubRepoId: 42 }],
     },
   });

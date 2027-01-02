@@ -1,8 +1,9 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /** A short text to be spoken as one voice note, for a workspace's bot. */
 export class SynthesizeSpeechCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly text: string;
 
   constructor(props: CommandProps<SynthesizeSpeechCommand>) {

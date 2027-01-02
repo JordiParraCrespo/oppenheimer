@@ -2,12 +2,14 @@ import {
   BOT_SESSION_WAKE_STATES,
   type BotSessionEvent,
   type BotSessionWakeState,
+  type SessionId,
   type SessionPlace,
 } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../../../../domain/messages/bot-message.entity';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { clipped, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
 import { BotTurnEntity } from '../../../../domain/turns/bot-turn.entity';
 import {
   BOT_QUIET_CEILING_MS,
@@ -101,7 +103,7 @@ export type WakeDecision =
 
 /** A turn state that wakes a bot, or null for one that does not (`queued`, `in_progress`). */
 export function wakeStateOf(state: string): BotSessionWakeState | null {
-  return BOT_SESSION_WAKE_STATES.find((known) => known === state) ?? null;
+  return oneOf(BOT_SESSION_WAKE_STATES, state);
 }
 
 /** Input needed comes before the end of the same task; the ends are equal to each other. */
@@ -415,7 +417,7 @@ export function noticeWakeFor(
 /** What a wake tells the bot, as the subscription and the session are now. */
 export interface SessionWake {
   subscriptionId: string;
-  sessionId: string;
+  sessionId: SessionId;
   sessionName: string;
   purpose: string | null;
   /** Whether this is the subscription's last wake. */
@@ -436,7 +438,7 @@ export interface SessionWake {
  */
 export function noticeWakeOf(
   subscription: { id: string; purpose: string | null },
-  session: { id: string; name: string; latestTurn: { seq: number } | null },
+  session: { id: SessionId; name: string; latestTurn: { seq: number } | null },
   notice: { id: string; text: string },
   ends: boolean,
 ): SessionWake {
@@ -577,7 +579,7 @@ function quotedLines(cause: SessionWakeCause): string[] {
     case 'notice':
       return [
         promptText('sessions/wake.what-its-agent-sent'),
-        fenceUntrusted('session_notice', cut(cause.text, NOTICE_QUOTE_MAX)),
+        fenceUntrusted('session_notice', clipped(cause.text, NOTICE_QUOTE_MAX)),
       ];
     // A match quotes nothing: it says it matched, never what was printed.
     default:
@@ -589,7 +591,7 @@ function quotedLines(cause: SessionWakeCause): string[] {
 function promptLines(prompt: string): string[] {
   return [
     promptText('sessions/wake.task-given'),
-    fenceUntrusted('session_task', cut(prompt, TASK_QUOTE_MAX)),
+    fenceUntrusted('session_task', clipped(prompt, TASK_QUOTE_MAX)),
   ];
 }
 
@@ -600,7 +602,7 @@ function taskLines(cause: Extract<SessionWakeCause, { kind: 'state' }>): string[
   if (task.result) {
     lines.push(
       promptText('sessions/wake.result'),
-      fenceUntrusted('session_output', cut(task.result, RESULT_QUOTE_MAX)),
+      fenceUntrusted('session_output', clipped(task.result, RESULT_QUOTE_MAX)),
     );
   } else if (state === 'completed') {
     lines.push(promptText('sessions/wake.no-result'));
@@ -614,7 +616,7 @@ function taskLines(cause: Extract<SessionWakeCause, { kind: 'state' }>): string[
   if (task.failureDetail) {
     lines.push(
       promptText('sessions/wake.why-it-failed'),
-      fenceUntrusted('session_output', cut(task.failureDetail, FAILURE_QUOTE_MAX)),
+      fenceUntrusted('session_output', clipped(task.failureDetail, FAILURE_QUOTE_MAX)),
     );
   }
   return lines;
@@ -678,11 +680,6 @@ function eventStateOf(
     case 'notice':
       return { turn: cause.turn, state: 'notice' };
   }
-}
-
-function cut(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
 /** A name on one line, so it cannot start a line that reads as Oppenheimer's. */

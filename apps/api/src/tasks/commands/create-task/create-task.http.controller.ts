@@ -11,7 +11,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { IDEMPOTENCY_KEY_MAX } from '@oppenheimer/shared';
+import { IDEMPOTENCY_KEY_MAX, type TaskId, type UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -56,7 +56,12 @@ export class CreateTaskHttpController {
     description: 'Project archived or missing',
     code: 'TASKS_004',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'Milestone of another project',
@@ -65,17 +70,21 @@ export class CreateTaskHttpController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description:
-      'Up to 128 characters. A retried request with the same key answers the row the first one made.',
+    description: `Up to ${IDEMPOTENCY_KEY_MAX} characters. A retried request with the same key answers the row the first one made.`,
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The task was deleted meanwhile',
+    code: 'TASKS_001',
   })
   async create(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @PlanCaller() caller: PlanCallerOf,
     @Body() body: CreateTaskRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<TaskResponseDto> {
-    const taskId = await this.commandBus.execute<CreateTaskCommand, string>(
+    const taskId = await this.commandBus.execute<CreateTaskCommand, TaskId>(
       new CreateTaskCommand({
         scope,
         ...caller,

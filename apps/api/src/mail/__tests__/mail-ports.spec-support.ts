@@ -2,6 +2,8 @@ import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { GmailConnectionRepositoryPort } from '../database/gmail-connection.repository.port';
 import type { MailSendRepositoryPort } from '../database/mail-send.repository.port';
+import type { MailWatchStateRepositoryPort } from '../database/mail-watch-state.repository.port';
+import type { AttachmentReaderPort } from '../infrastructure/attachment-reader.port';
 import type { GmailProviderPort } from '../infrastructure/gmail-provider.port';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 
@@ -94,5 +96,28 @@ export function tokenSealerFake(answers: Partial<TokenSealerPort> = {}): TokenSe
     isConfigured: vi.fn(answers.isConfigured ?? fake.unexpected('isConfigured')),
     seal: vi.fn(answers.seal ?? fake.unexpected('seal')),
     open: vi.fn(answers.open ?? fake.unexpected('open')),
+  });
+}
+
+export type MailWatchStateRepositoryFake = PortFake<MailWatchStateRepositoryPort>;
+
+export function mailWatchStateRepositoryFake(
+  answers: Partial<MailWatchStateRepositoryPort> = {},
+): MailWatchStateRepositoryFake {
+  const fake = fakeOf<MailWatchStateRepositoryPort>('MailWatchStateRepositoryPort');
+  return fake.track({
+    findMany: vi.fn(answers.findMany ?? fake.unexpected('findMany')),
+    write: vi.fn(answers.write ?? fake.unexpected('write')),
+  });
+}
+
+export type AttachmentReaderFake = PortFake<AttachmentReaderPort>;
+
+export function attachmentReaderFake(
+  answers: Partial<AttachmentReaderPort> = {},
+): AttachmentReaderFake {
+  const fake = fakeOf<AttachmentReaderPort>('AttachmentReaderPort');
+  return fake.track({
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
   });
 }

@@ -1,4 +1,6 @@
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import Redis from 'ioredis';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestRedis } from '../../__tests__/integration-services';
 
 const findUserById = vi.fn();
@@ -25,9 +27,12 @@ import { BetterAuthSessionCacheAdapter } from '../infrastructure/better-auth-ses
  * `session-cache.integration.spec.ts`'s.
  */
 describe('A session copy refreshed while it changes (integration)', () => {
-  const HOUR = 60 * 60_000;
-  const adapter = new BetterAuthSessionCacheAdapter();
-  const session = { id: 's-1', token: 'token-1', expiresAt: new Date(Date.now() + HOUR) };
+  const adapter = new BetterAuthSessionCacheAdapter(systemClock);
+  const session = {
+    id: 's-1',
+    token: 'token-1',
+    expiresAt: Time.now().add(Duration.hours(1)).toDate(),
+  };
   const copyOf = (user: object) => JSON.stringify({ session, user });
   const cachedUser = async () => {
     const copy = await sessionStore.get(session.token);
@@ -75,7 +80,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
 
   it('never brings back the copy of a session revoked meanwhile', async () => {
     const database = heldAtTheDatabase();
-    const refreshing = adapter.refreshUser('user-1');
+    const refreshing = adapter.refreshUser(testId('user-1'));
     await database.asked;
 
     await sessionStore.delete(session.token);
@@ -87,11 +92,11 @@ describe('A session copy refreshed while it changes (integration)', () => {
 
   it('never leaves an older read of the user over a newer one', async () => {
     const database = heldAtTheDatabase();
-    const older = adapter.refreshUser('user-1');
+    const older = adapter.refreshUser(testId('user-1'));
     await database.asked;
 
     findUserById.mockResolvedValueOnce({ id: 'user-1', isActive: false });
-    await adapter.refreshUser('user-1');
+    await adapter.refreshUser(testId('user-1'));
     database.answer({ id: 'user-1', isActive: true });
     await older;
 
@@ -102,7 +107,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
   it('rewrites the copy, with a TTL that ends with the session, when nothing else does', async () => {
     findUserById.mockResolvedValue({ id: 'user-1', name: 'after' });
 
-    await adapter.refreshUser('user-1');
+    await adapter.refreshUser(testId('user-1'));
 
     await expect(cachedUser()).resolves.toMatchObject({ name: 'after' });
     const [key] = await redis.keys('ba:*');

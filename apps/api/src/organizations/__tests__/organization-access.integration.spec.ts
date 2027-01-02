@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { Session } from '../../auth/database/session.orm-entity';
+import { SessionSelectionRepository } from '../../auth/database/session-selection.repository';
 import { AccessGrantOrmEntity } from '../../authz/database/access-grant.orm-entity';
+import { AccessGrantRepository } from '../../authz/database/access-grant.repository';
+import { AccessGrantMapper } from '../../authz/database/authz.mapper';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { RoleMapper } from '../../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
@@ -52,16 +57,27 @@ describe('Organization access (integration)', () => {
     await dataSource?.destroy();
   });
 
+  const accessWith = (roles: UserRoleRepositoryPort) =>
+    new OrganizationAccessRepository(
+      roles,
+      new AccessGrantRepository(
+        dataSource.getRepository(AccessGrantOrmEntity),
+        new AccessGrantMapper(),
+      ),
+      new SessionSelectionRepository(),
+      new OutboxService(dataSource),
+    );
+
   /**
    * A person who is a member of `left` and `kept`, with a role and a grant in
    * `left` and a session that has `left` selected.
    */
   async function seedMembership() {
     const ids = {
-      user: randomUUID(),
-      left: randomUUID(),
-      kept: randomUUID(),
-      session: randomUUID(),
+      user: newId<UserId>(),
+      left: newId<OrganizationId>(),
+      kept: newId<OrganizationId>(),
+      session: newId<SessionId>(),
     };
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
@@ -123,10 +139,7 @@ describe('Organization access (integration)', () => {
   it('takes the roles and grants, and moves the session to an organization still held, never the one left', async () => {
     const ids = await seedMembership();
 
-    await new OrganizationAccessRepository(userRoles, new OutboxService(dataSource)).revokeFor(
-      ids.user,
-      ids.left,
-    );
+    await accessWith(userRoles).revokeFor(ids.user, ids.left);
 
     expect(await whatRemains(ids)).toEqual({
       roles: 0,
@@ -134,6 +147,75 @@ describe('Organization access (integration)', () => {
       activeOrganizationId: ids.kept,
       // What the api-tokens module revokes the person's pinned tokens on.
       ended: 1,
+    });
+  });
+
+  // Breaks when the grants go by person or by organization alone, or when a
+  // session is moved off an organization the person still holds.
+  it('leaves their grants and sessions elsewhere, and everybody else’s here', async () => {
+    const [ids, colleague] = [await seedMembership(), await seedMembership()];
+    const grant = (organizationId: OrganizationId, principalType: string, principalId: string) =>
+      dataSource.query(
+        `INSERT INTO "access_grant" ("organizationId", "principalType", "principalId",
+                                     "resourceType", "resourceId", "grantedBy")
+         VALUES ($1, $2, $3, 'Project', $4, $5)`,
+        [organizationId, principalType, principalId, randomUUID(), ids.user],
+      );
+    await grant(ids.kept, 'user', ids.user);
+    await grant(ids.left, 'user', colleague.user);
+    await grant(ids.left, 'team', ids.user);
+    const [elsewhere, third, team] = [randomUUID(), randomUUID(), randomUUID()];
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Third', $2)`,
+      [third, `third-${third}`],
+    );
+    await dataSource.query(
+      `INSERT INTO "team" ("id", "name", "organizationId", "createdAt")
+       VALUES ($1, 'General', $2, now())`,
+      [team, ids.left],
+    );
+    await dataSource.query(
+      `INSERT INTO "session" ("id", "userId", "token", "expiresAt", "activeOrganizationId")
+       VALUES ($1, $2, $3, now() + interval '1 day', $4)`,
+      [elsewhere, ids.user, `token-${elsewhere}`, third],
+    );
+    await dataSource.query(`UPDATE "session" SET "activeTeamId" = $1 WHERE "id" = $2`, [
+      team,
+      ids.session,
+    ]);
+    await dataSource.query(`UPDATE "session" SET "activeOrganizationId" = $1 WHERE "id" = $2`, [
+      ids.left,
+      colleague.session,
+    ]);
+
+    await accessWith(userRoles).revokeFor(ids.user, ids.left);
+
+    const grants = await dataSource.query(
+      `SELECT "organizationId", "principalType", "principalId" FROM "access_grant"
+        WHERE "organizationId" IN ($1, $2) ORDER BY "principalType", "organizationId" = $1`,
+      [ids.left, ids.kept],
+    );
+    expect(grants).toEqual([
+      { organizationId: ids.left, principalType: 'team', principalId: ids.user },
+      { organizationId: ids.kept, principalType: 'user', principalId: ids.user },
+      { organizationId: ids.left, principalType: 'user', principalId: colleague.user },
+    ]);
+    const openIn = async (sessionId: SessionId) =>
+      (
+        await dataSource.query(
+          `SELECT "activeOrganizationId", "activeTeamId" FROM "session" WHERE "id" = $1`,
+          [sessionId],
+        )
+      )[0];
+    expect(await openIn(testId(elsewhere))).toEqual({
+      activeOrganizationId: third,
+      activeTeamId: null,
+    });
+    expect(await openIn(colleague.session)).toMatchObject({ activeOrganizationId: ids.left });
+    // The workspace it had selected is one of the organization it left.
+    expect(await openIn(ids.session)).toEqual({
+      activeOrganizationId: ids.kept,
+      activeTeamId: null,
     });
   });
 
@@ -147,9 +229,9 @@ describe('Organization access (integration)', () => {
     const ids = await seedMembership();
     const failingAfterTheRoles: UserRoleRepositoryPort = Object.assign(Object.create(userRoles), {
       setRolesForUser: async (
-        userId: string,
+        userId: UserId,
         roleIds: string[],
-        organizationId: string | null,
+        organizationId: OrganizationId | null,
         manager?: EntityManager,
       ) => {
         await userRoles.setRolesForUser(userId, roleIds, organizationId, manager);
@@ -157,12 +239,9 @@ describe('Organization access (integration)', () => {
       },
     });
 
-    await expect(
-      new OrganizationAccessRepository(
-        failingAfterTheRoles,
-        new OutboxService(dataSource),
-      ).revokeFor(ids.user, ids.left),
-    ).rejects.toThrow('the next write failed');
+    await expect(accessWith(failingAfterTheRoles).revokeFor(ids.user, ids.left)).rejects.toThrow(
+      'the next write failed',
+    );
 
     expect(await whatRemains(ids)).toEqual({
       roles: 1,
@@ -173,11 +252,12 @@ describe('Organization access (integration)', () => {
   });
 
   /**
-   * Deleting an organization revokes nothing in code, and needs not to: Better
-   * Auth's delete removes the organization row, and the schema takes its role
-   * assignments and grants with it and clears every session that had it
-   * selected. `e2e/tests/api/organization-membership.spec.ts` drives the same
-   * delete through the API.
+   * Deleting an organization revokes no role, grant or selection in code, and
+   * needs not to: the schema takes the role assignments and grants with the
+   * organization's row and clears every session that had it selected. The API
+   * tokens pinned to it have no foreign key, so a listener revokes those:
+   * `organization-delete.integration.spec.ts`, which drives the delete through
+   * the API.
    */
   it('leaves no role, grant or session selection behind when the organization is deleted', async () => {
     const ids = await seedMembership();

@@ -1,4 +1,6 @@
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { WatchedRepositoryOrmEntity } from '../../pull-requests/database/watched-repository.orm-entity';
 import { GithubTokenOrmEntity } from '../database/github-token.orm-entity';
@@ -16,8 +18,8 @@ describe('GitHub tokens schema (integration)', () => {
   let dataSource: DataSource;
   let tokens: GithubTokenRepository;
 
-  const ANA = '33333333-3333-4333-8333-333333333333';
-  const BRUNO = '44444444-4444-4444-8444-444444444444';
+  const ANA = testId<UserId>('33333333-3333-4333-8333-333333333333');
+  const BRUNO = testId<UserId>('44444444-4444-4444-8444-444444444444');
   const ORG = '11111111-1111-4111-8111-111111111111';
 
   beforeAll(async () => {
@@ -54,7 +56,7 @@ describe('GitHub tokens schema (integration)', () => {
     await dataSource?.destroy();
   });
 
-  const token = (userId: string, label: string, repositoryIds: number[] = [7]) => ({
+  const token = (userId: UserId, label: string, repositoryIds: number[] = [7]) => ({
     userId,
     label,
     kind: 'fine_grained' as const,
@@ -75,7 +77,7 @@ describe('GitHub tokens schema (integration)', () => {
     checkedAt: new Date(),
   });
 
-  async function added(userId: string, label: string, repositoryIds?: number[]) {
+  async function added(userId: UserId, label: string, repositoryIds?: number[]) {
     const result = await tokens.insert(token(userId, label, repositoryIds));
     if (result === 'label_taken') throw new Error('label taken');
     return result.id;
@@ -102,10 +104,10 @@ describe('GitHub tokens schema (integration)', () => {
   it('finds, renames and deletes nobody else’s token', async () => {
     const anas = await added(ANA, 'private');
 
-    expect(await tokens.findOneOwn(BRUNO, anas)).toBeNull();
+    expect((await tokens.findOneOwn(BRUNO, anas)).isNone()).toBe(true);
     expect(await tokens.relabel(BRUNO, anas, 'mine now')).toBe(false);
     expect(await tokens.delete(BRUNO, anas)).toBe(false);
-    expect(await tokens.findOneOwn(ANA, anas)).not.toBeNull();
+    expect((await tokens.findOneOwn(ANA, anas)).unwrap()).toMatchObject({ label: 'private' });
   });
 
   it('refuses a pin that names somebody else’s token', async () => {
@@ -131,21 +133,21 @@ describe('GitHub tokens schema (integration)', () => {
   it('keeps whether GitHub held more than a check reads, until a check says otherwise', async () => {
     const saved = await tokens.insert({ ...token(ANA, 'cut'), stoppedShort: true });
     if (saved === 'label_taken') throw new Error('label taken');
-    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(true);
+    expect((await tokens.findOneOwn(ANA, saved.id)).unwrap().stoppedShort).toBe(true);
 
     await tokens.recordCheck(ANA, saved.id, token(ANA, 'cut'));
 
-    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(false);
+    expect((await tokens.findOneOwn(ANA, saved.id)).unwrap().stoppedShort).toBe(false);
   });
 
   it('clears a refusal when a check succeeds', async () => {
     const id = await added(ANA, 'refused once');
     await tokens.recordRefusal(ANA, id, new Date());
-    expect((await tokens.findOneOwn(ANA, id))?.refusedAt).not.toBeNull();
+    expect((await tokens.findOneOwn(ANA, id)).unwrap().refusedAt).not.toBeNull();
 
     await tokens.recordCheck(ANA, id, { ...token(ANA, 'x'), checkedAt: new Date() });
 
-    expect((await tokens.findOneOwn(ANA, id))?.refusedAt).toBeNull();
+    expect((await tokens.findOneOwn(ANA, id)).unwrap().refusedAt).toBeNull();
   });
 
   // `NULLS NOT DISTINCT`: without it every watch of a token repository is a new row.

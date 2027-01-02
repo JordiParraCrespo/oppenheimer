@@ -1,6 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
@@ -10,9 +11,11 @@ import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborato
 import { DeleteAvatarCommand } from '../delete-avatar.command';
 import { DeleteAvatarCommandHandler } from '../delete-avatar.command-handler';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 function makeUser(avatarUrl: string | null): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -50,6 +53,7 @@ describe('DeleteAvatarCommandHandler', () => {
       userRepositoryFake(repo),
       avatars,
       sessionCacheFake(sessionCache),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -67,25 +71,26 @@ describe('DeleteAvatarCommandHandler', () => {
       order.push('remove');
     });
 
-    await service.execute(new DeleteAvatarCommand({ userId: 'user-uuid' }));
+    await service.execute(new DeleteAvatarCommand({ userId: testId('user-uuid') }));
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
     expect(order).toEqual(['edit', 'refresh', 'remove']);
   });
 
   it('clears the profile and removes the object', async () => {
-    await service.execute(new DeleteAvatarCommand({ userId: 'user-uuid' }));
+    await service.execute(new DeleteAvatarCommand({ userId: testId('user-uuid') }));
 
     expect(user.avatarUrl).toBeNull();
+    expect(user.updatedAt).toEqual(NOW);
     expect(avatars.remove).toHaveBeenCalledWith('avatars/user-uuid.png');
   });
 
   it('succeeds when there is no avatar to clear', async () => {
     user = makeUser(null);
 
-    await expect(service.execute(new DeleteAvatarCommand({ userId: 'user-uuid' }))).resolves.toBe(
-      'user-uuid',
-    );
+    await expect(
+      service.execute(new DeleteAvatarCommand({ userId: testId('user-uuid') })),
+    ).resolves.toBe('user-uuid');
     expect(avatars.remove).toHaveBeenCalledWith(null);
   });
 
@@ -93,7 +98,7 @@ describe('DeleteAvatarCommandHandler', () => {
     vi.mocked(repo.edit).mockResolvedValue(None);
 
     const error = await service
-      .execute(new DeleteAvatarCommand({ userId: 'ghost' }))
+      .execute(new DeleteAvatarCommand({ userId: testId('ghost') }))
       .catch((e) => e as AppError);
 
     expect((error as AppError).code).toBe('PROFILE_001');

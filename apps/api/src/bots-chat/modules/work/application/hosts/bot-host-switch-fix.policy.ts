@@ -1,12 +1,8 @@
+import type { BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotToolAnswer, BotToolFix } from '../../../../application/tools/bot-tool.factory';
-import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
+import { type HostOutcome, hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import type { HostSettingsCall } from './bot-host-settings.policy';
-
-/** What a host's outcome says when it refused, by any of its host tools. */
-interface HostOutcome {
-  kind: string;
-  code?: string;
-}
 
 /**
  * A program the host's allowlist can name: a bare name found on PATH, or an
@@ -17,7 +13,7 @@ const PROGRAM = /^(?:[\w@%+=:,.-]+|\/[\w@%+=:,./-]+)$/;
 
 /**
  * The change of the host's switches that would let through what it refused,
- * and why in words for the person: the narrowest one for each refusal that is
+ * and why: the narrowest one for each refusal that is
  * a switch. Null for any other outcome (a point off the screen, a missing
  * browser), which no switch fixes, and for a program an allowlist cannot name.
  */
@@ -29,56 +25,65 @@ export function hostSwitchFix(
   if (outcome.kind !== 'failed') return null;
   const fix = switchFor(outcome.code, program);
   if (!fix) return null;
+  const because = causeOf(fix.refusal);
   return {
     tool: 'set_host_settings',
     input: { ...fix.change, host_id: host.id },
-    why: `${host.name} refused: ${fix.meaning}.`,
+    why: causeOf('hostRefused', { host: host.name, because }),
   };
 }
 
-/** A host tool's answer: its words, and the switch to ask for when that is what refused it. */
+/**
+ * A host tool's answer: its words, why it failed when it did, and the switch
+ * to ask for when that is what refused it. `refusal` is what the tool knows
+ * the outcome's code to mean, `program` the one a command would have run.
+ */
 export function hostAnswer(
   content: string,
   outcome: HostOutcome,
   host: { id: string; name: string },
-  program?: string,
+  { refusal, program }: { refusal?: BotStepCause; program?: string } = {},
 ): BotToolAnswer {
-  return { content, fix: hostSwitchFix(outcome, host, program) };
+  return {
+    content,
+    outcome: hostFailure(outcome, host.name, refusal),
+    fix: hostSwitchFix(outcome, host, program),
+  };
 }
 
 function switchFor(
   code: string | undefined,
   program: string | undefined,
-): { change: HostSettingsCall; meaning: string } | null {
+): { refusal: BotHostRefusal; change: HostSettingsCall } | null {
   switch (code) {
     case 'COMPUTER_001':
       return {
+        refusal: code,
         change: { computer: 'on' },
-        meaning: promptText('computer/tools.refusals-computer-001'),
       };
     case 'BROWSER_001':
       return {
+        refusal: code,
         change: { browser: 'on' },
-        meaning: promptText('browser/tools.refusals-browser-001'),
       };
     case 'EXEC_001':
       return program && PROGRAM.test(program)
         ? {
+            refusal: code,
             change: { exec_mode: 'allowlist', exec_allow: [program] },
-            meaning: promptText('sessions/tools-host-command.refusals-exec-001'),
           }
         : null;
     case 'EXEC_002':
       return program && PROGRAM.test(program)
         ? {
+            refusal: code,
             change: { exec_allow: [program] },
-            meaning: promptText('sessions/tools-host-command.refusals-exec-002'),
           }
         : null;
     case 'EXEC_006':
       return {
+        refusal: code,
         change: { exec_mode: 'full' },
-        meaning: promptText('sessions/tools-terminal.refusals-exec-006-meaning'),
       };
     default:
       return null;

@@ -1,7 +1,9 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+
 /** One turn that ended, owed a look at whether a skill should be saved or fixed. */
 export interface SkillReviewDue {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   turnId: string;
 }
 

@@ -7,12 +7,16 @@
  * being used; a merged log fact losing its day. The write itself, and its race
  * with a save, are the integration suite's.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_DREAM_FACTS_MIN,
   BOT_DREAM_INTERVAL_MS,
+  BOT_DREAM_NOTE_MAX,
   BOT_DREAM_WRITES_MIN,
   BOT_MEMORY_FACTS_MAX,
+  type BotId,
 } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   BOT_DREAM_NEW_MAX,
   composeDreamRequest,
@@ -27,8 +31,8 @@ import {
 } from '../domain/memory/bot-dream.policy';
 
 const now = new Date('2026-11-07T12:00:00Z');
-const BOT = '00000000-0000-4000-8000-0000000000b1';
-const OTHER_BOT = '00000000-0000-4000-8000-0000000000b2';
+const BOT = testId<BotId>('00000000-0000-4000-8000-0000000000b1');
+const OTHER_BOT = testId<BotId>('00000000-0000-4000-8000-0000000000b2');
 
 function fact(id: string, overrides: Partial<DreamFact> = {}): DreamFact {
   return {
@@ -63,8 +67,12 @@ describe('shouldDream', () => {
   });
 
   it('waits a day after the last dream', () => {
-    const justNow = new Date(now.getTime() - BOT_DREAM_INTERVAL_MS + 1);
-    const aDayAgo = new Date(now.getTime() - BOT_DREAM_INTERVAL_MS);
+    const justNow = Time.fromDate(now)
+      .subtract(Duration.milliseconds(BOT_DREAM_INTERVAL_MS - 1))
+      .toDate();
+    const aDayAgo = Time.fromDate(now)
+      .subtract(Duration.milliseconds(BOT_DREAM_INTERVAL_MS))
+      .toDate();
     expect(shouldDream({ ...ready, lastDreamAt: justNow }, now)).toBe(false);
     expect(shouldDream({ ...ready, lastDreamAt: aDayAgo }, now)).toBe(true);
   });
@@ -137,16 +145,37 @@ describe('readDream', () => {
           tier: 'profile',
           scope: 'person',
           createdAt: new Date('2026-10-20T00:00:00Z'),
+          keeps: null,
         },
         {
           content: 'Deploys go through dev.',
           tier: 'log',
           scope: 'bot',
           createdAt: new Date('2026-11-01T09:00:00Z'),
+          keeps: null,
         },
       ],
       note: 'Merged two.',
     });
+  });
+
+  // What breaks this: a line the dream left alone taken for a new one, so it
+  // loses its place, or a changed one taken for the same.
+  it('names the fact a note is, when its words, part and memory are the same', () => {
+    const kept = fact('a', { content: 'Staging  is\ndevbox.', tier: 'log', scope: 'bot' });
+    const same = {
+      content: 'Staging is devbox.',
+      tier: 'log',
+      memory: 'yours',
+      from: ['n2', 'n1'],
+    };
+    const keeps = (note: object) =>
+      readDream(answer([note]), factRefs([kept, fact('b')]), 0, now)?.facts[0]?.keeps;
+    expect(keeps(same)).toBe('a');
+    expect(keeps({ ...same, content: 'Staging is a devbox.' })).toBeNull();
+    expect(keeps({ ...same, tier: 'profile' })).toBeNull();
+    expect(keeps({ ...same, memory: 'general' })).toBeNull();
+    expect(keeps({ ...same, from: [] })).toBe('a');
   });
 
   it('leaves out bad notes and exact repeats, and dates a new note now', () => {
@@ -167,6 +196,17 @@ describe('readDream', () => {
       ['Kept.', new Date('2026-10-01T00:00:00Z')],
       ['New.', now],
     ]);
+  });
+
+  it('cuts its own line about the dream before an emoji, not inside it', () => {
+    const kept = 'x'.repeat(BOT_DREAM_NOTE_MAX - 1);
+    const notes = ['F1', 'F2', 'F3'].map((ref) => ({
+      content: `About ${ref}.`,
+      tier: 'log',
+      memory: 'yours',
+      from: [ref],
+    }));
+    expect(readDream(answer(notes, `${kept}😀`), refs, 0, now)?.note).toBe(kept);
   });
 
   it(`adds at most ${BOT_DREAM_NEW_MAX} notes no fact stands behind`, () => {
@@ -193,7 +233,7 @@ describe('dreamLine', () => {
   it("tells the bot what changed, outside any turn, and an undo's line has an id of its own", () => {
     const line = dreamLine({
       id: '00000000-0000-4000-8000-00000000d001',
-      organizationId: '00000000-0000-4000-8000-00000000a001',
+      organizationId: testId('00000000-0000-4000-8000-00000000a001'),
       botId: BOT,
       activity: 'dreamed',
       factsBefore: 40,

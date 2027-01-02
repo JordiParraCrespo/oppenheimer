@@ -1,16 +1,17 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
+import { type AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import { MailErrors } from '../../../../mail/domain/mail.errors';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { automationRepositoryFake } from '../../../__tests__/automations-ports.spec-support';
 import { AutomationPlanFactory } from '../../../application/automation-plan.factory';
 import { BotRoutineResolver } from '../../../application/routines/bot-routine.resolver';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
 import { AutomationEntity } from '../../../domain/automation.entity';
+import { subjectsOf } from '../../../domain/triggers/trigger-address.policy';
 import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { SaveBotRoutineCommand } from '../save-bot-routine.command';
 import { SaveBotRoutineCommandHandler } from '../save-bot-routine.command-handler';
@@ -28,11 +29,11 @@ const NOW = new Date('2026-12-30T10:00:00Z');
  * does not hold, or a Slack channel its bot's app cannot read. The column
  * round trip is the integration suite's.
  */
-function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: true })) {
+function setup(mailAccount: () => Promise<unknown> = async () => []) {
   const routine = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Morning PR digest',
     prompt: 'List the open pull requests.',
     triggers: [
@@ -71,8 +72,8 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
   ) =>
     handler.execute(
       new SaveBotRoutineCommand({
-        scope: emptyScope('owner-1', 'org-1'),
-        botId: 'bot-1',
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
+        botId: testId('bot-1'),
         routineId,
         changes,
         credentialScopes: scopes,
@@ -133,50 +134,60 @@ describe('SaveBotRoutineCommandHandler', () => {
     expect(created?.nextRunAt()).toEqual(new Date('2026-12-31T09:00:00.000Z'));
   });
 
-  it('refuses to watch a Gmail account the owner does not hold, and saves nothing', async () => {
-    const { save, saveWith } = setup(async () => {
-      throw new AppError(MailErrors.GMAIL_NOT_CONNECTED);
+  describe('a routine watching Gmail accounts', () => {
+    const HELD = '0d9f6a4e-0000-4000-8000-00000000000a';
+    const OTHER = '0d9f6a4e-0000-4000-8000-00000000000b';
+    const gmail = (...connectionIds: string[]) => ({
+      triggers: connectionIds.map((connectionId) => ({
+        source: 'gmail' as const,
+        event: 'mail_received' as const,
+        connectionId,
+        query: null,
+        track: null,
+      })),
     });
-    await expect(
-      saveWith(
-        {
-          triggers: [
-            {
-              source: 'gmail',
-              event: 'mail_received',
-              connectionId: '0d9f6a4e-0000-4000-8000-000000000001',
-              query: null,
-              track: null,
-            },
-          ],
-        },
-        null,
-      ),
-    ).rejects.toMatchObject({ code: 'AUTOMATIONS_009' });
-    expect(save).not.toHaveBeenCalled();
-  });
 
-  it('lets a failure other than a missing account surface as itself, not as AUTOMATIONS_009', async () => {
-    const { save, saveWith } = setup(async () => {
-      throw new Error('the database went away');
+    // Regression: an id in capitals was saved as typed, and the mail read, which
+    // names the account in small letters, never fired it.
+    it('reads the accounts once for all its triggers, and stores an id typed in capitals as the mail read names it', async () => {
+      const { routine, save, saveWith, execute } = setup(async () => [
+        { connection: { id: HELD, isActive: true } },
+        { connection: { id: OTHER, isActive: true } },
+      ]);
+      await saveWith(gmail(HELD.toUpperCase(), OTHER), null);
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(execute.mock.calls[0][0]).toMatchObject({ scope: { userId: 'owner-1' } });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(routine.triggers.flatMap(subjectsOf).map(({ subjectRef }) => subjectRef)).toEqual([
+        HELD,
+        OTHER,
+      ]);
     });
-    await expect(
-      saveWith(
-        {
-          triggers: [
-            {
-              source: 'gmail',
-              event: 'mail_received',
-              connectionId: '0d9f6a4e-0000-4000-8000-000000000001',
-              query: null,
-              track: null,
-            },
-          ],
-        },
-        null,
-      ),
-    ).rejects.toThrow('the database went away');
-    expect(save).not.toHaveBeenCalled();
+
+    it('refuses an account the owner does not hold, or one disconnected, and saves nothing', async () => {
+      for (const own of [
+        [{ connection: { id: HELD, isActive: true } }],
+        [
+          { connection: { id: HELD, isActive: true } },
+          { connection: { id: OTHER, isActive: false } },
+        ],
+      ]) {
+        const { save, saveWith } = setup(async () => own);
+        await expect(saveWith(gmail(HELD, OTHER), null)).rejects.toMatchObject({
+          code: 'AUTOMATIONS_009',
+          detail: expect.stringContaining(OTHER),
+        });
+        expect(save).not.toHaveBeenCalled();
+      }
+    });
+
+    it('lets a failed read surface as itself, not as AUTOMATIONS_009', async () => {
+      const { save, saveWith } = setup(async () => {
+        throw new Error('the database went away');
+      });
+      await expect(saveWith(gmail(HELD), null)).rejects.toThrow('the database went away');
+      expect(save).not.toHaveBeenCalled();
+    });
   });
 
   describe('a routine watching Slack channels', () => {
@@ -253,9 +264,9 @@ describe('SaveBotRoutineCommandHandler', () => {
   describe('resuming a routine on Slack channels', () => {
     function slackRoutine(account: string) {
       const routine = AutomationEntity.createRoutine({
-        organizationId: 'org-1',
-        ownerUserId: 'owner-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        ownerUserId: testId('owner-1'),
+        botId: testId('bot-1'),
         name: 'Watch #alerts',
         prompt: 'Look at each alert.',
         triggers: [
@@ -300,8 +311,8 @@ describe('SaveBotRoutineCommandHandler', () => {
       const resume = () =>
         handler.execute(
           new SaveBotRoutineCommand({
-            scope: emptyScope('owner-1', 'org-1'),
-            botId: 'bot-1',
+            scope: emptyScope(testId('owner-1'), testId('org-1')),
+            botId: testId('bot-1'),
             routineId: routine.id,
             changes: { enabled: true },
             credentialScopes: null,

@@ -11,7 +11,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { IDEMPOTENCY_KEY_MAX } from '@oppenheimer/shared';
+import { IDEMPOTENCY_KEY_MAX, type UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -50,7 +50,12 @@ export class CreateMilestoneHttpController {
       'A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.',
   })
   @ApiResponse({ status: 201, type: MilestoneResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a name that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'Project archived or missing',
@@ -59,12 +64,16 @@ export class CreateMilestoneHttpController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description:
-      'Up to 128 characters. A retried request with the same key answers the row the first one made.',
+    description: `Up to ${IDEMPOTENCY_KEY_MAX} characters. A retried request with the same key answers the row the first one made.`,
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The milestone was deleted meanwhile',
+    code: 'TASKS_002',
   })
   async create(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: CreateMilestoneRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<MilestoneResponseDto> {

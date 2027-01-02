@@ -1,5 +1,11 @@
 import {
+  type AnalyticsSource,
+  type BotId,
+  type HostId,
   mcpServerOf,
+  type ProjectId,
+  type SessionId,
+  type TaskId,
   type AnalyticsModel as WireModel,
   type AnalyticsModelSource as WireModelSource,
   type AnalyticsSourceFigures as WireSourceFigures,
@@ -31,14 +37,14 @@ export interface AnalyticsSourceFigures extends Omit<WireSourceFigures, 'costUsd
 export interface AnalyticsModel extends Omit<WireModel, 'costUsd' | 'costByDay' | 'sources'> {
   costUsd: string | null;
   costByDay: string[];
-  sources: Record<AnalyticsSourceName, AnalyticsModelSource>;
+  sources: Record<AnalyticsSource, AnalyticsModelSource>;
 }
 
 /** The session a measured row is about. */
 interface Measured {
-  sessionId: string;
-  projectId: string;
-  hostId: string | null;
+  sessionId: SessionId;
+  projectId: ProjectId;
+  hostId: HostId | null;
   agent: string;
 }
 
@@ -68,7 +74,7 @@ export interface ToolTotal extends Measured {
 }
 
 export interface PlanReading {
-  hostId: string;
+  hostId: HostId;
   agent: string;
   window: PlanLimitWindow;
   observedAt: number;
@@ -81,7 +87,7 @@ export interface PlanReading {
  * is fresh input, cache reads and writes apart, as a session's is.
  */
 export interface BotSpendHour {
-  botId: string;
+  botId: BotId;
   day: string;
   model: string;
   /** The turns' assistant messages in the chat: not a session's model responses. */
@@ -120,7 +126,7 @@ export interface AnalyticsSources {
 
 export interface AnalyticsTool {
   /** Whose tool: an agent's in a session, or a bot's own. */
-  source: AnalyticsSourceName;
+  source: AnalyticsSource;
   tool: string;
   /** The MCP server an `mcp__server__tool` belongs to; null for the agent's own tools. */
   server: string | null;
@@ -129,11 +135,9 @@ export interface AnalyticsTool {
 }
 
 export interface AnalyticsSessionRow extends AnalyticsTotals {
-  sessionId: string;
-  projectId: string;
+  sessionId: SessionId;
+  projectId: ProjectId;
 }
-
-export type AnalyticsSourceName = 'sessions' | 'bots';
 
 /** One range, measured: the totals, by day, by model and tool, and per session. */
 export interface AnalyticsPeriod {
@@ -169,7 +173,7 @@ const tokensOf = (row: { inputTokens: number; outputTokens: number }) =>
 export function analyticsPeriod(
   input: AnalyticsSources,
   days: readonly string[],
-  projectId: string | null,
+  projectId: ProjectId | null,
 ): AnalyticsPeriod {
   const dayIndex = new Map(days.map((day, i) => [day, i]));
   const zeros = () => days.map(() => 0);
@@ -229,7 +233,7 @@ export function analyticsPeriod(
   };
   /** One row of spend, a session's or a bot's, into its source, its model and its day. */
   const spend = (
-    source: AnalyticsSourceName,
+    source: AnalyticsSource,
     row: { model: string; day: string; messages: number } & TokenCounts,
   ) => {
     const tokens = tokensOf(row);
@@ -280,7 +284,7 @@ export function analyticsPeriod(
   }
 
   const tools = new Map<string, AnalyticsTool>();
-  const toolOf = (source: AnalyticsSourceName, name: string, server: string | null) => {
+  const toolOf = (source: AnalyticsSource, name: string, server: string | null) => {
     const key = `${source}\u0000${name}`;
     let tool = tools.get(key);
     if (!tool) {
@@ -383,11 +387,11 @@ export function sumTotals(rows: readonly AnalyticsTotals[]): AnalyticsTotals {
  * totals and how many sessions it counts. A session in two groups counts in
  * both, so groups are not summed into a total.
  */
-export function rollUp(
+export function rollUp<Group extends string>(
   rows: readonly AnalyticsSessionRow[],
-  groupsOf: (row: AnalyticsSessionRow) => readonly string[],
-): Map<string, AnalyticsTotals & { sessions: number }> {
-  const members = new Map<string, AnalyticsSessionRow[]>();
+  groupsOf: (row: AnalyticsSessionRow) => readonly Group[],
+): Map<Group, AnalyticsTotals & { sessions: number }> {
+  const members = new Map<Group, AnalyticsSessionRow[]>();
   for (const row of rows) {
     for (const group of new Set(groupsOf(row))) {
       members.set(group, [...(members.get(group) ?? []), row]);
@@ -400,9 +404,9 @@ export function rollUp(
 
 /** The tasks holding each session, from the task links read for them. */
 export function taskIdsBySession(
-  holders: readonly { sessionId: string; taskId: string }[],
-): Map<string, string[]> {
-  const taskIdsOf = new Map<string, string[]>();
+  holders: readonly { sessionId: SessionId; taskId: TaskId }[],
+): Map<SessionId, TaskId[]> {
+  const taskIdsOf = new Map<SessionId, TaskId[]>();
   for (const holder of holders) {
     taskIdsOf.set(holder.sessionId, [...(taskIdsOf.get(holder.sessionId) ?? []), holder.taskId]);
   }
@@ -438,11 +442,11 @@ interface ModelAccumulator
       'sessions' | 'agents' | 'bots' | 'cacheHitByDay' | 'costUsd' | 'costByDay' | 'sources'
     >,
     CostAccumulator {
-  sources: Record<AnalyticsSourceName, ModelSourceAccumulator>;
+  sources: Record<AnalyticsSource, ModelSourceAccumulator>;
   inputByDay: number[];
   cacheReadByDay: number[];
-  sessionIds: Set<string>;
-  botIds: Set<string>;
+  sessionIds: Set<SessionId>;
+  botIds: Set<BotId>;
   agents: Set<string>;
 }
 
@@ -568,17 +572,17 @@ function hourlyWork(tokens: readonly TokenHour[]): HourlyWork[] {
       hostId: row.hostId,
       agent: row.agent,
       hourStart: row.hourStart,
-      costUsd: null,
+      costWeight: null,
       tokens: 0,
     };
     found.tokens += tokensOf(row);
     const weight = costWeightOf(row.model, row);
-    if (weight !== null) found.costUsd = (found.costUsd ?? 0) + weight;
+    if (weight !== null) found.costWeight = (found.costWeight ?? 0) + weight;
     work.set(key, found);
   }
   return [...work.values()];
 }
 
-function accountKey(hostId: string, agent: string): string {
+function accountKey(hostId: HostId, agent: string): string {
   return `${hostId}\u0000${agent}`;
 }

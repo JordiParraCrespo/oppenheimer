@@ -1,3 +1,5 @@
+import { Duration } from '@oppenheimer/backend-core';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type ActivityEvent,
   type ActivitySession,
@@ -24,9 +26,9 @@ const session = (
   events: ActivityEvent[],
   over: Partial<ActivitySession> = {},
 ): ActivitySession => ({
-  sessionId: 's1',
-  projectId: 'p1',
-  hostId: 'h1',
+  sessionId: testId('s1'),
+  projectId: testId('p1'),
+  hostId: testId('h1'),
   agent: 'claude-code',
   place: 'worktree',
   origin: 'person',
@@ -159,7 +161,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T11:00:00Z', 'session.stopped'),
             observed('2026-12-01T11:00:00Z', 'idle'),
           ],
-          { sessionId: 'stopped' },
+          { sessionId: testId('stopped') },
         ),
         session(
           [
@@ -167,7 +169,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T11:00:00Z', 'session.failed'),
             observed('2026-12-01T11:00:00Z', 'idle'),
           ],
-          { sessionId: 'failed' },
+          { sessionId: testId('failed') },
         ),
         session(
           [
@@ -177,7 +179,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T12:00:00Z', 'session.restarted'),
             observed('2026-12-01T12:00:00Z', 'working'),
           ],
-          { sessionId: 'closed' },
+          { sessionId: testId('closed') },
         ),
         session(
           [
@@ -187,7 +189,7 @@ describe('sessionActivityReport', () => {
             observed('2026-12-01T10:00:00Z', 'working'),
             event('2026-12-01T10:30:00Z', 'session.stopped'),
           ],
-          { sessionId: 'resumed' },
+          { sessionId: testId('resumed') },
         ),
       ],
       utc,
@@ -238,7 +240,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T09:00:00Z', 'session.requested'),
             event('2026-12-01T09:01:00Z', 'session.failed'),
           ],
-          { sessionId: 'a', createdAt: at('2026-12-01T09:00:00Z'), origin: 'automation' },
+          { sessionId: testId('a'), createdAt: at('2026-12-01T09:00:00Z'), origin: 'automation' },
         ),
         session(
           [
@@ -247,7 +249,7 @@ describe('sessionActivityReport', () => {
             observed('2026-12-02T09:02:00Z', 'working'),
             event('2026-12-02T09:30:00Z', 'session.failed'),
           ],
-          { sessionId: 'b', createdAt: at('2026-12-02T09:00:00Z') },
+          { sessionId: testId('b'), createdAt: at('2026-12-02T09:00:00Z') },
         ),
       ],
       utc,
@@ -272,7 +274,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T09:00:01Z', 'session.started'),
             event('2026-12-01T09:00:30Z', 'session.failed'),
           ],
-          { sessionId: 'terminal-only', createdAt: at('2026-12-01T09:00:00Z') },
+          { sessionId: testId('terminal-only'), createdAt: at('2026-12-01T09:00:00Z') },
         ),
         session(
           [
@@ -281,7 +283,7 @@ describe('sessionActivityReport', () => {
             observed('2026-12-01T09:00:20Z', 'unknown'),
             event('2026-12-01T09:00:30Z', 'session.failed'),
           ],
-          { sessionId: 'loading', createdAt: at('2026-12-01T09:00:00Z') },
+          { sessionId: testId('loading'), createdAt: at('2026-12-01T09:00:00Z') },
         ),
         session(
           [
@@ -290,14 +292,14 @@ describe('sessionActivityReport', () => {
             observed('2026-12-01T09:00:20Z', 'working'),
             event('2026-12-01T09:30:00Z', 'session.failed'),
           ],
-          { sessionId: 'ran', createdAt: at('2026-12-01T09:00:00Z') },
+          { sessionId: testId('ran'), createdAt: at('2026-12-01T09:00:00Z') },
         ),
         session(
           [
             event('2026-11-30T23:00:00Z', 'session.started'),
             event('2026-12-01T00:10:00Z', 'session.failed'),
           ],
-          { sessionId: 'begun-before', createdAt: at('2026-11-30T22:59:00Z') },
+          { sessionId: testId('begun-before'), createdAt: at('2026-11-30T22:59:00Z') },
         ),
       ],
       utc,
@@ -324,7 +326,7 @@ describe('sessionActivityReport', () => {
             observed('2026-12-01T09:05:20Z', 'working'),
             event('2026-12-01T10:00:00Z', 'session.failed'),
           ],
-          { sessionId: 'then-ran', createdAt: at('2026-12-01T09:00:00Z') },
+          { sessionId: testId('then-ran'), createdAt: at('2026-12-01T09:00:00Z') },
         ),
         session(
           [
@@ -335,7 +337,7 @@ describe('sessionActivityReport', () => {
             event('2026-12-01T10:05:01Z', 'session.started'),
             event('2026-12-01T10:05:30Z', 'session.failed'),
           ],
-          { sessionId: 'ran-then-not', createdAt: at('2026-12-01T09:00:00Z') },
+          { sessionId: testId('ran-then-not'), createdAt: at('2026-12-01T09:00:00Z') },
         ),
       ],
       utc,
@@ -368,9 +370,14 @@ describe('sessionActivityReport', () => {
         return session(
           [
             { kind: 'agent.observed', at: begin, state: 'blocked', pull: null },
-            { kind: 'agent.observed', at: begin + wait * 60_000, state: 'working', pull: null },
+            {
+              kind: 'agent.observed',
+              at: begin + Duration.minutes(wait).toMilliseconds(),
+              state: 'working',
+              pull: null,
+            },
           ],
-          { sessionId: `${hour}-${i}` },
+          { sessionId: testId(`${hour}-${i}`) },
         );
       });
     const report = sessionActivityReport(

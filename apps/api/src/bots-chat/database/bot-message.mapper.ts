@@ -4,19 +4,13 @@ import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import type { BotMessageRole } from '@oppenheimer/shared';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
-import { BotMessageEntity, type BotToolStep } from '../domain/messages/bot-message.entity';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { toMessageEvent } from '../domain/messages/bot-message-event.policy';
 import { toAttachment, toPendingMedia } from '../domain/messages/bot-message-media.policy';
 import { toToolStep } from '../domain/messages/bot-message-step.policy';
+import { rateLimitRecordOf } from '../domain/turns/bot-rate-limit.policy';
 import { ENDED_TURN_STATUSES } from '../domain/turns/bot-turn.entity';
 import { BotMessageOrmEntity } from './bot-message.orm-entity';
-
-/** A step's limit as the column holds it: the time as ISO. */
-function rateLimitRecordOf(step: BotToolStep): { system: string; resetAt: string } | null {
-  return step.rateLimit
-    ? { system: step.rateLimit.system, resetAt: step.rateLimit.resetAt.toISOString() }
-    : null;
-}
 
 @Injectable()
 export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, BotMessageOrmEntity> {
@@ -28,7 +22,7 @@ export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, Bot
     record.conversationId = entity.conversationId;
     record.turnId = entity.turnId;
     record.role = entity.role;
-    // Postgres refuses a NUL or a lone surrogate in either column (#728).
+    // Postgres refuses a NUL or a lone surrogate in any of these columns (#728).
     record.content = storableText(entity.content);
     record.steps = storableJson(entity.steps).map((step) => ({
       callId: step.callId,
@@ -41,10 +35,11 @@ export class BotMessageMapper implements PersistenceMapper<BotMessageEntity, Bot
       allowedBy: step.allowedBy,
       mailDraft: step.mailDraft,
       visual: step.visual,
-      rateLimit: rateLimitRecordOf(step),
+      rateLimit: rateLimitRecordOf(step.rateLimit),
+      outcome: step.outcome,
     }));
     record.position = entity.position;
-    record.event = entity.event ? { ...entity.event } : null;
+    record.event = entity.event ? storableJson({ ...entity.event }) : null;
     record.attachments = entity.attachments.map((attachment) => ({ ...attachment }));
     record.pendingMedia = entity.pendingMedia
       ? {

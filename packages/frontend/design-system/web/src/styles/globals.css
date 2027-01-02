@@ -83,7 +83,7 @@
    blue for actions, one for links and a pastel of it for the person's own
    messages, status hues only as run state, one
    typeface with size and tracking carrying the hierarchy, no shadow on any
-   surface, six radii and no others.
+   surface, six radii with an exception for a bot's character and its covers.
 
    Two layers of colour:
      · Layer 1 — the raw palette (`--op-*`). Never referenced in product code.
@@ -232,9 +232,6 @@
     --chart-5-ink: color-mix(in oklab, var(--chart-5) 72%, var(--fg));
     --chart-grid: var(--op-gray-200);
     --chart-axis: var(--op-gray-500);
-
-    /* Third-party brand glyphs ship as black SVGs; flipped on dark. */
-    --brand-glyph-filter: none;
 
     /* ---- Terminal — the product's primary surface ---------------------
        A real console, so it keeps its own ramp rather than borrowing the
@@ -515,13 +512,15 @@
 
     /* =====================================================================
        Radii — six, and no others: type into a 10, press a pill, read in a 12.
-       Only a bot's whole character has its own (`Avatar`, radius `face`).
+       Only a bot's whole character (`Avatar`, radius `face`) and the covers of
+       its soul and memory (`cover`) have their own.
        ================================================================== */
     --radius-xs: 6px; /* swatches, tag dots, inline code */
     --radius-sm: 10px; /* inputs, menu items, small controls */
     --radius-md: 10px; /* popovers, menus, nested panels */
     --radius-lg: 12px; /* cards */
     --radius-xl: 16px; /* modals, hero surfaces, large media */
+    --radius-cover: 24px; /* a bot's soul and memory (`KeepsakeCard`) and nothing else */
     --radius-pill: 980px; /* every button, chip, badge, person avatar, tab (a bot avatar is a rounded square) */
     /* The navigation column (every sidebar, the settings nav): its rows, heads,
        search and row actions, whatever their height, so it reads as one list. */
@@ -726,7 +725,6 @@
     --chart-5-ink: var(--chart-5);
     --chart-grid: #2a2a2d;
     --chart-axis: var(--op-gray-500);
-    --brand-glyph-filter: invert(1);
 
     /* The session artboard's: `#1a1a1c`, the
        card's lift. The session screen paints its frame in it too, as the
@@ -912,6 +910,7 @@
   --radius-2xl: var(--radius-xl);
   --radius-3xl: var(--radius-xl);
   --radius-4xl: var(--radius-xl);
+  --radius-cover: var(--radius-cover);
   --radius-pill: var(--radius-pill);
   --radius-nav: var(--radius-nav);
 
@@ -1488,8 +1487,8 @@
 
 /* Keepsake: the cover of something a bot keeps about itself (its soul, its
    memory), a card that reads as an object rather than a panel. The system's
-   one sanctioned two-hue gradient, asked for by the user: soft light folds
-   over a deep ground, with a film grain so the ramp never bands. The same in
+   one sanctioned two-hue gradient, asked for by the user: a soft pool of
+   light and a darker fold over a deep ground, with a film grain so the ramp never bands. The same in
    both themes, since the card is its own picture and carries its own ink;
    `--keepsake-*` are its two grounds and nothing else reads them. */
 @utility keepsake {
@@ -1501,29 +1500,33 @@
   background-color: var(--keepsake-ground);
   background-image:
     var(--keepsake-grain),
-    radial-gradient(120% 90% at 105% 115%, var(--keepsake-fold) 0%, transparent 55%),
-    radial-gradient(90% 120% at 70% -20%, var(--keepsake-light) 0%, transparent 60%),
-    linear-gradient(135deg, var(--keepsake-from) 0%, var(--keepsake-ground) 55%, var(--keepsake-to) 100%);
+    radial-gradient(
+      85% 95% at 12% 92%,
+      var(--keepsake-light) 0%,
+      var(--keepsake-light) 30%,
+      var(--keepsake-fold) 78%,
+      transparent 118%
+    ),
+    radial-gradient(70% 60% at 100% 105%, var(--keepsake-light) 0%, transparent 100%),
+    linear-gradient(115deg, var(--keepsake-ground) 0%, var(--keepsake-far) 100%);
   background-size: 160px 160px, auto, auto, auto;
-  background-blend-mode: overlay, normal, normal, normal;
+  background-blend-mode: soft-light, normal, normal, normal;
 }
 
-/* Warm: dusk rose into sand, for what the bot is. */
+/* Warm: a red ember with a wine fold, for what the bot is. */
 @utility keepsake-clay {
-  --keepsake-from: #6e5552;
-  --keepsake-ground: #8c7a63;
-  --keepsake-to: #a28c80;
-  --keepsake-light: rgba(214, 196, 160, 0.55);
-  --keepsake-fold: rgba(120, 96, 92, 0.6);
+  --keepsake-light: #b3353e;
+  --keepsake-fold: #74202a;
+  --keepsake-ground: #9a2f37;
+  --keepsake-far: #a4363d;
 }
 
-/* Cool: deep tide into shallow water, for what the bot remembers. */
+/* Cool: a blue tide against deep indigo, for what the bot remembers. */
 @utility keepsake-tide {
-  --keepsake-from: #2d5f86;
-  --keepsake-ground: #1d3f61;
-  --keepsake-to: #3f86a8;
-  --keepsake-light: rgba(92, 160, 196, 0.55);
-  --keepsake-fold: rgba(70, 140, 176, 0.75);
+  --keepsake-light: #3d669b;
+  --keepsake-fold: #28279a;
+  --keepsake-ground: #2f35a1;
+  --keepsake-far: #36469d;
 }
 
 /* Kept for the assistant rail of the previous system; no new use. */
@@ -1557,7 +1560,7 @@
 /* What scrolls under a chat's floating head (`ChatFloatingHead`) fades before
    it reaches the face: a trace of it behind, whole again just under the name. */
 @utility fade-under-head {
-  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.12) 60px, #000 132px);
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.12) 48px, #000 112px);
 }
 
 /* No scrollbar at all, for a list that scrolls but draws its own edges — the
@@ -1615,7 +1618,7 @@
   font-size: 12px;
 }
 @media (hover: hover) and (pointer: fine) {
-  [data-slot='inbox-deck-card'] [data-answer-key]::before {
+  [data-slot='inbox-deck-card'] [data-answer-key]:not([data-slot='choice-row'])::before {
     content: attr(data-answer-key);
     display: inline-flex;
     align-items: center;

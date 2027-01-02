@@ -38,7 +38,11 @@ export class ConnectSlackHttpController {
   })
   @ApiBody({ type: ConnectSlackRequest })
   @ApiResponse({ status: 201, type: SlackAccountResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SLACK_002' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['SLACK_002', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 404, description: 'No such bot of yours', code: 'BOTS_001' })
   @ApiProblemResponse({
     status: 404,

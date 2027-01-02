@@ -1,4 +1,6 @@
+import type { GithubRefusal } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import type { PullRequestMove } from '../../github/domain/events/pull-request-touched.domain-event';
 
 /**
  * When the stored pull requests of a watched repository are read from GitHub
@@ -38,8 +40,6 @@ const CHECKS_SETTLE_MS = Duration.seconds(35).toMilliseconds();
 /** Webhooks come in bursts (a push is `synchronize`, then the suites): one read after the burst. */
 const BURST_SETTLE_MS = Duration.seconds(5).toMilliseconds();
 
-export type GithubRefusalCode = 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
-
 /** How one reconcile of a repository ended. */
 export type ReconcileOutcome =
   | { kind: 'whole' }
@@ -47,22 +47,22 @@ export type ReconcileOutcome =
   | { kind: 'partial' }
   /** The walk ended with pull requests whose reads kept failing: not read whole, and the next walk tries them first. */
   | { kind: 'incomplete' }
-  | { kind: 'refused'; refusal: GithubRefusalCode };
+  | { kind: 'refused'; refusal: GithubRefusal };
 
 /** What one reconcile came to: the repository dropped, read, or what GitHub refused. */
-export type ReconcileResult = 'unwatched' | 'whole' | 'partial' | 'incomplete' | GithubRefusalCode;
+export type ReconcileResult = 'unwatched' | 'whole' | 'partial' | 'incomplete' | GithubRefusal;
 
 /** When the repository is reconciled next, after this outcome. */
 export function nextReconcileAt(outcome: ReconcileOutcome, now: Date): Date {
-  const wait =
-    outcome.kind === 'whole' || outcome.kind === 'incomplete'
-      ? RECONCILE_INTERVAL_MS
-      : outcome.kind === 'partial'
-        ? PARTIAL_RETRY_MS
-        : outcome.refusal === 'rate_limited'
-          ? RATE_LIMITED_RETRY_MS
-          : RECONCILE_INTERVAL_MS;
-  return Time.fromDate(now).add(Duration.milliseconds(wait)).toDate();
+  return Time.fromDate(now)
+    .add(Duration.milliseconds(waitAfter(outcome)))
+    .toDate();
+}
+
+function waitAfter(outcome: ReconcileOutcome): number {
+  if (outcome.kind === 'partial') return PARTIAL_RETRY_MS;
+  const isRateLimited = outcome.kind === 'refused' && outcome.refusal === 'rate_limited';
+  return isRateLimited ? RATE_LIMITED_RETRY_MS : RECONCILE_INTERVAL_MS;
 }
 
 /** An open pull request a walk listed but has not read whole yet: a later pass reads it without listing it again. */
@@ -116,7 +116,7 @@ export function pendingAfter(
   refused: readonly {
     number: number;
     updatedAt: string;
-    refusal: GithubRefusalCode;
+    refusal: GithubRefusal;
     snapshot?: unknown;
   }[],
 ): PendingAfter {
@@ -240,7 +240,7 @@ export interface StoredVersion {
   githubUpdatedAt: Date;
   readAt: Date;
   /** The refusals of the parts that read left unread (its `gaps`); none when it was read whole. */
-  gapRefusals: readonly GithubRefusalCode[];
+  gapRefusals: readonly GithubRefusal[];
 }
 
 /**
@@ -289,14 +289,11 @@ export function isReadFresh(
  * no such repository), so its stored rows go: anything else is GitHub saying
  * "not now", and what was stored stays until it answers.
  */
-export function isGoneRefusal(refusal: GithubRefusalCode): boolean {
+export function isGoneRefusal(refusal: GithubRefusal): boolean {
   return refusal === 'forbidden' || refusal === 'not_found';
 }
 
-/** What a webhook said moved on a pull request, in the words the refresh's wait needs. */
-export type PullRequestTouchReason = 'pull' | 'review' | 'checks';
-
 /** How long a refresh waits after the webhook that asked for it. */
-export function refreshDelayMs(reason: PullRequestTouchReason): number {
+export function refreshDelayMs(reason: PullRequestMove): number {
   return reason === 'checks' ? CHECKS_SETTLE_MS : BURST_SETTLE_MS;
 }

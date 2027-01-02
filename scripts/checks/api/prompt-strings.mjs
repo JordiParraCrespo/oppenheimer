@@ -42,6 +42,10 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/domain/messages/bot-step-cause.policy.ts',
+    why: "why a call did not do its work, for the person's chat and cards; the model reads the call's own answer, whose words are prompts",
+  },
+  {
     file: 'bots-chat/application/skills/bot-skill-curation-log.factory.ts',
     starts: 'A skill curation write was refused',
     why: "a log record's message, for whoever reads the API's log",
@@ -63,6 +67,36 @@ export const LEDGER = [
   {
     file: 'bots-chat/infrastructure/metered-bot-engine.adapter.ts',
     why: 'metric descriptions, read in the monitoring stack',
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s home host',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The bot’s instructions are too long',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host refused the turn',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host stopped answering',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The host never said the turn ended',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
+  },
+  {
+    file: 'bots-chat/infrastructure/relay-bot-turn.adapter.ts',
+    starts: 'The link to the bot’s home host',
+    why: "an exception's message: the turn's failure, written for the person, which a bot that asked this one is also handed",
   },
   {
     file: 'bots-chat/infrastructure/redis-bot-stream.adapter.ts',
@@ -116,21 +150,6 @@ export const LEDGER = [
     file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
     starts: 'Auto-approved by your rule',
     why: "a step's line in the chat, for the person",
-  },
-  {
-    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
-    starts: 'Your rules could not be checked',
-    why: "an approval card's note, for the person",
-  },
-  {
-    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
-    starts: 'Auto could not review',
-    why: "an approval card's note, for the person",
-  },
-  {
-    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
-    starts: 'Auto cannot read all',
-    why: "an approval card's note, for the person",
   },
   {
     file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',

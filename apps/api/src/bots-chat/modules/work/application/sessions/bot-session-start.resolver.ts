@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { expandScopes, type Scope } from '@oppenheimer/shared';
+import {
+  expandScopes,
+  type HostId,
+  type ProjectId,
+  type Scope,
+  type SessionId,
+  type TaskId,
+} from '@oppenheimer/shared';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
 import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
 import { FindProjectQuery } from '../../../../../projects/queries/find-project/find-project.query';
@@ -111,25 +118,33 @@ export class BotSessionStartResolver {
     context: BotToolCallContext,
   ): Promise<string> {
     const planned = await this.planCloudBatch(entries, context);
-    const items: CloudSessionsItem[] = await Promise.all(
-      planned.map(async ({ input: entry, project, plan }) => ({
-        input: entry,
-        project,
-        hostName: plan.kind === 'host' ? await this.hostName(context, plan.hostId) : null,
-      })),
+    const hostIds = new Set(
+      planned.flatMap(({ plan }) => (plan.kind === 'host' ? [plan.hostId] : [])),
     );
+    const names = new Map(
+      await Promise.all(
+        // allow(read-per-row): each host once, at most CLOUD_SESSIONS_MAX of them and one as a rule; the hosts module answers a name by id for one host only
+        [...hostIds].map(async (id) => [id, await this.hostName(context, id)] as const),
+      ),
+    );
+    const items: CloudSessionsItem[] = planned.map(({ input: entry, project, plan }) => ({
+      input: entry,
+      project,
+      hostName: plan.kind === 'host' ? (names.get(plan.hostId) ?? null) : null,
+    }));
     return cloudSessionsSummary(items, BOT_APPROVAL_SUMMARY_MAX);
   }
 
   /** Refuses, before the card, a task to link that the turn may not write or the owner cannot read. */
-  async checkTaskLink(taskId: string, context: BotToolCallContext): Promise<void> {
+  async checkTaskLink(taskId: TaskId, context: BotToolCallContext): Promise<void> {
     this.assertMayLink(context);
     await this.task(context, taskId).catch((error: unknown) => {
       throw new BotToolRefusal(
         promptText('sessions/tools.sessions-start-task-unreadable', {
           taskId,
-          reason: describeToolFailure(error),
+          reason: describeToolFailure(error, context),
         }),
+        { cause: error },
       );
     });
   }
@@ -173,7 +188,7 @@ export class BotSessionStartResolver {
           );
           return { line: cloudBatchLine(number, each.input, sessionId, session), watched };
         } catch (error) {
-          const reason = describeToolFailure(error);
+          const reason = describeToolFailure(error, context);
           return { line: cloudBatchFailedLine(number, each.input, reason), watched: null };
         }
       }),
@@ -195,25 +210,26 @@ export class BotSessionStartResolver {
     context: BotToolCallContext,
   ): Promise<{ input: StartCloudSessionInput; project: ProjectEntity; plan: CloudSessionPlan }[]> {
     const projects = new Map<string, Promise<ProjectEntity>>();
-    const projectOf = (id: string) => {
+    const projectOf = (id: ProjectId) => {
       const known = projects.get(id) ?? this.project(context, id);
       projects.set(id, known);
       return known;
     };
     const planned = [];
     for (const [index, input] of entries.entries()) {
-      const refused = (refusal: string) =>
+      const refused = (refusal: string, cause?: unknown) =>
         new BotToolRefusal(
           promptText('sessions/tools.sessions-start-batch-refused', {
             number: String(index + 1),
             label: cloudSessionsItemLabel(input),
             refusal,
           }),
+          { cause },
         );
       const misfit = cloudFieldRefusal(input);
       if (misfit) throw refused(misfit);
       const project = await projectOf(input.project_id).catch((error: unknown) => {
-        throw refused(describeToolFailure(error));
+        throw refused(describeToolFailure(error, context), error);
       });
       const plan = planCloudSession(input, project, context.homeHostId);
       if ('refusal' in plan) throw refused(plan.refusal);
@@ -226,7 +242,7 @@ export class BotSessionStartResolver {
     input: StartSessionInput,
     watch: boolean | undefined,
     context: BotToolCallContext & { approvalId?: string },
-  ): Promise<{ content: string; sessionId: string }> {
+  ): Promise<{ content: string; sessionId: SessionId }> {
     const project = input.project_id ? await this.project(context, input.project_id) : null;
     const plan = planSession(input, project, context.homeHostId);
     if ('refusal' in plan) throw new BotToolRefusal(plan.refusal);
@@ -264,7 +280,7 @@ export class BotSessionStartResolver {
     options: { wait_seconds: number; watch?: boolean },
     context: BotToolCallContext & { approvalId?: string },
     signal: AbortSignal,
-  ): Promise<{ content: string; sessionId: string }> {
+  ): Promise<{ content: string; sessionId: SessionId }> {
     const project = await this.project(context, input.project_id);
     const plan = planCloudSession(input, project, context.homeHostId);
     if ('refusal' in plan) throw new BotToolRefusal(plan.refusal);
@@ -293,7 +309,7 @@ export class BotSessionStartResolver {
     signal: AbortSignal,
     options: { waitSeconds: number; watch?: boolean; slot?: number },
   ): Promise<{
-    sessionId: string;
+    sessionId: SessionId;
     session: WorkSessionEntity | null | undefined;
     watched: string;
   }> {
@@ -316,7 +332,11 @@ export class BotSessionStartResolver {
    * session does: the task moves to In progress if it has not started. A
    * link that fails leaves the session running, so it is said, not thrown.
    */
-  async linkTask(context: BotToolCallContext, taskId: string, sessionId: string): Promise<string> {
+  async linkTask(
+    context: BotToolCallContext,
+    taskId: TaskId,
+    sessionId: SessionId,
+  ): Promise<string> {
     try {
       const task = await this.task(context, taskId);
       await this.commandBus.execute<LinkTaskSessionCommand, string>(
@@ -334,13 +354,13 @@ export class BotSessionStartResolver {
     } catch (error) {
       return ` ${promptText('sessions/tools.sessions-start-task-not-linked', {
         taskId,
-        reason: describeToolFailure(error),
+        reason: describeToolFailure(error, context),
       })}`;
     }
   }
 
   /** The host's name as the owner sees it; its id when they cannot read it. */
-  private async hostName(context: BotToolCallContext, hostId: string): Promise<string> {
+  private async hostName(context: BotToolCallContext, hostId: HostId): Promise<string> {
     const overview = await this.queryBus
       .execute<FindHostQuery, { host: { name: string } }>(
         new FindHostQuery({ scope: context.owner, hostId }),
@@ -349,13 +369,13 @@ export class BotSessionStartResolver {
     return overview?.host.name ?? `host ${hostId}`;
   }
 
-  private task(context: BotToolCallContext, taskId: string): Promise<TaskEntity> {
+  private task(context: BotToolCallContext, taskId: TaskId): Promise<TaskEntity> {
     return this.queryBus.execute<FindTaskQuery, TaskEntity>(
       new FindTaskQuery({ scope: context.owner, taskId }),
     );
   }
 
-  private project(context: BotToolCallContext, projectId: string): Promise<ProjectEntity> {
+  private project(context: BotToolCallContext, projectId: ProjectId): Promise<ProjectEntity> {
     return this.queryBus.execute<FindProjectQuery, ProjectEntity>(
       new FindProjectQuery({ scope: context.owner, projectId }),
     );

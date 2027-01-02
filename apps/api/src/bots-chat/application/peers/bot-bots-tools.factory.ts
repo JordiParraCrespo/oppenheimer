@@ -11,7 +11,9 @@ import {
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
   BOTS_QUERY_MAX,
+  type BotId,
   botProvidersOf,
+  MODEL_ID_MAX,
   PAGINATION,
 } from '@oppenheimer/shared';
 import { SESSION_EFFORTS } from '@oppenheimer/shared/agents';
@@ -196,7 +198,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         model: z
           .string()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .nullable()
           .optional()
           .describe(promptText('bots/tools.create-bot-model')),
@@ -224,7 +226,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       },
       run: async (input, context) => {
         const plan = await this.plan(input, context);
-        const botId = await this.commandBus.execute<CreateBotCommand, string>(
+        const botId = await this.commandBus.execute<CreateBotCommand, BotId>(
           new CreateBotCommand({
             scope: context.owner,
             input: plan.body,
@@ -270,7 +272,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       description: promptText('bots/tools.update-bot', { updateMax: String(BOT_UPDATE_MAX) }),
       input: z.strictObject({
         bot_ids: z
-          .array(z.uuid())
+          .array(z.uuid().brand<'BotId'>())
           .min(1)
           .max(BOT_UPDATE_MAX)
           .describe(promptText('bots/tools.update-bot-bot-ids')),
@@ -298,7 +300,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         model: z
           .string()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .nullable()
           .optional()
           .describe(promptText('bots/tools.update-bot-model')),
@@ -342,28 +344,44 @@ export class BotPeerToolsFactory implements BotToolArea {
         // fails (deleted since the plan) is named beside the ones changed,
         // never hidden behind a bare error.
         const failed: BotUpdateFailure[] = [];
-        const changed: string[] = [];
+        const changed: BotEntity[] = [];
         for (const step of plan.steps) {
           try {
             await this.commandBus.execute(
               new UpdateBotCommand({ scope: context.owner, botId: step.bot.id, input: step.body }),
             );
-            changed.push(step.bot.id);
+            changed.push(step.bot);
           } catch (error) {
             failed.push({ bot: step.bot, reason: reasonOf(error) });
           }
         }
-        if (changed.length === 0) throw new BotToolRefusal(botsUpdatedAnswer([], failed));
-        const updated = await Promise.all(
-          changed.map((botId) =>
-            this.queryBus.execute<FindBotQuery, BotEntity>(
-              new FindBotQuery({ scope: context.owner, botId }),
-            ),
-          ),
-        );
+        const now = await this.botsNow(context, changed);
+        const updated: BotEntity[] = [];
+        for (const bot of changed) {
+          const standing = now.get(bot.id);
+          if (standing) updated.push(standing);
+          else failed.push({ bot, reason: `No bot with id ${bot.id}` });
+        }
+        if (updated.length === 0) throw new BotToolRefusal(botsUpdatedAnswer([], failed));
         return botsUpdatedAnswer(updated, failed);
       },
     });
+  }
+
+  /** `bots` as they stand now, by id; one deleted since is not there. */
+  private async botsNow(
+    context: BotToolCallContext,
+    bots: readonly BotEntity[],
+  ): Promise<ReadonlyMap<string, BotEntity>> {
+    if (bots.length === 0) return new Map();
+    const { items } = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: context.owner,
+        filter: { ids: bots.map((bot) => bot.id) },
+        limit: bots.length,
+      }),
+    );
+    return new Map(items.map((bot) => [bot.id, bot]));
   }
 
   /** The change to each bot, read as the owner: the caller, the bots, the keyed providers, the groups. */
@@ -490,7 +508,9 @@ export class BotPeerToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'bots:read',
       description: promptText('bots/tools.get-bot'),
-      input: z.strictObject({ bot_id: z.uuid().describe(promptText('bots/tools.get-bot-bot-id')) }),
+      input: z.strictObject({
+        bot_id: z.uuid().brand<'BotId'>().describe(promptText('bots/tools.get-bot-bot-id')),
+      }),
       run: async (input, context) => {
         const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
           new FindBotQuery({ scope: context.owner, botId: input.bot_id }),
@@ -526,7 +546,7 @@ const GROUPS_NAMED_MAX = 25;
 const BOTS_LIMIT_DEFAULT = 25;
 
 const peerMessageInput = z.strictObject({
-  bot_id: z.uuid().describe(promptText('bots/tools.peer-message-bot-id')),
+  bot_id: z.uuid().brand<'BotId'>().describe(promptText('bots/tools.peer-message-bot-id')),
   message: z
     .string()
     .trim()

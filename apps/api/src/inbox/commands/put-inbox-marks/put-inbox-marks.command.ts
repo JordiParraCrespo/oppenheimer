@@ -1,10 +1,10 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { InboxMark } from '@oppenheimer/shared';
+import type { InboxMark, OrganizationId, UserId } from '@oppenheimer/shared';
 
 export class PutInboxMarksCommand extends CommandBase {
   /** The request's workspace; null when it acts in none. */
-  readonly organizationId: string | null;
-  readonly userId: string;
+  readonly organizationId: OrganizationId | null;
+  readonly userId: UserId;
   readonly itemKeys: readonly string[];
   /** `null` clears each one's mark. */
   readonly mark: InboxMark | null;

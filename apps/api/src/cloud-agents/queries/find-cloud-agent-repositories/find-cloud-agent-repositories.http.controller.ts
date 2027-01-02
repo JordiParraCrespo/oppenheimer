@@ -11,6 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { CloudAgentVendorProblemResponses } from '../../decorators/cloud-agent-problem-responses.decorator';
 import { CloudAgentRepositoryResponseDto } from '../../dtos/cloud-agent-model.response.dto';
+import { CURSOR_REPOSITORIES_TTL_MINUTES } from '../../infrastructure/cursor-cloud-agents.port';
 import { FindCloudAgentRepositoriesQuery } from './find-cloud-agent-repositories.query';
 
 @ApiTags('Cloud agents')
@@ -28,8 +29,7 @@ export class FindCloudAgentRepositoriesHttpController {
   @RequireScopes('cloud-agents:read')
   @ApiOperation({
     summary: 'The repositories a vendor can reach for the caller',
-    description:
-      'Asked of the vendor on the caller’s key and kept for ten minutes: Cursor allows one listing a minute. GitHub repositories only.',
+    description: `Asked of the vendor on the caller’s key and kept for ${CURSOR_REPOSITORIES_TTL_MINUTES} minutes: Cursor allows one listing a minute. GitHub repositories only.`,
   })
   @ApiParam({ name: 'provider', enum: ['cursor'] })
   @ApiResponse({ status: 200, type: [CloudAgentRepositoryResponseDto] })

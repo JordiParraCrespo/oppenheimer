@@ -1,4 +1,4 @@
-import { missingScopes, type Scope } from '@oppenheimer/shared';
+import { missingScopes, type OrganizationId, type Scope } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import type { ScopeContext } from '../../auth/domain/scope-context.types';
 import { allowlistWithin } from './ip-allowlist.policy';
@@ -11,7 +11,7 @@ import { allowlistWithin } from './ip-allowlist.policy';
  */
 export interface MintingCredentialReach {
   scopes: readonly Scope[];
-  organizationIds: readonly string[] | null;
+  organizationIds: readonly OrganizationId[] | null;
   /** The end of the credential's life; `null` for none (an OAuth access token is refreshed past its own). */
   expiresAt?: Date | null;
   /** The addresses and CIDR blocks it is accepted from; `null` or empty for any. */
@@ -36,7 +36,7 @@ export function mintingReachOf(
 
 export interface MintingReachRequest {
   scopes: readonly Scope[];
-  organizationIds?: readonly string[] | null;
+  organizationIds?: readonly OrganizationId[] | null;
   /** The new token's lifetime; `null` or absent for one that never expires. */
   expiresInDays?: number | null;
   ipAllowlist?: readonly string[] | null;

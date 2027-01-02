@@ -1,9 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter } from '@oppenheimer/backend-core';
+import { secretBucket, UpstreamLimiter } from '@oppenheimer/backend-core';
 import { TRANSCRIPTION_MODELS, voiceModelFor } from '@oppenheimer/shared';
 import { VoiceRateLimitedError } from '../application/voice-errors.factory';
-import { exchangeSpeech, speechForm, workspaceKeyBucket } from './speech-request.util';
+import { exchangeSpeech, speechForm } from './speech-request.util';
 import type { VoiceClip } from './speech-to-text.port';
 import type { GroqSpeechPort } from './workspace-speech.port';
 
@@ -35,7 +35,7 @@ export class GroqSpeechGateway implements GroqSpeechPort {
     return exchangeSpeech(this.limiter, {
       url: `${BASE_URL}/audio/transcriptions`,
       headers: { accept: 'application/json', authorization: `Bearer ${apiKey}` },
-      bucket: workspaceKeyBucket(apiKey),
+      bucket: secretBucket('key', apiKey),
       form: speechForm(clip, { model, language: clip.language, prompt: clip.prompt }),
       who: "Groq's speech-to-text",
     });

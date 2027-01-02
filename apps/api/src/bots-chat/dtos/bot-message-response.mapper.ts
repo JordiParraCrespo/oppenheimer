@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { BotMessageEvent } from '@oppenheimer/shared';
-import { BotMessageEntity, type BotToolStep } from '../domain/messages/bot-message.entity';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { rateLimitRecordOf } from '../domain/turns/bot-rate-limit.policy';
 import { BotAttachmentResponseDto } from './bot-attachment.response.dto';
 import {
   BotApprovalEventResponseDto,
@@ -23,13 +24,6 @@ import {
   BotSessionEventResponseDto,
   BotTaskEventResponseDto,
 } from './bot-message.response.dto';
-
-/** A step's limit as the response holds it: the time as ISO. */
-function rateLimitResponseOf(step: BotToolStep): { system: string; resetAt: string } | null {
-  return step.rateLimit
-    ? { system: step.rateLimit.system, resetAt: step.rateLimit.resetAt.toISOString() }
-    : null;
-}
 
 /** An event as the response carries it: the kind it is, with that kind's fields only. */
 function toEventResponse(event: BotMessageEvent): BotMessageEventResponseDto {
@@ -90,7 +84,8 @@ export class BotMessageResponseMapper
       allowedBy: step.allowedBy,
       mailDraft: step.mailDraft,
       visual: step.visual,
-      rateLimit: rateLimitResponseOf(step),
+      rateLimit: rateLimitRecordOf(step.rateLimit),
+      outcome: step.outcome,
     }));
     dto.event = entity.event ? toEventResponse(entity.event) : null;
     dto.reaction = entity.reaction;

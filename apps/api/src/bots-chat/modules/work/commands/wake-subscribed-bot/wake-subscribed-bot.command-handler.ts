@@ -30,8 +30,9 @@ export class WakeSubscribedBotCommandHandler
   ) {}
 
   async execute({ subscriptionId, metadata }: WakeSubscribedBotCommand): Promise<void> {
-    const subscription = await this.subscriptions.findForWake(subscriptionId);
-    if (!subscription) return;
+    const found = await this.subscriptions.findForWake(subscriptionId);
+    if (found.isNone()) return;
+    const subscription = found.unwrap();
     const subject = await this.subjects.resolve(subscription);
     if (!subject) return this.wakes.end(subscription, 'access_lost');
 

@@ -29,6 +29,15 @@ export function isAccountFailure(failure: BotTurnFailure | null | undefined): bo
 }
 
 /**
+ * Whether the same request asked again only pays for the same refusal: the
+ * provider refused it for itself (past the model's context, its content, a
+ * model it no longer has) or for the account.
+ */
+export function isFinalRefusal(failure: BotTurnFailure | null | undefined): boolean {
+  return failure === 'context' || failure === 'refused' || isAccountFailure(failure);
+}
+
+/**
  * The turns that run with nobody waiting and nothing else to stop them (a
  * routine's run, a wake, a look the bot asked for): a
  * goal pauses and a loop stops on the failure on their own, and a bot's ask
@@ -47,7 +56,7 @@ export type LastProviderTurn = Pick<BotTurnEntity, 'status' | 'failure' | 'ended
 /**
  * Whether the turn ends without running, held by the provider's refusal of the
  * account. A refusal for credit holds nothing while the provider has another
- * key not marked spent (`keyLeft`): the next turn runs on it.
+ * key not marked spent that this server can open (`keyLeft`): the next turn runs on it.
  */
 export function heldByProvider(
   turn: Pick<BotTurnEntity, 'origin'>,

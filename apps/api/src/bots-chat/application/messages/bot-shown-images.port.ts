@@ -1,9 +1,9 @@
-import type { BotAttachment } from '@oppenheimer/shared';
+import type { BotAttachment, BotId, OrganizationId } from '@oppenheimer/shared';
 
 /** An image a bot shows the person, already known to be one the chat draws. */
 export interface ShownImage {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   bytes: Buffer;
   mimeType: BotAttachment['mimeType'];
   /** The stored file's, without its dot. */

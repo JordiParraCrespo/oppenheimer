@@ -13,6 +13,10 @@ import { useZodResolver } from '@oppenheimer/frontend-web';
 import { type LinkTelegramDto, linkTelegramSchema } from '@oppenheimer/shared/schemas/telegram';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import type { z } from 'zod';
+
+/** What the form holds before the schema has read it. */
+type LinkTelegramValues = z.input<typeof linkTelegramSchema>;
 
 /**
  * Which host polls the bot, its token from @BotFather, and what to call it,
@@ -42,7 +46,7 @@ export function ConnectTelegramForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LinkTelegramDto>({
+  } = useForm<LinkTelegramValues, unknown, LinkTelegramDto>({
     resolver: useZodResolver(linkTelegramSchema),
     defaultValues: {
       hostId: fixedHostId ?? hosts.find((host) => host.online)?.id ?? '',

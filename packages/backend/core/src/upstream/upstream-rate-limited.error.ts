@@ -1,5 +1,7 @@
 import { AppError } from '../errors/app.error';
 import { type AppErrorSource, appErrorOf } from '../errors/named-error-class';
+import { systemClock } from '../time/clock';
+import { Time } from '../time/time';
 
 /**
  * The problem an integration answers when a provider's rate limit stops a
@@ -9,16 +11,17 @@ import { type AppErrorSource, appErrorOf } from '../errors/named-error-class';
  */
 export function upstreamRateLimited(
   error: AppErrorSource,
-  options: { system: string; resetAt: Date; detail?: string; now?: number },
+  options: { system: string; resetAt: Date; detail?: string; cause?: unknown },
 ): AppError {
   const retryAfterSeconds = Math.max(
     1,
-    Math.ceil((options.resetAt.getTime() - (options.now ?? Date.now())) / 1000),
+    Math.ceil(Time.fromDate(options.resetAt).since(systemClock.now()).toSeconds()),
   );
   return appErrorOf(error, {
     detail:
       options.detail ??
       `${options.system} asked us to slow down; try again in ${retryAfterSeconds} seconds.`,
+    cause: options.cause,
     retryAfterSeconds,
     extensions: {
       upstream: options.system,

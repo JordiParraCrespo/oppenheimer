@@ -1,7 +1,17 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
+import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
+import {
+  authFailureLimiterFake,
+  credentialCutoffRepositoryFake,
+  credentialOwnerFake,
+  credentialResolverFake,
+  credentialVerifierFake,
+} from '../../__tests__/auth-ports.spec-support';
 import type { CredentialCutoffRepositoryPort } from '../../database/credential-cutoff.repository.port';
+import type { AccountSelectingRequest } from '../../domain/acting-account.types';
 import { AuthErrors } from '../../domain/auth.errors';
 import type {
   CredentialOwner,
@@ -19,7 +29,7 @@ import { CredentialResolverRegistry } from '../credential-resolver.registry';
 import { CredentialScopeResolver } from '../credential-scope.resolver';
 
 const owner: CredentialOwner = {
-  id: 'user-1',
+  id: testId('user-1'),
   email: 'owner@example.com',
   firstName: 'Owner',
   lastName: 'Example',
@@ -38,6 +48,12 @@ const requestWith = (authorization?: string): ScopedRequest => ({
   ip: '203.0.113.7',
 });
 
+/** A request whose account header was read, as the account selection stamps it. */
+const requestNaming = (
+  requestedAccount: string,
+  authorization?: string,
+): ScopedRequest & AccountSelectingRequest => ({ ...requestWith(authorization), requestedAccount });
+
 describe('CredentialScopeResolver', () => {
   let registry: CredentialResolverRegistry;
   let credentials: CredentialVerifierPort;
@@ -48,23 +64,23 @@ describe('CredentialScopeResolver', () => {
 
   beforeEach(() => {
     registry = new CredentialResolverRegistry();
-    credentials = {
+    credentials = credentialVerifierFake({
       verifyOAuthGrant: vi.fn().mockResolvedValue(null),
       verifySession: vi.fn().mockResolvedValue(null),
       signedSessionCookie: vi.fn().mockResolvedValue(null),
-    };
-    owners = {
+    });
+    owners = credentialOwnerFake({
       findActiveOwner: vi.fn().mockResolvedValue(owner),
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
-    };
-    failures = { recordFailure: vi.fn(), recordSuccess: vi.fn(), retryAfter: vi.fn() };
-    cutoffs = { findCutoff: vi.fn().mockResolvedValue(null) };
+    });
+    failures = authFailureLimiterFake({ recordFailure: () => {}, recordSuccess: () => {} });
+    cutoffs = credentialCutoffRepositoryFake({ findCutoff: vi.fn().mockResolvedValue(None) });
     resolver = new CredentialScopeResolver(registry, credentials, owners, cutoffs, failures);
   });
 
   /** A contribution, as `AuthModule.contributeCredentials` registers it. */
   const contribute = (overrides: Partial<CredentialResolverPort> = {}) => {
-    const contributed: CredentialResolverPort = {
+    const contributed: CredentialResolverPort = credentialResolverFake({
       kind: 'test-credential',
       recognises: (presented) => presented.startsWith('test_'),
       resolve: vi.fn(
@@ -81,7 +97,7 @@ describe('CredentialScopeResolver', () => {
         }),
       ),
       ...overrides,
-    };
+    });
     registry.register(contributed);
     return contributed;
   };
@@ -175,7 +191,7 @@ describe('CredentialScopeResolver', () => {
   // that outlived the reset.
   it('refuses a contributed credential issued before its owner’s password reset', async () => {
     contribute();
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-11-02T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-11-02T00:00:00.000Z')));
 
     await expect(resolver.resolve(requestWith('Bearer test_abc'))).rejects.toMatchObject({
       code: 'TOKEN_003',
@@ -185,7 +201,7 @@ describe('CredentialScopeResolver', () => {
 
   it('keeps a credential issued after the reset', async () => {
     contribute();
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-10-01T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-10-01T00:00:00.000Z')));
 
     await expect(resolver.resolve(requestWith('Bearer test_abc'))).resolves.toMatchObject({
       kind: 'test-credential',
@@ -193,7 +209,7 @@ describe('CredentialScopeResolver', () => {
   });
 
   it('refuses an OAuth grant issued before the reset, or with no issue time', async () => {
-    vi.mocked(cutoffs.findCutoff).mockResolvedValue(new Date('2026-01-01T00:00:00.000Z'));
+    vi.mocked(cutoffs.findCutoff).mockResolvedValue(Some(new Date('2026-01-01T00:00:00.000Z')));
     vi.mocked(credentials.verifyOAuthGrant).mockResolvedValue({
       userId: owner.id,
       accessToken: 'oauth-access-token',
@@ -239,6 +255,48 @@ describe('CredentialScopeResolver', () => {
 
     expect(credentials.verifySession).toHaveBeenCalledTimes(1);
     expect(credentials.verifyOAuthGrant).not.toHaveBeenCalled();
+  });
+
+  // Breaks when a header that names an account lets another's credential act for it.
+  it('refuses a credential of another account than the one the request names', async () => {
+    contribute();
+    const named = (requestedAccount: string) =>
+      resolver.resolve(requestNaming(requestedAccount, 'Bearer test_abc'));
+
+    await expect(named(owner.id)).resolves.toMatchObject({ userId: owner.id });
+    await expect(named('user-2')).rejects.toMatchObject({
+      code: AuthErrors.ACCOUNT_MISMATCH.code,
+    });
+  });
+
+  it('holds a session to the account the request names, as it does a credential', async () => {
+    vi.mocked(credentials.verifySession).mockResolvedValue(verifiedSession);
+    const named = (requestedAccount: string) =>
+      resolver.resolveSession(requestNaming(requestedAccount));
+
+    await expect(named(owner.id)).resolves.toBe(verifiedSession);
+    await expect(named('user-2')).rejects.toMatchObject({
+      code: AuthErrors.ACCOUNT_MISMATCH.code,
+    });
+  });
+
+  it('refuses a host for any account named, since it acts for none', async () => {
+    contribute({
+      resolve: vi.fn(
+        async (): Promise<ScopeContext> => ({
+          kind: 'host',
+          credentialId: 'host-1',
+          hostId: testId('host-1'),
+          scopes: [],
+          resourceScope: toResourceScope(null),
+          expiresAt: null,
+          mintingBounds: { expiresAt: null, ipAllowlist: null },
+        }),
+      ),
+    });
+    await expect(
+      resolver.resolve(requestNaming(owner.id, 'Bearer test_abc')),
+    ).rejects.toMatchObject({ code: AuthErrors.ACCOUNT_MISMATCH.code });
   });
 
   it('has no session for a scoped credential', async () => {
@@ -345,7 +403,7 @@ describe('CredentialScopeResolver', () => {
           async (): Promise<ScopeContext> => ({
             kind: 'host',
             credentialId: 'host:host-1',
-            hostId: 'host-1',
+            hostId: testId('host-1'),
             scopes: [],
             resourceScope: toResourceScope(null),
             expiresAt: null,

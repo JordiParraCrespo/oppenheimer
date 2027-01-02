@@ -1,5 +1,7 @@
+import type { SlackAccountStatus } from '@oppenheimer/shared/schemas/slack';
+
 /** How a bot's Slack app stands: answering, or its token refused by Slack. */
-export type SlackAccountStatus = 'connected' | 'revoked';
+export type { SlackAccountStatus };
 
 /**
  * One of the reader's bots' own Slack app, installed in one Slack workspace.

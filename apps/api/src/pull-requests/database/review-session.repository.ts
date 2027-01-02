@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { type AccessScope, requireTenant, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -42,12 +42,13 @@ export class ReviewSessionRepository
   }
 
   async link(scope: AccessScope, link: ReviewSessionLink): Promise<void> {
+    requireTenant(scope);
     await this.repository
       .createQueryBuilder()
       .insert()
       .values({
         sessionId: link.sessionId,
-        organizationId: scope.organizationId as string,
+        organizationId: scope.organizationId,
         userId: scope.userId,
         installationId: link.installationId,
         githubRepoId: String(link.githubRepoId),

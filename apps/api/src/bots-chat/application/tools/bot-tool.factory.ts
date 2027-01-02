@@ -1,16 +1,20 @@
 import type { BotEngineTool, BotEngineToolResult, BotTurnImage } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import { AppError, type Clock, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { ExceptionBase } from '@oppenheimer/backend-ddd';
 import type {
   BotAttachment,
+  BotId,
   BotMailDraft,
   BotPermission,
   BotSubagentRun,
   BotToolGroup,
   BotTurnLane,
   BotTurnOrigin,
+  HostId,
+  OrganizationId,
   Scope,
+  SessionId,
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
@@ -26,18 +30,11 @@ import {
   decideApproval,
 } from '../../domain/approvals/bot-approval-decision.policy';
 import {
-  AUTO_TOO_LONG_NOTE,
-  AUTO_UNCHECKED_NOTE,
   AutoReviewIncompleteError,
   autoAllowedLine,
-  autoPausedNote,
+  autoLeft,
 } from '../../domain/approvals/bot-auto-review.policy';
-import {
-  RULES_UNCHECKED_NOTE,
-  ruleAllowedLine,
-  rulePausedNote,
-  rulesToReview,
-} from '../../domain/approvals/bot-rule-review.policy';
+import { ruleAllowedLine, rulesToReview } from '../../domain/approvals/bot-rule-review.policy';
 import { type BotToolSubject, fitSubject } from '../../domain/approvals/bot-tool-permission.entity';
 import {
   type BotPermissions,
@@ -50,6 +47,14 @@ import {
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { type BotStepCause, causeOf } from '../../domain/messages/bot-step-cause.policy';
+import {
+  ASKED,
+  type BotStepOutcome,
+  erredBecause,
+  failedBecause,
+  STEP_OUTCOME_DATA_KEY,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { fitToolOutput } from '../../domain/tools/bot-tool-text.policy';
@@ -64,6 +69,7 @@ import type { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import type { BotRuleReviewer } from '../approvals/bot-rule-reviewer.factory';
+import { causeOfError } from './bot-error-cause.policy';
 
 /**
  * What a tool's call acts with: the owner's scope, the bot, the turn, the
@@ -73,12 +79,12 @@ import type { BotRuleReviewer } from '../approvals/bot-rule-reviewer.factory';
 export interface BotToolCallContext {
   /** The bot's owner's scope, resolved for this turn (`BotOwnerScopeResolver`). */
   owner: AccessScope;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The conversation the turn runs in: the bot's id for its console chat. */
   conversationId: string;
   turnId: string;
-  homeHostId: string | null;
+  homeHostId: HostId | null;
   /** The sender's IANA zone; times a tool writes are in it. */
   timeZone: string;
   /**
@@ -91,6 +97,8 @@ export interface BotToolCallContext {
   budget: BotTurnBudget;
   /** Why the turn exists; a tool offered only to some turns reads it (`notOn`). */
   origin?: BotTurnOrigin;
+  /** Tells a tool what time it is, for a call no class with a `Clock` of its own answers. */
+  clock: Clock;
   /**
    * Whose words the turn answers: `owner` for the person's own, `bots` for
    * another bot's, `background` for nobody's (`ownerOnlyOn`).
@@ -157,8 +165,8 @@ export function inChannel(context: BotToolCallContext): boolean {
 export interface BotToolFix {
   tool: string;
   input: Record<string, unknown>;
-  /** What stands in the way, in words for the person; the fix's card says it. */
-  why: string;
+  /** What stands in the way; the fix's card says it. */
+  why: BotStepCause;
 }
 
 /** Puts a fix to the owner on a card: what the model reads then, or null when no card was raised. */
@@ -215,12 +223,13 @@ export type BotToolRunContext = BotToolCallContext &
   Partial<Pick<ApprovedCallContext, 'approvalId' | 'startWrite'>> & { callId?: string };
 
 /**
- * A tool's answer with the session its call started, apart from its words:
- * the chat links to the session from this, never from the words.
+ * A tool's answer with the session its call reached, apart from its words:
+ * the chat names and opens the session from this, never from the words.
  */
 export interface BotToolAnswer {
   content: string;
-  sessionId?: string;
+  /** The session it started, showed, wrote to, answered or waited on. One it only read about is not reached. */
+  sessionId?: SessionId;
   /** The children a `delegate` call ran, for the chat to show under its line. */
   subagents?: readonly BotSubagentRun[];
   /** The images a `show_image` call stored, for the chat to show the person. */
@@ -231,6 +240,8 @@ export interface BotToolAnswer {
   visual?: Visual;
   /** The limit that stopped the call partway, when one did (`bot-rate-limit.policy.ts`). */
   rateLimit?: BotRateLimit;
+  /** Why the call did not do its work, or may not have, though it answered: a refusal, a silent host, an exit code. */
+  outcome?: BotStepOutcome | null;
   /**
    * The call ends the turn with nothing for the person, as `nothing_to_report`
    * does (`QuietTurn`): a follow-up's check that found nothing they hear.
@@ -246,17 +257,35 @@ export interface BotToolAnswer {
   fix?: BotToolFix | null;
 }
 
-/** What a call ended with: the words the model reads, and the session it started, if any. */
+/** An answer that did not do the work: the words for the model, and why, for the person's chat. */
+export const notDone = (content: string, why: BotStepCause | string): BotToolAnswer => ({
+  content,
+  outcome: failedBecause(why),
+});
+
+/** A call that ended with an error of ours: what the model reads, and why for the person's chat. */
+export const toolError = (content: string, cause: BotStepCause) => ({
+  content,
+  isError: true as const,
+  outcome: erredBecause(content, cause),
+});
+
+/** Why a card was not put up, for the person's chat: one of the bot's is up already. */
+export const CARD_WAITING = causeOf('cardWaiting');
+
+/** What a call ended with: the words the model reads, and the session it reached, if any. */
 export interface BotToolResult {
   content: string;
   isError: boolean;
-  sessionId?: string;
+  sessionId?: SessionId;
   subagents?: readonly BotSubagentRun[];
   images?: readonly BotAttachment[];
   mailDraft?: BotMailDraft;
   visual?: Visual;
   /** The limit the call met, before or partway through its work. */
   rateLimit?: BotRateLimit;
+  /** Why it did not do its work (`BotToolAnswer.outcome`). */
+  outcome?: BotStepOutcome;
   /** The call leaves the turn quiet (`BotToolAnswer.quiet`). */
   quiet?: boolean;
   /** Images for the model alone (`BotToolAnswer.modelImages`). */
@@ -369,7 +398,7 @@ export interface BotToolSpec<Input extends z.ZodType> {
   ): Promise<z.output<Input>> | z.output<Input>;
   /**
    * Answers labelled text, ids inline, or a `BotToolAnswer` when the call
-   * started a session; a throw becomes an error result the model reads.
+   * reached a session; a throw becomes an error result the model reads.
    * `context.approvalId` is set when it carries out an approval;
    * `context.callId` is the call's id in the turn, when the engine names it.
    */
@@ -418,7 +447,7 @@ export interface BotToolDefinition {
   ask(
     input: Record<string, unknown>,
     context: BotToolContext,
-    note: string,
+    because: BotStepCause,
   ): Promise<{ status: 'requested' | 'waiting'; summary: string }>;
   /**
    * Carries out an approved call: the stored input, already validated when
@@ -468,12 +497,15 @@ export function defineBotTool<Input extends z.ZodType>(
   spec: BotToolSpec<Input>,
 ): BotToolDefinition {
   if (spec.asks && spec.readOnly) {
+    // allow(plain-error): a tool declared wrong in our code, which fails every spec that builds it
     throw new Error(`${spec.name} cannot both ask first and be read-only.`);
   }
   if (spec.perCallOnly && !spec.asks) {
+    // allow(plain-error): a tool declared wrong in our code, as above
     throw new Error(`${spec.name} is per call only, so it must ask first.`);
   }
   if (spec.escalates && !spec.asks) {
+    // allow(plain-error): a tool declared wrong in our code, as above
     throw new Error(`${spec.name} can escalate a call, so it must ask first.`);
   }
   // A tool that always asks skips the reviewer, until the owner allows it.
@@ -522,12 +554,13 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.mailDraft ? { mailDraft: answer.mailDraft } : {}),
         ...(answer.visual ? { visual: answer.visual } : {}),
         ...(answer.rateLimit ? { rateLimit: answer.rateLimit } : {}),
+        ...(answer.outcome ? { outcome: answer.outcome } : {}),
         ...(answer.quiet ? { quiet: true } : {}),
         ...(answer.modelImages?.length ? { modelImages: answer.modelImages } : {}),
         ...(answer.fix ? { fix: answer.fix } : {}),
       };
     } catch (error) {
-      return failureOf(error);
+      return failureOf(error, context);
     }
   };
   return {
@@ -551,7 +584,9 @@ export function defineBotTool<Input extends z.ZodType>(
         run: async (input, { signal, callId }) => {
           const parsed = spec.input.safeParse(input ?? {});
           if (!parsed.success) {
-            return { content: `Invalid input: ${describeIssues(parsed.error)}`, isError: true };
+            return toEngineResult(
+              toolError(`Invalid input: ${describeIssues(parsed.error)}`, causeOf('inputInvalid')),
+            );
           }
           return settled(
             await call(parsed.data, callId ? { ...context, callId } : context, signal),
@@ -576,7 +611,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ? decidedFirst(tool, spec, () => traits, context, runDecided)
         : tool;
     },
-    ask: async (input, context, note) => {
+    ask: async (input, context, because) => {
       const parsed = spec.input.parse(input);
       const normalized = spec.normalize ? await spec.normalize(parsed, context) : parsed;
       return requestCard(
@@ -584,7 +619,7 @@ export function defineBotTool<Input extends z.ZodType>(
         context,
         normalized,
         await subjectOf(spec, normalized, context),
-        note,
+        because,
       );
     },
     runApproved: (input, context, signal) => call(input as z.output<Input>, context, signal),
@@ -623,16 +658,11 @@ function decidedFirst<Input extends z.ZodType>(
         const call = spec.normalize ? await spec.normalize(parsed.data, context) : parsed.data;
         const traits = traitsOf(asStoredInput(call));
         if (!traits) {
-          throw new BotToolRefusal(promptText('core/tools-toolbox.no-place', { tool: spec.name }));
+          return toEngineResult(noPlace(spec.name));
         }
         const decision = toolDecision(context.permissions, traits, context.permission);
         if (decision === 'off') {
-          return toEngineResult({
-            content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
-              tool: traits.name,
-            }),
-            isError: true,
-          });
+          return toEngineResult(toolTurnedOff(traits.name));
         }
         const asks = decision === 'ask';
         const escalates =
@@ -648,9 +678,7 @@ function decidedFirst<Input extends z.ZodType>(
           reviewers: { rules: Boolean(context.reviewer), auto: Boolean(context.autoReviewer) },
         });
         if (plan.kind === 'escalate') {
-          return carded(
-            await askOwner({ ...spec, perCallOnly: true }, context, call, subject ?? null),
-          );
+          return await askOwner({ ...spec, perCallOnly: true }, context, call, subject ?? null);
         }
         const outcome =
           plan.kind === 'run'
@@ -669,9 +697,9 @@ function decidedFirst<Input extends z.ZodType>(
           return lined;
         }
         const cardSubject = subject === undefined ? await subjectOf(spec, call, context) : subject;
-        return carded(await askOwner(spec, context, call, cardSubject, outcome.note));
+        return await askOwner(spec, context, call, cardSubject, outcome.because);
       } catch (error) {
-        return toEngineResult(failureOf(error));
+        return toEngineResult(failureOf(error, context));
       }
     },
   };
@@ -702,10 +730,10 @@ async function reviewOf<Input extends z.ZodType>(
         return { effect: 'allow', line: ruleAllowedLine(verdict.rule.text) };
       }
       if (verdict.effect === 'ask')
-        return { effect: 'ask', note: rulePausedNote(verdict.rule.text) };
+        return { effect: 'ask', because: causeOf('rulePaused', { rule: verdict.rule.text }) };
       return { effect: 'none' };
     } catch {
-      return { effect: 'ask', note: RULES_UNCHECKED_NOTE };
+      return { effect: 'ask', because: causeOf('rulesUnchecked') };
     }
   }
   let verdict: BotApprovalVerdict;
@@ -716,14 +744,16 @@ async function reviewOf<Input extends z.ZodType>(
     );
     verdict =
       said.outcome === 'allow'
-        ? { effect: 'allow', line: autoAllowedLine(said.reason) }
-        : { effect: 'ask', note: autoPausedNote(said.reason) };
+        ? { effect: 'allow', line: autoAllowedLine(said) }
+        : { effect: 'ask', because: autoLeft(said) };
   } catch (error) {
     // A call the tool would refuse raises no card, as in `summaryOf`.
     if (error instanceof BotToolRefusal) throw error;
     verdict = {
       effect: 'ask',
-      note: error instanceof AutoReviewIncompleteError ? AUTO_TOO_LONG_NOTE : AUTO_UNCHECKED_NOTE,
+      because: causeOf(
+        error instanceof AutoReviewIncompleteError ? 'autoTooLong' : 'autoUnchecked',
+      ),
     };
   }
   signal.throwIfAborted();
@@ -754,36 +784,40 @@ async function subjectOf<Input extends z.ZodType>(
   }
 }
 
-/** The results that put their call on a card instead of running it. */
+/** The results that asked for a card instead of running their call. */
 const CARDED = new WeakSet<BotEngineToolResult>();
 
-function carded(content: string): BotEngineToolResult {
-  const result = { content };
+function carded(content: string, outcome: BotStepOutcome): BotEngineToolResult {
+  const result = { content, data: { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(outcome) } };
   CARDED.add(result);
   return result;
 }
 
 /**
- * Whether a bound tool's result put a card up, by any route (the tool asks, a
- * rule made an allowed call ask, or the fix of a refused call was asked for):
- * nothing was done, and the bot was told to end its turn.
+ * Whether a bound tool's result asked for a card, put up or refused because
+ * another waits, by any route (the tool asks, a rule made an allowed call ask,
+ * or the fix of a refused call was asked for): nothing was done, and the bot was told to end its turn.
  */
 export function raisedCard(result: BotEngineToolResult): boolean {
   return CARDED.has(result);
 }
 
-/** The call becomes a card, its input stored as normalized, and the model is told what that means. */
+/**
+ * The call becomes a card, its input stored as normalized, and the model is
+ * told what that means. With another card still waiting none is put up, and the
+ * chat says so, as for a question or a form.
+ */
 async function askOwner<Input extends z.ZodType>(
   spec: BotToolSpec<Input>,
   context: BotToolContext,
   input: z.output<Input>,
   subject: BotToolSubject | null,
-  reviewNote: string | null = null,
-): Promise<string> {
-  const card = await requestCard(spec, context, input, subject, reviewNote);
+  because: BotStepCause | null = null,
+): Promise<BotEngineToolResult> {
+  const card = await requestCard(spec, context, input, subject, because);
   return card.status === 'requested'
-    ? askedForApproval(card.summary)
-    : waitingForApproval(card.summary);
+    ? carded(askedForApproval(card.summary), ASKED)
+    : carded(waitingForApproval(card.summary), failedBecause(CARD_WAITING));
 }
 
 async function requestCard<Input extends z.ZodType>(
@@ -791,7 +825,7 @@ async function requestCard<Input extends z.ZodType>(
   context: BotToolContext,
   input: z.output<Input>,
   subject: BotToolSubject | null,
-  reviewNote: string | null,
+  because: BotStepCause | null,
 ): Promise<{ status: 'requested' | 'waiting'; summary: string }> {
   const stored = asStoredInput(input);
   const summary = await summaryOf(spec, context, input, stored);
@@ -805,7 +839,7 @@ async function requestCard<Input extends z.ZodType>(
     subject,
     sharesOutside: spec.sharesOutside === true,
     perCallOnly: spec.perCallOnly === true,
-    reviewNote,
+    because,
   });
   return outcome.status === 'requested'
     ? { status: 'requested', summary }
@@ -863,7 +897,7 @@ export class BotToolUnconfirmed extends Error {}
  * the draft, the limit) as the call's data. Every path a call ends on, run,
  * refused or failed, goes through here.
  */
-function toEngineResult(
+export function toEngineResult(
   result: Omit<BotToolResult, 'fix'>,
 ): Awaited<ReturnType<BotEngineTool['run']>> {
   const {
@@ -873,6 +907,7 @@ function toEngineResult(
     mailDraft,
     visual,
     rateLimit,
+    outcome,
     quiet,
     modelImages,
     ...rest
@@ -884,6 +919,7 @@ function toEngineResult(
     ...(mailDraft ? { [MAIL_DRAFT_DATA_KEY]: JSON.stringify(mailDraft) } : {}),
     ...(visual ? { [VISUAL_DATA_KEY]: JSON.stringify(visual) } : {}),
     ...(rateLimit ? { [RATE_LIMIT_DATA_KEY]: rateLimitData(rateLimit) } : {}),
+    ...(outcome ? { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(outcome) } : {}),
     ...(quiet ? { [QUIET_DATA_KEY]: 'true' } : {}),
   };
   return {
@@ -920,10 +956,26 @@ async function settled(ran: BotToolResult, context: BotToolContext): Promise<Bot
   return settledResult;
 }
 
-/** A failed call: its words, and the limit it met when a system was limiting our requests. */
-function failureOf(error: unknown): BotToolResult {
+/** A call of a tool the owner turned Off, or of a place they did. */
+export const toolTurnedOff = (tool: string) =>
+  toolError(
+    promptText('core/tools-toolbox.run-approved-content-run-turned-off', { tool }),
+    causeOf('toolOff', { tool }),
+  );
+
+/** A call that names no place it runs in, of a tool kept apart per place. */
+export const noPlace = (tool: string) =>
+  toolError(promptText('core/tools-toolbox.no-place', { tool }), causeOf('toolNoPlace'));
+
+/** A failed call: its words, why for the person's chat, and the limit it met when a system was limiting our requests. */
+function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
+  const content = describeToolFailure(error, context);
   const rateLimit = upstreamRateLimitOf(error);
-  return { content: describeToolFailure(error), isError: true, ...(rateLimit && { rateLimit }) };
+  if (rateLimit) return { content, isError: true, rateLimit };
+  if (error instanceof BotToolRefusal) return { content, isError: true };
+  const cause =
+    error instanceof BotToolUnconfirmed ? causeOf('commentUnconfirmed') : causeOfError(error);
+  return cause ? toolError(content, cause) : { content, isError: true };
 }
 
 /**
@@ -932,10 +984,15 @@ function failureOf(error: unknown): BotToolResult {
  * can name our cloud project), or our catalog's code and title with what
  * the system said, or else our detail.
  */
-export function describeToolFailure(error: unknown, now: Date = new Date()): string {
+export function describeToolFailure(
+  error: unknown,
+  { clock }: Pick<BotToolCallContext, 'clock'>,
+): string {
   if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return error.message;
   const rateLimit = upstreamRateLimitOf(error);
-  if (rateLimit && error instanceof AppError) return rateLimitedLine(error.code, rateLimit, now);
+  if (rateLimit && error instanceof AppError) {
+    return rateLimitedLine(error.code, rateLimit, clock.now().toDate());
+  }
   if (error instanceof AppError) {
     const said = error.upstreamMessage ?? error.detail;
     return `${error.code}: ${error.title}.${said ? ` ${said}` : ''}`;

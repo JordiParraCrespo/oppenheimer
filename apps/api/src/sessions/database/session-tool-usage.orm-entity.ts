@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -24,10 +25,10 @@ import {
 @Check('CHK_session_tool_usage_names', `char_length("source") > 0 AND char_length("tool") > 0`)
 export class SessionToolUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_tool_usage' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_tool_usage' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @PrimaryColumn({
     type: 'varchar',

@@ -11,8 +11,13 @@ import {
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
-import { BOT_ROUTINE_ORDERS } from '@oppenheimer/shared';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import {
+  AUTOMATIONS_MAX_LIMIT,
+  AUTOMATIONS_PAGE_SIZE,
+  BOT_ROUTINE_ORDERS,
+  type BotId,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -58,7 +63,7 @@ export class FindBotRoutinesHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Default 25, at most 100',
+    description: `Default ${AUTOMATIONS_PAGE_SIZE}, at most ${AUTOMATIONS_MAX_LIMIT}`,
   })
   @ApiResponse({ status: 200, type: BotRoutinePageResponseDto })
   @ApiProblemResponse({
@@ -69,21 +74,12 @@ export class FindBotRoutinesHttpController {
   })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Query() { page, limit, order }: FindBotRoutinesRequest,
   ): Promise<BotRoutinePageResponseDto> {
     const listing = await this.queryBus.execute<FindBotRoutinesQuery, BotRoutineListing>(
       new FindBotRoutinesQuery({ scope, botId, page: { page, limit, order } }),
     );
-    return {
-      data: listing.automations.map((routine) =>
-        this.mapper.toRoutineResponse(
-          routine,
-          listing.digests.get(routine.id),
-          listing.webhooks?.get(routine.id) ?? null,
-        ),
-      ),
-      meta: toPageMeta({ count: listing.total, page, limit }),
-    };
+    return this.mapper.toBotRoutinePageResponse(listing, { page, limit });
   }
 }

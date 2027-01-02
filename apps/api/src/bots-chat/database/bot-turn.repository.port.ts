@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotProvider } from '@oppenheimer/shared';
+import type { BotId, BotProvider, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import type { HeartbeatView } from '../domain/follow-ups/bot-heartbeat.policy';
@@ -8,9 +8,36 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import type { BotChainState, BotChainVerdict } from '../domain/turns/bot-chain.policy';
 import type { BotTurnContext, BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
+/**
+ * How queuing a turn went: `staged` with its job, `waiting` for the bot's
+ * turns before it, or `missing`, and nothing written, when the bot is gone.
+ */
+export type BotTurnQueueOutcome = 'staged' | 'waiting' | 'missing';
+
+/** The same of a message a person sends, whose images may be claimed already. */
+export type BotSentOutcome = BotTurnQueueOutcome | 'attachments_taken';
+
+/** The same of a message that sets something, with what that replaced. */
+export interface BotSettingQueued<Setting> {
+  outcome: BotSentOutcome;
+  replaced: Setting | null;
+}
+
+/** The same of a turn queued once: `turnId` is the one its key has. */
+export interface BotTurnQueuedOnce {
+  outcome: BotTurnQueueOutcome | 'existing' | 'busy';
+  turnId: string;
+}
+
+export type BotContinuationOutcome = BotTurnQueueOutcome | 'existing' | 'lost';
+export type BotLoopRunOutcome = BotTurnQueueOutcome | 'busy' | 'lost';
+export type BotAnswerOutcome = BotTurnQueueOutcome | 'duplicate';
+export type BotTurnClaimOutcome = 'claimed' | 'busy' | 'lost';
+export type BotConversationClearOutcome = 'cleared' | 'busy' | 'missing';
+
 /** How queuing a turn another bot asked for went. */
 export type BotPeerEnqueueOutcome =
-  | { outcome: 'staged' | 'waiting' | 'missing' }
+  | { outcome: BotTurnQueueOutcome }
   /** The chain's first turn is gone (its chat was cleared): nothing more is queued for it. */
   | { outcome: 'chain_gone' }
   | { outcome: 'refused'; refusal: string };
@@ -44,7 +71,7 @@ export interface BotTurnRepositoryPort {
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'attachments_taken'>;
+  ): Promise<BotSentOutcome>;
 
   /**
    * `enqueue` for a message that sets the bot's goal (`/goal <condition>`):
@@ -58,10 +85,7 @@ export interface BotTurnRepositoryPort {
     message: BotMessageEntity,
     goal: BotGoalEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotGoalEntity | null;
-  }>;
+  ): Promise<BotSettingQueued<BotGoalEntity>>;
 
   /**
    * `enqueue` for a message that sets the bot's loop (`/loop`), as
@@ -74,10 +98,7 @@ export interface BotTurnRepositoryPort {
     message: BotMessageEntity,
     loop: BotLoopEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotLoopEntity | null;
-  }>;
+  ): Promise<BotSettingQueued<BotLoopEntity>>;
 
   /**
    * `enqueue` for a turn that must happen once, keyed by its `sourceKey`
@@ -98,7 +119,7 @@ export interface BotTurnRepositoryPort {
      * wakes cannot all pass it; past it the outcome is `busy`.
      */
     perHour?: number,
-  ): Promise<{ outcome: 'staged' | 'waiting' | 'existing' | 'busy' | 'missing'; turnId: string }>;
+  ): Promise<BotTurnQueuedOnce>;
 
   /**
    * `enqueue` for a goal's continuation, with the goal's
@@ -113,7 +134,7 @@ export interface BotTurnRepositoryPort {
     goal: BotGoalEntity,
     /** The owner's resume line, written with the claim; it claims a paused goal instead of a running one. */
     resumed?: BotMessageEntity | null,
-  ): Promise<'staged' | 'waiting' | 'existing' | 'lost' | 'missing'>;
+  ): Promise<BotContinuationOutcome>;
 
   /**
    * A loop's run, due now, under the bot's lock: when a run of the loop is
@@ -129,7 +150,7 @@ export interface BotTurnRepositoryPort {
     correlationId: string | null,
     loop: BotLoopEntity,
     times: BotLoopRunTimes,
-  ): Promise<'staged' | 'waiting' | 'busy' | 'lost' | 'missing'>;
+  ): Promise<BotLoopRunOutcome>;
 
   /**
    * `enqueue` for a turn another bot's call queues: under a lock on its
@@ -151,31 +172,35 @@ export interface BotTurnRepositoryPort {
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'duplicate'>;
+  ): Promise<BotAnswerOutcome>;
 
-  findOne(scope: AccessScope, botId: string, turnId: string): Promise<Option<BotTurnEntity>>;
+  findOne(scope: AccessScope, botId: BotId, turnId: string): Promise<Option<BotTurnEntity>>;
   /** The turn that holds a message now: a steer's is the running turn that took it. */
-  findHolding(scope: AccessScope, botId: string, messageId: string): Promise<Option<BotTurnEntity>>;
+  findHolding(scope: AccessScope, botId: BotId, messageId: string): Promise<Option<BotTurnEntity>>;
   /** The worker's read: by id alone, the job carries nothing else it can trust. */
   findForRun(turnId: string): Promise<Option<BotTurnEntity>>;
   /** The bot's queued turns whose key begins with `prefix` (a goal's continuations, a loop's runs). */
   findQueuedBySourcePrefix(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     prefix: string,
   ): Promise<BotTurnEntity[]>;
   /**
    * What the model's context held at the end of the bot's newest turn that
-   * reported it, for the next turn to be told how full it is. Null before any
+   * reported it, for the next turn to be told how full it is. None before any
    * turn reported one.
    */
-  findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null>;
+  findLastContext(organizationId: OrganizationId, botId: BotId): Promise<Option<BotTurnContext>>;
   /**
    * The time zone of the newest message this person sent any of their bots
    * with one, no later than `until`. Only messages: a wake keeps the zone of
    * the turn that set it, which may be the UTC of one that had none.
    */
-  findLastTimeZone(organizationId: string, userId: string, until: Date): Promise<string | null>;
+  findLastTimeZone(
+    organizationId: OrganizationId,
+    userId: UserId,
+    until: Date,
+  ): Promise<Option<string>>;
   /**
    * What a heartbeat's scheduled beat is decided on (`routineIsIdle`): when
    * the routine whose turns begin with `routinePrefix` last queued one, other
@@ -184,8 +209,8 @@ export interface BotTurnRepositoryPort {
    * `HEARTBEAT_QUIET_ORIGINS`.
    */
   findHeartbeatView(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     routinePrefix: string,
     ownSourceKey: string,
   ): Promise<HeartbeatView>;
@@ -193,17 +218,17 @@ export interface BotTurnRepositoryPort {
    * The bot's last turn to end on the provider that reached it (spent a
    * token) or failed: what the provider last said of the account
    * (`bot-provider-hold.policy.ts`). A turn that ended without asking it
-   * says nothing. Null when there is none.
+   * says nothing.
    */
   findLastOnProvider(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     provider: BotProvider,
-  ): Promise<BotTurnEntity | null>;
+  ): Promise<Option<BotTurnEntity>>;
   /** These turns of a bot, and any still queued or running, oldest first. */
   findForConversation(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     turnIds: string[],
   ): Promise<BotTurnEntity[]>;
 
@@ -211,7 +236,7 @@ export interface BotTurnRepositoryPort {
    * Moves a queued turn to running, conditioned on `queued`. `busy` when the
    * bot already runs one (`UQ_bot_turn_running`), `lost` when the turn moved.
    */
-  claim(turn: BotTurnEntity): Promise<'claimed' | 'busy' | 'lost'>;
+  claim(turn: BotTurnEntity): Promise<BotTurnClaimOutcome>;
 
   /**
    * Stores how it ended, conditioned on the status it was loaded in (on an
@@ -221,7 +246,9 @@ export interface BotTurnRepositoryPort {
    * the bot `enqueue` takes, so a message sent meanwhile is never left
    * queued with no job; an ask also stages the job that queues its answer
    * on the asker. The bots' ledger counts the turn in the same transaction,
-   * once: only the write that won counts it. Whether this write won.
+   * once: only the write that won counts it. Whether this write won. One that
+   * throws can be passed again with the same turn: its events and the status it
+   * is conditioned on are kept, and `heldForTurnId` is decided again.
    */
   finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean>;
 
@@ -244,14 +271,17 @@ export interface BotTurnRepositoryPort {
   /**
    * The turn whose answer was held for this one (`heldForTurnId`, decided by
    * `finish`): the person's previous message, still unanswered when this one
-   * came in. Null when none was.
+   * came in.
    */
-  findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
+  findHeldFor(turn: BotTurnEntity): Promise<Option<BotTurnEntity>>;
 
   /** Stop on a running turn: the worker sees it and aborts. Whether it was still running. */
   requestCancel(turn: BotTurnEntity, now: Date): Promise<boolean>;
   /** The turn running in a conversation, if one is: what a Telegram `/stop` stops. */
-  findRunningIn(organizationId: string, conversationId: string): Promise<BotTurnEntity | null>;
+  findRunningIn(
+    organizationId: OrganizationId,
+    conversationId: string,
+  ): Promise<Option<BotTurnEntity>>;
   /** The bots with a turn queued or running, on the bots the scope may read: the sidebar's working bots. */
   findWorkingBotIds(scope: AccessScope): Promise<string[]>;
   /**
@@ -270,5 +300,8 @@ export interface BotTurnRepositoryPort {
    * that set it as ended `cleared`. `busy`, and nothing deleted,
    * while one of its turns is queued or running; `missing` when the bot is gone.
    */
-  clearConversation(organizationId: string, botId: string): Promise<'cleared' | 'busy' | 'missing'>;
+  clearConversation(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<BotConversationClearOutcome>;
 }

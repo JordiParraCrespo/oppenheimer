@@ -8,6 +8,16 @@ export const SPEECH_TEXT_MAX_CHARS = 600;
 /** The longest voice note spoken, in seconds (`WHATSAPP_VOICE_SEND_MAX_SECONDS`). */
 export const SPEECH_MAX_SECONDS = 120;
 
+/** Whether a text can be spoken: it says something, within `SPEECH_TEXT_MAX_CHARS`. */
+export function isSpeakableText(text: string): boolean {
+  return text.length > 0 && text.length <= SPEECH_TEXT_MAX_CHARS;
+}
+
+/** Whether audio runs longer than a voice note may. */
+export function runsTooLong(seconds: number): boolean {
+  return seconds > SPEECH_MAX_SECONDS;
+}
+
 /**
  * The loudest sample below which spoken audio holds no speech: -60 dBFS.
  * Decoded digital silence peaks at 0; speech, even spoken quietly at

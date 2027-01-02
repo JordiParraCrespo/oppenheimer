@@ -1,4 +1,4 @@
-import { VOICE_PROVIDERS, type VoiceProvider } from '@oppenheimer/shared';
+import { type OrganizationId, VOICE_PROVIDERS, type VoiceProvider } from '@oppenheimer/shared';
 import type { SpeechProvider } from './speech-provider.port';
 
 /**
@@ -19,6 +19,7 @@ export class SpeechProviderRegistry {
   constructor(private readonly providers: readonly SpeechProvider[]) {
     const ids = providers.map((provider) => provider.id);
     if (new Set(ids).size !== ids.length) {
+      // allow(plain-error): two providers wired to one id stop the start, before any client
       throw new Error(`Two speech providers share an id: ${ids.join(', ')}`);
     }
   }
@@ -29,7 +30,7 @@ export class SpeechProviderRegistry {
   }
 
   /** The providers this workspace can use now, in order: the console's mic shows when there is one. */
-  async availableFor(organizationId: string): Promise<SpeechProvider[]> {
+  async availableFor(organizationId: OrganizationId): Promise<SpeechProvider[]> {
     const answers = await Promise.all(
       this.providers.map((provider) => provider.availableFor(organizationId)),
     );

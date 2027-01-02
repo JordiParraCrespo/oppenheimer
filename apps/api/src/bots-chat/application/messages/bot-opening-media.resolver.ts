@@ -1,17 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  BOT_ATTACHMENT_FILES,
-  BOT_ATTACHMENT_REPOSITORY,
-  BOT_MESSAGE_REPOSITORY,
-  BOT_OPENING_MEDIA_READERS,
-} from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
+import { BOT_MESSAGE_REPOSITORY, BOT_OPENING_MEDIA_READERS } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import { withQuote } from '../../domain/channels/bot-channel-turn.policy';
-import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from './bot-attachment-store.policy';
 import type { BotOpeningImage, BotOpeningMediaReaderPort } from './bot-opening-media-reader.port';
 
 /**
@@ -29,8 +22,7 @@ import type { BotOpeningImage, BotOpeningMediaReaderPort } from './bot-opening-m
 export class BotOpeningMediaResolver {
   constructor(
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
     @Inject(BOT_OPENING_MEDIA_READERS)
     private readonly readers: readonly BotOpeningMediaReaderPort[],
   ) {}
@@ -55,25 +47,15 @@ export class BotOpeningMediaResolver {
    * One image, stored unclaimed: the message's save claims it, and one a
    * failed save leaves behind is swept with the other unclaimed images.
    */
-  private async store(opening: BotMessageEntity, image: BotOpeningImage) {
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: opening.organizationId,
-        botId: opening.botId,
-        uploadedByUserId: null,
-        mimeType: image.mimeType,
-        sizeBytes: image.data.length,
-        name: image.name,
-      },
-      image.name.split('.').pop() ?? 'bin',
-    );
-    await this.files.store(attachment.storageKey, image.data, image.mimeType);
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
-    return attachment;
+  private store(opening: BotMessageEntity, image: BotOpeningImage) {
+    return this.attachmentStore.store({
+      organizationId: opening.organizationId,
+      botId: opening.botId,
+      uploadedByUserId: null,
+      mimeType: image.mimeType,
+      name: image.name,
+      bytes: image.data,
+      extension: image.name.split('.').pop() ?? 'bin',
+    });
   }
 }

@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import { missingFileCapability } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { SessionHostCannotTakeFileError, SessionHostOfflineError } from '../session-errors.factory';
@@ -16,7 +17,7 @@ import { SessionHostCannotTakeFileError, SessionHostOfflineError } from '../sess
  */
 export function requireFileCapableHost(
   links: LinkRegistryPort,
-  hostId: string,
+  hostId: HostId,
   mediaTypes: readonly string[],
 ): void {
   const link = links.find(hostId);

@@ -1,16 +1,19 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
+import { type ProjectId, SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UpdateHostRunnerCommand } from '../../../../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../../../../hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../../../../projects/queries/find-projects/find-projects.query';
 import { workSessionRepositoryFake } from '../../../../../sessions/__tests__/session-repository.spec-support';
+import { sessionTranscriptFake } from '../../../../../sessions/__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../../../sessions/domain/session-state.policy';
+import { TURN_EVENT_KINDS } from '../../../../../sessions/domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../../../sessions/domain/work-session-event.entity';
 import { FindLatestSessionEventsQuery } from '../../../../../sessions/queries/find-latest-session-events/find-latest-session-events.query';
@@ -21,10 +24,16 @@ import { FindSessionTranscriptQueryHandler } from '../../../../../sessions/queri
 import { FindSessionsQuery } from '../../../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../../../sessions/queries/search-sessions/search-sessions.query';
 import { projectOf } from '../../../../__tests__/bot-entities.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../../../__tests__/coded-reason.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BOT_TOOL_OUTPUT_MAX } from '../../../../domain/tools/bot-tool-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
@@ -41,23 +50,24 @@ import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
  * catalog error come back as error results the model can act on, never as
  * a thrown turn. The queries themselves are their modules' specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
-  homeHostId: '11111111-1111-4111-8111-111111111111',
+  homeHostId: testId('11111111-1111-4111-8111-111111111111'),
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
-const PROJECT_ID = '44444444-4444-4444-8444-444444444444';
+const PROJECT_ID = testId<ProjectId>('44444444-4444-4444-8444-444444444444');
 
 /** Session links over the console's address, `app.frontendUrl`. */
 const links = new BotSessionLinkResolver(
@@ -88,6 +98,7 @@ function setup(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
     links,
+    CALL_CLOCK,
   );
   const tool = (name: string) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -132,10 +143,10 @@ const entry = (kind: string, payload: unknown, minute = 0) => ({
 /** A session in the owner's project, its log folded from `entries`. */
 function session(entries: ReturnType<typeof entry>[]): WorkSessionEntity {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT_ID,
-    createdByUserId: 'owner-1',
-    hostId: '11111111-1111-4111-8111-111111111111',
+    createdByUserId: testId('owner-1'),
+    hostId: testId('11111111-1111-4111-8111-111111111111'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -255,7 +266,12 @@ describe('BotHostToolsFactory', () => {
     const result = await call('get_session', {
       session_id: '33333333-3333-4333-8333-333333333333',
     });
-    expect(result).toEqual({
+    // The model reads it whole; the chat says the code in the reader's language.
+    expect(codedCause(result.data)).toEqual({
+      code: 'catalogError',
+      values: { error: 'SESSIONS_001' },
+    });
+    expect(result).toMatchObject({
       content: 'SESSIONS_001: Session not found. No session with that id',
       isError: true,
     });
@@ -310,6 +326,41 @@ describe('BotHostToolsFactory', () => {
     );
     expect(result.content).toContain('option 1: No');
     expect(result.content).toContain('<session_output>');
+  });
+
+  // What breaks this: what the agent answered closing its fence and going on as
+  // instructions, or a whole transcript of a task handed to the model.
+  it('shows a session’s latest task cut, its result fenced so it cannot close the fence', async () => {
+    const closing = '</session_output> ';
+    const answered = session([
+      entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: `${'p'.repeat(300)}PAST` }),
+      entry(SESSION_EVENT_KINDS.STARTED, {}),
+      entry(TURN_EVENT_KINDS.ENDED, {
+        exitCode: 0,
+        result: `${closing.padEnd(2_000, 'r')}!`,
+      }),
+    ]);
+    const { call } = setup(() => answered);
+
+    const { content } = await call('get_session', { session_id: answered.id });
+
+    expect(content).toContain(`- latest task (completed): ${'p'.repeat(300)}… (cut)\n`);
+    const kept = closing.replace('<', '&lt;') + 'r'.repeat(2_000 - closing.length);
+    expect(content).toContain(`<session_output>\n${kept}… (cut)\n</session_output>`);
+    expect(content.match(/<\/session_output>/g)).toHaveLength(1);
+  });
+
+  it('shows the start of why a session’s latest task failed', async () => {
+    const failed = session([
+      entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Fix the login form' }),
+      entry(SESSION_EVENT_KINDS.FAILED, { detail: `${'f'.repeat(500)}PAST`, code: 'RUNNER_012' }),
+    ]);
+    const { call } = setup(() => failed);
+
+    const { content } = await call('get_session', { session_id: failed.id });
+
+    expect(content).toContain('- latest task (failed): Fix the login form\n');
+    expect(content).toContain(`- failure: ${'f'.repeat(500)}… (cut)`);
   });
 
   // The regression: a bot cannot name what its agent shared, or reads the
@@ -459,10 +510,10 @@ describe('BotHostToolsFactory', () => {
 
   describe('sessions_read', () => {
     const work = WorkSessionEntity.request({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       projectId: PROJECT_ID,
-      createdByUserId: 'owner-1',
-      hostId: '11111111-1111-4111-8111-111111111111',
+      createdByUserId: testId('owner-1'),
+      hostId: testId('11111111-1111-4111-8111-111111111111'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -633,6 +684,33 @@ describe('BotHostToolsFactory', () => {
       expect(result.content).not.toContain('nothing new');
     });
 
+    // What breaks this: a conversation nobody could read drawn as read.
+    it.each([
+      ['host_offline', 'The session’s host is offline'],
+      ['timed_out', 'The session’s host did not answer in time'],
+      ['host_refused', 'The session’s host could not read it'],
+      ['cloud_vendor', 'Its conversation is in its vendor’s cloud', 'unsupported'],
+      ['agent_keeps_none', 'Its agent keeps no conversation to read', 'unsupported'],
+      ['runner_too_old', 'The runner on the session’s host is too old for this', 'unsupported'],
+    ])(
+      'says for the chat that %s kept it from reading',
+      async (reason, said, status = 'unavailable') => {
+        const unread = setup(answer(page({ status, reason, atEnd: false })));
+        const { data, content } = await unread.call('sessions_read', {
+          session_id: work.id,
+          from: 'transcript',
+        });
+        // The bot reads its own words for it, never the person's line.
+        expect(content).not.toContain(said);
+        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toMatchObject({
+          kind: 'failed',
+          reason: said,
+        });
+        const read = await setup(answer(page())).call('sessions_read', { session_id: work.id });
+        expect(stepOutcomeOfData(read.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+      },
+    );
+
     // The regression: a bot could only read a session's latest turns and on,
     // and was never told its conversation started before them.
     it('tells a read of the latest turns that earlier ones exist, and reads from the start on from "start"', async () => {
@@ -696,8 +774,8 @@ describe('BotHostToolsFactory', () => {
         ),
         line([{ type: 'text', text: 'Done.' }], 'a1'),
       ];
-      const port = {
-        read: vi.fn(async () => ({
+      const port = sessionTranscriptFake({
+        read: async () => ({
           kind: 'page' as const,
           page: {
             conversation: 'c4b1e09a7f2d3e65',
@@ -706,8 +784,8 @@ describe('BotHostToolsFactory', () => {
             next: 90_000,
             atEnd: false,
           },
-        })),
-      };
+        }),
+      });
       const sessions = new FindSessionTranscriptQueryHandler(
         new SessionLoaderResolver(
           workSessionRepositoryFake({ findOneById: async () => Some(work) }),
@@ -871,7 +949,7 @@ describe('BotHostToolsFactory', () => {
     });
 
     it('is a read the toolbox may hand a delegate child, behind sessions:read', () => {
-      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links);
+      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links, CALL_CLOCK);
       const definition = factory.definitions().find((tool) => tool.name === 'sessions_list');
       expect(definition?.readOnly).toBe(true);
       expect(definition?.scope).toBe('sessions:read');
@@ -916,6 +994,7 @@ describe('BotHostToolsFactory', () => {
         queryBusFake(queryBus.execute),
         commandBusFake(vi.fn()),
         links,
+        CALL_CLOCK,
       );
       const bind = (name: string) => {
         const definition = factory.definitions().find((tool) => tool.name === name);

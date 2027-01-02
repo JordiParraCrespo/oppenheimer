@@ -16,6 +16,7 @@ export const BotDocumentConflictError = classes.DOCUMENT_CONFLICT;
 export const BotRevisionNotFoundError = classes.REVISION_NOT_FOUND;
 export const BotMemoryFactNotFoundError = classes.MEMORY_FACT_NOT_FOUND;
 export const BotMemoryFullError = classes.MEMORY_FULL;
+export const BotMemoryConflictError = classes.MEMORY_CONFLICT;
 export const BotModelUnsupportedError = classes.MODEL_UNSUPPORTED;
 export const BotProvidersNotConfiguredError = classes.PROVIDERS_NOT_CONFIGURED;
 export const BotProviderNotFoundError = classes.PROVIDER_NOT_FOUND;

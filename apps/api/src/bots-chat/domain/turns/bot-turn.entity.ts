@@ -8,18 +8,23 @@ import {
 import {
   BOT_TURN_LANES,
   BOT_TURN_STATUSES,
+  type BotId,
   type BotProvider,
+  type BotTurnEndedStatus,
   type BotTurnFailure,
   type BotTurnLane,
   type BotTurnOrigin,
   type BotTurnStatus,
   botTurnEffort,
   isChannelOrigin,
+  type OrganizationId,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotTurnChangedDomainEvent } from '../events/bot-turn-changed.domain-event';
+import { clipped } from '../tools/bot-tool-text.policy';
 import type { BotRateLimit } from './bot-rate-limit.policy';
 
 /** Whom a contact's turn answers: one person, or a group. */
@@ -27,8 +32,8 @@ export const BOT_CONTACT_CHATS = ['direct', 'group'] as const;
 export type BotContactChat = (typeof BOT_CONTACT_CHATS)[number];
 
 export interface BotTurnProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /**
    * The conversation it runs in (`bot_conversation`), whose messages are its
    * history: a Telegram chat's, or the bot's console chat, whose id is the
@@ -36,7 +41,7 @@ export interface BotTurnProps {
    */
   conversationId?: string;
   /** Who sent the message; null once that account is gone. */
-  requestedByUserId: string | null;
+  requestedByUserId: UserId | null;
   status: BotTurnStatus;
   /** Why it exists: a message of yours, an approval's decision, a routine's run, or a subscription's wake. */
   origin: BotTurnOrigin;
@@ -69,7 +74,7 @@ export interface BotTurnProps {
    * Oppenheimer recorded them when it ran the call. Null on a turn of yours,
    * and once that bot is deleted or its chat cleared.
    */
-  askedByBotId: string | null;
+  askedByBotId: BotId | null;
   askedByTurnId: string | null;
   /** Sent with `ask_bot`: when this turn ends, its answer is queued as a turn of the asker. */
   replyRequested: boolean;
@@ -186,7 +191,14 @@ export function isTurnLimitFailure(failure: BotTurnFailure | null): failure is T
 }
 
 /** The statuses a turn ends in. */
-export const ENDED_TURN_STATUSES: readonly BotTurnStatus[] = ['completed', 'cancelled', 'failed'];
+export const ENDED_TURN_STATUSES: readonly BotTurnStatus[] = [
+  'completed',
+  'cancelled',
+  'failed',
+] satisfies BotTurnEndedStatus[];
+
+/** How an engine says its run ended: as a turn ends, or stopped at the steps it was given. */
+export type EngineEndReason = BotTurnEndedStatus | 'max_steps';
 
 /**
  * One message of yours and the bot's answer to it: queued
@@ -208,10 +220,10 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
 
   static queue(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     conversationId?: string;
-    requestedByUserId: string;
+    requestedByUserId: UserId;
     provider: BotProvider;
     model: string;
     effort: SessionEffort | null;
@@ -222,7 +234,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     lane?: BotTurnLane;
     chainId?: string | null;
     chainDepth?: number;
-    askedByBotId?: string | null;
+    askedByBotId?: BotId | null;
     askedByTurnId?: string | null;
     replyRequested?: boolean;
     answersTurnId?: string | null;
@@ -279,7 +291,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   static queueFromBot(
     asker: BotTurnEntity,
     props: {
-      botId: string;
+      botId: BotId;
       provider: BotProvider;
       model: string;
       effort: SessionEffort | null;
@@ -308,7 +320,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   static queueAnswer(
     answered: BotTurnEntity,
     props: {
-      botId: string;
+      botId: BotId;
       provider: BotProvider;
       model: string;
       effort: SessionEffort | null;
@@ -341,10 +353,10 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get conversationId(): string {
@@ -354,7 +366,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   get inConsole(): boolean {
     return this.conversationId === this.botId;
   }
-  get requestedByUserId(): string | null {
+  get requestedByUserId(): UserId | null {
     return this.props.requestedByUserId;
   }
   get status(): BotTurnStatus {
@@ -388,7 +400,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   get chainDepth(): number {
     return this.props.chainDepth;
   }
-  get askedByBotId(): string | null {
+  get askedByBotId(): BotId | null {
     return this.props.askedByBotId;
   }
   get askedByTurnId(): string | null {
@@ -404,8 +416,8 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     return this.props.heldForTurnId;
   }
 
-  /** Its answer waits for the turn `next` opened, as its end found it. */
-  holdReplyFor(next: string): void {
+  /** Its answer waits for the turn `next` opened, as its end found it; null for none. */
+  holdReplyFor(next: string | null): void {
     this.props.heldForTurnId = next;
   }
   get steer(): boolean {
@@ -462,6 +474,13 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     return ENDED_TURN_STATUSES.includes(this.props.status);
   }
 
+  /** Whether `stored` is this run of the turn as it stands here: started, and ended, at the same moment. */
+  isSameRunAs(stored: BotTurnEntity): boolean {
+    const momentsOf = (turn: BotTurnEntity) =>
+      [turn.startedAt, turn.endedAt].map((at) => at?.getTime() ?? null).join();
+    return stored.status === this.status && momentsOf(stored) === momentsOf(this);
+  }
+
   /**
    * The system the turn's tools last had to wait on as the turn ended, and
    * until when (`bot-rate-limit.policy.ts`). Not stored on the turn: it is
@@ -483,7 +502,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
 
   /** How it ended. Only a turn that has not ended ends. */
   end(
-    status: 'completed' | 'cancelled' | 'failed',
+    status: BotTurnEndedStatus,
     now: Date,
     outcome: {
       error?: string | null;
@@ -501,7 +520,8 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     this.limited = outcome.limited ?? null;
     this.props.status = status;
     this.props.endedAt = now;
-    this.props.error = status === 'failed' ? fitError(outcome.error ?? 'The turn failed') : null;
+    this.props.error =
+      status === 'failed' ? clipped(outcome.error ?? 'The turn failed', BOT_TURN_ERROR_MAX) : null;
     this.props.failure = status === 'failed' ? (outcome.failure ?? 'other') : null;
     this.props.inputTokens = outcome.inputTokens ?? this.props.inputTokens;
     this.props.outputTokens = outcome.outputTokens ?? this.props.outputTokens;
@@ -534,7 +554,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
 
   /** Who sent the message the turn answers; a turn whose sender's account is gone queues nothing more. */
-  private requireRequester(): string {
+  private requireRequester(): UserId {
     if (!this.props.requestedByUserId) {
       throw new ArgumentInvalidException("The turn's sender no longer has an account");
     }
@@ -582,10 +602,4 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
       throw new ArgumentInvalidException('An answer asks for no answer');
     }
   }
-}
-
-/** `error` cut to `BOT_TURN_ERROR_MAX` characters, an ellipsis marking the cut, never half a pair. */
-function fitError(error: string): string {
-  if (error.length <= BOT_TURN_ERROR_MAX) return error;
-  return `${error.slice(0, BOT_TURN_ERROR_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }

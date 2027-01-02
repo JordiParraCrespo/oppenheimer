@@ -4,11 +4,12 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { accessGrantPrincipalTypes, OrganizationId } from '@oppenheimer/shared';
 
-export type AccessGrantPrincipalType = 'user' | 'team' | 'role';
+export type AccessGrantPrincipalType = (typeof accessGrantPrincipalTypes)[number];
 
 export interface AccessGrantProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   principalType: AccessGrantPrincipalType;
   principalId: string;
   /** A registry subject, e.g. `Project`. */
@@ -20,7 +21,7 @@ export interface AccessGrantProps {
 }
 
 export interface IssueAccessGrantProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   principalType: AccessGrantPrincipalType;
   principalId: string;
   resourceType: string;
@@ -56,7 +57,7 @@ export class AccessGrantEntity extends AggregateRoot<AccessGrantProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 

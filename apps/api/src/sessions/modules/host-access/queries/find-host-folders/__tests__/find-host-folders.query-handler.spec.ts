@@ -1,8 +1,11 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../../../hosts/application/access/host-access.port';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
+import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
 import { recentFoldersFake } from '../../../../../__tests__/sessions-ports.spec-support';
-import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
+import { hostFoldersFake } from '../../../__tests__/host-access-ports.spec-support';
+import type { HostFoldersOutcome } from '../../../application/host-folders.port';
 import { HostFoldersResponseMapper } from '../../../dtos/host-folders-response.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
@@ -19,8 +22,8 @@ import {
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -36,17 +39,20 @@ const LISTING = {
 const RECENT = [{ path: '/home/jordi/notes', lastUsedAt: new Date('2026-10-14T10:00:00Z') }];
 
 function harness(outcome: HostFoldersOutcome) {
-  const hosts: HostAccessPort = {
-    assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-  };
-  const folders: HostFoldersPort = { list: vi.fn().mockResolvedValue(outcome), find: vi.fn() };
+  const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+  const folders = hostFoldersFake({ list: async () => outcome });
   const sessions = recentFoldersFake({ findRecentFolders: async () => RECENT });
   const handler = new FindHostFoldersQueryHandler(hosts, folders, sessions);
   return { hosts, folders, sessions, handler };
 }
 
 const query = (path?: string) =>
-  new FindHostFoldersQuery({ scope: SCOPE, userId: 'user-1', hostId: 'host-1', path });
+  new FindHostFoldersQuery({
+    scope: SCOPE,
+    userId: testId('user-1'),
+    hostId: testId('host-1'),
+    path,
+  });
 
 describe('FindHostFoldersQueryHandler', () => {
   it('answers the runner’s listing and the caller’s own recent folders on that host', async () => {

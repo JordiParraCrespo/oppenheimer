@@ -1,8 +1,13 @@
-import { createHash } from 'node:crypto';
 import type { ComputerAction } from '@oppenheimer/shared/protocol';
 import type { HostComputerOutcome } from '../../../../../sessions/modules/host-access/application/host-computer.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { cut, WORDS_ON_CARD_MAX } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  type HostOutcome,
+  type HostRefusals,
+  refusalIn,
+  refusalSaid,
+} from '../../domain/hosts/bot-host-failure.policy';
 
 /** A `use_computer` call as its words are drawn from: the action and what it carries. */
 export interface ComputerCall {
@@ -24,7 +29,7 @@ export interface ComputerCall {
  * Each refusal the runner makes before it touches the screen: what it means,
  * said plainly, and what to tell the person when only they can change it.
  */
-const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> = {
+const REFUSALS: HostRefusals<{ meaning: string; advice?: string }> = {
   COMPUTER_001: {
     meaning: promptText('computer/tools.refusals-computer-001'),
     advice: promptText('computer/tools.refusals-computer-001-advice'),
@@ -42,6 +47,8 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     advice: promptText('computer/tools.refusals-computer-005-advice'),
   },
 };
+
+export const computerRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, outcome);
 
 /**
  * Any other failure may come after the action (the capture failed), so it is
@@ -103,7 +110,7 @@ export const COMPUTER_ACTION_SPECS: Readonly<Record<ComputerAction, ComputerActi
   type: {
     needs: ['text'],
     missing: 'type needs text.',
-    says: (call) => `Type \`${cut(call.text ?? '', 200)}\` on`,
+    says: (call) => `Type \`${cut(call.text ?? '', WORDS_ON_CARD_MAX)}\` on`,
   },
   key: {
     needs: ['keys'],
@@ -131,7 +138,7 @@ export function computerCallFields(call: ComputerCall): readonly Field[] {
 /** The Needs input card's line: "Click at (640, 412) on the screen of build-02", and what a committing step commits to. */
 export function computerSummary(call: ComputerCall, host: string): string {
   const step = `${COMPUTER_ACTION_SPECS[call.action].says(call)} the screen of ${host}`;
-  return call.commits ? `${step}: ${cut(call.commits, 200)}` : step;
+  return call.commits ? `${step}: ${cut(call.commits, WORDS_ON_CARD_MAX)}` : step;
 }
 
 /**
@@ -164,7 +171,7 @@ export function describeComputer(
     case 'timed_out':
       return promptText('computer/tools.timed-out', { host });
     case 'failed': {
-      const known = REFUSALS[outcome.code];
+      const known = refusalSaid(REFUSALS, outcome.code);
       const code = known ? `${outcome.code}: ${known.meaning}` : outcome.code;
       return [
         `${host} refused (${code}): ${outcome.detail ?? 'no reason given'}.`,
@@ -175,15 +182,4 @@ export function describeComputer(
         .join(' ');
     }
   }
-}
-
-/**
- * The `computer.act` command id of an approved call: the same for every retry
- * of that approval's job, so a worker that crashed after the host clicked
- * gets that action's screen back instead of clicking a second time with no
- * second approval. UUID-shaped, as the link's command ids are.
- */
-export function computerCommandIdOf(approvalId: string): string {
-  const hex = createHash('sha256').update(`computer.act:${approvalId}`).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

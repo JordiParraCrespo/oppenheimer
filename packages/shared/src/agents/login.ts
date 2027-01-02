@@ -1,3 +1,4 @@
+import { escapeRegExp } from '../text/escape-reg-exp.js';
 import type { CodingAgentLoginTarget } from './definition.js';
 
 /**
@@ -22,8 +23,4 @@ export function loginUrlPattern(targets: readonly CodingAgentLoginTarget[]): str
       : `${escapeRegExp(target.host)}(?:/[^\\s]*)?`,
   );
   return `^https://(?:${alternatives.join('|')})$`;
-}
-
-function escapeRegExp(literal: string): string {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

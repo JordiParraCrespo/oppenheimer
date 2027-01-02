@@ -2,8 +2,9 @@ import { Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException, VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import {
@@ -12,7 +13,7 @@ import {
 } from '../../application/skills/bot-skill-curation.resolver';
 import { skillCurationWriteRefusedLog } from '../../application/skills/bot-skill-curation-log.factory';
 import { mergedUsedAt } from '../../domain/skills/bot-skill-curation.policy';
-import { isFinalRefusal } from '../../domain/skills/bot-skill-review.policy';
+import { isFinalRefusal } from '../../domain/turns/bot-provider-hold.policy';
 import { CurateBotSkillsCommand } from './curate-bot-skills.command';
 
 /**
@@ -35,12 +36,13 @@ export class CurateBotSkillsCommandHandler
   constructor(
     private readonly curator: BotSkillCurationResolver,
     private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ organizationId, botId }: CurateBotSkillsCommand): Promise<void> {
     // Before the read: a use the read did not see is at or after it.
-    const readAt = new Date();
-    const curation = await this.curated(organizationId, botId);
+    const readAt = this.clock.now().toDate();
+    const curation = await this.curated(organizationId, botId, readAt);
     if (!curation) return;
     const byName = new Map(curation.skills.map((skill) => [skill.name, skill]));
     let archived = 0;
@@ -96,9 +98,13 @@ export class CurateBotSkillsCommandHandler
   }
 
   /** What to change; null, and no retry, for a refusal no retry gets past. */
-  private async curated(organizationId: string, botId: string): Promise<SkillCuration | null> {
+  private async curated(
+    organizationId: OrganizationId,
+    botId: BotId,
+    now: Date,
+  ): Promise<SkillCuration | null> {
     try {
-      return await this.curator.curate(organizationId, botId, new Date());
+      return await this.curator.curate(organizationId, botId, now);
     } catch (error) {
       if (!(error instanceof BotCompletionError) || !isFinalRefusal(error.failure)) throw error;
       this.logger.warn({ message: 'A skill curation was refused', botId, failure: error.failure });

@@ -1,4 +1,4 @@
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import type { BotId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import type { WhatsappAccountEntity } from './whatsapp-account.entity';
 import type { WhatsappMessageDraft } from './whatsapp-message.types';
@@ -43,7 +43,7 @@ export function sentDraftOf(props: {
   chat: { chatId: string; chatKind: WhatsappChatKind; chatName: string | null };
   text: string;
   sent: { id: string; sentAt: Date };
-  botId: string | null;
+  botId: BotId | null;
   isReply?: boolean;
   quotedId?: string | null;
   /** Set for a voice note: how long it runs. `text` is then what it said. */

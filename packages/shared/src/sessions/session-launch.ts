@@ -1,4 +1,4 @@
-import type { CodingAgentId } from '../agents/catalog.js';
+import type { CodingAgentId, SessionPermission } from '../agents/catalog.js';
 
 /**
  * The body of `POST /sessions` a client of the API builds from what a person
@@ -56,7 +56,7 @@ export interface SessionLaunchInput {
   agent?: CodingAgentId;
   projectId?: string;
   name?: string;
-  permission?: 'ask' | 'auto' | 'full';
+  permission?: SessionPermission;
   model?: string;
   /** Start it hidden from the console's sidebar. */
   hidden?: boolean;
@@ -73,28 +73,24 @@ export function sessionLaunchBody(input: SessionLaunchInput): Record<string, unk
     input.permission || input.model
       ? { launch: { permission: input.permission, model: input.model } }
       : {};
-  const place = input.folder
-    ? { folder: input.folder }
-    : input.checkout
-      ? {
-          checkouts: [
-            {
-              installationId: input.checkout.installationId,
-              githubRepoId: input.checkout.githubRepoId,
-              baseBranch: input.checkout.baseBranch,
-            },
-          ],
-          cwdGithubRepoId: input.checkout.githubRepoId,
-        }
-      : {};
   return {
     hostId: input.hostId,
     agent: input.agent ?? 'claude-code',
     projectId: input.projectId,
     name: input.name,
     prompt: input.task,
-    ...place,
+    ...placeOf(input),
     ...launch,
     ...(input.hidden ? { hidden: true } : {}),
+  };
+}
+
+function placeOf({ folder, checkout }: SessionLaunchInput) {
+  if (folder) return { folder };
+  if (!checkout) return {};
+  const { installationId, githubRepoId, baseBranch } = checkout;
+  return {
+    checkouts: [{ installationId, githubRepoId, baseBranch }],
+    cwdGithubRepoId: githubRepoId,
   };
 }

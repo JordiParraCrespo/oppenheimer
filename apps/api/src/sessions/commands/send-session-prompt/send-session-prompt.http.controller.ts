@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -68,10 +69,11 @@ export class SendSessionPromptHttpController {
   @CloudFollowUpProblemResponses()
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_016' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async send(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Body() body: SendSessionPromptRequest,
   ): Promise<SentSessionPromptResponseDto> {
     const { sessionId, seq } = await this.commandBus.execute<
@@ -89,6 +91,6 @@ export class SendSessionPromptHttpController {
       new FindSessionQuery({ scope, sessionId }),
     );
     // The handler records the entry before it types, so a sent prompt always has one.
-    return { seq: seq ?? 0, session: await this.responses.toResponse(scope, session) };
+    return this.responses.toSentPrompt(scope, session, seq ?? 0);
   }
 }

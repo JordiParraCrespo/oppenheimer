@@ -138,7 +138,8 @@
       "more_many": "+{{count}} líneas",
       "more_other": "+{{count}} líneas",
       "full": "Ver líneas completas",
-      "less": "Ver menos"
+      "less": "Ver menos",
+      "raw": "Ver la salida completa"
     },
     "explored": {
       "read": "Leyó",
@@ -177,6 +178,60 @@
     "navigator": {
       "label": "Mensajes de este chat",
       "working": "Trabajando en ello"
+    },
+    "search": {
+      "results_one": "{{count}} resultado",
+      "results_many": "{{count}} resultados",
+      "results_other": "{{count}} resultados",
+      "resultsAtLeast_one": "{{count}}+ resultado",
+      "resultsAtLeast_many": "{{count}}+ resultados",
+      "resultsAtLeast_other": "{{count}}+ resultados"
+    },
+    "tools": {
+      "done": {
+        "command": "Ejecutó",
+        "plan": "Actualizó su plan",
+        "page": "Consultó",
+        "search": "Buscó en la web",
+        "searchFor": "Buscó en la web «{{query}}»"
+      },
+      "live": {
+        "command": "Ejecutando",
+        "plan": "Actualizando su plan",
+        "page": "Consultando",
+        "search": "Buscando en la web",
+        "searchFor": "Buscando en la web «{{query}}»",
+        "tool": "Usando {{name}}",
+        "agents_one": "Ejecutando {{count}} subagente",
+        "agents_many": "Ejecutando {{count}} subagentes",
+        "agents_other": "Ejecutando {{count}} subagentes",
+        "agentsDone_one": "Ejecutando {{count}} subagente · terminados: {{done}}",
+        "agentsDone_many": "Ejecutando {{count}} subagentes · terminados: {{done}}",
+        "agentsDone_other": "Ejecutando {{count}} subagentes · terminados: {{done}}"
+      },
+      "group": {
+        "command_one": "Ejecutó {{count}} comando",
+        "command_many": "Ejecutó {{count}} comandos",
+        "command_other": "Ejecutó {{count}} comandos",
+        "page_one": "Consultó {{count}} página",
+        "page_many": "Consultó {{count}} páginas",
+        "page_other": "Consultó {{count}} páginas",
+        "search_one": "Buscó en la web {{count}} vez",
+        "search_many": "Buscó en la web {{count}} veces",
+        "search_other": "Buscó en la web {{count}} veces",
+        "agents_one": "Ejecutó {{count}} subagente",
+        "agents_many": "Ejecutó {{count}} subagentes",
+        "agents_other": "Ejecutó {{count}} subagentes",
+        "tools_one": "Usó {{count}} herramienta",
+        "tools_many": "Usó {{count}} herramientas",
+        "tools_other": "Usó {{count}} herramientas"
+      },
+      "failed": "error",
+      "failedCount_one": "{{count}} con error",
+      "failedCount_many": "{{count}} con error",
+      "failedCount_other": "{{count}} con error",
+      "explored": "Explorado",
+      "exploring": "Explorando"
     }
   },
   "search": {

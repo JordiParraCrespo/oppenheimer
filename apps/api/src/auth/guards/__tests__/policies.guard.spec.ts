@@ -4,6 +4,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpContext, routeDeclaring } from '../../../__tests__/http-context.spec-support';
+import { abilityFake } from '../../__tests__/auth-ports.spec-support';
 import type { AbilityPort } from '../../application/ability.port';
 import { CHECK_POLICIES_KEY } from '../../decorators/check-policies.decorator';
 import { AuthErrors } from '../../domain/auth.errors';
@@ -20,14 +21,13 @@ describe('PoliciesGuard', () => {
   let abilities: AbilityPort;
 
   beforeEach(() => {
-    abilities = {
+    abilities = abilityFake({
       forRequest: vi
         .fn()
         .mockResolvedValue(
           defineAbilitiesFromPermissions([{ action: 'read', subject: 'Project' }]),
         ),
-      permissionsForUser: vi.fn(),
-    };
+    });
   });
 
   it('allows a route whose policy the caller satisfies', async () => {

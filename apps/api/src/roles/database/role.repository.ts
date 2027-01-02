@@ -3,13 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type AggregateID, OutboxService, Paginated } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
 import { RoleNameTakenError } from '../application/role-errors.factory';
 import type { RoleEntity } from '../domain/role.entity';
-import { bumpForRole } from './authz-version.repository';
+import { bumpForNewRoles, bumpForRole } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
-import type { FindRolesParams, RoleRepositoryPort } from './role.repository.port';
+import type { FindRolesParams, RoleKey, RoleRepositoryPort } from './role.repository.port';
 import { RoleMapper } from './roles.mapper';
 
 /** The names the migration gives the two indexes: a global role's name, and one in an organization. */
@@ -17,8 +18,8 @@ const NAME_CONSTRAINTS: readonly string[] = ['UQ_role_global_name', 'UQ_role_org
 
 /**
  * Every write also bumps the authorization version that covers the role, in
- * the same transaction (`bumpForRole`): a role's rules are cached by version,
- * and an edit that did not move the version would leave a revoked permission
+ * the same transaction (`bumpForNewRoles` for a create, `bumpForRole` for the
+ * rest): a role's rules are cached by version, and an edit that did not move the version would leave a revoked permission
  * live until the cache entry expired.
  */
 @Injectable()
@@ -41,10 +42,11 @@ export class RoleRepository implements RoleRepositoryPort {
         // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
         // represent the free-form `permissions` jsonb (Record<string, unknown>).
         await repository.insert(records as Parameters<typeof repository.insert>[0]);
-        for (const role of entities) {
-          await bumpForRole(manager, versioned(role));
-          await this.outbox.stageEvents(manager, role.domainEvents);
-        }
+        await bumpForNewRoles(manager, entities.map(versioned));
+        await this.outbox.stageEvents(
+          manager,
+          entities.flatMap((role) => role.domainEvents),
+        );
       });
     } catch (error) {
       // The caller checks the name first; a create racing it is refused here.
@@ -56,13 +58,16 @@ export class RoleRepository implements RoleRepositoryPort {
     for (const role of entities) role.clearEvents();
   }
 
-  async edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>> {
+  async edit(
+    { id, organizationId }: RoleKey,
+    change: (role: RoleEntity) => void,
+  ): Promise<Option<RoleEntity>> {
     // A transaction whether or not the edit raised an event, as in `insert`.
     return this.outbox.transaction(async (manager) => {
       const repository = manager.getRepository(RoleOrmEntity);
       // Not `FOR UPDATE`: the role may still be assigned while it is edited.
       const record = await repository.findOne({
-        where: { id },
+        where: { id, organizationId: organizationId ?? IsNull() },
         lock: { mode: 'for_no_key_update' },
       });
       if (!record) return None;
@@ -77,21 +82,27 @@ export class RoleRepository implements RoleRepositoryPort {
     });
   }
 
-  async findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
+  async findOneById(
+    id: string,
+    organizationId?: OrganizationId | null,
+  ): Promise<Option<RoleEntity>> {
     const record = await this.repository.findOne({
       where: scopedWhere({ id }, organizationId),
     });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOneByName(name: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
+  async findOneByName(
+    name: string,
+    organizationId?: OrganizationId | null,
+  ): Promise<Option<RoleEntity>> {
     const record = await this.repository.findOne({
       where: scopedWhere({ name }, organizationId),
     });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByIds(ids: string[], organizationId?: string | null): Promise<RoleEntity[]> {
+  async findByIds(ids: string[], organizationId?: OrganizationId | null): Promise<RoleEntity[]> {
     if (ids.length === 0) return [];
     const records = await this.repository.find({
       where: scopedWhere({ id: In(ids) }, organizationId),
@@ -135,7 +146,7 @@ export class RoleRepository implements RoleRepositoryPort {
       // The role before its version, the order `edit` takes them in: the other
       // way round, a deletion and an edit at once deadlock.
       const record = await repository.findOne({
-        where: { id },
+        where: { id, organizationId: entity.organizationId ?? IsNull() },
         lock: { mode: 'pessimistic_write' },
       });
       if (!record) return false;
@@ -143,7 +154,7 @@ export class RoleRepository implements RoleRepositoryPort {
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
       const { affected } = await repository.delete({ id });
-      // The row is locked, so this is a fault; throwing takes the bump back.
+      // allow(plain-error): the row is locked above, so one is deleted; throwing takes the bump back
       if (affected !== 1) throw new Error(`Deleting role ${id} removed ${affected} rows, not 1`);
       await this.outbox.stageEvents(manager, entity.domainEvents);
       entity.clearEvents();
@@ -157,13 +168,13 @@ function isNameTaken(error: unknown): boolean {
   return constraint !== null && NAME_CONSTRAINTS.includes(constraint);
 }
 
-function versioned(role: RoleEntity): { id: string; organizationId: string | null } {
+function versioned(role: RoleEntity): RoleKey {
   return { id: role.id as string, organizationId: role.organizationId };
 }
 
 function scopedWhere(
   where: FindOptionsWhere<RoleOrmEntity>,
-  organizationId?: string | null,
+  organizationId?: OrganizationId | null,
 ): FindOptionsWhere<RoleOrmEntity> | FindOptionsWhere<RoleOrmEntity>[] {
   if (organizationId === undefined) return where;
   if (organizationId === null) return { ...where, organizationId: IsNull() };
@@ -185,7 +196,7 @@ function scopedWhere(
  */
 function searchWhere(
   search: string | undefined,
-  organizationId?: string | null,
+  organizationId?: OrganizationId | null,
 ): FindOptionsWhere<RoleOrmEntity> | FindOptionsWhere<RoleOrmEntity>[] {
   if (!search) return scopedWhere({}, organizationId);
 

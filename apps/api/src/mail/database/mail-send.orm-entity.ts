@@ -1,5 +1,11 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { MailPlan } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import {
+  MAIL_PLAN_KINDS,
+  MAIL_SUBJECT_MAX,
+  type MailPlan,
+  type MailPlanKind,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -9,6 +15,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { MAIL_SEND_STATUSES, type MailSendStatus } from '../domain/mail-send.entity';
 
 /**
  * One message a bot sent from a person's Gmail: claimed before Gmail is asked,
@@ -20,36 +27,33 @@ import {
 @Index('IDX_mail_send_connection_created', ['connectionId', 'createdAt'])
 @Index('IDX_mail_send_user_updated', ['organizationId', 'userId', 'updatedAt'])
 @Index('IDX_mail_send_due', ['scheduledFor'], { where: `"status" = 'scheduled'` })
-@Check(
-  'CHK_mail_send_status',
-  `"status" IN ('scheduled', 'sending', 'sent', 'failed', 'cancelled')`,
-)
+@Check('CHK_mail_send_status', `"status" IN (${sqlList(MAIL_SEND_STATUSES)})`)
 @Check(
   'CHK_mail_send_scheduled',
   `"status" <> 'scheduled' OR ("scheduledFor" IS NOT NULL AND "plan" IS NOT NULL)`,
 )
-@Check('CHK_mail_send_kind', `"kind" IN ('new', 'reply', 'reply_all', 'forward', 'draft')`)
+@Check('CHK_mail_send_kind', `"kind" IN (${sqlList(MAIL_PLAN_KINDS)})`)
 export class MailSendOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'uuid', nullable: true })
   connectionId!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   @Column({ type: 'uuid' })
   approvalId!: string;
 
   @Column({ type: 'varchar', length: 16 })
-  kind!: 'new' | 'reply' | 'reply_all' | 'forward' | 'draft';
+  kind!: MailPlanKind;
 
   @Column({ type: 'varchar', length: 320 })
   accountEmail!: string;
@@ -57,11 +61,11 @@ export class MailSendOrmEntity {
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   recipients!: string[];
 
-  @Column({ type: 'varchar', length: 998 })
+  @Column({ type: 'varchar', length: MAIL_SUBJECT_MAX })
   subject!: string;
 
   @Column({ type: 'varchar', length: 16 })
-  status!: 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled';
+  status!: MailSendStatus;
 
   @Column({ type: 'varchar', length: 64, nullable: true })
   gmailMessageId!: string | null;

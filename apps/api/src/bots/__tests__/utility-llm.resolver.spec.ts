@@ -8,14 +8,13 @@
  */
 
 import { type LlmCompletion, LlmService } from '@oppenheimer/backend-llm';
-import type { UtilityModelSettings } from '@oppenheimer/shared';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { botDefaultModel, type UtilityModelSettings } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
 import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/model-access/utility-llm.resolver';
-import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
-import { turnCredentialsFake } from './bots-ports.spec-support';
+import { turnCredentialsFake, utilityModelSettingsRepositoryFake } from './bots-ports.spec-support';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
 
@@ -40,13 +39,12 @@ function resolverWith(options: {
   opens?: boolean;
   server?: boolean;
 }) {
-  const settings: UtilityModelSettingsRepositoryPort = {
-    find: vi.fn(async () => {
+  const settings = utilityModelSettingsRepositoryFake({
+    find: async () => {
       if (options.choice instanceof Error) throw options.choice;
       return options.choice ?? { provider: null, model: null };
-    }),
-    put: vi.fn(),
-  };
+    },
+  });
   const credentials: Pick<TurnCredentialsPort, 'has' | 'forTurn'> = {
     has: vi.fn(async () => options.held ?? false),
     forTurn: vi.fn(async () => {
@@ -67,12 +65,15 @@ function resolverWith(options: {
 describe('UtilityLlmResolver', () => {
   it('runs on the server’s model when the workspace chose nothing', async () => {
     const { resolver, server } = resolverWith({ server: true });
-    await expect(resolver.for('org-1', NOW)).resolves.toEqual({ llm: server, sampling: true });
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toEqual({
+      llm: server,
+      sampling: true,
+    });
   });
 
   it('has no model on automatic when the server has none', async () => {
     const { resolver } = resolverWith({ server: false });
-    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toBeNull();
   });
 
   it('runs on the workspace’s own credential at the model it chose, without sampling settings', async () => {
@@ -81,7 +82,7 @@ describe('UtilityLlmResolver', () => {
       held: true,
       server: true,
     });
-    const utility = await resolver.for('org-1', NOW);
+    const utility = await resolver.for(testId('org-1'), NOW);
     expect(utility).toMatchObject({ model: 'claude-haiku-5-5', sampling: false });
     expect(utility?.llm.isConfigured()).toBe(true);
     expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'anthropic', NOW);
@@ -92,7 +93,7 @@ describe('UtilityLlmResolver', () => {
       choice: { provider: 'glm', model: 'retired-model' },
       held: true,
     });
-    await expect(resolver.for('org-1', NOW)).resolves.toMatchObject({
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toMatchObject({
       model: botDefaultModel('glm').id,
     });
   });
@@ -103,7 +104,7 @@ describe('UtilityLlmResolver', () => {
       held: false,
       server: true,
     });
-    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toBeNull();
   });
 
   it('sends nothing when the chosen provider’s credential is there but will not open', async () => {
@@ -113,16 +114,16 @@ describe('UtilityLlmResolver', () => {
       opens: false,
       server: true,
     });
-    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toBeNull();
   });
 
   it('sends nothing when the workspace chose off, even with a server model', async () => {
     const { resolver } = resolverWith({ choice: { provider: 'off', model: null }, server: true });
-    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toBeNull();
   });
 
   it('sends nothing when the choice cannot be read, rather than assume automatic', async () => {
     const { resolver } = resolverWith({ choice: new Error('connection reset'), server: true });
-    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
+    await expect(resolver.for(testId('org-1'), NOW)).resolves.toBeNull();
   });
 });

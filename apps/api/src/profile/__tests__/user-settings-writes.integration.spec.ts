@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { SetAttentionIdleCommand } from '../commands/set-attention-idle/set-attention-idle.command';
@@ -23,7 +24,7 @@ describe('writes to a user’s settings (integration)', () => {
   const STATEMENT = /"user_settings"/;
 
   let writes: InterleavedWrites;
-  let userId: string;
+  let userId: UserId;
 
   beforeAll(async () => {
     writes = await InterleavedWrites.open([UserSettingsOrmEntity]);
@@ -34,7 +35,7 @@ describe('writes to a user’s settings (integration)', () => {
   });
 
   beforeEach(async () => {
-    userId = randomUUID();
+    userId = newId();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ada Lovelace', $2, 'Ada', 'Lovelace')`,
@@ -50,7 +51,7 @@ describe('writes to a user’s settings (integration)', () => {
     );
 
   const setRemoteControl = (on: DataSource, enabled = true) =>
-    new SetClaudeRemoteControlCommandHandler(settingsOn(on)).execute(
+    new SetClaudeRemoteControlCommandHandler(settingsOn(on), systemClock).execute(
       new SetClaudeRemoteControlCommand({ userId, enabled }),
     );
 
@@ -65,14 +66,14 @@ describe('writes to a user’s settings (integration)', () => {
   const COMMANDS = {
     'the settings pane': {
       run: (on: DataSource) =>
-        new UpdateUserSettingsCommandHandler(settingsOn(on)).execute(
+        new UpdateUserSettingsCommandHandler(settingsOn(on), systemClock).execute(
           new UpdateUserSettingsCommand({ userId, ...PANE }),
         ),
       saved: PANE,
     },
     'the idle threshold': {
       run: (on: DataSource) =>
-        new SetAttentionIdleCommandHandler(settingsOn(on)).execute(
+        new SetAttentionIdleCommandHandler(settingsOn(on), systemClock).execute(
           new SetAttentionIdleCommand({ userId, seconds: 120 }),
         ),
       saved: { attentionIdleSeconds: 120 },
@@ -94,6 +95,19 @@ describe('writes to a user’s settings (integration)', () => {
   async function createRow(): Promise<void> {
     await writes.rival.query(`INSERT INTO "user_settings" ("userId") VALUES ($1)`, [userId]);
   }
+
+  // What the hosts are told: a wrong answer shows a person's sessions in the
+  // Claude app after they said no.
+  it('reads the Claude app switch as saved, and as none before a first save', async () => {
+    const settings = settingsOn(writes.subject);
+    expect((await settings.findClaudeRemoteControl(userId)).isNone()).toBe(true);
+
+    await setRemoteControl(writes.subject);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(true);
+
+    await setRemoteControl(writes.subject, false);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(false);
+  });
 
   describe.each([
     { at: 'on an account with settings', hasRow: true, skip: 0 },

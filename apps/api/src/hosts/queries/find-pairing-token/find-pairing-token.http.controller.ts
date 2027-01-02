@@ -58,9 +58,9 @@ export class FindPairingTokenHttpController {
     const { token, host } = await this.queryBus.execute<FindPairingTokenQuery, PairingTokenStatus>(
       new FindPairingTokenQuery({ scope, tokenId: id }),
     );
-    return {
-      ...this.tokens.toResponse(token),
-      host: host ? this.hosts.toResponse(host.host, host) : null,
-    };
+    return this.tokens.toStatusResponse(
+      token,
+      host ? this.hosts.toResponse(host.host, host) : null,
+    );
   }
 }

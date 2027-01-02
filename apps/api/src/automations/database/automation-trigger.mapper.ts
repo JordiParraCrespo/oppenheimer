@@ -1,12 +1,9 @@
 import { type GmailTrackDto, gmailTrackSchema } from '@oppenheimer/shared';
-import {
-  SCHEDULE_FREQUENCIES,
-  type ScheduleFrequency,
-  type TriggerFilter,
-} from '@oppenheimer/shared/automations';
+import type { TriggerFilter } from '@oppenheimer/shared/automations';
+import { recordOf } from '@oppenheimer/shared/json';
 import type { AutomationEntity } from '../domain/automation.entity';
-import type { AutomationTriggerProps, ScheduleTriggerConfig } from '../domain/automation.types';
-import { asRecord, oneOf } from '../infrastructure/stored-json.util';
+import type { AutomationTriggerProps } from '../domain/automation.types';
+import { storedScheduleOf, storedTimeZoneOf } from '../domain/stored-automation.policy';
 import type { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
 
 /** A stored trigger's track, or null for one saved before tracking or no longer valid. */
@@ -22,24 +19,15 @@ export function storedTrack(value: unknown): GmailTrackDto | null {
  */
 export class AutomationTriggerMapper {
   static toDomain(record: AutomationTriggerOrmEntity): AutomationTriggerProps {
-    const config = asRecord(record.config);
+    const config = recordOf(record.config);
     if (record.source === 'schedule') {
-      const schedule: ScheduleTriggerConfig = {
-        frequency: oneOf<ScheduleFrequency>(SCHEDULE_FREQUENCIES, config.frequency) ?? 'daily',
-        hour: Number(config.hour ?? 9),
-        minute: Number(config.minute ?? 0),
-        ...(Array.isArray(config.days) ? { days: config.days.map(Number) } : {}),
-        ...(typeof config.dayOfMonth === 'number' ? { dayOfMonth: config.dayOfMonth } : {}),
-        ...(typeof config.date === 'string' ? { date: config.date } : {}),
-        ...(typeof config.expression === 'string' ? { expression: config.expression } : {}),
-      };
       return {
         id: record.id,
         position: record.position,
         source: 'schedule',
         eventType: 'schedule',
-        config: schedule,
-        timezone: record.timezone ?? 'UTC',
+        config: storedScheduleOf(config),
+        timezone: storedTimeZoneOf(record.timezone),
         nextFireAt: record.nextFireAt ? new Date(record.nextFireAt) : null,
       };
     }
@@ -54,7 +42,7 @@ export class AutomationTriggerMapper {
         nextFireAt: null,
       };
     }
-    const filter = asRecord(config.filter);
+    const filter = recordOf(config.filter);
     const stored: TriggerFilter =
       filter.op === 'equals' && typeof filter.value === 'string'
         ? { op: 'equals', value: filter.value }

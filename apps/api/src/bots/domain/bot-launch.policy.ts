@@ -1,6 +1,13 @@
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
-import { type BotProvider, botEffortLevelFor, botModelOf } from '@oppenheimer/shared';
+import {
+  BOT_RUNTIMES,
+  type BotProvider,
+  type BotRuntime,
+  botEffortLevelFor,
+  botModelOf,
+} from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 
 /** What runs a bot's turns: who answers it, on which model, at which effort. */
 export interface BotEngine {
@@ -29,11 +36,16 @@ export class BotModelUnsupportedException extends ArgumentInvalidException {}
  */
 export function resolveBotEngine(current: BotEngine, edit: BotEngineEdit): BotEngine {
   const provider = edit.provider ?? current.provider;
-  const sameProvider = provider === current.provider;
-  const model = edit.model !== undefined ? edit.model : sameProvider ? current.model : null;
+  const kept = provider === current.provider ? current : { model: null, effort: null };
+  const model = edit.model !== undefined ? edit.model : kept.model;
   if (botModelOf(provider, model) === undefined) {
     throw new BotModelUnsupportedException(`${model} is not a ${provider} model`);
   }
-  const effort = edit.effort !== undefined ? edit.effort : sameProvider ? current.effort : null;
+  const effort = edit.effort !== undefined ? edit.effort : kept.effort;
   return { provider, model, effort: botEffortLevelFor(provider, model, effort) };
+}
+
+/** Where a stored bot's turns run; a runtime this build does not know is this one, never somebody's machine. */
+export function botRuntimeOf(stored: string): BotRuntime {
+  return oneOf(BOT_RUNTIMES, stored) ?? 'oppenheimer';
 }

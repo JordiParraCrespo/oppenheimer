@@ -9,6 +9,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
+import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -30,13 +32,13 @@ import type { TaskActivityFields } from '../../../domain/subscriptions/bot-task-
 import { WakeOnTaskActivityCommand } from '../wake-on-task-activity.command';
 import { WakeOnTaskActivityCommandHandler } from '../wake-on-task-activity.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function following(): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPlan({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     scope: 'project',
     resourceId: 'project-1',
     taskEvents: BOT_TASK_WAKE_DEFAULT,
@@ -50,14 +52,14 @@ function following(): BotSubscriptionEntity {
 function change(overrides: Partial<TaskActivityFields> = {}): TaskActivityFields {
   return {
     eventId: 'evt-1',
-    taskId: 'task-1',
+    taskId: testId('task-1'),
     kind: 'completed',
-    projectId: 'project-1',
+    projectId: testId('project-1'),
     milestoneId: null,
     title: 'Ship the docs',
     from: 'doing',
     to: 'done',
-    actor: { type: 'user', userId: 'owner-1' },
+    actor: { type: 'user', userId: testId('owner-1') },
     ...overrides,
   };
 }
@@ -72,7 +74,7 @@ function setup(
   const stored = options.stored === undefined ? following() : options.stored;
   const subscriptions = watched(
     botSubscriptionRepositoryFake({
-      findForWake: async () => stored,
+      findForWake: async () => Option(stored),
       countWake: async () => undefined,
       end: async () => true,
     }),
@@ -133,9 +135,17 @@ describe('WakeOnTaskActivityCommandHandler', () => {
 
   it("does not wake the bot for its own move, nor for a change it didn't name", async () => {
     const { run, turns } = setup();
-    await run({ actor: { type: 'agent', userId: 'owner-1', agentId: 'bot-1' } });
+    await run({ actor: { type: 'agent', userId: testId('owner-1'), agentId: 'bot-1' } });
     await run({ kind: 'rescheduled' });
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
+  });
+
+  // A subscription ended before its event arrived is nothing to wake for, and no failed job.
+  it('is done for a subscription that is gone', async () => {
+    const { run, turns, subscriptions } = setup({ stored: null });
+    await run();
+    expect(turns.enqueueOnce).not.toHaveBeenCalled();
+    expect(subscriptions.end).not.toHaveBeenCalled();
   });
 
   it('ends the subscription once its owner can no longer read the project', async () => {
@@ -147,9 +157,9 @@ describe('WakeOnTaskActivityCommandHandler', () => {
 
   it('leaves a session subscription alone', async () => {
     const session = BotSubscriptionEntity.subscribe({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      sessionId: 'session-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      sessionId: testId('session-1'),
       originTurnId: null,
       purpose: null,
       until: 'closed',

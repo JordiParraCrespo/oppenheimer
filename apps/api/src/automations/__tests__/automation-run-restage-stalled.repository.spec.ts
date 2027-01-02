@@ -1,6 +1,7 @@
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type AutomationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
@@ -16,7 +17,7 @@ import { AutomationRunRepository } from '../database/automation-run.repository';
  * harness answers in the driver's shape; a sweep written against the convenient one
  * fails here.
  */
-function harness(rows: { id: string; automationId: string; cause: string }[]) {
+function harness(rows: { id: string; automationId: AutomationId; cause: string }[]) {
   const staged: { queue: string; jobName: string; payload: Record<string, unknown> }[] = [];
   const manager = entityManagerFake({
     query: async (sql: string) => {
@@ -46,8 +47,8 @@ const SWEEP = {
 };
 
 const due = [
-  { id: 'run-1', automationId: 'automation-1', cause: 'schedule' },
-  { id: 'run-2', automationId: 'automation-2', cause: 'event' },
+  { id: 'run-1', automationId: testId<AutomationId>('automation-1'), cause: 'schedule' },
+  { id: 'run-2', automationId: testId<AutomationId>('automation-2'), cause: 'event' },
 ];
 
 describe('AutomationRunRepository.restageStalled', () => {

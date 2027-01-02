@@ -34,11 +34,10 @@ import { ContinueBotGoalCommand } from './continue-bot-goal.command';
  * (`isDecidedTurn`: this job run twice, or the owner resumed it while the turn
  * ran), decide (`goalDecision`), ask the reviewer only when the bot claimed
  * the goal met (`BotGoalReviewResolver`), act. The goal is read again after
- * the review, which takes a model call: one ended, paused, replaced or moved
- * on by another delivery of the same end meanwhile is left as it is. Going on
- * queues the next continuation as the bot's owner, the goal's count claimed in
- * the same transaction as the queued turn; a pause is one conditional write
- * with its line. Ending goes through `BotGoalResolver`.
+ * the review, which takes a model call: one that ended, was replaced or moved
+ * on meanwhile (`isStill`) is left as it is. Going on queues the next
+ * continuation as the bot's owner, the goal's count claimed in the queued
+ * turn's transaction; a pause is one conditional write with its line.
  */
 @CommandHandler(ContinueBotGoalCommand)
 export class ContinueBotGoalCommandHandler
@@ -57,8 +56,9 @@ export class ContinueBotGoalCommandHandler
     const run = await this.turns.findForRun(turnId);
     if (run.isNone() || !run.unwrap().endedAt) return;
     const ended = run.unwrap();
-    const found = await this.goals.findForBot(ended.organizationId, ended.botId);
-    if (!found || !isGoalTurn(found, ended)) return;
+    const held = await this.goals.findForBot(ended.organizationId, ended.botId);
+    if (held.isNone() || !isGoalTurn(held.unwrap(), ended)) return;
+    const found = held.unwrap();
     // Counted first and once, whatever became of the goal since the turn ran
     // (paused, resumed, moved on): the add is keyed on the turn.
     await this.goals.countTurnSpend(found, {
@@ -66,8 +66,10 @@ export class ContinueBotGoalCommandHandler
       tokens: ended.inputTokens + ended.outputTokens,
       calledTools: await this.messages.turnCalledTools(ended.organizationId, ended.id),
     });
-    const goal = await this.goals.findForBot(ended.organizationId, ended.botId);
-    if (goal?.id !== found.id || isDecidedTurn(goal, ended) || goal.paused) return;
+    const reread = await this.goals.findForBot(ended.organizationId, ended.botId);
+    if (reread.isNone()) return;
+    const goal = reread.unwrap();
+    if (goal.id !== found.id || isDecidedTurn(goal, ended) || goal.paused) return;
 
     const { organizationId, provider, failure } = ended;
     const keyLeft = await this.credentials.keyLeftAfter(organizationId, provider, failure);
@@ -82,10 +84,8 @@ export class ContinueBotGoalCommandHandler
       outcome = decision;
     } else if (decision.kind === 'review') {
       const verdict = await this.reviewer.review(goal, ended.id);
-      // Still this goal at the count it was loaded at: another end, a Stop or
-      // the owner may have moved it while the reviewer answered.
-      const current = await this.goals.findForBot(goal.organizationId, goal.botId);
-      if (current?.id !== goal.id || current.continuations !== goal.continuations) return;
+      const latest = await this.goals.findForBot(goal.organizationId, goal.botId);
+      if (latest.isNone() || !goal.isStill(latest.unwrap())) return;
       outcome = goalOutcome(goal, verdict, await this.goalsOf.continuationProps(goal));
     } else {
       outcome = continueOrStop(await this.goalsOf.continuationProps(goal), null);

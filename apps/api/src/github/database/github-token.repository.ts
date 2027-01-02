@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { UserId } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import {
   byInstant,
@@ -30,12 +32,12 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     private readonly pins: Repository<GithubTokenPinOrmEntity>,
   ) {}
 
-  async findOwn(userId: string): Promise<GithubTokenRecord[]> {
+  async findOwn(userId: UserId): Promise<GithubTokenRecord[]> {
     const rows = await this.tokens.find({ where: { userId }, order: { createdAt: 'ASC' } });
     return rows.map(toRecord);
   }
 
-  findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>> {
+  findOwnPage(userId: UserId, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>> {
     // IDX_github_token_user_created.
     const query = this.tokens
       .createQueryBuilder('token')
@@ -43,30 +45,30 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     return readListPage(query, TOKENS_ORDER, page, toRecord);
   }
 
-  async findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null> {
+  async findOneOwn(userId: UserId, id: string): Promise<Option<GithubTokenRecord>> {
     const row = await this.tokens.findOne({ where: { userId, id } });
-    return row ? toRecord(row) : null;
+    return row ? Some(toRecord(row)) : None;
   }
 
   async insert(
     token: Omit<GithubTokenRecord, 'id' | 'createdAt' | 'refusedAt'>,
   ): Promise<{ id: string } | 'label_taken'> {
     try {
-      const saved = await this.tokens.save(
-        this.tokens.create({
-          ...token,
-          githubUserId: String(token.githubUserId),
-          refusedAt: null,
-        }),
-      );
-      return { id: saved.id };
+      const record = this.tokens.create({
+        ...token,
+        githubUserId: String(token.githubUserId),
+        refusedAt: null,
+      });
+      // The insert writes the id the database gave back into the record.
+      await this.tokens.insert(record);
+      return { id: record.id };
     } catch (error) {
       if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;
     }
   }
 
-  async relabel(userId: string, id: string, label: string): Promise<boolean | 'label_taken'> {
+  async relabel(userId: UserId, id: string, label: string): Promise<boolean | 'label_taken'> {
     try {
       const result = await this.tokens.update({ userId, id }, { label });
       return result.affected === 1;
@@ -76,7 +78,7 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     }
   }
 
-  async recordCheck(userId: string, id: string, check: GithubTokenCheck): Promise<boolean> {
+  async recordCheck(userId: UserId, id: string, check: GithubTokenCheck): Promise<boolean> {
     const result = await this.tokens.update(
       { userId, id },
       { ...check, githubUserId: String(check.githubUserId), refusedAt: null },
@@ -84,28 +86,28 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     return result.affected === 1;
   }
 
-  async recordRefusal(userId: string, id: string, at: Date): Promise<void> {
+  async recordRefusal(userId: UserId, id: string, at: Date): Promise<void> {
     await this.tokens.update({ userId, id }, { refusedAt: at });
   }
 
-  async delete(userId: string, id: string): Promise<boolean> {
+  async delete(userId: UserId, id: string): Promise<boolean> {
     const result = await this.tokens.delete({ userId, id });
     return result.affected === 1;
   }
 
-  async findPins(userId: string): Promise<GithubTokenPinRecord[]> {
+  async findPins(userId: UserId): Promise<GithubTokenPinRecord[]> {
     const rows = await this.pins.find({ where: { userId } });
     return rows.map((row) => ({ githubRepoId: Number(row.githubRepoId), tokenId: row.tokenId }));
   }
 
-  async pin(userId: string, pin: GithubTokenPinRecord): Promise<void> {
+  async pin(userId: UserId, pin: GithubTokenPinRecord): Promise<void> {
     await this.pins.upsert(
       { userId, githubRepoId: String(pin.githubRepoId), tokenId: pin.tokenId },
       { conflictPaths: ['userId', 'githubRepoId'] },
     );
   }
 
-  async unpin(userId: string, githubRepoId: number): Promise<void> {
+  async unpin(userId: UserId, githubRepoId: number): Promise<void> {
     await this.pins.delete({ userId, githubRepoId: String(githubRepoId) });
   }
 }

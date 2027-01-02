@@ -2,20 +2,30 @@ import { createHash, generateKeyPairSync, type KeyObject, randomUUID, sign } fro
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { EmailService } from '@oppenheimer/backend-email';
-import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
+import {
+  type HostFactsDto,
+  type HostId,
+  hostIdSchema,
+  QUEUE_NAMES,
+  type UserId,
+} from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { z } from 'zod';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/claude-accounts/host-claude-accounts.port';
 import type { HostPresencePort } from '../application/presence/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
+import { HostMetadataRepository } from '../database/host-metadata.repository';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
 import {
@@ -53,7 +63,7 @@ describe('Hosts & pairing (integration)', () => {
   let hosts: HostRepositoryPort;
 
   /** Signed-in owner of the hosts under test. */
-  let user: { id: string; email: string; sessionToken: string };
+  let user: { id: UserId; email: string; sessionToken: string };
 
   /** The control plane's own key, so `fingerprint` in a response is checkable. */
   const controlPlane = generateKeyPairSync('ed25519');
@@ -157,7 +167,7 @@ describe('Hosts & pairing (integration)', () => {
     const sessionToken = response.headers.get('set-auth-token');
     expect(sessionToken).toBeTruthy();
 
-    const payload = (await response.json()) as { user: { id: string; email: string } };
+    const payload = (await response.json()) as { user: { id: UserId; email: string } };
     if (verified) {
       await dataSource.query('UPDATE "user" SET "emailVerified" = true WHERE "id" = $1', [
         payload.user.id,
@@ -229,7 +239,7 @@ describe('Hosts & pairing (integration)', () => {
   }
 
   /** The boot assertion the runner signs on every dial. */
-  function bootAssertion(privateKey: KeyObject, hostId: string, jti = randomJti()) {
+  function bootAssertion(privateKey: KeyObject, hostId: HostId, jti = randomJti()) {
     const now = Math.floor(Date.now() / 1000);
     const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(
@@ -500,7 +510,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       await register(minted.secret, hostKey());
 
-      const rows: { redeemedFromIp: string | null; redeemedHostId: string | null }[] =
+      const rows: { redeemedFromIp: string | null; redeemedHostId: HostId | null }[] =
         await dataSource.query(
           'SELECT "redeemedFromIp", "redeemedHostId" FROM "host_pairing_token" WHERE "id" = $1',
           [minted.id],
@@ -569,7 +579,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const hostId = registered.body?.hostId as string;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
 
       const first = await call('/api/v1/hosts/self', {
         method: 'DELETE',
@@ -592,7 +602,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const assertion = bootAssertion(key.privateKey, registered.body?.hostId as string);
+      const assertion = bootAssertion(key.privateKey, hostIdSchema.parse(registered.body?.hostId));
 
       const first = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
       const replay = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
@@ -610,7 +620,7 @@ describe('Hosts & pairing (integration)', () => {
 
       const forged = await call('/api/v1/hosts/self', {
         method: 'DELETE',
-        token: bootAssertion(stranger.privateKey, registered.body?.hostId as string),
+        token: bootAssertion(stranger.privateKey, hostIdSchema.parse(registered.body?.hostId)),
       });
 
       expect(forged.status).toBe(401);
@@ -623,7 +633,7 @@ describe('Hosts & pairing (integration)', () => {
       const registered = await register(minted.secret, key);
 
       const listed = await call('/api/v1/hosts', {
-        token: bootAssertion(key.privateKey, registered.body?.hostId as string),
+        token: bootAssertion(key.privateKey, hostIdSchema.parse(registered.body?.hostId)),
       });
 
       // A machine holds no permissions of its own, so `hosts:read` refuses it.
@@ -649,7 +659,7 @@ describe('Hosts & pairing (integration)', () => {
    * the same entry the runner link calls.
    */
   describe('host metadata', () => {
-    let hostId: string;
+    let hostId: HostId;
     let presence: HostPresencePort;
     let metadata: HostMetadataRepositoryPort;
 
@@ -669,7 +679,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken('Metadata box');
       const registered = await register(minted.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      hostId = registered.body?.hostId as string;
+      hostId = hostIdSchema.parse(registered.body?.hostId);
     });
 
     it('registers an inventory and a paired entry, and no presence until the link reports', async () => {
@@ -798,7 +808,6 @@ describe('Hosts & pairing (integration)', () => {
     });
 
     it('retention drops old events and unseen networks, never the current one', async () => {
-      const day = 24 * 60 * 60 * 1000;
       await dataSource.query(
         `UPDATE "host_network" SET "firstSeenAt" = now() - interval '100 days', "lastSeenAt" = now() - interval '100 days' WHERE "hostId" = $1`,
         [hostId],
@@ -808,10 +817,15 @@ describe('Hosts & pairing (integration)', () => {
         [hostId],
       );
 
-      expect(await metadata.deleteNetworksUnseenSince(new Date(Date.now() - 90 * day), 5000)).toBe(
-        1,
-      );
-      expect(await metadata.deleteTimelineBefore(new Date(Date.now() - 180 * day), 5000)).toBe(1);
+      expect(
+        await metadata.deleteNetworksUnseenSince(
+          Time.now().subtract(Duration.days(90)).toDate(),
+          5000,
+        ),
+      ).toBe(1);
+      expect(
+        await metadata.deleteTimelineBefore(Time.now().subtract(Duration.days(180)).toDate(), 5000),
+      ).toBe(1);
 
       const left = await rows(
         `SELECT n."ip" FROM "host_network" n JOIN "host_presence" p ON p."currentNetworkId" = n."id" WHERE n."hostId" = $1`,
@@ -822,6 +836,202 @@ describe('Hosts & pairing (integration)', () => {
         1,
       );
       expect(await kinds()).not.toContain('network_changed');
+    });
+
+    // What breaks this: an unpair that takes the network's row before the presence's,
+    // against a link that opens and takes them the other way round.
+    it('clears the network of a host whose link is opening, with no deadlock', async () => {
+      const minted = await mintPairingToken('Unpaired');
+      const registered = await register(minted.secret, hostKey());
+      const id = hostIdSchema.parse(registered.body?.hostId);
+      await presence.observe(id, { facts: FACTS });
+      const observation = {
+        ip: '198.51.100.77',
+        countryCode: null,
+        region: null,
+        city: null,
+        asn: null,
+        asnOrg: null,
+      };
+      await metadata.recordNetwork(
+        id,
+        observation,
+        Time.fromDate(new Date()).subtract(Duration.minutes(1)).toDate(),
+      );
+
+      let cleared: Promise<void> | undefined;
+      await dataSource.transaction(async (link) => {
+        await link.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [id]);
+        cleared = dataSource.transaction((unpair) =>
+          app.get(HostMetadataRepository).clearCurrentNetwork(unpair, id),
+        );
+        await expect.poll(() => sessionsWaitingForALock(dataSource)).toBe(1);
+        await link.query(`UPDATE "host_network" SET "updatedAt" = now() WHERE "hostId" = $1`, [id]);
+      });
+      await cleared;
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
+      // A link whose host was unpaired while it opened leaves no current network behind.
+      let late: ReturnType<typeof metadata.recordNetwork> | undefined;
+      await dataSource.transaction(async (unpair) => {
+        await unpair.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [id]);
+        late = metadata.recordNetwork(id, observation, new Date());
+        await expect.poll(() => sessionsWaitingForALock(dataSource)).toBe(1);
+        await unpair.query(`UPDATE "host" SET "unpairedAt" = now() WHERE "id" = $1`, [id]);
+      });
+      expect((await late)?.isNone()).toBe(true);
+      expect(
+        await rows(`SELECT "currentNetworkId" FROM "host_presence" WHERE "hostId" = $1`, [id]),
+      ).toEqual([{ currentNetworkId: null }]);
+      // Only that host's: this one is still on its network.
+      expect(
+        await rows(
+          `SELECT 1 FROM "host_presence" WHERE "hostId" = $1 AND "currentNetworkId" IS NOT NULL`,
+          [hostId],
+        ),
+      ).toHaveLength(1);
+    });
+
+    describe('an address in the timeline', () => {
+      const LEFT = '203.0.113.7';
+      const NOW_ON = '198.51.100.9';
+      const cutoff = () => Time.fromDate(new Date()).subtract(Duration.days(90)).toDate();
+      const place = { countryCode: 'ES', city: 'Barcelona', asn: 24940 };
+      let movedHost: HostId;
+      let otherHost: string;
+
+      const anotherHost = async (name: string) => {
+        const minted = await mintPairingToken(name);
+        const registered = await register(minted.secret, hostKey());
+        expect(registered.status, JSON.stringify(registered.body)).toBe(201);
+        const id = hostIdSchema.parse(registered.body?.hostId);
+        await presence.observe(id, { facts: FACTS });
+        return id;
+      };
+      const move = (id: string, from: string, to: string) =>
+        dataSource.query(
+          `INSERT INTO "host_event" ("hostId", "kind", "payload") VALUES ($1, 'network_changed', $2)`,
+          [id, JSON.stringify({ from: { ip: from, ...place }, to: { ip: to, ...place } })],
+        );
+      const network = (id: string, ip: string, daysAgo: number) =>
+        dataSource.query(
+          `INSERT INTO "host_network" ("hostId", "ip", "firstSeenAt", "lastSeenAt")
+           VALUES ($1, $2, now() - interval '300 days', now() - $3 * interval '1 day')
+           RETURNING "id"`,
+          [id, ip, daysAgo],
+        );
+      const moves = async (id: string) =>
+        (
+          await rows(
+            `SELECT "payload" FROM "host_event"
+              WHERE "hostId" = $1 AND "kind" = 'network_changed' ORDER BY "id"`,
+            [id],
+          )
+        ).map((row) => row.payload as { from: { ip?: string }; to: { ip?: string } });
+
+      beforeEach(async () => {
+        await dataSource.query(`DELETE FROM "host_event" WHERE "kind" = 'network_changed'`);
+        movedHost = await anotherHost('Moved box');
+        otherHost = await anotherHost('Other box');
+      });
+
+      // Regression: a move kept its addresses for the timeline's 180 days, twice
+      // what the networks themselves are kept for.
+      it('goes once its host was last seen on it before the cutoff, and only the address', async () => {
+        await network(movedHost, LEFT, 91);
+        await network(movedHost, NOW_ON, 89);
+        // The same address, still used by a host of its own.
+        await network(otherHost, LEFT, 1);
+        await move(movedHost, LEFT, NOW_ON);
+        await move(otherHost, LEFT, '192.0.2.1');
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(2);
+
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+        // No network row is left for the other end of this one: it was purged.
+        expect(await moves(otherHost)).toEqual([{ from: { ip: LEFT, ...place }, to: place }]);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(0);
+      });
+
+      it('stays while its host is on it, and goes when the host itself was not seen since', async () => {
+        const [current] = await network(movedHost, NOW_ON, 200);
+        await dataSource.query(
+          `UPDATE "host_presence" SET "currentNetworkId" = $2 WHERE "hostId" = $1`,
+          [movedHost, current.id],
+        );
+        await move(movedHost, LEFT, NOW_ON);
+
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+
+        await dataSource.query(
+          `UPDATE "host_presence" SET "lastSeenAt" = now() - interval '91 days' WHERE "hostId" = $1`,
+          [movedHost],
+        );
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: place }]);
+      });
+
+      describe('of a host that was on one link for longer than addresses are kept', () => {
+        const lastBeat = Time.fromDate(new Date()).subtract(Duration.hours(1)).toDate();
+        const seenAt = async (ip: string) =>
+          (
+            await rows(
+              `SELECT "lastSeenAt" FROM "host_network" WHERE "hostId" = $1 AND "ip" = $2`,
+              [movedHost, ip],
+            )
+          )[0]?.lastSeenAt;
+
+        // The link opened 100 days ago, and its host's last heartbeat was an hour ago.
+        beforeEach(async () => {
+          const opened = Time.fromDate(new Date()).subtract(Duration.days(100)).toDate();
+          await presence.connectedFrom(movedHost, LEFT, opened);
+          await dataSource.query(
+            `UPDATE "host_presence" SET "lastSeenAt" = $2 WHERE "hostId" = $1`,
+            [movedHost, lastBeat],
+          );
+        });
+
+        // Regression: a network was dated by when its link opened, so an address left
+        // this minute was cleared the same night.
+        it('is kept from the last heartbeat before the move, not from when the link opened', async () => {
+          const connectedAt = new Date();
+          await presence.observe(movedHost, { facts: FACTS, connectedAt });
+          await presence.connectedFrom(movedHost, NOW_ON, connectedAt);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.deleteNetworksUnseenSince(cutoff(), 5000);
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+          const [moved] = await moves(movedHost);
+          expect(moved).toMatchObject({ from: { ip: LEFT }, to: { ip: NOW_ON } });
+        });
+
+        it('is kept from the last heartbeat before the host was unpaired', async () => {
+          const removed = await call(`/api/v1/hosts/${movedHost}`, {
+            method: 'DELETE',
+            token: user.sessionToken,
+          });
+          expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+        });
+
+        it('is not dated by a heartbeat, which opens no link', async () => {
+          const before = await seenAt(LEFT);
+          await presence.observe(movedHost, { facts: FACTS });
+          expect(await seenAt(LEFT)).toEqual(before);
+        });
+      });
+
+      it('goes a batch at a time', async () => {
+        for (let n = 0; n < 3; n += 1) await move(movedHost, LEFT, NOW_ON);
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(2);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(1);
+        expect(await moves(movedHost)).toEqual(Array(3).fill({ from: place, to: place }));
+      });
     });
 
     it('writes presence only for a paired host, in one statement that is also the check', async () => {
@@ -845,7 +1055,7 @@ describe('Hosts & pairing (integration)', () => {
       // A host nobody paired, and one unpaired since: nothing is written.
       expect(
         await metadata.recordVitalsIfPaired(
-          'e0e0e0e0-0000-4000-8000-000000000000',
+          testId('e0e0e0e0-0000-4000-8000-000000000000'),
           { loadAverage: 9 },
           new Date(),
         ),
@@ -888,10 +1098,10 @@ describe('Hosts & pairing (integration)', () => {
       facts: claudeAccount ? { ...FACTS, claudeAccount } : FACTS,
     });
 
-    async function pairedHost(name: string): Promise<string> {
+    async function pairedHost(name: string): Promise<HostId> {
       const registered = await register((await mintPairingToken(name)).secret, hostKey(), name);
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      return registered.body?.hostId as string;
+      return hostIdSchema.parse(registered.body?.hostId);
     }
 
     beforeAll(() => {
@@ -911,7 +1121,7 @@ describe('Hosts & pairing (integration)', () => {
       // Another person's host on the same claude.ai account is never one.
       const stranger = await signUp(`stranger-${randomUUID()}@example.com`);
       const key = hostKey();
-      const strangerHost = randomUUID();
+      const strangerHost = newId<HostId>();
       await dataSource.query(
         `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
          VALUES ($1, $2, 'Stranger box', $3, $4)`,
@@ -944,7 +1154,7 @@ describe('Hosts & pairing (integration)', () => {
     async function twoCopies() {
       const minted = await mintPairingToken();
       const registered = await register(minted.secret, hostKey());
-      const hostId = registered.body?.hostId as string;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
       const [first, second] = await Promise.all([
         hosts.findOneByIdForMachine(hostId),
         hosts.findOneByIdForMachine(hostId),
@@ -952,7 +1162,7 @@ describe('Hosts & pairing (integration)', () => {
       return { hostId, first: first.unwrap(), second: second.unwrap() };
     }
 
-    async function row(hostId: string) {
+    async function row(hostId: HostId) {
       const [found]: { name: string; unpairedAt: Date | null; version: number }[] =
         await dataSource.query(`SELECT name, "unpairedAt", version FROM host WHERE id = $1`, [
           hostId,
@@ -960,7 +1170,7 @@ describe('Hosts & pairing (integration)', () => {
       return found;
     }
 
-    async function unpairedOwed(hostId: string) {
+    async function unpairedOwed(hostId: HostId) {
       const [timeline]: { count: number }[] = await dataSource.query(
         `SELECT count(*)::int AS count FROM host_event WHERE "hostId" = $1 AND kind = 'unpaired'`,
         [hostId],
@@ -1150,7 +1360,7 @@ describe('Hosts & pairing (integration)', () => {
       expect(reset.ok).toBe(true);
     }
 
-    async function hostRow(hostId: string) {
+    async function hostRow(hostId: HostId) {
       const [row]: { unpairedAt: Date | null; issuedVerified: boolean }[] = await dataSource.query(
         'SELECT "unpairedAt", "issuedVerified" FROM "host" WHERE "id" = $1',
         [hostId],
@@ -1159,7 +1369,7 @@ describe('Hosts & pairing (integration)', () => {
     }
 
     /** Every listener of the reset ran: the outbox row is processed. */
-    async function resetDelivered(userId: string) {
+    async function resetDelivered(userId: UserId) {
       await vi.waitFor(async () => {
         const rows: { status: string }[] = await dataSource.query(
           `SELECT "status" FROM "outbox_message"
@@ -1175,7 +1385,7 @@ describe('Hosts & pairing (integration)', () => {
       const paired = await mintWithoutDelivery(owner, 'Squatted box');
       const registered = await register(paired.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      const hostId = registered.body?.hostId as string;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
       expect(await hostRow(hostId)).toEqual({ unpairedAt: null, issuedVerified: false });
 
       await resetPassword(owner);
@@ -1222,7 +1432,7 @@ describe('Hosts & pairing (integration)', () => {
         minted.body?.installCommand as string,
       )?.[1] as string;
       const registered = await register(secret, hostKey());
-      const hostId = registered.body?.hostId as string;
+      const hostId = hostIdSchema.parse(registered.body?.hostId);
 
       await resetPassword(owner);
       await resetDelivered(owner.id);

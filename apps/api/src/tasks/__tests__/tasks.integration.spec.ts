@@ -1,18 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import {
-  ArgumentInvalidException,
-  OutboxMessageSchema,
-  OutboxService,
-} from '@oppenheimer/backend-ddd';
-import type { UpdateMilestoneDto, UpdateTaskDto } from '@oppenheimer/shared';
-import { createTaskSchema } from '@oppenheimer/shared';
+  createTaskSchema,
+  type OrganizationId,
+  type ProjectId,
+  type SessionId,
+  type TaskId,
+  type UpdateMilestoneDto,
+  type UpdateTaskDto,
+  type UserId,
+} from '@oppenheimer/shared';
 import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { Some } from 'oxide.ts';
 import { DataSource, type Logger } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
-import { TaskVersionConflictError } from '../application/task-errors.factory';
+import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
+import { ProjectEntity } from '../../projects/domain/project.entity';
 import { TaskFilingResolver } from '../application/task-filing.resolver';
 import { CreateTaskCommand } from '../commands/create-task/create-task.command';
 import { CreateTaskCommandHandler } from '../commands/create-task/create-task.command-handler';
@@ -49,10 +54,10 @@ describe('tasks: the board (integration)', () => {
   let milestones: MilestoneRepository;
   let planEvents: PlanEventRepository;
   let taskSessions: TaskSessionRepository;
-  let organizationId: string;
-  let userId: string;
-  let projectId: string;
-  let otherProjectId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
+  let projectId: ProjectId;
+  let otherProjectId: ProjectId;
   /** The SQL statements sent while set; see `statementsOf`. */
   let recording: string[] | null = null;
 
@@ -95,12 +100,14 @@ describe('tasks: the board (integration)', () => {
       new TaskMapper(),
       events,
       outbox,
+      systemClock,
     );
     milestones = new MilestoneRepository(
       dataSource.getRepository(MilestoneOrmEntity),
       new MilestoneMapper(),
       events,
       outbox,
+      systemClock,
     );
     planEvents = new PlanEventRepository(dataSource.getRepository(PlanEventOrmEntity));
     taskSessions = new TaskSessionRepository(dataSource.getRepository(TaskSessionOrmEntity));
@@ -111,8 +118,8 @@ describe('tasks: the board (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -126,7 +133,7 @@ describe('tasks: the board (integration)', () => {
     otherProjectId = await insertProject('atlas');
   });
 
-  async function insertProject(slug: string): Promise<string> {
+  async function insertProject(slug: string): Promise<ProjectId> {
     const [row] = await dataSource.query(
       `INSERT INTO "project" ("organizationId", "name", "slug") VALUES ($1, $2, $2) RETURNING "id"`,
       [organizationId, slug],
@@ -134,7 +141,7 @@ describe('tasks: the board (integration)', () => {
     return row.id;
   }
 
-  async function insertSession(): Promise<string> {
+  async function insertSession(): Promise<SessionId> {
     const hostId = randomUUID();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
@@ -155,6 +162,7 @@ describe('tasks: the board (integration)', () => {
     milestoneId: string | null = null,
   ) {
     const task = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       milestoneId,
@@ -182,7 +190,7 @@ describe('tasks: the board (integration)', () => {
       {
         kind: string;
         actorType: string;
-        actorUserId: string | null;
+        actorUserId: UserId | null;
         actorAgentId: string | null;
         payload: Record<string, unknown>;
       }[]
@@ -269,6 +277,7 @@ describe('tasks: the board (integration)', () => {
 
   it('narrows a column to some projects or a milestone, total included, and shows another workspace nothing', async () => {
     const milestone = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Launch',
@@ -281,6 +290,7 @@ describe('tasks: the board (integration)', () => {
     await add('mobile');
     await add('launch', 'todo', milestone.id);
     const elsewhere = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId: otherProjectId,
       milestoneId: null,
@@ -302,7 +312,7 @@ describe('tasks: the board (integration)', () => {
       total: 3,
     });
     expect(await titles({ milestoneId: milestone.id })).toEqual({ titles: ['launch'], total: 1 });
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect(await tasks.findColumnPage(foreign, 'todo', {}, 50)).toEqual({
       items: [],
       total: 0,
@@ -318,7 +328,7 @@ describe('tasks: the board (integration)', () => {
       time?: string,
     ) => {
       const task = await reload((await add(title, status)).id);
-      task.edit({ dueDate: date, ...(time ? { dueTime: time } : {}) });
+      task.edit({ dueDate: date, ...(time ? { dueTime: time } : {}) }, new Date());
       expect(await tasks.saveFields(task)).toBe('saved');
     };
     await due('due yesterday', 'todo', '2026-12-18');
@@ -327,6 +337,7 @@ describe('tasks: the board (integration)', () => {
     await due('late, but done', 'done', '2026-12-01');
     await due('no date', 'review', null);
     const elsewhere = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId: otherProjectId,
       milestoneId: null,
@@ -338,7 +349,7 @@ describe('tasks: the board (integration)', () => {
     });
     await tasks.insert(elsewhere, { status: 'todo', after: { kind: 'last' } });
     const late = await reload(elsewhere.id);
-    late.edit({ dueDate: '2026-12-02' });
+    late.edit({ dueDate: '2026-12-02' }, new Date());
     await tasks.saveFields(late);
 
     const mine = { projectIds: [projectId] };
@@ -364,7 +375,7 @@ describe('tasks: the board (integration)', () => {
       columns += (await tasks.findColumnPage(scope(), status, mine, 1)).total;
     }
     expect(columns).toBe(counts.open + counts.done);
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect(await tasks.findCounts(foreign, {}, '2026-12-19')).toEqual({
       open: 0,
       doing: 0,
@@ -386,6 +397,7 @@ describe('tasks: the board (integration)', () => {
     // A card added at the head of a column already read is not read twice, nor one ahead skipped.
     await tasks.insert(
       TaskEntity.createNew({
+        now: new Date(),
         organizationId,
         projectId,
         milestoneId: null,
@@ -406,7 +418,7 @@ describe('tasks: the board (integration)', () => {
   it('narrows the list to some columns, to blocked or not, to blocked or in progress, and to the agent tasks waiting for their person', async () => {
     await add('open');
     const blocked = await reload((await add('blocked', 'doing')).id);
-    blocked.block('Needs the copy');
+    blocked.block('Needs the copy', new Date());
     expect(await tasks.saveFields(blocked)).toBe('saved');
     const waiting = await add('waiting');
     const finished = await add('finished', 'done');
@@ -428,7 +440,7 @@ describe('tasks: the board (integration)', () => {
     // A project's page: blocked in any column or in progress, each once, in one read.
     await add('working', 'doing');
     const stuck = await reload((await add('stuck')).id);
-    stuck.block('Waiting on legal');
+    stuck.block('Waiting on legal', new Date());
     expect(await tasks.saveFields(stuck)).toBe('saved');
     expect(await titles({ blockedOrDoing: true })).toEqual(['blocked', 'working', 'stuck']);
     expect(await titles({ blockedOrDoing: false })).toEqual(['finished', 'open', 'waiting']);
@@ -438,7 +450,7 @@ describe('tasks: the board (integration)', () => {
   it('narrows the list to a window of due dates, both ends kept, the undated left out', async () => {
     const due = async (title: string, date: string | null) => {
       const task = await reload((await add(title)).id);
-      task.edit({ dueDate: date });
+      task.edit({ dueDate: date }, new Date());
       expect(await tasks.saveFields(task)).toBe('saved');
     };
     await due('before', '2026-11-30');
@@ -615,6 +627,7 @@ describe('tasks: the board (integration)', () => {
 
   it('counts the tasks per project and per milestone, with how many are done', async () => {
     const goal = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Beta',
@@ -628,6 +641,7 @@ describe('tasks: the board (integration)', () => {
     await add('b', 'done', goal.id);
     await add('c', 'done');
     const elsewhere = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId: otherProjectId,
       milestoneId: null,
@@ -656,6 +670,7 @@ describe('tasks: the board (integration)', () => {
     const made: MilestoneEntity[] = [];
     for (const [index, name] of names.entries()) {
       const milestone = MilestoneEntity.createNew({
+        now: new Date(),
         organizationId,
         projectId: index === names.length - 1 ? otherProjectId : projectId,
         name,
@@ -679,7 +694,7 @@ describe('tasks: the board (integration)', () => {
     }
     expect(walked).toEqual(made.map((milestone) => milestone.id));
 
-    const named = async (filter: { q?: string; projectId?: string; projectIds?: string[] }) =>
+    const named = async (filter: { q?: string; projectId?: ProjectId; projectIds?: ProjectId[] }) =>
       (await milestones.findPage(scope(), filter, 50)).items.map(({ milestone }) => milestone.name);
     // `%` and `_` are letters, not wildcards.
     expect(await named({ q: '50%' })).toEqual(['50% off']);
@@ -695,6 +710,7 @@ describe('tasks: the board (integration)', () => {
 
   it('keeps a task’s milestone in its project, nulls only the milestone when the milestone goes, and moves tasks with their milestone', async () => {
     const milestone = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Ship 2.0',
@@ -712,10 +728,10 @@ describe('tasks: the board (integration)', () => {
     });
 
     // A task in another project cannot name this milestone: the composite key refuses it.
-    task.actingAs(userActor(userId)).file(otherProjectId, milestone.id);
+    task.actingAs(userActor(userId)).file(otherProjectId, milestone.id, new Date());
     expect(await tasks.saveFields(task)).toBe('milestone-changed');
 
-    milestone.actingAs(userActor(userId)).edit({ projectId: otherProjectId });
+    milestone.actingAs(userActor(userId)).edit({ projectId: otherProjectId }, new Date());
     await milestones.save(milestone);
     const moved = (await tasks.findOneById(scope(), task.id)).unwrap();
     expect(moved.projectId).toBe(otherProjectId);
@@ -757,7 +773,7 @@ describe('tasks: the board (integration)', () => {
 
   it('refuses a session of another workspace, and finds the tasks a session is on', async () => {
     const task = await add('t');
-    const outsider = randomUUID();
+    const outsider = newId<SessionId>();
     expect(
       await tasks.attach(
         task,
@@ -779,7 +795,7 @@ describe('tasks: the board (integration)', () => {
 
   it('shows another workspace nothing', async () => {
     const task = await add('t');
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect((await tasks.findOneById(foreign, task.id)).isNone()).toBe(true);
     expect(await listed({}, foreign)).toEqual([]);
     expect(await tasks.findBreakdown(foreign)).toEqual({ total: 0, projects: [], milestones: [] });
@@ -792,14 +808,14 @@ describe('tasks: the board (integration)', () => {
     // A reorder within the column and a notes edit write no event.
     await tasks.move(await reload(a.id), { status: 'todo', after: { kind: 'last' } });
     const notes = await reload(a.id);
-    notes.edit({ notes: 'more detail' });
+    notes.edit({ notes: 'more detail' }, new Date());
     await tasks.saveFields(notes);
     expect((await eventsOf(a.id)).map((e) => e.kind)).toEqual(['created']);
 
     const changed = await reload(a.id, agent);
-    changed.edit({ dueDate: '2026-11-02' });
-    changed.file(otherProjectId, null);
-    changed.block('Waiting on the keystore fix');
+    changed.edit({ dueDate: '2026-11-02' }, new Date());
+    changed.file(otherProjectId, null, new Date());
+    changed.block('Waiting on the keystore fix', new Date());
     expect(await tasks.saveFields(changed)).toBe('saved');
     await tasks.move(await reload(a.id, agent), { status: 'doing', after: { kind: 'first' } });
     await tasks.move(await reload(a.id), { status: 'done', after: { kind: 'first' } });
@@ -832,21 +848,21 @@ describe('tasks: the board (integration)', () => {
   it('keeps a focus date apart from the due date, clears it with null, and logs each move of it', async () => {
     const a = await add('a');
     const due = await reload(a.id);
-    due.edit({ dueDate: '2026-11-20' });
+    due.edit({ dueDate: '2026-11-20' }, new Date());
     await tasks.saveFields(due);
 
     const planned = await reload(a.id);
-    planned.edit({ focusDate: '2026-11-09' });
+    planned.edit({ focusDate: '2026-11-09' }, new Date());
     expect(await tasks.saveFields(planned)).toBe('saved');
     expect(await reload(a.id)).toMatchObject({ focusDate: '2026-11-09', dueDate: '2026-11-20' });
 
     const dropped = await reload(a.id);
-    dropped.edit({ focusDate: null });
+    dropped.edit({ focusDate: null }, new Date());
     await tasks.saveFields(dropped);
     expect(await reload(a.id)).toMatchObject({ focusDate: null, dueDate: '2026-11-20' });
 
     const same = await reload(a.id);
-    same.edit({ focusDate: null, title: 'a, renamed' });
+    same.edit({ focusDate: null, title: 'a, renamed' }, new Date());
     await tasks.saveFields(same);
     // Each move of the TODO day is logged, so a past day's To do can be rebuilt; an edit that keeps it logs none.
     expect((await eventsOf(a.id)).map((e) => [e.kind, e.payload])).toEqual([
@@ -860,10 +876,10 @@ describe('tasks: the board (integration)', () => {
   it('reads back the To do of a past day from the log after the task moved to another day', async () => {
     const a = await add('a');
     const planned = await reload(a.id);
-    planned.edit({ focusDate: '2026-11-09' });
+    planned.edit({ focusDate: '2026-11-09' }, new Date());
     await tasks.saveFields(planned);
     const moved = await reload(a.id);
-    moved.edit({ focusDate: '2026-11-12' });
+    moved.edit({ focusDate: '2026-11-12' }, new Date());
     await tasks.saveFields(moved);
     await dataSource.query(
       `UPDATE plan_event SET "occurredAt" = CASE
@@ -898,6 +914,7 @@ describe('tasks: the board (integration)', () => {
   // The Work tab attributes a measured session through every task it is on, with the milestone each is on now.
   it('finds the tasks of the sessions measured, with their milestones, and none for another workspace', async () => {
     const milestone = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Beta',
@@ -920,20 +937,21 @@ describe('tasks: the board (integration)', () => {
     await tasks.attach(loose, link, 'todo');
 
     const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
-    expect(await reader.tasksOfSessions(organizationId, [sessionId, randomUUID()])).toEqual(
+    expect(await reader.tasksOfSessions(organizationId, [sessionId, newId()])).toEqual(
       expect.arrayContaining([
         { taskId: onMilestone.id, sessionId, milestoneId: milestone.id },
         { taskId: loose.id, sessionId, milestoneId: null },
       ]),
     );
     expect(await reader.tasksOfSessions(organizationId, [sessionId])).toHaveLength(2);
-    expect(await reader.tasksOfSessions(randomUUID(), [sessionId])).toEqual([]);
+    expect(await reader.tasksOfSessions(newId(), [sessionId])).toEqual([]);
   });
 
   // Reading only up to the range's end left a field changed after it to today's row: a completion due on the 6th read as on time once moved to the 8th.
   it('reads the due date a task had in a past range from a reschedule after it, for on time and To do', async () => {
     // Created due on the 6th, which logs no reschedule: only the later one says what it was.
     const a = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       milestoneId: null,
@@ -947,7 +965,7 @@ describe('tasks: the board (integration)', () => {
     await tasks.insert(a, { status: 'todo', after: { kind: 'last' } });
     await tasks.move(await reload(a.id), { status: 'done', after: { kind: 'first' } });
     const later = await reload(a.id);
-    later.edit({ dueDate: '2026-12-08' });
+    later.edit({ dueDate: '2026-12-08' }, new Date());
     await tasks.saveFields(later);
     await dataSource.query(
       `UPDATE plan_event SET "occurredAt" = CASE
@@ -1003,13 +1021,13 @@ describe('tasks: the board (integration)', () => {
     const before = (await reload(b.id)).rank;
 
     const urgent = await reload(b.id);
-    urgent.edit({ priority: 'urgent' });
+    urgent.edit({ priority: 'urgent' }, new Date());
     expect(await tasks.saveFields(urgent)).toBe('saved');
     expect(await reload(b.id)).toMatchObject({ priority: 'urgent', rank: before });
     expect((await reload(a.id)).priority).toBeNull();
 
     const cleared = await reload(b.id);
-    cleared.edit({ priority: null });
+    cleared.edit({ priority: null }, new Date());
     await tasks.saveFields(cleared);
     expect((await reload(b.id)).priority).toBeNull();
 
@@ -1022,6 +1040,7 @@ describe('tasks: the board (integration)', () => {
     const agent: PlanActor = { type: 'agent', userId, agentId: randomUUID() };
     const make = async (title: string) => {
       const task = TaskEntity.createNew({
+        now: new Date(),
         organizationId,
         projectId,
         milestoneId: null,
@@ -1047,11 +1066,11 @@ describe('tasks: the board (integration)', () => {
       linkedAt: new Date(),
     };
     const byAgent = await reload(fromAgent.id, agent);
-    byAgent.triage('agent');
+    byAgent.triage('agent', new Date());
     await tasks.attach(byAgent, link, 'todo');
     expect((await reload(fromAgent.id)).triagedAt).toBeNull();
     const byPerson = await reload(fromAgent.id);
-    byPerson.triage('person');
+    byPerson.triage('person', new Date());
     await tasks.attach(byPerson, { ...link, sessionId: await insertSession() }, 'doing');
     expect((await reload(fromAgent.id)).triagedAt).toBeInstanceOf(Date);
 
@@ -1059,9 +1078,9 @@ describe('tasks: the board (integration)', () => {
     const dismissed = await make('dismissed');
     const stale = await reload(dismissed.id);
     const dismissing = await reload(dismissed.id);
-    dismissing.triage('person');
+    dismissing.triage('person', new Date());
     await tasks.saveTriage(dismissing);
-    stale.edit({ title: 'renamed after' });
+    stale.edit({ title: 'renamed after' }, new Date());
     expect(await tasks.saveFields(stale)).toBe('version-conflict');
     const after = await reload(dismissed.id);
     expect([after.title, after.triagedAt]).toEqual(['dismissed', expect.any(Date)]);
@@ -1090,12 +1109,12 @@ describe('tasks: the board (integration)', () => {
 
     // The person edits from the console without naming a version: it lands and bumps it.
     const person = await reload(a.id);
-    person.edit({ title: 'renamed by a person' });
+    person.edit({ title: 'renamed by a person' }, new Date());
     expect(await tasks.saveFields(person)).toBe('saved');
     expect((await reload(a.id)).version).toBe(2);
 
     // The agent's write, made on what it read before, is refused.
-    agentRead.expectVersion(agentRead.version).edit({ title: 'renamed by an agent' });
+    agentRead.expectVersion(agentRead.version).edit({ title: 'renamed by an agent' }, new Date());
     expect(await tasks.saveFields(agentRead)).toBe('version-conflict');
     const after = await reload(a.id);
     expect(after.title).toBe('renamed by a person');
@@ -1134,18 +1153,27 @@ describe('tasks: the board (integration)', () => {
 
     const filing = (read = milestones) =>
       new TaskFilingResolver(
-        {
-          findOneById: async (_scope: AccessScope, id: string) => Some({ id }),
-        } as unknown as ProjectLookupPort,
+        projectLookupFake({
+          findOneById: async (_scope, id) =>
+            Some(
+              ProjectEntity.createNew({
+                id,
+                organizationId,
+                name: 'Mobile',
+                slug: 'mobile',
+                repositories: [],
+              }),
+            ),
+        }),
         read,
       );
     const editTask = (
-      taskId: string,
+      taskId: TaskId,
       changes: UpdateTaskDto,
       repository = tasks,
       readMilestones = milestones,
     ) =>
-      new UpdateTaskCommandHandler(repository, filing(readMilestones)).execute(
+      new UpdateTaskCommandHandler(repository, filing(readMilestones), systemClock).execute(
         new UpdateTaskCommand({
           scope: scope(),
           actor: userActor(userId),
@@ -1159,7 +1187,7 @@ describe('tasks: the board (integration)', () => {
       changes: UpdateMilestoneDto,
       repository = milestones,
     ) =>
-      new UpdateMilestoneCommandHandler(repository, filing()).execute(
+      new UpdateMilestoneCommandHandler(repository, filing(), systemClock).execute(
         new UpdateMilestoneCommand({
           scope: scope(),
           actor: userActor(userId),
@@ -1169,6 +1197,7 @@ describe('tasks: the board (integration)', () => {
       );
     async function addMilestone(dates: { startDate?: string; targetDate?: string } = {}) {
       const milestone = MilestoneEntity.createNew({
+        now: new Date(),
         organizationId,
         projectId,
         name: 'Beta',
@@ -1216,7 +1245,7 @@ describe('tasks: the board (integration)', () => {
         (milestoneId: string, read: MilestoneRepository) =>
           editTask(id, { milestoneId }, tasks, read),
         (milestoneId: string, read: MilestoneRepository) =>
-          new CreateTaskCommandHandler(tasks, filing(read)).execute(
+          new CreateTaskCommandHandler(tasks, filing(read), systemClock).execute(
             new CreateTaskCommand({
               scope: scope(),
               userId,
@@ -1266,7 +1295,7 @@ describe('tasks: the board (integration)', () => {
           { dueTime: '09:00' },
           overtaken(tasks, () => editTask(id, { dueDate: null })),
         ),
-      ).rejects.toThrow(ArgumentInvalidException);
+      ).rejects.toMatchObject({ code: 'GENERIC.ARGUMENT_INVALID' });
       expect((await reload(id)).dueDate).toBeNull();
     });
 
@@ -1314,7 +1343,7 @@ describe('tasks: the board (integration)', () => {
           { priority: 'high', expectedVersion: 1 },
           overtaken(tasks, () => editTask(id, { title: 'renamed' })),
         ),
-      ).rejects.toThrow(TaskVersionConflictError);
+      ).rejects.toMatchObject({ code: 'TASKS_008' });
       const after = await reload(id);
       expect([after.title, after.priority]).toEqual(['renamed', null]);
     });
@@ -1335,13 +1364,14 @@ describe('tasks: the board (integration)', () => {
           { targetDate: '2026-12-05' },
           overtaken(milestones, () => editMilestone(id, { startDate: '2026-12-10' })),
         ),
-      ).rejects.toThrow(ArgumentInvalidException);
+      ).rejects.toMatchObject({ code: 'GENERIC.ARGUMENT_INVALID' });
     });
   });
 
   it('makes one task for a create retried with the same idempotency key', async () => {
     const create = () =>
       TaskEntity.createNew({
+        now: new Date(),
         organizationId,
         projectId,
         milestoneId: null,
@@ -1362,6 +1392,7 @@ describe('tasks: the board (integration)', () => {
 
   it('logs a milestone’s changes, and versions its writes', async () => {
     const milestone = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Beta',
@@ -1374,12 +1405,15 @@ describe('tasks: the board (integration)', () => {
     const read = async () =>
       (await milestones.findOneById(scope(), milestone.id)).unwrap().actingAs(userActor(userId));
     const edited = await read();
-    edited.edit({
-      name: 'Public beta',
-      startDate: '2026-11-02',
-      targetDate: '2026-12-01',
-      projectId: otherProjectId,
-    });
+    edited.edit(
+      {
+        name: 'Public beta',
+        startDate: '2026-11-02',
+        targetDate: '2026-12-01',
+        projectId: otherProjectId,
+      },
+      new Date(),
+    );
     expect(await milestones.save(edited)).toBe('saved');
     const saved = await read();
     expect([saved.startDate, saved.targetDate]).toEqual(['2026-11-02', '2026-12-01']);
@@ -1396,6 +1430,7 @@ describe('tasks: the board (integration)', () => {
 
   it('refuses a milestone that ends before it starts, in the table as in the aggregate', async () => {
     const milestone = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Backwards',
@@ -1406,9 +1441,9 @@ describe('tasks: the board (integration)', () => {
     });
     await milestones.insert(milestone);
     const read = (await milestones.findOneById(scope(), milestone.id)).unwrap();
-    expect(() => read.actingAs(userActor(userId)).edit({ targetDate: '2026-11-01' })).toThrow(
-      ArgumentInvalidException,
-    );
+    expect(() =>
+      read.actingAs(userActor(userId)).edit({ targetDate: '2026-11-01' }, new Date()),
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
     await expect(
       dataSource.query(`UPDATE milestone SET "targetDate" = '2026-11-01' WHERE id = $1`, [
         milestone.id,
@@ -1461,14 +1496,15 @@ describe('tasks: the board (integration)', () => {
   it('stages one change event per write, carrying its workspace', async () => {
     const a = await add('a');
     const changed = await reload(a.id);
-    changed.edit({ title: 'x', dueDate: '2026-11-02' });
-    changed.block('waiting');
+    changed.edit({ title: 'x', dueDate: '2026-11-02' }, new Date());
+    changed.block('waiting', new Date());
     await tasks.saveFields(changed);
     await tasks.delete(await reload(a.id));
-    const rows: { payload: { organizationId: string; change: string } }[] = await dataSource.query(
-      `SELECT payload FROM outbox_message WHERE "eventName" = 'TaskChangedDomainEvent' AND "aggregateId" = $1 ORDER BY "createdAt"`,
-      [a.id],
-    );
+    const rows: { payload: { organizationId: OrganizationId; change: string } }[] =
+      await dataSource.query(
+        `SELECT payload FROM outbox_message WHERE "eventName" = 'TaskChangedDomainEvent' AND "aggregateId" = $1 ORDER BY "createdAt"`,
+        [a.id],
+      );
     expect(rows.map((row) => row.payload.change)).toEqual(['created', 'updated', 'deleted']);
     expect(rows.every((row) => row.payload.organizationId === organizationId)).toBe(true);
   });
@@ -1480,7 +1516,7 @@ describe('tasks: the board (integration)', () => {
     const second = await add('second');
     const shared = await insertSession();
     const alone = await insertSession();
-    const link = (sessionId: string) => ({
+    const link = (sessionId: SessionId) => ({
       sessionId,
       origin: 'started' as const,
       linkedByUserId: userId,
@@ -1497,14 +1533,14 @@ describe('tasks: the board (integration)', () => {
       ]),
     );
     expect(held).toHaveLength(2);
-    await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
+    await expect(taskSessions.tasksOfSessions(newId(), [shared])).resolves.toEqual([]);
   });
 
   // The links are read by ("organizationId", "taskId"), grouped per workspace:
   // a group keyed to the wrong workspace, or a read across workspaces that
   // kept only one group, drops a task's sessions here.
   it('reads each task’s own sessions on the list, the column and the detail, in one workspace and across workspaces', async () => {
-    const link = (sessionId: string) => ({
+    const link = (sessionId: SessionId) => ({
       sessionId,
       origin: 'started' as const,
       linkedByUserId: userId,
@@ -1519,7 +1555,7 @@ describe('tasks: the board (integration)', () => {
     const home = { organizationId, projectId, scope: scope() };
 
     // A second workspace with a linked task of its own.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
       [organizationId, `globex-${organizationId.slice(0, 8)}`],
@@ -1554,6 +1590,7 @@ describe('tasks: the board (integration)', () => {
   });
   it('reads the plan summary’s tasks in one statement, without their sessions, as the full read gives them', async () => {
     const goal = MilestoneEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId,
       name: 'Beta',
@@ -1576,14 +1613,15 @@ describe('tasks: the board (integration)', () => {
       'todo',
     );
     const blocked = await add('waiting', 'review');
-    blocked.block('Which logo?');
-    blocked.edit({ dueDate: '2026-12-01' });
+    blocked.block('Which logo?', new Date());
+    blocked.edit({ dueDate: '2026-12-01' }, new Date());
     await tasks.saveFields(blocked);
     const late = await add('late');
-    late.edit({ dueDate: '2026-12-02' });
+    late.edit({ dueDate: '2026-12-02' }, new Date());
     await tasks.saveFields(late);
     await add('unassigned and done', 'done');
     const archived = TaskEntity.createNew({
+      now: new Date(),
       organizationId,
       projectId: otherProjectId,
       milestoneId: null,
@@ -1600,14 +1638,14 @@ describe('tasks: the board (integration)', () => {
     const home = { organizationId, scope: scope() };
 
     // Another workspace's task, which no read of this one may count.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
       [organizationId, `globex-${organizationId.slice(0, 8)}`],
     );
     projectId = await insertProject('beacon');
     await add('theirs');
-    const empty: AccessScope = { ...home.scope, organizationId: randomUUID() };
+    const empty: AccessScope = { ...home.scope, organizationId: newId() };
 
     const asSummary = (read: TaskEntity[]) =>
       read.map(({ id, projectId, milestoneId, status, title, dueDate, blockedReason }) => ({

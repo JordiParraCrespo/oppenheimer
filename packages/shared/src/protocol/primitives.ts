@@ -13,6 +13,7 @@ import {
   windowIndexSchema as dtoWindowIndexSchema,
   FIELD_BOUNDS,
   fitsPromptBound,
+  MODEL_ID_MAX,
   PRINTABLE_PATTERN,
 } from '../schemas/primitives.js';
 import { wireEmail, wireOffsetInstant, wireUuid } from './formats.js';
@@ -27,7 +28,7 @@ import { wireEmail, wireOffsetInstant, wireUuid } from './formats.js';
  */
 
 /** A control-plane id. Every table in the design has a UUID primary key. */
-export const sessionIdSchema = wireUuid();
+export const sessionIdSchema = wireUuid().brand<'SessionId'>();
 export const checkoutIdSchema = wireUuid();
 
 /**
@@ -36,8 +37,27 @@ export const checkoutIdSchema = wireUuid();
  */
 export const commandIdSchema = wireUuid();
 
+/** The furthest a terminal reaches either way, in columns or in rows. */
+export const TERMINAL_CELLS_MAX = 10_000;
+
+/** A host's id, as both sockets carry it. */
+export const HOST_ID_MAX_CHARS = 64;
+
+/** The longest session description (SDP) of a direct path, every ICE candidate in it. */
+export const SDP_MAX_CHARS = 16 * 1024;
+
+/** The most STUN/TURN servers a peer gathers candidates with, and the longest URL of one. */
+export const ICE_SERVERS_MAX = 8;
+export const ICE_SERVER_URL_MAX_CHARS = 256;
+
+/** The runner's key for a message it holds until the control plane has stored it. */
+export const OUTBOX_KEY_MAX_CHARS = 256;
+
+/** The longest code of an error catalog. */
+export const CATALOG_CODE_MAX = 32;
+
 /** A code of an error catalog (`SESS_003`, `DOCTOR_033`), so a client can word it. */
-export const catalogCodeSchema = z.string().min(1).max(32);
+export const catalogCodeSchema = z.string().min(1).max(CATALOG_CODE_MAX);
 
 /**
  * An **attachment** is one PTY on one window for one browser connection. It is
@@ -84,7 +104,7 @@ export const windowAgentSchema = protocolAgentSchema.exclude(['shell']);
  * no level at all, rather than one carried over from the last agent picked.
  */
 export const launchOptionsSchema = z.object({
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   permission: z.enum(SESSION_PERMISSIONS).optional(),
   /**
    * A name from the union of every level any CLI takes, which is a vocabulary

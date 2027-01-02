@@ -3,7 +3,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { Role } from '@oppenheimer/shared';
+import type { Role, UserId } from '@oppenheimer/shared';
 import { isAccessAllowed } from '../../auth/domain/account-access.policy';
 import { UserDeactivatedDomainEvent } from './events/user-deactivated.domain-event';
 import { UserDeletedDomainEvent } from './events/user-deleted.domain-event';
@@ -49,8 +49,8 @@ export interface UpdateUserProps {
  * The profile fields the application owns on the Better Auth `user` record.
  * Identity, password and OAuth links remain owned by Better Auth.
  */
-export class UserEntity extends AggregateRoot<UserProps> {
-  static create(create: CreateEntityProps<UserProps>): UserEntity {
+export class UserEntity extends AggregateRoot<UserProps, UserId> {
+  static create(create: CreateEntityProps<UserProps, UserId>): UserEntity {
     return new UserEntity(create);
   }
 
@@ -107,7 +107,7 @@ export class UserEntity extends AggregateRoot<UserProps> {
     return isAccessAllowed(this.props, now);
   }
 
-  updateProfile(props: UpdateUserProps): void {
+  updateProfile(props: UpdateUserProps, now: Date): void {
     if (props.firstName !== undefined) {
       if (!props.firstName)
         throw new ArgumentNotProvidedException('User firstName cannot be empty');
@@ -132,7 +132,7 @@ export class UserEntity extends AggregateRoot<UserProps> {
       }
       this.props.isActive = props.isActive;
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

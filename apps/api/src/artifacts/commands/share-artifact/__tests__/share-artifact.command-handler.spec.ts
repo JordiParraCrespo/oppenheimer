@@ -1,5 +1,7 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { artifactRepositoryFake } from '../../../__tests__/artifacts-ports.spec-support';
 import type { ArtifactRepositoryPort } from '../../../database/artifact.repository.port';
@@ -20,7 +22,7 @@ import { ShareArtifactCommandHandler } from '../share-artifact.command-handler';
 const ID = '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b';
 
 function artifact({
-  botId = 'bot-1',
+  botId = testId<BotId>('bot-1'),
   shareSlug = null as string | null,
   content = '# Deploys',
   shareApprovalIds = [] as string[],
@@ -28,7 +30,7 @@ function artifact({
   return ArtifactEntity.create({
     id: ID,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId,
       title: 'Deploys',
       format: 'markdown',
@@ -39,6 +41,8 @@ function artifact({
     },
   });
 }
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 function setup(
   reads: (ArtifactEntity | null)[],
@@ -57,15 +61,16 @@ function setup(
   const handler = new ShareArtifactCommandHandler(
     artifactRepositoryFake(artifacts),
     flagEvaluatorFake(flags),
+    new FakeClock(Time.fromDate(NOW)),
   );
   const share = (
-    botId: string | null = null,
+    botId: BotId | null = null,
     revision: string | null = null,
     approvalId: string | null = null,
   ) =>
     handler.execute(
       new ShareArtifactCommand({
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         artifactId: ID,
         botId,
         revision,
@@ -81,15 +86,20 @@ describe('ShareArtifactCommandHandler', () => {
   it('records the approval that opened the link', async () => {
     const { artifacts, share } = setup([artifact()]);
 
-    await share('bot-1', null, 'approval-1');
+    await share(testId('bot-1'), null, 'approval-1');
 
-    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalIds).toEqual(['approval-1']);
+    expect(artifacts.saveShare.mock.calls[0][0]).toMatchObject({
+      shareApprovalIds: ['approval-1'],
+      sharedAt: NOW,
+    });
   });
 
   it('never reopens a link the person stopped when the same approval runs again', async () => {
     const { artifacts, share } = setup([artifact({ shareApprovalIds: ['approval-1'] })]);
 
-    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+    await expect(share(testId('bot-1'), null, 'approval-1').catch(code)).resolves.toBe(
+      'ARTIFACTS_004',
+    );
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
@@ -98,7 +108,9 @@ describe('ShareArtifactCommandHandler', () => {
       artifact({ shareApprovalIds: ['approval-1'], shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' }),
     ]);
 
-    await expect(share('bot-1', null, 'approval-1')).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
+    await expect(share(testId('bot-1'), null, 'approval-1')).resolves.toBe(
+      'q3Yx8vK2mP0aL7nR4tW9sB',
+    );
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
@@ -107,14 +119,18 @@ describe('ShareArtifactCommandHandler', () => {
       artifact({ shareApprovalIds: ['approval-1', 'approval-2'] }),
     ]);
 
-    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+    await expect(share(testId('bot-1'), null, 'approval-1').catch(code)).resolves.toBe(
+      'ARTIFACTS_004',
+    );
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
   it('records an approval that got back a link already open, so its retry stays spent', async () => {
     const { artifacts, share } = setup([artifact({ shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' })]);
 
-    await expect(share('bot-1', null, 'approval-1')).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
+    await expect(share(testId('bot-1'), null, 'approval-1')).resolves.toBe(
+      'q3Yx8vK2mP0aL7nR4tW9sB',
+    );
     expect(artifacts.saveShareApproval).toHaveBeenCalledWith(expect.anything(), 'approval-1');
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
@@ -124,7 +140,9 @@ describe('ShareArtifactCommandHandler', () => {
       stillOpen: false,
     });
 
-    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+    await expect(share(testId('bot-1'), null, 'approval-1').catch(code)).resolves.toBe(
+      'ARTIFACTS_004',
+    );
   });
 
   it('records nothing for the person sharing a page already shared', async () => {
@@ -137,7 +155,9 @@ describe('ShareArtifactCommandHandler', () => {
   it('lets a new approval share a page an earlier one shared and the person stopped', async () => {
     const { artifacts, share } = setup([artifact({ shareApprovalIds: ['approval-1'] })]);
 
-    await expect(share('bot-1', null, 'approval-2')).resolves.toMatch(/^[A-Za-z0-9_-]{22}$/);
+    await expect(share(testId('bot-1'), null, 'approval-2')).resolves.toMatch(
+      /^[A-Za-z0-9_-]{22}$/,
+    );
     expect(artifacts.saveShare.mock.calls[0][0].shareApprovalIds).toEqual([
       'approval-1',
       'approval-2',
@@ -180,7 +200,7 @@ describe('ShareArtifactCommandHandler', () => {
     const approved = artifact().revision;
     const { artifacts, share } = setup([artifact({ content: '# Replaced after the card' })]);
 
-    await expect(share('bot-1', approved).catch(code)).resolves.toBe('ARTIFACTS_004');
+    await expect(share(testId('bot-1'), approved).catch(code)).resolves.toBe('ARTIFACTS_004');
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
@@ -196,11 +216,13 @@ describe('ShareArtifactCommandHandler', () => {
 
   it("refuses a bot another bot's page (ARTIFACTS_001), and lets the person share it", async () => {
     await expect(
-      setup([artifact({ botId: 'bot-2' })])
-        .share('bot-1')
+      setup([artifact({ botId: testId('bot-2') })])
+        .share(testId('bot-1'))
         .catch(code),
     ).resolves.toBe('ARTIFACTS_001');
-    await expect(setup([artifact({ botId: 'bot-2' })]).share(null)).resolves.toMatch(/^.{22}$/);
+    await expect(setup([artifact({ botId: testId('bot-2') })]).share(null)).resolves.toMatch(
+      /^.{22}$/,
+    );
   });
 
   it('answers not found for a page that is gone (ARTIFACTS_001)', async () => {

@@ -1,13 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
+import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import { BotResource } from '../../bots/bots.resource';
+import type {
+  BotChatStateRepositoryPort,
+  BotRef,
+  BotWordsLeft,
+} from '../../bots/database/bot-chat-state.repository.port';
+import { BOT_WORD_ROLES } from '../../bots/domain/bot-words.policy';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
-import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type {
+  BotMessageEntity,
+  BotMessageReactionField,
+} from '../domain/messages/bot-message.entity';
 import { claimShownWithin } from './bot-attachment.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotMessageMapper } from './bot-message.mapper';
 import { BotMessageOrmEntity } from './bot-message.orm-entity';
 import {
@@ -15,14 +28,14 @@ import {
   TurnGoneError,
   UnstorableStepsError,
 } from './bot-message.repository.port';
+import {
+  BotMessageWriteRepository,
+  ensureConsoleWithin,
+  MESSAGE_COLUMNS,
+  MESSAGE_VALUES,
+  messageParameters,
+} from './bot-message-write.repository';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
-
-/** How much of a message the sidebar's line keeps. */
-const PREVIEW_MAX = 200;
-
-/** The sidebar's line of a message's words (`content`, an SQL expression): one line, cut. */
-const previewOf = (content: string) =>
-  `left(btrim(regexp_replace(${content}, '\\s+', ' ', 'g')), ${PREVIEW_MAX})`;
 
 @Injectable()
 export class BotMessageRepository
@@ -37,6 +50,8 @@ export class BotMessageRepository
     protected readonly repository: Repository<BotMessageOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotMessageMapper,
+    private readonly writes: BotMessageWriteRepository,
+    @Inject(BOT_CHAT_STATE_REPOSITORY) private readonly chatState: BotChatStateRepositoryPort,
   ) {
     super();
   }
@@ -44,7 +59,7 @@ export class BotMessageRepository
   async insert(message: BotMessageEntity): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
-        await insertMessageWithin(manager, this.mapper, message);
+        await this.writes.insertWithin(manager, message);
         // The images a bot showed; yours are claimed by the send, by its own rule.
         if (message.role === 'assistant') await claimShownWithin(manager, message);
       });
@@ -70,20 +85,23 @@ export class BotMessageRepository
 
   async findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     messageId: string,
-  ): Promise<BotMessageEntity | null> {
+  ): Promise<Option<BotMessageEntity>> {
     const record = await this.scopedQuery(scope)
       .andWhere('message.id = :messageId AND message.botId = :botId', { messageId, botId })
       .getOne();
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async saveReaction(message: BotMessageEntity): Promise<void> {
+    if (message.editedReactions.size === 0) return;
+    const changes: Partial<Pick<BotMessageOrmEntity, BotMessageReactionField>> = {};
+    for (const field of message.editedReactions) changes[field] = message[field];
     await this.repository
       .createQueryBuilder()
       .update(BotMessageOrmEntity)
-      .set({ reaction: message.reaction, botReaction: message.botReaction })
+      .set(changes)
       .where('id = :id AND "organizationId" = :organizationId', {
         id: message.id,
         organizationId: message.organizationId,
@@ -134,7 +152,7 @@ export class BotMessageRepository
   }
 
   async placeSteer(
-    turn: { organizationId: string; id: string },
+    turn: { organizationId: OrganizationId; id: string },
     steer: { messageId: string; position: number },
     at: Date,
   ): Promise<void> {
@@ -152,33 +170,21 @@ export class BotMessageRepository
   }
 
   async removeTurnWords(
-    turn: { organizationId: string; id: string; botId: string },
+    turn: { organizationId: OrganizationId; id: string; botId: BotId },
     messageIds: readonly string[],
   ): Promise<void> {
     if (messageIds.length === 0) return;
     await this.dataSource.transaction(async (manager) => {
+      // Words said meanwhile wait to write the bot's line until this has.
+      if (!(await lockBot(manager, turn))) return;
       // PK_bot_message; only the turn's own words.
       await manager.query(
         `DELETE FROM bot_message
           WHERE "organizationId" = $1 AND "turnId" = $2 AND role = 'assistant' AND id = ANY($3::uuid[])`,
         [turn.organizationId, turn.id, messageIds],
       );
-      // The sidebar's line, as insertMessageWithin keeps it: the newest words left.
-      await manager.query(
-        `UPDATE bot SET ("lastMessageAt", "lastMessagePreview") = (
-           SELECT message."createdAt", ${previewOf('message.content')}
-             FROM bot_message message
-            WHERE message."organizationId" = $1 AND message."botId" = $2
-              AND message.role IN ('user', 'assistant') AND message.content <> ''
-            ORDER BY message."createdAt" DESC, message.position DESC
-            LIMIT 1),
-          "lastReplyAt" = (
-           SELECT max(message."createdAt") FROM bot_message message
-            WHERE message."organizationId" = $1 AND message."botId" = $2
-              AND message.role = 'assistant' AND message.content <> '')
-          WHERE "organizationId" = $1 AND id = $2`,
-        [turn.organizationId, turn.botId],
-      );
+      // The sidebar's line: the newest words left.
+      await this.chatState.replaceWordsWithin(manager, turn, await wordsLeftWithin(manager, turn));
     });
   }
 
@@ -219,7 +225,7 @@ export class BotMessageRepository
     // can use it.
     const records = await this.scopedQuery(scope)
       .andWhere('message.conversationId = :conversationId', { conversationId })
-      .andWhere(`message.role IN ('user', 'assistant')`)
+      .andWhere('message.role IN (:...words)', { words: BOT_WORD_ROLES })
       .andWhere(
         `to_tsvector('simple', message.content) @@ websearch_to_tsquery('simple', :query)`,
         {
@@ -288,16 +294,19 @@ export class BotMessageRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findOpening(organizationId: string, turnId: string): Promise<BotMessageEntity | null> {
+  async findOpening(
+    organizationId: OrganizationId,
+    turnId: string,
+  ): Promise<Option<BotMessageEntity>> {
     // IDX_bot_message_turn.
     const record = await this.repository.findOne({
       where: { organizationId, turnId, role: In(['user', 'event']) },
       order: { position: 'ASC' },
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findTurnTexts(organizationId: string, turnId: string): Promise<string[]> {
+  async findTurnTexts(organizationId: OrganizationId, turnId: string): Promise<string[]> {
     // IDX_bot_message_turn.
     const records = await this.repository.find({
       where: { organizationId, turnId, role: 'assistant' },
@@ -307,7 +316,7 @@ export class BotMessageRepository
     return records.map((record) => record.content);
   }
 
-  async findTurnLines(organizationId: string, turnId: string): Promise<ChannelTurnLine[]> {
+  async findTurnLines(organizationId: OrganizationId, turnId: string): Promise<ChannelTurnLine[]> {
     // IDX_bot_message_turn.
     const records = await this.repository.find({
       where: { organizationId, turnId, role: In(['assistant', 'activity']) },
@@ -317,7 +326,7 @@ export class BotMessageRepository
     return records.map((record) => this.mapper.toChannelTurnLine(record));
   }
 
-  async turnCalledTools(organizationId: string, turnId: string): Promise<boolean> {
+  async turnCalledTools(organizationId: OrganizationId, turnId: string): Promise<boolean> {
     // IDX_bot_message_turn.
     const rows: unknown[] = await this.repository.query(
       `SELECT 1 FROM bot_message
@@ -329,7 +338,7 @@ export class BotMessageRepository
   }
 
   async findHistory(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
     turnId: string,
     afterMessageId: string | null,
@@ -364,8 +373,8 @@ export class BotMessageRepository
   }
 
   async findRecent(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotMessageEntity[]> {
     // IDX_bot_message_bot, scanned backwards.
@@ -389,8 +398,8 @@ export class BotMessageRepository
   }
 
   async findUncovered(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     afterMessageId: string | null,
     limit: number,
   ): Promise<SummarizableMessage[]> {
@@ -458,74 +467,22 @@ function isTurnGone(error: unknown): boolean {
   return foreignKeyViolationOf(error) === 'FK_bot_message_turn';
 }
 
-/** What a message is written as, by every writer of `bot_message`, in this order. */
-const MESSAGE_COLUMNS = `id, "organizationId", "botId", "turnId", "role", "content", "steps", "position", "event", "attachments", "conversationId", "pendingMedia"`;
-const MESSAGE_VALUES =
-  '$1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10::jsonb, $11, $12::jsonb';
-
-function messageParameters(record: BotMessageOrmEntity): unknown[] {
-  return [
-    record.id,
-    record.organizationId,
-    record.botId,
-    record.turnId,
-    record.role,
-    record.content,
-    JSON.stringify(record.steps),
-    record.position,
-    record.event ? JSON.stringify(record.event) : null,
-    JSON.stringify(record.attachments),
-    record.conversationId,
-    record.pendingMedia ? JSON.stringify(record.pendingMedia) : null,
-  ];
-}
-
-/**
- * A message, and when it is yours or the bot's text, the bot's last message
- * for the sidebar; in the caller's transaction.
- */
-export async function insertMessageWithin(
+/** The newest words of the bot's chats, and when it last spoke itself. */
+async function wordsLeftWithin(
   manager: EntityManager,
-  mapper: BotMessageMapper,
-  message: BotMessageEntity,
-): Promise<void> {
-  const record = mapper.toPersistence(message);
-  // A turn's line needs no look: its turn already references the conversation.
-  if (message.turnId === null) await ensureConsoleWithin(manager, message);
-  await manager.query(
-    `INSERT INTO bot_message (${MESSAGE_COLUMNS}) VALUES (${MESSAGE_VALUES})`,
-    messageParameters(record),
+  { organizationId, botId }: BotRef,
+): Promise<BotWordsLeft> {
+  const [last]: NonNullable<BotWordsLeft['last']>[] = await manager.query(
+    `SELECT content, "createdAt" AS at FROM bot_message
+      WHERE "organizationId" = $1 AND "botId" = $2 AND role = ANY($3) AND content <> ''
+      ORDER BY "createdAt" DESC, position DESC
+      LIMIT 1`,
+    [organizationId, botId, BOT_WORD_ROLES],
   );
-  // The sidebar's line is a conversation's words: an activity line, an event
-  // or the images a bot showed are none, and leave the bot's last words there.
-  if (message.role === 'activity' || message.role === 'event') return;
-  if (message.role === 'assistant' && !message.content) return;
-  // A reply also moves `lastReplyAt`, the sidebar's blue dot; your own words never do.
-  await manager.query(
-    `UPDATE bot SET "lastMessageAt" = now(), "lastMessagePreview" = ${previewOf('$3::text')},
-       "lastReplyAt" = CASE WHEN $4 = 'assistant' THEN now() ELSE "lastReplyAt" END
-      WHERE "organizationId" = $1 AND id = $2`,
-    [message.organizationId, message.botId, record.content, message.role],
+  const [{ lastReplyAt }]: Pick<BotWordsLeft, 'lastReplyAt'>[] = await manager.query(
+    `SELECT max("createdAt") AS "lastReplyAt" FROM bot_message
+      WHERE "organizationId" = $1 AND "botId" = $2 AND role = 'assistant' AND content <> ''`,
+    [organizationId, botId],
   );
-}
-
-/**
- * The bot's console chat as a `bot_conversation` row, made the first time
- * anything is written to it (the migration made it for every bot that
- * existed); a bot deleted since gets none. Nothing for a channel's
- * conversation, which is made before its first turn.
- */
-export async function ensureConsoleWithin(
-  manager: EntityManager,
-  owner: { organizationId: string; botId: string; conversationId: string },
-): Promise<void> {
-  if (owner.conversationId !== owner.botId) return;
-  // PK_bot_conversation.
-  await manager.query(
-    `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-     SELECT $2, $1, $2, 'console'
-      WHERE EXISTS (SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2)
-     ON CONFLICT (id) DO NOTHING`,
-    [owner.organizationId, owner.botId],
-  );
+  return { last: last ?? null, lastReplyAt };
 }

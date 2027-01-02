@@ -5,7 +5,6 @@
 
 import {
   Controller,
-  Inject,
   Post,
   UploadedFile,
   UseGuards,
@@ -22,17 +21,18 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { AVATAR_MAX_BYTES, type UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
 import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
-import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AvatarFileInterceptor } from '../../interceptors/file-upload.interceptor';
-import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
+import { GetProfileQuery, type ProfileView } from '../../queries/get-profile/get-profile.query';
 import { UploadAvatarCommand } from './upload-avatar.command';
+
+const BYTES_IN_A_MB = 1024 * 1024;
 
 @ApiTags('Profile')
 @ApiBearerAuth()
@@ -44,8 +44,6 @@ export class UploadAvatarHttpController {
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly mapper: ProfileResponseMapper,
-    @Inject(AVATAR_STORAGE)
-    private readonly avatars: AvatarStoragePort,
   ) {}
 
   @Post('avatar')
@@ -66,8 +64,7 @@ export class UploadAvatarHttpController {
   })
   @ApiOperation({
     summary: 'Upload the current user’s avatar',
-    description:
-      'A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.',
+    description: `A PNG, JPEG or WebP of up to ${AVATAR_MAX_BYTES / BYTES_IN_A_MB} MB, in the \`file\` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.`,
   })
   @ApiResponse({ status: 201, type: ProfileResponseDto })
   @ApiProblemResponse({
@@ -86,7 +83,7 @@ export class UploadAvatarHttpController {
     code: 'PROFILE_005',
   })
   async uploadAvatar(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ProfileResponseDto> {
     // `FileUploadInterceptor` has already rejected a request with no file.
@@ -99,7 +96,9 @@ export class UploadAvatarHttpController {
       }),
     );
 
-    const user = await this.queryBus.execute(new GetProfileQuery(userId));
-    return this.mapper.toProfileResponse(user, await this.avatars.resolveUrl(user.avatarUrl));
+    const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
+      new GetProfileQuery(userId),
+    );
+    return this.mapper.toProfileResponse(profile);
   }
 }

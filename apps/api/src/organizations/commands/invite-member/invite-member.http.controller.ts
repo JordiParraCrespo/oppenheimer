@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -52,9 +53,10 @@ export class InviteMemberHttpController {
   })
   @ApiResponse({ status: 201, type: InvitationResponseDto })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async invite(
     @Req() req: Request,
-    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,
     @Body() body: InviteMemberRequest,
   ): Promise<InvitationResponseDto> {
     const invitationId = await this.commandBus.execute<InviteMemberCommand, AggregateID>(

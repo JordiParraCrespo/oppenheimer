@@ -1,16 +1,15 @@
-import { Body, Controller, Inject, Patch, UseGuards, Version } from '@nestjs/common';
+import { Body, Controller, Patch, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
 import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
-import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
-import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
+import { GetProfileQuery, type ProfileView } from '../../queries/get-profile/get-profile.query';
 import { UpdateProfileCommand } from './update-profile.command';
 import { UpdateProfileRequest } from './update-profile.request.dto';
 
@@ -24,8 +23,6 @@ export class UpdateProfileHttpController {
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly mapper: ProfileResponseMapper,
-    @Inject(AVATAR_STORAGE)
-    private readonly avatars: AvatarStoragePort,
   ) {}
 
   @Patch()
@@ -43,12 +40,15 @@ export class UpdateProfileHttpController {
     description: 'Profile not found',
     code: 'PROFILE_001',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateProfile(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: UpdateProfileRequest,
   ): Promise<ProfileResponseDto> {
     await this.commandBus.execute(new UpdateProfileCommand({ userId, ...body }));
-    const user = await this.queryBus.execute(new GetProfileQuery(userId));
-    return this.mapper.toProfileResponse(user, await this.avatars.resolveUrl(user.avatarUrl));
+    const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
+      new GetProfileQuery(userId),
+    );
+    return this.mapper.toProfileResponse(profile);
   }
 }

@@ -1,10 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { ProjectId, SessionId } from '@oppenheimer/shared';
 
 export class MoveSessionCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
-  readonly projectId: string;
+  readonly sessionId: SessionId;
+  readonly projectId: ProjectId;
 
   constructor(props: CommandProps<MoveSessionCommand>) {
     super(props);

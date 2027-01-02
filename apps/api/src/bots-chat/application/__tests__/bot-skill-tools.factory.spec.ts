@@ -5,16 +5,20 @@ import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_MAX,
+  type BotId,
 } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { botSkillRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
@@ -30,11 +34,11 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * The commands are the bots module's specs; the patch rule's whole table is
  * `bot-skill-learning.policy.spec.ts`.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const BOT_ID = '11111111-1111-4111-8111-111111111111';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const BOT_ID = testId<BotId>('11111111-1111-4111-8111-111111111111');
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   botId: BOT_ID,
   conversationId: BOT_ID,
   turnId: 'turn-1',
@@ -43,6 +47,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -53,13 +58,13 @@ function skill(
   writtenBy: 'user' | 'bot' = 'user',
 ) {
   return BotSkillEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     botId: BOT_ID,
     name,
     description: `Does ${name}.`,
     body: `Steps for ${name}.`,
     ...invocable,
-    actor: writtenBy === 'bot' ? { kind: 'bot' } : { kind: 'user', userId: 'owner-1' },
+    actor: writtenBy === 'bot' ? { kind: 'bot' } : { kind: 'user', userId: testId('owner-1') },
   });
 }
 
@@ -89,23 +94,26 @@ function setup(kept: BotSkillEntity[]) {
       return 'id';
     }),
   };
+  const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
   const factory = new BotSkillToolsFactory(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
-    botSkillRepositoryFake({ markUsed: vi.fn(async () => undefined) }),
+    botSkillRepositoryFake({ markUsed }),
+    CALL_CLOCK,
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
-  return { call, commandBus, queryBus };
+  return { call, commandBus, queryBus, markUsed };
 }
 
 describe('BotSkillToolsFactory', () => {
   it('reads a skill the bot may use in full, fenced and named', async () => {
-    const { call } = setup([skill('triage', {}, 'bot')]);
+    const { call, markUsed } = setup([skill('triage', {}, 'bot')]);
     const result = await call('use_skill', { name: 'triage' });
+    expect(markUsed).toHaveBeenCalledWith('org-1', BOT_ID, 'triage', CALL_AT);
     expect(result).toMatchObject({ isError: false });
     expect(result.content).toBe(
       'Skill "triage": Does triage. Follow it for this request.\n\n<skill name="triage">\nSteps for triage.\n</skill>\n\nYou wrote this skill last. If a step turns out wrong or out of date while you follow it, fix it with patch_skill once the task is done, and say so in your answer.',
@@ -125,12 +133,12 @@ describe('BotSkillToolsFactory', () => {
 
   it('hands back a skill of the longest body allowed whole, never cut to fit a tool answer', async () => {
     const long = BotSkillEntity.createNew({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId: BOT_ID,
       name: 'a'.repeat(BOT_SKILL_NAME_MAX),
       description: 'd'.repeat(BOT_SKILL_DESCRIPTION_MAX),
       body: `start ${'x'.repeat(BOT_SKILL_BODY_MAX - 10)} end`,
-      actor: { kind: 'user', userId: 'owner-1' },
+      actor: { kind: 'user', userId: testId('owner-1') },
     });
     const { call } = setup([long]);
     const result = await call('use_skill', { name: long.name });
@@ -250,7 +258,7 @@ describe('BotSkillToolsFactory', () => {
       const own = skill('triage', {}, 'bot');
       const { call, commandBus } = setup([own]);
       commandBus.execute.mockImplementationOnce(async () => {
-        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' });
+        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' }, CALL_AT);
         throw new VersionConflictException('changed');
       });
       const result = await call('patch_skill', {

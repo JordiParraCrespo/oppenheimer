@@ -1,17 +1,23 @@
 import { ConfigService } from '@nestjs/config';
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { botEngineFake, scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import {
+  botDocumentRepositoryFake,
+  botMemoryFactRepositoryFake,
   botRepositoryFake,
   botSkillRepositoryFake,
+  personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { abilityFactoryFake } from '../../roles/__tests__/roles-collaborators.spec-support';
 import { BotApprovalRequestFactory } from '../application/approvals/bot-approval-request.factory';
+import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotAutoReviewerFactory } from '../application/approvals/bot-auto-reviewer.factory';
 import { BotOwnerPermissionsResolver } from '../application/approvals/bot-owner-permissions.resolver';
 import { BotPermissionsResolver } from '../application/approvals/bot-permissions.resolver';
@@ -22,8 +28,10 @@ import { BotVoiceReplyResolver } from '../application/channels/bot-voice-reply.r
 import { BotGoalResolver } from '../application/follow-ups/bot-goal.resolver';
 import { BotGoalReviewResolver } from '../application/follow-ups/bot-goal-review.resolver';
 import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
+import { BotDreamResolver } from '../application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
+import { BotAttachmentStorePolicy } from '../application/messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../application/messages/bot-chat-image.resolver';
 import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
 import { BotSuggestionResolver } from '../application/messages/bot-suggestion.resolver';
@@ -37,6 +45,9 @@ import { BotModelAccessResolver } from '../application/turns/bot-model-access.re
 import { BotOwnerScopeResolver } from '../application/turns/bot-owner-scope.resolver';
 import { BotSubagentRunnerFactory } from '../application/turns/bot-subagent-runner.factory';
 import { BotTurnAftermathPolicy } from '../application/turns/bot-turn-aftermath.policy';
+import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../application/turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
 import {
   botApprovalRepositoryFake,
@@ -46,6 +57,7 @@ import {
   botConversationSummaryRepositoryFake,
   botFormRepositoryFake,
   botGoalRepositoryFake,
+  botHostConversationRepositoryFake,
   botLoopRepositoryFake,
   botMemoryDreamRepositoryFake,
   botMessageRepositoryFake,
@@ -56,7 +68,9 @@ import {
   botToolPermissionRepositoryFake,
   botTurnRepositoryFake,
   botUsageRepositoryFake,
+  ownerHostsFake,
 } from './bot-chat-ports.spec-support';
+import { botToolboxOver } from './bot-toolbox.spec-support';
 
 /**
  * The bots-chat module's own collaborators as typed fakes. Each is the real class
@@ -104,6 +118,7 @@ export function botGoalResolverFake(answers: Partial<BotGoalResolver> = {}) {
         botStreamFake(),
         botModelAccessResolverFake(),
         botOwnerScopeResolverFake(),
+        systemClock,
       ),
       {
         set: vi.fn(answers.set ?? fake.unexpected('set')),
@@ -127,6 +142,7 @@ export function botLoopResolverFake(answers: Partial<BotLoopResolver> = {}) {
         botStreamFake(),
         botModelAccessResolverFake(),
         botOwnerScopeResolverFake(),
+        systemClock,
       ),
       {
         end: vi.fn(answers.end ?? fake.unexpected('end')),
@@ -151,7 +167,7 @@ export function botOwnerPermissionsResolverFake(
 export function botSubagentRunnerFactoryFake(answers: Partial<BotSubagentRunnerFactory> = {}) {
   const fake = fakeOf<BotSubagentRunnerFactory>('BotSubagentRunnerFactory');
   return fake.track(
-    Object.assign(new BotSubagentRunnerFactory(botEngineFake(), botStreamFake()), {
+    Object.assign(new BotSubagentRunnerFactory(botEngineFake(), botStreamFake(), systemClock), {
       create: vi.fn(answers.create ?? fake.unexpected('create')),
     }),
   );
@@ -250,8 +266,7 @@ export function botOpeningMediaResolverFake(answers: Partial<BotOpeningMediaReso
     Object.assign(
       new BotOpeningMediaResolver(
         botMessageRepositoryFake(),
-        botAttachmentRepositoryFake(),
-        botAttachmentFilesFake(),
+        new BotAttachmentStorePolicy(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
         [],
       ),
       {
@@ -286,9 +301,29 @@ export function botGoalReviewResolverFake(answers: Partial<BotGoalReviewResolver
         botCompletionResolverFake(),
         botMessageRepositoryFake(),
         botModelAccessResolverFake(),
+        systemClock,
       ),
       {
         review: vi.fn(answers.review ?? fake.unexpected('review')),
+      },
+    ),
+  );
+}
+
+export function botDreamResolverFake(answers: Partial<BotDreamResolver> = {}) {
+  const fake = fakeOf<BotDreamResolver>('BotDreamResolver');
+  return fake.track(
+    Object.assign(
+      new BotDreamResolver(
+        botModelAccessResolverFake(),
+        botCompletionResolverFake(),
+        botMemoryFactRepositoryFake(),
+        botConversationSummaryRepositoryFake(),
+        botMessageRepositoryFake(),
+        systemClock,
+      ),
+      {
+        dream: vi.fn(answers.dream ?? fake.unexpected('dream')),
       },
     ),
   );
@@ -326,6 +361,7 @@ export function botSkillReviewResolverFake(answers: Partial<BotSkillReviewResolv
         botTurnRepositoryFake(),
         botMessageRepositoryFake(),
         botUsageRepositoryFake(),
+        systemClock,
       ),
       {
         review: vi.fn(answers.review ?? fake.unexpected('review')),
@@ -353,8 +389,7 @@ export function botPeerImagesResolverFake(answers: Partial<BotPeerImagesResolver
   return fake.track(
     Object.assign(
       new BotPeerImagesResolver(
-        botAttachmentRepositoryFake(),
-        botAttachmentFilesFake(),
+        new BotAttachmentStorePolicy(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
         botChatImageResolverFake(),
       ),
       {
@@ -372,6 +407,7 @@ export function botSuggestionResolverFake(answers: Partial<BotSuggestionResolver
         botModelAccessResolverFake(),
         botCompletionResolverFake(),
         memoryCacheFake(),
+        systemClock,
       ),
       {
         suggest: vi.fn(answers.suggest ?? fake.unexpected('suggest')),
@@ -413,6 +449,7 @@ export function botTurnAftermathPolicyFake(answers: Partial<BotTurnAftermathPoli
           botRepositoryFake(),
           botMemoryDreamRepositoryFake(),
           botSkillRepositoryFake(),
+          systemClock,
         ),
         new BotSkillReviewTriggerPolicy(botRepositoryFake(), botSkillReviewsFake()),
       ),
@@ -431,4 +468,43 @@ export function approvedWriteFake(answers: Partial<ApprovedWrite> = {}): PortFak
   return fake.track({
     startWrite: vi.fn(answers.startWrite ?? fake.unexpected('startWrite')),
   });
+}
+
+export function botTurnContextResolverFake(answers: Partial<BotTurnContextResolver> = {}) {
+  const fake = fakeOf<BotTurnContextResolver>('BotTurnContextResolver');
+  return fake.track(
+    Object.assign(
+      new BotTurnContextResolver(
+        botModelAccessResolverFake(),
+        botDocumentRepositoryFake(),
+        botMemoryFactRepositoryFake(),
+        botSkillRepositoryFake(),
+        personMemoryRepositoryFake(),
+        botMessageRepositoryFake(),
+        botConversationSummaryRepositoryFake(),
+        botOwnerScopeResolverFake(),
+        ownerHostsFake(),
+        botTurnRepositoryFake(),
+        new BotTurnChannelPolicy(botConversationRepositoryFake()),
+        botToolboxOver(),
+        botApprovalRequestFactoryFake(),
+        botOwnerPermissionsResolverFake(),
+        botTurnOpeningResolverFake(),
+        botSubagentRunnerFactoryFake(),
+        botPermissionsResolverFake(),
+        botRuleReviewerFactoryFake(),
+        botAutoReviewerFactoryFake(),
+        new BotApprovalStartedPolicy(botApprovalRepositoryFake()),
+        new BotTurnHoldPolicy(botTurnRepositoryFake(), turnCredentialsFake()),
+        botVoiceReplyResolverFake(),
+        botHeldReplyResolverFake(),
+        botHostConversationRepositoryFake(),
+        flagEvaluatorFake(),
+        systemClock,
+      ),
+      {
+        resolve: vi.fn(answers.resolve ?? fake.unexpected('resolve')),
+      },
+    ),
+  );
 }

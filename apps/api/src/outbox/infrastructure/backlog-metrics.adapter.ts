@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ModuleRef } from '@nestjs/core';
 import {
+  Clock,
   describeError,
   InjectMetric,
   loggedError,
@@ -94,6 +95,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
     private readonly outbox: OutboxService,
     private readonly moduleRef: ModuleRef,
     private readonly configService: ConfigService,
+    private readonly clock: Clock,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -120,6 +122,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
   private async loop(): Promise<void> {
     await this.sample();
     if (this.stopped) return;
+    // allow(recurring-work): each replica exports its own gauges, so each samples for itself
     this.timer = setTimeout(() => void this.loop(), this.intervalMs);
     this.timer.unref();
   }
@@ -130,8 +133,10 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
       // `QueueModule` re-exports, not by this module.
       return this.moduleRef.get<CountableQueue>(getQueueToken(name), { strict: false });
     } catch (error) {
+      // allow(plain-error): a queue left out of `QueueModule` stops the start, before any client
       throw new Error(
         `Backlog metrics: queue "${name}" is not registered in QueueModule (${describeError(error)})`,
+        { cause: error },
       );
     }
   }
@@ -154,7 +159,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
     this.outboxMessages.set({ status: 'failed' }, failed);
     this.oldestPending.set(
       oldestPendingAt
-        ? Math.max(0, Time.now().since(Time.fromDate(oldestPendingAt)).toSeconds())
+        ? Math.max(0, this.clock.now().since(Time.fromDate(oldestPendingAt)).toSeconds())
         : 0,
     );
   }
@@ -163,7 +168,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
     try {
       await read();
       this.sampleSuccess.set({ source }, 1);
-      this.sampleTimestamp.set({ source }, Date.now() / 1_000);
+      this.sampleTimestamp.set({ source }, this.clock.now().toEpochMilliseconds() / 1_000);
     } catch (error) {
       this.sampleSuccess.set({ source }, 0);
       this.logger.warn({ message: 'Backlog sample failed', source, error: loggedError(error) });

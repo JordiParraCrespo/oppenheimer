@@ -9,11 +9,11 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -33,10 +33,7 @@ import { IssueRoutineWebhookRequest } from './issue-routine-webhook.request.dto'
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('bots')
 export class IssueRoutineWebhookHttpController {
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   @Post(':id/routines/:routineId/webhook')
   @Version('1')
@@ -65,9 +62,10 @@ export class IssueRoutineWebhookHttpController {
     description: 'Signing is not configured',
     code: 'AUTOMATIONS_015',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async issue(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('routineId', new ParseUUIDPipe()) routineId: string,
     @Body() body: IssueRoutineWebhookRequest,
   ): Promise<IssuedRoutineWebhookResponseDto> {
@@ -76,7 +74,7 @@ export class IssueRoutineWebhookHttpController {
     );
     return RoutineWebhookResponseMapper.issuedToResponse(
       issued.view,
-      this.configService.get<string>('app.betterAuthUrl') ?? '',
+      issued.origin,
       issued.token,
       issued.signingSecret,
     );

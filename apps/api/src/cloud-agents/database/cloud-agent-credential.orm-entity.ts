@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -10,6 +10,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
+import { CLOUD_AGENT_KEY_NAME_MAX } from '../domain/cloud-agent-credential.entity';
 
 /**
  * A person's key for one cloud agent vendor, one per person, workspace and vendor.
@@ -26,10 +27,10 @@ export class CloudAgentCredentialOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: 16 })
   provider!: CloudAgentProviderId;
@@ -40,7 +41,7 @@ export class CloudAgentCredentialOrmEntity {
   @Column({ type: 'varchar', length: 8 })
   keyHint!: string;
 
-  @Column({ type: 'varchar', length: 100 })
+  @Column({ type: 'varchar', length: CLOUD_AGENT_KEY_NAME_MAX })
   keyName!: string;
 
   @Column({ type: 'varchar', length: 320, nullable: true })

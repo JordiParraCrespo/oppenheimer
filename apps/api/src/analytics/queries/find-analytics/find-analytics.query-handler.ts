@@ -26,7 +26,7 @@ export class FindAnalyticsQueryHandler
 
   async execute({ scope, range }: FindAnalyticsQuery): Promise<AnalyticsResponseDto> {
     requireTenant(scope);
-    const organizationId = scope.organizationId as string;
+    const organizationId = scope.organizationId;
     const span = (from: string, to: string): SessionAnalyticsRange => ({
       organizationId,
       userId: scope.userId,

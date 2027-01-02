@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import { BotEntity } from '../domain/bot.entity';
+import { NOW } from './bot-clock.spec-support';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * A bot's launch settings and its place in the sidebar. The update handler's
@@ -8,8 +12,8 @@ import { BotEntity } from '../domain/bot.entity';
  */
 const newBot = (overrides: Partial<Parameters<typeof BotEntity.createNew>[0]> = {}) =>
   BotEntity.createNew({
-    organizationId: randomUUID(),
-    createdByUserId: randomUUID(),
+    organizationId: newId(),
+    createdByUserId: newId(),
     name: 'New Bot',
     description: '',
     avatarColor: 'mint',
@@ -32,19 +36,20 @@ describe('BotEntity', () => {
   });
 
   it('remembers which columns an edit set, so a write stores those alone', () => {
-    const bot = BotEntity.create({ id: randomUUID(), props: { ...newBot().getProps() } });
+    const bot = BotEntity.create({ id: newId(), props: { ...newBot().getProps() } });
     expect([...bot.editedFields]).toEqual([]);
-    bot.edit({ avatarColor: 'coral' });
+    bot.edit({ avatarColor: 'coral' }, NOW);
     expect([...bot.editedFields]).toEqual(['avatarColor']);
-    bot.edit({ model: 'claude-opus-5-5' });
+    expect(bot.updatedAt).toEqual(NOW);
+    bot.edit({ model: 'claude-opus-5-5' }, NOW);
     // The provider, model and effort are one setting, written together.
     expect([...bot.editedFields].sort()).toEqual(['avatarColor', 'effort', 'model', 'provider']);
   });
 
   it('applies the launch policy on a provider change and writes all three columns', () => {
     const bot = newBot();
-    bot.edit({ model: 'claude-opus-5-5', effort: 'high' });
-    bot.edit({ provider: 'openai' });
+    bot.edit({ model: 'claude-opus-5-5', effort: 'high' }, NOW);
+    bot.edit({ provider: 'openai' }, NOW);
     expect(bot).toMatchObject({ provider: 'openai', model: null, effort: null });
     expect([...bot.editedFields]).toEqual(expect.arrayContaining(['provider', 'model', 'effort']));
   });
@@ -52,8 +57,8 @@ describe('BotEntity', () => {
   it('shows in no section until named, and keeps a set of them in catalog order', () => {
     expect(newBot().sections).toEqual([]);
     expect(newBot({ sections: ['plan', 'sessions'] }).sections).toEqual(['sessions', 'plan']);
-    const bot = BotEntity.create({ id: randomUUID(), props: { ...newBot().getProps() } });
-    bot.edit({ sections: ['plan', 'automations', 'plan'] });
+    const bot = BotEntity.create({ id: newId(), props: { ...newBot().getProps() } });
+    bot.edit({ sections: ['plan', 'automations', 'plan'] }, NOW);
     expect(bot.sections).toEqual(['automations', 'plan']);
     expect([...bot.editedFields]).toEqual(['sections']);
   });
@@ -63,12 +68,12 @@ describe('BotEntity', () => {
       'inbox is not a console section',
     );
     const bot = newBot({ sections: ['plan'] });
-    expect(() => bot.edit({ sections: ['plan', 'inbox' as never] })).toThrow();
+    expect(() => bot.edit({ sections: ['plan', 'inbox' as never] }, NOW)).toThrow(INVALID);
     expect(bot.sections).toEqual(['plan']);
   });
 
   it('refuses a blank name', () => {
-    expect(() => newBot().edit({ name: '   ' })).toThrow();
+    expect(() => newBot().edit({ name: '   ' }, NOW)).toThrow(INVALID);
   });
 
   it('moves to another group last unless told where, and stays put when nothing moved', () => {

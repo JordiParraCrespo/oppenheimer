@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../../sessions/queries/find-session/find-session.query';
 import type { BotToolCallContext } from '../../../../application/tools/bot-tool.factory';
@@ -12,12 +13,15 @@ import {
 } from '../../domain/sessions/bot-session-wait.policy';
 import { cloudLinkOf } from './bot-cloud-session.policy';
 
+const MS_PER_SECOND = Duration.seconds(1).toMilliseconds();
+
 /**
  * A bot's bounded wait on a session inside its turn: it
  * reads the session as the owner every few seconds until its task settles,
  * the session is closed or the deadline passes, and answers in words. A turn
  * that is stopped stops its wait with it. The rules are
- * `bot-session-wait.policy.ts`; this is only the clock and the reads.
+ * `bot-session-wait.policy.ts`; this is only the time that passes, on the
+ * monotonic clock, and the reads.
  */
 @Injectable()
 export class BotSessionWaitResolver {
@@ -25,23 +29,19 @@ export class BotSessionWaitResolver {
 
   async wait(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     seconds: number,
     signal: AbortSignal,
   ): Promise<string> {
-    const started = Time.now();
-    const deadline = started.add(Duration.seconds(seconds));
+    const started = performance.now();
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       );
       const outcome = sessionWaitOutcome(waitViewOf(session));
-      const waited = Math.round(Time.now().since(started).toSeconds());
-      if (
-        outcome.settled ||
-        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
-      ) {
-        return sessionWaitAnswer(sessionId, outcome, waited);
+      const waitedMs = performance.now() - started;
+      if (outcome.settled || !hasTimeForAnotherRead(waitedMs, seconds)) {
+        return sessionWaitAnswer(sessionId, outcome, Math.round(waitedMs / MS_PER_SECOND));
       }
       await pause(BOT_SESSION_WAIT_POLL_MS, signal);
     }
@@ -57,25 +57,26 @@ export class BotSessionWaitResolver {
    */
   async cloudStart(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     seconds: number,
     signal: AbortSignal,
   ): Promise<WorkSessionEntity> {
-    const deadline = Time.now().add(Duration.seconds(seconds));
+    const started = performance.now();
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       );
       const settled =
         cloudLinkOf(session) !== null || session.state === 'failed' || session.isResolved;
-      if (
-        settled ||
-        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
-      )
-        return session;
+      if (settled || !hasTimeForAnotherRead(performance.now() - started, seconds)) return session;
       await pause(BOT_SESSION_WAIT_POLL_MS, signal);
     }
   }
+}
+
+/** Whether the next read would still land inside a wait of `seconds`. */
+function hasTimeForAnotherRead(waitedMs: number, seconds: number): boolean {
+  return waitedMs + BOT_SESSION_WAIT_POLL_MS <= Duration.seconds(seconds).toMilliseconds();
 }
 
 /** Waits `ms`, or rejects the moment `signal` aborts. */

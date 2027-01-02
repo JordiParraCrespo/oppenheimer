@@ -36,14 +36,16 @@ trivially unit-testable and reusable.
 ### No `as`-cast soup — narrow once, in the mapper
 
 Mapper functions **accept `unknown`** and narrow a single time with a small
-helper, so callers pass values cast-free. Never write `x as unknown as { ... }`
+helper, so callers pass values cast-free. One of a raw row of
+ours takes a row type that names its ids (`RunReadRow`) and reads the figures from
+it. Never write `x as unknown as { ... }`
 double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts
 // GOOD — the mapper narrows once; the gateway is cast-free
 export class OrganizationAuthMapper {
   static toMember(input: unknown): MemberResponseDto {
-    const m = asRecord(input);
+    const m = recordOf(input); // @oppenheimer/shared/json
     return {
       id: String(m.id),
       userId: String(m.userId),
@@ -58,8 +60,9 @@ const member =
   (result as unknown as { member?: Raw }).member ?? (result as unknown as Raw);
 ```
 
-For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
-`unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
+What comes from outside is read with `@oppenheimer/shared/json` (`recordOf`, `listOf`,
+`textOf`, `parsedRecordOf`). What only Better Auth's answers need (`unwrap`, `unwrapArray`,
+`betterAuthFields`) is in `src/auth/infrastructure/better-auth.util.ts`. Only an
 `infrastructure/` and the two mappers that the import rule
 `better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
 is not narrowed with them: where a helper for that goes is "Reuse" in

@@ -9,13 +9,8 @@ import {
   BotsChatAttachmentTypeUnsupportedError,
   BotsChatModelTakesNoImagesError,
 } from '../../application/bots-chat-errors.factory';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import {
-  BotAttachmentEntity,
-  isBotImageMimeType,
-} from '../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from '../../application/messages/bot-attachment-store.policy';
+import { isBotImageMimeType, isImageTooLarge } from '../../domain/messages/bot-attachment.entity';
 import { UploadBotAttachmentCommand } from './upload-bot-attachment.command';
 
 /**
@@ -32,8 +27,7 @@ export class UploadBotAttachmentCommandHandler
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
   ) {}
 
   async execute({ scope, botId, file, name }: UploadBotAttachmentCommand): Promise<string> {
@@ -44,7 +38,7 @@ export class UploadBotAttachmentCommandHandler
         extensions: { provider: bot.provider },
       });
     }
-    if (file.length > BOT_IMAGE_MAX_BYTES) {
+    if (isImageTooLarge(file.length)) {
       throw new BotsChatAttachmentTooLargeError({
         detail: `That image is ${file.length} bytes; the limit is ${BOT_IMAGE_MAX_BYTES}.`,
         extensions: { maxBytes: BOT_IMAGE_MAX_BYTES },
@@ -58,24 +52,15 @@ export class UploadBotAttachmentCommandHandler
       });
     }
     const extension = SESSION_FILE_TYPES.find((type) => type.mediaType === mimeType)?.extension;
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        uploadedByUserId: scope.userId,
-        mimeType,
-        sizeBytes: file.length,
-        name,
-      },
-      (extension ?? '.bin').slice(1),
-    );
-    await this.files.store(attachment.storageKey, file, mimeType);
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
+    const attachment = await this.attachmentStore.store({
+      organizationId: bot.organizationId,
+      botId: bot.id,
+      uploadedByUserId: scope.userId,
+      mimeType,
+      name,
+      bytes: file,
+      extension: (extension ?? '.bin').slice(1),
+    });
     return attachment.id;
   }
 }

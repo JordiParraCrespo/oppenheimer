@@ -1,6 +1,9 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -23,14 +26,18 @@ import { IssueSharedAttachTicketCommandHandler } from '../issue-shared-attach-ti
  * `read` share from typing. A share that opens nothing mints nothing.
  */
 
-const GUEST = { userId: 'u-guest', email: 'guest@example.com', emailVerified: true };
+const GUEST = {
+  userId: testId<UserId>('u-guest'),
+  email: 'guest@example.com',
+  emailVerified: true,
+};
 
 function session(organizationId = 'org-1') {
   return WorkSessionEntity.request({
-    organizationId,
-    projectId: 'project-1',
-    createdByUserId: 'u-owner',
-    hostId: 'host-1',
+    organizationId: testId(organizationId),
+    projectId: testId('project-1'),
+    createdByUserId: testId('u-owner'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
   });
@@ -44,19 +51,23 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueSharedAttachTicketCommandHandler;
 
+  let clock: FakeClock;
+
   beforeEach(() => {
+    clock = new FakeClock(Time.now());
     work = session();
     share = SessionShareEntity.share({
-      organizationId: 'org-1',
+      now: new Date(),
+      organizationId: testId('org-1'),
       sessionId: work.id,
-      sharedByUserId: 'u-owner',
+      sharedByUserId: testId('u-owner'),
       settings: { audience: 'link', access: 'read', lifetime: '24h' },
     });
     shares = sessionShareRepositoryFake({ findOneBySlug: async () => Some(share) });
     sessions = workSessionRepositoryFake({ findOneByIdForMachine: async () => Some(work) });
     cache = memoryCacheFake();
     handler = new IssueSharedAttachTicketCommandHandler(
-      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions)),
+      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions), clock),
       new AttachTicketFactory(cache),
     );
   });
@@ -92,11 +103,19 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
 
+  it('mints nothing once the share ran out, though its row is still there', async () => {
+    clock.advance(Duration.hours(24).plus(Duration.seconds(1)));
+    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_021' });
+    expect(sessions.findOneByIdForMachine).not.toHaveBeenCalled();
+    expect(cache.setIfAbsent).not.toHaveBeenCalled();
+  });
+
   it('mints nothing for someone a people share does not name', async () => {
     share = SessionShareEntity.share({
-      organizationId: 'org-1',
+      now: new Date(),
+      organizationId: testId('org-1'),
       sessionId: work.id,
-      sharedByUserId: 'u-owner',
+      sharedByUserId: testId('u-owner'),
       settings: {
         audience: 'people',
         access: 'write',

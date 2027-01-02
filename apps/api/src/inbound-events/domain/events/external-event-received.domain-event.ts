@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Raised once per stored event, in the transaction that stored it. Carries what
@@ -7,7 +8,7 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * consumer decides to act. The context itself is not copied onto the outbox.
  */
 export class ExternalEventReceivedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly source: string;
   readonly eventType: string;
   readonly subjectKind: string;

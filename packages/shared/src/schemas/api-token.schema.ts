@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { SCOPES, type Scope } from '../scopes/index.js';
+import { SCOPES } from '../scopes/index.js';
+import { organizationIdSchema } from './ids.js';
 import { listPageSchema } from './pagination.schema.js';
-import { uuidSchema } from './scalars.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
-export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
+export const scopeSchema = z.enum(SCOPES);
 
 /** Whether a token still authenticates (`usable`) or was revoked or expired (`spent`). */
 export const API_TOKEN_LIST_STATES = ['usable', 'spent'] as const;
@@ -41,9 +41,11 @@ const ipOrCidrSchema = z
       : /^\d{1,3}(\.\d{1,3}){3}$/.test(address);
   }, 'Must be an IPv4/IPv6 address or CIDR block');
 
+export const API_TOKEN_NAME_MAX = 80;
+
 export const createApiTokenSchema = z.object({
   /** Human-readable label shown in the token list. */
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(API_TOKEN_NAME_MAX),
   /** Permissions to grant. Must be a subset of what the creator may grant. */
   // No message: a form words it from the issue (`validation.minItems`).
   scopes: z.array(scopeSchema).min(1),
@@ -51,7 +53,7 @@ export const createApiTokenSchema = z.object({
    * Restrict the token to these organizations. Omit (or pass an empty array)
    * to let it follow the owner's memberships.
    */
-  organizationIds: z.array(uuidSchema).max(50).optional(),
+  organizationIds: z.array(organizationIdSchema).max(50).optional(),
   /** Lifetime in days. `null` mints a non-expiring token. */
   expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
   /** Optional source-IP allowlist (addresses or CIDR blocks). */

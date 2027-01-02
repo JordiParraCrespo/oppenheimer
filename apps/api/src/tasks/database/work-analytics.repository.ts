@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { TaskStatus } from '@oppenheimer/shared';
+import type { OrganizationId, ProjectId, SessionId, TaskStatus } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
+import { DONE_TASK_STATUS } from '../domain/task.entity';
 import { PACE_DAYS } from '../domain/work-analytics.policy';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 import {
@@ -141,7 +142,7 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     return rows.map((row) => ({ ...row, occurredAt: new Date(row.occurredAt) }));
   }
 
-  async tasks(organizationId: string, ids: readonly string[]): Promise<WorkTaskRow[]> {
+  async tasks(organizationId: OrganizationId, ids: readonly string[]): Promise<WorkTaskRow[]> {
     return inBatches(
       ids,
       (batch) =>
@@ -156,8 +157,8 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
   }
 
   async tasksOfSessions(
-    organizationId: string,
-    sessionIds: readonly string[],
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
   ): Promise<WorkSessionLinkRow[]> {
     return inBatches(
       sessionIds,
@@ -172,18 +173,18 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     );
   }
 
-  async blockedNow(organizationId: string, projectId: string | null): Promise<number> {
+  async blockedNow(organizationId: OrganizationId, projectId: ProjectId | null): Promise<number> {
     const [row]: { count: number }[] = await this.events.query(
       `SELECT count(*)::int AS count FROM task
         WHERE "organizationId" = $1 AND ($2::uuid IS NULL OR "projectId" = $2::uuid)
-          AND status <> 'done' AND "blockedReason" IS NOT NULL`,
-      [organizationId, projectId],
+          AND status <> $3 AND "blockedReason" IS NOT NULL`,
+      [organizationId, projectId, DONE_TASK_STATUS],
     );
     return row?.count ?? 0;
   }
 
   async milestones(
-    organizationId: string,
+    organizationId: OrganizationId,
     ids: readonly string[],
   ): Promise<WorkMilestoneNameRow[]> {
     return inBatches(
@@ -197,7 +198,10 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     );
   }
 
-  async openMilestoneCount(organizationId: string, projectId: string | null): Promise<number> {
+  async openMilestoneCount(
+    organizationId: OrganizationId,
+    projectId: ProjectId | null,
+  ): Promise<number> {
     const [row]: { count: number }[] = await this.events.query(
       `WITH ${PROGRESS} SELECT count(*)::int AS count FROM progress`,
       [organizationId, projectId],
@@ -258,7 +262,7 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     };
   }
 
-  async retargets(range: WorkRange): Promise<{ projectId: string; milestoneId: string }[]> {
+  async retargets(range: WorkRange): Promise<{ projectId: ProjectId; milestoneId: string }[]> {
     return this.events.query(
       `SELECT "projectId", "subjectId" AS "milestoneId" FROM plan_event
         WHERE "organizationId" = $1 AND ($5::uuid IS NULL OR "projectId" = $5::uuid)
@@ -268,7 +272,7 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     );
   }
 
-  async focusLoggedSince(organizationId: string, timeZone: string): Promise<string | null> {
+  async focusLoggedSince(organizationId: OrganizationId, timeZone: string): Promise<string | null> {
     const [row]: { day: string | null }[] = await this.events.query(
       `SELECT to_char(min("occurredAt") AT TIME ZONE $2, 'YYYY-MM-DD') AS day
          FROM plan_event WHERE "organizationId" = $1 AND kind = 'focused'`,

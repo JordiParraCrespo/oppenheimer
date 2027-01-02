@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -47,9 +48,15 @@ export class RevokeUserSessionHttpController {
     description: 'Session not found',
     code: 'ADMIN_009',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The role is not assignable, or the request was otherwise rejected; or an invalid body',
+    code: ['ADMIN_005', 'ADMIN_007', 'VALIDATION_FAILED'],
+  })
   revokeSession(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: RevokeSessionRequest,
   ): Promise<AdminSuccessResponseDto> {
     return this.commandBus.execute<RevokeUserSessionCommand, AdminSuccessResponseDto>(

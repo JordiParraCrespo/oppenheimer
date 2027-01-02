@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotLoopResolver } from '../../application/follow-ups/bot-loop.resolver';
 import { BOT_LOOP_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
@@ -31,12 +32,14 @@ export class RunBotLoopCommandHandler implements ICommandHandler<RunBotLoopComma
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly loopsOf: BotLoopResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ loopId, run, at, metadata }: RunBotLoopCommand): Promise<void> {
-    const loop = await this.loops.findForRun(loopId);
-    if (!loop) return;
-    const now = new Date();
+    const found = await this.loops.findForRun(loopId);
+    if (found.isNone()) return;
+    const loop = found.unwrap();
+    const now = this.clock.now().toDate();
     const decision = loopRunDecision(loop, { run, at }, now);
     if (decision === 'stale') return;
     if (decision === 'expire') {

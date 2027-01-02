@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 
 /**
  * Which bot an automation wakes, and its name: what a bot's chat needs to say
@@ -6,9 +7,9 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * an automation's id from its event and no caller.
  */
 export class FindBotRoutineRefQuery extends QueryBase {
-  readonly automationId: string;
+  readonly automationId: AutomationId;
 
-  constructor(props: { automationId: string }) {
+  constructor(props: { automationId: AutomationId }) {
     super();
     this.automationId = props.automationId;
   }

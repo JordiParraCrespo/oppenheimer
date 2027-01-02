@@ -134,7 +134,8 @@
       "more_one": "+{{count}} line",
       "more_other": "+{{count}} lines",
       "full": "Show full lines",
-      "less": "Show less"
+      "less": "Show less",
+      "raw": "Show raw output"
     },
     "explored": {
       "read": "Read",
@@ -172,6 +173,50 @@
     "navigator": {
       "label": "Messages in this chat",
       "working": "Working on it"
+    },
+    "search": {
+      "results_one": "{{count}} result",
+      "results_other": "{{count}} results",
+      "resultsAtLeast_one": "{{count}}+ result",
+      "resultsAtLeast_other": "{{count}}+ results"
+    },
+    "tools": {
+      "done": {
+        "command": "Ran",
+        "plan": "Updated its plan",
+        "page": "Fetched",
+        "search": "Searched the web",
+        "searchFor": "Searched the web for “{{query}}”"
+      },
+      "live": {
+        "command": "Running",
+        "plan": "Updating its plan",
+        "page": "Fetching",
+        "search": "Searching the web",
+        "searchFor": "Searching the web for “{{query}}”",
+        "tool": "Using {{name}}",
+        "agents_one": "Running {{count}} subagent",
+        "agents_other": "Running {{count}} subagents",
+        "agentsDone_one": "Running {{count}} subagent · {{done}} done",
+        "agentsDone_other": "Running {{count}} subagents · {{done}} done"
+      },
+      "group": {
+        "command_one": "Ran {{count}} command",
+        "command_other": "Ran {{count}} commands",
+        "page_one": "Fetched {{count}} page",
+        "page_other": "Fetched {{count}} pages",
+        "search_one": "Searched the web {{count}} time",
+        "search_other": "Searched the web {{count}} times",
+        "agents_one": "Ran {{count}} subagent",
+        "agents_other": "Ran {{count}} subagents",
+        "tools_one": "Used {{count}} tool",
+        "tools_other": "Used {{count}} tools"
+      },
+      "failed": "failed",
+      "failedCount_one": "{{count}} failed",
+      "failedCount_other": "{{count}} failed",
+      "explored": "Explored",
+      "exploring": "Exploring"
     }
   },
   "search": {

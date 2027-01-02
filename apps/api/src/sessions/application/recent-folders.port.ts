@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId, UserId } from '@oppenheimer/shared';
 
 /** A folder a person ran sessions in on a host, and when they last started one there. */
 export interface RecentFolder {
@@ -15,8 +16,8 @@ export interface RecentFoldersPort {
    */
   findRecentFolders(
     scope: AccessScope,
-    hostId: string,
-    userId: string,
+    hostId: HostId,
+    userId: UserId,
     limit: number,
   ): Promise<RecentFolder[]>;
 }

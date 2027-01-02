@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BotId, OrganizationId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
@@ -13,7 +14,7 @@ import {
 export interface WhatsappAnsweredChat {
   account: WhatsappAccountEntity;
   /** A chat the number allows: its kind and name. Absent for the owner's own chat. */
-  chat?: { chatKind: 'direct' | 'group'; chatName: string | null };
+  chat?: { chatKind: WhatsappChatKind; chatName: string | null };
 }
 
 /**
@@ -38,10 +39,10 @@ export class WhatsappAnsweringBotResolver {
   ) {}
 
   async answering(where: {
-    organizationId: string;
+    organizationId: OrganizationId;
     accountId: string;
     chatId: string;
-    botId: string;
+    botId: BotId;
   }): Promise<WhatsappAnsweredChat | null> {
     const found = await this.accounts.findByIdForSystem(where.organizationId, where.accountId);
     if (found.isNone()) return null;
@@ -51,8 +52,8 @@ export class WhatsappAnsweringBotResolver {
     if (account.isOwner(where.chatId)) {
       // The number may be in someone else's hands until the owner confirms.
       if (account.isOwnerHeld) return null;
-      const botId =
-        (await this.messages.findSwitchedBot(ref, where.chatId)) ?? account.answeringBotId;
+      const switchedTo = await this.messages.findSwitchedBot(ref, where.chatId);
+      const botId = switchedTo.into() ?? account.answeringBotId;
       return botId === where.botId ? { account } : null;
     }
     const grant = await this.grants.findByChat(ref, where.chatId);

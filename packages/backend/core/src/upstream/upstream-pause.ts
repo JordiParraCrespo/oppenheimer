@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-ddd/domain';
+import { systemClock } from '../time/clock';
 import { Duration } from '../time/duration';
+import { Time } from '../time/time';
 
 /**
  * Where a pause is shared, so every replica of the API stops calling a
@@ -29,8 +31,10 @@ export interface UpstreamPauseOptions {
   maxPauseMs?: number;
 }
 
-const DEFAULT_PAUSE_MS = 60_000;
-const MAX_PAUSE_MS = Duration.hours(1).toMilliseconds();
+const DEFAULT_PAUSE = Duration.minutes(1);
+const MAX_PAUSE = Duration.hours(1);
+/** The shortest pause held, whatever reset the provider named. */
+const MIN_PAUSE = Duration.seconds(1);
 
 /**
  * The "stop calling until" record for one external system, one entry per
@@ -50,20 +54,20 @@ const MAX_PAUSE_MS = Duration.hours(1).toMilliseconds();
 export class UpstreamPause {
   private readonly logger = new Logger(UpstreamPause.name);
   private readonly local = new Map<string, number>();
-  private readonly defaultPauseMs: number;
-  private readonly maxPauseMs: number;
+  private readonly defaultPause: Duration;
+  private readonly maxPause: Duration;
 
   constructor(
     private readonly system: string,
     private readonly store?: UpstreamPauseStore,
     options: UpstreamPauseOptions = {},
   ) {
-    this.defaultPauseMs = options.defaultPauseMs ?? DEFAULT_PAUSE_MS;
-    this.maxPauseMs = options.maxPauseMs ?? MAX_PAUSE_MS;
+    this.defaultPause = pauseOf(options.defaultPauseMs, DEFAULT_PAUSE);
+    this.maxPause = pauseOf(options.maxPauseMs, MAX_PAUSE);
   }
 
   /** When `bucket` may be called again, or `null` when it may be called now. */
-  async pausedUntil(bucket: string, now: number = Date.now()): Promise<Date | null> {
+  async pausedUntil(bucket: string, now: Time = systemClock.now()): Promise<Date | null> {
     let until = this.local.get(bucket) ?? 0;
     if (this.store) {
       try {
@@ -72,7 +76,7 @@ export class UpstreamPause {
         this.storeFailed('read', bucket, error);
       }
     }
-    if (until <= now) {
+    if (until <= now.toEpochMilliseconds()) {
       this.local.delete(bucket);
       return null;
     }
@@ -84,16 +88,23 @@ export class UpstreamPause {
    * provider did not say, never longer than the cap and never shorter than a
    * pause already held. Answers the moment the pause ends.
    */
-  async pause(bucket: string, resetAt: Date | null, now: number = Date.now()): Promise<Date> {
-    const asked = resetAt ? resetAt.getTime() : now + this.defaultPauseMs;
+  async pause(bucket: string, resetAt: Date | null, now: Time = systemClock.now()): Promise<Date> {
+    const asked = resetAt ?? now.add(this.defaultPause).toDate();
     // A reset already in the past still means "not right now": their clock and ours differ.
-    let until = Math.min(Math.max(asked, now + 1_000), now + this.maxPauseMs);
+    let until = Math.min(
+      Math.max(asked.getTime(), now.add(MIN_PAUSE).toEpochMilliseconds()),
+      now.add(this.maxPause).toEpochMilliseconds(),
+    );
     until = Math.max(until, this.local.get(bucket) ?? 0);
     if (this.store) {
       try {
         until = Math.max(
           until,
-          await this.store.setMax(this.key(bucket), until, Math.ceil((until - now) / 1000)),
+          await this.store.setMax(
+            this.key(bucket),
+            until,
+            Math.ceil(Time.fromEpochMilliseconds(until).since(now).toSeconds()),
+          ),
         );
       } catch (error) {
         this.storeFailed('write', bucket, error);
@@ -105,7 +116,9 @@ export class UpstreamPause {
 
   private storeFailed(action: 'read' | 'write', bucket: string, error: unknown): void {
     this.logger.warn({
-      message: `Could not ${action} the shared ${this.system} rate-limit pause; holding it in this process only`,
+      message: 'Could not reach a shared rate-limit pause; holding it in this process only',
+      action,
+      system: this.system,
       bucket,
       error: loggedError(error),
     });
@@ -114,4 +127,8 @@ export class UpstreamPause {
   private key(bucket: string): string {
     return `upstream:pause:${this.system}:${bucket}`;
   }
+}
+
+function pauseOf(ms: number | undefined, fallback: Duration): Duration {
+  return ms === undefined ? fallback : Duration.milliseconds(ms);
 }

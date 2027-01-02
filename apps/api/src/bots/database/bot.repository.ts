@@ -4,6 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { foreignKeyViolationOf, uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
@@ -87,7 +88,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
   async findSoleByNames(
     scope: AccessScope,
     names: readonly string[],
-    createdByUserId: string,
+    createdByUserId: UserId,
   ): Promise<SoleBotsByName> {
     const wanted = [...new Set(names.map(comparableBotName))];
     if (wanted.length === 0) return new Map();
@@ -100,7 +101,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       .andWhere(`${COMPARABLE_NAME_SQL} IN (:...names)`, { names: wanted })
       .groupBy(COMPARABLE_NAME_SQL)
       .having('COUNT(*) = 1')
-      .getRawMany<{ comparable: string; id: string; name: string }>();
+      .getRawMany<{ comparable: string; id: BotId; name: string }>();
     return new Map(rows.map(({ comparable, id, name }) => [comparable, { id, name }]));
   }
 
@@ -152,13 +153,13 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     return true;
   }
 
-  async findForTurn(organizationId: string, botId: string): Promise<Option<BotEntity>> {
+  async findForTurn(organizationId: OrganizationId, botId: BotId): Promise<Option<BotEntity>> {
     // UQ_bot_organization_id.
     const record = await this.repository.findOne({ where: { organizationId, id: botId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findForHomeHost(hostId: string, botId: string): Promise<Option<BotEntity>> {
+  async findForHomeHost(hostId: HostId, botId: BotId): Promise<Option<BotEntity>> {
     // The primary key; the host is a condition on that one row.
     const record = await this.repository.findOne({ where: { id: botId, homeHostId: hostId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
@@ -179,6 +180,14 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     return rows.map((row) => row.name);
   }
 
+  async namesById(scope: AccessScope): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.scopedQuery(scope)
+      .select('bot.id', 'id')
+      .addSelect('bot.name', 'name')
+      .getRawMany<{ id: string; name: string }>();
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async insert(
     bot: BotEntity,
     documents: readonly BotDocumentEntity[],
@@ -187,16 +196,16 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     const { creator, skills = [], copyOf } = options;
     const outcome = await this.writing(async (manager) => {
       await manager.getRepository(BotOrmEntity).insert(this.mapper.toPersistence(bot));
-      for (const document of documents) {
+      if (documents.length > 0) {
         await manager
           .getRepository(BotDocumentOrmEntity)
-          .insert(this.documents.toPersistence(document));
-        const revision = document.pendingRevision;
-        if (revision) {
-          await manager
-            .getRepository(BotDocumentRevisionOrmEntity)
-            .insert(this.documents.revisionToRecord(revision));
-        }
+          .insert(documents.map((document) => this.documents.toPersistence(document)));
+      }
+      const revisions = documents.flatMap((document) => document.pendingRevision ?? []);
+      if (revisions.length > 0) {
+        await manager
+          .getRepository(BotDocumentRevisionOrmEntity)
+          .insert(revisions.map((revision) => this.documents.revisionToRecord(revision)));
       }
       if (skills.length > 0) {
         // At most BOT_SKILLS_MAX rows.
@@ -329,9 +338,9 @@ class SourceGone extends Error {}
  */
 export async function placeBot(
   manager: EntityManager,
-  organizationId: string,
+  organizationId: OrganizationId,
   groupId: string | null,
-  botId: string,
+  botId: BotId,
   at: Placement,
 ): Promise<number> {
   // IDX_bot_group_position; `IS NULL` is indexable where IS NOT DISTINCT FROM is not.

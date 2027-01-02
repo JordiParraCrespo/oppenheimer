@@ -6,12 +6,13 @@ import { createBotEngine } from '@oppenheimer/backend-agents';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { BOT_HOME_BUNDLE_MAX_BYTES } from '@oppenheimer/shared/protocol';
-import { botsProviderKeyOf } from '../config/bots.config';
 import { mountRawBodyParser } from '../config/raw-body-parser';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
+import { BotMemoryClearRegistry } from './application/bot-memory-clear.registry';
 import { BotComputerResolver } from './application/home/bot-computer.resolver';
 import { BotHomeDocumentPolicy } from './application/home/bot-home-document.policy';
 import { ChatgptCredentialResolver } from './application/model-access/chatgpt-credential.resolver';
@@ -20,16 +21,24 @@ import { NewBotProviderResolver } from './application/model-access/new-bot-provi
 import { TurnCredentialsResolver } from './application/model-access/turn-credentials.resolver';
 import { UtilityLlmResolver } from './application/model-access/utility-llm.resolver';
 import {
+  BOT_CHAT_STATE_REPOSITORY,
+  BOT_DOCUMENT_READER,
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
   BOT_HOME_BUNDLES,
   BOT_HOME_FILES,
+  BOT_HOME_READER,
   BOT_LOOKUP,
+  BOT_MEMORY_FACT_READER,
   BOT_MEMORY_FACT_REPOSITORY,
+  BOT_MEMORY_REWRITE_REPOSITORY,
+  BOT_NAME_READER,
   BOT_REPOSITORY,
   BOT_SKILL_REPOSITORY,
+  BOT_TURN_READER,
   CHATGPT_AUTH,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
+  MODEL_PROVIDER_KEY_READER,
   PERSON_MEMORY_REPOSITORY,
   PROVIDER_KEY_SEALER,
   TURN_CREDENTIALS,
@@ -77,6 +86,8 @@ import { ReplaceModelProviderKeyCommandHandler } from './commands/replace-model-
 import { ReplaceModelProviderKeyHttpController } from './commands/replace-model-provider-key/replace-model-provider-key.http.controller';
 import { RevertBotDocumentCommandHandler } from './commands/revert-bot-document/revert-bot-document.command-handler';
 import { RevertBotDocumentHttpController } from './commands/revert-bot-document/revert-bot-document.http.controller';
+import { SaveBotMemoryCommandHandler } from './commands/save-bot-memory/save-bot-memory.command-handler';
+import { SaveBotMemoryHttpController } from './commands/save-bot-memory/save-bot-memory.http.controller';
 import { SetDefaultModelProviderCommandHandler } from './commands/set-default-model-provider/set-default-model-provider.command-handler';
 import { SetDefaultModelProviderHttpController } from './commands/set-default-model-provider/set-default-model-provider.http.controller';
 import { StartChatgptLoginCommandHandler } from './commands/start-chatgpt-login/start-chatgpt-login.command-handler';
@@ -98,6 +109,7 @@ import { UpdateUtilityModelHttpController } from './commands/update-utility-mode
 import { BotMapper } from './database/bot.mapper';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
+import { BotChatStateRepository } from './database/bot-chat-state.repository';
 import type { BotCopyRepositoryPort } from './database/bot-copy.repository.port';
 import { BotDocumentMapper } from './database/bot-document.mapper';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
@@ -106,9 +118,11 @@ import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.o
 import { BotGroupMapper } from './database/bot-group.mapper';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
 import { BotGroupRepository } from './database/bot-group.repository';
+import type { BotMemoryClearRepositoryPort } from './database/bot-memory-clear.repository.port';
 import { BotMemoryFactMapper } from './database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from './database/bot-memory-fact.repository';
+import { BotMemoryRewriteRepository } from './database/bot-memory-rewrite.repository';
 import { BotSkillMapper } from './database/bot-skill.mapper';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
 import { BotSkillRepository } from './database/bot-skill.repository';
@@ -190,6 +204,7 @@ const httpControllers = [
   UpdatePersonAboutHttpController,
   CreateBotMemoryFactHttpController,
   ClearBotMemoryHttpController,
+  SaveBotMemoryHttpController,
   UpdateBotMemoryFactHttpController,
   DeleteBotMemoryFactHttpController,
   FindBotSkillsHttpController,
@@ -233,6 +248,7 @@ const commandHandlers: Provider[] = [
   UpdateBotMemoryFactCommandHandler,
   DeleteBotMemoryFactCommandHandler,
   ClearBotMemoryCommandHandler,
+  SaveBotMemoryCommandHandler,
   UpdatePersonAboutCommandHandler,
   CreateBotSkillCommandHandler,
   UpdateBotSkillCommandHandler,
@@ -325,7 +341,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(PROVIDER_KEY_SEALER, {
       configKey: 'bots.providerKey',
       envName: 'BOTS_PROVIDER_KEY',
-      keyOf: botsProviderKeyOf,
+      keyOf: sealingKeyBytes,
     }),
     { provide: CHATGPT_AUTH, useClass: OpenAiChatgptAuthAdapter },
     TurnCredentialsResolver,
@@ -339,30 +355,48 @@ const queryHandlers: Provider[] = [
       useClass: ModelProviderCredentialRepository,
     },
     { provide: BOT_REPOSITORY, useClass: BotRepository },
+    { provide: BOT_NAME_READER, useExisting: BOT_REPOSITORY },
     { provide: BOT_GROUP_REPOSITORY, useClass: BotGroupRepository },
     { provide: BOT_DOCUMENT_REPOSITORY, useClass: BotDocumentRepository },
     { provide: BOT_MEMORY_FACT_REPOSITORY, useClass: BotMemoryFactRepository },
+    { provide: BOT_MEMORY_REWRITE_REPOSITORY, useClass: BotMemoryRewriteRepository },
+    { provide: BOT_CHAT_STATE_REPOSITORY, useClass: BotChatStateRepository },
     { provide: PERSON_MEMORY_REPOSITORY, useClass: PersonMemoryRepository },
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
+    { provide: BOT_TURN_READER, useExisting: BOT_REPOSITORY },
+    { provide: BOT_HOME_READER, useExisting: BOT_REPOSITORY },
+    { provide: BOT_DOCUMENT_READER, useExisting: BOT_DOCUMENT_REPOSITORY },
+    { provide: BOT_MEMORY_FACT_READER, useExisting: BOT_MEMORY_FACT_REPOSITORY },
+    { provide: MODEL_PROVIDER_KEY_READER, useExisting: MODEL_PROVIDER_CREDENTIAL_REPOSITORY },
     { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
     { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     BotCopyRegistry,
+    BotMemoryClearRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.
   exports: [
     BOT_LOOKUP,
+    BOT_NAME_READER,
     BOT_REPOSITORY,
     BOT_DOCUMENT_REPOSITORY,
     BOT_MEMORY_FACT_REPOSITORY,
+    BOT_MEMORY_REWRITE_REPOSITORY,
+    BOT_CHAT_STATE_REPOSITORY,
     PERSON_MEMORY_REPOSITORY,
     BOT_SKILL_REPOSITORY,
     MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
     PROVIDER_KEY_SEALER,
     TURN_CREDENTIALS,
+    BOT_TURN_READER,
+    BOT_HOME_READER,
+    BOT_DOCUMENT_READER,
+    BOT_MEMORY_FACT_READER,
+    MODEL_PROVIDER_KEY_READER,
     // What a session's title and a pull request's brief run on.
     UTILITY_LLM,
     BotCopyRegistry,
+    BotMemoryClearRegistry,
   ],
 })
 export class BotsModule implements NestModule {
@@ -399,6 +433,26 @@ export class BotsModule implements NestModule {
         provide: Symbol('BOT_COPY_CONTRIBUTION'),
         inject: [BotCopyRegistry, ...contributions],
         useFactory: (registry: BotCopyRegistry, ...contributed: BotCopyRepositoryPort[]) => {
+          registry.registerAll(contributed);
+          return contributed;
+        },
+      },
+    ];
+  }
+  /**
+   * The providers a module adds to drop what it keeps of a bot's memory when
+   * the owner clears it, inside the clear, as `contributeCopy` does for a copy.
+   */
+  static contributeMemoryClear(contributions: Type<BotMemoryClearRepositoryPort>[]): Provider[] {
+    return [
+      ...contributions,
+      {
+        provide: Symbol('BOT_MEMORY_CLEAR_CONTRIBUTION'),
+        inject: [BotMemoryClearRegistry, ...contributions],
+        useFactory: (
+          registry: BotMemoryClearRegistry,
+          ...contributed: BotMemoryClearRepositoryPort[]
+        ) => {
           registry.registerAll(contributed);
           return contributed;
         },

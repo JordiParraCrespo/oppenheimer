@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { getFlagDefinition, isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
 import { FeatureFlagUnknownFlagError } from '../../application/feature-flag-errors.factory';
@@ -22,6 +23,7 @@ export class ToggleFeatureFlagCommandHandler
   constructor(
     @Inject(FEATURE_FLAG_REPOSITORY)
     private readonly flags: FeatureFlagRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ToggleFeatureFlagCommand): Promise<AggregateID> {
@@ -39,10 +41,14 @@ export class ToggleFeatureFlagCommandHandler
         ? found.unwrap()
         : FeatureFlagEntity.createFor(key, getFlagDefinition(key).defaultValue);
 
-      const changed = flag.setEnabled(command.enabled, {
-        actorId: command.actorId,
-        comment: command.comment,
-      });
+      const changed = flag.setEnabled(
+        command.enabled,
+        {
+          actorId: command.actorId,
+          comment: command.comment,
+        },
+        this.clock.now().toDate(),
+      );
       if (changed) await this.flags.save(flag, manager);
       return flag.id;
     });

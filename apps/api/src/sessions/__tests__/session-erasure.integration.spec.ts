@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -21,10 +24,10 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 describe('sessions: erasing a workspace (integration)', () => {
   let dataSource: DataSource;
   let repository: WorkSessionRepository;
-  let organizationId: string;
-  let projectId: string;
-  let hostId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let projectId: ProjectId;
+  let hostId: HostId;
+  let userId: UserId;
 
   const outbox = () =>
     outboxServiceFake({
@@ -69,6 +72,7 @@ describe('sessions: erasing a workspace (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox(),
+      systemClock,
     );
   }, 180000);
 
@@ -77,10 +81,10 @@ describe('sessions: erasing a workspace (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
-    projectId = randomUUID();
+    organizationId = newId();
+    userId = newId();
+    hostId = newId();
+    projectId = newId();
 
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
@@ -126,7 +130,7 @@ describe('sessions: erasing a workspace (integration)', () => {
     throw new Error(`nothing waited on backend ${pid}: the other side never took its lock`);
   }
 
-  const insertEvent = (runner: QueryRunner, sessionId: string) =>
+  const insertEvent = (runner: QueryRunner, sessionId: SessionId) =>
     runner.query(
       `INSERT INTO "work_session_event"
          ("sessionId", "seq", "idempotencyKey", "source", "kind", "payload", "occurredAt")
@@ -177,6 +181,25 @@ describe('sessions: erasing a workspace (integration)', () => {
       },
     ]);
     expect(late.isNone()).toBe(true);
+  });
+
+  // The regression: a plain error, so a prompt sent to a session whose workspace
+  // was just erased read as a fault of the server.
+  it('answers an append to an erased session as not found', async () => {
+    const work = session();
+    await repository.createIfUnclaimed(work, requested());
+    await repository.eraseWorkspace(organizationId);
+
+    await expect(
+      repository.appendEvents(work, [
+        {
+          idempotencyKey: `late:${randomUUID()}`,
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.INTERACTED,
+          payload: { source: 'terminal' },
+        },
+      ]),
+    ).rejects.toMatchObject({ code: 'SESSIONS_001' });
   });
 
   it('waits for a create holding its project, then erases the session it made', async () => {

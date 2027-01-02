@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { botTurnRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -16,9 +17,10 @@ import { ClearBotConversationCommandHandler } from '../clear-bot-conversation.co
  * is cleared. What the clear deletes, and that it leaves another bot alone,
  * is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -26,7 +28,7 @@ const scope: AccessScope = {
 
 function setup(outcome: 'cleared' | 'busy' | 'missing', options: { visible?: boolean } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -35,12 +37,12 @@ function setup(outcome: 'cleared' | 'busy' | 'missing', options: { visible?: boo
     homeHostId: null,
     provider: 'glm',
   });
-  const lookup: BotLookupPort = {
-    bot: vi.fn(async () => {
+  const lookup = botLookupFake({
+    bot: async () => {
       if (options.visible === false) throw new AppError(BotErrors.NOT_FOUND);
       return bot;
-    }),
-  };
+    },
+  });
   const turns = {
     clearConversation: vi.fn(async () => outcome),
   } satisfies Pick<BotTurnRepositoryPort, 'clearConversation'>;

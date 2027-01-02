@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, Paginated, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
 import { UserUsernameTakenError } from '../application/user-errors.factory';
@@ -28,7 +29,7 @@ export class UserRepository
     super();
   }
 
-  async edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>> {
+  async edit(id: UserId, change: (user: UserEntity) => void): Promise<Option<UserEntity>> {
     try {
       return await this.outbox.transaction(async (manager) => {
         const repository = manager.getRepository(UserOrmEntity);

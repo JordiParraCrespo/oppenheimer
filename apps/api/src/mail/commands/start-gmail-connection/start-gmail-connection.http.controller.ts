@@ -18,6 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GmailConnectStartResponseDto } from '../../dtos/gmail-connection.response.dto';
+import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
 import { StartGmailConnectionCommand } from './start-gmail-connection.command';
 import type { StartedGmailConnection } from './start-gmail-connection.command-handler';
 import { StartGmailConnectionRequest } from './start-gmail-connection.request.dto';
@@ -29,7 +30,10 @@ import { StartGmailConnectionRequest } from './start-gmail-connection.request.dt
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('mail')
 export class StartGmailConnectionHttpController {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly mapper: GmailConnectionResponseMapper,
+  ) {}
 
   @Post('gmail/connections')
   @Version('1')
@@ -48,7 +52,11 @@ export class StartGmailConnectionHttpController {
       'Five accounts already connected, or no such connection of the caller’s to reconnect',
     code: ['MAIL_003', 'MAIL_001'],
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'MAIL_004' })
   async start(
     @CurrentAccessScope() scope: AccessScope,
@@ -58,6 +66,6 @@ export class StartGmailConnectionHttpController {
       StartGmailConnectionCommand,
       StartedGmailConnection
     >(new StartGmailConnectionCommand({ scope, input: body ?? {} }));
-    return { url: started.url, expiresAt: started.expiresAt.toISOString() };
+    return this.mapper.toStartResponse(started);
   }
 }

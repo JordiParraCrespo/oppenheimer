@@ -8,21 +8,27 @@ import { parse } from '../../../checks/repo/practices.mjs';
 import { isApi } from '../../../practices/support/paths.mjs';
 import { propertyOf } from '../../../practices/support/statements.mjs';
 
-const CATALOG = 'packages/shared/src/scopes/catalog.ts';
+/** Where each module's permissions are, `hosts.scopes.ts`. */
+const CATALOG = 'packages/shared/src/scopes/';
 
 export default function permissionsAsked({ tree, touched, sentences }) {
   const asked = new Set(
     touched.filter(isApi).flatMap((path) => scopesIn(tree.read(path) ?? tree.before(path) ?? '')),
   );
-  const catalog = tree.read(CATALOG);
-  if (asked.size === 0 || catalog === null) return [];
-  const scopeAt = scopesByLine(catalog);
+  if (asked.size === 0) return [];
+  const scopesOf = new Map(
+    tree
+      .list(CATALOG)
+      .filter((path) => path.endsWith('.scopes.ts'))
+      .map((path) => [path, scopesByLine(path, tree.read(path))]),
+  );
+  const scopeOf = ({ path, line }) => scopesOf.get(path)?.get(line);
   return sentences
-    .filter(({ path, line }) => path === CATALOG && asked.has(scopeAt.get(line)))
+    .filter((sentence) => asked.has(scopeOf(sentence)))
     .map((sentence) => ({
       sentence,
       strength: 1,
-      why: `a route of the change asks for ${scopeAt.get(sentence.line)}`,
+      why: `a route of the change asks for ${scopeOf(sentence)}`,
     }));
 }
 
@@ -31,9 +37,9 @@ const scopesIn = (text) =>
     [...scopes.matchAll(/'([^']+)'/g)].map(([, scope]) => scope),
   );
 
-/** The scope each line of the catalog is about: `{ scope: 'hosts:read', description: '…' }`. */
-function scopesByLine(text) {
-  const source = parse(CATALOG, text);
+/** The scope each line of a catalog's file is about: `{ scope: 'hosts:read', description: '…' }`. */
+function scopesByLine(path, text) {
+  const source = parse(path, text);
   const lineOf = (position) => source.getLineAndCharacterOfPosition(position).line + 1;
   const scopes = new Map();
   const visit = (node) => {

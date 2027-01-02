@@ -1,8 +1,11 @@
+import { Paginated } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { UserMapper } from '../database/user.mapper';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserEntity } from '../domain/user.entity';
 import { Email } from '../domain/value-objects/email.value-object';
+import { UserResponseMapper } from '../dtos/user-response.mapper';
 
 function makeUser(
   firstName: string,
@@ -10,7 +13,7 @@ function makeUser(
   ban: { banned: boolean; banExpires: Date | null } = { banned: false, banExpires: null },
 ): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName,
@@ -112,5 +115,23 @@ describe('UserMapper.toDomain', () => {
 
     expect(user.banned).toBe(false);
     expect(user.banExpires).toBeNull();
+  });
+});
+
+describe('UserResponseMapper.toPageResponse', () => {
+  it('answers a page of the directory with where it stands in the whole', () => {
+    const page = new Paginated({
+      count: 41,
+      limit: 20,
+      page: 2,
+      data: [makeUser('Adri', 'Rodrigo')],
+    });
+
+    const answer = new UserResponseMapper().toPageResponse(page);
+
+    expect(answer.data.map((user) => [user.id, user.email])).toEqual([
+      ['user-uuid', 'adri@example.com'],
+    ]);
+    expect(answer.meta).toMatchObject({ total: 41, page: 2, limit: 20, totalPages: 3 });
   });
 });

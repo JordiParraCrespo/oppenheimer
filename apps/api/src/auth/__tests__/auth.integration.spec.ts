@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 
@@ -162,7 +163,7 @@ describe('Auth (integration)', () => {
   });
 
   describe('a ban made straight through Better Auth', () => {
-    async function signUp(): Promise<{ id: string; email: string; token: string }> {
+    async function signUp(): Promise<{ id: UserId; email: string; token: string }> {
       const email = `ban-${randomUUID()}@example.com`;
       const response = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
         method: 'POST',
@@ -176,7 +177,7 @@ describe('Auth (integration)', () => {
         }),
       });
       expect(response.ok).toBe(true);
-      const { user } = (await response.json()) as { user: { id: string } };
+      const { user } = (await response.json()) as { user: { id: UserId } };
       return { id: user.id, email, token: response.headers.get('set-auth-token') ?? '' };
     }
 
@@ -193,7 +194,7 @@ describe('Auth (integration)', () => {
       return response.headers.get('set-auth-token') ?? '';
     }
 
-    const adminCall = (path: string, token: string, userId: string) =>
+    const adminCall = (path: string, token: string, userId: UserId) =>
       fetch(`${baseUrl}/api/auth/admin/${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -202,7 +203,7 @@ describe('Auth (integration)', () => {
 
     it("rotates the account's delegated sessions on ban and on unban", async () => {
       const { DELEGATED_SESSION } = await import('../auth.di-tokens');
-      const delegated = app.get<{ invalidateForUser(userId: string): Promise<void> }>(
+      const delegated = app.get<{ invalidateForUser(userId: UserId): Promise<void> }>(
         DELEGATED_SESSION,
       );
       const rotate = vi.spyOn(delegated, 'invalidateForUser');
@@ -222,7 +223,7 @@ describe('Auth (integration)', () => {
 
     it('rotates nothing for a ban the plugin refused', async () => {
       const { DELEGATED_SESSION } = await import('../auth.di-tokens');
-      const delegated = app.get<{ invalidateForUser(userId: string): Promise<void> }>(
+      const delegated = app.get<{ invalidateForUser(userId: UserId): Promise<void> }>(
         DELEGATED_SESSION,
       );
       const rotate = vi.spyOn(delegated, 'invalidateForUser');
@@ -235,7 +236,7 @@ describe('Auth (integration)', () => {
       rotate.mockRestore();
     });
   });
-  async function signUpAs(prefix: string): Promise<{ id: string; email: string; token: string }> {
+  async function signUpAs(prefix: string): Promise<{ id: UserId; email: string; token: string }> {
     const email = `${prefix}-${randomUUID()}@example.com`;
     const response = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
       method: 'POST',
@@ -249,12 +250,12 @@ describe('Auth (integration)', () => {
       }),
     });
     expect(response.ok).toBe(true);
-    const { user } = (await response.json()) as { user: { id: string } };
+    const { user } = (await response.json()) as { user: { id: UserId } };
     return { id: user.id, email, token: response.headers.get('set-auth-token') ?? '' };
   }
 
   /** A fresh session, so the platform role the admin plugin checks is read after the update. */
-  async function signedInWithRole(role: string): Promise<{ id: string; token: string }> {
+  async function signedInWithRole(role: string): Promise<{ id: UserId; token: string }> {
     const account = await signUpAs(role);
     await dataSource.query(`UPDATE "user" SET "role" = $1 WHERE "id" = $2`, [role, account.id]);
     const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -335,13 +336,13 @@ describe('Auth (integration)', () => {
   });
 
   describe('the admin plugin’s platform roles', () => {
-    const setRole = (token: string, userId: string, role: string) =>
+    const setRole = (token: string, userId: UserId, role: string) =>
       fetch(`${baseUrl}/api/auth/admin/set-role`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ userId, role }),
       });
-    const roleOf = async (userId: string) =>
+    const roleOf = async (userId: UserId) =>
       (await dataSource.query(`SELECT "role" FROM "user" WHERE "id" = $1`, [userId]))[0].role;
 
     // Regression: Better Auth's built-in `admin` holds `set-role`, so an admin

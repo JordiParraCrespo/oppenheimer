@@ -5,39 +5,46 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { MILESTONE_NAME_MAX, type PlanMilestoneEventKind } from '@oppenheimer/shared';
+import {
+  MILESTONE_NAME_MAX,
+  type OrganizationId,
+  type PlanMilestoneEventKind,
+  type ProjectId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { MilestoneChangedDomainEvent } from './events/milestone-changed.domain-event';
 import type { PlanActor, PlanChange, PlanWriteKind } from './plan-change.types';
 
 export interface MilestoneProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** A milestone is what one project is aiming for; it always has one. */
-  projectId: string;
+  projectId: ProjectId;
   name: string;
   /** The day it starts, `YYYY-MM-DD`; on or before `targetDate` when both are set. */
   startDate: string | null;
   /** The day it ends, `YYYY-MM-DD`. */
   targetDate: string | null;
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   /** Goes up on every write; this is the one it was read at. */
   version: number;
   idempotencyKey: string | null;
 }
 
 export interface CreateMilestoneProps {
-  organizationId: string;
-  projectId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
   name: string;
   startDate: string | null;
   targetDate: string | null;
-  createdByUserId: string;
+  createdByUserId: UserId;
   actor: PlanActor;
   idempotencyKey?: string | null;
+  now: Date;
 }
 
 export interface MilestoneEdit {
   name?: string;
-  projectId?: string;
+  projectId?: ProjectId;
   startDate?: string | null;
   targetDate?: string | null;
 }
@@ -73,7 +80,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
     });
     milestone.validate();
     milestone.actingAs(props.actor);
-    milestone.record('milestone_created', {});
+    milestone.record('milestone_created', {}, props.now);
     milestone.touched('created');
     return milestone;
   }
@@ -107,10 +114,10 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
     this.changes = [];
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get projectId(): string {
+  get projectId(): ProjectId {
     return this.props.projectId;
   }
   get name(): string {
@@ -122,7 +129,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
   get targetDate(): string | null {
     return this.props.targetDate;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
   get version(): number {
@@ -132,33 +139,34 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
     return this.props.idempotencyKey;
   }
 
-  edit(changes: MilestoneEdit): void {
+  edit(changes: MilestoneEdit, now: Date): void {
     const before = { ...this.props };
     if (changes.name !== undefined) this.props.name = changes.name.trim();
     if (changes.projectId !== undefined) this.props.projectId = changes.projectId;
     if (changes.startDate !== undefined) this.props.startDate = changes.startDate;
     if (changes.targetDate !== undefined) this.props.targetDate = changes.targetDate;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     if (before.name !== this.props.name) {
-      this.record('milestone_renamed', { from: before.name, to: this.props.name });
+      this.record('milestone_renamed', { from: before.name, to: this.props.name }, now);
     }
     if (before.targetDate !== this.props.targetDate) {
-      this.record('milestone_retargeted', { from: before.targetDate, to: this.props.targetDate });
+      const moved = { from: before.targetDate, to: this.props.targetDate };
+      this.record('milestone_retargeted', moved, now);
     }
     if (before.projectId !== this.props.projectId) {
-      this.record('milestone_moved', { from: before.projectId, to: this.props.projectId });
+      this.record('milestone_moved', { from: before.projectId, to: this.props.projectId }, now);
     }
     this.touched('updated');
   }
 
   /** The milestone is being deleted; its tasks stay, with no milestone. */
-  remove(): void {
-    this.record('milestone_deleted', {});
+  remove(now: Date): void {
+    this.record('milestone_deleted', {}, now);
     this.touched('deleted');
   }
 
-  private record(kind: PlanMilestoneEventKind, payload: Record<string, unknown>): void {
+  private record(kind: PlanMilestoneEventKind, payload: Record<string, unknown>, now: Date): void {
     if (!this.actor) {
       throw new ArgumentNotProvidedException('A change to a milestone names who made it');
     }
@@ -168,7 +176,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
       milestoneId: this.id,
       actor: this.actor,
       payload,
-      occurredAt: new Date(),
+      occurredAt: now,
     });
   }
 

@@ -1,8 +1,8 @@
 import { Body, Controller, Post, Req, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -39,12 +39,13 @@ export class CreateOrganizationHttpController {
       'The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.',
   })
   @ApiResponse({ status: 201, type: OrganizationResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async create(
     @Req() req: Request,
     @Body() body: CreateOrganizationRequest,
-    @CurrentUser('id') creatorId: string,
+    @CurrentUser('id') creatorId: UserId,
   ): Promise<OrganizationResponseDto> {
-    const id = await this.commandBus.execute<CreateOrganizationCommand, AggregateID>(
+    const id = await this.commandBus.execute<CreateOrganizationCommand, OrganizationId>(
       new CreateOrganizationCommand({ headers: req.headers, input: body, creatorId }),
     );
     return this.queryBus.execute<FindOrganizationQuery, OrganizationResponseDto>(

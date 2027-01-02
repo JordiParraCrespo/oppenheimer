@@ -11,6 +11,7 @@ import {
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -49,11 +50,11 @@ export class FindUserRolesPageHttpController {
   @ApiProblemResponse({
     status: 400,
     description:
-      'The user id is not a UUID, the limit is out of range, or this list issued no such cursor',
+      'The limit is out of range, or this list issued no such cursor. An id that is not a UUID is a 400 with no code',
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('userId', ParseUUIDPipe) userId: UserId,
     @Req() request: ScopedRequest,
     @Query() query: ListPageRequestDto,
   ): Promise<UserRolePageResponseDto> {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import type { UserId } from '@oppenheimer/shared';
 import { GmailConnectionChangedDomainEvent } from '../../../mail/domain/events/gmail-connection-changed.domain-event';
 import { WhatsappConnectionChangedDomainEvent } from '../../../whatsapp/domain/events/whatsapp-connection-changed.domain-event';
 import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
@@ -32,7 +33,7 @@ export class ChannelChangesDomainEventHandler {
 
   private async changed(
     type: 'whatsappAccount.changed' | 'gmailConnection.changed',
-    event: { aggregateId: string; userId: string },
+    event: { aggregateId: string; userId: UserId },
   ): Promise<void> {
     await this.bus.publish({ userId: event.userId }, { type, id: event.aggregateId });
   }

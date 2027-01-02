@@ -11,12 +11,16 @@
 
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
+import { None, Option } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botMessageRepositoryFake,
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { FollowUpStore } from '../../__tests__/follow-up-store.spec-support';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
@@ -34,8 +38,8 @@ const CONDITION = 'answers 200 with status ok';
 
 function lookOpening(followUpId: string, turnId: string): BotMessageEntity {
   return BotMessageEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId,
     role: 'event',
     content: 'Checking back.',
@@ -43,7 +47,7 @@ function lookOpening(followUpId: string, turnId: string): BotMessageEntity {
       kind: 'check_back',
       chainId: followUpId,
       step: 0,
-      chainStartedAt: new Date().toISOString(),
+      chainStartedAt: CALL_AT.toISOString(),
       about: ABOUT,
     },
     steps: [],
@@ -55,15 +59,15 @@ function setup() {
   const store = new FollowUpStore();
   const openings = new Map<string, BotMessageEntity>();
   const messages = {
-    findOpening: vi.fn<BotMessageRepositoryPort['findOpening']>(
-      async (_organizationId, turnId) => openings.get(turnId) ?? null,
+    findOpening: vi.fn<BotMessageRepositoryPort['findOpening']>(async (_organizationId, turnId) =>
+      Option(openings.get(turnId)),
     ),
   } satisfies Partial<BotMessageRepositoryPort>;
   const turns = {
     findQueuedBySourcePrefix: vi.fn<BotTurnRepositoryPort['findQueuedBySourcePrefix']>(
       async () => [],
     ),
-    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => null),
+    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => None),
     finish: vi.fn<BotTurnRepositoryPort['finish']>(async () => true),
     requestCancel: vi.fn<BotTurnRepositoryPort['requestCancel']>(async () => true),
   } satisfies Partial<BotTurnRepositoryPort>;
@@ -71,7 +75,8 @@ function setup() {
   const factory = new BotCheckBackToolsFactory(
     botMessageRepositoryFake(messages),
     store,
-    new BotFollowUpResolver(store, botTurnRepositoryFake(turns), stream),
+    new BotFollowUpResolver(store, botTurnRepositoryFake(turns), stream, CALL_CLOCK),
+    CALL_CLOCK,
   );
   const tools = new Map(factory.definitions().map((tool) => [tool.name, tool]));
 
@@ -82,9 +87,9 @@ function setup() {
     const turnId = `turn-${Math.random().toString(36).slice(2)}`;
     if (options.checks) openings.set(turnId, lookOpening(options.checks, turnId));
     const context: BotToolContext = {
-      owner: emptyScope('owner-1', 'org-1'),
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      owner: emptyScope(testId('owner-1'), testId('org-1')),
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       conversationId: 'bot-1',
       turnId,
       homeHostId: null,
@@ -93,6 +98,7 @@ function setup() {
       permissions: NO_PERMISSIONS,
       approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
       budget: new BotTurnBudget(),
+      clock: CALL_CLOCK,
       credentialScopes: ['bots:write'],
       origin: options.checks ? 'check_back' : (options.origin ?? 'message'),
       lane: options.checks ? 'background' : (options.lane ?? 'owner'),
@@ -135,7 +141,7 @@ describe('BotCheckBackToolsFactory', () => {
     // nowhere, so a restart forgets it and the person cannot see or stop it.
     it('keeps the follow-up with its condition, rule and deadline, and stages its first check', async () => {
       const { store, promise } = setup();
-      const deadline = new Date(Date.now() + 3 * 60 * 60_000);
+      const deadline = Time.fromDate(CALL_AT).add(Duration.hours(3)).toDate();
       const id = await promise({
         about: ABOUT,
         condition: CONDITION,
@@ -203,8 +209,8 @@ describe('BotCheckBackToolsFactory', () => {
 
     it('refuses a deadline past the day a follow-up lasts, or already gone, and stores nothing', async () => {
       const { store, turn } = setup();
-      const far = new Date(Date.now() + 25 * 60 * 60_000).toISOString();
-      const past = new Date(Date.now() - 60_000).toISOString();
+      const far = Time.fromDate(CALL_AT).add(Duration.hours(25)).toDate().toISOString();
+      const past = Time.fromDate(CALL_AT).subtract(Duration.minutes(1)).toDate().toISOString();
       expect((await turn()('check_back', { about: ABOUT, deadline: far })).isError).toBe(true);
       expect((await turn()('check_back', { about: ABOUT, deadline: past })).isError).toBe(true);
       expect(store.rows.size).toBe(0);
@@ -240,7 +246,11 @@ describe('BotCheckBackToolsFactory', () => {
       const id = await promise();
       const result = await turn({ checks: id })('report_check', { outcome: 'unchanged' });
       expect(result.data?.[QUIET_DATA_KEY]).toBe('true');
-      expect(store.stored(id)).toMatchObject({ status: 'active', lastOutcome: 'unchanged' });
+      expect(store.stored(id)).toMatchObject({
+        status: 'active',
+        lastOutcome: 'unchanged',
+        lastCheckedAt: CALL_AT,
+      });
     });
 
     // What breaks this: a temporary outage read as "not healthy", overwriting
@@ -402,7 +412,7 @@ describe('BotCheckBackToolsFactory', () => {
       const id = await promise();
       const result = await turn()('cancel_follow_up', { follow_up_id: id });
       expect(result.content).toContain('is cancelled');
-      expect(store.stored(id).status).toBe('cancelled');
+      expect(store.stored(id)).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
       expect(turns.findQueuedBySourcePrefix).toHaveBeenCalledWith(
         'org-1',
         'bot-1',
@@ -427,7 +437,7 @@ describe('BotCheckBackToolsFactory', () => {
       const id = await promise();
       const row = store.rows.get(id);
       if (!row) throw new Error('Not stored');
-      store.rows.set(id, { ...row, botId: 'bot-2' });
+      store.rows.set(id, { ...row, botId: testId('bot-2') });
       const theirs = await turn()('cancel_follow_up', { follow_up_id: id });
       const none = await turn()('cancel_follow_up', { follow_up_id: randomUUID() });
       expect(theirs.isError).toBe(true);

@@ -1,4 +1,6 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botConversationSummaryRepositoryFake,
   botMessageRepositoryFake,
@@ -16,12 +18,12 @@ import { BotSummaryTriggerPolicy } from '../memory/bot-summary-trigger.policy';
  * (`planSummary`, whose whole table is the domain spec). A failure here never
  * reaches the turn, which has already ended.
  */
-let clock = Date.parse('2026-10-15T09:00:00Z');
+let clock = Time.fromDate(new Date('2026-10-15T09:00:00Z'));
 function stored(tokens: number, turnEnded = true): SummarizableMessage {
-  clock += 1_000;
+  clock = clock.add(Duration.seconds(1));
   return {
-    id: `m-${clock}`,
-    createdAt: new Date(clock),
+    id: `m-${clock.toEpochMilliseconds()}`,
+    createdAt: clock.toDate(),
     role: 'user',
     content: 'x'.repeat(tokens * 4),
     turnEnded,
@@ -47,9 +49,9 @@ function setup(
     botConversationSummaryRepositoryFake(summaries),
   );
   const turn = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'user-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('user-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -82,8 +84,8 @@ describe('BotSummaryTriggerPolicy', () => {
 
   it('reads only what the summary does not cover', async () => {
     const summary = BotConversationSummaryEntity.first({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       content: 'Earlier.',
       through: { id: 'm-cut', createdAt: new Date('2026-10-01T00:00:00Z') },
     });

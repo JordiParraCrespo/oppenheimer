@@ -7,6 +7,7 @@
 import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { PasswordResetDomainEvent } from '../../auth/domain/events/password-reset.domain-event';
 import { PasswordResetDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
 import { apiTokenRepositoryFake } from './api-tokens-ports.spec-support';
@@ -19,7 +20,7 @@ describe('PasswordResetDomainEventHandler', () => {
     const apiTokens = apiTokenRepositoryFake({ revokeIssuedBefore: async () => 0 });
 
     await new PasswordResetDomainEventHandler(apiTokens, new FakeClock(now)).handle(
-      new PasswordResetDomainEvent({ aggregateId: 'user-1', userId: 'user-1', resetAt }),
+      new PasswordResetDomainEvent({ aggregateId: 'user-1', userId: testId('user-1'), resetAt }),
     );
 
     expect(apiTokens.revokeIssuedBefore).toHaveBeenCalledWith(

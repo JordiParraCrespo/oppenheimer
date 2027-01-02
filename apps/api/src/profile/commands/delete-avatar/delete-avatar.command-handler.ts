@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
@@ -19,9 +19,7 @@ import { DeleteAvatarCommand } from './delete-avatar.command';
  * already absent succeeds — the caller asked for a state, not for an event.
  */
 @CommandHandler(DeleteAvatarCommand)
-export class DeleteAvatarCommandHandler
-  implements ICommandHandler<DeleteAvatarCommand, AggregateID>
-{
+export class DeleteAvatarCommandHandler implements ICommandHandler<DeleteAvatarCommand, UserId> {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepositoryPort,
@@ -29,13 +27,14 @@ export class DeleteAvatarCommandHandler
     private readonly avatars: AvatarStoragePort,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute(command: DeleteAvatarCommand): Promise<AggregateID> {
+  async execute(command: DeleteAvatarCommand): Promise<UserId> {
     let previousKey = null as string | null;
     const edited = await this.userRepository.edit(command.userId, (account) => {
       previousKey = account.avatarUrl;
-      account.updateProfile({ avatarUrl: null });
+      account.updateProfile({ avatarUrl: null }, this.clock.now().toDate());
     });
     const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);

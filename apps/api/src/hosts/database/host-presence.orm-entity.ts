@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -27,7 +28,7 @@ import {
 })
 export class HostPresenceOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_host_presence' })
-  hostId!: string;
+  hostId!: HostId;
 
   /** The network of the link that is up, or was last up. Changes on connect only. */
   @Column({ type: 'uuid', nullable: true })

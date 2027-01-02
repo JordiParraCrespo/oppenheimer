@@ -1,44 +1,33 @@
-import { Trace, TraceNote, TraceStep } from '@oppenheimer/design-system-web';
-import { Bot } from '@oppenheimer/design-system-web/icons';
-import { humaniseToolName } from '@oppenheimer/frontend-consumer';
+import { TraceGroup } from '@oppenheimer/design-system-web';
+import { UsersIcon } from '@oppenheimer/design-system-web/icons';
+import { botSubagentFailed } from '@oppenheimer/frontend-consumer';
 import type { BotSubagentRun } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import { BotSubagentStep } from './bot-subagent-step';
 
 /**
- * The subagents a `delegate` call ran, under its line: a line per child with
- * its task, how it ended and how long it took, a child that did not complete
- * in red, each opening to what it answered (or why it failed), then the
- * tools it called and the tokens it spent on one line. They are the bot's
- * helpers inside one turn, not bots or sessions: nothing here links away.
+ * The subagents a `delegate` call ran, folded into one line that says how many,
+ * how many failed and why the call ran without asking (`note`), a line per
+ * child inside. They are the bot's helpers inside one turn, not bots or
+ * sessions: nothing here links away.
  */
-export function BotSubagents({ runs }: { runs: readonly BotSubagentRun[] }) {
+export function BotSubagents({ runs, note }: { runs: readonly BotSubagentRun[]; note?: string }) {
   const { t } = useTranslation();
+  const failures = runs.filter(botSubagentFailed).length;
   return (
-    <Trace className="pb-1">
-      {runs.map((run, index) => {
-        const seconds = t('bots.chat.activity.seconds', {
-          count: Math.max(1, Math.round(run.durationMs / 1_000)),
-        });
-        const ok = run.status === 'completed';
-        const tokens = t('bots.chat.activity.subagentTokens', {
-          tokens: run.inputTokens + run.outputTokens,
-        });
-        const usage = [...run.toolCalls.map(humaniseToolName), tokens].join(', ');
-        return (
-          <TraceStep
-            // A call's runs keep their order and never change once stored.
-            // biome-ignore lint/suspicious/noArrayIndexKey: two tasks may read the same
-            key={index}
-            icon={<Bot />}
-            title={run.task}
-            meta={ok ? seconds : `${t(`bots.chat.activity.subagent.${run.status}`)} · ${seconds}`}
-            tone={ok ? 'default' : 'danger'}
-          >
-            {run.result ? <TraceNote>{run.result}</TraceNote> : null}
-            <TraceNote className="text-fg-subtle">{usage}</TraceNote>
-          </TraceStep>
-        );
-      })}
-    </Trace>
+    <li className="list-none">
+      <TraceGroup
+        icon={<UsersIcon />}
+        summary={t('common.chat.tools.group.agents', { count: runs.length })}
+        failed={failures > 0 ? t('common.chat.tools.failedCount', { count: failures }) : undefined}
+        note={note}
+      >
+        {runs.map((run, index) => (
+          // A call's runs keep their order and never change once stored.
+          // biome-ignore lint/suspicious/noArrayIndexKey: two tasks may read the same
+          <BotSubagentStep key={index} run={run} />
+        ))}
+      </TraceGroup>
+    </li>
   );
 }

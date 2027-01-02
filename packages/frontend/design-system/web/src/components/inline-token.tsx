@@ -23,7 +23,6 @@ function InlineToken({
   mono,
   dirty,
   open,
-  chevron = true,
   size = 'md',
   className,
   children,
@@ -32,7 +31,6 @@ function InlineToken({
   mono?: boolean;
   dirty?: boolean;
   open?: boolean;
-  chevron?: boolean;
   /** Both stand at 28px; `sm` is the hover-wash form in a filter row. */
   size?: 'md' | 'sm';
 }) {
@@ -55,7 +53,7 @@ function InlineToken({
       <span key={String(children)} className="min-w-0 truncate motion-safe:animate-label-in">
         {children}
       </span>
-      {chevron ? <ChevronDownIcon className="size-3 shrink-0 text-fg-subtle" aria-hidden /> : null}
+      <ChevronDownIcon className="size-3 shrink-0 text-fg-subtle" aria-hidden />
     </button>
   );
 }

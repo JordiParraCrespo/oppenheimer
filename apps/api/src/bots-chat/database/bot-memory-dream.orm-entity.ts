@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_DREAM_NOTE_MAX } from '@oppenheimer/shared';
+import { BOT_DREAM_NOTE_MAX, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { Check, Column, Entity, PrimaryColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -19,10 +19,10 @@ import { Check, Column, Entity, PrimaryColumn, Unique, UpdateDateColumn } from '
 @Check('CHK_bot_memory_dream_undone', `"undoneAt" IS NULL OR id IS NOT NULL`)
 export class BotMemoryDreamOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_memory_dream' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_memory_dream' })
-  botId!: string;
+  botId!: BotId;
 
   /** When a dream last started, whether or not it wrote anything. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
@@ -44,11 +44,11 @@ export class BotMemoryDreamOrmEntity {
   @Column({ type: 'varchar', length: BOT_DREAM_NOTE_MAX, nullable: true })
   note!: string | null;
 
-  /** The facts the dream replaced, whole rows, read only by an undo. */
+  /** The facts the dream read, those it left as they were too, whole rows, read only by an undo. */
   @Column({ type: 'jsonb', nullable: true })
   snapshot!: unknown[] | null;
 
-  /** The facts the dream wrote, which an undo deletes. */
+  /** The facts the dream wrote, which an undo deletes; not those it left as they were. */
   @Column({ type: 'uuid', array: true, nullable: true })
   outputFactIds!: string[] | null;
 

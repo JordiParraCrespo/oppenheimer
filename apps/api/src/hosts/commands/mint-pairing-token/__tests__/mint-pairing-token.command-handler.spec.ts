@@ -1,8 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { CapabilitiesService, FakeClock, Time } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
@@ -41,14 +44,14 @@ describe('MintPairingTokenCommandHandler', () => {
       new ConfigService({
         'hosts.installUrl': 'https://get.example.com/install.sh',
         'hosts.releaseBaseUrl': 'https://get.example.com/releases',
+        'hosts.releaseChannel': 'stable',
         'hosts.signingKeyFingerprint': 'f'.repeat(64),
         'hosts.installSha256': 'ab'.repeat(32),
       }),
     );
     emailVerified = true;
-    owners = {
-      findActiveOwner: vi.fn(),
-      requireActiveOwner: vi.fn(async (id: string) => ({
+    owners = credentialOwnerFake({
+      requireActiveOwner: vi.fn(async (id: UserId) => ({
         id,
         email: 'jordi@example.com',
         firstName: 'Jordi',
@@ -57,7 +60,7 @@ describe('MintPairingTokenCommandHandler', () => {
         isActive: true,
         emailVerified,
       })),
-    };
+    });
     handler = new MintPairingTokenCommandHandler(
       hostPairingTokenRepositoryFake(tokens),
       release,
@@ -67,10 +70,10 @@ describe('MintPairingTokenCommandHandler', () => {
     );
   });
 
-  const scope = emptyScope('jordi');
+  const scope = emptyScope(testId('jordi'));
   const command = (replaces?: string) =>
     new MintPairingTokenCommand({
-      userId: 'jordi',
+      userId: testId('jordi'),
       scope,
       name: 'Dev box',
       createdFromIp: '203.0.113.7',
@@ -97,12 +100,12 @@ describe('MintPairingTokenCommandHandler', () => {
 
   it('revokes the token it replaces inside the same write', async () => {
     const old = HostPairingTokenEntity.mint({
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       intendedName: 'Dev box',
       prefix: 'opr_reg_abcdef',
       tokenHash: 'cd'.repeat(32),
       createdFromIp: null,
-      expiresAt: new Date(Date.now() + 60_000),
+      expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
       issuedVerified: true,
     });
     vi.mocked(tokens.findOneById).mockResolvedValueOnce(Some(old));

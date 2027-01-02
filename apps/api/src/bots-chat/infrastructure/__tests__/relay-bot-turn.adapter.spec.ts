@@ -1,3 +1,6 @@
+import { Duration } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import type {
@@ -6,6 +9,7 @@ import type {
   HostTurnTools,
   ToolAnswer,
 } from '@oppenheimer/backend-agents';
+import { HostShellBlockedError } from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_OUTPUT_LINE_MAX_CHARS,
@@ -18,11 +22,13 @@ import {
   type RunnerCapability,
 } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
+import type { RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkStreams } from '../../../links/infrastructure/in-process-link-streams.adapter';
-import { BotTurnLinkMapper } from '../bot-turn-link.mapper';
+import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import {
   answerToolCall,
+  BOT_HOST_TURN_GRACE_MS,
   BOT_HOST_TURN_LINK_CHECK_MS,
   RelayBotTurnAdapter,
 } from '../relay-bot-turn.adapter';
@@ -35,7 +41,7 @@ import {
  * `internal/host/adapters/linkhandler/bot_turn_test.go`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const START: HostTurnStart = {
   hostId: HOST,
   home: 'bot-1',
@@ -52,12 +58,9 @@ function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true
     send: vi.fn().mockReturnValue(true),
   });
   let current: RunnerLink | undefined = present ? link : undefined;
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn(() => current),
-  };
+  const links = linkRegistryFake({
+    find: () => current,
+  });
   const streams = new InProcessLinkStreams();
   return {
     link,
@@ -120,6 +123,20 @@ describe('RelayBotTurnAdapter', () => {
       detail: 'This host runs commands only in full mode.',
     });
     await expect(run).rejects.toThrow('This host runs commands only in full mode.');
+    await expect(run).rejects.toBeInstanceOf(HostShellBlockedError);
+  });
+
+  it('does not say another refusal is the host blocking the shell', async () => {
+    const { adapter, link, streams } = harness();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    streams.deliver(HOST, {
+      type: 'command.failed',
+      commandId: sentTurn(link).commandId,
+      code: 'BOTTURN_002',
+    });
+    await expect(run).rejects.toThrow('The host refused the turn (BOTTURN_002).');
+    await expect(run).rejects.not.toBeInstanceOf(HostShellBlockedError);
   });
 
   it('refuses an offline host and a runner without bot.turn, sending nothing', async () => {
@@ -232,6 +249,30 @@ describe('RelayBotTurnAdapter', () => {
     dropLink();
     await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
     await failed;
+  });
+
+  // What breaks this: a host that stays linked and never says the end holding the bot's turns for
+  // ever, or this machine's clock set forward ending a turn that has just started.
+  it('gives up on a host that never says the turn ended, only past the longest a turn may take', async () => {
+    vi.useFakeTimers();
+    const { adapter, link } = harness();
+    const settled = vi.fn();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    const failed = expect(run.finally(settled)).rejects.toThrow('never said the turn ended');
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+
+    vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+    await vi.advanceTimersByTimeAsync(
+      Duration.seconds(BOT_HOST_TURN_SECONDS).toMilliseconds() + BOT_HOST_TURN_GRACE_MS,
+    );
+    expect(settled).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS);
+    await failed;
+    expect(link.send).toHaveBeenLastCalledWith({
+      type: 'bot.turn.stop',
+      commandId: sentTurn(link).commandId,
+    });
   });
 
   it('keeps the end of a message past the protocol’s ceiling, where the person’s words are, unsplit', () => {

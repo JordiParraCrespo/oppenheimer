@@ -52,6 +52,12 @@ describe('goalVerdict', () => {
     const verdict = goalVerdict(JSON.stringify({ verdict: 'not_met', reason: 'x'.repeat(5_000) }));
     expect(verdict?.reason).toHaveLength(BOT_GOAL_REASON_MAX);
   });
+
+  it('cuts a reason before an emoji, not inside it', () => {
+    const kept = 'x'.repeat(BOT_GOAL_REASON_MAX - 1);
+    const answer = JSON.stringify({ verdict: 'not_met', reason: `${kept}😀` });
+    expect(goalVerdict(answer)?.reason).toBe(kept);
+  });
 });
 
 describe('composeGoalReview', () => {

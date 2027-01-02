@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { loggedError } from '@oppenheimer/backend-core';
+import type { MergeMethod, UserId } from '@oppenheimer/shared';
 import { GITHUB_PULLS } from '../../github.di-tokens';
 import type { GithubCredential, GithubPullsPort } from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../credentials/github-access.resolver';
@@ -33,7 +34,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
 
   async submitReview(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     review: ReviewSubmission,
   ): Promise<void> {
@@ -47,7 +48,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
 
   async addComment(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     comment: { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string },
   ): Promise<void> {
@@ -60,9 +61,9 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
 
   async merge(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     expectedHead?: string,
   ): Promise<void> {
     const { repository, writer, reader, head } = await this.forWrite(scope, userId, address);
@@ -77,9 +78,9 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
 
   async enableAutoMerge(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
   ): Promise<boolean> {
     const { repository, writer, reader, head, nodeId } = await this.forWrite(
       scope,
@@ -94,7 +95,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
   /** The repository, the caller's own token and the head commit a write lands on. */
   private async forWrite(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
   ) {
     const repository = await this.access.repositoryOf(scope, address);

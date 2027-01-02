@@ -1,20 +1,25 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { causeWords } from '../../../../domain/messages/bot-step-cause.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { browserCommandIdOf } from '../hosts/bot-browser.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
 const watch = watchUnexpectedCalls();
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const BOT = 'A1B2C3D4-0000-4000-8000-00000000BEEF';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const BOT = testId<BotId>('A1B2C3D4-0000-4000-8000-00000000BEEF');
 
 const PAGE = {
   url: 'https://shop.example/',
@@ -33,8 +38,8 @@ function setup(
 ) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
     botId: BOT,
     conversationId: BOT,
     turnId: 'turn-1',
@@ -43,13 +48,14 @@ function setup(
     permission: 'full',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     seesImages: true,
     approvals: { request },
     ...overrides,
   };
   const queryBus = {
-    execute: vi.fn(async (query: { hostId?: string }) => {
+    execute: vi.fn(async (query: { hostId?: HostId }) => {
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'studio' } };
     }),
@@ -151,7 +157,7 @@ describe('use_browser', () => {
       new AbortController().signal,
     );
     const command = commandBus.execute.mock.calls[0]?.[0];
-    expect(command?.commandId).toBe(browserCommandIdOf('approval-9'));
+    expect(command?.commandId).toBe(approvedCommandIdOf('browser.act', 'approval-9'));
     expect(command?.request.picture).toBeUndefined();
     expect(result.modelImages).toBeUndefined();
     expect(result.content).toContain('e1 textbox');
@@ -240,6 +246,15 @@ describe('use_browser', () => {
       expect(content).toContain('can still open and read pages');
     },
   );
+
+  it.each([
+    ['BROWSER_001', /^studio refused: (?!raw)/],
+    ['BROWSER_004', /^It may have been done, but studio failed: raw$/],
+  ])('says for the chat what %s came to', async (code, reason) => {
+    const { call } = setup({}, { kind: 'failed', code, detail: 'raw' });
+    const { data } = await call({ action: 'open', url: 'https://shop.example' });
+    expect(codedReason(data)).toMatch(reason);
+  });
 });
 
 describe('submit_in_browser', () => {
@@ -306,11 +321,12 @@ describe('submit_in_browser', () => {
     });
     const result = await run();
     const command = commandBus.execute.mock.calls[0]?.[0];
-    expect(command?.commandId).toBe(browserCommandIdOf('approval-7'));
+    expect(command?.commandId).toBe(approvedCommandIdOf('browser.act', 'approval-7'));
     expect(command?.request).toEqual({ browser: BOT.toLowerCase(), action: 'submit', ...SUBMIT });
     expect(result.content).toContain(
       'Submitted once on studio: the page now shows "Order confirmed"',
     );
+    expect(result.outcome ?? null).toBeNull();
   });
 
   // Success is said only with its evidence. A press with no confirmation, a
@@ -323,11 +339,24 @@ describe('submit_in_browser', () => {
         kind: 'page',
         page: { url: 'https://shop.example/checkout', title: 'Checkout', submitted: 'unconfirmed' },
       },
+      'Pressed, but the page did not confirm it; it may have gone through',
     ],
-    ['a timeout', { kind: 'timed_out' }],
-    ['a failed browser', { kind: 'failed', code: 'BROWSER_004', detail: 'the page crashed' }],
-  ])('reports %s as unconfirmed, never as done, and not to retry', async (_case, outcome) => {
-    const { content } = await approved(outcome).run();
+    [
+      'a page that does not say',
+      { kind: 'page', page: { url: 'https://shop.example/checkout', title: 'Checkout' } },
+      'Pressed, but the page did not confirm it; it may have gone through',
+    ],
+    ['a timeout', { kind: 'timed_out' }, 'studio did not answer in time; it may have done it'],
+    [
+      'a failed browser',
+      { kind: 'failed', code: 'BROWSER_004', detail: 'the page crashed' },
+      'It may have been done, but studio failed: the page crashed',
+    ],
+  ])('reports %s as unconfirmed, never as done, and not to retry', async (_, answer, reason) => {
+    const result = await approved(answer).run();
+    const { content } = result;
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason });
+    expect(result.outcome?.cause && causeWords(result.outcome.cause)).toBe(reason);
     expect(content).toContain('unknown');
     expect(content).toContain('Do not submit again');
     expect(content).not.toContain('Submitted once');
@@ -336,12 +365,18 @@ describe('submit_in_browser', () => {
   // A page that changed after the approval places nothing: the bot is told
   // so, and that a new approval is needed.
   it('reports a changed page as nothing submitted', async () => {
-    const { content } = await approved({
+    const { content, outcome } = await approved({
       kind: 'failed',
       code: 'BROWSER_007',
       detail: 'the page no longer shows "Total: 49.00 EUR"; nothing was submitted',
     }).run();
     expect(content).toContain('Nothing was submitted on studio (BROWSER_007');
+    expect(outcome?.reason).toMatch(/^studio refused: /);
     expect(content).toContain('Read the page again');
+  });
+
+  it('names the switch to turn on when the host has its browser off', async () => {
+    const { fix } = await approved({ kind: 'failed', code: 'BROWSER_001' }).run();
+    expect(fix?.input).toMatchObject({ browser: 'on' });
   });
 });

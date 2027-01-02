@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import type { OrganizationId, PermissionDefinition } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -21,7 +21,7 @@ export class RoleOrmEntity {
    * NULLs as distinct and a single unique constraint cannot express it.
    */
   @Column({ type: 'uuid', nullable: true })
-  organizationId!: string | null;
+  organizationId!: OrganizationId | null;
 
   @Column({ type: 'varchar', nullable: true })
   description!: string | null;

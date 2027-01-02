@@ -1,8 +1,10 @@
 import {
   BOT_TOOL_OUTPUT_MAX,
+  clipped,
   clippedForCard,
   cut,
   fenceUntrusted,
+  firstLine,
   fitToolOutput,
 } from '../domain/tools/bot-tool-text.policy';
 
@@ -78,9 +80,27 @@ describe('fitToolOutput', () => {
   });
 });
 
+describe('clipped', () => {
+  it('leaves a text of exactly the limit whole, and marks one a character longer', () => {
+    expect(clipped('abcde', 5)).toBe('abcde');
+    expect(clipped('abcdef', 5)).toBe('abcd…');
+    // Half an emoji is no character, and Postgres and a provider may refuse it.
+    expect(clipped('abc😀e', 5)).toBe('abc…');
+  });
+});
+
 describe('a task on a card', () => {
   it('cuts the task to 200 characters, the mark among them', () => {
     expect(clippedForCard(`${'x'.repeat(200)}  `)).toBe('x'.repeat(200));
     expect(clippedForCard('x'.repeat(201))).toBe(`${'x'.repeat(199)}…`);
+    // An emoji across the cut goes whole: half of one is text no one can read.
+    expect(clippedForCard(`${'x'.repeat(198)}😀yy`)).toBe(`${'x'.repeat(198)}…`);
+  });
+});
+
+describe('firstLine', () => {
+  it('takes the first line that says something, trimmed', () => {
+    expect(firstLine('\n  Fix login \n\nLong story')).toBe('Fix login');
+    expect(firstLine(' \n ')).toBe('');
   });
 });

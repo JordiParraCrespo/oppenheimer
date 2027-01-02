@@ -86,8 +86,8 @@ export const MailErrors = {
     httpStatus: 409,
   },
   /**
-   * An earlier attempt at this approved send was started and never confirmed:
-   * it may have gone. Never sent again on its own.
+   * Gmail was asked to send it and never confirmed, now or in an earlier
+   * attempt at this approved send: it may have gone. Never sent again on its own.
    */
   SEND_UNCONFIRMED: {
     code: 'MAIL_015',

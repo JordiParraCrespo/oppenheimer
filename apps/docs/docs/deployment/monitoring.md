@@ -24,8 +24,8 @@ What the API tells an operator about itself, and how to read it.
   answer of "up" counts as up.
 - **The body is a fixed vocabulary.** Each check is `{"status":"ok"}` or
   `{"status":"error","message":"unavailable"}`; whether it timed out or what
-  the driver said is in the API log (`Readiness: PostgreSQL timed out`), never
-  in a public response.
+  the driver said is in the API log (`Readiness check timed out`, with the
+  `dependency`), never in a public response.
 
 ## Metrics
 
@@ -75,7 +75,7 @@ Every series also carries `app="api"`.
 
 - **`route` is a group, never a path.** The policy in
   `apps/api/src/health/infrastructure/http-metrics.config.ts` maps route
-  templates to about fifteen product areas (`sessions`, `hosts`, `github`,
+  templates to about twenty product areas (`sessions`, `hosts`, `github`,
   `account`, …); anything it does not know, including every unknown URL, is
   `other`. `events` (the server-sent change feed, open as long as a tab is) and
   `webhooks` (GitHub's deliveries) are separate because their latency means
@@ -103,7 +103,7 @@ Every series also carries `app="api"`.
   run ended (`completed`, `cancelled`, `max_steps`, `failed`, or `incomplete`
   when the stream stopped without saying); `failure` is the engine's kind of
   failure (`rate_limit`, `usage_limit`, `credential`, `refused`,
-  `unavailable`, `context`, `other`). Tokens are as the provider reported them, `type`
+  `unavailable`, `context`, `host_blocked`, `other`). Tokens are as the provider reported them, `type`
   `input`, `output`, `cache_read`, `cache_write`; `input` includes
   `cache_read`, so **the prompt cache hit rate is `cache_read / input`**. No
   label names a bot, a workspace or a model: per-bot spend is in the
@@ -116,7 +116,7 @@ Every series also carries `app="api"`.
   `upstream`); past twenty of them, or for one that is not a short
   identifier, it is `other`. The twenty are the first a process reads, so
   with more than twenty in use which ones get a label can change from one
-  restart to the next; today there are about five. Each namespace's results
+  restart to the next; today there are about fifteen. Each namespace's results
   start at zero when it first gets a label, so one that only ever misses
   reads 0%, not no data.
 

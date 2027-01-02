@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CreateSessionDto, placeOfCreate } from '@oppenheimer/shared';
+import { type CreateSessionDto, type HostId, placeOfCreate } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { runnerRefusal } from '../../domain/launch/runner-refusal.policy';
@@ -7,7 +7,7 @@ import { SessionErrors } from '../../domain/sessions.errors';
 import { sessionErrorOf } from '../session-errors.factory';
 
 /** What an out-of-date runner is told to do, per place it cannot take yet. */
-const REFUSAL_DETAIL: Record<string, (hostId: string) => string> = {
+const REFUSAL_DETAIL: Record<string, (hostId: HostId) => string> = {
   [SessionErrors.FOLDER_UNSUPPORTED_BY_RUNNER.code]: (hostId) =>
     `The runner on host ${hostId} predates folder sessions; update it to start one in a folder`,
   [SessionErrors.CLOUD_UNSUPPORTED_BY_RUNNER.code]: (hostId) =>

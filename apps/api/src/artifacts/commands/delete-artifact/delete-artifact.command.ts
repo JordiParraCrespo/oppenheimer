@@ -1,8 +1,9 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class DeleteArtifactCommand extends CommandBase {
   /** The request's workspace; null when it acts in none. */
-  readonly organizationId: string | null;
+  readonly organizationId: OrganizationId | null;
   readonly artifactId: string;
 
   constructor(props: CommandProps<DeleteArtifactCommand>) {

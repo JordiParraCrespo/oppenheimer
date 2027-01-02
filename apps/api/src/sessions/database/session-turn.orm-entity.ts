@@ -1,4 +1,10 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
+import {
+  AGENT_SESSION_ID_MAX_LENGTH,
+  TURN_MODEL_MAX_LENGTH,
+  TURN_OUTPUT_REF_MAX_LENGTH,
+} from '@oppenheimer/shared/protocol';
 import {
   Check,
   Column,
@@ -34,10 +40,10 @@ export class SessionTurnOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'integer' })
   seq!: number;
@@ -66,7 +72,7 @@ export class SessionTurnOrmEntity {
   @Column({ type: 'integer', nullable: true })
   exitCode!: number | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: AGENT_SESSION_ID_MAX_LENGTH, nullable: true })
   agentSessionId!: string | null;
 
   @Column({ type: 'text', nullable: true })
@@ -82,11 +88,11 @@ export class SessionTurnOrmEntity {
   @Column({ type: 'integer', default: 0 })
   permissionDenials!: number;
 
-  @Column({ type: 'varchar', length: 512, nullable: true })
+  @Column({ type: 'varchar', length: TURN_OUTPUT_REF_MAX_LENGTH, nullable: true })
   outputRef!: string | null;
 
   /** The model the agent reported for the turn; null when it reported none. */
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: TURN_MODEL_MAX_LENGTH, nullable: true })
   model!: string | null;
 
   /**

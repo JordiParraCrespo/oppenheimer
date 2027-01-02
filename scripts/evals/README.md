@@ -95,6 +95,30 @@ that runs `git show` finds the answers, so look for that in its transcript. `fea
 itself: its agent has to get `pnpm ci:local` green, which runs the graders of
 the others.
 
+An eval that gives an agent a ticket and grades the code it leaves extends
+`TicketEval` (`support/ticket-eval.mjs`): it brings `tasks.json`, a patch that
+does each ticket right, patches that each do it wrong, and `checks`. The worktree,
+the agent and the ways to run it are the class's. `feature-flags` and `query-keys`
+are two.
+
+One that gives an agent a task on a branch, and grades what it commits and which
+tools it used, extends `BranchEval` (`support/branch-eval.mjs`): it brings
+`cases.json`, `observe` (what to keep of the clone) and `checks`.
+`interface-design` and `pr-screenshots` are two.
+
+One that commits a change with a known defect, and grades what a reviewer says of
+it, extends `ReviewEval` (`support/review-eval.mjs`): it brings `cases.json`, `plant`
+(what is committed, and what the prompt says of it) and `checks`. `autoreview` and
+`frontend-audit` are two.
+
+Both of these are a `CaseEval` (`support/case-eval.mjs`). `--grade <report>` grades a
+saved report again, so a change to the checks costs no agent, only the judge where
+there is one.
+
+One that sends its cases to the product on a running API extends `ApiEval`
+(`support/api-eval.mjs`): it brings `cases.json`, `turn` (what is asked and kept of the
+answer) and `checks`, and takes `--grade` too, which does not answer the guard. `bot-session-launch` and `voice` are two.
+
 What an eval can test without a model is in its `run.test.mjs`. That runs on
 every branch, because a change elsewhere can break a case, so keep it quick. A
 slow test goes in another `*.test.mjs` beside it, which runs on `main` and where

@@ -1,7 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { RedisHealthIndicator } from '../../health/infrastructure/redis-health.adapter';
 import { LEGACY_REPLAY_MARKER } from '../../hosts/hosts.di-tokens';
@@ -56,13 +58,18 @@ describe('Redis (integration)', () => {
 
   it('keeps the larger of two pauses, so a shorter one can never cut another short', async () => {
     const cache = app.get(CacheService);
-    const later = Date.now() + 60_000;
+    const inAMinute = Time.now().add(Duration.minutes(1));
+    const later = inAMinute.toEpochMilliseconds();
 
     await expect(cache.setMax('upstream:pause:github:installation:1', later, 60)).resolves.toBe(
       later,
     );
     await expect(
-      cache.setMax('upstream:pause:github:installation:1', later - 59_000, 1),
+      cache.setMax(
+        'upstream:pause:github:installation:1',
+        inAMinute.subtract(Duration.seconds(59)).toEpochMilliseconds(),
+        1,
+      ),
     ).resolves.toBe(later);
 
     await expect(cache.get('upstream:pause:github:installation:1')).resolves.toBe(later);
@@ -112,12 +119,12 @@ describe('Redis (integration)', () => {
 
     // Burned by the new code: under the prefix, which the legacy check ignores.
     await cache.setIfAbsent('host-assertion:jti:host-1:new-jti', 'x', 60);
-    await expect(markers.isBurned('host-1', 'new-jti')).resolves.toBe(false);
+    await expect(markers.isBurned(testId('host-1'), 'new-jti')).resolves.toBe(false);
 
     // Burned by a replica that ran before the prefix: the raw key.
     await redis.set('host-assertion:jti:host-1:old-jti', '"x"', 'EX', 60);
-    await expect(markers.isBurned('host-1', 'old-jti')).resolves.toBe(true);
-    await expect(markers.isBurned('host-2', 'old-jti')).resolves.toBe(false);
+    await expect(markers.isBurned(testId('host-1'), 'old-jti')).resolves.toBe(true);
+    await expect(markers.isBurned(testId('host-2'), 'old-jti')).resolves.toBe(false);
   });
 
   it("carries the live streams' messages over one subscriber connection, and stops on unsubscribe", async () => {

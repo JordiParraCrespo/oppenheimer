@@ -5,6 +5,7 @@ import {
   type MailPlanAttachment,
 } from '@oppenheimer/shared';
 import type { MailSendEntity } from '../../../../mail/domain/mail-send.entity';
+import type { AttachmentUnread } from '../../../../mail/infrastructure/attachment-reader.port';
 import type {
   GmailAttachmentInfo,
   GmailBulkOutcome,
@@ -13,6 +14,7 @@ import type {
   GmailMessage,
   GmailMessageSummary,
 } from '../../../../mail/infrastructure/gmail-provider.port';
+import { type BotStepCause, causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
 import { rateLimitedPartwayLine } from '../../../domain/turns/bot-rate-limit.policy';
@@ -115,11 +117,6 @@ export function gmailDraftLink(accountEmail: string, messageId: string): string 
   return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#drafts?compose=${encodeURIComponent(messageId)}`;
 }
 
-/** A sent message, where it opens in Gmail. */
-export function gmailMessageLink(accountEmail: string, messageId: string): string {
-  return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#all/${encodeURIComponent(messageId)}`;
-}
-
 /** Who a planned message goes to, in one line: the first few, and how many more. */
 function recipientsLine(plan: MailPlan): string {
   const all = [
@@ -131,23 +128,26 @@ function recipientsLine(plan: MailPlan): string {
   return all.length > 3 ? `${shown} and ${all.length - 3} more` : shown;
 }
 
+/** How long a send card's line may be, in characters. */
+const SEND_SUMMARY_MAX = 480;
+
+const SEND_WORDS = {
+  draft: 'Send the draft',
+  forward: 'Forward',
+  new: 'Send',
+  reply: 'Reply',
+  reply_all: 'Reply',
+} satisfies Record<MailPlan['kind'], string>;
+
 /**
  * A send card's line: the account, who it goes to, the subject. The card
  * draws the whole message from the stored plan; this is its headline.
  */
 export function sendSummary(plan: MailPlan): string {
-  const what =
-    plan.kind === 'draft'
-      ? 'Send the draft'
-      : plan.kind === 'forward'
-        ? 'Forward'
-        : plan.kind === 'new'
-          ? 'Send'
-          : 'Reply';
   const files = plan.attachments.length ? `, with ${plan.attachments.length} file(s)` : '';
   return cut(
-    `${what} from ${plan.from.email} to ${recipientsLine(plan)}: "${plan.subject}"${files}`,
-    480,
+    `${SEND_WORDS[plan.kind]} from ${plan.from.email} to ${recipientsLine(plan)}: "${plan.subject}"${files}`,
+    SEND_SUMMARY_MAX,
   );
 }
 
@@ -220,6 +220,20 @@ export function labelChangeOf(
     names: Object.fromEntries([...added, ...removed].map((label) => [label.id, label.name])),
     missing,
   };
+}
+
+/** Why an attachment was not opened, for the person's chat. */
+export function unreadCause(unread: AttachmentUnread): BotStepCause {
+  switch (unread.why) {
+    case 'type':
+      return causeOf('attachmentType', { type: unread.type });
+    case 'untyped':
+      return causeOf('attachmentNoType');
+    case 'scan':
+      return causeOf('attachmentScan');
+    case 'damaged':
+      return causeOf('attachmentDamaged');
+  }
 }
 
 /** "3 threads and 2 messages", for a card. */

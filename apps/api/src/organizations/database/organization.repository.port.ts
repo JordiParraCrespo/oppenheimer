@@ -1,10 +1,11 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { Organization, Workspace, WorkspaceMember } from '../domain/organization.types';
 
 /** Whose rows to read, and the organizations their credential is pinned to; null when it is not. */
 export interface OrganizationReader {
-  userId: string;
+  userId: UserId;
   allowed: readonly string[] | null;
 }
 
@@ -14,9 +15,9 @@ export interface OrganizationReader {
  * through Better Auth's API, which owns them.
  */
 export interface OrganizationRepositoryPort {
-  findOrganization(organizationId: string): Promise<Option<Organization>>;
+  findOrganization(organizationId: OrganizationId): Promise<Option<Organization>>;
   findWorkspace(workspaceId: string): Promise<Option<Workspace>>;
-  findWorkspaceMember(workspaceId: string, userId: string): Promise<Option<WorkspaceMember>>;
+  findWorkspaceMember(workspaceId: string, userId: UserId): Promise<Option<WorkspaceMember>>;
 
   /** One page of the organizations the reader is a member of, oldest first, and how many there are in all. */
   findOrganizationsOf(
@@ -28,5 +29,8 @@ export interface OrganizationRepositoryPort {
   findWorkspacesOf(reader: OrganizationReader, page: ListPageRequest): Promise<ListPage<Workspace>>;
 
   /** One page of an organization's workspaces, oldest first. */
-  findWorkspacesIn(organizationId: string, page: ListPageRequest): Promise<ListPage<Workspace>>;
+  findWorkspacesIn(
+    organizationId: OrganizationId,
+    page: ListPageRequest,
+  ): Promise<ListPage<Workspace>>;
 }

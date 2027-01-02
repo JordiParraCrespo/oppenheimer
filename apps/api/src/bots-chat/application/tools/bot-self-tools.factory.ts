@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   BOT_DESCRIPTION_MAX,
   BOT_DOCUMENT_MAX,
+  BOT_DOCUMENT_NAMES,
   BOT_MEMORY_FACT_MAX,
   BOT_MEMORY_FACTS_MAX,
   BOT_MEMORY_TIERS,
@@ -48,6 +49,7 @@ import {
   fenceUntrusted,
   formatToolList,
   formatToolTime,
+  startOf,
 } from '../../domain/tools/bot-tool-text.policy';
 import { describeBotEffort } from '../../domain/turns/bot-effort.policy';
 import { SearchBotConversationQuery } from '../../queries/search-bot-conversation/search-bot-conversation.query';
@@ -144,7 +146,7 @@ export class BotSelfToolsFactory implements BotToolArea {
       }),
       input: z.strictObject({
         document: z
-          .enum(['soul', 'instructions'])
+          .enum(BOT_DOCUMENT_NAMES)
           .optional()
           .describe(promptText('core/tools-self.get-self-document')),
       }),
@@ -587,6 +589,7 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
   const file = DOCUMENT_FILES[document.name];
   const content = document.content;
   const cut = max !== null && content.length > max;
+  const shown = cut ? startOf(content, max) : content;
   return [
     promptText('core/tools-self.document-header', {
       file,
@@ -595,12 +598,12 @@ function describeDocument(document: BotDocumentEntity, max: number | null): stri
       updatedBy: document.updatedBy === 'bot' ? 'you' : 'the person',
     }),
     `<document name="${file}">`,
-    content.length ? (cut ? content.slice(0, max) : content) : '(empty)',
+    content.length ? shown : '(empty)',
     '</document>',
     ...(cut
       ? [
           promptText('core/tools-self.describe-document-more-characters-cut', {
-            contentCount: String(content.length - max),
+            contentCount: String(content.length - shown.length),
             name: document.name,
           }),
         ]

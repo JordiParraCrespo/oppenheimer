@@ -3,6 +3,7 @@ import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostUnpairedDomainEvent } from '../../../domain/events/host-unpaired.domain-event';
@@ -13,14 +14,20 @@ import { UnpairHostCommandHandler } from '../unpair-host.command-handler';
 const NOW = new Date('2026-12-01T10:00:00Z');
 
 function scope(): AccessScope {
-  return { userId: 'jordi', organizationId: null, teamIds: [], grants: new Map(), bypass: false };
+  return {
+    userId: testId('jordi'),
+    organizationId: null,
+    teamIds: [],
+    grants: new Map(),
+    bypass: false,
+  };
 }
 
 function host(unpairedAt: Date | null = null) {
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: null,
       os: null,
@@ -51,7 +58,7 @@ describe('UnpairHostCommandHandler', () => {
   });
 
   const command = (wipe = false) =>
-    new UnpairHostCommand({ scope: scope(), hostId: 'host-1', wipe });
+    new UnpairHostCommand({ scope: scope(), hostId: testId('host-1'), wipe });
 
   it('marks the host unpaired and keeps the row', async () => {
     await handler.execute(command());

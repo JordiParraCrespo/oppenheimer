@@ -1,13 +1,20 @@
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import {
   approvalEventOf,
   approvalFinishedWords,
   approvalResolved,
   approvalStartedWords,
+  approvedCallFailure,
   deniedWords,
   stoppedLine,
 } from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
+import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * A Needs input card is decided once: pending moves to
@@ -22,8 +29,8 @@ function pending(
   extra: Partial<Parameters<typeof BotApprovalEntity.request>[0]> = {},
 ) {
   return BotApprovalEntity.request({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: 'turn-1',
     tool: 'sessions_start',
     input: { task: 'Fix it', where: 'host' },
@@ -47,12 +54,12 @@ describe('BotApprovalEntity', () => {
       organizationId: 'org-1',
       botId: 'bot-1',
     });
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     approval.recordResult('Started session s-1', false);
     expect(announced(approval)).toEqual(['pending', 'approved', 'approved']);
 
     const denied = pending();
-    denied.deny('user-1', NOW);
+    denied.deny(testId('user-1'), NOW);
     const expired = pending();
     expired.expire(NOW);
     expect([announced(denied), announced(expired)]).toEqual([
@@ -63,10 +70,21 @@ describe('BotApprovalEntity', () => {
 
   it('announces nothing for a move it refuses', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     approval.clearEvents();
-    expect(() => approval.deny('user-1', NOW)).toThrow();
+    expect(() => approval.deny(testId('user-1'), NOW)).toThrow(INVALID);
     expect(approval.domainEvents).toEqual([]);
+  });
+
+  // What breaks this: a card that says why it asks in English alone, or in a
+  // code alone, which an older client cannot say.
+  it('keeps why it asks as a code and in words, and neither when the call says it all', () => {
+    const because = causeOf('hostRefused', { host: 'mac-mini', because: causeOf('EXEC_002') });
+    expect(pending(undefined, { because })).toMatchObject({
+      reviewCause: because,
+      reviewNote: 'mac-mini refused: this program is not on the host’s allowlist',
+    });
+    expect(pending()).toMatchObject({ reviewCause: null, reviewNote: null });
   });
 
   it('starts pending, undecided, with a summary cut to fit the card', () => {
@@ -78,7 +96,7 @@ describe('BotApprovalEntity', () => {
 
   it('is approved by a person, then keeps what the call answered', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     expect(approval).toMatchObject({
       status: 'approved',
       decidedByUserId: 'user-1',
@@ -90,17 +108,17 @@ describe('BotApprovalEntity', () => {
 
   it('ends failed when the approved call errored', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     approval.recordResult('SESSIONS_010: Host offline.', true);
     expect(approval.status).toBe('failed');
   });
 
   it('is denied with the person’s note, trimmed, and an empty note is none', () => {
     const denied = pending();
-    denied.deny('user-1', NOW, '  use staging  ');
+    denied.deny(testId('user-1'), NOW, '  use staging  ');
     expect(denied).toMatchObject({ status: 'denied', note: 'use staging' });
     const bare = pending();
-    bare.deny('user-1', NOW, '   ');
+    bare.deny(testId('user-1'), NOW, '   ');
     expect(bare.note).toBeNull();
   });
 
@@ -112,22 +130,22 @@ describe('BotApprovalEntity', () => {
 
   it('refuses every second decision, and a result for anything not approved', () => {
     for (const settle of [
-      (a: BotApprovalEntity) => a.approve('user-1', NOW),
-      (a: BotApprovalEntity) => a.deny('user-1', NOW),
+      (a: BotApprovalEntity) => a.approve(testId('user-1'), NOW),
+      (a: BotApprovalEntity) => a.deny(testId('user-1'), NOW),
       (a: BotApprovalEntity) => a.expire(NOW),
     ]) {
       const approval = pending();
       settle(approval);
-      expect(() => approval.approve('user-2', NOW)).toThrow();
-      expect(() => approval.deny('user-2', NOW)).toThrow();
-      expect(() => approval.expire(NOW)).toThrow();
+      expect(() => approval.approve(testId('user-2'), NOW)).toThrow(INVALID);
+      expect(() => approval.deny(testId('user-2'), NOW)).toThrow(INVALID);
+      expect(() => approval.expire(NOW)).toThrow(INVALID);
     }
-    expect(() => pending().recordResult('x', false)).toThrow();
+    expect(() => pending().recordResult('x', false)).toThrow(INVALID);
   });
 
   it('remembers the status it was loaded in until a write lands', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     expect(approval.statusAtLoad).toBe('pending');
     approval.markPersisted();
     expect(approval.statusAtLoad).toBe('approved');
@@ -137,7 +155,7 @@ describe('BotApprovalEntity', () => {
 describe('the words that open an approval’s turns', () => {
   it('says who approved what, and that it runs now', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     expect(approvalStartedWords(approval, 'Ana')).toBe(
       'Ana approved: Start Claude Code on build-02\nIt is running now.',
     );
@@ -145,49 +163,97 @@ describe('the words that open an approval’s turns', () => {
 
   it('says what the approved call answered, and that a failed one failed', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     approval.recordResult('Started session s-1.', false);
-    expect(approvalFinishedWords(approval, 'Ana')).toBe(
+    expect(approvalFinishedWords(approval, 'Ana', { isError: false })).toBe(
       'Ana approved a call, and it finished: Start Claude Code on build-02\nIt ran: Started session s-1.',
     );
     const failed = pending();
-    failed.approve('user-1', NOW);
+    failed.approve(testId('user-1'), NOW);
     failed.recordResult('Host offline.', true);
-    expect(approvalFinishedWords(failed, 'Ana')).toContain('It ran and failed: Host offline.');
+    expect(approvalFinishedWords(failed, 'Ana', { isError: true })).toContain(
+      'It ran and failed: Host offline.',
+    );
   });
 
   it('says who denied it, with their note, and names nobody when the name is unknown', () => {
     const approval = pending();
-    approval.deny('user-1', NOW, 'Use staging');
+    approval.deny(testId('user-1'), NOW, 'Use staging');
     expect(deniedWords(approval, ' ')).toBe(
       'The person denied: Start Claude Code on build-02\nTheir note: Use staging',
     );
   });
 });
 
+describe('approvedCallFailure', () => {
+  // What breaks this: "Done: Run pnpm test" over a command that ended with exit code 1.
+  it('is the reason of a call that answered and did not do its work', () => {
+    expect(
+      approvedCallFailure({
+        content: 'It ran.\nExit code 1',
+        isError: false,
+        outcome: failedBecause('Exit code 1'),
+      }),
+    ).toEqual({ kind: 'failed', reason: 'Exit code 1' });
+  });
+
+  it('is the first line of a call that errored', () => {
+    expect(
+      approvedCallFailure({ content: 'SESSIONS_010: Host offline.\nTry later', isError: true }),
+    ).toEqual({ kind: 'failed', reason: 'SESSIONS_010: Host offline.' });
+  });
+
+  // What breaks this: "Done" over a call Gmail stopped, or the advice to the model shown as the reason.
+  it('names the system that limited the call and until when, whether it errored or stopped partway', () => {
+    const rateLimit = { system: 'Gmail', resetAt: NOW };
+    for (const isError of [true, false]) {
+      expect(
+        approvedCallFailure({ content: 'MAIL_008: wait, do not retry', isError, rateLimit }),
+      ).toEqual({
+        kind: 'failed',
+        reason: 'Gmail is limiting requests until 10:00 UTC, so some of it may not be done.',
+        cause: { code: 'rateLimited', values: { system: 'Gmail', until: NOW.toISOString() } },
+      });
+    }
+  });
+
+  it('is null for a call that did its work, or put another on a card', () => {
+    expect(approvedCallFailure({ content: 'Sent', isError: false })).toBeNull();
+    expect(approvedCallFailure({ content: 'Asked', isError: false, outcome: ASKED })).toBeNull();
+  });
+});
+
 describe('approvalEventOf', () => {
-  const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
+  const SESSION = testId<SessionId>('0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c');
 
   it('carries the session the approved call said it started, whatever its words', () => {
     const approval = pending();
-    approval.approve('user-1', NOW);
+    approval.approve(testId('user-1'), NOW);
     approval.recordResult('Done: the agent is on it.', false, SESSION);
     expect(approvalEventOf(approval)).toMatchObject({ outcome: 'approved', sessionId: SESSION });
   });
 
-  it('carries no session for a call that started none, a failed call or a denied one', () => {
+  // What breaks this: "it may have done it" about a terminal, and no way to the terminal.
+  it('keeps the session of a call that may have reached it and was not confirmed', () => {
+    const unsure = pending();
+    unsure.approve(testId('user-1'), NOW);
+    unsure.recordResult('The host did not answer in time; it may have done it.', true, SESSION);
+    expect(approvalEventOf(unsure)).toMatchObject({ outcome: 'failed', sessionId: SESSION });
+  });
+
+  it('carries no session for a call that reached none, or a denied one', () => {
     const quiet = pending();
-    quiet.approve('user-1', NOW);
+    quiet.approve(testId('user-1'), NOW);
     quiet.recordResult(`Started session ${SESSION} on host h-1.`, false);
     expect(approvalEventOf(quiet)).toMatchObject({ outcome: 'approved', sessionId: null });
 
     const failed = pending();
-    failed.approve('user-1', NOW);
-    failed.recordResult('SESSIONS_010: Host offline.', true, SESSION);
+    failed.approve(testId('user-1'), NOW);
+    failed.recordResult('SESSIONS_010: Host offline.', true);
     expect(approvalEventOf(failed)).toMatchObject({ outcome: 'failed', sessionId: null });
 
     const denied = pending();
-    denied.deny('user-1', NOW, null);
+    denied.deny(testId('user-1'), NOW, null);
     expect(approvalEventOf(denied)).toMatchObject({ outcome: 'denied', sessionId: null });
   });
 });
@@ -217,7 +283,7 @@ describe('availableDecisions', () => {
 describe('a no that stops the turn', () => {
   it('is a line outside any turn, saying who stopped what, with the note, naming its card', () => {
     const approval = pending();
-    approval.deny('user-1', NOW, 'Not today');
+    approval.deny(testId('user-1'), NOW, 'Not today');
     const line = stoppedLine(approval, 'Ana');
     expect(line).toMatchObject({
       turnId: null,
@@ -256,7 +322,7 @@ describe('approvalResolved', () => {
       tool: 'start_cloud_session',
       input: { task: 'Fix it', project_id: 'p-1' },
     });
-    approval.approve('user-1', NOW, null, 'tool');
+    approval.approve(testId('user-1'), NOW, null, 'tool');
     expect(approval.standing()?.getProps()).toMatchObject({
       tool: 'sessions_start:cloud',
       decision: 'allow',
@@ -271,16 +337,16 @@ describe('approvalResolved', () => {
       input: { task: 'Fix it', project_id: 'p-1', where: 'cloud' },
       subject,
     });
-    cloud.approve('user-1', NOW, null, 'subject');
+    cloud.approve(testId('user-1'), NOW, null, 'subject');
     expect(cloud.standing()?.getProps()).toMatchObject({ tool: 'sessions_start:cloud', subject });
     const host = pending();
-    host.approve('user-1', NOW, null, 'tool');
+    host.approve(testId('user-1'), NOW, null, 'tool');
     expect(host.standing()?.getProps()).toMatchObject({ tool: 'sessions_start:host' });
   });
 
   it('leaves nothing standing for a sessions_start card that names no place', () => {
     const approval = pending('Start', { input: { task: 'Fix it' } });
-    approval.approve('user-1', NOW, null, 'tool');
+    approval.approve(testId('user-1'), NOW, null, 'tool');
     expect(approval.standing()).toBeNull();
   });
 });

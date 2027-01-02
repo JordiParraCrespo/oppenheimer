@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionMapper } from '../database/gmail-connection.mapper';
@@ -21,8 +22,8 @@ import { GmailWatchCheckOrmEntity } from '../database/gmail-watch-check.orm-enti
 describe('Gmail connection history marks (integration)', () => {
   let dataSource: DataSource;
   let connections: GmailConnectionRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -44,8 +45,8 @@ describe('Gmail connection history marks (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -133,12 +134,12 @@ describe('Gmail connection history marks (integration)', () => {
     it('is written and announced once, however many calls fail on it', async () => {
       const id = await insertConnection(null);
       const [first, second] = [await load(id), await load(id)];
-      first.revoke();
+      first.revoke(new Date());
       await connections.markRevoked(first);
       const lostAt = (await load(id)).disconnectedAt;
       expect(lostAt).toBeInstanceOf(Date);
 
-      second.revoke();
+      second.revoke(new Date());
       await connections.markRevoked(second);
 
       expect(await load(id)).toMatchObject({ status: 'revoked', disconnectedAt: lostAt });
@@ -151,17 +152,20 @@ describe('Gmail connection history marks (integration)', () => {
       const id = await insertConnection(null);
       const stale = await load(id);
       const fresh = await load(id);
-      fresh.revoke();
+      fresh.revoke(new Date());
       await connections.markRevoked(fresh);
-      fresh.reconnect({
-        googleSubject: fresh.googleSubject,
-        accountEmail: fresh.accountEmail,
-        refreshTokenSealed: Buffer.from('new grant'),
-        scopes: [],
-      });
+      fresh.reconnect(
+        {
+          googleSubject: fresh.googleSubject,
+          accountEmail: fresh.accountEmail,
+          refreshTokenSealed: Buffer.from('new grant'),
+          scopes: [],
+        },
+        new Date(),
+      );
       await connections.saveGrant(fresh);
 
-      stale.revoke();
+      stale.revoke(new Date());
       await connections.markRevoked(stale);
 
       expect(await load(id)).toMatchObject({ status: 'active', disconnectedAt: null });

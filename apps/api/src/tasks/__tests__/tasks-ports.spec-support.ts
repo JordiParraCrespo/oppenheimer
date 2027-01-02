@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { MilestoneRepositoryPort } from '../database/milestone.repository.port';
+import type { PlanEventRepositoryPort } from '../database/plan-event.repository.port';
 import type { TaskRepositoryPort } from '../database/task.repository.port';
 
 /**
@@ -43,5 +44,16 @@ export function milestoneRepositoryFake(
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+  });
+}
+
+export type PlanEventRepositoryFake = PortFake<PlanEventRepositoryPort>;
+
+export function planEventRepositoryFake(
+  answers: Partial<PlanEventRepositoryPort> = {},
+): PlanEventRepositoryFake {
+  const fake = fakeOf<PlanEventRepositoryPort>('PlanEventRepositoryPort');
+  return fake.track({
+    weeklyTaskCounts: vi.fn(answers.weeklyTaskCounts ?? fake.unexpected('weeklyTaskCounts')),
   });
 }

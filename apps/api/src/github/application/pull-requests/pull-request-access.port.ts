@@ -1,10 +1,11 @@
+import type { GithubRefusal, PullRequestReadPart } from '@oppenheimer/shared';
 import type { InstallationAddress, RepositoryAddress } from '../../domain/repository-address.types';
 import type {
   GithubChecks,
   GithubPullRequestDetail,
   GithubPullRequestReview,
   GithubPullRequestSummary,
-  GithubRefusal,
+  GithubReviewEvent,
 } from '../../infrastructure/github-pulls.port';
 
 /*
@@ -103,7 +104,7 @@ export type CountedPullRequest = GithubPullRequestSummary & { githubRepoId: numb
 
 /** What GitHub did not give on a read of a repository, and the refusal it gave. */
 export interface ReadGap {
-  what: 'repository' | 'pull_requests' | 'files' | 'checks' | 'reviews';
+  what: PullRequestReadPart;
   refusal: GithubRefusal;
 }
 
@@ -176,7 +177,7 @@ export interface OpenPullRequestStretch extends OpenPullRequestFill {
 }
 
 export interface ReviewSubmission {
-  event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
+  event: GithubReviewEvent;
   body?: string;
   comments: { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string }[];
 }

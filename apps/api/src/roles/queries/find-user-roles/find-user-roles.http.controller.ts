@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards, Version } from '
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -36,7 +37,7 @@ export class FindUserRolesHttpController {
   @ApiResponse({ status: 200, type: [RoleResponseDto] })
   @ApiProblemResponse({ status: 400, description: 'The user id is not a UUID' })
   async findUserRoles(
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('userId', ParseUUIDPipe) userId: UserId,
     @Req() request: ScopedRequest,
   ): Promise<RoleResponseDto[]> {
     const roles = await this.queryBus.execute<FindUserRolesQuery, RoleEntity[]>(

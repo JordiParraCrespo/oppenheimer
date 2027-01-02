@@ -24,14 +24,18 @@ export const inboxReportResponseSchema = z
     source: z
       .string()
       .meta({ description: 'Who sent it, in the sender’s own words; empty when not said.' }),
-    link: absoluteUrlSchema.nullable().meta({ description: 'Where the problem can be seen.' }),
+    link: absoluteUrlSchema
+      .nullable()
+      .meta({ description: 'Where the problem can be seen. Null when the report gave none.' }),
     images: z.array(inboxReportImageResponseSchema),
     status: z.enum(INBOX_REPORT_STATUSES),
     answer: z
       .string()
       .nullable()
       .meta({ description: 'What the person answered; null while the report is open.' }),
-    answeredAt: instantSchema.nullable(),
+    answeredAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it was answered; null while it is open.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'InboxReportResponseDto' });

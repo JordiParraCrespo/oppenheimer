@@ -1,12 +1,24 @@
 import {
+  INBOX_REPORT_IMAGE_MAX_BYTES,
   INBOX_REPORT_IMAGE_MIME_TYPES,
   INBOX_REPORT_IMAGE_NAME_MAX,
+  INBOX_REPORT_IMAGES_MAX,
   type InboxReportImageMimeType,
 } from '@oppenheimer/shared';
 
 /** Whether `mimeType` is one of the picture types a report carries. */
 export function isInboxReportImageMimeType(mimeType: string): mimeType is InboxReportImageMimeType {
   return (INBOX_REPORT_IMAGE_MIME_TYPES as readonly string[]).includes(mimeType);
+}
+
+/** Whether `count` pictures are more than one report carries. */
+export function exceedsInboxReportImages(count: number): boolean {
+  return count > INBOX_REPORT_IMAGES_MAX;
+}
+
+/** Whether a picture of `sizeBytes` is larger than a report takes. */
+export function exceedsInboxReportImageBytes(sizeBytes: number): boolean {
+  return sizeBytes > INBOX_REPORT_IMAGE_MAX_BYTES;
 }
 
 /**

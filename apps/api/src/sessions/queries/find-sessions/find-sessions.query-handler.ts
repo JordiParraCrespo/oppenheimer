@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { CloudSessionSyncResolver } from '../../application/cloud/cloud-session-sync.resolver';
 import type {
   SessionListPage,
@@ -20,6 +21,7 @@ export class FindSessionsQueryHandler implements IQueryHandler<FindSessionsQuery
     @Inject(WORK_SESSION_REPOSITORY)
     private readonly sessions: WorkSessionRepositoryPort,
     private readonly cloud: CloudSessionSyncResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(query: FindSessionsQuery): Promise<SessionListPage> {
@@ -39,7 +41,7 @@ export class FindSessionsQueryHandler implements IQueryHandler<FindSessionsQuery
       // A cursor issued for another sort, or not by this list at all, is a 400.
       cursor: query.cursor ? decodeSessionListCursor(query.cursor, sort) : undefined,
     });
-    await this.cloud.syncPage(page.data, new Date());
+    await this.cloud.syncPage(page.data, this.clock.now().toDate());
     return page;
   }
 }

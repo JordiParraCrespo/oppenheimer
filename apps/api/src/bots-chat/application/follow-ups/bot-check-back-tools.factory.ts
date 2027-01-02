@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Duration, storableText } from '@oppenheimer/backend-core';
+import { Clock, Duration, storableText } from '@oppenheimer/backend-core';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
@@ -74,6 +74,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
     private readonly ending: BotFollowUpResolver,
+    private readonly clock: Clock,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -84,10 +85,12 @@ export class BotCheckBackToolsFactory implements BotToolArea {
   private async followUpOf(context: BotToolCallContext): Promise<BotFollowUpEntity | null> {
     if (context.origin !== 'check_back') return null;
     const opening = await this.messages.findOpening(context.organizationId, context.turnId);
-    const chain = checkBackChainOf(opening?.event);
+    const chain = checkBackChainOf(opening.isSome() ? opening.unwrap().event : null);
     if (!chain) return null;
-    const followUp = await this.followUps.findOne(context.organizationId, chain.chainId);
-    return followUp?.botId === context.botId ? followUp : null;
+    const found = await this.followUps.findOne(context.organizationId, chain.chainId);
+    if (found.isNone()) return null;
+    const followUp = found.unwrap();
+    return followUp.botId === context.botId ? followUp : null;
   }
 
   private checkBack(): BotToolDefinition {
@@ -145,7 +148,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
         if (context.lane === 'bots') {
           throw new BotToolRefusal(promptText('core/tools-check-back.check-back-not-for-bots'));
         }
-        const now = new Date();
+        const now = this.clock.now().toDate();
         const deadline = followUpDeadline(input.deadline ? new Date(input.deadline) : null, now);
         const zone = context.timeZone;
         if (deadline.kind === 'past') {
@@ -291,9 +294,10 @@ export class BotCheckBackToolsFactory implements BotToolArea {
       followUp.record(
         input.outcome,
         { state: storable(input.state), evidence: storable(input.evidence) },
-        new Date(),
+        this.clock.now().toDate(),
       );
       if (!(await this.followUps.write(followUp, null, null))) {
+        // allow(plain-error): only the bot waits: its call is answered as a failed one
         if (tries >= REPORT_TRIES) throw new Error(`Follow-up ${followUp.id} kept moving`);
         continue;
       }

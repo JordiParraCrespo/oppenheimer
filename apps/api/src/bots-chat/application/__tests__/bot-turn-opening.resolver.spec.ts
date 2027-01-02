@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import { Some } from 'oxide.ts';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
@@ -10,7 +11,7 @@ import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity
 import { attachedImagesNote } from '../../domain/messages/bot-image.policy';
 import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotOpeningMediaResolver } from '../messages/bot-opening-media.resolver';
 import { BotTurnOpeningResolver } from '../turns/bot-turn-opening.resolver';
 
@@ -21,9 +22,9 @@ import { BotTurnOpeningResolver } from '../turns/bot-turn-opening.resolver';
  * read fails the turn (`BOTS_026`) rather than the bot answering without it.
  */
 const turn = BotTurnEntity.queue({
-  organizationId: randomUUID(),
-  botId: randomUUID(),
-  requestedByUserId: randomUUID(),
+  organizationId: newId(),
+  botId: newId(),
+  requestedByUserId: newId(),
   provider: 'anthropic',
   model: 'claude-model',
   effort: null,
@@ -34,7 +35,7 @@ function image(name: string, mimeType: 'image/png' | 'image/jpeg') {
     {
       organizationId: turn.organizationId,
       botId: turn.botId,
-      uploadedByUserId: randomUUID(),
+      uploadedByUserId: newId(),
       mimeType,
       sizeBytes: 3,
       name,
@@ -58,19 +59,17 @@ function opening(content: string, images: BotAttachmentEntity[]) {
 
 function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreadable = false) {
   const messages = {
-    findOpening: vi.fn(async () => message),
+    findOpening: vi.fn(async () => Some(message)),
   } satisfies Partial<BotMessageRepositoryPort>;
   const attachments = {
     findForMessage: vi.fn(async () => stored),
   } satisfies Partial<BotAttachmentRepositoryPort>;
-  const files = {
-    store: vi.fn(),
-    read: vi.fn(async (key: string) => {
+  const files = botAttachmentFilesFake({
+    read: async (key: string) => {
       if (unreadable) throw new Error('NoSuchKey');
       return Buffer.from(key);
-    }),
-    remove: vi.fn(),
-  } satisfies BotAttachmentFilesPort;
+    },
+  });
   const resolver = new BotTurnOpeningResolver(
     botMessageRepositoryFake(messages),
     botAttachmentRepositoryFake(attachments),
@@ -78,8 +77,7 @@ function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreada
     // None of these messages has media pending: no reader is asked.
     new BotOpeningMediaResolver(
       botMessageRepositoryFake(messages),
-      botAttachmentRepositoryFake(),
-      botAttachmentFilesFake(),
+      new BotAttachmentStorePolicy(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
       [],
     ),
   );

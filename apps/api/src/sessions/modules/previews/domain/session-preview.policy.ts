@@ -1,3 +1,4 @@
+import { SESSION_PREVIEW_PATH_MAX, type SessionId, sessionIdSchema } from '@oppenheimer/shared';
 import { isSameOriginPath } from '@oppenheimer/shared/urls';
 
 /**
@@ -44,7 +45,7 @@ export const PREVIEW_MIN_PORT = 1024;
 export const PREVIEW_MAX_PORT = 65535;
 
 export interface PreviewAddress {
-  sessionId: string;
+  sessionId: SessionId;
   port: number;
 }
 
@@ -76,7 +77,9 @@ export function previewAddressOf(
   const port = Number(match[1]);
   if (port < PREVIEW_MIN_PORT || port > PREVIEW_MAX_PORT) return null;
   const hex = match[2] as string;
-  const sessionId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  const sessionId = sessionIdSchema.parse(
+    `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+  );
   return { sessionId, port };
 }
 
@@ -101,9 +104,9 @@ export function previewEnterUrl(
 /**
  * A path inside the app, never a way off it: one `isSameOriginPath` refuses
  * (`//evil.example`, `https:…`, `\\evil`, `/\t/evil.example`), or one past
- * 2048 characters, is the app's root.
+ * `SESSION_PREVIEW_PATH_MAX`, is the app's root.
  */
 export function safePreviewPath(path: string | undefined | null): string {
   if (!path || !isSameOriginPath(path)) return '/';
-  return path.length > 2048 ? '/' : path;
+  return path.length > SESSION_PREVIEW_PATH_MAX ? '/' : path;
 }

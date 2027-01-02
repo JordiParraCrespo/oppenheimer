@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BotEngineEvent, BotHostTurn, BotTurnRequest } from '../../bot-engine';
 import {
   ClaudeHostBotEngine,
+  HostShellBlockedError,
   type HostTurnChunk,
   type HostTurnStart,
   HostTurnTransport,
@@ -228,6 +229,18 @@ describe('ClaudeHostBotEngine', () => {
     expect(transport.started[1].credential).toEqual({ apiKey: KEY, bearer: false });
   });
 
+  it.each(['glm', 'anthropic'] as const)(
+    'sends a %s key to the endpoint the turn names',
+    async (provider) => {
+      const transport = new ScriptedTransport(() => replay(LINES));
+      const baseUrl = 'https://proxy.test';
+      await collect(
+        new ClaudeHostBotEngine(transport).run(request(hostTurn(), { provider, baseUrl })),
+      );
+      expect(transport.started[0].credential.baseUrl).toBe(baseUrl);
+    },
+  );
+
   // What breaks this: a subscription token handed to the host as an API key
   // (`ANTHROPIC_API_KEY`), which Anthropic refuses.
   it('tells the host when an Anthropic key is a Claude subscription token', async () => {
@@ -271,8 +284,23 @@ describe('ClaudeHostBotEngine', () => {
     });
     const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
     const done = events.at(-1);
-    expect(done).toMatchObject({ type: 'done', reason: 'failed' });
+    expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'other' });
     expect(JSON.stringify(done)).toContain('exec mode is off');
+    expect(JSON.stringify(done)).not.toContain(KEY);
+  });
+
+  it('names a host that blocks the bot’s shell, in the host’s own words and without the key', async () => {
+    const transport = new ScriptedTransport(() => {
+      throw new HostShellBlockedError(`This host's exec mode is off (key ${KEY})`);
+    });
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    const done = events.at(-1);
+    expect(done).toMatchObject({
+      type: 'done',
+      reason: 'failed',
+      failure: 'host_blocked',
+      error: expect.stringContaining('exec mode is off') as string,
+    });
     expect(JSON.stringify(done)).not.toContain(KEY);
   });
 

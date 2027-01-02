@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { ProjectId } from '@oppenheimer/shared';
 import {
   ProjectNameReservedError,
   ProjectSlugUnavailableError,
@@ -20,11 +21,11 @@ import { CreateProjectCommand } from './create-project.command';
  *
  * The slug is derived from the name, once. The id is minted first so the fallback slug
  * derives from the row itself; the only race is the slug, and the database's unique
- * constraint answers it rather than a check-then-act here.
+ * constraint answers it rather than a check-then-act here. Answers the project's id.
  */
 @CommandHandler(CreateProjectCommand)
 export class CreateProjectCommandHandler
-  implements ICommandHandler<CreateProjectCommand, ProjectEntity>
+  implements ICommandHandler<CreateProjectCommand, ProjectId>
 {
   constructor(
     @Inject(PROJECT_REPOSITORY)
@@ -32,7 +33,7 @@ export class CreateProjectCommandHandler
     private readonly settings: ProjectSettingsResolver,
   ) {}
 
-  async execute({ scope, input }: CreateProjectCommand): Promise<ProjectEntity> {
+  async execute({ scope, input }: CreateProjectCommand): Promise<ProjectId> {
     const { organizationId } = scope;
     requireOrganization(organizationId);
     if (isReservedProjectName(input.name)) {
@@ -44,7 +45,7 @@ export class CreateProjectCommandHandler
     await this.settings.assertUsableHost(scope, input.defaultHostId);
     const repositories = await this.settings.repositories(scope, input.repositories);
 
-    const id = randomUUID();
+    const id = newId<ProjectId>();
     for (const slug of projectSlugCandidates(input.name, id)) {
       const project = ProjectEntity.createNew({
         id,
@@ -56,7 +57,7 @@ export class CreateProjectCommandHandler
         defaultHostId: input.defaultHostId ?? null,
         defaultAgent: input.defaultAgent ?? null,
       });
-      if ((await this.projects.insert(project)) === 'inserted') return project;
+      if ((await this.projects.insert(project)) === 'inserted') return project.id;
     }
 
     throw new ProjectSlugUnavailableError({

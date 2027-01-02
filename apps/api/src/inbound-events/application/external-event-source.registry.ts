@@ -14,6 +14,7 @@ export class ExternalEventSourceRegistry {
   registerAll(sources: readonly ExternalEventSourcePort[]): void {
     for (const source of sources) {
       if (this.sources.has(source.id) && this.sources.get(source.id) !== source) {
+        // allow(plain-error): two modules wired to one source stop the start, before any client
         throw new Error(`Two adapters were contributed for the event source ${source.id}`);
       }
       this.sources.set(source.id, source);
