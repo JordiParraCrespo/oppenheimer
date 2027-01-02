@@ -64,7 +64,7 @@ describe('BotGithubAskResolver.botsAsked', () => {
 describe('BotGithubAskResolver.owner', () => {
   // Breaks if the account an ask is compared with is not the workspace owner's.
   it('knows the owner by the GitHub account they connected', async () => {
-    const execute = vi.fn(async () => '583231');
+    const execute = vi.fn(async (_query: unknown) => '583231');
     const asks = new BotGithubAskResolver(
       workspaceLookupFake({ ownerOf: async () => owner.userId }),
       botOwnerScopeResolverFake({ resolve: async () => owner.scope }),
@@ -72,7 +72,9 @@ describe('BotGithubAskResolver.owner', () => {
       botRepositoryLookupResolverFake(),
     );
     expect(await asks.owner(testId('org-1'))).toEqual(owner);
-    expect(execute).toHaveBeenCalledWith(expect.any(FindGithubAccountIdQuery));
+    const [asked] = execute.mock.calls[0] ?? [];
+    expect(asked).toBeInstanceOf(FindGithubAccountIdQuery);
+    expect(asked).toMatchObject({ userId: owner.userId });
   });
 });
 

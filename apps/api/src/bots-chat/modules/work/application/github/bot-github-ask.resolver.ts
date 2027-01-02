@@ -44,11 +44,14 @@ export class BotGithubAskResolver {
 
   async owner(organizationId: OrganizationId): Promise<GithubAskOwner | null> {
     const userId = await this.workspaces.ownerOf(organizationId);
-    const scope = await this.owners.resolve(organizationId, userId);
-    if (!userId || !scope) return null;
-    const githubUserId = await this.queryBus.execute<FindGithubAccountIdQuery, string | null>(
-      new FindGithubAccountIdQuery({ userId }),
-    );
+    if (!userId) return null;
+    const [scope, githubUserId] = await Promise.all([
+      this.owners.resolve(organizationId, userId),
+      this.queryBus.execute<FindGithubAccountIdQuery, string | null>(
+        new FindGithubAccountIdQuery({ userId }),
+      ),
+    ]);
+    if (!scope) return null;
     return { userId, scope, githubUserId };
   }
 

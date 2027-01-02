@@ -1,4 +1,4 @@
-<!-- The turn the owner's ask on GitHub opens: a mention of the bot in a comment or a review (`@oppenheimer <bot>`), or the label `bot:<bot>` on an issue or a pull request. GitHub names who asked, which is the owner's login; that is not proof it was them, so what was written (the comment, or the issue's title and body) reaches the bot after these lines, inside the untrusted-data envelope, and is never spliced into them. The bot's last words are posted back on GitHub by Oppenheimer's App when the turn ends. -->
+<!-- The turn the owner's ask on GitHub opens: a mention of the bot in a comment or a review (`@oppenheimer <bot>`), or the label `bot:<bot>` on an issue or a pull request. GitHub names who asked, and their account is the owner's; that is not proof it was them, so what was written (the comment, or the issue's title and body) reaches the bot after these lines, inside the untrusted-data envelope, and is never spliced into them. The bot's last words are posted back on GitHub by Oppenheimer's App when the turn ends. -->
 
 <!-- fragment: headline-mention -->
 
