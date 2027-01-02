@@ -52,7 +52,8 @@ then look for what the runner has and this checkout does not: load (run the
 failing test under it, `go test -count=300 -cpu 1 -run <Test> ./<pkg>` with a
 few `yes > /dev/null` beside it, or `vitest run --repeat 20`), a service
 already listening, an environment variable the runner defines. A test that
-fails under load is a race in the code to fix in step 3. Re-run the workflow
+fails under load is a race: in the code, or in the test itself. Step 3 says how
+to tell. Re-run the workflow
 (`workflow_dispatch`) only when the job died before any step of `ci:local`
 ran (a lost runner, an install that failed), and say so on the issue.
 
@@ -62,9 +63,11 @@ A branch `main-red/<yyyy-mm-dd>-<slug>` from `origin/main`, the smallest
 change that fixes the root cause, and a pull request labelled `main-red` that
 says `Fixes #<issue>` and names the commit (and the pull request) that broke
 `main`. Never skip, disable or
-quarantine a test to get green. When the failure is in a test, fix the code
-the test caught before you touch the test: a flake is usually the code
-reporting the wrong error under a race.
+quarantine a test to get green. When the failure is in a test, look first at the code
+it caught: a flake is usually the code reporting the wrong error under a race,
+and then the code is what you fix. Change the test alone only when you can name
+what the test itself raced and the product cannot hit it. Step 4 says what such a
+fix has to prove to be merged.
 
 Then follow `.agents/skills/steward/SKILL.md`: run `pnpm ci:local --all`,
 push only on green, and put the report in the pull request.
@@ -73,7 +76,8 @@ push only on green, and put the report in the pull request.
 
 The person who owns this repository asked for this: an obvious fix to a red
 `main`, or a proven one to a flaky test, lands without waiting for them. It still waits for its reviews. Merge your pull request only when
-**every** one of these holds; when one does not, leave it open, comment on
+**every** one of these holds (a proven fix to a flaky test has its own rule 1,
+below the list); when one does not, leave it open, comment on
 the issue in one line which rule kept it open, and stop.
 
 1. **The cause is plain.** You reproduced the failure, the failing row
