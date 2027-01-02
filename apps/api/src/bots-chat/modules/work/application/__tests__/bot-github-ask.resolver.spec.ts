@@ -14,6 +14,7 @@ import {
   listed,
   repositoryAccessFake,
 } from '../../../../../github/__tests__/github-ports.spec-support';
+import { FindGithubAccountIdQuery } from '../../../../../github/queries/find-github-account-id/find-github-account-id.query';
 import { ListInstallationRepositoriesQuery } from '../../../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { ListInstallationRepositoriesQueryHandler } from '../../../../../github/queries/list-installation-repositories/list-installation-repositories.query-handler';
 import { BotGithubAskResolver, type GithubAskOwner } from '../github/bot-github-ask.resolver';
@@ -22,7 +23,7 @@ import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.res
 const owner: GithubAskOwner = {
   userId: testId('owner-1'),
   scope: emptyScope(testId('owner-1'), testId('org-1')),
-  login: 'octocat',
+  githubUserId: '583231',
 };
 
 /** The owner's bots: a thousand before the one asked, and one of someone else's of its name. */
@@ -57,6 +58,21 @@ describe('BotGithubAskResolver.botsAsked', () => {
     const byLabel = await asks.botsAsked(owner, { via: 'label', label: 'bot:Feynman' });
     expect(byLabel.map((bot) => bot.id)).toEqual(['feynman']);
     expect(await asks.botsAsked(owner, { via: 'mention', body: 'no mention here' })).toEqual([]);
+  });
+});
+
+describe('BotGithubAskResolver.owner', () => {
+  // Breaks if the account an ask is compared with is not the workspace owner's.
+  it('knows the owner by the GitHub account they connected', async () => {
+    const execute = vi.fn(async () => '583231');
+    const asks = new BotGithubAskResolver(
+      workspaceLookupFake({ ownerOf: async () => owner.userId }),
+      botOwnerScopeResolverFake({ resolve: async () => owner.scope }),
+      queryBusFake(execute),
+      botRepositoryLookupResolverFake(),
+    );
+    expect(await asks.owner(testId('org-1'))).toEqual(owner);
+    expect(execute).toHaveBeenCalledWith(expect.any(FindGithubAccountIdQuery));
   });
 });
 

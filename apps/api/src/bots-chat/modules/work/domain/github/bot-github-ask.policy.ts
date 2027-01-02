@@ -58,13 +58,12 @@ export function githubAskVia(event: GithubAskCandidate): BotGithubAskVia | null 
 }
 
 /**
- * Whether the GitHub login that asked is the owner's. Workspaces are
- * personal, so nobody else asks; with no login known for the owner, nobody
- * does.
+ * Whether the GitHub account that asked is the owner's, by GitHub's user id:
+ * a login can be given up and taken by somebody else. Workspaces are
+ * personal, so nobody else asks; with either id unknown, nobody does.
  */
-export function mayAskOnGithub(actorLogin: string | null, ownerLogin: string | null): boolean {
-  const actor = githubLogin(actorLogin);
-  return !!actor && !!ownerLogin && actor.toLowerCase() === ownerLogin.toLowerCase();
+export function mayAskOnGithub(actorId: string | null, ownerGithubId: string | null): boolean {
+  return !!actorId && actorId === ownerGithubId;
 }
 
 /** A bot's name as an ask compares it: no case, and spaces, `-` and `_` alike. */

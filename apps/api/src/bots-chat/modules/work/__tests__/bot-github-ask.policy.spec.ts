@@ -39,13 +39,14 @@ describe('githubAskVia', () => {
 });
 
 describe('mayAskOnGithub', () => {
-  // Breaks if someone else on the repository, or anyone while the owner's
-  // login is unknown, could start a turn of the owner's bot.
-  it('lets only the owner’s login ask, whatever its case', () => {
-    expect(mayAskOnGithub('Octocat', 'octocat')).toBe(true);
-    expect(mayAskOnGithub('someone-else', 'octocat')).toBe(false);
-    expect(mayAskOnGithub('octocat', null)).toBe(false);
-    expect(mayAskOnGithub(null, 'octocat')).toBe(false);
+  // Breaks if someone else on the repository, or anyone while either account
+  // is unknown, could start a turn of the owner's bot.
+  it('lets only the owner’s account ask', () => {
+    expect(mayAskOnGithub('583231', '583231')).toBe(true);
+    expect(mayAskOnGithub('666', '583231')).toBe(false);
+    expect(mayAskOnGithub('583231', null)).toBe(false);
+    expect(mayAskOnGithub(null, '583231')).toBe(false);
+    expect(mayAskOnGithub(null, null)).toBe(false);
   });
 });
 
