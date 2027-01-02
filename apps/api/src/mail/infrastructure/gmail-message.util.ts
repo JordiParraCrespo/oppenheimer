@@ -1,3 +1,4 @@
+import { applyEdits, elementEdits, replaceThrough } from '@oppenheimer/shared';
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import type {
   GmailAttachmentInfo,
@@ -184,15 +185,20 @@ function headersOf(part: Record<string, unknown>): Map<string, string> {
   return headers;
 }
 
+/** The parts of an HTML mail that are never read. */
+const HIDDEN_ELEMENTS = ['script', 'style', 'head', 'noscript', 'svg', 'template'];
+
 /** The readable text of an HTML mail: styles, scripts and tags dropped, block breaks kept. */
 export function htmlToText(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<(script|style|head|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/table|\/blockquote)\b[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
+  const shown = applyEdits(html, elementEdits(html, HIDDEN_ELEMENTS, ' '));
+  const uncommented = replaceThrough(shown, '-->', /<!--[\s\S]*?-->/g, ' ');
+  const broken = replaceThrough(
+    uncommented,
+    '>',
+    /<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/table|\/blockquote)\b[^>]*>/gi,
+    '\n',
+  );
+  return decodeEntities(replaceThrough(broken, '>', /<[^>]+>/g, ' '))
     .replace(/[ \t\f\v]+/g, ' ')
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')

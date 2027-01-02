@@ -126,7 +126,6 @@ function BotFaceItem({
   name,
   label,
   initials,
-  image,
   face,
   preview,
   working = false,
@@ -141,7 +140,6 @@ function BotFaceItem({
   /** The name and the state, read in place of the face. */
   label: string;
   initials: string;
-  image?: string;
   face?: BotFaceSpec;
   preview?: React.ReactNode;
   working?: boolean;
@@ -168,7 +166,7 @@ function BotFaceItem({
         {...props}
       >
         <BotAvatar
-          option={{ image, initials }}
+          option={{ initials }}
           size={FACE_SIZE}
           face={face}
           className={cn('transition-opacity duration-fast hover:opacity-85', working && 'motion-safe:animate-pulse')}

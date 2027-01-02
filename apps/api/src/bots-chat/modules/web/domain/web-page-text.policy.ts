@@ -1,3 +1,4 @@
+import { applyEdits, elementEdits, type TextEdit, throughLast } from '@oppenheimer/shared';
 import { startOf } from '../../../domain/tools/bot-tool-text.policy';
 
 /** The longest heading kept: a page's heading past it is cut. */
@@ -38,7 +39,7 @@ export function readPage(body: string, contentType: string): PageRead {
  */
 export function readHtml(html: string): Omit<PageRead, 'format'> {
   let read: Tracked = { text: html, marks: headingTags(html).flat() };
-  for (const [pattern, to] of TEXT_STEPS) read = step(read, pattern, to);
+  for (const editsOf of TEXT_STEPS) read = step(read, editsOf(read.text));
   const { text, marks } = read;
   const headings: PageHeading[] = [];
   for (let index = 0; index < marks.length; index += 2) {
@@ -69,17 +70,45 @@ export function markdownHeadings(text: string): PageHeading[] {
   return headings;
 }
 
-type Step = readonly [RegExp, string | ((match: string, ...groups: string[]) => string)];
+/** One rewrite of a page's text: what it changes in it. */
+type Step = (text: string) => TextEdit[];
+
+/**
+ * Every match of `pattern` replaced. A pattern that runs on to a `closer` is given
+ * it, and is not tried where none is left: each try would read the rest of the page.
+ */
+function every(
+  pattern: RegExp,
+  to: string | ((match: RegExpExecArray) => string),
+  closer?: string,
+): Step {
+  return (text) =>
+    Array.from((closer ? throughLast(text, closer) : text).matchAll(pattern), (match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      to: typeof to === 'string' ? to : to(match),
+    }));
+}
+
+/** The whitespace at both ends out. */
+function trimmed(text: string): TextEdit[] {
+  const end = text.trimEnd().length;
+  const start = Math.min(text.length - text.trimStart().length, end);
+  return [
+    { start: 0, end: start, to: '' },
+    { start: end, end: text.length, to: '' },
+  ];
+}
 
 /** The entities a page's text is decoded from, `&amp;` last so `&amp;lt;` stays `&lt;`. */
 const DECODE_STEPS: readonly Step[] = [
-  [/&nbsp;/g, ' '],
-  [/&lt;/g, '<'],
-  [/&gt;/g, '>'],
-  [/&quot;/g, '"'],
-  [/&#39;|&apos;/g, "'"],
-  [/&#(\d+);/g, (_, code) => decodeCodePoint(code)],
-  [/&amp;/g, '&'],
+  every(/&nbsp;/g, ' '),
+  every(/&lt;/g, '<'),
+  every(/&gt;/g, '>'),
+  every(/&quot;/g, '"'),
+  every(/&#39;|&apos;/g, "'"),
+  every(/&#(\d+);/g, ([, code]) => decodeCodePoint(code)),
+  every(/&amp;/g, '&'),
 ];
 
 /**
@@ -89,14 +118,14 @@ const DECODE_STEPS: readonly Step[] = [
  * spaces folded, blank lines folded, the ends trimmed.
  */
 const TEXT_STEPS: readonly Step[] = [
-  [/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' '],
-  [/<!--[\s\S]*?-->/g, ' '],
-  [/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n'],
-  [/<[^>]+>/g, ' '],
+  (text) => elementEdits(text, ['script', 'style', 'noscript', 'svg', 'template'], ' '),
+  every(/<!--[\s\S]*?-->/g, ' ', '-->'),
+  every(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n', '>'),
+  every(/<[^>]+>/g, ' ', '>'),
   ...DECODE_STEPS,
-  [/[ \t\f\v]+/g, ' '],
-  [/\n\s*\n+/g, '\n\n'],
-  [/^\s+|\s+$/g, ''],
+  every(/[ \t\f\v]+/g, ' '),
+  every(/\n\s*\n+/g, '\n\n'),
+  trimmed,
 ];
 
 /** Text being rewritten, and places in it kept as the text changes around them, in order. */
@@ -106,36 +135,29 @@ interface Tracked {
 }
 
 /**
- * `pattern` replaced in `read.text`, each mark moved with the text: past
+ * `edits` made in `read.text`, each mark moved with the text: past
  * a replaced stretch it shifts by what the stretch gained or lost, inside
  * one it lands at the end of what replaced it.
  */
-function step(read: Tracked, pattern: RegExp, to: Step[1]): Tracked {
-  const edits: { start: number; end: number; length: number }[] = [];
-  const text = read.text.replace(pattern, (match: string, ...rest: unknown[]) => {
-    const start = rest.at(-2) as number;
-    const replaced = typeof to === 'string' ? to : to(match, ...(rest.slice(0, -2) as string[]));
-    edits.push({ start, end: start + match.length, length: replaced.length });
-    return replaced;
-  });
+function step(read: Tracked, edits: readonly TextEdit[]): Tracked {
   let next = 0;
   let shift = 0;
   const marks = read.marks.map((mark) => {
     while (next < edits.length && edits[next].end <= mark) {
-      shift += edits[next].length - (edits[next].end - edits[next].start);
+      shift += edits[next].to.length - (edits[next].end - edits[next].start);
       next++;
     }
     const edit = edits[next];
-    return edit && edit.start < mark ? edit.start + shift + edit.length : mark + shift;
+    return edit && edit.start < mark ? edit.start + shift + edit.to.length : mark + shift;
   });
-  return { text, marks };
+  return { text: applyEdits(read.text, edits), marks };
 }
 
 /** Where each heading's words start and end in `html`: after its opening tag, before its closing one. */
 function headingTags(html: string): [number, number][] {
   const pairs: [number, number][] = [];
   let open: number | null = null;
-  for (const tag of html.matchAll(/<(\/?)h[1-6]\b[^>]*>/gi)) {
+  for (const tag of throughLast(html, '>').matchAll(/<(\/?)h[1-6]\b[^>]*>/gi)) {
     if (!tag[1]) open = tag.index + tag[0].length;
     else if (open !== null) {
       pairs.push([open, tag.index]);
@@ -146,11 +168,14 @@ function headingTags(html: string): [number, number][] {
 }
 
 function titleOf(html: string): string | null {
-  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  if (!match) return null;
+  const opening = /<title[^>]*>/i.exec(throughLast(html, '>'));
+  if (!opening) return null;
+  const rest = html.slice(opening.index + opening[0].length);
+  const end = rest.search(/<\/title>/i);
+  if (end < 0) return null;
   const decoded = DECODE_STEPS.reduce(
-    (title, [pattern, to]) => step({ text: title, marks: [] }, pattern, to).text,
-    match[1],
+    (title, editsOf) => applyEdits(title, editsOf(title)),
+    rest.slice(0, end),
   );
   return decoded.replace(/\s+/g, ' ').trim() || null;
 }
