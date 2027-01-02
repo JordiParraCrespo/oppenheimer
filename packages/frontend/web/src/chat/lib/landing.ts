@@ -1,4 +1,4 @@
-/** The room over a message the chat jumps to where the chat keeps none of its own: its first padding. */
+/** The room over a message the chat jumps to where the scroller says none: the first padding of a session's chat. */
 const LANDING_PX = 24;
 
 /** How far under the landing a message may start and still be the one being read. */

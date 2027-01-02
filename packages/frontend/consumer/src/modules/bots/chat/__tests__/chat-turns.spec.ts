@@ -23,10 +23,10 @@ import {
   chatTurns,
   greets,
   isQuietRoutineRun,
+  lastSaid,
   liveLineFor,
   markersBefore,
   newestSentId,
-  replyText,
   retryContent,
   turnDurationMs,
   turnPhase,
@@ -271,18 +271,18 @@ const block = (
   answer,
 });
 
-describe('replyText', () => {
-  it('copies what the bot said, a blank line apart, and none of its tool work', () => {
-    const turnBlock = block(
-      'completed',
-      [],
-      [
-        said('a', 'assistant', ' First. '),
-        said('b', 'activity', ''),
-        said('c', 'assistant', 'Second.'),
-      ],
-    );
-    expect(replyText(turnBlock)).toBe('First.\n\nSecond.');
+describe('lastSaid', () => {
+  /** What breaks this: an image with no words, a tool's line or your own message taken for the answer. */
+  it('is the bot’s last message with words, whatever came after it', () => {
+    const answer = [
+      said('on-the-way', 'assistant', 'On it.'),
+      said('answer', 'assistant', 'Done.'),
+      said('image', 'assistant', ' \n'),
+      said('steered', 'user', 'thanks'),
+      said('work', 'activity', ''),
+    ];
+    expect(lastSaid(answer)?.id).toBe('answer');
+    expect(lastSaid(answer.slice(2))).toBeUndefined();
   });
 });
 

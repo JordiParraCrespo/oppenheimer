@@ -94,8 +94,15 @@ export function formatStartElapsed(ms: number): string {
   return ms < START_CLOCK_AFTER_MS ? '' : formatChatElapsed(ms);
 }
 
-/** How long a settled turn ran. */
+/** The least span of a settled turn that is a time. */
+const SHORTEST_TURN_MS = 1000;
+
+/**
+ * How long a settled turn ran, or null when its lines do not say: Antigravity
+ * stamps a step when it begins, so an answer of one step spans no time however
+ * long it took to write.
+ */
 export function elapsedOf(turn: ChatTurn): string | null {
   const ms = workedMs(turn);
-  return ms === null ? null : formatChatElapsed(ms);
+  return ms === null || ms < SHORTEST_TURN_MS ? null : formatChatElapsed(ms);
 }

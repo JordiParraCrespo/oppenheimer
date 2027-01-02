@@ -26,6 +26,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
  * - `TurnHeader`: how a turn went ("Worked for 17s ›"), over a hairline
  *   that spans the column.
  * - `ChatReply`: the agent's answer, `Prose` at the chat's measure.
+ * - `ChatMessageActions`: a message of a bot's chat with its actions on a
+ *   small bar that floats over its top right corner, so they take no room in
+ *   the column.
  * - `MessageTrail`: under a settled reply, its actions, then the time it
  *   ended or the tokens it took.
  * - `StreamingCaret`: the write head while a reply streams in.
@@ -441,6 +444,48 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/**
+ * ChatMessageActions — a message, and the small bar of what can be done with
+ * it floating over its top right corner. In a message taller than its pane the
+ * bar follows the pane's top, in the padding the pane keeps there. It shows
+ * while the pointer is on the message, while the keys are on anything in it and
+ * while a menu of its own is open; on a touch screen, once the message is
+ * tapped. Hidden, it takes no room and no press, so what is under it stays
+ * reachable.
+ */
+function ChatMessageActions({
+  time,
+  actions,
+  className,
+  children,
+}: {
+  /** "09:12", in mono before the actions. */
+  time?: React.ReactNode;
+  /** Icon buttons: react, copy, retry. */
+  actions: React.ReactNode;
+  className?: string;
+  /** The message itself. */
+  children: React.ReactNode;
+}) {
+  return (
+    // Focusable by a press alone: iOS gives a tap no `:hover` on what answers to nothing.
+    <div data-slot="chat-message-actions" tabIndex={-1} className={cn('group/message relative min-w-0 outline-none', className)}>
+      {children}
+      {/* A sticky offset counts from inside the pane's padding: the same -6.5
+          twice keeps the bar over the corner of a message that stands right under it. */}
+      <div className="pointer-events-none absolute -top-6.5 right-0 bottom-0 z-10">
+        <div
+          data-slot="chat-action-bar"
+          className="sticky -top-6.5 flex items-center gap-0.5 rounded-sm bg-popover p-0.5 text-fg-subtle shadow-float shown-with-message transition-opacity duration-fast"
+        >
+          {time ? <span className="figures px-1.5 font-mono text-micro">{time}</span> : null}
+          {actions}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MessageTrail({
   actions,
   meta,
@@ -573,5 +618,5 @@ function StreamingCaret({ className }: { className?: string }) {
   );
 }
 
-export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatReaction, ChatReactionBar, ChatReply, ChatTable, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
+export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatMessageActions, ChatReaction, ChatReactionBar, ChatReply, ChatTable, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
 export type { ChatReactionBarLabels, TurnHeaderLabels, TurnState };

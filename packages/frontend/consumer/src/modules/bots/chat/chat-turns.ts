@@ -217,13 +217,12 @@ export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boo
   return blocks.length === 0 && !hasOlder;
 }
 
-/** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */
-export function replyText(block: ChatTurnBlock): string {
-  return block.answer
-    .filter((message) => message.role === 'assistant')
-    .map((message) => message.content.trim())
-    .filter(Boolean)
-    .join('\n\n');
+/**
+ * The last thing the bot said among `messages`, in words: its answer, after
+ * what it said on the way. None while it has said nothing, or only shown images.
+ */
+export function lastSaid(messages: readonly BotMessageEntity[]): BotMessageEntity | undefined {
+  return messages.filter(({ role, content }) => role === 'assistant' && content.trim()).at(-1);
 }
 
 /**

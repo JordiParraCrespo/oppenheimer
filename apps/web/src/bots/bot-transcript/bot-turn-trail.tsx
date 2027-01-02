@@ -1,70 +1,44 @@
-import { IconButton, MessageTrail } from '@oppenheimer/design-system-web';
-import { RotateCcw } from '@oppenheimer/design-system-web/icons';
-import { type BotTurnEntity, type ChatTurnBlock, replyText } from '@oppenheimer/frontend-consumer';
-import { CopyTextButton, MessageReactButton, useLocale } from '@oppenheimer/frontend-web';
+import { MessageTrail } from '@oppenheimer/design-system-web';
+import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import { useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { type TrailView } from '../lib/turn-trail';
+import type { TrailLine } from '../lib/turn-trail';
+import { BotRetryButton } from './bot-retry-button';
 import { trailMeta } from './lib/trail-meta';
 
-/** A trail shown only while the turn is hovered or holds focus (`TrailView`'s `onHover`). */
+/** A trail with no words is shown only while the turn is hovered or holds focus. */
 const ON_HOVER =
   'opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100';
 
 /**
- * What an ended turn trails: a reaction to the bot's last words, copy of the
- * whole answer, Retry on the newest turn (a failed one offers it in
- * `BotTurnFailure` instead), and the words `view` allows (`trailMeta`).
+ * The line under an ended turn: Retry on the newest one (a failed one offers
+ * it in `BotTurnFailure` instead), and the words `line` allows (`trailMeta`).
+ * Reacting to what the bot said and copying it are on the words themselves
+ * (`BotSaidMessage`).
  */
 export function BotTurnTrail({
-  block,
   turn,
-  view,
+  line,
   onRetry,
   retrying,
-  onReact,
 }: {
-  block: ChatTurnBlock;
   turn: BotTurnEntity;
-  view: TrailView;
+  line: TrailLine;
   onRetry?: () => void;
   retrying: boolean;
-  onReact?: (messageId: string, emoji: string | null) => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const text = replyText(block);
-  const lastWords = [...block.answer]
-    .reverse()
-    .find((message) => message.role === 'assistant' && message.content);
 
   return (
     <MessageTrail
-      className={view.actions === 'onHover' ? ON_HOVER : undefined}
+      className={line === 'retry' ? ON_HOVER : undefined}
       actions={
-        <>
-          {lastWords && onReact ? (
-            <MessageReactButton
-              align="start"
-              selected={lastWords.reaction}
-              onReact={(emoji) => onReact(lastWords.id, emoji)}
-            />
-          ) : null}
-          {text ? <CopyTextButton text={text} label={t('bots.chat.copyReply')} /> : null}
-          {onRetry && turn.status !== 'failed' ? (
-            <IconButton
-              size="xs"
-              shape="square"
-              aria-label={t('bots.chat.retry')}
-              title={t('bots.chat.retry')}
-              disabled={retrying}
-              onClick={onRetry}
-            >
-              <RotateCcw aria-hidden />
-            </IconButton>
-          ) : null}
-        </>
+        onRetry && turn.status !== 'failed' ? (
+          <BotRetryButton onRetry={onRetry} retrying={retrying} />
+        ) : null
       }
-      meta={trailMeta(view.meta, turn, { t, locale })}
+      meta={trailMeta(line, turn, { t, locale })}
     />
   );
 }

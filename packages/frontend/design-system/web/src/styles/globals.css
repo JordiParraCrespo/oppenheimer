@@ -1557,6 +1557,19 @@
   mask-image: linear-gradient(90deg, #000 calc(100% - --spacing(4)), transparent);
 }
 
+/* When a chat message's floating bar shows (`ChatMessageActions`): the pointer
+   or the keys are on the message, or a menu of the bar is open. A tap sets
+   `:hover` too, which is why this is not the `hover:` variant: that one asks
+   for a pointer that hovers. Hidden, it takes no press. */
+@utility shown-with-message {
+  pointer-events: none;
+  opacity: 0;
+  .group\/message:is(:hover, :has(:focus-visible, [data-slot="chat-action-bar"] [aria-expanded="true"])) & {
+    pointer-events: auto;
+    opacity: 1;
+  }
+}
+
 /* What scrolls under a chat's floating head (`ChatFloatingHead`) fades before
    it reaches the face: a trace of it behind, whole again just under the name. */
 @utility fade-under-head {
