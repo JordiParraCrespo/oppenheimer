@@ -1,0 +1,1820 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>API query audit</title><style>body{margin:auto;max-width:1060px;padding:4%;font:16px/1.5 system-ui;color:#172c40}small{color:#526477}summary,b{color:#00685b}summary{cursor:pointer}h2{margin-top:2em}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;text-align:left;border-bottom:1px solid #dae2e6;vertical-align:top}th,pre{background:#eef5f5}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;font-size:12px}input{width:90%;padding:12px;margin:12px}article{overflow:auto}</style>
+<small>OPPENHEIMER / API · 71badf00c · POSTGRESQL 16</small><h1>Pagination and query costs</h1>
+<p>Static scan of 103 repository files, targeted caller review and three measured query families. Paths below are relative to apps/api/src. Each finding describes its own evidence. The inventory includes unreviewed methods.</p>
+<h2>What to address first</h2>
+<ol><li><b>Make pagination deterministic.</b> users/database/user.repository.ts:65 and feature-flags/database/flag-change.repository.ts:44 order by createdAt alone. Two consecutive 50-row pages over 1,000 users with identical timestamps shared one row in the test. Adding id DESC produced zero overlap. Test that traversing all pages returns each ID once. A unique order resolves ties. Inserts between requests can still shift offsets. For roles/database/role.repository.ts:83, name uniqueness is per scope and the query can combine scopes. Add id for ties there too.</li>
+<li><b>Match the task link key.</b> tasks/database/task.repository.ts:540 filters by taskId alone for detail, list and column pages. PK_task_session begins with organizationId. Pass the known organization with the task IDs for single-workspace reads. Both variants returned identical rows in the test. No new index required.</li>
+<li><b>Read summary fields directly.</b> tasks/queries/find-plan-summary/find-plan-summary.query-handler.ts:24 calls both findAll methods. tasks/database/task.repository.ts:65 loads full tasks then all links with one IN query. task.mapper.ts toSummaryTask discards links. Project only summary fields and skip link loading. Preserve the shared summary logic and test identical results across all projects. Paging a partial input would give incorrect totals.</li>
+<li><b>Keep exact counts intentional.</b> projects/database/project.repository.ts:250 and tasks/database/milestone.repository.ts:85 count before fetching each page. tasks/database/task.repository.ts:97 and :222 and bots-chat/database/bot-follow-up.repository.ts:133 count in parallel with a cursor page. Preserve totals for callers that need them. Offer a continuation path using limit + 1 for others. A parallel count still costs database work.</li>
+<li><b>Review full history reads.</b> hosts/database/host-pairing-token.repository.ts:49 returns all scoped records. Verify the lifetime bound on historical records separately from the active-token cap. Page history if it can grow indefinitely.</li></ol>
+<h2>Patterns to keep and decisions to revisit</h2><ul>
+<li>sessions/database/work-session-event.repository.ts:85 uses the unique session sequence with one extra row. tasks/database/task.repository.ts:74 uses a unique status and rank per organization. Both are good traversal patterns.</li>
+<li>sessions/database/work-session.repository.ts:396 uses a cursor without a count on continuation, and a count with offset for numbered pages. The recent sort deliberately avoids indexing a frequently rewritten timestamp. Measure with high write volume before adding an index.</li>
+<li>authz/database/access-grant.repository.ts:35 and automations/database/automation-run.repository.ts:617 use a stable timestamp and ID but keep offset costs. A time window bounds age, not row count.</li>
+<li>bots/database/bot.repository.ts:80, bots/database/bot-group.repository.ts:62 and automations/database/automation.repository.ts:174 have explicit tie-breakers. Keep numbered access where jumping to a page matters and measured volumes allow it.</li>
+<li>pull-requests/database/pull-request.repository.ts:91 runs page, count, tallies and gaps together. Profile those four queries as a request. whatsapp/database/whatsapp-chat-route.repository.ts:185 uses a repeatable-read snapshot for facet and page consistency. Separate count and page queries elsewhere can disagree under concurrent writes.</li>
+<li>pull-requests/queries/find-watched-repositories/find-watched-repositories.query-handler.ts:29 filters an upstream GitHub directory in memory. Treat this separately from SQL pagination.</li></ul>
+<h2>Measured SQL</h2><p>Disposable cluster with all 163 migrations. Synthetic copies include indexes and local checks. Warm median of five executions after one warm-up, no concurrent writers. EXPLAIN ANALYZE excludes network and ORM costs. Expand a label for SQL and its median plan.</p>
+<p>People and changes each have 100,000 rows with timestamps grouped in twenties. First and deep pages fetch 50 rows, deep offset 90,000. Indexed variants add (createdAt, id) and order by both descending. Seek uses the preceding key and returned exactly the corresponding indexed page. Cursor acquisition and exact counts are separate. Links has 200,000 rows in 100 workspaces with 50 selected tasks from one workspace. These are SQL equivalents of unfiltered lists and batched lookup, not endpoint timings.</p>
+<article><table><tr><th>Variant</th><th>Median ms</th><th>Buffer hits</th><th>Scan</th></tr>
+<tr><td><details><summary>Users first</summary><pre>select * from bench.people order by &quot;createdAt&quot; desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 5081.34,
+    &quot;Total Cost&quot;: 5087.09,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 312,
+    &quot;Actual Startup Time&quot;: 12.879,
+    &quot;Actual Total Time&quot;: 13.703,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 1577,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Gather Merge&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 5081.34,
+        &quot;Total Cost&quot;: 11846.1,
+        &quot;Plan Rows&quot;: 58824,
+        &quot;Plan Width&quot;: 312,
+        &quot;Actual Startup Time&quot;: 12.878,
+        &quot;Actual Total Time&quot;: 13.699,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Workers Planned&quot;: 1,
+        &quot;Workers Launched&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 1577,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Sort&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Startup Cost&quot;: 4081.33,
+            &quot;Total Cost&quot;: 4228.39,
+            &quot;Plan Rows&quot;: 58824,
+            &quot;Plan Width&quot;: 312,
+            &quot;Actual Startup Time&quot;: 11.418,
+            &quot;Actual Total Time&quot;: 11.419,
+            &quot;Actual Rows&quot;: 40,
+            &quot;Actual Loops&quot;: 2,
+            &quot;Sort Key&quot;: [
+              &quot;\&quot;createdAt\&quot; DESC&quot;
+            ],
+            &quot;Sort Method&quot;: &quot;top-N heapsort&quot;,
+            &quot;Sort Space Used&quot;: 38,
+            &quot;Sort Space Type&quot;: &quot;Memory&quot;,
+            &quot;Shared Hit Blocks&quot;: 1577,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0,
+            &quot;Workers&quot;: [
+              {
+                &quot;Worker Number&quot;: 0,
+                &quot;Sort Method&quot;: &quot;top-N heapsort&quot;,
+                &quot;Sort Space Used&quot;: 38,
+                &quot;Sort Space Type&quot;: &quot;Memory&quot;
+              }
+            ],
+            &quot;Plans&quot;: [
+              {
+                &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+                &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+                &quot;Parallel Aware&quot;: true,
+                &quot;Async Capable&quot;: false,
+                &quot;Relation Name&quot;: &quot;people&quot;,
+                &quot;Alias&quot;: &quot;people&quot;,
+                &quot;Startup Cost&quot;: 0.0,
+                &quot;Total Cost&quot;: 2127.24,
+                &quot;Plan Rows&quot;: 58824,
+                &quot;Plan Width&quot;: 312,
+                &quot;Actual Startup Time&quot;: 0.006,
+                &quot;Actual Total Time&quot;: 3.266,
+                &quot;Actual Rows&quot;: 50000,
+                &quot;Actual Loops&quot;: 2,
+                &quot;Shared Hit Blocks&quot;: 1539,
+                &quot;Shared Read Blocks&quot;: 0,
+                &quot;Shared Dirtied Blocks&quot;: 0,
+                &quot;Shared Written Blocks&quot;: 0,
+                &quot;Local Hit Blocks&quot;: 0,
+                &quot;Local Read Blocks&quot;: 0,
+                &quot;Local Dirtied Blocks&quot;: 0,
+                &quot;Local Written Blocks&quot;: 0,
+                &quot;Temp Read Blocks&quot;: 0,
+                &quot;Temp Written Blocks&quot;: 0,
+                &quot;Workers&quot;: []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 193,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.37,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 13.746
+}</pre></details></td><td>13.746</td><td>1577</td><td>Seq Scan</td></tr>
+<tr><td><details><summary>Users deep</summary><pre>select * from bench.people order by &quot;createdAt&quot; desc limit 50 offset 90000
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 22997.58,
+    &quot;Total Cost&quot;: 22997.69,
+    &quot;Plan Rows&quot;: 1,
+    &quot;Plan Width&quot;: 312,
+    &quot;Actual Startup Time&quot;: 31.658,
+    &quot;Actual Total Time&quot;: 34.937,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 1577,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 1142,
+    &quot;Temp Written Blocks&quot;: 1215,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Gather Merge&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 16232.82,
+        &quot;Total Cost&quot;: 22997.58,
+        &quot;Plan Rows&quot;: 58824,
+        &quot;Plan Width&quot;: 312,
+        &quot;Actual Startup Time&quot;: 18.379,
+        &quot;Actual Total Time&quot;: 33.012,
+        &quot;Actual Rows&quot;: 90050,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Workers Planned&quot;: 1,
+        &quot;Workers Launched&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 1577,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 1142,
+        &quot;Temp Written Blocks&quot;: 1215,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Sort&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Startup Cost&quot;: 15232.81,
+            &quot;Total Cost&quot;: 15379.87,
+            &quot;Plan Rows&quot;: 58824,
+            &quot;Plan Width&quot;: 312,
+            &quot;Actual Startup Time&quot;: 16.387,
+            &quot;Actual Total Time&quot;: 20.13,
+            &quot;Actual Rows&quot;: 45282,
+            &quot;Actual Loops&quot;: 2,
+            &quot;Sort Key&quot;: [
+              &quot;\&quot;createdAt\&quot; DESC&quot;
+            ],
+            &quot;Sort Method&quot;: &quot;external merge&quot;,
+            &quot;Sort Space Used&quot;: 4888,
+            &quot;Sort Space Type&quot;: &quot;Disk&quot;,
+            &quot;Shared Hit Blocks&quot;: 1577,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 1142,
+            &quot;Temp Written Blocks&quot;: 1215,
+            &quot;Workers&quot;: [
+              {
+                &quot;Worker Number&quot;: 0,
+                &quot;Sort Method&quot;: &quot;external merge&quot;,
+                &quot;Sort Space Used&quot;: 4816,
+                &quot;Sort Space Type&quot;: &quot;Disk&quot;
+              }
+            ],
+            &quot;Plans&quot;: [
+              {
+                &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+                &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+                &quot;Parallel Aware&quot;: true,
+                &quot;Async Capable&quot;: false,
+                &quot;Relation Name&quot;: &quot;people&quot;,
+                &quot;Alias&quot;: &quot;people&quot;,
+                &quot;Startup Cost&quot;: 0.0,
+                &quot;Total Cost&quot;: 2127.24,
+                &quot;Plan Rows&quot;: 58824,
+                &quot;Plan Width&quot;: 312,
+                &quot;Actual Startup Time&quot;: 0.006,
+                &quot;Actual Total Time&quot;: 3.86,
+                &quot;Actual Rows&quot;: 50000,
+                &quot;Actual Loops&quot;: 2,
+                &quot;Shared Hit Blocks&quot;: 1539,
+                &quot;Shared Read Blocks&quot;: 0,
+                &quot;Shared Dirtied Blocks&quot;: 0,
+                &quot;Shared Written Blocks&quot;: 0,
+                &quot;Local Hit Blocks&quot;: 0,
+                &quot;Local Read Blocks&quot;: 0,
+                &quot;Local Dirtied Blocks&quot;: 0,
+                &quot;Local Written Blocks&quot;: 0,
+                &quot;Temp Read Blocks&quot;: 0,
+                &quot;Temp Written Blocks&quot;: 0,
+                &quot;Workers&quot;: []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 193,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.719,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 36.232
+}</pre></details></td><td>36.232</td><td>1577</td><td>Seq Scan</td></tr>
+<tr><td><details><summary>Users total</summary><pre>select count(*) from bench.people
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Aggregate&quot;,
+    &quot;Strategy&quot;: &quot;Plain&quot;,
+    &quot;Partial Mode&quot;: &quot;Simple&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 2074.29,
+    &quot;Total Cost&quot;: 2074.3,
+    &quot;Plan Rows&quot;: 1,
+    &quot;Plan Width&quot;: 8,
+    &quot;Actual Startup Time&quot;: 12.847,
+    &quot;Actual Total Time&quot;: 12.847,
+    &quot;Actual Rows&quot;: 1,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 81,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Only Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;people_username_key&quot;,
+        &quot;Relation Name&quot;: &quot;people&quot;,
+        &quot;Alias&quot;: &quot;people&quot;,
+        &quot;Startup Cost&quot;: 0.29,
+        &quot;Total Cost&quot;: 1824.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 0,
+        &quot;Actual Startup Time&quot;: 0.027,
+        &quot;Actual Total Time&quot;: 7.665,
+        &quot;Actual Rows&quot;: 100000,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Heap Fetches&quot;: 0,
+        &quot;Shared Hit Blocks&quot;: 81,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 130,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.382,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 12.898
+}</pre></details></td><td>12.898</td><td>81</td><td>Index Only Scan</td></tr>
+<tr><td><details><summary>Users indexed first</summary><pre>select * from bench.people order by &quot;createdAt&quot; desc,id desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 0.42,
+    &quot;Total Cost&quot;: 3.95,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 312,
+    &quot;Actual Startup Time&quot;: 0.018,
+    &quot;Actual Total Time&quot;: 0.032,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 13,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;people_createdAt_id_idx&quot;,
+        &quot;Relation Name&quot;: &quot;people&quot;,
+        &quot;Alias&quot;: &quot;people&quot;,
+        &quot;Startup Cost&quot;: 0.42,
+        &quot;Total Cost&quot;: 7057.04,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 312,
+        &quot;Actual Startup Time&quot;: 0.017,
+        &quot;Actual Total Time&quot;: 0.027,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 13,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 216,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.499,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.073
+}</pre></details></td><td>0.073</td><td>13</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Users indexed deep</summary><pre>select * from bench.people order by &quot;createdAt&quot; desc,id desc limit 50 offset 90000
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 6351.38,
+    &quot;Total Cost&quot;: 6354.91,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 312,
+    &quot;Actual Startup Time&quot;: 11.156,
+    &quot;Actual Total Time&quot;: 11.162,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 11571,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;people_createdAt_id_idx&quot;,
+        &quot;Relation Name&quot;: &quot;people&quot;,
+        &quot;Alias&quot;: &quot;people&quot;,
+        &quot;Startup Cost&quot;: 0.42,
+        &quot;Total Cost&quot;: 7057.04,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 312,
+        &quot;Actual Startup Time&quot;: 0.013,
+        &quot;Actual Total Time&quot;: 9.506,
+        &quot;Actual Rows&quot;: 90050,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 11571,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 216,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.416,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 11.185
+}</pre></details></td><td>11.185</td><td>11571</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Users seek</summary><pre>select * from bench.people where (&quot;createdAt&quot;,id)&lt;(&#x27;2025-01-01 00:08:20+01&#x27;,&#x27;19b1b73d-63d4-c9ea-79f8-ca57e9d67095&#x27;) order by &quot;createdAt&quot; desc,id desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 0.42,
+    &quot;Total Cost&quot;: 16.28,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 312,
+    &quot;Actual Startup Time&quot;: 0.033,
+    &quot;Actual Total Time&quot;: 0.047,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 9,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;people_createdAt_id_idx&quot;,
+        &quot;Relation Name&quot;: &quot;people&quot;,
+        &quot;Alias&quot;: &quot;people&quot;,
+        &quot;Startup Cost&quot;: 0.42,
+        &quot;Total Cost&quot;: 3156.02,
+        &quot;Plan Rows&quot;: 9945,
+        &quot;Plan Width&quot;: 312,
+        &quot;Actual Startup Time&quot;: 0.032,
+        &quot;Actual Total Time&quot;: 0.042,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Index Cond&quot;: &quot;(ROW(\&quot;createdAt\&quot;, id) &lt; ROW(&#x27;2025-01-01 00:08:20+01&#x27;::timestamp with time zone, &#x27;19b1b73d-63d4-c9ea-79f8-ca57e9d67095&#x27;::uuid))&quot;,
+        &quot;Rows Removed by Index Recheck&quot;: 0,
+        &quot;Shared Hit Blocks&quot;: 9,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 217,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.469,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.093
+}</pre></details></td><td>0.093</td><td>9</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Flag changes first</summary><pre>select * from bench.changes order by &quot;createdAt&quot; desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 0.29,
+    &quot;Total Cost&quot;: 1.76,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 638,
+    &quot;Actual Startup Time&quot;: 0.019,
+    &quot;Actual Total Time&quot;: 0.029,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;changes_createdAt_idx&quot;,
+        &quot;Relation Name&quot;: &quot;changes&quot;,
+        &quot;Alias&quot;: &quot;changes&quot;,
+        &quot;Startup Cost&quot;: 0.29,
+        &quot;Total Cost&quot;: 2930.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 638,
+        &quot;Actual Startup Time&quot;: 0.018,
+        &quot;Actual Total Time&quot;: 0.024,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 3,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 159,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.398,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.072
+}</pre></details></td><td>0.072</td><td>3</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Flag changes deep</summary><pre>select * from bench.changes order by &quot;createdAt&quot; desc limit 50 offset 90000
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 2637.29,
+    &quot;Total Cost&quot;: 2638.76,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 638,
+    &quot;Actual Startup Time&quot;: 15.858,
+    &quot;Actual Total Time&quot;: 15.87,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 2867,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;changes_createdAt_idx&quot;,
+        &quot;Relation Name&quot;: &quot;changes&quot;,
+        &quot;Alias&quot;: &quot;changes&quot;,
+        &quot;Startup Cost&quot;: 0.29,
+        &quot;Total Cost&quot;: 2930.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 638,
+        &quot;Actual Startup Time&quot;: 0.02,
+        &quot;Actual Total Time&quot;: 12.51,
+        &quot;Actual Rows&quot;: 90050,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 2867,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 159,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.407,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 15.909
+}</pre></details></td><td>15.909</td><td>2867</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Flag changes total</summary><pre>select count(*) from bench.changes
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Aggregate&quot;,
+    &quot;Strategy&quot;: &quot;Plain&quot;,
+    &quot;Partial Mode&quot;: &quot;Simple&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 2146.29,
+    &quot;Total Cost&quot;: 2146.3,
+    &quot;Plan Rows&quot;: 1,
+    &quot;Plan Width&quot;: 8,
+    &quot;Actual Startup Time&quot;: 11.223,
+    &quot;Actual Total Time&quot;: 11.224,
+    &quot;Actual Rows&quot;: 1,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 99,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Only Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;changes_createdAt_idx&quot;,
+        &quot;Relation Name&quot;: &quot;changes&quot;,
+        &quot;Alias&quot;: &quot;changes&quot;,
+        &quot;Startup Cost&quot;: 0.29,
+        &quot;Total Cost&quot;: 1896.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 0,
+        &quot;Actual Startup Time&quot;: 0.033,
+        &quot;Actual Total Time&quot;: 6.7,
+        &quot;Actual Rows&quot;: 100000,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Heap Fetches&quot;: 0,
+        &quot;Shared Hit Blocks&quot;: 99,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 119,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.404,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 11.286
+}</pre></details></td><td>11.286</td><td>99</td><td>Index Only Scan</td></tr>
+<tr><td><details><summary>Flag changes indexed first</summary><pre>select * from bench.changes order by &quot;createdAt&quot; desc,id desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 0.42,
+    &quot;Total Cost&quot;: 3.36,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 638,
+    &quot;Actual Startup Time&quot;: 0.026,
+    &quot;Actual Total Time&quot;: 0.037,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 4,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;changes_createdAt_id_idx&quot;,
+        &quot;Relation Name&quot;: &quot;changes&quot;,
+        &quot;Alias&quot;: &quot;changes&quot;,
+        &quot;Startup Cost&quot;: 0.42,
+        &quot;Total Cost&quot;: 5882.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 638,
+        &quot;Actual Startup Time&quot;: 0.025,
+        &quot;Actual Total Time&quot;: 0.032,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 4,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 177,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.445,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.059
+}</pre></details></td><td>0.059</td><td>4</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Flag changes indexed deep</summary><pre>select * from bench.changes order by &quot;createdAt&quot; desc,id desc limit 50 offset 90000
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 5294.1,
+    &quot;Total Cost&quot;: 5297.05,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 638,
+    &quot;Actual Startup Time&quot;: 15.673,
+    &quot;Actual Total Time&quot;: 15.682,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 7986,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Backward&quot;,
+        &quot;Index Name&quot;: &quot;changes_createdAt_id_idx&quot;,
+        &quot;Relation Name&quot;: &quot;changes&quot;,
+        &quot;Alias&quot;: &quot;changes&quot;,
+        &quot;Startup Cost&quot;: 0.42,
+        &quot;Total Cost&quot;: 5882.29,
+        &quot;Plan Rows&quot;: 100000,
+        &quot;Plan Width&quot;: 638,
+        &quot;Actual Startup Time&quot;: 0.024,
+        &quot;Actual Total Time&quot;: 12.752,
+        &quot;Actual Rows&quot;: 90050,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Shared Hit Blocks&quot;: 7986,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 177,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.457,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 15.705
+}</pre></details></td><td>15.705</td><td>7986</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Flag changes seek</summary><pre>select * from bench.changes where (&quot;createdAt&quot;,id)&lt;(&#x27;2025-01-01 00:08:20+01&#x27;,&#x27;19b1b73d-63d4-c9ea-79f8-ca57e9d67095&#x27;) order by &quot;createdAt&quot; desc,id desc limit 50
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 0.39,
+    &quot;Total Cost&quot;: 3.62,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 638,
+    &quot;Actual Startup Time&quot;: 0.072,
+    &quot;Actual Total Time&quot;: 0.085,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 15,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Incremental Sort&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 0.39,
+        &quot;Total Cost&quot;: 632.71,
+        &quot;Plan Rows&quot;: 9790,
+        &quot;Plan Width&quot;: 638,
+        &quot;Actual Startup Time&quot;: 0.072,
+        &quot;Actual Total Time&quot;: 0.082,
+        &quot;Actual Rows&quot;: 50,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Sort Key&quot;: [
+          &quot;\&quot;createdAt\&quot; DESC&quot;,
+          &quot;id DESC&quot;
+        ],
+        &quot;Presorted Key&quot;: [
+          &quot;\&quot;createdAt\&quot;&quot;
+        ],
+        &quot;Full-sort Groups&quot;: {
+          &quot;Group Count&quot;: 2,
+          &quot;Sort Methods Used&quot;: [
+            &quot;top-N heapsort&quot;,
+            &quot;quicksort&quot;
+          ],
+          &quot;Sort Space Memory&quot;: {
+            &quot;Average Sort Space Used&quot;: 30,
+            &quot;Peak Sort Space Used&quot;: 30
+          }
+        },
+        &quot;Shared Hit Blocks&quot;: 15,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Index Scan&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Scan Direction&quot;: &quot;Backward&quot;,
+            &quot;Index Name&quot;: &quot;changes_createdAt_idx&quot;,
+            &quot;Relation Name&quot;: &quot;changes&quot;,
+            &quot;Alias&quot;: &quot;changes&quot;,
+            &quot;Startup Cost&quot;: 0.29,
+            &quot;Total Cost&quot;: 366.02,
+            &quot;Plan Rows&quot;: 9790,
+            &quot;Plan Width&quot;: 638,
+            &quot;Actual Startup Time&quot;: 0.027,
+            &quot;Actual Total Time&quot;: 0.039,
+            &quot;Actual Rows&quot;: 62,
+            &quot;Actual Loops&quot;: 1,
+            &quot;Index Cond&quot;: &quot;(\&quot;createdAt\&quot; &lt;= &#x27;2025-01-01 00:08:20+01&#x27;::timestamp with time zone)&quot;,
+            &quot;Rows Removed by Index Recheck&quot;: 0,
+            &quot;Filter&quot;: &quot;(ROW(\&quot;createdAt\&quot;, id) &lt; ROW(&#x27;2025-01-01 00:08:20+01&#x27;::timestamp with time zone, &#x27;19b1b73d-63d4-c9ea-79f8-ca57e9d67095&#x27;::uuid))&quot;,
+            &quot;Rows Removed by Filter&quot;: 19,
+            &quot;Shared Hit Blocks&quot;: 6,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 188,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.359,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.114
+}</pre></details></td><td>0.114</td><td>15</td><td>Index Scan</td></tr>
+<tr><td><details><summary>Task links by task alone</summary><pre>select * from bench.links where &quot;taskId&quot; in (&#x27;f899139df5e1059396431415e770c6dd&#x27;,&#x27;3644a684f98ea8fe223c713b77189a77&#x27;,&#x27;94f6d7e04a4d452035300f18b984988c&#x27;,&#x27;18d8042386b79e2c279fd162df0205c8&#x27;,&#x27;cee631121c2ec9232f3a2f028ad5c89b&#x27;,&#x27;d490d7b4576290fa60eb31b5fc917ad1&#x27;,&#x27;e5841df2166dd424a57127423d276bbe&#x27;,&#x27;7a53928fa4dd31e82c6ef826f341daec&#x27;,&#x27;acf4b89d3d503d8252c9c4ba75ddbf6d&#x27;,&#x27;a9b7ba70783b617e9998dc4dd82eb3c5&#x27;,&#x27;1e6e0a04d20f50967c64dac2d639a577&#x27;,&#x27;fe2d010308a6b3799a3d9c728ee74244&#x27;,&#x27;6f3e29a35278d71c7f65495871231324&#x27;,&#x27;f0dd4a99fba6075a9494772b58f95280&#x27;,&#x27;cfa5301358b9fcbe7aa45b1ceea088c6&#x27;,&#x27;9e984c108157cea74c894b5cf34efc44&#x27;,&#x27;01e00f2f4bfcbb7505cb641066f2859b&#x27;,&#x27;f39ae9ff3a81f499230c4126e01f421b&#x27;,&#x27;9fdb62f932adf55af2c0e09e55861964&#x27;,&#x27;08f90c1a417155361a5c4b8d297e0d78&#x27;,&#x27;2cad8fa47bbef282badbb8de5374b894&#x27;,&#x27;5249ee8e0cff02ad6b4cc0ee0e50b7d1&#x27;,&#x27;46a558d97954d0692411c861cf78ef79&#x27;,&#x27;03cf87174debaccd689c90c34577b82f&#x27;,&#x27;f7696a9b362ac5a51c3dc8f098b73923&#x27;,&#x27;32b991e5d77ad140559ffb95522992d0&#x27;,&#x27;f1b0775946bc0329b35b823b86eeb5f5&#x27;,&#x27;0fc170ecbb8ff1afb2c6de48ea5343e7&#x27;,&#x27;f9fd2624beefbc7808e4e405d73f57ab&#x27;,&#x27;e93028bdc1aacdfb3687181f2031765d&#x27;,&#x27;cc3d69ed781b16bce06687822ae56e6d&#x27;,&#x27;731ae30af8750c2d28720ea3c1f8c2b1&#x27;,&#x27;63bfd6e8f26d1d3537f4c5038264ef36&#x27;,&#x27;e945de21a1bb5714a0bc8a897ed32e9f&#x27;,&#x27;e2065cb56f5533494522c46a72f1dfb0&#x27;,&#x27;8d7628dd7a710c8638dbd22d4421ee46&#x27;,&#x27;f92586a25bb3145facd64ab20fd554ff&#x27;,&#x27;63c6598e9ddd2961e7dfa4d4eb8144a1&#x27;,&#x27;4837ba5cd49c7f03caaa423049e66daf&#x27;,&#x27;1bd69c7df3112fb9a584fbd9edfc6c90&#x27;,&#x27;a3ec6dd8d538712a581e5b24726ce062&#x27;,&#x27;86dba86754c0ad93997a11fa947d97b2&#x27;,&#x27;acf666483bc8723fae7feda6f6a9cb7a&#x27;,&#x27;3ce3bd7d63a2c9c81983cc8e9bd02ae5&#x27;,&#x27;7d6548bdc0082aacc950ed35e91fcccb&#x27;,&#x27;5c3b99e8f92532e5ad1556e53ceea00c&#x27;,&#x27;c4414e538a5475ec0244673b7f2f7dbb&#x27;,&#x27;0c4a4df48a930b56e7d71ec5a34b8257&#x27;,&#x27;b9cfe8b6042cf759dc4c0cccb27a6737&#x27;,&#x27;a35fe7f7fe8217b4369a0af4244d1fca&#x27;)
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Gather&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 1000.12,
+    &quot;Total Cost&quot;: 5042.83,
+    &quot;Plan Rows&quot;: 50,
+    &quot;Plan Width&quot;: 79,
+    &quot;Actual Startup Time&quot;: 0.284,
+    &quot;Actual Total Time&quot;: 11.887,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Workers Planned&quot;: 1,
+    &quot;Workers Launched&quot;: 1,
+    &quot;Single Copy&quot;: false,
+    &quot;Shared Hit Blocks&quot;: 2273,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: true,
+        &quot;Async Capable&quot;: false,
+        &quot;Relation Name&quot;: &quot;links&quot;,
+        &quot;Alias&quot;: &quot;links&quot;,
+        &quot;Startup Cost&quot;: 0.12,
+        &quot;Total Cost&quot;: 4037.83,
+        &quot;Plan Rows&quot;: 29,
+        &quot;Plan Width&quot;: 79,
+        &quot;Actual Startup Time&quot;: 3.422,
+        &quot;Actual Total Time&quot;: 8.361,
+        &quot;Actual Rows&quot;: 25,
+        &quot;Actual Loops&quot;: 2,
+        &quot;Filter&quot;: &quot;(\&quot;taskId\&quot; = ANY (&#x27;{f899139d-f5e1-0593-9643-1415e770c6dd,3644a684-f98e-a8fe-223c-713b77189a77,94f6d7e0-4a4d-4520-3530-0f18b984988c,18d80423-86b7-9e2c-279f-d162df0205c8,cee63112-1c2e-c923-2f3a-2f028ad5c89b,d490d7b4-5762-90fa-60eb-31b5fc917ad1,e5841df2-166d-d424-a571-27423d276bbe,7a53928f-a4dd-31e8-2c6e-f826f341daec,acf4b89d-3d50-3d82-52c9-c4ba75ddbf6d,a9b7ba70-783b-617e-9998-dc4dd82eb3c5,1e6e0a04-d20f-5096-7c64-dac2d639a577,fe2d0103-08a6-b379-9a3d-9c728ee74244,6f3e29a3-5278-d71c-7f65-495871231324,f0dd4a99-fba6-075a-9494-772b58f95280,cfa53013-58b9-fcbe-7aa4-5b1ceea088c6,9e984c10-8157-cea7-4c89-4b5cf34efc44,01e00f2f-4bfc-bb75-05cb-641066f2859b,f39ae9ff-3a81-f499-230c-4126e01f421b,9fdb62f9-32ad-f55a-f2c0-e09e55861964,08f90c1a-4171-5536-1a5c-4b8d297e0d78,2cad8fa4-7bbe-f282-badb-b8de5374b894,5249ee8e-0cff-02ad-6b4c-c0ee0e50b7d1,46a558d9-7954-d069-2411-c861cf78ef79,03cf8717-4deb-accd-689c-90c34577b82f,f7696a9b-362a-c5a5-1c3d-c8f098b73923,32b991e5-d77a-d140-559f-fb95522992d0,f1b07759-46bc-0329-b35b-823b86eeb5f5,0fc170ec-bb8f-f1af-b2c6-de48ea5343e7,f9fd2624-beef-bc78-08e4-e405d73f57ab,e93028bd-c1aa-cdfb-3687-181f2031765d,cc3d69ed-781b-16bc-e066-87822ae56e6d,731ae30a-f875-0c2d-2872-0ea3c1f8c2b1,63bfd6e8-f26d-1d35-37f4-c5038264ef36,e945de21-a1bb-5714-a0bc-8a897ed32e9f,e2065cb5-6f55-3349-4522-c46a72f1dfb0,8d7628dd-7a71-0c86-38db-d22d4421ee46,f92586a2-5bb3-145f-acd6-4ab20fd554ff,63c6598e-9ddd-2961-e7df-a4d4eb8144a1,4837ba5c-d49c-7f03-caaa-423049e66daf,1bd69c7d-f311-2fb9-a584-fbd9edfc6c90,a3ec6dd8-d538-712a-581e-5b24726ce062,86dba867-54c0-ad93-997a-11fa947d97b2,acf66648-3bc8-723f-ae7f-eda6f6a9cb7a,3ce3bd7d-63a2-c9c8-1983-cc8e9bd02ae5,7d6548bd-c008-2aac-c950-ed35e91fcccb,5c3b99e8-f925-32e5-ad15-56e53ceea00c,c4414e53-8a54-75ec-0244-673b7f2f7dbb,0c4a4df4-8a93-0b56-e7d7-1ec5a34b8257,b9cfe8b6-042c-f759-dc4c-0cccb27a6737,a35fe7f7-fe82-17b4-369a-0af4244d1fca}&#x27;::uuid[]))&quot;,
+        &quot;Rows Removed by Filter&quot;: 99975,
+        &quot;Shared Hit Blocks&quot;: 2273,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Workers&quot;: []
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 179,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.523,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 11.913
+}</pre></details></td><td>11.913</td><td>2273</td><td>Seq Scan</td></tr>
+<tr><td><details><summary>Task links with organization</summary><pre>select * from bench.links where &quot;taskId&quot; in (&#x27;f899139df5e1059396431415e770c6dd&#x27;,&#x27;3644a684f98ea8fe223c713b77189a77&#x27;,&#x27;94f6d7e04a4d452035300f18b984988c&#x27;,&#x27;18d8042386b79e2c279fd162df0205c8&#x27;,&#x27;cee631121c2ec9232f3a2f028ad5c89b&#x27;,&#x27;d490d7b4576290fa60eb31b5fc917ad1&#x27;,&#x27;e5841df2166dd424a57127423d276bbe&#x27;,&#x27;7a53928fa4dd31e82c6ef826f341daec&#x27;,&#x27;acf4b89d3d503d8252c9c4ba75ddbf6d&#x27;,&#x27;a9b7ba70783b617e9998dc4dd82eb3c5&#x27;,&#x27;1e6e0a04d20f50967c64dac2d639a577&#x27;,&#x27;fe2d010308a6b3799a3d9c728ee74244&#x27;,&#x27;6f3e29a35278d71c7f65495871231324&#x27;,&#x27;f0dd4a99fba6075a9494772b58f95280&#x27;,&#x27;cfa5301358b9fcbe7aa45b1ceea088c6&#x27;,&#x27;9e984c108157cea74c894b5cf34efc44&#x27;,&#x27;01e00f2f4bfcbb7505cb641066f2859b&#x27;,&#x27;f39ae9ff3a81f499230c4126e01f421b&#x27;,&#x27;9fdb62f932adf55af2c0e09e55861964&#x27;,&#x27;08f90c1a417155361a5c4b8d297e0d78&#x27;,&#x27;2cad8fa47bbef282badbb8de5374b894&#x27;,&#x27;5249ee8e0cff02ad6b4cc0ee0e50b7d1&#x27;,&#x27;46a558d97954d0692411c861cf78ef79&#x27;,&#x27;03cf87174debaccd689c90c34577b82f&#x27;,&#x27;f7696a9b362ac5a51c3dc8f098b73923&#x27;,&#x27;32b991e5d77ad140559ffb95522992d0&#x27;,&#x27;f1b0775946bc0329b35b823b86eeb5f5&#x27;,&#x27;0fc170ecbb8ff1afb2c6de48ea5343e7&#x27;,&#x27;f9fd2624beefbc7808e4e405d73f57ab&#x27;,&#x27;e93028bdc1aacdfb3687181f2031765d&#x27;,&#x27;cc3d69ed781b16bce06687822ae56e6d&#x27;,&#x27;731ae30af8750c2d28720ea3c1f8c2b1&#x27;,&#x27;63bfd6e8f26d1d3537f4c5038264ef36&#x27;,&#x27;e945de21a1bb5714a0bc8a897ed32e9f&#x27;,&#x27;e2065cb56f5533494522c46a72f1dfb0&#x27;,&#x27;8d7628dd7a710c8638dbd22d4421ee46&#x27;,&#x27;f92586a25bb3145facd64ab20fd554ff&#x27;,&#x27;63c6598e9ddd2961e7dfa4d4eb8144a1&#x27;,&#x27;4837ba5cd49c7f03caaa423049e66daf&#x27;,&#x27;1bd69c7df3112fb9a584fbd9edfc6c90&#x27;,&#x27;a3ec6dd8d538712a581e5b24726ce062&#x27;,&#x27;86dba86754c0ad93997a11fa947d97b2&#x27;,&#x27;acf666483bc8723fae7feda6f6a9cb7a&#x27;,&#x27;3ce3bd7d63a2c9c81983cc8e9bd02ae5&#x27;,&#x27;7d6548bdc0082aacc950ed35e91fcccb&#x27;,&#x27;5c3b99e8f92532e5ad1556e53ceea00c&#x27;,&#x27;c4414e538a5475ec0244673b7f2f7dbb&#x27;,&#x27;0c4a4df48a930b56e7d71ec5a34b8257&#x27;,&#x27;b9cfe8b6042cf759dc4c0cccb27a6737&#x27;,&#x27;a35fe7f7fe8217b4369a0af4244d1fca&#x27;) and &quot;organizationId&quot;=md5(&#x27;0&#x27;)::uuid
+{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Index Scan&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Scan Direction&quot;: &quot;Forward&quot;,
+    &quot;Index Name&quot;: &quot;links_pkey&quot;,
+    &quot;Relation Name&quot;: &quot;links&quot;,
+    &quot;Alias&quot;: &quot;links&quot;,
+    &quot;Startup Cost&quot;: 0.42,
+    &quot;Total Cost&quot;: 225.51,
+    &quot;Plan Rows&quot;: 1,
+    &quot;Plan Width&quot;: 79,
+    &quot;Actual Startup Time&quot;: 0.056,
+    &quot;Actual Total Time&quot;: 0.348,
+    &quot;Actual Rows&quot;: 50,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Index Cond&quot;: &quot;((\&quot;organizationId\&quot; = &#x27;cfcd2084-95d5-65ef-66e7-dff9f98764da&#x27;::uuid) AND (\&quot;taskId\&quot; = ANY (&#x27;{f899139d-f5e1-0593-9643-1415e770c6dd,3644a684-f98e-a8fe-223c-713b77189a77,94f6d7e0-4a4d-4520-3530-0f18b984988c,18d80423-86b7-9e2c-279f-d162df0205c8,cee63112-1c2e-c923-2f3a-2f028ad5c89b,d490d7b4-5762-90fa-60eb-31b5fc917ad1,e5841df2-166d-d424-a571-27423d276bbe,7a53928f-a4dd-31e8-2c6e-f826f341daec,acf4b89d-3d50-3d82-52c9-c4ba75ddbf6d,a9b7ba70-783b-617e-9998-dc4dd82eb3c5,1e6e0a04-d20f-5096-7c64-dac2d639a577,fe2d0103-08a6-b379-9a3d-9c728ee74244,6f3e29a3-5278-d71c-7f65-495871231324,f0dd4a99-fba6-075a-9494-772b58f95280,cfa53013-58b9-fcbe-7aa4-5b1ceea088c6,9e984c10-8157-cea7-4c89-4b5cf34efc44,01e00f2f-4bfc-bb75-05cb-641066f2859b,f39ae9ff-3a81-f499-230c-4126e01f421b,9fdb62f9-32ad-f55a-f2c0-e09e55861964,08f90c1a-4171-5536-1a5c-4b8d297e0d78,2cad8fa4-7bbe-f282-badb-b8de5374b894,5249ee8e-0cff-02ad-6b4c-c0ee0e50b7d1,46a558d9-7954-d069-2411-c861cf78ef79,03cf8717-4deb-accd-689c-90c34577b82f,f7696a9b-362a-c5a5-1c3d-c8f098b73923,32b991e5-d77a-d140-559f-fb95522992d0,f1b07759-46bc-0329-b35b-823b86eeb5f5,0fc170ec-bb8f-f1af-b2c6-de48ea5343e7,f9fd2624-beef-bc78-08e4-e405d73f57ab,e93028bd-c1aa-cdfb-3687-181f2031765d,cc3d69ed-781b-16bc-e066-87822ae56e6d,731ae30a-f875-0c2d-2872-0ea3c1f8c2b1,63bfd6e8-f26d-1d35-37f4-c5038264ef36,e945de21-a1bb-5714-a0bc-8a897ed32e9f,e2065cb5-6f55-3349-4522-c46a72f1dfb0,8d7628dd-7a71-0c86-38db-d22d4421ee46,f92586a2-5bb3-145f-acd6-4ab20fd554ff,63c6598e-9ddd-2961-e7df-a4d4eb8144a1,4837ba5c-d49c-7f03-caaa-423049e66daf,1bd69c7d-f311-2fb9-a584-fbd9edfc6c90,a3ec6dd8-d538-712a-581e-5b24726ce062,86dba867-54c0-ad93-997a-11fa947d97b2,acf66648-3bc8-723f-ae7f-eda6f6a9cb7a,3ce3bd7d-63a2-c9c8-1983-cc8e9bd02ae5,7d6548bd-c008-2aac-c950-ed35e91fcccb,5c3b99e8-f925-32e5-ad15-56e53ceea00c,c4414e53-8a54-75ec-0244-673b7f2f7dbb,0c4a4df4-8a93-0b56-e7d7-1ec5a34b8257,b9cfe8b6-042c-f759-dc4c-0cccb27a6737,a35fe7f7-fe82-17b4-369a-0af4244d1fca}&#x27;::uuid[])))&quot;,
+    &quot;Rows Removed by Index Recheck&quot;: 0,
+    &quot;Shared Hit Blocks&quot;: 203,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 187,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.768,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.382
+}</pre></details></td><td>0.382</td><td>203</td><td>Index Scan</td></tr>
+</table></article><h2>Source inventory · 103 files</h2><p>Expand for matching source lines. These are text matches across each file, including internal jobs. A limit in one method says nothing about another. Absence of a match can mean delegation or a point lookup.</p>
+<input aria-label="Filter inventory" placeholder="Filter by module, query or column" oninput="for(let r of document.querySelectorAll('#inv tr'))r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase())"><article><table><thead><tr><th>Repository</th><th>Patterns found</th></tr></thead><tbody id=inv>
+<tr><td><details><summary>api-tokens/database/api-token.repository.ts</summary><pre>58  this.repository.find({ where: usableWhere(userId, now) }),
+59  this.repository.find({
+64  order: { createdAt: &#x27;DESC&#x27;, id: &#x27;DESC&#x27; },
+65  take: INACTIVE_TOKENS_LISTED,
+86  const active = await repository.count({ where: usableWhere(entity.userId, now) });
+118  const records = await repository.find({
+157  .getMany();</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>api-tokens/database/organization-membership.repository.ts</summary><pre>16  const records = await this.repository.find({</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>artifacts/database/artifact.repository.ts</summary><pre>33  .count({ where: { organizationId: artifact.organizationId } });
+88  .orderBy(&#x27;artifact.updatedAt&#x27;, &#x27;DESC&#x27;)
+89  .addOrderBy(&#x27;artifact.id&#x27;, &#x27;DESC&#x27;)
+90  .limit(limit)
+91  .getRawMany();
+183  `SELECT count(*) AS &quot;made&quot; FROM artifact</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>auth/database/credential-cutoff.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>auth/database/oauth-grant.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>authz/database/access-grant.repository.ts</summary><pre>35  const [records, count] = await this.repository.findAndCount({
+38  order: { createdAt: &#x27;DESC&#x27;, id: &#x27;DESC&#x27; },
+39  skip: (page - 1) * limit,
+40  take: limit,
+79  .getMany();</pre></details></td><td>count, limit, list, offset, order</td></tr>
+<tr><td><details><summary>automations/database/automation-run.repository.ts</summary><pre>91  ORDER BY t.&quot;endedAt&quot; DESC LIMIT 1
+132  WHERE c.&quot;sessionId&quot; = run.&quot;sessionId&quot; ORDER BY c.&quot;createdAt&quot; LIMIT 1) AS &quot;branch&quot;,
+222  FROM (SELECT DISTINCT &quot;id&quot; FROM unnest($1::text[]) AS &quot;id&quot; ORDER BY &quot;id&quot;) ordered`,
+257  `SELECT count(*) FILTER (WHERE &quot;automationId&quot; = $2) AS &quot;automation&quot;, count(*) AS &quot;workspace&quot;
+281  count(*) AS &quot;count&quot;
+392  ORDER BY &quot;availableAt&quot; LIMIT $2 FOR UPDATE SKIP LOCKED) due
+480  ORDER BY run.&quot;dispatchedAt&quot; LIMIT $3`,
+529  count(*) FILTER (WHERE run.&quot;automationId&quot; = $1) AS &quot;automation&quot;,
+530  count(*) FILTER (WHERE rev.&quot;hostId&quot; = $2 AND rev.&quot;place&quot; = &#x27;host&#x27;) AS &quot;host&quot;
+553  `SELECT count(*) AS &quot;count&quot;
+617  ORDER BY &quot;createdAt&quot; DESC, &quot;id&quot; DESC
+618  LIMIT $${values.length + 2} OFFSET $${values.length + 3}`,
+622  `${cte} SELECT &quot;status&quot;, count(*) AS &quot;count&quot; FROM runs GROUP BY &quot;status&quot;`,
+649  count(*) FILTER (WHERE &quot;status&quot; &lt;&gt; &#x27;failed&#x27;) AS &quot;succeeded&quot;,
+650  count(*) FILTER (WHERE &quot;status&quot; = &#x27;failed&#x27;) AS &quot;failed&quot;
+652  GROUP BY 1 ORDER BY 1`,
+695  run.&quot;skipReason&quot;, count(*) AS &quot;runs&quot;
+701  ORDER BY 1, 2`,
+732  row_number() OVER (PARTITION BY &quot;automationId&quot; ORDER BY &quot;createdAt&quot; DESC, &quot;id&quot; DESC) AS &quot;rank&quot;,
+733  count(*) OVER (PARTITION BY &quot;automationId&quot;) AS &quot;runCount&quot;,
+740  ORDER BY ranked.&quot;automationId&quot;, ranked.&quot;rank&quot;`,
+760  SELECT ctid FROM &quot;automation_run&quot; WHERE &quot;createdAt&quot; &lt; $1 LIMIT $2</pre></details></td><td>count, limit, offset, order</td></tr>
+<tr><td><details><summary>automations/database/automation-settings.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>automations/database/automation-webhook.repository.ts</summary><pre>83  const rows = await this.repository.findBy({</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>automations/database/automation.repository.ts</summary><pre>163  .orderBy(
+168  .addOrderBy(&#x27;automation.createdAt&#x27;, &#x27;ASC&#x27;);
+170  query.orderBy(&#x27;automation.createdAt&#x27;, &#x27;ASC&#x27;);
+173  .addOrderBy(&#x27;automation.id&#x27;, &#x27;ASC&#x27;)
+174  .offset((page - 1) * limit)
+175  .limit(limit)
+176  .getMany();
+213  return this.assemble(this.dataSource.manager, await query.getMany());
+261  .orderBy(&#x27;automation.createdAt&#x27;, &#x27;ASC&#x27;);
+342  .getMany();
+346  await this.repository.findBy({ id: In([...new Set(triggers.map((t) =&gt; t.automationId))]) }),
+351  const trigger = automation?.triggers.find((candidate) =&gt; candidate.id === record.id);
+382  .orderBy(&#x27;trigger.nextFireAt&#x27;, &#x27;ASC&#x27;)
+383  .limit(batch)
+386  .getMany();
+392  await manager.findBy(AutomationOrmEntity, {
+396  const settings = await manager.findBy(AutomationSettingsOrmEntity, {
+408  const trigger = automation?.triggers.find((candidate) =&gt; candidate.id === record.id);
+456  .getMany();
+470  .getMany();
+484  .orderBy(&#x27;automation.createdAt&#x27;, &#x27;ASC&#x27;)
+485  .getMany();
+559  manager.findBy(AutomationRevisionOrmEntity, {
+562  manager.findBy(AutomationTriggerOrmEntity, {</pre></details></td><td>limit, list, offset, order</td></tr>
+<tr><td><details><summary>bots/database/bot-document.repository.ts</summary><pre>67  .orderBy(`CASE document.name WHEN &#x27;soul&#x27; THEN 0 ELSE 1 END`)
+68  .getMany();
+149  .orderBy(&#x27;revision.revision&#x27;, &#x27;DESC&#x27;)
+151  .limit(limit + 1);
+153  const records = await query.getMany();</pre></details></td><td>limit, list, order</td></tr>
+<tr><td><details><summary>bots/database/bot-group.repository.ts</summary><pre>41  const records = await this.sidebarOrder(scope).getMany();
+63  const total = await query.clone().getCount();
+64  const records = await query.offset(offset).limit(limit).getMany();
+71  .orderBy(&#x27;botGroup.position&#x27;, &#x27;ASC&#x27;)
+72  .addOrderBy(&#x27;botGroup.createdAt&#x27;, &#x27;ASC&#x27;)
+73  .addOrderBy(&#x27;botGroup.id&#x27;, &#x27;ASC&#x27;);
+120  ORDER BY &quot;position&quot;, &quot;createdAt&quot;, id
+161  ORDER BY &quot;position&quot;, &quot;createdAt&quot;, id FOR UPDATE`,</pre></details></td><td>count, list, offset, order</td></tr>
+<tr><td><details><summary>bots/database/bot-memory-fact.repository.ts</summary><pre>8  keysetAfter,
+9  keysetPage,
+81  .orderBy(PERSON_ORDER.key, &#x27;DESC&#x27;)
+82  .addOrderBy(PERSON_ORDER.id, &#x27;DESC&#x27;)
+84  .limit(limit + 1);
+86  const predicate = keysetAfter(PERSON_ORDER, after);
+90  const page = keysetPage(
+99  return this.scopedQuery(scope).andWhere(ABOUT_CALLER, { userId: scope.userId }).getCount();
+116  .orderBy(&#x27;fact.createdAt&#x27;, &#x27;DESC&#x27;)
+117  .addOrderBy(&#x27;fact.id&#x27;, &#x27;DESC&#x27;)
+118  .getMany();
+145  `SELECT count(*)::int AS count FROM bot_memory_fact
+156  ORDER BY &quot;createdAt&quot;, id LIMIT 1)`,</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>bots/database/bot-skill.repository.ts</summary><pre>38  .orderBy(&#x27;skill.name&#x27;, &#x27;ASC&#x27;)
+39  .getMany();
+44  const records = await this.repository.find({
+46  order: { name: &#x27;ASC&#x27; },
+85  `SELECT count(*)::int AS count FROM bot_skill</pre></details></td><td>count, list, order</td></tr>
+<tr><td><details><summary>bots/database/bot.repository.ts</summary><pre>56  const records = await this.employeesOrder(scope).getMany();
+81  const total = await query.clone().getCount();
+82  const records = await query.offset(offset).limit(limit).getMany();
+101  .orderBy(&#x27;botGroup.position&#x27;, &#x27;ASC&#x27;, &#x27;NULLS LAST&#x27;)
+102  .addOrderBy(&#x27;botGroup.createdAt&#x27;, &#x27;ASC&#x27;, &#x27;NULLS LAST&#x27;)
+103  .addOrderBy(&#x27;bot.groupId&#x27;, &#x27;ASC&#x27;, &#x27;NULLS LAST&#x27;)
+104  .addOrderBy(&#x27;bot.position&#x27;, &#x27;ASC&#x27;)
+105  .addOrderBy(&#x27;bot.createdAt&#x27;, &#x27;ASC&#x27;)
+106  .addOrderBy(&#x27;bot.id&#x27;, &#x27;ASC&#x27;);
+301  ORDER BY &quot;position&quot;, &quot;createdAt&quot;, id
+318  order: readonly string[],</pre></details></td><td>count, list, offset, order</td></tr>
+<tr><td><details><summary>bots/database/model-provider-credential.repository.ts</summary><pre>40  .orderBy(&#x27;credential.provider&#x27;, &#x27;ASC&#x27;)
+41  .addOrderBy(&#x27;credential.position&#x27;, &#x27;ASC&#x27;)
+42  .addOrderBy(&#x27;credential.createdAt&#x27;, &#x27;ASC&#x27;)
+43  .addOrderBy(&#x27;credential.id&#x27;, &#x27;ASC&#x27;)
+44  .getMany();
+54  .getMany();
+70  const records = await this.repository.find({ where: { organizationId, provider } });
+75  return defaultBotProvider(await this.findAll(scope));
+145  .getMany();
+146  const removed = marks.find((row) =&gt; row.id === keyId &amp;&amp; row.provider === provider);
+189  .getMany();
+234  return manager.find(ModelProviderCredentialOrmEntity, { where: { organizationId, provider } });</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>bots/database/person-memory.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots/database/utility-model-settings.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-approval.repository.ts</summary><pre>9  keysetAfter,
+10  keysetPage,
+131  .orderBy(BOT_PAGE_ORDER.key, &#x27;DESC&#x27;)
+132  .addOrderBy(BOT_PAGE_ORDER.id, &#x27;DESC&#x27;)
+134  .limit(limit + 1);
+137  const predicate = keysetAfter(BOT_PAGE_ORDER, after);
+141  const page = keysetPage(
+157  .orderBy(&#x27;approval.createdAt&#x27;, &#x27;DESC&#x27;)
+158  .addOrderBy(&#x27;approval.id&#x27;, &#x27;DESC&#x27;);
+159  if (limit !== null) query.take(limit);
+160  const records = await query.getMany();</pre></details></td><td>cursor, limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-attachment.repository.ts</summary><pre>102  const records = await this.repository.find({
+131  const records = await this.repository.find({ where: { messageId, organizationId } });
+137  const records = await this.repository.find({
+139  order: { createdAt: &#x27;ASC&#x27; },
+140  take: limit,</pre></details></td><td>limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-conversation-clear.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-conversation-summary.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-conversation.repository.ts</summary><pre>51  ORDER BY &quot;startsAtMessageId&quot; DESC, (&quot;botId&quot; = $5) DESC LIMIT 1`,</pre></details></td><td>limit</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-follow-up.repository.ts</summary><pre>6  keysetAfter,
+7  keysetPage,
+93  .orderBy(`CASE WHEN followUp.status = &#x27;active&#x27; THEN 0 ELSE 1 END`, &#x27;ASC&#x27;)
+94  .addOrderBy(&#x27;followUp.createdAt&#x27;, &#x27;DESC&#x27;)
+95  .addOrderBy(&#x27;followUp.id&#x27;, &#x27;DESC&#x27;)
+96  .limit(limit)
+97  .getMany();
+123  .orderBy(PAGE_ORDER.key, &#x27;DESC&#x27;)
+124  .addOrderBy(PAGE_ORDER.id, &#x27;DESC&#x27;)
+126  .limit(limit + 1);
+128  const predicate = keysetAfter(PAGE_ORDER, after);
+133  filtered().getCount(),
+135  const page = keysetPage(</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-form.repository.ts</summary><pre>79  .getRawMany();</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-goal.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-host-conversation.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-ledger.repository.ts</summary><pre>69  (SELECT count(*) FROM bot_message
+94  SELECT $1, $2, $3, called.tool, count(*), count(*) FILTER (WHERE called.&quot;isError&quot;)
+236  SELECT count(*)::int AS ended FROM gone`,
+293  ORDER BY &quot;hourStart&quot;, &quot;botId&quot;`,
+321  ORDER BY &quot;botId&quot;, &quot;tool&quot;`,
+339  ORDER BY 1, &quot;tool&quot;`,
+352  `SELECT &quot;botId&quot;, count(*) AS &quot;turns&quot;,
+353  percentile_cont(0.5) WITHIN GROUP (ORDER BY &quot;activeMs&quot;) AS &quot;medianMs&quot;,
+354  percentile_cont(0.75) WITHIN GROUP (ORDER BY &quot;activeMs&quot;) AS &quot;p75Ms&quot;
+359  ORDER BY &quot;botId&quot;`,
+372  `SELECT &quot;botId&quot;, &quot;kind&quot;, &quot;tool&quot;, &quot;outcome&quot;, count(*) AS &quot;count&quot;,
+374  ORDER BY greatest(0, extract(epoch FROM &quot;decidedAt&quot; - &quot;askedAt&quot;) * 1000)
+379  ORDER BY &quot;botId&quot;, &quot;kind&quot;, &quot;tool&quot;, &quot;outcome&quot;`,
+397  `SELECT &quot;botId&quot;, &quot;kind&quot;, &quot;tool&quot;, GROUPING(&quot;botId&quot;) AS &quot;all&quot;, count(*) AS &quot;asked&quot;,
+398  count(*) FILTER (WHERE &quot;outcome&quot; IN (&#x27;approved&#x27;, &#x27;failed&#x27;)) AS &quot;approved&quot;,
+399  count(*) FILTER (WHERE ${decided}) AS &quot;decided&quot;,
+400  percentile_cont(0.5) WITHIN GROUP (ORDER BY &quot;ms&quot;) FILTER (WHERE ${decided}) AS &quot;medianMs&quot;,
+401  percentile_cont(0.75) WITHIN GROUP (ORDER BY &quot;ms&quot;) FILTER (WHERE ${decided}) AS &quot;p75Ms&quot;
+408  ORDER BY &quot;all&quot; DESC, &quot;botId&quot;, &quot;kind&quot;, &quot;tool&quot;`,
+420  const total = rows.find((row) =&gt; Number(row.all) === 1);
+439  `SELECT &quot;botId&quot;, &quot;ending&quot;, count(*) AS &quot;goals&quot;, sum(&quot;continuations&quot;) AS &quot;continuations&quot;,
+444  ORDER BY &quot;botId&quot;, &quot;ending&quot;`,</pre></details></td><td>count, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-loop.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-memory-dream.repository.ts</summary><pre>66  `SELECT count(f.id) FILTER (WHERE f.source = &#x27;bot&#x27;)::int AS rewritable,
+67  count(f.id) FILTER (
+250  SELECT coalesce(jsonb_agg(to_jsonb(f) ORDER BY f.&quot;createdAt&quot;, f.id), &#x27;[]&#x27;::jsonb) AS rows
+348  ORDER BY &quot;createdAt&quot;, id
+349  LIMIT greatest((SELECT count(*) FROM bot_memory_fact</pre></details></td><td>count, limit, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-message.repository.ts</summary><pre>172  ORDER BY message.&quot;createdAt&quot; DESC, message.position DESC
+173  LIMIT 1),
+202  .orderBy(&#x27;message.createdAt&#x27;, &#x27;DESC&#x27;)
+203  .addOrderBy(&#x27;message.position&#x27;, &#x27;DESC&#x27;)
+204  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+205  .take(limit)
+206  .getMany();
+228  .orderBy(
+232  .addOrderBy(&#x27;message.createdAt&#x27;, &#x27;DESC&#x27;)
+233  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+234  .take(limit)
+235  .getMany();
+244  .getCount();
+260  .getRawMany();
+282  .orderBy(&#x27;message.createdAt&#x27;, &#x27;ASC&#x27;)
+283  .addOrderBy(&#x27;message.position&#x27;, &#x27;ASC&#x27;)
+284  .addOrderBy(&#x27;message.id&#x27;, &#x27;ASC&#x27;)
+285  .take(limit)
+286  .getMany();
+294  order: { position: &#x27;ASC&#x27; },
+301  const records = await this.repository.find({
+303  order: { position: &#x27;ASC&#x27; },
+311  const records = await this.repository.find({
+313  order: { position: &#x27;ASC&#x27; },
+324  LIMIT 1`,
+357  .orderBy(&#x27;message.createdAt&#x27;, &#x27;DESC&#x27;)
+358  .addOrderBy(&#x27;message.position&#x27;, &#x27;DESC&#x27;)
+359  .take(limit)
+360  .getMany();
+382  .orderBy(&#x27;message.createdAt&#x27;, &#x27;DESC&#x27;)
+383  .addOrderBy(&#x27;message.position&#x27;, &#x27;DESC&#x27;)
+384  .take(limit)
+385  .getMany();
+412  .orderBy(&#x27;message.createdAt&#x27;, &#x27;ASC&#x27;)
+413  .addOrderBy(&#x27;message.position&#x27;, &#x27;ASC&#x27;)
+414  .addOrderBy(&#x27;message.id&#x27;, &#x27;ASC&#x27;)
+415  .limit(limit)</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-notice.repository.ts</summary><pre>56  .orderBy(&#x27;notice.updatedAt&#x27;, &#x27;DESC&#x27;)
+57  .addOrderBy(&#x27;notice.id&#x27;, &#x27;DESC&#x27;)</pre></details></td><td>order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-permission-copy.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>bots-chat/database/bot-permission-rule.repository.ts</summary><pre>48  .orderBy(&#x27;rule.createdAt&#x27;, &#x27;ASC&#x27;)
+49  .addOrderBy(&#x27;rule.id&#x27;, &#x27;ASC&#x27;)
+50  .getMany();
+65  `SELECT count(*)::int AS count FROM bot_permission_rule</pre></details></td><td>count, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-question.repository.ts</summary><pre>85  .getRawMany();</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-subscription.repository.ts</summary><pre>166  const records = await this.repository.find({
+179  const records = await this.repository.find({
+207  const records = await this.repository.find({ select: { id: true }, where });
+217  const records = await this.repository.find({
+219  order: { createdAt: &#x27;ASC&#x27;, id: &#x27;ASC&#x27; },
+220  take: limit,
+226  return this.repository.count({ where: { organizationId, botId } });</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-tool-permission.repository.ts</summary><pre>51  .orderBy(&#x27;permission.createdAt&#x27;, &#x27;DESC&#x27;)
+52  .addOrderBy(&#x27;permission.id&#x27;, &#x27;DESC&#x27;)
+53  .getMany();
+143  `SELECT count(*)::int AS count FROM bot_tool_permission</pre></details></td><td>count, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-turn.repository.ts</summary><pre>266  LIMIT 1`,
+274  `SELECT count(*)::int AS sent FROM bot_turn
+343  LIMIT 1`,
+466  .getMany();
+479  .orderBy(&#x27;turn.createdAt&#x27;, &#x27;DESC&#x27;)
+480  .addOrderBy(&#x27;turn.id&#x27;, &#x27;DESC&#x27;)
+498  ORDER BY &quot;createdAt&quot; DESC LIMIT 1) AS &quot;lastBeatAt&quot;,
+501  ORDER BY &quot;createdAt&quot; DESC LIMIT 1) AS &quot;lastActivityAt&quot;`,
+524  .orderBy(&#x27;turn.endedAt&#x27;, &#x27;DESC&#x27;, &#x27;NULLS LAST&#x27;)
+525  .addOrderBy(&#x27;turn.id&#x27;, &#x27;DESC&#x27;)
+526  .limit(1)
+544  .orderBy(&#x27;turn.createdAt&#x27;, &#x27;ASC&#x27;)
+545  .addOrderBy(&#x27;turn.id&#x27;, &#x27;ASC&#x27;)
+546  .getMany();
+636  LIMIT 1`,
+652  .orderBy(&#x27;turn.createdAt&#x27;, &#x27;ASC&#x27;)
+653  .addOrderBy(&#x27;turn.id&#x27;, &#x27;ASC&#x27;)
+654  .getMany();
+693  .getRawMany();
+711  ORDER BY last.&quot;endedAt&quot; DESC LIMIT 1) latest
+715  .getRawMany();
+747  `SELECT count(*)::int AS active FROM bot_turn
+819  `SELECT count(*)::int AS active FROM bot_turn
+899  ORDER BY n.&quot;createdAt&quot;, n.id
+900  LIMIT 1) next
+944  LIMIT 1`,
+993  ORDER BY ${LANE_ORDER}, &quot;createdAt&quot;, id LIMIT 1`,
+1021  `SELECT count(*)::int AS asks FROM bot_turn</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>bots-chat/database/bot-usage.repository.ts</summary><pre>69  order: { createdAt: &#x27;DESC&#x27; },
+78  `SELECT provider, model, count(*)::int AS turns, ${TOKEN_SUMS},
+87  `SELECT purpose, count(*)::int AS calls, ${TOKEN_SUMS}</pre></details></td><td>count, order</td></tr>
+<tr><td><details><summary>bots-chat/database/places-usage.repository.ts</summary><pre>49  const sku = PLACES_SKUS.find((known) =&gt; known === row.sku);</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>calendar/database/calendar-connection.repository.ts</summary><pre>30  .orderBy(&#x27;connection.createdAt&#x27;, &#x27;ASC&#x27;)
+31  .addOrderBy(&#x27;connection.id&#x27;, &#x27;ASC&#x27;)
+32  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>calendar/database/calendar-event.repository.ts</summary><pre>34  .orderBy(&#x27;event.date&#x27;)
+35  .addOrderBy(&#x27;event.startTime&#x27;, &#x27;ASC&#x27;, &#x27;NULLS FIRST&#x27;)
+36  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>cloud-agents/database/cloud-agent-credential.repository.ts</summary><pre>30  const records = await this.ownQuery(scope).orderBy(&#x27;credential.provider&#x27;, &#x27;ASC&#x27;).getMany();</pre></details></td><td>order</td></tr>
+<tr><td><details><summary>feature-flags/database/feature-flag.repository.ts</summary><pre>33  const records = await this.on(manager).find({ order: { key: &#x27;ASC&#x27; } });
+41  `SELECT count(*)::text || &#x27;:&#x27; || coalesce(md5(string_agg(to_jsonb(t)::text, &#x27;,&#x27; ORDER BY t.key)), &#x27;&#x27;) AS digest FROM feature_flag t`,</pre></details></td><td>count, order</td></tr>
+<tr><td><details><summary>feature-flags/database/flag-change.repository.ts</summary><pre>44  const [records, count] = await this.repository.findAndCount({
+46  skip: (params.page - 1) * params.limit,
+47  take: params.limit,
+48  order: { createdAt: &#x27;DESC&#x27; },</pre></details></td><td>count, limit, offset, order</td></tr>
+<tr><td><details><summary>feature-flags/database/flag-segment.repository.ts</summary><pre>30  const records = await this.on(manager).find({ order: { key: &#x27;ASC&#x27; } });
+50  `SELECT count(*)::text || &#x27;:&#x27; || coalesce(md5(string_agg(to_jsonb(t)::text, &#x27;,&#x27; ORDER BY t.key)), &#x27;&#x27;) AS digest FROM feature_flag_segment t`,</pre></details></td><td>count, order</td></tr>
+<tr><td><details><summary>github/database/github-installation.repository.ts</summary><pre>65  .orderBy(&#x27;installation.createdAt&#x27;, &#x27;DESC&#x27;)
+66  .getMany();
+105  .orderBy(&#x27;installation.deletedAt&#x27;, &#x27;DESC&#x27;)</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>github/database/github-token.repository.ts</summary><pre>27  const rows = await this.tokens.find({ where: { userId }, order: { createdAt: &#x27;ASC&#x27; } });
+82  const rows = await this.pins.find({ where: { userId } });</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>github/database/github-user-grant.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>hosts/database/host-metadata.repository.ts</summary><pre>286  ORDER BY &quot;occurredAt&quot; DESC, &quot;id&quot; DESC LIMIT $2`
+288  ORDER BY &quot;occurredAt&quot; DESC, &quot;id&quot; DESC LIMIT $2`,
+306  LIMIT $2))`,
+316  SELECT ctid FROM &quot;host_event&quot; WHERE &quot;occurredAt&quot; &lt; $1 LIMIT $2))`,</pre></details></td><td>limit</td></tr>
+<tr><td><details><summary>hosts/database/host-pairing-token.repository.ts</summary><pre>50  const records = await this.scopedQuery(scope).orderBy(&#x27;token.createdAt&#x27;, &#x27;DESC&#x27;).getMany();
+93  .getCount();</pre></details></td><td>count, order</td></tr>
+<tr><td><details><summary>hosts/database/host.repository.ts</summary><pre>50  const query = this.scopedQuery(scope).orderBy(&#x27;host.createdAt&#x27;, &#x27;DESC&#x27;);
+52  return this.withMetadata(await query.getMany());
+83  .getMany();
+96  .getMany();
+112  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>inbound-events/database/inbound-event.repository.ts</summary><pre>81  WHERE &quot;source&quot; = $1 AND &quot;payloadDigest&quot; = $2 LIMIT 1`,
+159  &quot;eventCount&quot; = (SELECT count(*) FROM &quot;inbound_event&quot; e
+201  ORDER BY &quot;receivedAt&quot; LIMIT $2 FOR UPDATE SKIP LOCKED) due
+257  matching().getCount(),
+258  matching().orderBy(&#x27;event.occurredAt&#x27;, &#x27;DESC&#x27;).limit(query.sampleSize).getMany(),
+278  SELECT ctid FROM &quot;${table}&quot; WHERE &quot;receivedAt&quot; &lt; $1 LIMIT $2</pre></details></td><td>count, limit</td></tr>
+<tr><td><details><summary>inbox/database/inbox-mark.repository.ts</summary><pre>81  .orderBy(&#x27;inbox.updatedAt&#x27;, &#x27;DESC&#x27;)
+82  .addOrderBy(&#x27;inbox.id&#x27;, &#x27;DESC&#x27;)
+83  .take(limit)
+84  .getMany();
+104  .getMany();</pre></details></td><td>limit, list, order</td></tr>
+<tr><td><details><summary>inbox/database/inbox-report.repository.ts</summary><pre>7  keysetAfter,
+8  keysetPage,
+70  .orderBy(PAGE_ORDER.key, &#x27;DESC&#x27;)
+71  .addOrderBy(PAGE_ORDER.id, &#x27;DESC&#x27;)
+73  .limit(limit + 1);
+75  const predicate = keysetAfter(PAGE_ORDER, after);
+79  const page = keysetPage(</pre></details></td><td>cursor, limit, order</td></tr>
+<tr><td><details><summary>mail/database/gmail-connection.repository.ts</summary><pre>32  .orderBy(&#x27;connection.createdAt&#x27;, &#x27;ASC&#x27;)
+33  .addOrderBy(&#x27;connection.id&#x27;, &#x27;ASC&#x27;)
+34  .getMany();
+76  const records = await this.repository.findBy({ id: In([...ids]), status: &#x27;active&#x27; });</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>mail/database/mail-send.repository.ts</summary><pre>8  keysetAfter,
+9  keysetPage,
+101  const records = await this.repository.find({
+103  order: { scheduledFor: &#x27;ASC&#x27;, id: &#x27;ASC&#x27; },
+104  take: limit,
+154  .orderBy(SCHEDULED_ORDER.key, &#x27;ASC&#x27;)
+155  .addOrderBy(SCHEDULED_ORDER.id, &#x27;ASC&#x27;)
+157  .limit(limit + 1);
+159  const predicate = keysetAfter(SCHEDULED_ORDER, after);
+163  const page = keysetPage(
+175  .orderBy(&#x27;send.updatedAt&#x27;, &#x27;DESC&#x27;)
+176  .addOrderBy(&#x27;send.id&#x27;, &#x27;DESC&#x27;)
+177  .take(limit)
+178  .getMany();
+202  return query.getCount();</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>mail/database/mail-watch-state.repository.ts</summary><pre>19  const records = await this.repository.findBy({ triggerId: In([...triggerIds]) });</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>organizations/database/invitation.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>organizations/database/member.repository.ts</summary><pre>46  .orderBy(&#x27;member.createdAt&#x27;, &#x27;ASC&#x27;);
+85  const users = await this.users.find({ where: { id: In(userIds) } });</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>organizations/database/organization-access.repository.ts</summary><pre>45  order: { createdAt: &#x27;ASC&#x27; },</pre></details></td><td>order</td></tr>
+<tr><td><details><summary>organizations/database/organization.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>organizations/database/personal-workspace.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>organizations/database/workspace-lookup.repository.ts</summary><pre>37  const owned = await this.members.find({
+48  order: { createdAt: &#x27;ASC&#x27; },</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>profile/database/session.repository.ts</summary><pre>25  const records = await this.repository.find({
+27  order: { updatedAt: &#x27;DESC&#x27; },</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>profile/database/user-settings.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>projects/database/project.repository.ts</summary><pre>8  keysetAfter,
+9  keysetPage,
+250  const total = await query.clone().getCount();
+253  .orderBy(PROJECT_ORDER.key, PROJECT_ORDER.direction)
+254  .addOrderBy(PROJECT_ORDER.id, PROJECT_ORDER.direction)
+256  .limit(limit + 1);
+258  const predicate = keysetAfter(PROJECT_ORDER, after);
+262  const page = keysetPage(
+331  const rows = await manager.getRepository(ProjectRepositoryOrmEntity).find({
+333  order: { position: &#x27;ASC&#x27; },</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>pull-requests/database/ci-finding.repository.ts</summary><pre>63  .orderBy(&#x27;finding.check&#x27;, &#x27;ASC&#x27;)
+64  .getMany();
+74  .addSelect(&#x27;count(*)::integer&#x27;, &#x27;count&#x27;)
+94  .orderBy(&#x27;finding.createdAt&#x27;, &#x27;DESC&#x27;)
+95  .addOrderBy(&#x27;finding.id&#x27;, &#x27;ASC&#x27;)
+96  .take(limit)
+97  .getMany();</pre></details></td><td>count, limit, list, order</td></tr>
+<tr><td><details><summary>pull-requests/database/pull-request.repository.ts</summary><pre>96  .orderBy(&#x27;pull_lane_rank&#x27;, &#x27;ASC&#x27;)
+97  .addOrderBy(&#x27;&quot;pull&quot;.&quot;openedAt&quot;&#x27;, &#x27;ASC&#x27;)
+98  .addOrderBy(&#x27;&quot;pull&quot;.&quot;githubRepoId&quot;&#x27;, &#x27;ASC&#x27;)
+99  .addOrderBy(&#x27;&quot;pull&quot;.&quot;number&quot;&#x27;, &#x27;ASC&#x27;)
+100  .offset((filter.page - 1) * filter.limit)
+101  .limit(filter.limit)
+103  listed.clone().getCount(),
+120  const rows = await this.syncs.find({
+191  cursor: row?.walkCursor ?? null,
+263  walkCursor: input.walk.cursor,
+278  WHERE &quot;dueAt&quot; &lt;= $1 ORDER BY &quot;dueAt&quot; LIMIT $3 FOR UPDATE SKIP LOCKED
+291  const rows = await this.syncs.find({
+350  .addSelect(&#x27;count(*)::int&#x27;, &#x27;count&#x27;)
+351  .addSelect(`count(*) FILTER (WHERE &quot;pull&quot;.&quot;blocker&quot; IS NULL)::int`, &#x27;ready&#x27;)
+352  .addSelect(`count(*) FILTER (WHERE &quot;pull&quot;.&quot;blocker&quot; = &#x27;conflicts&#x27;)::int`, &#x27;conflicts&#x27;)
+382  ORDER BY what, refusal`,</pre></details></td><td>count, cursor, limit, list, offset, order</td></tr>
+<tr><td><details><summary>pull-requests/database/review-session.repository.ts</summary><pre>8  keysetAfter,
+9  keysetPage,
+79  .orderBy(NEWEST_FIRST.key, &#x27;DESC&#x27;)
+80  .addOrderBy(NEWEST_FIRST.id, &#x27;DESC&#x27;)
+82  .limit(limit + 1);
+84  const predicate = keysetAfter(NEWEST_FIRST, after);
+88  const page = keysetPage(</pre></details></td><td>cursor, limit, order</td></tr>
+<tr><td><details><summary>pull-requests/database/watched-repository.repository.ts</summary><pre>33  .getMany();
+63  .orderBy(&#x27;watch.installationId IS NULL&#x27;, &#x27;ASC&#x27;)
+64  .addOrderBy(&#x27;watch.createdAt&#x27;, &#x27;ASC&#x27;)</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>roles/database/authz-version.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>roles/database/role.repository.ts</summary><pre>68  const records = await this.repository.find({
+75  const records = await this.repository.find({ where: { organizationId: IsNull() } });
+83  const [records, count] = await this.repository.findAndCount({
+85  skip,
+86  take: limit,
+87  order: { name: &#x27;ASC&#x27; },</pre></details></td><td>count, limit, list, offset, order</td></tr>
+<tr><td><details><summary>roles/database/user-role.repository.ts</summary><pre>23  const links = await this.userRoleRepository.find({
+38  const links = await this.userRoleRepository.find({ where: { userId, organizationId } });
+47  const records = await this.roleRepository.find({
+49  order: { name: &#x27;ASC&#x27; },
+91  const membershipRoles = await manager.find(RoleOrmEntity, {</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>sessions/database/session-analytics.repository.ts</summary><pre>61  ORDER BY 1, 2`,
+81  ORDER BY t.&quot;hourStart&quot;, s.&quot;id&quot;, t.&quot;model&quot;`,
+96  ORDER BY s.&quot;id&quot;, u.&quot;tool&quot;`,
+112  ORDER BY 1, 2, 3`,
+134  ORDER BY &quot;hostId&quot;, &quot;agent&quot;, &quot;window&quot;, &quot;observedAt&quot; DESC)
+142  ORDER BY &quot;hostId&quot;, &quot;agent&quot;, &quot;window&quot;, &quot;usedPercent&quot; DESC, &quot;observedAt&quot; DESC)
+143  ORDER BY 4`,
+198  ORDER BY s.&quot;id&quot;
+199  LIMIT $7`,
+245  ORDER BY e.&quot;seq&quot; DESC
+246  LIMIT 1) last
+252  WINDOW w AS (PARTITION BY p.&quot;sessionId&quot; ORDER BY p.&quot;seq&quot;)
+261  ORDER BY &quot;sessionId&quot;, &quot;seq&quot;`,</pre></details></td><td>limit, order</td></tr>
+<tr><td><details><summary>sessions/database/session-attention.repository.ts</summary><pre>25  LIMIT 1`,</pre></details></td><td>limit</td></tr>
+<tr><td><details><summary>sessions/database/session-checkout.repository.ts</summary><pre>29  return manager.getRepository(SessionCheckoutOrmEntity).find({
+31  order: { createdAt: &#x27;ASC&#x27; },
+43  .orderBy(&#x27;checkout.createdAt&#x27;, &#x27;ASC&#x27;)
+44  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>sessions/database/session-cloud-chat.repository.ts</summary><pre>144  ORDER BY id, ordinality),
+198  ORDER BY &quot;seq&quot; LIMIT $3`,
+209  ORDER BY &quot;seq&quot; DESC LIMIT $2`,
+218  `SELECT count(*) AS held FROM session_cloud_line WHERE &quot;sessionId&quot; = $1 AND &quot;seq&quot; &lt; $2`,
+269  ORDER BY &quot;createdAt&quot;, id LIMIT $3`,
+285  ORDER BY &quot;createdAt&quot;
+286  LIMIT 1</pre></details></td><td>count, limit, order</td></tr>
+<tr><td><details><summary>sessions/database/session-cloud-run.repository.ts</summary><pre>45  .getMany();</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>sessions/database/session-meter.repository.ts</summary><pre>136  WHERE &quot;hostId&quot; = $1 AND &quot;observedAt&quot; &lt; now() - $2::interval LIMIT $3))`,</pre></details></td><td>limit</td></tr>
+<tr><td><details><summary>sessions/database/session-mute.repository.ts</summary><pre>44  const rows = await this.repository.find({</pre></details></td><td>list</td></tr>
+<tr><td><details><summary>sessions/database/session-pull-activity.repository.ts</summary><pre>46  ORDER BY 3, 1, 2`,
+73  ORDER BY e.&quot;occurredAt&quot;, e.&quot;seq&quot;`,</pre></details></td><td>order</td></tr>
+<tr><td><details><summary>sessions/database/session-share.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>sessions/database/session-terminal-watch.repository.ts</summary><pre>41  const records = await this.repository.find({
+43  order: { createdAt: &#x27;ASC&#x27;, id: &#x27;ASC&#x27; },</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>sessions/database/session-turn.repository.ts</summary><pre>16  `SELECT * FROM &quot;session_turn&quot; WHERE &quot;sessionId&quot; = $1 ORDER BY &quot;seq&quot; DESC LIMIT 1`,
+35  ORDER BY &quot;sessionId&quot;, &quot;seq&quot; DESC`,</pre></details></td><td>limit, order</td></tr>
+<tr><td><details><summary>sessions/database/session-usage.repository.ts</summary><pre>45  count(*)::integer AS &quot;turns&quot;
+55  ORDER BY 1, 2, 3 NULLS FIRST`,</pre></details></td><td>count, order</td></tr>
+<tr><td><details><summary>sessions/database/work-session-event.repository.ts</summary><pre>58  SELECT $1, base.&quot;seq&quot; + row_number() OVER (ORDER BY f.&quot;ord&quot;),
+67  SELECT (SELECT count(*) FROM fresh)::integer AS &quot;expected&quot;, landed.*
+69  ORDER BY landed.&quot;seq&quot;`,
+84  afterSeq: number | undefined,
+91  .orderBy(&#x27;event.seq&#x27;, &#x27;ASC&#x27;)
+94  .take(limit + 1);
+95  if (afterSeq !== undefined) query.andWhere(&#x27;event.seq &gt; :afterSeq&#x27;, { afterSeq });
+97  const records = await query.getMany();
+111  .orderBy(&#x27;event.seq&#x27;, &#x27;DESC&#x27;)
+112  .take(limit)
+113  .getMany();
+130  .orderBy(&#x27;event.seq&#x27;, &#x27;DESC&#x27;)
+139  const prompts = await this.manager.getRepository(WorkSessionEventOrmEntity).find({</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>sessions/database/work-session.repository.ts</summary><pre>5  import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from &#x27;@oppenheimer/backend-ddd&#x27;;
+145  `SELECT count(*)::int AS &quot;running&quot; FROM &quot;work_session&quot;
+397  if (filters.cursor) {
+400  const after = keysetAfter(keysetOrderOf(sort), filters.cursor);
+403  const page = keysetPage(
+404  await this.pageOf(query.limit(filters.limit + 1)),
+416  query.clone().getCount(),
+417  this.pageOf(query.offset((filters.page - 1) * filters.limit).limit(filters.limit)),
+486  ORDER BY h.&quot;rank&quot; DESC, h.&quot;at&quot; DESC, h.&quot;seq&quot; DESC NULLS LAST
+493  ORDER BY r.&quot;rank&quot; DESC, r.&quot;at&quot; DESC, r.&quot;sessionId&quot;
+494  LIMIT $${at + 2}
+499  ORDER BY b.&quot;rank&quot; DESC, b.&quot;at&quot; DESC, b.&quot;sessionId&quot;, r.&quot;place&quot;`,
+508  .getMany();
+541  .getMany();
+578  .orderBy(&#x27;session.createdAt&#x27;, &#x27;ASC&#x27;)
+579  .getMany();
+604  .orderBy(&#x27;session.createdAt&#x27;, &#x27;ASC&#x27;)
+605  .getMany();
+617  .orderBy(&#x27;session.createdAt&#x27;, &#x27;ASC&#x27;)
+618  .getMany();
+639  .orderBy(&#x27;session.createdAt&#x27;, &#x27;ASC&#x27;)
+640  .getMany();
+665  .getRawMany();
+682  .getRawMany();
+695  .getRawMany();
+702  .getCount();
+710  `SELECT &quot;id&quot; FROM &quot;project&quot; WHERE &quot;organizationId&quot; = $1 ORDER BY &quot;id&quot; FOR UPDATE`,
+714  `SELECT &quot;id&quot; FROM &quot;work_session&quot; WHERE &quot;organizationId&quot; = $1 ORDER BY &quot;id&quot; FOR UPDATE`,
+726  afterSeq: number | undefined,
+729  return this.log.findPage(session.id, afterSeq, limit);
+753  .orderBy(&#x27;&quot;lastUsedAt&quot;&#x27;, &#x27;DESC&#x27;)
+754  .addOrderBy(&#x27;session.folderPath&#x27;, &#x27;ASC&#x27;)
+755  .limit(limit)
+756  .getRawMany();
+764  .getCount();
+1023  query.orderBy(SORT_KEYS[sort].expression, direction).addOrderBy(&#x27;session.id&#x27;, direction);
+1027  function keysetOrderOf(sort: NonNullable&lt;SessionFilters[&#x27;sort&#x27;]&gt;): KeysetOrder {</pre></details></td><td>count, cursor, limit, list, offset, order</td></tr>
+<tr><td><details><summary>slack/database/slack-account.repository.ts</summary><pre>34  .orderBy(&#x27;account.createdAt&#x27;, &#x27;ASC&#x27;)
+35  .addOrderBy(&#x27;account.id&#x27;, &#x27;ASC&#x27;)
+36  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>tasks/database/milestone.repository.ts</summary><pre>8  keysetAfter,
+9  keysetPage,
+63  const query = this.scopedQuery(scope).orderBy(&#x27;milestone.createdAt&#x27;).addOrderBy(&#x27;milestone.id&#x27;);
+65  return (await query.getMany()).map((record) =&gt; this.mapper.toDomain(record));
+85  const total = await query.clone().getCount();
+88  .orderBy(MILESTONE_ORDER.key, MILESTONE_ORDER.direction)
+89  .addOrderBy(MILESTONE_ORDER.id, MILESTONE_ORDER.direction)
+91  .limit(limit + 1);
+93  const predicate = keysetAfter(MILESTONE_ORDER, after);
+97  const page = keysetPage(
+233  `SELECT &quot;milestoneId&quot;, count(*) FILTER (WHERE status = &#x27;done&#x27;) AS done, count(*) AS total</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>tasks/database/plan-event.repository.ts</summary><pre>31  &quot;projectId&quot;, kind, count(*) AS count</pre></details></td><td>count</td></tr>
+<tr><td><details><summary>tasks/database/task-session.repository.ts</summary><pre>30  ORDER BY l.&quot;taskId&quot;, l.&quot;sessionId&quot;`,</pre></details></td><td>order</td></tr>
+<tr><td><details><summary>tasks/database/task.repository.ts</summary><pre>67  .orderBy(&#x27;task.status&#x27;, &#x27;ASC&#x27;)
+68  .addOrderBy(&#x27;task.rank&#x27;, &#x27;ASC&#x27;)
+69  .getMany();
+86  .orderBy(&#x27;task.status&#x27;, &#x27;ASC&#x27;)
+87  .addOrderBy(&#x27;task.rank&#x27;, &#x27;ASC&#x27;)
+88  .limit(limit + 1);
+90  page.andWhere(&#x27;(task.status, task.rank) &gt; (:afterStatus, :afterRank)&#x27;, {
+92  afterRank: after.rank,
+96  page.getMany(),
+97  this.listQuery(scope, filter).getCount(),
+182  .addSelect(&#x27;count(*)::int&#x27;, &#x27;total&#x27;)
+183  .addSelect(`count(*) FILTER (WHERE task.status = &#x27;done&#x27;)::int`, &#x27;done&#x27;)
+210  afterRank?: string,
+219  .orderBy(&#x27;task.rank&#x27;, &#x27;ASC&#x27;)
+220  .limit(limit + 1);
+221  if (afterRank) page.andWhere(&#x27;task.rank &gt; :afterRank&#x27;, { afterRank });
+222  const [records, total] = await Promise.all([page.getMany(), column().getCount()]);
+239  .select(`count(*) FILTER (WHERE task.status &lt;&gt; &#x27;done&#x27;)::int`, &#x27;open&#x27;)
+240  .addSelect(`count(*) FILTER (WHERE task.status = &#x27;doing&#x27;)::int`, &#x27;doing&#x27;)
+241  .addSelect(`count(*) FILTER (WHERE task.status = &#x27;done&#x27;)::int`, &#x27;done&#x27;)
+244  `count(*) FILTER (WHERE task.status &lt;&gt; &#x27;done&#x27; AND task.dueDate &lt; CAST(:today AS date))::int`,
+498  const neighbour = async (where: string, order: &#x27;ASC&#x27; | &#x27;DESC&#x27;, extra: unknown[] = []) =&gt; {
+502  ORDER BY rank ${order} LIMIT 1`,
+545  .find({ where: { taskId: In([...taskIds]) } });</pre></details></td><td>count, cursor, limit, list, order</td></tr>
+<tr><td><details><summary>tasks/database/work-analytics.repository.ts</summary><pre>30  count(t.id) FILTER (WHERE t.status = &#x27;done&#x27;)::int AS done,
+31  count(t.id)::int AS total
+36  HAVING count(t.id) FILTER (WHERE t.status = &#x27;done&#x27;) &lt; count(t.id)
+93  SELECT id FROM touched ORDER BY id LIMIT $9`,
+125  ORDER BY e.&quot;occurredAt&quot;, e.id LIMIT 1)
+130  ORDER BY e.&quot;occurredAt&quot;, e.id LIMIT 1)
+137  ORDER BY &quot;subjectId&quot;, &quot;occurredAt&quot;, id`,
+177  `SELECT count(*)::int AS count FROM task
+202  `WITH ${PROGRESS} SELECT count(*)::int AS count FROM progress`,
+217  SELECT &quot;milestoneId&quot; AS id, count(*)::int AS completed FROM plan_event
+235  ORDER BY (o.&quot;targetDate&quot; IS NOT NULL AND CASE
+240  count(*) OVER () AS &quot;all&quot;
+251  ORDER BY n`,</pre></details></td><td>count, limit, order</td></tr>
+<tr><td><details><summary>telegram/database/telegram-account.repository.ts</summary><pre>30  .orderBy(&#x27;account.createdAt&#x27;, &#x27;ASC&#x27;)
+31  .addOrderBy(&#x27;account.id&#x27;, &#x27;ASC&#x27;)
+32  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>telegram/database/telegram-message.repository.ts</summary><pre>79  LIMIT 1`,
+101  LIMIT $4))`,
+113  ORDER BY &quot;sentAt&quot; DESC
+114  OFFSET $3 LIMIT $4))`,
+161  count(*) OVER (PARTITION BY &quot;chatId&quot;) AS &quot;messageCount&quot;,
+163  OVER (PARTITION BY &quot;chatId&quot; ORDER BY &quot;sentAt&quot; DESC
+168  OVER (PARTITION BY &quot;chatId&quot; ORDER BY &quot;sentAt&quot; DESC
+173  ORDER BY &quot;chatId&quot;, &quot;sentAt&quot; DESC, id DESC
+175  ORDER BY &quot;sentAt&quot; DESC
+176  LIMIT $3`,
+203  .orderBy(&#x27;message.sentAt&#x27;, &#x27;DESC&#x27;)
+204  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+205  .limit(limit)
+206  .getMany();
+220  .orderBy(&#x27;message.sentAt&#x27;, &#x27;DESC&#x27;)
+221  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+222  .limit(limit)
+223  .getMany();
+234  .getCount();</pre></details></td><td>count, limit, list, offset, order</td></tr>
+<tr><td><details><summary>users/database/user.repository.ts</summary><pre>65  const [records, count] = await this.repository.findAndCount({
+67  skip,
+68  take: limit,
+69  order: { createdAt: &#x27;DESC&#x27; },</pre></details></td><td>count, limit, offset, order</td></tr>
+<tr><td><details><summary>voice/database/voice-settings.repository.ts</summary><pre>No pattern detected</pre></details></td><td></td></tr>
+<tr><td><details><summary>whatsapp/database/whatsapp-account.repository.ts</summary><pre>31  .orderBy(&#x27;account.createdAt&#x27;, &#x27;ASC&#x27;)
+32  .addOrderBy(&#x27;account.id&#x27;, &#x27;ASC&#x27;)
+33  .getMany();</pre></details></td><td>list, order</td></tr>
+<tr><td><details><summary>whatsapp/database/whatsapp-chat-grant.repository.ts</summary><pre>22  const records = await this.repository.find({
+24  order: { createdAt: &#x27;ASC&#x27;, id: &#x27;ASC&#x27; },
+47  count(of: WhatsappGrantsOf): Promise&lt;number&gt; {</pre></details></td><td>count, list, order</td></tr>
+<tr><td><details><summary>whatsapp/database/whatsapp-chat-route.repository.ts</summary><pre>41  (array_agg(m.&quot;chatKind&quot; ORDER BY m.&quot;sentAt&quot; DESC, m.id DESC))[1] AS kind,
+42  (array_agg(m.&quot;chatName&quot; ORDER BY m.&quot;sentAt&quot; DESC, m.id DESC)
+44  count(*)::int AS &quot;messageCount&quot;,
+53  row_number() OVER (ORDER BY k.&quot;chatKind&quot; = &#x27;group&#x27; DESC, k.&quot;chatName&quot;, k.&quot;chatId&quot;) AS rank
+194  ORDER BY ${ORDER}
+195  LIMIT $11 OFFSET $12`,
+208  `WITH ${CHATS} SELECT ${ROW_COLUMNS} FROM chats ORDER BY ${ORDER}`,
+228  SELECT (SELECT count(*) FROM chats)::int AS count,
+229  (SELECT count(*) FILTER (WHERE answered) FROM chats)::int AS &quot;answeredCount&quot;,
+230  (SELECT count(*) FILTER (WHERE kind = &#x27;group&#x27;) FROM worded)::int AS &quot;group&quot;,
+231  (SELECT count(*) FILTER (WHERE kind = &#x27;direct&#x27;) FROM worded)::int AS person,
+232  (SELECT count(*) FROM tabbed)::int AS &quot;all&quot;,
+233  (SELECT count(*) FILTER (WHERE answered) FROM tabbed)::int AS answered,
+234  (SELECT count(*) FILTER (WHERE answer = &#x27;none&#x27;) FROM tabbed)::int AS &quot;none&quot;,
+235  (SELECT count(*) FILTER (WHERE answer = &#x27;default&#x27;) FROM tabbed)::int AS &quot;default&quot;,
+237  ORDER BY b.&quot;botId&quot;), &#x27;[]&#x27;::json)
+238  FROM (SELECT &quot;botId&quot;, count(*)::int AS n FROM tabbed
+290  return counts.bots.find((bot) =&gt; bot.botId === by)?.count ?? 0;</pre></details></td><td>count, list, offset, order</td></tr>
+<tr><td><details><summary>whatsapp/database/whatsapp-known-chat.repository.ts</summary><pre>21  const records = await this.repository.find({
+23  order: { chatName: &#x27;ASC&#x27;, chatId: &#x27;ASC&#x27; },
+24  take: limit,
+54  await repository.find({</pre></details></td><td>limit, list, order</td></tr>
+<tr><td><details><summary>whatsapp/database/whatsapp-message.repository.ts</summary><pre>129  ORDER BY seq DESC
+130  LIMIT 1`,
+142  LIMIT $4))`,
+154  ORDER BY &quot;sentAt&quot; DESC
+155  OFFSET $3 LIMIT $4))`,
+169  count(*) OVER (PARTITION BY &quot;chatId&quot;) AS &quot;messageCount&quot;,
+171  OVER (PARTITION BY &quot;chatId&quot; ORDER BY &quot;sentAt&quot; DESC
+175  ORDER BY &quot;chatId&quot;, &quot;sentAt&quot; DESC, id DESC
+177  ORDER BY &quot;sentAt&quot; DESC
+178  LIMIT $3`,
+204  .orderBy(&#x27;message.sentAt&#x27;, &#x27;DESC&#x27;)
+205  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+206  .limit(limit)
+207  .getMany();
+221  .orderBy(&#x27;message.sentAt&#x27;, &#x27;DESC&#x27;)
+222  .addOrderBy(&#x27;message.id&#x27;, &#x27;DESC&#x27;)
+223  .limit(limit)
+224  .getMany();
+259  count(*) FILTER (WHERE last.&quot;fromMe&quot;) AS own,
+260  count(*) AS total
+266  ORDER BY m.&quot;sentAt&quot; DESC
+267  LIMIT $4
+287  .getCount();
+328  ORDER BY n.seq DESC LIMIT 1
+335  ORDER BY s.seq DESC LIMIT 1
+342  ORDER BY p.seq DESC LIMIT 1
+349  ORDER BY r.seq ASC LIMIT 1</pre></details></td><td>count, limit, list, offset, order</td></tr>
+</tbody></table></article>
