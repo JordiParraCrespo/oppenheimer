@@ -33,6 +33,18 @@ function moduleSources(dir: string): string[] {
   });
 }
 
+/**
+ * Every run of a prompt id's characters (kebab-case, `/` after a folder, `.`
+ * before a fragment) written between single quotes, gathered in one pass. A
+ * search of the module for each id instead is prompts × module size: past
+ * 1,500 prompts over 3 MB, it took longer than the test's timeout under CI's
+ * load. The lookahead leaves the closing quote unread, so it can open the
+ * next literal, as a search for `'id'` would find it.
+ */
+function quotedIds(source: string): Set<string> {
+  return new Set(Array.from(source.matchAll(/'(?=([a-z0-9./-]+)')/g), (match) => match[1]));
+}
+
 /** The longest a single prompt may be, in characters: about 2,000 tokens. */
 const PROMPT_CEILING = 8_000;
 
@@ -80,10 +92,10 @@ describe('prompt files', () => {
   // An id built at run time (a template cast to a prompt's id) would read as
   // unread here: write the ids out, in a table when a value chooses one.
   it.each(promptDirs)('%s: every prompt is read somewhere in its module', (dir) => {
-    const source = moduleSources(join(dir, '..', '..')).join('\n');
+    const quoted = quotedIds(moduleSources(join(dir, '..', '..')).join('\n'));
     const unread = readPrompts(dir)
       .map((prompt) => prompt.id)
-      .filter((id) => !source.includes(`'${id}'`));
+      .filter((id) => !quoted.has(id));
     expect(unread).toEqual([]);
   });
 
