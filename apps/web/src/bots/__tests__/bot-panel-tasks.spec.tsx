@@ -219,7 +219,10 @@ describe('BotPanelTasks', () => {
         paused: true,
         pausedReason: 'slack_access_lost',
         triggers: [{ ...mail, connectionId: 'c1' }],
-        recentRuns: [{ ...run, status: 'failed', notice: 'sent' }],
+        recentRuns: [
+          { ...run, status: 'failed', notice: 'sent' },
+          { ...run, id: 'run-2', status: 'failed', notice: null },
+        ],
       }),
       task('brief', { nextRunAt: new Date('2027-01-03T09:00:00Z') }),
     ];
@@ -232,7 +235,10 @@ describe('BotPanelTasks', () => {
     expect(screen.getByText(/slack/i, { selector: 'p' })).toBeTruthy();
     expect(await screen.findByText('bots.settings.routines.health.gmail')).toBeTruthy();
     expect(screen.getByText('bots.settings.routines.recent')).toBeTruthy();
-    expect(screen.getByText(/ · bots\.settings\.routines\.notice\.sent$/)).toBeTruthy();
+    expect(screen.getAllByTitle(/outcome\.failed/).map((line) => line.title)).toEqual([
+      'bots.settings.routines.outcome.failed · bots.settings.routines.notice.sent',
+      'bots.settings.routines.outcome.failed',
+    ]);
     expect(screen.getByRole('button', { name: /^answer/ }).textContent).toContain(
       'bots.settings.routines.gmail',
     );
