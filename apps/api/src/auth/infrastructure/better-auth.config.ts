@@ -12,6 +12,7 @@ import {
   PLATFORM_ROLES,
   SCOPES,
 } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin, bearer, mcp, multiSession, organization } from 'better-auth/plugins';
@@ -424,6 +425,9 @@ export const auth = betterAuth({
               // dashboard would answer 403. An explicit sign-out deletes the
               // session row that remembers, hence the fallback.
               //
+              // A session minted for a pinned credential names its organization
+              // already, and that one is kept.
+              //
               // The workspace is one the user belongs to, falling back to the
               // organization's default, so the session never points at a team
               // they are not in.
@@ -446,6 +450,7 @@ export const auth = betterAuth({
                     LIMIT 1
                  ) fallback ON true
                 WHERE m."userId" = $1
+                  AND ($2::uuid IS NULL OR m."organizationId" = $2)
                 ORDER BY COALESCE(
                            m."organizationId" = (
                              SELECT s."activeOrganizationId"
@@ -459,7 +464,7 @@ export const auth = betterAuth({
                          ) DESC,
                          m."createdAt" DESC
                 LIMIT 1`,
-              [session.userId],
+              [session.userId, recordOf(session).activeOrganizationId ?? null],
             );
             const active = rows[0];
             if (!active) return;

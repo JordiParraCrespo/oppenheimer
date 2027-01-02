@@ -40,7 +40,7 @@ describe('bearerIdentity', () => {
   });
 
   it('leaves alone what holds no token and signature', () => {
-    for (const written of ['opaque', '100%', '.c2ln']) {
+    for (const written of ['opaque', '100%', '.c2ln', 'a%2Eb']) {
       expect(bearerIdentity(written)).toBe(written);
     }
     expect(bearerIdentity('100%.c2ln')).toBe('100%');

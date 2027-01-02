@@ -221,7 +221,9 @@ const adapters: Provider[] = [
  * writes, so most of the module is a port per plugin part
  * (`infrastructure/*-auth.port.ts`), a gateway over `auth.api.*` and a slice
  * per operation. The app's own rules: `MembershipAccessPolicy` keeps
- * application roles aligned with the roster, and the personal workspace is an
+ * application roles aligned with the roster, `CredentialReachPolicy` holds a
+ * pinned credential to its organizations on the routes that name a workspace or
+ * an invitation alone, and the personal workspace is an
  * aggregate provisioned by `commands/provision-personal-workspace/`, dispatched
  * on sign-up by the auth module's `CompleteSignUpCommandHandler`.
  *

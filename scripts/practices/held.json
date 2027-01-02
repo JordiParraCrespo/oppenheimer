@@ -1199,10 +1199,11 @@
     "Protecting an endpoint": {
       "check": [
         "apps/api/src/__tests__/route-scope-coverage.spec.ts",
-        "apps/api/src/__tests__/route-policy-coverage.spec.ts"
+        "apps/api/src/__tests__/route-policy-coverage.spec.ts",
+        "apps/api/src/organizations/__tests__/pinned-credential.spec.ts"
       ],
       "review": ["exception-in-a-check-is-true"],
-      "in part": "a new route with no scope, entered in the inventory as `session-only`, and an organization’s id inside an object of the body"
+      "in part": "a new route with no scope, entered in the inventory as `session-only`, and an organization’s id inside an object of the body, and a route outside the organizations module that names a row of an organization by its id alone"
     },
     "A scope grants no more than its name": {
       "review": ["guess-fails-safe"],

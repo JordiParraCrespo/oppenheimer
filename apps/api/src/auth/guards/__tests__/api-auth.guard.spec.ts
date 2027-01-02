@@ -196,6 +196,18 @@ describe('ApiAuthGuard, scoped credential', () => {
     );
     expect(request.headers.authorization).toBe('Bearer delegated-token');
   });
+
+  // Breaks if Better Auth reads the cookie beside the credential and acts as
+  // whoever that session belongs to.
+  it.each([['delegated-token'], [null]])(
+    'hands Better Auth no cookie beside the credential (delegated session: %s)',
+    async (sessionToken) => {
+      delegatedSessions.resolveSessionToken.mockResolvedValue(sessionToken);
+      request.headers.cookie = 'session=someone-else';
+      await expect(guard.canActivate(contextFor(request, FacadeController))).resolves.toBe(true);
+      expect(request.headers).not.toHaveProperty('cookie');
+    },
+  );
 });
 
 describe('OptionalApiAuthGuard, session path', () => {

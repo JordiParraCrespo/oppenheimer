@@ -11129,7 +11129,7 @@ export type ListMyInvitationsErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11182,7 +11182,7 @@ export type ListMyInvitationsPageErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11224,7 +11224,7 @@ export type GetInvitationErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11266,7 +11266,7 @@ export type AcceptInvitationErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11308,7 +11308,7 @@ export type RejectInvitationErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11350,7 +11350,7 @@ export type CancelInvitationErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_008 — The invitation does not exist or is no longer retrievable
+     * ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11390,7 +11390,7 @@ export type ListMyWorkspacesErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11443,7 +11443,7 @@ export type ListMyWorkspacesPageErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11475,6 +11475,10 @@ export type ListWorkspacesData = {
 
 export type ListWorkspacesErrors = {
     /**
+     * TENANT_001 / AUTHZ_003 — No active workspace, or the organization id is not a UUID
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -11485,7 +11489,7 @@ export type ListWorkspacesErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11515,7 +11519,7 @@ export type CreateWorkspaceData = {
 
 export type CreateWorkspaceErrors = {
     /**
-     * VALIDATION_FAILED / ORG_015 — Invalid body, or neither the body nor the session names an organization
+     * VALIDATION_FAILED / TENANT_001 / ORG_015 — Invalid body, or neither the body nor the session names an organization
      */
     400: ProblemDetailsDto;
     /**
@@ -11529,7 +11533,7 @@ export type CreateWorkspaceErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11583,7 +11587,7 @@ export type ListWorkspacesPageErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11625,7 +11629,7 @@ export type DeleteWorkspaceErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11671,7 +11675,7 @@ export type RenameWorkspaceErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11713,7 +11717,7 @@ export type SetActiveWorkspaceErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11755,7 +11759,7 @@ export type ListWorkspaceMembersErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11801,7 +11805,7 @@ export type AddWorkspaceMemberErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**
@@ -11844,7 +11848,7 @@ export type RemoveWorkspaceMemberErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller
      */
     404: ProblemDetailsDto;
     /**

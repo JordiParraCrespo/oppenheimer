@@ -15,7 +15,7 @@ import type { RosterWorkspace, WorkspaceAuthPort } from './workspace-auth.port';
 export class WorkspaceAuthGateway implements WorkspaceAuthPort {
   async create(
     headers: IncomingHttpHeaders,
-    input: { name: string; organizationId?: OrganizationId },
+    input: { name: string; organizationId: OrganizationId },
   ): Promise<WorkspaceResponseDto> {
     const result = await invokeOrganizationApi(() =>
       auth.api.createTeam({
@@ -61,11 +61,11 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
 
   async listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId?: OrganizationId,
+    organizationId: OrganizationId,
   ): Promise<WorkspaceResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listOrganizationTeams({
-        query: organizationId ? { organizationId } : {},
+        query: { organizationId },
         headers: betterAuthHeaders(headers),
       }),
     );

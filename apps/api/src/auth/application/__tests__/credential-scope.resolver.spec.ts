@@ -479,6 +479,7 @@ describe('CredentialScopeResolver', () => {
       // the single-use string is burned once.
       await resolver.resolve(request);
       expect(contributed.resolve).toHaveBeenCalledTimes(1);
+      expect(failures.recordSuccess).toHaveBeenCalledWith('cred:host:host-1');
     });
 
     it('falls back to no bucket when a single-use credential is refused', async () => {

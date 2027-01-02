@@ -33,7 +33,7 @@ export class ListMyInvitationsPageHttpController {
   @ApiOperation({
     summary: "The caller's pending invitations, a page at a time",
     description:
-      'Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.',
+      'Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A credential restricted to some organizations sees only theirs.',
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })

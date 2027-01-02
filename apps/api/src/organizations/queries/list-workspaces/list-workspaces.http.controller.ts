@@ -1,7 +1,7 @@
 import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -39,13 +39,18 @@ export class ListWorkspacesHttpController {
   })
   @ApiQuery({ name: 'organizationId', required: false, type: String })
   @ApiResponse({ status: 200, type: [WorkspaceResponseDto] })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or the organization id is not a UUID',
+    code: ['TENANT_001', 'AUTHZ_003'],
+  })
   list(@Req() req: Request & TenantRequest): Promise<WorkspaceResponseDto[]> {
     // The request's tenant: the `organizationId` query field, or the
     // session's organization — the one the request was authorized in.
     return this.queryBus.execute<ListWorkspacesQuery, WorkspaceResponseDto[]>(
       new ListWorkspacesQuery({
         headers: req.headers,
-        organizationId: tenantOrganizationIdOf(req) ?? undefined,
+        organizationId: tenantOrganizationIdOf(req),
       }),
     );
   }

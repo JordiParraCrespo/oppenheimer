@@ -43,7 +43,7 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
   }
 
   async findWorkspace(workspaceId: string): Promise<Option<Workspace>> {
-    // allow(unscoped-read): asked with the id alone, after Better Auth let the caller create, rename or select that workspace in the same request
+    // allow(unscoped-read): asked with the id alone: after Better Auth let the caller create, rename or select that workspace in the same request, or before it by `CredentialReachPolicy`, which compares its organization with the credential's pin and answers nothing of it
     const row = await this.teams.findOne({ where: { id: workspaceId } });
     return row ? Some(OrganizationMapper.toWorkspace(row)) : None;
   }
@@ -95,7 +95,7 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
 }
 
 /** The credential's restriction, in the query, so a page and its total count the same rows. */
-function allowOnly<Row extends ObjectLiteral>(
+export function allowOnly<Row extends ObjectLiteral>(
   query: SelectQueryBuilder<Row>,
   column: string,
   allowed: readonly string[] | null,

@@ -17,16 +17,16 @@ export type RosterWorkspace = WorkspaceResponseDto & { organizationId: Organizat
 export interface WorkspaceAuthPort {
   create(
     headers: IncomingHttpHeaders,
-    input: { name: string; organizationId?: OrganizationId },
+    input: { name: string; organizationId: OrganizationId },
   ): Promise<WorkspaceResponseDto>;
   rename(headers: IncomingHttpHeaders, teamId: string, name: string): Promise<WorkspaceResponseDto>;
   remove(headers: IncomingHttpHeaders, teamId: string): Promise<void>;
   /** Select the session's workspace; `null` when the provider cleared it. */
   setActive(headers: IncomingHttpHeaders, teamId: string): Promise<WorkspaceResponseDto | null>;
-  /** An organization's workspaces; the session's organization when none is named. */
+  /** An organization's workspaces. */
   listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId?: OrganizationId,
+    organizationId: OrganizationId,
   ): Promise<WorkspaceResponseDto[]>;
   listForCaller(headers: IncomingHttpHeaders): Promise<RosterWorkspace[]>;
   listMembers(headers: IncomingHttpHeaders, teamId: string): Promise<WorkspaceMemberResponseDto[]>;

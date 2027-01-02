@@ -144,10 +144,11 @@ test.describe('API token scope ceiling', () => {
 test.describe('A token pinned to one organization', () => {
   // What breaks this: a route that names a workspace by its id alone, where
   // nothing but the credential's pin says which organizations it is for.
-  test('cannot read, rename or delete a workspace of another one of its owner', async () => {
-    const { api } = await signedUpContext('pinnedtoken', { verified: true });
-    const { session } = (await (await getSession(api)).json()) as {
+  test('reaches no workspace or invitation of another one by its id, and keeps its own', async () => {
+    const { api, user } = await signedUpContext('pinnedtoken', { verified: true });
+    const { session, user: owner } = (await (await getSession(api)).json()) as {
       session: { activeOrganizationId: string };
+      user: { id: string };
     };
     const pinnedTo = session.activeOrganizationId;
     const created = await api.post('/api/v1/organizations', { data: { name: 'Other' } });
@@ -162,26 +163,58 @@ test.describe('A token pinned to one organization', () => {
     };
     const [inside, outside] = [await workspaceIn(pinnedTo), await workspaceIn(other)];
 
+    // Somebody else's, sent to this person.
+    const { api: host } = await signedUpContext('pinnedhost', { verified: true });
+    const { session: theirs } = (await (await getSession(host)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    const sent = await host.post(
+      `/api/v1/organizations/${theirs.activeOrganizationId}/invitations`,
+      { data: { email: user.email, role: 'member' } },
+    );
+    expect(sent.status(), await sent.text()).toBe(201);
+    const invitation = `/api/v1/invitations/${((await sent.json()) as { id: string }).id}`;
+
     const minted = await api.post('/api/v1/tokens', {
-      data: { name: 'pinned', scopes: ['workspaces:write'], organizationIds: [pinnedTo] },
+      data: {
+        name: 'pinned',
+        scopes: ['workspaces:write', 'invitations:write'],
+        organizationIds: [pinnedTo],
+      },
     });
     expect(minted.status(), await minted.text()).toBe(201);
     const asToken = await tokenContext(((await minted.json()) as { token: string }).token);
     const failOnStatusCode = false;
-    for (const refused of [
-      await asToken.get(`${outside}/members`, { failOnStatusCode }),
-      await asToken.patch(outside, { data: { name: 'After' }, failOnStatusCode }),
-      await asToken.post(`${outside}/set-active`, { failOnStatusCode }),
-      await asToken.delete(outside, { failOnStatusCode }),
-    ]) {
+    const data = { userId: owner.id };
+    for (const [code, refused] of [
+      ['ORG_012', await asToken.get(`${outside}/members`, { failOnStatusCode })],
+      ['ORG_012', await asToken.post(`${outside}/members`, { data, failOnStatusCode })],
+      ['ORG_012', await asToken.delete(`${outside}/members/${owner.id}`, { failOnStatusCode })],
+      ['ORG_012', await asToken.patch(outside, { data: { name: 'After' }, failOnStatusCode })],
+      ['ORG_012', await asToken.post(`${outside}/set-active`, { failOnStatusCode })],
+      ['ORG_012', await asToken.delete(outside, { failOnStatusCode })],
+      ['ORG_008', await asToken.get(invitation, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/accept`, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/reject`, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/cancel`, { failOnStatusCode })],
+    ] as const) {
       expect(refused.status(), refused.url()).toBe(404);
-      expect(((await refused.json()) as { code?: string }).code, refused.url()).toBe('ORG_012');
+      expect(((await refused.json()) as { code?: string }).code, refused.url()).toBe(code);
+    }
+    for (const list of ['/api/v1/invitations', '/api/v1/invitations/page']) {
+      const read = async (context: APIRequestContext) => {
+        const body = (await (await context.get(list)).json()) as unknown[] | { data: unknown[] };
+        return Array.isArray(body) ? body : body.data;
+      };
+      expect(await read(api), list).toHaveLength(1);
+      expect(await read(asToken), list).toHaveLength(0);
     }
     const kept = (await (
       await api.get('/api/v1/workspaces', { params: { organizationId: other } })
     ).json()) as { name: string }[];
     expect(kept.map(({ name }) => name)).toContain('Before');
 
+    // Its owner has the other organization open, and the token acts in its own all the same.
     const renamed = await asToken.patch(inside, { data: { name: 'After' } });
     expect(renamed.status(), await renamed.text()).toBe(200);
     await asToken.dispose();

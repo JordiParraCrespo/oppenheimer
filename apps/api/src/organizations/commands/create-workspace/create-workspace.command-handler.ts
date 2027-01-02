@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { requireOrganization } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { WorkspaceAuthPort } from '../../infrastructure/workspace-auth.port';
 import { WORKSPACE_AUTH } from '../../organizations.di-tokens';
@@ -15,6 +16,7 @@ export class CreateWorkspaceCommandHandler
   ) {}
 
   async execute(command: CreateWorkspaceCommand): Promise<AggregateID> {
+    requireOrganization(command.organizationId);
     const workspace = await this.workspaces.create(command.headers, {
       name: command.name,
       organizationId: command.organizationId,

@@ -11,6 +11,8 @@ import { AddWorkspaceMemberCommand } from '../commands/add-workspace-member/add-
 import { AddWorkspaceMemberCommandHandler } from '../commands/add-workspace-member/add-workspace-member.command-handler';
 import { CancelInvitationCommand } from '../commands/cancel-invitation/cancel-invitation.command';
 import { CancelInvitationCommandHandler } from '../commands/cancel-invitation/cancel-invitation.command-handler';
+import { CreateWorkspaceCommand } from '../commands/create-workspace/create-workspace.command';
+import { CreateWorkspaceCommandHandler } from '../commands/create-workspace/create-workspace.command-handler';
 import { DeleteWorkspaceCommand } from '../commands/delete-workspace/delete-workspace.command';
 import { DeleteWorkspaceCommandHandler } from '../commands/delete-workspace/delete-workspace.command-handler';
 import { RejectInvitationCommand } from '../commands/reject-invitation/reject-invitation.command';
@@ -27,8 +29,12 @@ import { GetInvitationQuery } from '../queries/get-invitation/get-invitation.que
 import { GetInvitationQueryHandler } from '../queries/get-invitation/get-invitation.query-handler';
 import { ListMyInvitationsQuery } from '../queries/list-my-invitations/list-my-invitations.query';
 import { ListMyInvitationsQueryHandler } from '../queries/list-my-invitations/list-my-invitations.query-handler';
+import { ListMyInvitationsPageQuery } from '../queries/list-my-invitations-page/list-my-invitations-page.query';
+import { ListMyInvitationsPageQueryHandler } from '../queries/list-my-invitations-page/list-my-invitations-page.query-handler';
 import { ListWorkspaceMembersQuery } from '../queries/list-workspace-members/list-workspace-members.query';
 import { ListWorkspaceMembersQueryHandler } from '../queries/list-workspace-members/list-workspace-members.query-handler';
+import { ListWorkspacesQuery } from '../queries/list-workspaces/list-workspaces.query';
+import { ListWorkspacesQueryHandler } from '../queries/list-workspaces/list-workspaces.query-handler';
 import { membershipAccessPolicyFake } from './organizations-collaborators.spec-support';
 import {
   invitationAuthFake,
@@ -43,8 +49,8 @@ import {
  * A credential pinned to some organizations, on the routes that name a
  * workspace or an invitation and no organization. Each use case is built with
  * the real `CredentialReachPolicy` over ports that throw when they are called,
- * so one that reached Better Auth before it was refused fails here. The same
- * through HTTP is in `e2e/tests/api/api-tokens.spec.ts`.
+ * so one that reached Better Auth before it was refused fails here. Each
+ * route through HTTP is in `e2e/tests/api/api-tokens.spec.ts`.
  */
 
 const headers = { authorization: 'Bearer token' };
@@ -199,6 +205,46 @@ it('a session or a credential with no pin costs no read: the ports would throw',
     await expect(reach.requireWorkspace(scope, 'workspace-1')).resolves.toBeUndefined();
     await expect(reach.requireInvitation(scope, 'invitation-1')).resolves.toBeUndefined();
   }
+});
+
+it('reads a page of invitations within the pin', async () => {
+  const invitations = invitationRepositoryFake({
+    findPendingForEmail: async () => ({ items: [], total: 0, next: null }),
+  });
+  const handler = new ListMyInvitationsPageQueryHandler(invitations);
+  for (const [resourceScope, allowed] of [
+    [pinned, [HERE]],
+    [undefined, null],
+  ] as const) {
+    await handler.execute(
+      new ListMyInvitationsPageQuery({
+        email: 'ada@example.com',
+        emailVerified: true,
+        resourceScope,
+        page: { limit: 10 },
+      }),
+    );
+    expect(invitations.findPendingForEmail).toHaveBeenLastCalledWith(
+      { email: 'ada@example.com', allowed },
+      expect.objectContaining({ limit: 10 }),
+    );
+  }
+});
+
+// Regression: with no organization named, Better Auth took its session's, which a
+// credential pinned to several says nothing of.
+it('asks for an organization rather than take the session’s', async () => {
+  const workspaces = workspaceAuthFake();
+  await expect(
+    new CreateWorkspaceCommandHandler(workspaces).execute(
+      new CreateWorkspaceCommand({ headers, name: 'New', organizationId: null }),
+    ),
+  ).rejects.toMatchObject({ code: 'TENANT_001' });
+  await expect(
+    new ListWorkspacesQueryHandler(workspaces).execute(
+      new ListWorkspacesQuery({ headers, organizationId: null }),
+    ),
+  ).rejects.toMatchObject({ code: 'TENANT_001' });
 });
 
 /** Routes that reach no organization that is there already, and why the pin has nothing to hold. */

@@ -30,7 +30,8 @@ export class ListMyInvitationsHttpController {
   @RequireScopes('invitations:read')
   @ApiOperation({
     summary: "List the caller's pending invitations",
-    description: 'Those sent to the caller’s own email address that they have not answered.',
+    description:
+      'Those sent to the caller’s own email address that they have not answered. A credential restricted to some organizations sees only theirs.',
   })
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
   listMine(
