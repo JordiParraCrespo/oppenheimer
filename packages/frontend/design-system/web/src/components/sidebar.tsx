@@ -426,7 +426,6 @@ function SidebarListHead({
 function SortableSidebarSection({
   id,
   label,
-  disabled,
   className,
   children,
   ...props
@@ -434,9 +433,8 @@ function SortableSidebarSection({
   id: string;
   /** The section's name, for the lifted copy and what a screen reader hears. */
   label: string;
-  disabled?: boolean;
 }) {
-  const { node, control } = useSortableControl({ id, data: { type: 'sidebar-section', label }, disabled });
+  const { node, control } = useSortableControl({ id, data: { type: 'sidebar-section', label } });
   // Only the pointer lifts from the head: Space on the fold label (the
   // control) lifts from the keyboard, so no key the head's buttons see is
   // ever stopped, Escape and the console's shortcuts included.

@@ -521,13 +521,12 @@ function slideOnReorder(live: boolean) {
  * a bigger box than the handle (the whole card), the keyboard's on the
  * handle, so Space or Enter on a control inside the box never lifts it.
  */
-function useSortableItem({ id, data, disabled }: { id: string; data?: DragData; disabled?: boolean }) {
+function useSortableItem({ id, data }: { id: string; data?: DragData }) {
   const reduced = React.useContext(ReducedMotion);
   const live = React.useContext(LiveOrder);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id,
     data,
-    disabled,
     transition: reduced ? null : { duration: SLIDE_MS, easing: EASE_STANDARD },
     ...slideOnReorder(live),
   });
@@ -549,13 +548,12 @@ function useSortableItem({ id, data, disabled }: { id: string; data?: DragData; 
 function SortableItem({
   id,
   data,
-  disabled,
   className,
   style,
   children,
   ...props
-}: Omit<React.ComponentProps<'div'>, 'id'> & { id: string; data?: DragData; disabled?: boolean }) {
-  const { ref, handleProps, style: slide, isDragging } = useSortableItem({ id, data, disabled });
+}: Omit<React.ComponentProps<'div'>, 'id'> & { id: string; data?: DragData }) {
+  const { ref, handleProps, style: slide, isDragging } = useSortableItem({ id, data });
   return (
     <div
       ref={ref}

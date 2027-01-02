@@ -35,13 +35,11 @@ function CommandDialog({
   description = "Search for a command to run...",
   children,
   className,
-  showCloseButton = false,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
   title?: string;
   description?: string;
   className?: string;
-  showCloseButton?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -55,7 +53,7 @@ function CommandDialog({
           "top-[14vh] translate-y-0 gap-0 overflow-hidden rounded-2xl! p-0 shadow-modal sm:max-w-[560px]",
           className,
         )}
-        showCloseButton={showCloseButton}
+        showCloseButton={false}
       >
         {/* The children are CommandInput/List/Item, which read cmdk's context —
             without this wrapper they throw on mount. */}
