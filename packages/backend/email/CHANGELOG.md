@@ -1,5 +1,24 @@
 # @oppenheimer/backend-email
 
+## 0.3.1
+
+### Patch Changes
+
+- d11d683: An email is turned into its HTML in one place and a provider only delivers it, so SMTP and Resend send the same mail. Resend no longer has a default sender of its own; both use the one the API's config sets.
+- 5c404cf: Operational logs that were prose are structured records with a fixed message, built by typed builders beside what logs them. An account's address, a mail's recipient and subject, a request's query string, a model provider's answer and a database error's parameters no longer reach the log in production, and a mail refused for rate is reported once, by the worker that holds the queue. `backend-agents` exports `completionFailureOf`, the kind of a failed completion without its words; the outbox's `logger` option is handed typed events instead of strings. A record logged with a stack keeps its own text as the line's `msg`, with the stack under `err`; the stack had taken its place. A caught error is logged through `loggedError` and `loggedStack` (`backend-ddd`, also exported by `backend-core`): 500 characters of message and 8,000 of stack at most, a database error whose message can quote a value named by its SQLSTATE, and a model provider's failure by its kind. An error whose message quotes private text says what a log may hold in `logText()`, which `LlmError` and `BotCompletionError` do.
+- 22b5c58: An API token pinned to an organization is revoked when the organization is
+  deleted, by its owner or with the owner's account. It was already refused
+  (`TOKEN_003`), but stayed listed as active and counted against the limit. The
+  tokens of organizations deleted before this release are refused as before, and
+  stay listed until their owner revokes them.
+
+  A new organization's Unassigned project is owed on the outbox, so one whose
+  creation fails is tried again; it may appear a moment after the organization. A
+  GitHub or Slack webhook, or a bot's home, over its size limit answers
+  `GENERIC.PAYLOAD_TOO_LARGE` with its 413, and the logs of readiness, the
+  capabilities, email jobs, ticket sockets and upstream limits are fixed messages
+  with what they are about in fields of their own.
+
 ## 0.3.0
 
 ### Minor Changes
