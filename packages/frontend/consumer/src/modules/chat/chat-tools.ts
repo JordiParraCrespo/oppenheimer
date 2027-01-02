@@ -1,4 +1,4 @@
-import { commandLine } from '@oppenheimer/shared';
+import { capitalised, commandLine } from '@oppenheimer/shared';
 import type { ChatItemTodo, ChatToolItemType } from '@oppenheimer/shared/schemas/chat-item';
 
 /**
@@ -197,7 +197,7 @@ export function humaniseToolName(name: string): string {
     .filter(Boolean)
     .map((word) => (/^[A-Z0-9]+$/.test(word) && word.length > 1 ? word : word.toLowerCase()));
   const sentence = words.join(' ');
-  return sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : name;
+  return capitalised(sentence) || name;
 }
 
 /** `mcp__<server>__<tool>`, split; the whole name as the tool when it is not one. */
@@ -206,8 +206,8 @@ export function mcpParts(name: string): { server: string; name: string } {
   return match ? { server: match[1] ?? '', name: match[2] ?? name } : { server: '', name };
 }
 
-/** How claude.ai's own connectors are prefixed in a server's name (`claude_ai_Google_Drive`). */
-const CONNECTOR_PREFIX = /^claude_ai_/;
+/** Where a server came from, before its name: claude.ai's connectors (`claude_ai_Google_Drive`), a plugin (`plugin_design_figma`). */
+const SERVER_ORIGIN = /^(?:claude_ai|plugin_[^_]+)_/;
 
 /** The words a server's name is not read well by rule in: small ones inside it, and a brand's own case. */
 const SERVER_WORDS: ReadonlyMap<string, string> = new Map([
@@ -226,14 +226,11 @@ const SERVER_WORDS: ReadonlyMap<string, string> = new Map([
 export function mcpServerLabel(toolName: string): string | null {
   const { server } = mcpParts(toolName);
   const words = server
-    .replace(CONNECTOR_PREFIX, '')
+    .replace(SERVER_ORIGIN, '')
     .split(/[\s_-]+/)
     .filter(Boolean);
   if (words.length === 0) return null;
-  const label = words.map(
-    (word) => SERVER_WORDS.get(word) ?? word.charAt(0).toUpperCase() + word.slice(1),
-  );
-  return label.join(' ');
+  return words.map((word) => SERVER_WORDS.get(word) ?? capitalised(word)).join(' ');
 }
 
 /**

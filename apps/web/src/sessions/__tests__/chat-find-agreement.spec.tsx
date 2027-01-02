@@ -87,6 +87,8 @@ const QUERIES = [
   'istanbul',
   'note',
   'next. ·',
+  'next. then',
+  'mdx',
 ];
 
 const reply = (id: string, text: string, note = false): ChatStep => ({
@@ -104,7 +106,11 @@ const turn: Turn = {
   steps: [
     reply('r1', REPLY),
     // The chat marks it `sessions.chat.note`, which is no word of the agent's.
-    reply('n1', 'The **build** is next.', true),
+    reply(
+      'n1',
+      'Then [the docs](https://a.dev).\n\n```mdx\n# hi\n```\n\nThe **build** is next.\n\nThen the release.',
+      true,
+    ),
     reply('r2', 'Done with the build.'),
   ],
   model: null,

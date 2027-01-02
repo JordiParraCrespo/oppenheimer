@@ -155,7 +155,7 @@ const SETTLED_KINDS = new Set<ChatBlock['kind']>([
 
 /**
  * What a folded turn shows: its cards, and its answer, the words it said
- * after its last piece of work, every one of them, since one message's text
+ * after its last piece of work or note, every one of them, since one message's text
  * blocks arrive as replies of their own. The cards it closes on do not end
  * the answer.
  */
@@ -164,7 +164,7 @@ export function foldedBlocks(blocks: ChatBlock[]): ChatBlock[] {
   return blocks.filter((block) => answer.has(block) || SETTLED_KINDS.has(block.kind));
 }
 
-/** A turn's answer: its reply blocks after its last piece of work, in order. */
+/** A turn's answer: its reply blocks after its last piece of work, in order. A note is part of the work. */
 function answerOf(blocks: ChatBlock[]): Extract<ChatBlock, { kind: 'reply' }>[] {
   const answer: Extract<ChatBlock, { kind: 'reply' }>[] = [];
   for (let index = blocks.length - 1; index >= 0; index--) {

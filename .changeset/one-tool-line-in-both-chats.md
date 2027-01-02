@@ -17,7 +17,8 @@ host, and a session's tells a web search from a page it opened. The design
 system's `ToolCallGroup`, `ToolCallRow`, `ToolCallLive`, `ReasoningRow`,
 `SubagentRunCard` and `SubagentRow` are gone: a `Trace` draws them all.
 
-A run of one kind says what it did ("Ran 3 commands") and a mix "Used 4 tools".
+A run of one kind says what it did ("Ran 3 commands") and a mix in a
+bot's chat "Used 4 tools".
 A bot's step now carries what became of a call that answered without an error
 (`outcome`): one waiting on a card reads "Asked to run", and one that did
 not do its work, or may not have (its host refused it, was offline or never

@@ -2631,6 +2631,27 @@ describe('a turn the agent left without a word', () => {
     expect(typed).toEqual(['Never mind, ship it', '\r']);
   });
 
+  // Breaks if any note in a turn, and not only a last one, reads as being cut off.
+  it('says nothing of a turn whose last call answered after a note', () => {
+    const chat = new SessionChat();
+    chat.apply({
+      reset: true,
+      entries: [
+        sent,
+        JSON.stringify(
+          assistant('a1', [{ type: 'thinking', thinking: 'Tests next.', note: true }]),
+        ),
+        JSON.stringify(assistant('a2', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])),
+        JSON.stringify(user('u2', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }])),
+      ],
+    });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    const last = chat.snapshot().turns.at(-1);
+    expect(last?.working).toBe(false);
+    expect(last?.steps.map((step) => step.kind)).toEqual(['reply', 'tool']);
+  });
+
   it('says a turn killed in the middle of a call was cut off, the call with it', () => {
     const chat = new SessionChat();
     chat.apply({

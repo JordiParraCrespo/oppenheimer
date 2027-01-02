@@ -116,6 +116,27 @@ describe('summaryOf', () => {
     expect(isOneSort(callsOf(bash, read))).toBe(false);
   });
 
+  // Breaks if the line counts calls where it says files: the turn's own card lists one.
+  it('counts a file worked on twice once, and every command', () => {
+    const edit: Parameters<typeof callsOf>[0] = ['Edit', { file_path: 'a.ts' }];
+    expect(summaryOf(callsOf(edit, edit, bash, bash), t)).toBe(
+      'sessions.chat.summary.edit 1, common.chat.tools.group.command 2',
+    );
+  });
+
+  // Breaks if two apps, or two tools of no app, are counted as one.
+  it('counts each connected app and each tool of no app on its own', () => {
+    const apps = callsOf(['mcp__github__get_issue', {}], ['mcp__linear__get_issue', {}]);
+    expect(summaryOf(apps, t)).toBe(
+      'sessions.chat.summary.called GitHub 1, sessions.chat.summary.called Linear 1',
+    );
+    const tools = callsOf(['Skill', {}], ['Other', {}]);
+    expect(summaryOf(tools, t)).toBe(
+      'sessions.chat.summary.used Skill 1, sessions.chat.summary.used Other 1',
+    );
+    expect(isOneSort(tools)).toBe(false);
+  });
+
   it('starts only the first sort with a capital', () => {
     const words = echoTranslator((key) => (key.includes('read') ? 'Read 1 file' : 'Ran 1 command'));
     expect(summaryOf(callsOf(bash, read), words)).toBe('Ran 1 command, read 1 file');

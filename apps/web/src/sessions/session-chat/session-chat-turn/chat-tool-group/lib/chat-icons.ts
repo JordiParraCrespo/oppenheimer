@@ -30,7 +30,7 @@ const GLYPHS: Record<ChatToolIcon, LucideIcon> = {
   tool: Wrench,
 };
 
-/** The glyph a kind of call wears, on its line and on a group whose words are that kind's. */
+/** The glyph a kind of call wears, on its line and on a group that did one sort of work. */
 export function chatToolIcon(kind: ChatToolKind): LucideIcon {
   return GLYPHS[toolIcon(kind)];
 }

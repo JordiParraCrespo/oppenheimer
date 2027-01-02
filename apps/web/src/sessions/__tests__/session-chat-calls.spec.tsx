@@ -160,6 +160,59 @@ describe('a call in a session’s chat', () => {
     expect(lineOf('Claude in Chrome')?.textContent).toContain('Tabs context');
   });
 
+  // Breaks if a note is squeezed onto one line, as a list's preview is.
+  it('keeps a note’s paragraphs, and its links open', () => {
+    show(
+      JSON.stringify({
+        type: 'assistant',
+        uuid: 'n',
+        timestamp: at(21),
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'thinking',
+              thinking: 'Opened [PR 12](https://a.dev/12).\n\nTests next.',
+              note: true,
+            },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'PR 12' }).getAttribute('href')).toBe(
+      'https://a.dev/12',
+    );
+    expect(screen.getByText('Tests next.').textContent).toBe('Tests next. · sessions.chat.note');
+  });
+
+  // Breaks if every call of a connected app says the app and not what it acted on.
+  it('names what a connected app’s call acted on before the app', () => {
+    show(call('l', 'mcp__linear__get_issue', { id: 'WEB-214' }), result('l', 'ok'));
+    expect(lineOf('WEB-214')?.textContent).not.toContain('Linear');
+  });
+
+  // Breaks if a mix wears its first call's glyph, or one sort of work loses its own.
+  it('gives a group its work’s glyph, and a mix a plain one', () => {
+    const glyph = (words: RegExp) =>
+      screen.getByText(words).closest('[data-slot="trace-step"]')?.querySelector('svg')?.outerHTML;
+    show(
+      call('a', 'Bash', { command: 'pnpm test' }),
+      result('a', 'ok'),
+      call('b', 'Bash', { command: 'pnpm build' }),
+      result('b', 'ok'),
+    );
+    const commands = glyph(/^common\.chat\.tools\.group\.command/);
+    expect(commands).toContain('terminal');
+    cleanup();
+    show(
+      call('a', 'Bash', { command: 'pnpm test' }),
+      result('a', 'ok'),
+      call('b', 'Edit', { file_path: 'a.ts', old_string: 'a', new_string: 'b' }),
+      result('b', 'ok'),
+    );
+    expect(glyph(/^common\.chat\.tools\.group\.command/)).toContain('wrench');
+  });
+
   it('names a page by its address, whole in its tooltip', () => {
     show(call('p', 'WebFetch', { url: 'https://www.bun.sh/docs' }), result('p', 'Docs'));
     expect(screen.getByText('bun.sh/docs').getAttribute('title')).toBe('https://www.bun.sh/docs');

@@ -302,8 +302,8 @@ function render(tokens: MarkdownToken[], ctx: Context, prefix: string): ReactNod
  * a new tab, and only web and mail addresses kept. `base` is the page a
  * relative link or a `#fragment` resolves against; without it such a link is
  * its text. It draws the elements alone: the caller sets them in the type
- * that styles them (`Prose`, `ChatReply`). `caret` puts a write head after
- * the last words of text still being written; a half-written source (an
+ * that styles them (`Prose`, `ChatReply`). `caret` puts a write head, or
+ * a mark on the whole text, after the last words; a half-written source (an
  * open fence, a table's first row) renders as far as it goes.
  */
 export function Markdown({
@@ -314,7 +314,7 @@ export function Markdown({
 }: {
   source: string;
   base?: string;
-  /** A write head (`StreamingCaret`) after the last words, for text still being written. */
+  /** What follows the last words: a write head (`StreamingCaret`) on text still being written, or a mark on the whole text. */
   caret?: ReactNode;
   /**
    * Draws a fenced block (a chat's `ChatCode`); left out, the block is plain with a copy button.

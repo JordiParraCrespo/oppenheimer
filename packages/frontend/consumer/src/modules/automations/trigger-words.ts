@@ -5,6 +5,7 @@ import {
   wallClock,
   weekdayDate,
 } from '@oppenheimer/frontend-core/kernel';
+import { uncapitalised } from '@oppenheimer/shared';
 import {
   type CronClock,
   type CronDayWords,
@@ -227,7 +228,7 @@ export function eventLabel(event: GithubEventType, t: TFunction): string {
 function eventText(event: GithubEventType, t: TFunction): string {
   const label = eventLabel(event, t);
   return t('automations.trigger.event', {
-    event: label.charAt(0).toLocaleLowerCase() + label.slice(1),
+    event: uncapitalised(label),
   });
 }
 

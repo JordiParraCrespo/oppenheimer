@@ -5,6 +5,7 @@ import {
   mcpServerLabel,
 } from '@oppenheimer/frontend-consumer';
 import { webSearchWords } from '@oppenheimer/frontend-web';
+import { uncapitalised } from '@oppenheimer/shared';
 import type { TFunction } from 'i18next';
 
 /**
@@ -89,7 +90,7 @@ export function liveWords(call: ChatToolCall, t: TFunction): string {
 /** Whether a call's words already say what it acted on, so nothing is drawn after them. */
 export const wordsNameTarget = (call: ChatToolCall): boolean => wordKindOf(call) === 'webSearch';
 
-/** The words that count the calls of a kind; a kind with none here is counted by its tool's name. */
+/** The words that count the calls of a kind; a kind with none here is counted by its connected app's name, or its tool's. */
 const COUNT_WORDS = {
   command: 'common.chat.tools.group.command',
   page: 'common.chat.tools.group.page',
@@ -113,34 +114,34 @@ function sortOf(call: ChatToolCall): string {
   return `${kind}:${mcpServerLabel(call.name) ?? call.label}`;
 }
 
-/** One sort of work in a group: a call of it, and how many there are. */
-interface CallSort {
-  call: ChatToolCall;
-  count: number;
-}
+/** The kinds whose words count files, where a file worked on twice is one. */
+const FILE_KINDS: ReadonlySet<WordKind> = new Set(['read', 'edit', 'write']);
 
 /** The sorts of work in a group, in the order the agent first came to each. */
-function sortsOf(calls: readonly ChatToolCall[]): CallSort[] {
-  const sorts = new Map<string, CallSort>();
+function sortsOf(calls: readonly ChatToolCall[]): ChatToolCall[][] {
+  const sorts = new Map<string, ChatToolCall[]>();
   for (const call of calls) {
     const sort = sorts.get(sortOf(call));
-    if (sort) sort.count += 1;
-    else sorts.set(sortOf(call), { call, count: 1 });
+    if (sort) sort.push(call);
+    else sorts.set(sortOf(call), [call]);
   }
   return [...sorts.values()];
 }
 
 /** What the calls of one sort did: "Ran 3 commands", "Called Claude in Chrome 2 times", "Used Skill". */
-function countWords({ call, count }: CallSort, t: TFunction): string {
+function countWords(calls: readonly ChatToolCall[], t: TFunction): string {
+  const [call] = calls;
+  if (!call) return '';
   const kind = wordKindOf(call);
+  const count = FILE_KINDS.has(kind)
+    ? new Set(calls.map(({ target, id }) => target ?? id)).size
+    : calls.length;
   if (isCounted(kind)) return t(COUNT_WORDS[kind], { count });
   const app = mcpServerLabel(call.name);
   return app
     ? t('sessions.chat.summary.called', { name: app, count })
     : t('sessions.chat.summary.used', { name: call.label, count });
 }
-
-const lowerFirst = (words: string): string => words.charAt(0).toLocaleLowerCase() + words.slice(1);
 
 /** Whether a group did one sort of work, and so wears that work's glyph. */
 export const isOneSort = (calls: readonly ChatToolCall[]): boolean => sortsOf(calls).length === 1;
@@ -150,9 +151,9 @@ export const isOneSort = (calls: readonly ChatToolCall[]): boolean => sortsOf(ca
  * in Chrome 2 times, ran 1 command". Past a few sorts the rest are a count.
  */
 export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
-  const named = sortsOf(calls).slice(0, NAMED_SORTS);
-  const words = named.map((sort) => countWords(sort, t));
-  const rest = calls.length - named.reduce((sum, { count }) => sum + count, 0);
+  const sorts = sortsOf(calls);
+  const words = sorts.slice(0, NAMED_SORTS).map((sort) => countWords(sort, t));
+  const rest = sorts.slice(NAMED_SORTS).flat().length;
   if (rest > 0) words.push(t('sessions.chat.summary.more', { count: rest }));
-  return words.map((part, index) => (index === 0 ? part : lowerFirst(part))).join(', ');
+  return words.map((part, index) => (index === 0 ? part : uncapitalised(part))).join(', ');
 }

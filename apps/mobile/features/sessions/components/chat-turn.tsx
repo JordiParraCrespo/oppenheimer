@@ -11,6 +11,7 @@ const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
  * One turn of the session's chat: what you sent, on the right; the work the
  * agent did folded to one line ("Worked for 1m 13s · 8 steps"); then what it
  * said, as Markdown, and its recap, left while you were away or asked for.
+ * What it told you between two calls is marked as the summary it is.
  * Any other command the CLI answered itself shows its output.
  */
 export function ChatTurn({
@@ -24,6 +25,7 @@ export function ChatTurn({
     steps: (count: number) => string;
     interrupted: string;
     recap: string;
+    note: string;
   };
 }) {
   const work = workOf(turn);
@@ -49,9 +51,10 @@ export function ChatTurn({
       {turn.steps.map((step) => {
         if (step.kind === 'reply') {
           return (
-            <ChatMarkdown key={step.id} className="pr-2">
-              {step.text}
-            </ChatMarkdown>
+            <View key={step.id}>
+              <ChatMarkdown className="pr-2">{step.text}</ChatMarkdown>
+              {step.note ? <Text variant="caption">{labels.note}</Text> : null}
+            </View>
           );
         }
         if (step.kind === 'output') {

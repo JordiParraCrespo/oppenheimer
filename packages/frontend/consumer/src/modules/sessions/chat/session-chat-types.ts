@@ -237,7 +237,7 @@ export interface ChatTurn {
    * does not send the counts.
    */
   output?: { tokens: number; ms: number };
-  /** The last turn, while the agent has not answered in words or a call is
-   * open, until its screen shows it back at its prompt (`endLeftTurns`). */
+  /** The last turn, while the agent has not answered in words (a note on the
+   * way is no answer) or a call is open, until its screen shows it back at its prompt (`endLeftTurns`). */
   working: boolean;
 }

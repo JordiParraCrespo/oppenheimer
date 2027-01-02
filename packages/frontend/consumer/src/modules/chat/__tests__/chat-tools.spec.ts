@@ -125,6 +125,7 @@ describe('mcpServerLabel', () => {
   it('is the connected app as a name, and none for a tool of no server', () => {
     expect(mcpServerLabel('mcp__claude-in-chrome__browser_batch')).toBe('Claude in Chrome');
     expect(mcpServerLabel('mcp__claude_ai_Google_Drive__search_files')).toBe('Google Drive');
+    expect(mcpServerLabel('mcp__plugin_design_figma__get_file')).toBe('Figma');
     expect(mcpServerLabel('mcp__github__get_issue')).toBe('GitHub');
     expect(mcpServerLabel('mcp__constructor__run')).toBe('Constructor');
     expect(mcpServerLabel('Skill')).toBeNull();

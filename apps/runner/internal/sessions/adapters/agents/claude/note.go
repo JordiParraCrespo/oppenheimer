@@ -2,8 +2,9 @@ package claude
 
 import (
 	"encoding/base64"
-	"encoding/binary"
 	"strings"
+
+	"google.golang.org/protobuf/encoding/protowire"
 )
 
 // narrationKind is what a signature calls a note the agent wrote for the
@@ -14,15 +15,7 @@ const narrationKind = "narration"
 // Where a thinking block's signature says its kind: field 8 of field 1 of
 // field 2. Anthropic documents the signature as opaque. Claude Code 2.1.358
 // reads the kind from here, and its transcript says it nowhere else.
-var kindPath = []uint64{2, 1, 8}
-
-// The protobuf wire types a signature is made of.
-const (
-	wireVarint  = 0
-	wireFixed64 = 1
-	wireBytes   = 2
-	wireFixed32 = 5
-)
+var kindPath = []protowire.Number{2, 1, 8}
 
 // isNote is whether a thinking block is a note to the person. A signature that
 // does not read as expected is the agent's thinking, which the chat folds.
@@ -31,9 +24,9 @@ func isNote(signature string) bool {
 	if err != nil {
 		return false
 	}
-	for _, field := range kindPath {
+	for _, number := range kindPath {
 		var ok bool
-		if message, ok = bytesField(message, field); !ok {
+		if message, ok = bytesField(message, number); !ok {
 			return false
 		}
 	}
@@ -43,39 +36,20 @@ func isNote(signature string) bool {
 // bytesField is the last value of a length-delimited field of a protobuf
 // message, which is the one that counts when a field is repeated. None when
 // the message has no such field or does not parse to its end.
-func bytesField(message []byte, want uint64) (value []byte, found bool) {
+func bytesField(message []byte, want protowire.Number) (value []byte, found bool) {
 	for len(message) > 0 {
-		tag, n := binary.Uvarint(message)
-		if n <= 0 {
+		number, kind, n := protowire.ConsumeTag(message)
+		if n < 0 {
 			return nil, false
 		}
 		message = message[n:]
-		var size uint64
-		switch tag & 7 {
-		case wireVarint:
-			_, n = binary.Uvarint(message)
-			if n <= 0 {
-				return nil, false
-			}
-			size = uint64(n)
-		case wireFixed64:
-			size = 8
-		case wireFixed32:
-			size = 4
-		case wireBytes:
-			size, n = binary.Uvarint(message)
-			if n <= 0 {
-				return nil, false
-			}
-			message = message[n:]
-		default:
+		size := protowire.ConsumeFieldValue(number, kind, message)
+		if size < 0 {
 			return nil, false
 		}
-		if size > uint64(len(message)) {
-			return nil, false
-		}
-		if tag>>3 == want && tag&7 == wireBytes {
-			value, found = message[:size], true
+		if number == want && kind == protowire.BytesType {
+			value, _ = protowire.ConsumeBytes(message)
+			found = true
 		}
 		message = message[size:]
 	}

@@ -270,6 +270,15 @@ describe('answerTextOf', () => {
     expect(answerTextOf(blocks)).toBe('Fixed.');
     expect(foldedBlocks(blocks).map((block) => block.kind)).toEqual(['reply']);
   });
+
+  // Breaks if a note is passed over, so that words said before more work read as the answer.
+  it('has no answer in a turn that ends on a note', () => {
+    const turn = turnOf([
+      { type: 'text', text: 'Reading the config first.' },
+      { type: 'thinking', thinking: 'Found it. Fixing the import.', note: true },
+    ]);
+    expect(answerTextOf(blocksOf(turn))).toBe('');
+  });
 });
 
 describe('the markers', () => {

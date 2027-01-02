@@ -240,7 +240,7 @@ function isCompaction(step: ChatStep): boolean {
   return step.kind === 'notice' && step.notice === 'compacted';
 }
 
-/** The last turn is the agent's while a call is open or it has not answered in words. */
+/** The last turn is the agent's while a call is open or it has not answered in words; a note on the way is no answer. */
 function isWorking(turn: ChatTurn): boolean {
   // A model change says nothing about whether the agent is done, and neither does an aside.
   const tail = turn.steps.filter((step) => step.kind !== 'model' && !isAside(step)).at(-1);
