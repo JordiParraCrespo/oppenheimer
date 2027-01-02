@@ -5,7 +5,6 @@
   "apps/extension/src/sessions/report.ts": 1,
   "apps/mcp/src/server.ts": 1,
   "apps/mobile/app/(app)/_layout.tsx": 1,
-  "apps/web/src/auth/lib/consent.ts": 1,
   "packages/backend/agents/src/claude/claude-host-bot-engine.ts": 1,
   "packages/backend/authz/src/ability/can-access-row.ts": 1,
   "packages/backend/authz/src/grants/can-grant.ts": 1,

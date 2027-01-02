@@ -95,7 +95,7 @@ test('a Hermes session starts hermes with its task, and its conversation reads a
   ).toBeVisible();
   await expect(page.getByText('had no initial value.')).toBeVisible();
   // The turn's work, folded under its reply: the command Hermes ran, as Bash.
-  await page.getByRole('button', { name: /Worked for/ }).click();
+  await page.getByRole('button', { name: /^Worked/ }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   // A row Hermes writes after the page opened arrives on its own.

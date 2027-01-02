@@ -6,10 +6,11 @@ import { AuthPanel } from '@/auth/auth-panel/auth-panel';
  * The walk into the console: the sign-in forms under `_public` and the
  * first-run steps under `onboarding`, one layout so their chrome does not
  * drift. The column width and legal line are route `staticData` that
- * `AuthLayout` reads off the innermost match.
+ * `AuthLayout` reads off the innermost match. The desktop app's sign-in page
+ * (`desktop-sign-in`) is here for the chrome, and has no guard.
  *
  * `_auth` is chrome, not a gate: `_public` turns a signed-in visitor away
- * and `onboarding` a signed-out one, so each child carries its own guard. A
+ * and `onboarding` a signed-out one, so those two carry their own guards. A
  * `redirectSignedIn` here would bounce the account `_authenticated` sends to
  * `/onboarding` for having no workspace, closing the recovery path.
  */

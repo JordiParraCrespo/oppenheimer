@@ -243,15 +243,18 @@ describe('account selection', () => {
 
   // A sign-in while a tab acts as Bob must become the device's default: that
   // is what adding an account is.
-  it('ignores the header on routes that make a session', async () => {
-    const { request, passed, response } = await run({
-      url: '/api/auth/sign-in/email',
-      method: 'POST',
-      headers: named(BOB),
-    });
-    expect(passed).toBe(true);
-    expect(request.actingAccount).toBeUndefined();
-    response.setHeader('set-cookie', `${MAIN}=new; Path=/`);
-    expect(response.getHeader('set-cookie')).toBe(`${MAIN}=new; Path=/`);
-  });
+  it.each(['/api/auth/sign-in/email', '/api/auth/desktop-sign-in/exchange'])(
+    'ignores the header on a route that makes a session: %s',
+    async (url) => {
+      const { request, passed, response } = await run({
+        url,
+        method: 'POST',
+        headers: named(BOB),
+      });
+      expect(passed).toBe(true);
+      expect(request.actingAccount).toBeUndefined();
+      response.setHeader('set-cookie', `${MAIN}=new; Path=/`);
+      expect(response.getHeader('set-cookie')).toBe(`${MAIN}=new; Path=/`);
+    },
+  );
 });

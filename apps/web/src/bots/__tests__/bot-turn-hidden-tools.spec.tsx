@@ -5,7 +5,7 @@ import {
   type ChatTurnBlock,
 } from '@oppenheimer/frontend-consumer';
 import type { BotTurnStatus } from '@oppenheimer/shared/schemas/bot';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotTurn } from '../bot-transcript/bot-turn';
 import { ToolCallsShownContext } from '../hooks/use-tool-calls-shown';
@@ -23,7 +23,10 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const at = new Date('2026-11-10T08:00:00Z');
 
@@ -54,7 +57,12 @@ const ranTools = new BotMessageEntity(
   at,
 );
 
-function draw(status: BotTurnStatus, answer: BotMessageEntity[], onRetry?: () => void) {
+function draw(
+  status: BotTurnStatus,
+  answer: BotMessageEntity[],
+  onRetry?: () => void,
+  onReact?: (messageId: string, emoji: string | null) => void,
+) {
   const block: ChatTurnBlock = { key: 't1', turnId: 't1', turn: turn(status), asked: [], answer };
   render(
     <ToolCallsShownContext value={false}>
@@ -66,6 +74,7 @@ function draw(status: BotTurnStatus, answer: BotMessageEntity[], onRetry?: () =>
         subagents={{}}
         images={() => null}
         onRetry={onRetry}
+        onReact={onReact}
       />
     </ToolCallsShownContext>,
   );
@@ -94,11 +103,43 @@ describe('BotTurn with tool calls hidden', () => {
    * still trails how long it worked, its model and tokens, so the default
    * view reads as a log rather than a conversation.
    */
-  it('trails a reply with its actions alone: no time, model or tokens', () => {
+  it('trails nothing under a reply: no time, model or tokens', () => {
     draw('completed', [replied], () => {});
-    expect(screen.getByRole('button', { name: 'bots.chat.copyReply' })).toBeTruthy();
+    expect(document.querySelector('[data-slot="message-trail"]')).toBeNull();
     expect(screen.queryByText(/glm-5/)).toBeNull();
     expect(screen.queryByText(/bots\.chat\.workedFor|bots\.chat\.tokens/)).toBeNull();
+  });
+
+  /**
+   * What breaks this: a message of the bot's with no bar of its own, a bar
+   * that copies or reacts to other words than the ones it floats over, or
+   * Retry on every one of them rather than on the last.
+   */
+  it('puts react and copy on each thing the bot said, and Retry on the last', () => {
+    const onRetry = vi.fn();
+    const onReact = vi.fn();
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    draw('completed', [began, ranTools, replied], onRetry, onReact);
+
+    const bars = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="chat-message-actions"]'),
+    ].map((message) => within(message));
+    expect(bars).toHaveLength(2);
+    const [first, last] = bars as [(typeof bars)[0], (typeof bars)[0]];
+
+    expect(first.getByText('Looking.')).toBeTruthy();
+    expect(first.queryByRole('button', { name: 'bots.chat.retry' })).toBeNull();
+    fireEvent.click(first.getByRole('button', { name: 'bots.chat.copyReply' }));
+    expect(writeText).toHaveBeenCalledWith('Looking.');
+
+    fireEvent.click(last.getByRole('button', { name: 'bots.chat.retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    fireEvent.click(last.getByRole('button', { name: 'common.chat.emoji.react' }));
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'common.chat.emoji.reactWith' })[0] as HTMLElement,
+    );
+    expect(onReact).toHaveBeenCalledWith('m1', expect.any(String));
   });
 
   it('trails the time, model and tokens once the tool calls are shown', () => {
@@ -141,6 +182,7 @@ describe('BotTurn with tool calls hidden', () => {
   });
 });
 
+const began = new BotMessageEntity('m0', 't1', 'assistant', 'Looking.', [], at);
 const replied = new BotMessageEntity('m1', 't1', 'assistant', 'All set.', [], at);
 
 const running = new BotMessageEntity(

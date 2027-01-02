@@ -60,7 +60,8 @@ export function RegisterScreen({
 
       <OAuthCallbackNotice code={oauthError} className="mb-4" />
 
-      {/* The one place a provider identity may become an account: these pass
+      {/* With the desktop app's page, the only place a provider identity may
+          become an account: these pass
           `sign-up`, which is what lifts the API's refusal. Without them the
           person the login screen sent here has no way to finish with the
           provider they started with. */}

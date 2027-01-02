@@ -25,17 +25,17 @@ const sessionLine = (thread: SessionThread | null | undefined) =>
  * words it is still writing with the write head after them. While it runs, a
  * live line says what it is doing, with its clock, and the subagents a
  * running `delegate` call has at work under it. Once it has ended, a trail
- * (`BotTurnTrail`); a failure says why and what helps (`BotTurnFailure`).
+ * (`BotTurnTrail`) where `turnTrail` gives it a line; a failure says why and what helps (`BotTurnFailure`).
  * Work the turn started that still runs after it is the
  * caller's to draw (`working`), in place of the live line; a turn queued
  * behind the one the bot is on draws neither (`current`), so the chat shows
- * one live line at a time; a turn that never reached its model has no trail,
- * and neither does one that only ran tools while the chat hides them.
+ * one live line at a time; a turn that never reached its model has no trail.
  *
  * Hidden tool calls (the default) make the chat read like a messenger: no
  * trace, a live line that only says the bot is thinking (no call named, no
- * clock, no subagents) and goes once its words stream in, and a trail of
- * actions with no time, model or tokens.
+ * clock, no subagents) and goes once its words stream in, and no trail under a
+ * finished reply, whose actions float over its words: only a stopped turn keeps
+ * one (Stopped), and a newest turn that said nothing (its Retry).
  *
  * In both views, what the bot says after it exchanged something with a session
  * stands under a line naming that session (`SessionLine`, placed by
@@ -98,7 +98,7 @@ export function BotTurn({
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
   const toolCallsShown = useToolCallsShownInChat();
   const threads = sessionThreads(block, Boolean(live));
-  const trail = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
+  const { line, retryOn } = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
 
   return (
     <div className="flex flex-col gap-4.5">
@@ -126,6 +126,8 @@ export function BotTurn({
               live={active}
               images={images}
               onReact={onReact}
+              onRetry={message.id === retryOn ? onRetry : undefined}
+              retrying={retrying}
               describeCommand={describeCommand}
             />,
           ]),
@@ -150,15 +152,8 @@ export function BotTurn({
             onOpenProviders={onOpenProviders}
           />
         ) : null}
-        {turn && !active && !silent && trail ? (
-          <BotTurnTrail
-            block={block}
-            turn={turn}
-            view={trail}
-            onRetry={onRetry}
-            retrying={retrying}
-            onReact={onReact}
-          />
+        {turn && !active && !silent && line ? (
+          <BotTurnTrail turn={turn} line={line} onRetry={onRetry} retrying={retrying} />
         ) : null}
       </div>
     </div>

@@ -85,7 +85,7 @@ test('the console reads a Claude Code session as a chat, live, and types into it
   // A settled turn folds its calls behind how long it worked; opened, the
   // agent's command is there.
   await expect(page.getByText('pnpm test wallet')).toBeHidden();
-  await page.getByRole('button', { name: /^Worked for/ }).click();
+  await page.getByRole('button', { name: /^Worked/ }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   // A line the agent writes after the page opened arrives on its own.

@@ -31,9 +31,11 @@ export type SocialProvider = 'google' | 'github';
  * an identity that already exists — including one that only exists as an
  * email/password account, which the API links on the way through. The intent
  * decides one thing: whether an unknown identity may become a new account.
- * Only the register screen passes `'sign-up'`.
+ * Only the register screen passes `'sign-up'`, and the desktop app's sign-in page
+ * when it was opened from there or has just been refused a sign-in.
  */
-export type SocialAuthIntent = 'sign-in' | 'sign-up';
+export const SOCIAL_AUTH_INTENTS = ['sign-in', 'sign-up'] as const;
+export type SocialAuthIntent = (typeof SOCIAL_AUTH_INTENTS)[number];
 
 /**
  * Each app builds a Better Auth client with the plugins its platform needs

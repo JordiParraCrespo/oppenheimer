@@ -57,8 +57,8 @@ export function useSessionRestore(
 }
 
 /**
- * What a social button hands the mutation. The `intent` is what separates the
- * login screen's button from the register screen's ({@link SocialAuthIntent}).
+ * What a social button hands the mutation. The `intent` says whether an
+ * identity with no account here may make one ({@link SocialAuthIntent}).
  */
 export interface SocialLoginVariables {
   provider: SocialProvider;

@@ -152,7 +152,8 @@ The console's account flows sit under `apps/web/src/routes`:
 
 | Route | What it does | Module |
 | --- | --- | --- |
-| `/login`, `/register` | Email/password plus the social providers the deployment exposes. Only `/register` passes the sign-up intent; a provider identity with no account here is refused on `/login` (`?error=signup_disabled`) and redirected to `/register`. | `auth` |
+| `/login`, `/register` | Email/password plus the social providers the deployment exposes. Of the two, only `/register` passes the sign-up intent; a provider identity with no account here is refused on `/login` (`?error=signup_disabled`) and redirected to `/register`. | `auth` |
+| `/desktop-sign-in`, `/desktop-sign-in/finish` | Google and GitHub sign-in for the desktop app: the page it opens in the system browser, and the one its own window finishes on. | `auth` |
 | `/forgot-password`, `/reset-password` | Requests a reset link and consumes it; the link's `token` and any `error` come in through the search params. | `auth` |
 | `/onboarding` | The steps a new account goes through: its workspace, GitHub, a first host. `WorkspaceGate` also sends here an account whose workspace was not made at sign-up. | `organizations`, `installations`, `hosts` |
 | `/settings/profile` | The signed-in user's own account. | `profile` |

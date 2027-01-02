@@ -2,7 +2,8 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
-import { Duration, loggedError } from '@oppenheimer/backend-core';
+// allow(clock-not-injected): Better Auth is configured at module scope, where no Clock is injected
+import { Duration, loggedError, systemClock } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
@@ -37,6 +38,7 @@ import {
   CLOSED_MULTI_SESSION_PATHS,
   CLOSED_ORGANIZATION_PATHS,
 } from './closed-auth-paths.util';
+import { desktopSignIn } from './desktop-sign-in.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
@@ -284,9 +286,9 @@ export const auth = betterAuth({
         // identity nobody here has seen before is *refused* rather than
         // quietly turned into an account. Better Auth ends the round-trip at
         // the caller's `errorCallbackURL` with `?error=signup_disabled`, which
-        // the login screens turn into "go and register". The register screen
-        // is the only caller that passes `requestSignUp`, which is what lets
-        // the same button create the account a moment later.
+        // the login screens turn into "go and register". Only the register
+        // screen and the desktop app's page pass `requestSignUp`, which is what
+        // lets the same button create the account a moment later.
         disableImplicitSignUp: true,
       },
     }),
@@ -498,6 +500,8 @@ export const auth = betterAuth({
   },
   plugins: [
     ...mobileApp.plugins,
+    // The desktop app's Google and GitHub sign-in, finished in the browser.
+    desktopSignIn({ clock: systemClock }),
     protectSuperadmins(
       admin({
         // Users whose `role` is one of these can call the admin plugin endpoints
