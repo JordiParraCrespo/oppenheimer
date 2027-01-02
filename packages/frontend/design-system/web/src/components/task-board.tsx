@@ -89,7 +89,6 @@ function TaskColumn({
   onAdd,
   addLabel,
   foot,
-  accepts,
   className,
   children,
 }: {
@@ -106,7 +105,6 @@ function TaskColumn({
   addLabel?: string;
   /** Under the cards: `TaskColumnAdd`, or a `TaskComposer` while adding. */
   foot?: React.ReactNode;
-  accepts?: readonly string[];
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -127,7 +125,6 @@ function TaskColumn({
       <SortableGroup
         id={id}
         items={items}
-        accepts={accepts}
         data={{ type: 'task-column', label: typeof label === 'string' ? label : id }}
         className="flex min-h-[140px] flex-col gap-1.5 rounded-lg bg-hover-surface p-1.5 transition-[background-color] duration-fast ease-standard data-over:bg-[color-mix(in_srgb,var(--selected-surface)_60%,var(--hover-surface))]"
       >
