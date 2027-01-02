@@ -85,7 +85,7 @@ The **approval level** (in the composer or the panel) is a preset, as for sessio
 
 The panel's **Permissions** tab, or **Settings → Permissions**, sets a tool, or in the panel a whole group, to **Allow**, **Ask** or **Off** (hidden from the bot).
 
-When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. The card offers: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot carries on), or **Deny and stop**. Writing to the bot dismisses it. Trashing mail, archiving a project, sending mail, submitting in a browser and sharing a page always ask but under Full access. Each merge is approved on its own (no **Always allow**). Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
+When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. It offers: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot carries on), or **Deny and stop**. Writing to the bot dismisses it. Archiving a project, sending mail and submitting in a browser ask but under Full access; trashing mail and sharing a page, until allowed. Each merge is approved on its own (no **Always allow**). Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
 
 ## Limits
 

@@ -18,12 +18,7 @@ export function BotPanelSettings({ botId }: { botId: string }) {
       <ActivityPanelSection label={t('bots.settings.permissions.tools')}>
         <ErrorAlert error={error} fallback={t('bots.settings.permissions.loadFailed')} />
         {permissions.groups.map((setting) => (
-          <BotPanelToolGroup
-            key={setting.group}
-            botId={botId}
-            preset={permissions.preset}
-            setting={setting}
-          />
+          <BotPanelToolGroup key={setting.group} botId={botId} setting={setting} />
         ))}
       </ActivityPanelSection>
       <BotPanelRules botId={botId} permissions={permissions} addRef={add} />

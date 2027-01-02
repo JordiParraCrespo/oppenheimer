@@ -218,6 +218,23 @@ export interface BotToolRow {
   decision: BotToolDecision;
   /** The owner's setting; null when the tool follows the preset. */
   set: BotToolDecision | null;
+  /** It asks, and Auto's reviewer may let the call run without a card. */
+  reviewed: boolean;
+}
+
+/**
+ * Whether a call that stands at Ask goes to the reviewer before its card:
+ * only under Auto, and only when it asks because of the catalog.
+ * The owner's own Ask on a tool, and a tool that asks under every preset
+ * until the owner allows it, keep their card: the owner's word stands, as an
+ * ask rule keeps Claude Code's prompt in auto mode.
+ */
+export function autoReviews(
+  permissions: BotPermissions,
+  tool: BotToolTraits,
+  preset: BotPermission,
+): boolean {
+  return preset === 'auto' && !tool.always && permissions.decisions.get(tool.name) !== 'ask';
 }
 
 /** Every tool, as Settings lists it, with where each stands for this bot. */
@@ -230,15 +247,19 @@ export function toolRows(
   permissions: BotPermissions,
   preset: BotPermission,
 ): BotToolRow[] {
-  return tools.map(({ group, description, traits }) => ({
-    name: traits.name,
-    group,
-    description: firstSentence(description),
-    asks: traits.asks,
-    perCallOnly: traits.perCallOnly,
-    decision: toolDecision(permissions, traits, preset),
-    set: permissions.decisions.get(traits.name) ?? null,
-  }));
+  return tools.map(({ group, description, traits }) => {
+    const decision = toolDecision(permissions, traits, preset);
+    return {
+      name: traits.name,
+      group,
+      description: firstSentence(description),
+      asks: traits.asks,
+      perCallOnly: traits.perCallOnly,
+      decision,
+      set: permissions.decisions.get(traits.name) ?? null,
+      reviewed: decision === 'ask' && autoReviews(permissions, traits, preset),
+    };
+  });
 }
 
 function firstSentence(text: string): string {

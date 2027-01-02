@@ -572,14 +572,15 @@ function reorders(input: UpdateBotInput): boolean {
   return 'groupId' in input || 'position' in input;
 }
 
-/**
- * A bot with the fields `input` set: itself, and its tools' permissions once its
- * approval level moved, as a tool nobody set follows the level.
- */
+/** The tools' permissions, read again once the approval level moved: a tool nobody set follows it. */
+function settleLevel(queryClient: QueryClient, id: string, input: UpdateBotInput) {
+  if (!('permission' in input)) return;
+  void queryClient.invalidateQueries({ queryKey: botsKeys.permissions(id) });
+}
+
+/** A bot with the fields `input` set: itself, and what follows its approval level. */
 async function settleUpdate(queryClient: QueryClient, saved: BotEntity, input: UpdateBotInput) {
-  if ('permission' in input) {
-    void queryClient.invalidateQueries({ queryKey: botsKeys.permissions(saved.id) });
-  }
+  settleLevel(queryClient, saved.id, input);
   await settleBot(queryClient, saved, reorders(input));
 }
 
@@ -597,11 +598,26 @@ function withInput(bot: BotEntity, input: UpdateBotInput): BotEntity {
   return Object.assign(Object.create(BotEntity.prototype), bot, Object.fromEntries(set));
 }
 
-/** What `bot` holds in each field `input` sets: the input that puts them back. */
-function inputRestoring(bot: BotEntity, input: UpdateBotInput): UpdateBotInput {
-  return Object.fromEntries(
-    Object.keys(input).map((key) => [key, bot[key as keyof UpdateBotInput]]),
+/** What `before` held in each field that `input` set and `current` still shows: the input that puts them back. */
+function inputRestoring(
+  before: BotEntity,
+  current: BotEntity,
+  input: UpdateBotInput,
+): UpdateBotInput {
+  const keys = (Object.keys(input) as (keyof UpdateBotInput)[]).filter(
+    (key) => current[key] === input[key],
   );
+  return Object.fromEntries(keys.map((key) => [key, before[key]]));
+}
+
+const PICK = ['bot-pick'];
+
+/** How many picks for the bot are not answered yet, the one being settled included. */
+function picksPending(queryClient: QueryClient, id: string): number {
+  return queryClient.isMutating({
+    mutationKey: PICK,
+    predicate: ({ state }) => (state.variables as UpdateBotVariables | undefined)?.id === id,
+  });
 }
 
 interface UpdateBotContext {
@@ -610,9 +626,10 @@ interface UpdateBotContext {
 
 /**
  * {@link useUpdateBot} for a pick that shows at once (the composer's chips, the panel's approval level):
- * the bot's detail takes the picked fields before the request goes. A refusal
- * puts back the fields this pick set, and only those, so a later pick still on
- * its way keeps showing; the server's answer replaces the guess either way.
+ * the bot's detail takes the picked fields before the request goes. The picks go
+ * one after the other, and an answer is drawn only once no later pick waits
+ * behind it. A refusal puts back the fields that still show this pick, and the
+ * bot is read again, as what they showed before may be a pick refused too.
  * With the connection down it fails at once: waiting, the pick would stay drawn
  * with the bot still on the old one.
  */
@@ -626,8 +643,13 @@ export function useUpdateBotOptimistically(
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: 'always',
+    mutationKey: PICK,
+    scope: { id: 'bot-pick' },
     mutationFn: ({ id, input }: UpdateBotVariables) => app.bots.update(id, input),
-    ...withCacheOnSuccess(options, (saved, { input }) => settleUpdate(queryClient, saved, input)),
+    ...withCacheOnSuccess(options, async (saved, { id, input }) => {
+      if (picksPending(queryClient, id) > 1) settleLevel(queryClient, id, input);
+      else await settleUpdate(queryClient, saved, input);
+    }),
     onMutate: async ({ id, input }: UpdateBotVariables): Promise<UpdateBotContext> => {
       // Written before anything is awaited; cancelling first reverts a read on
       // its way, so it cannot land over the pick.
@@ -642,8 +664,13 @@ export function useUpdateBotOptimistically(
       if (previous) {
         queryClient.setQueryData<BotEntity>(
           botsKeys.detail(variables.id),
-          (current) => current && withInput(current, inputRestoring(previous, variables.input)),
+          (current) =>
+            current && withInput(current, inputRestoring(previous, current, variables.input)),
         );
+        void queryClient.invalidateQueries({
+          queryKey: botsKeys.detail(variables.id),
+          exact: true,
+        });
       }
       return options?.onError?.(error, variables, context, mutation);
     },

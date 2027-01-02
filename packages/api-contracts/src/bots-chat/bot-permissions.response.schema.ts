@@ -26,6 +26,10 @@ export const botToolPermissionSchema = z
       .enum(BOT_TOOL_DECISIONS)
       .nullable()
       .meta({ description: 'The owner’s setting; null when the tool follows the preset.' }),
+    reviewed: z.boolean().meta({
+      description:
+        'It asks, and Auto’s reviewer may let a call run without a card. False for a tool that always asks, and for one the owner set to Ask.',
+    }),
   })
   .meta({ id: 'BotToolPermissionDto' });
 

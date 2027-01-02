@@ -7400,6 +7400,10 @@ export type BotToolPermissionDto = {
      * The owner’s setting; null when the tool follows the preset.
      */
     set: 'allow' | 'ask' | 'off' | null;
+    /**
+     * It asks, and Auto’s reviewer may let a call run without a card. False for a tool that always asks, and for one the owner set to Ask.
+     */
+    reviewed: boolean;
 };
 
 export type BotToolGrantDto = {

@@ -119,6 +119,36 @@ describe('useUpdateBotOptimistically', () => {
     expect(result.current.bot.permission).toBe('full');
   });
 
+  // What breaks this: Ask then Full pressed quickly, and the first answer drawn over the second.
+  it('sends two picks of one field in turn, and draws only the last answer', async () => {
+    const answers = [deferred<BotEntity>(), deferred<BotEntity>()];
+    const update = vi.fn(
+      () => answers[update.mock.calls.length - 1]?.promise ?? Promise.reject(new Error('a third')),
+    );
+    const { result } = setup({ findById: vi.fn(), update });
+    const drawn: string[] = [];
+
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'full' } }));
+    await waitFor(() => expect(result.current.bot.permission).toBe('full'));
+    expect(update).toHaveBeenCalledTimes(1);
+    await act(async () => answers[0]?.resolve(bot({ permission: 'ask' })));
+    drawn.push(result.current.bot.permission);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    await act(async () => answers[1]?.resolve(bot({ permission: 'full', effort: 'high' })));
+    await waitFor(() => expect(result.current.bot.effort).toBe('high'));
+    expect([...drawn, result.current.bot.permission]).toEqual(['full', 'full']);
+  });
+
+  it('ends on what the bot is on when two picks of one field were both refused', async () => {
+    const update = vi.fn(async () => Promise.reject(new Error('refused')));
+    const { result } = setup({ findById: vi.fn(async () => bot()), update });
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'full' } }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.bot.permission).toBe('auto'));
+  });
+
   it('puts a pick back at once with the connection down, rather than leave it drawn', async () => {
     onlineManager.setOnline(false);
     try {

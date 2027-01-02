@@ -77,6 +77,7 @@ export function BotPanelTask({
               variant="secondary"
               size="sm"
               disabled={running}
+              focusableWhenDisabled
               onClick={() => run.mutate({ ...ids, idempotencyKey: crypto.randomUUID() })}
             >
               {t('bots.settings.routines.run')}
@@ -85,6 +86,7 @@ export function BotPanelTask({
               variant="secondary"
               size="sm"
               pending={toggle.isPending}
+              focusableWhenDisabled
               onClick={() => toggle.mutate({ ...ids, enabled: task.isPaused })}
             >
               {task.isPaused

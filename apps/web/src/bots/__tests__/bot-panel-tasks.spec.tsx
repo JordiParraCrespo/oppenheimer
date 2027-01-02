@@ -1,6 +1,6 @@
 import { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
@@ -129,24 +129,46 @@ describe('BotPanelTasks', () => {
     await open('brief');
     await screen.findByText('bots.settings.routines.running');
     const run = screen.getByRole('button', { name: 'bots.settings.routines.run' });
-    expect((run as HTMLButtonElement).disabled).toBe(true);
+    expect(run.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('asks for each run on its own, and says when one could not start', async () => {
+    let started = () => {};
+    runRoutine.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          started = () => resolve(undefined);
+        }),
+    );
     await open('brief');
     press('bots.settings.routines.run');
     await waitFor(() => expect(runRoutine).toHaveBeenCalledTimes(1));
+    const run = screen.getByRole('button', { name: 'bots.settings.routines.run' });
+    run.focus();
+    expect(run.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('bots.settings.routines.running')).toBeTruthy();
+    expect(document.activeElement).toBe(run);
+    started();
     runRoutine.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 500 }));
-    await waitFor(() =>
-      expect(
-        (screen.getByRole('button', { name: 'bots.settings.routines.run' }) as HTMLButtonElement)
-          .disabled,
-      ).toBe(false),
-    );
+    await waitFor(() => expect(run.getAttribute('aria-disabled')).not.toBe('true'));
     press('bots.settings.routines.run');
     expect((await screen.findByRole('alert')).textContent).toContain(`${TASKS}.runFailed`);
     const keys = (runRoutine.mock.calls as unknown[][]).map((call) => call[2]);
     expect(new Set(keys).size).toBe(2);
+  });
+
+  // Breaks if a press with the connection down waits, and runs or deletes whenever it is back.
+  it('says at once that it could not with the connection down, and sends nothing later', async () => {
+    await open('brief');
+    runRoutine.mockRejectedValueOnce(new Error('down'));
+    onlineManager.setOnline(false);
+    try {
+      press('bots.settings.routines.run');
+      expect(await screen.findByRole('alert')).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(runRoutine).toHaveBeenCalledTimes(1);
   });
 
   it('says under the task that a change failed', async () => {
@@ -185,18 +207,19 @@ describe('BotPanelTasks', () => {
     held = [];
     await queryClient.invalidateQueries();
     expect(await screen.findByText(`${TASKS}.empty`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${TASKS}.title` })).toBeTruthy();
     expect(screen.getByRole('button', { name: `${TASKS}.new` })).toBeTruthy();
   });
 
   it('says all it has to once open: why it stopped, its mail, its runs and when it runs next', async () => {
     const mail = { source: 'gmail', id: 't1', event: 'mail_received', query: null } as const;
-    const run = { id: 'run-1', skipReason: null, report: null, notice: null, createdAt: NOW };
+    const run = { id: 'run-1', skipReason: null, report: null, createdAt: NOW };
     held = [
       task('answer', {
         paused: true,
         pausedReason: 'slack_access_lost',
         triggers: [{ ...mail, connectionId: 'c1' }],
-        recentRuns: [{ ...run, status: 'failed' }],
+        recentRuns: [{ ...run, status: 'failed', notice: 'sent' }],
       }),
       task('brief', { nextRunAt: new Date('2027-01-03T09:00:00Z') }),
     ];
@@ -209,6 +232,7 @@ describe('BotPanelTasks', () => {
     expect(screen.getByText(/slack/i, { selector: 'p' })).toBeTruthy();
     expect(await screen.findByText('bots.settings.routines.health.gmail')).toBeTruthy();
     expect(screen.getByText('bots.settings.routines.recent')).toBeTruthy();
+    expect(screen.getByText(/ · bots\.settings\.routines\.notice\.sent$/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /^answer/ }).textContent).toContain(
       'bots.settings.routines.gmail',
     );

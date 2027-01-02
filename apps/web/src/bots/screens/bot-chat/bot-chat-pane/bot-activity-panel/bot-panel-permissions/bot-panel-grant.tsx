@@ -34,6 +34,7 @@ export function BotPanelGrant({
           aria-label={label}
           title={label}
           disabled={remove.isPending}
+          focusableWhenDisabled
           onClick={() => remove.mutate({ id: botId, grantId: grant.id })}
         >
           <X />

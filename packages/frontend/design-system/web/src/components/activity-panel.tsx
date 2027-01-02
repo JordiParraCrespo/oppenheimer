@@ -233,7 +233,7 @@ function ActivityPanelActions({ className, ...props }: React.ComponentProps<'div
  * One thing the panel sets: its icon and name over the control that sets it,
  * which takes the panel's width (a `SegmentedControl`). The name unfolds what
  * the choice is made of (`children`), and `summary` says at its right, while
- * that is folded, what the control cannot.
+ * that is folded, what the control cannot: a word or two, as the name keeps its one line.
  */
 function ActivityPanelChoice({
   icon,
@@ -256,7 +256,7 @@ function ActivityPanelChoice({
   return (
     <Disclosure data-slot="activity-panel-choice" className={cn('px-1 py-2', className)}>
       <DisclosureTrigger ref={triggerRef} summary={summary} className="min-h-6">
-        <span className="flex items-center gap-2.5 text-[14px] [&>svg]:size-4.5 [&>svg]:text-fg-muted">
+        <span className="flex items-center gap-2.5 text-[14px] whitespace-nowrap [&>svg]:size-4.5 [&>svg]:text-fg-muted">
           {icon}
           {label}
         </span>

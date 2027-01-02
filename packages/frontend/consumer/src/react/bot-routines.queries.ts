@@ -102,13 +102,18 @@ export interface IssueBotRoutineWebhookVariables extends BotRoutineVariables {
   signed: boolean;
 }
 
-/** A write to one routine, settled by reading the bot's list again. */
+/**
+ * A write to one routine, settled by reading the bot's list again. With the
+ * connection down it fails at once: waiting, a run or a delete would go out
+ * whenever the connection came back, long after the press.
+ */
 function useRoutineWrite<TVariables extends BotRoutineVariables, TData = void>(
   write: (variables: TVariables) => Promise<TData>,
   options?: UseMutationOptions<TData, Error, TVariables>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: write,
     ...withCacheOnSuccess(options, (_data, { id }) =>
       Promise.all([

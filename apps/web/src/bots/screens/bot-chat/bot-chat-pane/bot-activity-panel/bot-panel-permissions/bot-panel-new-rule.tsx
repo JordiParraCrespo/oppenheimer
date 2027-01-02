@@ -121,7 +121,7 @@ export function BotPanelNewRule({
             onDismiss={() => add.reset()}
           />
           <ActivityPanelActions>
-            <Button type="submit" size="sm" pending={add.isPending}>
+            <Button type="submit" size="sm" pending={add.isPending} focusableWhenDisabled>
               {t('bots.settings.permissions.rules.add')}
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={close}>

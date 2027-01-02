@@ -19,6 +19,8 @@ export interface BotToolSetting {
   decision: BotToolDecision;
   /** The owner's setting; `null` while it follows the preset. */
   set: BotToolDecision | null;
+  /** It asks, and Auto's reviewer may let a call run without a card. */
+  reviewed: boolean;
 }
 
 /** One group of tools as one choice, which the API works out from its tools. */
@@ -35,7 +37,7 @@ export interface BotToolGroupTools extends BotToolGroupSetting {
   tools: BotToolSetting[];
   /** How many of its tools decided call by call raise a card whatever the group's choice. */
   stillAsking: number;
-  /** How many of them ask only as Auto does, where a reviewer may let one run. */
+  /** How many of them Auto's reviewer may let run instead. */
   leftToAuto: number;
 }
 
@@ -73,8 +75,7 @@ export class BotPermissionsEntity {
     return this.choices.map((choice) => {
       const tools = this.tools.filter((tool) => tool.group === choice.group);
       const asking = tools.filter((tool) => tool.perCallOnly && tool.decision === 'ask');
-      const leftToAuto =
-        this.preset === 'auto' ? asking.filter((tool) => tool.set === null).length : 0;
+      const leftToAuto = asking.filter((tool) => tool.reviewed).length;
       return { ...choice, tools, stillAsking: asking.length - leftToAuto, leftToAuto };
     });
   }

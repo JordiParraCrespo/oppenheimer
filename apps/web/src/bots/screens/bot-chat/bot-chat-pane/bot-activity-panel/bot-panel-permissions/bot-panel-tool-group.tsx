@@ -21,7 +21,6 @@ import { useSetBotToolGroupDecision } from '@oppenheimer/frontend-consumer/react
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import {
   BOT_TOOL_DECISIONS,
-  type BotPermission,
   type BotToolChoice,
   type BotToolDecision,
   type BotToolGroup,
@@ -52,11 +51,9 @@ const GROUP_ICONS: Record<BotToolGroup, ReactNode> = {
  */
 export function BotPanelToolGroup({
   botId,
-  preset,
   setting,
 }: {
   botId: string;
-  preset: BotPermission;
   setting: BotToolGroupTools;
 }) {
   const { t } = useTranslation();
@@ -80,7 +77,7 @@ export function BotPanelToolGroup({
       icon={known ? GROUP_ICONS[group] : <Settings />}
       label={label}
       triggerRef={name}
-      summary={decide.isPending ? undefined : toolGroupNote(decision, setting, preset, t)}
+      summary={decide.isPending ? undefined : toolGroupNote(decision, setting, t)}
       control={
         <>
           <SegmentedControl
@@ -117,6 +114,7 @@ export function BotPanelToolGroup({
           className="mt-1 self-center"
           pending={decide.isPending && pressed === 'default'}
           disabled={decide.isPending}
+          focusableWhenDisabled
           onClick={() => choose('default')}
         >
           {t('bots.chat.panel.toolsDefault')}

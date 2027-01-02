@@ -44,7 +44,6 @@ export function BotPanelTool({ botId, tool }: { botId: string; tool: BotToolSett
                 variant={tool.set === null ? 'ghost' : 'secondary'}
                 size="xs"
                 aria-label={`${label}: ${decision}`}
-                disabled={decide.isPending}
               />
             }
           >

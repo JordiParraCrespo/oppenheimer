@@ -180,9 +180,9 @@ test('the level, a group of tools and a rule, changed in the panel', async ({ pa
   // On Auto the lit Ask is only the default; pressed, it is the owner's.
   await choice('Approval level', 'Auto').click();
   const github = panel.getByRole('button', { name: /^GitHub/ });
-  await expect(github).toContainText('Follows Auto');
+  await expect(github).toContainText('On Auto');
   await choice('What GitHub does', 'Ask').click();
-  await expect(github).not.toContainText('Follows Auto');
+  await expect(github).not.toContainText('On Auto');
 
   // Allow for the group leaves the merge, decided call by call, asking.
   await choice('What GitHub does', 'Allow').click();

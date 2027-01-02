@@ -66,11 +66,20 @@ describe('groupSettings', () => {
     ]);
   });
 
-  it('has Ask leave the owner’s own Ask on what only reads, and no other setting of it', () => {
+  it('has Ask ask about what only reads where the owner had it on Ask or Off, never let it run', () => {
     const written = (held: BotToolDecision) =>
       groupSettings([read, comment], 'ask', new Map([['read', held]]));
     expect(written('ask')).toContainEqual({ tool: 'read', decision: 'ask' });
-    expect(written('off')).toEqual([{ tool: 'comment', decision: 'ask' }]);
+    expect(written('off')).toContainEqual({ tool: 'read', decision: 'ask' });
+    expect(written('allow')).toEqual([{ tool: 'comment', decision: 'ask' }]);
+  });
+
+  it('has Ask cover what is decided call by call, in a group where others act', () => {
+    const inside = { ...merge, name: 'archive', asks: false };
+    expect(groupSettings([read, comment, inside], 'ask').map((one) => one.tool)).toEqual([
+      'comment',
+      'archive',
+    ]);
   });
 
   it('has Off cover every tool, and Default none', () => {

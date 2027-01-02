@@ -18,10 +18,10 @@ function asksAbout<T extends GroupedTool>(tools: readonly T[]): readonly T[] {
 /**
  * What setting a whole group writes: a decision for the tools the choice is
  * about, and for the rest nothing, so each goes back to its default. Allow
- * never covers a tool decided call by call. The owner's own Ask (`set`) stands
- * where dropping it would loosen what they did not choose to: on such a tool
- * under Allow, or Auto's reviewer could let the call run, and under Ask on one
- * that only reads, which would go back to running.
+ * never covers a tool decided call by call. What the owner set by hand (`set`)
+ * is not loosened where the choice does not say so: their Ask on such a tool
+ * stands under Allow, or Auto's reviewer could let the call run, and one that
+ * only reads, which they had on Ask or Off, asks under Ask rather than run.
  */
 export function groupSettings(
   tools: readonly GroupedTool[],
@@ -30,12 +30,13 @@ export function groupSettings(
 ): { tool: string; decision: BotToolDecision }[] {
   if (decision === 'default') return [];
   const about = covers(tools, decision);
-  const kept = tools.filter(
-    (tool) =>
-      !about.includes(tool) &&
-      set.get(tool.name) === 'ask' &&
-      (decision === 'ask' || tool.perCallOnly),
-  );
+  const kept = tools.filter((tool) => {
+    const held = set.get(tool.name);
+    if (about.includes(tool)) return false;
+    return decision === 'ask'
+      ? held === 'ask' || held === 'off'
+      : held === 'ask' && tool.perCallOnly;
+  });
   return [
     ...about.map((tool) => ({ tool: tool.name, decision })),
     ...kept.map((tool) => ({ tool: tool.name, decision: 'ask' as const })),

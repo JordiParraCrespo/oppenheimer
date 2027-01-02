@@ -647,7 +647,7 @@ export function EmployeesSection() {
                 <ActivityPanelChoice
                   icon={<GitMergeIcon />}
                   label="GitHub"
-                  summary="Tool by tool"
+                  summary="Mixed"
                   control={
                     <SegmentedControl size="md" tone="strong" className="w-full" aria-label="What GitHub does" value="ask" onValueChange={() => {}}>
                       <SegmentedControlItem value="allow" className="flex-1 justify-center">Allow</SegmentedControlItem>

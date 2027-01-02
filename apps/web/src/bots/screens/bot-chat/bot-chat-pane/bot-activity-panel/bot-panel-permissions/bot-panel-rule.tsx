@@ -42,6 +42,7 @@ export function BotPanelRule({
               variant="destructive-ghost"
               size="sm"
               pending={remove.isPending}
+              focusableWhenDisabled
               onClick={() => remove.mutate({ id: botId, ruleId: rule.id })}
             >
               {t('bots.chat.panel.removeRule')}

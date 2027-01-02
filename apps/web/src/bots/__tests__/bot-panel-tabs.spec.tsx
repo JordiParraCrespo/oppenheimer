@@ -82,6 +82,7 @@ const bots = {
         perCallOnly: false,
         decision: 'ask',
         set: null,
+        reviewed: true,
       },
     ]),
   findMemory: () => findMemory(),

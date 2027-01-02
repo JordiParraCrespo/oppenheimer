@@ -6,6 +6,8 @@ import {
   fitSubject,
 } from '../domain/approvals/bot-tool-permission.entity';
 import {
+  autoReviews,
+  type BotToolTraits,
   decisionsFor,
   grantFor,
   NO_PERMISSIONS,
@@ -204,7 +206,31 @@ describe('permissionsOf', () => {
   });
 });
 
+describe('autoReviews', () => {
+  it('reads a call only under Auto', () => {
+    expect(autoReviews(NO_PERMISSIONS, merge, 'auto')).toBe(true);
+    expect(autoReviews(NO_PERMISSIONS, merge, 'ask')).toBe(false);
+    expect(autoReviews(NO_PERMISSIONS, merge, 'full')).toBe(false);
+  });
+
+  it('leaves the owner’s own Ask, and a tool that always asks, to the card', () => {
+    const setAsk = { ...NO_PERMISSIONS, decisions: new Map([[merge.name, 'ask' as const]]) };
+    expect(autoReviews(setAsk, merge, 'auto')).toBe(false);
+    expect(autoReviews(NO_PERMISSIONS, { ...merge, always: true }, 'auto')).toBe(false);
+  });
+});
+
 describe('toolRows', () => {
+  // Breaks if the panel says of a send that Auto may let it go, or of an Ask the owner set.
+  it('says which asking tools Auto’s reviewer may let run', () => {
+    const reviewed = (traits: BotToolTraits, permissions = NO_PERMISSIONS) =>
+      toolRows([{ group: 'self', description: '', traits }], permissions, 'auto')[0]?.reviewed;
+    expect(reviewed(merge)).toBe(true);
+    expect(reviewed({ ...merge, always: true })).toBe(false);
+    expect(reviewed(recall)).toBe(false);
+    expect(reviewed(comment, settings({ tool: comment.name, decision: 'ask' }))).toBe(false);
+  });
+
   it('says each tool in the first sentence of what the model reads', () => {
     const said = (description: string) =>
       toolRows([{ group: 'self', description, traits: recall }], NO_PERMISSIONS, 'auto')[0]

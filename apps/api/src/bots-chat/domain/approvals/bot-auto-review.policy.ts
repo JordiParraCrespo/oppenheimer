@@ -1,9 +1,8 @@
-import type { BotPermission, UserId } from '@oppenheimer/shared';
+import type { UserId } from '@oppenheimer/shared';
 import { type BotStepCause, causeOf } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, neutraliseTags } from '../tools/bot-tool-text.policy';
 import type { BotReviewedCall } from './bot-rule-review.policy';
-import type { BotPermissions, BotToolTraits } from './bot-tool-permission.policy';
 
 /**
  * Auto (`auto`): before a call that would stop on a card, a
@@ -74,21 +73,6 @@ const AUTO_REVIEW_INPUT_CHARS = 4_000;
 const AUTO_REVIEW_REASON_CHARS = 280;
 
 const TAGS = ['owner_messages', 'owner_instructions', 'message', 'action'];
-
-/**
- * Whether a call that stands at Ask goes to the reviewer before its card:
- * only under Auto, and only when it asks because of the catalog.
- * The owner's own Ask on a tool, and a tool that asks under every preset
- * until the owner allows it, keep their card: the owner's word stands, as an
- * ask rule keeps Claude Code's prompt in auto mode.
- */
-export function autoReviews(
-  permissions: BotPermissions,
-  tool: BotToolTraits,
-  preset: BotPermission,
-): boolean {
-  return preset === 'auto' && !tool.always && permissions.decisions.get(tool.name) !== 'ask';
-}
 
 /**
  * The owner's words a turn's reviewer reads: the person's messages in the

@@ -35,6 +35,7 @@ const tool = (over: Partial<BotToolSetting>): BotToolSetting => ({
   perCallOnly: false,
   decision: 'ask',
   set: null,
+  reviewed: true,
   ...over,
 });
 const refused = () => Object.assign(new Error('down'), { status: 500 });
@@ -99,6 +100,7 @@ describe('BotPanelPermissions', () => {
     );
     draw();
     const github = await group();
+    expect(screen.queryByText(`${P}.grants`)).toBeNull();
     expect(lit(github)).toEqual([`${P}.decisions.ask`]);
     fireEvent.click(within(github).getByRole('button', { name: `${P}.decisions.off` }));
     await waitFor(() => expect(lit(github)).toEqual([`${P}.decisions.off`]));
@@ -109,7 +111,10 @@ describe('BotPanelPermissions', () => {
   });
 
   it('lights none of the three over tools that differ, and says so', async () => {
-    view = botPermissionsEntity([tool({}), tool({ name: 'review', decision: 'off', set: 'off' })]);
+    view = botPermissionsEntity([
+      tool({}),
+      tool({ name: 'review', decision: 'off', set: 'off', reviewed: false }),
+    ]);
     draw();
     expect(lit(await group())).toEqual([]);
     expect(screen.getByText('bots.chat.panel.toolByTool')).toBeTruthy();
@@ -117,8 +122,8 @@ describe('BotPanelPermissions', () => {
 
   it('counts what still asks though the group is on Allow', async () => {
     const tools = [
-      tool({ decision: 'allow', set: 'allow' }),
-      tool({ name: 'merge', perCallOnly: true, set: 'ask' }),
+      tool({ decision: 'allow', set: 'allow', reviewed: false }),
+      tool({ name: 'merge', perCallOnly: true, set: 'ask', reviewed: false }),
     ];
     view = botPermissionsEntity(tools, {
       choices: [{ group: 'github', decision: 'allow', set: 'allow' }],
@@ -130,7 +135,7 @@ describe('BotPanelPermissions', () => {
 
   it('says a merge nobody set is Auto’s to let run, though the group is on Allow', async () => {
     const tools = [
-      tool({ decision: 'allow', set: 'allow' }),
+      tool({ decision: 'allow', set: 'allow', reviewed: false }),
       tool({ name: 'merge', perCallOnly: true }),
     ];
     view = botPermissionsEntity(tools, {
@@ -143,17 +148,34 @@ describe('BotPanelPermissions', () => {
   });
 
   it('does not say that a group follows Auto where one of its tools was set to Ask', async () => {
-    view = botPermissionsEntity([tool({}), tool({ name: 'review', set: 'ask' })]);
+    view = botPermissionsEntity([tool({}), tool({ name: 'review', set: 'ask', reviewed: false })]);
     draw();
     await group();
     expect(screen.queryByText('bots.chat.panel.followsAuto')).toBeNull();
     expect(screen.getByText('bots.chat.panel.toolByTool')).toBeTruthy();
   });
 
+  it('says of a send that it still asks: Auto never lets one go', async () => {
+    const send = tool({ name: 'send', perCallOnly: true, reviewed: false });
+    view = botPermissionsEntity(
+      [tool({ decision: 'allow', set: 'allow', reviewed: false }), send],
+      {
+        choices: [{ group: 'github', decision: 'allow', set: 'allow' }],
+      },
+    );
+    draw();
+    await group();
+    expect(screen.getByText('bots.chat.panel.stillAsking 1')).toBeTruthy();
+    view = botPermissionsEntity([send]);
+    await queryClient.invalidateQueries();
+    await waitFor(async () => expect(lit(await group())).toEqual([`${P}.decisions.ask`]));
+    expect(screen.queryByText('bots.chat.panel.followsAuto')).toBeNull();
+  });
+
   it('counts none where Full access has a merge run too', async () => {
     view = botPermissionsEntity([
-      tool({ decision: 'allow' }),
-      tool({ name: 'merge', perCallOnly: true, decision: 'allow' }),
+      tool({ decision: 'allow', reviewed: false }),
+      tool({ name: 'merge', perCallOnly: true, decision: 'allow', reviewed: false }),
     ]);
     draw();
     await group();
@@ -164,7 +186,7 @@ describe('BotPanelPermissions', () => {
     draw();
     const ask = within(await group()).getByRole('button', { name: `${P}.decisions.ask` });
     expect(screen.getByText('bots.chat.panel.followsAuto')).toBeTruthy();
-    const set = botPermissionsEntity([tool({ set: 'ask' })], {
+    const set = botPermissionsEntity([tool({ set: 'ask', reviewed: false })], {
       choices: [{ group: 'github', decision: 'ask', set: 'ask' }],
     });
     view = set;
@@ -186,7 +208,9 @@ describe('BotPanelPermissions', () => {
   });
 
   it('sets one tool of a group, never on Allow where each call is decided', async () => {
-    view = botPermissionsEntity([tool({ name: 'merge', perCallOnly: true, set: 'ask' })]);
+    view = botPermissionsEntity([
+      tool({ name: 'merge', perCallOnly: true, set: 'ask', reviewed: false }),
+    ]);
     draw();
     fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
     fireEvent.click(
@@ -201,11 +225,13 @@ describe('BotPanelPermissions', () => {
   });
 
   it('hands one tool back to its default, and says when it could not', async () => {
-    view = botPermissionsEntity([tool({ decision: 'off', set: 'off' })]);
+    view = botPermissionsEntity([tool({ decision: 'off', set: 'off', reviewed: false })]);
     repository.setToolDecision.mockRejectedValueOnce(refused());
     draw();
     fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
     fireEvent.click(screen.getByRole('button', { name: /decisionFor comment/ }));
+    const allow = await screen.findByRole('menuitemradio', { name: `${P}.decisions.allow` });
+    expect(allow.getAttribute('aria-disabled')).not.toBe('true');
     const off = await screen.findByRole('menuitemradio', { name: `${P}.decisions.off` });
     expect(off.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByRole('menuitemradio', { name: `${P}.reset` }));
@@ -217,7 +243,7 @@ describe('BotPanelPermissions', () => {
     draw();
     fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
     expect(screen.queryByRole('button', { name: 'bots.chat.panel.toolsDefault' })).toBeNull();
-    view = botPermissionsEntity([tool({ set: 'ask' })]);
+    view = botPermissionsEntity([tool({ set: 'ask', reviewed: false })]);
     await queryClient.invalidateQueries();
     fireEvent.click(await screen.findByRole('button', { name: 'bots.chat.panel.toolsDefault' }));
     await waitFor(() =>

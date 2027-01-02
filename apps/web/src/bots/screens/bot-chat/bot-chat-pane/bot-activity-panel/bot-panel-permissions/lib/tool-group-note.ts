@@ -1,5 +1,5 @@
 import type { BotToolGroupTools } from '@oppenheimer/frontend-consumer';
-import type { BotPermission, BotToolDecision } from '@oppenheimer/shared/schemas/bot';
+import type { BotToolDecision } from '@oppenheimer/shared/schemas/bot';
 import type { TFunction } from 'i18next';
 
 /**
@@ -10,13 +10,13 @@ import type { TFunction } from 'i18next';
 export function toolGroupNote(
   decision: BotToolDecision | null,
   { set, tools, stillAsking, leftToAuto }: BotToolGroupTools,
-  preset: BotPermission,
   t: TFunction,
 ): string | undefined {
-  const byHand = tools.some((tool) => tool.set === 'ask');
   if (decision === null) return t('bots.chat.panel.toolByTool');
-  if (decision === 'ask' && set === null && preset === 'auto') {
-    return byHand ? t('bots.chat.panel.toolByTool') : t('bots.chat.panel.followsAuto');
+  if (decision === 'ask' && set === null && tools.some((tool) => tool.reviewed)) {
+    return tools.some((tool) => tool.set === 'ask')
+      ? t('bots.chat.panel.toolByTool')
+      : t('bots.chat.panel.followsAuto');
   }
   if (decision !== 'allow') return undefined;
   if (stillAsking > 0) return t('bots.chat.panel.stillAsking', { count: stillAsking });
