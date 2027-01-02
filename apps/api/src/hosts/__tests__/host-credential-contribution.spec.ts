@@ -5,9 +5,9 @@ import { testId } from '../../__tests__/ids.spec-support';
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { AuthModule } from '../../auth/auth.module';
 import { isHostCredential } from '../../auth/domain/scope-context.types';
-import type { HostAssertionPort } from '../application/credentials/host-assertion.port';
 import { HostCredentialResolver } from '../application/credentials/host-credential.resolver';
 import { HOST_ASSERTION } from '../hosts.di-tokens';
+import { hostAssertionFake } from './hosts-ports.spec-support';
 
 /** A compact JWS whose header says `EdDSA`, as a runner's boot assertion is. */
 const ASSERTION = 'header.claims.signature';
@@ -19,13 +19,13 @@ const EXPIRES_AT = new Date('2026-09-20T12:05:00.000Z');
  * reaches it through the port at all: it is bound to `HOST_ASSERTION`, which
  * `HostsModule` publishes to its own injector, not application-wide.
  */
-const assertions: HostAssertionPort = {
+const assertions = hostAssertionFake({
   recognises: (bearer) => bearer.split('.').length === 3,
   verify: async (assertion) => {
     if (assertion !== ASSERTION) throw new Error('the double refuses anything else');
     return { hostId: testId('host-1'), expiresAt: EXPIRES_AT, unpaired: false };
   },
-};
+});
 
 /** The root `AuthModule`'s stand-in, as in `auth/__tests__/credential-contribution.spec.ts`. */
 @Global()

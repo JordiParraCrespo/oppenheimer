@@ -14,6 +14,7 @@ import { SessionWakeRequestedDomainEvent } from '../domain/events/session-wake-r
 import { mintSessionSlug, SESSION_SLUG_PATTERN } from '../domain/naming/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { storedSession } from './session-rows.spec-support';
 
 /**
  * The aggregate's invariants, and the two naming rules that are functions of rows
@@ -306,6 +307,26 @@ describe('the place', () => {
     expect(() => session({ place: 'cloud', folder: '/home/jordi/notes' })).toThrow(
       expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
     );
+  });
+});
+
+describe('how the removal of its host leaves a session', () => {
+  const at = new Date('2026-12-01T00:00:00Z');
+  const closeRequest = { requestedAt: at, acceptUnpushedWork: false };
+
+  // What breaks this: a failed session stopped again, which moves its activity and
+  // brings back an Inbox reminder the person had put away.
+  it.each([
+    ['starting', {}, SESSION_EVENT_KINDS.STOPPED],
+    ['open', {}, SESSION_EVENT_KINDS.STOPPED],
+    ['open', { stoppedAt: at }, null],
+    ['failed', {}, null],
+    ['open', { closeRequest }, SESSION_EVENT_KINDS.CLOSED],
+    ['open', { closeRequest, stoppedAt: at }, SESSION_EVENT_KINDS.CLOSED],
+    ['failed', { closeRequest }, SESSION_EVENT_KINDS.CLOSED],
+    ['resolved', { closeRequest }, null],
+  ] as const)('%s, %o: %s', (state, rest, end) => {
+    expect(storedSession(testId('s1'), { state, ...rest }).endWithoutItsHost).toBe(end);
   });
 });
 

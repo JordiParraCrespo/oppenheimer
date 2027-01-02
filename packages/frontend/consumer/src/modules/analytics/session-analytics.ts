@@ -1,4 +1,4 @@
-import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type { AnalyticsBreakdownGroup, SessionPlace } from '@oppenheimer/shared';
 
 /** What a Sessions tab read asks for: days in the reader's calendar, their zone, and maybe one project. */
 export interface SessionAnalyticsQuery {
@@ -9,7 +9,7 @@ export interface SessionAnalyticsQuery {
 }
 
 export type SessionAnalyticsOrigin = 'person' | 'automation' | 'review' | 'bot';
-export type SessionAnalyticsPlace = 'worktree' | 'folder' | 'cloud';
+export type SessionAnalyticsPlace = SessionPlace;
 
 /**
  * The range's headline. A time is `null` when no agent reported a state in

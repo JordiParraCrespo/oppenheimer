@@ -23,9 +23,10 @@ import {
   VALIDITY_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
+import { webPageFake } from '../../__tests__/web-ports.spec-support';
 import { productListingsOf } from '../../domain/bot-product-listing.factory';
 import { structuredDataOf } from '../../infrastructure/product-structured-data.util';
-import type { WebPagePort, WebPageResult } from '../../infrastructure/web-page.port';
+import type { WebPageResult } from '../../infrastructure/web-page.port';
 import { BotProductToolsFactory } from '../bot-product-tools.factory';
 import { WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
@@ -70,8 +71,8 @@ const context = (budget = new BotTurnBudget()): BotToolContext => ({
 });
 
 function setup(clock: Clock = CALL_CLOCK) {
-  const web = {
-    fetch: vi.fn<WebPagePort['fetch']>(async (url): Promise<WebPageResult> => {
+  const web = webPageFake({
+    fetch: async (url): Promise<WebPageResult> => {
       const html = PAGES[url];
       if (!html)
         return {
@@ -93,9 +94,8 @@ function setup(clock: Clock = CALL_CLOCK) {
           truncated: false,
         },
       };
-    }),
-    fetchImage: vi.fn<WebPagePort['fetchImage']>(),
-  };
+    },
+  });
   const [lookup] = new BotProductToolsFactory(web, clock).definitions();
   const run = async (input: Record<string, unknown>, turn = context()) =>
     (await lookup.bind(turn).run(input, { signal: new AbortController().signal })).content;

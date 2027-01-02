@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import { type BotProvider, type BotTurnStatus, knownScopes } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
@@ -64,7 +65,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
     record.steer = entity.steer;
     record.contact = entity.contact;
     record.answersTurnId = entity.answersTurnId;
-    record.error = entity.error;
+    record.error = entity.error === null ? null : storableText(entity.error);
     record.failure = entity.failure;
     record.inputTokens = entity.inputTokens;
     record.outputTokens = entity.outputTokens;

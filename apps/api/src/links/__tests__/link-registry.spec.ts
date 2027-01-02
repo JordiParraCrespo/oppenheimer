@@ -1,28 +1,14 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { HostId } from '@oppenheimer/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
-import type { RunnerLink } from '../application/link-registry.port';
 import { InProcessLinkRegistry } from '../infrastructure/link-registry.adapter';
+import { runnerLinkFake } from './runner-link.spec-support';
 
 const clock = new FakeClock(Time.fromEpochMilliseconds(0));
 
-function link(hostId: HostId, epoch: number): RunnerLink {
-  return {
-    hostId,
-    runId: `run-${epoch}`,
-    epoch,
-    capabilities: [],
-    send: vi.fn().mockReturnValue(true),
-    sendBinary: vi.fn().mockReturnValue(true),
-    openAttachment: vi.fn(),
-    closeAttachment: vi.fn(),
-    attachment: vi.fn(),
-    attachmentCount: 0,
-    takeSessionCommand: vi.fn(),
-    close: vi.fn(),
-  };
-}
+const link = (hostId: HostId, epoch: number) =>
+  runnerLinkFake({ hostId, runId: `run-${epoch}`, epoch });
 
 describe('InProcessLinkRegistry', () => {
   it('answers the link a host holds, and nothing for a host with none', () => {

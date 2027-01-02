@@ -32,6 +32,11 @@ function textMax(field: BotFormField): number {
   return field.kind === 'textarea' ? BOT_FORM_TEXTAREA_MAX : BOT_FORM_TEXT_MAX;
 }
 
+function numberOf(raw: unknown): number {
+  if (typeof raw === 'number') return raw;
+  return typeof raw === 'string' ? Number(raw.trim()) : NaN;
+}
+
 /** Why one value cannot fill this field, or the value as stored. */
 function readField(
   field: BotFormField,
@@ -41,8 +46,7 @@ function readField(
   const blank = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
   if (blank) return field.required ? { problem: `${name} is required` } : { value: null };
   if (field.kind === 'number') {
-    const value =
-      typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : NaN;
+    const value = numberOf(raw);
     if (!Number.isFinite(value)) return { problem: `${name} takes a number` };
     if (field.min !== null && value < field.min)
       return { problem: `${name} is at least ${field.min}` };

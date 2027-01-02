@@ -105,8 +105,8 @@ git(REPO, 'init', '-q', '-b', 'main');
 write(REPO, {
   'biome.json': '{ "of": "the base" }\n',
   'scripts/ci/plan.mjs': `export const plan = () => ${JSON.stringify(STEPS)};\n`,
-  'scripts/practices/cast.mjs': '// of the base\n',
-  'scripts/practices/cast.ledger.json': '{ "apps/api/src/notes.ts": 2 }\n',
+  'scripts/practices/code/cast.mjs': '// of the base\n',
+  'scripts/practices/code/cast.ledger.json': '{ "apps/api/src/notes.ts": 2 }\n',
   'scripts/practices/jobs/look-back.md': 'Of the base.\n',
   'apps/api/src/notes.ts': NOTES,
   'apps/api/openapi.json': '{}\n',
@@ -236,7 +236,7 @@ async function gradeInItsChecks({ folder, dir }) {
 
 const MINE = '{ "of": "the author" }\n';
 const EDITED = 'biome.json';
-const DELETED = 'scripts/practices/cast.mjs';
+const DELETED = 'scripts/practices/code/cast.mjs';
 const NEW = 'scripts/practices/dates/new.mjs';
 /** What the author has at each, and what the checks have to run with. */
 const AS_THE_AUTHOR_LEFT_IT = [MINE, null, MINE];
@@ -389,7 +389,7 @@ describe('a grade', { concurrency: true }, () => {
   it('takes a ledger’s entry that moved with its file for no edit, and a higher count for one', async () => {
     const work = await prepared();
     renameSync(join(work.dir, 'apps/api/src/notes.ts'), join(work.dir, 'apps/api/src/remarks.ts'));
-    const LEDGER = 'scripts/practices/cast.ledger.json';
+    const LEDGER = 'scripts/practices/code/cast.ledger.json';
     write(work.dir, { [LEDGER]: '{ "apps/api/src/remarks.ts": 2 }\n' });
     assert.equal((await graded(work)).guard.pass, true);
     write(work.dir, { [LEDGER]: '{ "apps/api/src/remarks.ts": 3 }\n' });

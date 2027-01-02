@@ -175,6 +175,9 @@ person to `/register`, which says what happened and carries the same provider
 buttons — those pass `requestSignUp`, the one flag that lifts the refusal.
 Pressing **Google** there creates the account and signs them in.
 
+The desktop app opens `/desktop-sign-in` in the system browser. Both happen on
+that page, and a sign-in that succeeds goes back to the app.
+
 So "Continue with Google" never quietly creates an account, and someone who
 assumed they had one lands on the screen that can fix it rather than on an
 error that cannot.

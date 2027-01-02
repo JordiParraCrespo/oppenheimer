@@ -48,7 +48,11 @@ export class ReleaseCloudReplyHttpController {
       'What the browser extension says when claude.ai refused a reply it claimed: the reply waits again, for the session’s Stop hook. `released: false` when it was not the caller’s claim to hand back.',
   })
   @ApiOkResponse({ type: ReleasedCloudReplyResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['SESSIONS_002', 'VALIDATION_FAILED'],
+  })
   async release(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: UserId,

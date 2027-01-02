@@ -47,6 +47,20 @@ describe('sessionWaitAnswer', () => {
       sessionWaitAnswer(testId('s-1'), { settled: true, state: 'completed', turnSeq: 3 }, 12),
     ).toMatch(/finished its task \(after 12s\)/);
   });
+
+  // What breaks this: a bot told that a task finished when it failed, was stopped or never ran.
+  it.each([
+    ['resolved', 'was closed'],
+    ['requires_action', 'needs input'],
+    ['completed', 'finished its task'],
+    ['failed', 'failed its task'],
+    ['cancelled', 'had its task stopped'],
+    ['expired', 'had its task expire before it ran'],
+  ] as const)('says a session that settled as %s %s', (state, words) => {
+    expect(sessionWaitAnswer(testId('s-1'), { settled: true, state, turnSeq: 3 }, 12)).toContain(
+      `Session s-1 ${words} (after 12s).`,
+    );
+  });
 });
 
 describe('waitViewOf', () => {

@@ -58,6 +58,7 @@ export class FindSessionChangesHttpController {
   @ApiProblemResponse({ status: 409, description: 'That session is closed', code: 'SESSIONS_005' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

@@ -56,7 +56,12 @@ export class CreateTaskHttpController {
     description: 'Project archived or missing',
     code: 'TASKS_004',
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'Milestone of another project',

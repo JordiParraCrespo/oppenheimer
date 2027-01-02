@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
-import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
-import type { CiFindingEntity } from '../../../domain/ci-finding.entity';
+import { ciFindingRepositoryFake } from '../../../__tests__/pull-requests-ports.spec-support';
 import { type CiFindingInput, RecordCiFindingsCommand } from '../record-ci-findings.command';
 import { RecordCiFindingsCommandHandler } from '../record-ci-findings.command-handler';
 
@@ -44,12 +43,7 @@ function setup(checks: { value: unknown; refusal: string | null }) {
   const access = {
     pullRequest: vi.fn().mockResolvedValue({ pull: { headSha: HEAD }, checks }),
   } satisfies Pick<PullRequestReadPort, 'pullRequest'>;
-  const findings = {
-    record: vi.fn(async (_findings: readonly CiFindingEntity[]) => {}),
-    findForHead: vi.fn(),
-    tallyIn: vi.fn(),
-    latestIn: vi.fn(),
-  } satisfies CiFindingRepositoryPort;
+  const findings = ciFindingRepositoryFake({ record: async () => {} });
   const handler = new RecordCiFindingsCommandHandler(pullRequestReadFake(access), findings);
   const run = (...checksFound: string[]) =>
     handler.execute(

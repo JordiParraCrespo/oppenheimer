@@ -4,6 +4,7 @@ import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import {
+  botConversationSummaryRepositoryFake,
   botMessageRepositoryFake,
   botUsageRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -11,7 +12,6 @@ import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collabo
 import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotCompletionResolver } from '../../../application/turns/bot-completion.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
-import type { BotConversationSummaryRepositoryPort } from '../../../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import { BotConversationSummaryEntity } from '../../../domain/memory/bot-conversation-summary.entity';
 import {
@@ -74,15 +74,15 @@ function setup(
     return [{ type: 'text.done', text: options.answer ?? 'The person ships on Fridays.' }];
   });
   const complete = vi.spyOn(engine, 'completeWithUsage');
-  const summaries = {
-    findForBot: vi.fn(async () => (options.summary ? Some(options.summary) : None)),
-    save: vi.fn(async (summary: BotConversationSummaryEntity) => {
+  const summaries = botConversationSummaryRepositoryFake({
+    findForBot: async () => (options.summary ? Some(options.summary) : None),
+    save: async (summary: BotConversationSummaryEntity) => {
       if (options.wins === false) return false;
       summary.markPersisted();
       return true;
-    }),
-    stageSummarize: vi.fn(async () => undefined),
-  } satisfies BotConversationSummaryRepositoryPort;
+    },
+    stageSummarize: async () => undefined,
+  });
   const messages = {
     findUncovered: vi.fn(async () => options.uncovered ?? long()),
   } satisfies Pick<BotMessageRepositoryPort, 'findUncovered'>;

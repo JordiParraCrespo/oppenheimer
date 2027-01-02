@@ -68,6 +68,7 @@ export class FindBotConversationHttpController {
   })
   @ApiResponse({ status: 200, type: BotConversationResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: BotId,

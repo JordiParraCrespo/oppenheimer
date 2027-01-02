@@ -7,9 +7,11 @@ import {
 } from '../../../../auth/__tests__/auth-ports.spec-support';
 import {
   accountChangePolicyFake,
+  accountErasureFake,
+  accountHoldFake,
   userRepositoryFake,
 } from '../../../__tests__/users-ports.spec-support';
-import type { AccountErasurePort } from '../../../application/account-erasure.port';
+import type { AccountErasureStep } from '../../../application/account-erasure.port';
 import { AccountErasureRegistry } from '../../../application/account-erasure.registry';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
 import { UserEntity } from '../../../domain/user.entity';
@@ -45,12 +47,13 @@ describe('DeleteUserCommandHandler', () => {
   let sessionCache: SessionCacheFake;
   let held: boolean;
 
-  const contribution = (step: AccountErasurePort['step']): AccountErasurePort => ({
-    step,
-    eraseFor: vi.fn(async () => {
-      calls.push(step);
-    }),
-  });
+  const contribution = (step: AccountErasureStep) =>
+    accountErasureFake({
+      step,
+      eraseFor: async () => {
+        calls.push(step);
+      },
+    });
 
   beforeEach(() => {
     calls = [];
@@ -70,7 +73,7 @@ describe('DeleteUserCommandHandler', () => {
       contribution('hosts'),
       contribution('projects'),
     ]);
-    registry.registerHolds([{ holdsAccount: async () => held }]);
+    registry.registerHolds([accountHoldFake({ holdsAccount: async () => held })]);
     sessionCache = sessionCacheFake({
       evictUser: async () => {
         calls.push('evict');

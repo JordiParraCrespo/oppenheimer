@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PLATFORM_ROLES } from '../../constants/index.js';
-import { adminCreateUserSchema, setUserRoleBodySchema } from '../admin.schema.js';
+import {
+  adminCreateUserSchema,
+  banUserBodySchema,
+  setUserRoleBodySchema,
+} from '../admin.schema.js';
+import { heldAt, letters, limitsHeldBy } from './refused-at.spec-support.js';
 
 describe('the roles an administrator may give', () => {
   it.each([...Object.values(PLATFORM_ROLES), [PLATFORM_ROLES.USER, PLATFORM_ROLES.ADMIN]])(
@@ -24,4 +29,10 @@ describe('the roles an administrator may give', () => {
       false,
     );
   });
+});
+
+it('holds the reason of a ban to its limit', () => {
+  expect(limitsHeldBy(banUserBodySchema, (over) => ({ banReason: letters(500 + over) }))).toEqual(
+    heldAt('banReason'),
+  );
 });

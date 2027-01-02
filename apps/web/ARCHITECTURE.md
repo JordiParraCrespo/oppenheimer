@@ -209,8 +209,10 @@ it.
 
 `_auth` is the split screen from the artboards, and both halves of the walk
 into the console sit under it: `_auth/_public/` holds the four sign-in screens,
-`_auth/onboarding/` the numbered first-run steps. It is not "everything outside
-the console" — `/`, `/about`, `/privacy`, `/terms`, `/oauth/consent` and the
+`_auth/onboarding/` the numbered first-run steps. `_auth/desktop-sign-in` is there
+for the same chrome: the desktop app opens it in the system browser. It is not "everything outside
+the console" — `/`, `/about`, `/privacy`, `/terms`, `/oauth/consent`,
+`/desktop-sign-in/finish` (the desktop app's own window) and the
 pages of a shared artifact or session are outside it too, each its own page with no shared chrome. `/` and
 `/about` draw nothing: the first opens the console or the sign-in form, the
 second leads to the landing page, a site of its own (`apps/landing`).
@@ -220,6 +222,8 @@ The layout route carries no guard, because the two subtrees want opposite ones:
 `_auth/onboarding.tsx` sends a signed-out one to the login page. `_public` is
 pathless, which is why `/login` and `/register` sit at the root;
 `onboarding` is not — it *is* the `/onboarding` prefix its steps hang from.
+`/desktop-sign-in` has no guard: the browser may be signed in or out, and comes
+back to it signed in.
 
 What differs per page is route `staticData` the layout reads off the innermost
 match: `authWidth` (the column: `form`, `wide`, `panel`) and `legalNoteKey`
@@ -351,8 +355,8 @@ names, what may sit in `src/lib/`, and where a query is subscribed.
 `scripts/checks/frontend/structure.mjs` lists the rules.
 
 `pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
-control, a ternary inside another, a late answer that wins). `scripts/practices/` is
-the list.
+control, a ternary inside another, a late answer that wins). `scripts/practices/`
+is the list, a folder for each area.
 
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.
@@ -370,8 +374,8 @@ outside `hooks/`, through the React namespace either, and no nested components.
   consumer modules is what makes this app that product.
 - **`auth-client.ts`** — the Better Auth browser client. `signUp` actually
   creates an account here, and `signInSocial` passes
-  `requestSignUp: intent === 'sign-up'` so only `/register` lifts the API's
-  `disableImplicitSignUp`. Its `errorCallbackURL` returns to the screen the reader started on,
+  `requestSignUp: intent === 'sign-up'` so only `/register`, and `/desktop-sign-in` for the
+  desktop app, lift the API's `disableImplicitSignUp`. Its `errorCallbackURL` returns to the screen the reader started on,
   and `getSession` consumes `public/session-preload.js` when the API is
   same-origin.
 - **`nav.ts`** — the destination the kit's shell reads (`/sessions/new`), the

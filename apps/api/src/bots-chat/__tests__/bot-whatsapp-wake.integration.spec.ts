@@ -556,6 +556,44 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await end(north)).toBeNull();
     });
 
+    // What breaks this: a turn whose end did not commit reading as ended, so the
+    // second try stores nothing and the bot answers no one; or that try going by
+    // what the first one found, and holding the answer for a message that is gone.
+    it('ends a turn on a second try, by what it finds then, when the first did not commit', async () => {
+      const north = await running('90');
+      await wrote('91', { text: 'South entrance, sorry' });
+      const south = await turnOf('91');
+      await tick();
+      north.end('failed', new Date(), { error: 'cut\u0000here' });
+      // Refused as it commits, once everything of it is written.
+      await dataSource.query(`
+        CREATE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql
+          AS $$ BEGIN RAISE EXCEPTION 'the commit was refused'; END $$;
+        CREATE CONSTRAINT TRIGGER refuse_commit AFTER INSERT ON outbox_message
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_commit()`);
+      try {
+        await expect(turns.finish(north, null)).rejects.toThrow('the commit was refused');
+      } finally {
+        await dataSource.query('DROP FUNCTION refuse_commit CASCADE');
+      }
+      expect((await turns.findForRun(north.id)).unwrap().status).toBe('running');
+      expect(north.heldForTurnId).toBe(south.id);
+      await dataSource.query(`DELETE FROM bot_turn WHERE id = $1`, [south.id]);
+
+      expect(await turns.finish(north, null)).toBe(true);
+      expect(north.heldForTurnId).toBeNull();
+      const stored = (await turns.findForRun(north.id)).unwrap();
+      expect(stored).toMatchObject({ status: 'failed', heldForTurnId: null });
+      expect(stored.error).toBe('cuthere');
+      const ended: unknown[] = await dataSource.query(
+        `SELECT 1 FROM outbox_message
+          WHERE "aggregateId" = $1 AND "eventName" = 'BotTurnChangedDomainEvent'
+            AND payload->>'status' = 'failed'`,
+        [north.id],
+      );
+      expect(ended).toHaveLength(1);
+    });
+
     // What breaks this: a steer the running turn took counted as the next
     // message, so the answer is not held for the correction after it.
     it('looks past the steers the turn took to the next message', async () => {

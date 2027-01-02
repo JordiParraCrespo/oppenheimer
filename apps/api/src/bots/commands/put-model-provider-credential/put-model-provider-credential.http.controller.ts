@@ -43,8 +43,8 @@ export class PutModelProviderCredentialHttpController {
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace',
-    code: 'TENANT_001',
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 404, description: 'No such model provider', code: 'BOTS_012' })
   @ApiProblemResponse({

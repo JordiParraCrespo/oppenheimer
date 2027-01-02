@@ -138,7 +138,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	}
 
 	req := domain.BotTurnRequest{
-		Home: m.Home, Conversation: m.Conversation, Message: m.Message,
+		Account: h.account, Home: m.Home, Conversation: m.Conversation, Message: m.Message,
 		SystemPrompt: m.SystemPrompt, Model: m.Model, Effort: m.Effort,
 		Timeout: time.Duration(m.MaxSeconds) * time.Second,
 	}
@@ -166,7 +166,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	}
 	if m.Tools && h.tools != nil && !req.Guest {
 		req.Tools = true
-		req.Claimed = func() func() { return h.tools.opened(m.Home, m.CommandID) }
+		req.Claimed = func() func() { return h.tools.opened(m.Home, m.CommandID, h.port) }
 	}
 
 	out := newTurnOutput(h.port, m.CommandID, cancel)

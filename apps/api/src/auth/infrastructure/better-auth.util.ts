@@ -132,6 +132,8 @@ export interface BetterAuthFailure {
  */
 export type BetterAuthErrorMapper = (failure: BetterAuthFailure) => ErrorDefinition;
 
+const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 /**
  * An `APIError` carries an HTTP `statusCode` and a `body` (`{ message, code }`),
  * neither of which its public type surfaces, so read them through `recordOf`.
@@ -141,13 +143,8 @@ function readApiError(err: APIError): BetterAuthFailure {
   const body = recordOf(e.body);
 
   return {
-    upstreamCode: typeof body.code === 'string' ? body.code : undefined,
-    message:
-      typeof body.message === 'string'
-        ? body.message
-        : typeof e.message === 'string'
-          ? e.message
-          : undefined,
+    upstreamCode: stringOf(body.code),
+    message: stringOf(body.message) ?? stringOf(e.message),
     status: typeof e.statusCode === 'number' ? e.statusCode : 500,
   };
 }

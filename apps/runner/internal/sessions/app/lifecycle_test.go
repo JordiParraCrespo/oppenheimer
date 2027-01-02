@@ -967,6 +967,41 @@ func TestCreateRefusesTwoCheckoutsThatWouldCollide(t *testing.T) {
 	}
 }
 
+// A commit made off the session's branch is in no push of it. Regresses if the
+// worktree goes once the push is through, or when git could not say: the commit
+// then goes with it and the session reads closed with nothing lost.
+func TestCloseKeepsACommitThatIsNotOnTheBranch(t *testing.T) {
+	for name, arrange := range map[string]func(*fake.Worktrees, string){
+		"commits that are not on":               func(w *fake.Worktrees, path string) { w.StrayPaths[path] = true },
+		"could not be checked for commits that": func(w *fake.Worktrees, path string) { w.StrayErr[path] = errors.New("timed out") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newFakeHarness(t)
+			session := h.open(t)
+			arrange(h.worktrees, session.Worktree)
+
+			kept, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+
+			var prob *problem.Error
+			if !errors.As(err, &prob) || prob.Code != domain.ErrPushRejected.Code ||
+				!strings.Contains(prob.Detail, name) || !strings.Contains(prob.Detail, session.Branch) {
+				t.Fatalf("err = %v, want GIT_003 saying %q", err, name)
+			}
+			if !kept.Dirty || kept.Unpushed || kept.State != domain.StateStopped {
+				t.Fatalf("session = %+v", kept)
+			}
+			if !h.worktrees.Exists(session.Worktree) {
+				t.Fatal("the worktree with the commit must still be there")
+			}
+
+			forced, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true, Force: true})
+			if err != nil || forced.State != domain.StateClosed || h.worktrees.Exists(session.Worktree) {
+				t.Fatalf("a close that accepts the loss = %q, %v", forced.State, err)
+			}
+		})
+	}
+}
+
 // Closing a session over several repositories pushes the branch from each
 // and removes every worktree; one with unsaved work keeps them all, and the
 // detail says where.
@@ -1002,6 +1037,74 @@ func TestCloseOverTwoRepositoriesPushesEachAndKeepsAllWhenOneIsDirty(t *testing.
 	}
 	if n := len(h.worktrees.PushedFor); n != 4 { // both checkouts, on each close
 		t.Fatalf("pushed %d times, want each checkout on each close", n)
+	}
+}
+
+// The same for a commit off the branch in the second of them: the detail names
+// that checkout, with the changes in the first, so one look says all there is.
+func TestCloseOverTwoRepositoriesKeepsAllWhenOneHasAStrayCommit(t *testing.T) {
+	h := newFakeHarness(t)
+	session := h.openTwo(t)
+	api := session.More[0].Worktree
+	h.worktrees.DirtyPaths[session.Worktree] = true
+	h.worktrees.StrayPaths[api] = true
+
+	_, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrPushRejected.Code ||
+		!strings.Contains(prob.Detail, api+" has commits that are not on "+session.Branch) ||
+		!strings.Contains(prob.Detail, session.Worktree+" has uncommitted changes") {
+		t.Fatalf("err = %v, want GIT_003 saying what each checkout holds", err)
+	}
+	if len(h.worktrees.Paths) != 2 {
+		t.Fatalf("worktrees left: %v, want both", h.worktrees.Paths)
+	}
+}
+
+// A checkout deleted by hand has no HEAD left to ask about, so git failing in
+// a folder that is not there keeps no session. A push that fails does: nobody
+// saw its branch leave, and the store may hold the only copy.
+func TestCloseOfACheckoutThatIsNoLongerThere(t *testing.T) {
+	for name, tc := range map[string]struct {
+		pushErr error
+		want    domain.State
+	}{
+		"pushed":     {want: domain.StateClosed},
+		"not pushed": {pushErr: errors.New("no such directory"), want: domain.StateStopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newFakeHarness(t)
+			session := h.openTwo(t)
+			gone := session.More[0].Worktree
+			delete(h.worktrees.Paths, gone)
+			h.worktrees.StrayErr[gone] = errors.New("no such directory")
+			h.worktrees.PushErr = tc.pushErr
+
+			closed, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+			if closed.State != tc.want || (err != nil) != (tc.pushErr != nil) {
+				t.Fatalf("close = %q, %v; want %q", closed.State, err, tc.want)
+			}
+		})
+	}
+}
+
+// Everything that keeps one checkout is said at once. Regresses if a person
+// pushes the commit, deletes again and only then hears of the rest.
+func TestCloseSaysEverythingThatKeepsOneCheckout(t *testing.T) {
+	h := newFakeHarness(t)
+	session := h.open(t)
+	h.worktrees.DirtyPaths[session.Worktree] = true
+	h.worktrees.StrayPaths[session.Worktree] = true
+	h.worktrees.PushErr = errors.New("no network")
+
+	_, err := h.svc.Close(t.Context(), session.ID, app.CloseInput{Push: true})
+
+	detail := problem.From(err).Detail
+	for _, reason := range []string{"uncommitted changes", "commits that are not on", "could not be pushed"} {
+		if !strings.Contains(detail, reason) {
+			t.Errorf("detail = %q, want it to say %q", detail, reason)
+		}
 	}
 }
 

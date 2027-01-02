@@ -5,8 +5,8 @@ import Redis from 'ioredis';
 import { firstValueFrom, type Observable, take, toArray } from 'rxjs';
 import { testId } from '../../__tests__/ids.spec-support';
 import { useTestRedis } from '../../__tests__/integration-services';
+import { botLookupFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../bots/__tests__/stored-bot.spec-support';
-import type { BotLookupPort } from '../../bots/application/bot-lookup.port';
 import { redisConfigFromEnv, redisConnectionOptions } from '../../config/redis.config';
 import { RedisPubSubAdapter } from '../../redis/infrastructure/redis-pub-sub.adapter';
 import { RedisBotStreamAdapter } from '../infrastructure/redis-bot-stream.adapter';
@@ -35,7 +35,7 @@ describe('Bot stream (integration)', () => {
     redis = new Redis(redisConnectionOptions(config));
     pubSub = new RedisPubSubAdapter(redis, new ConfigService({ redis: config }));
     stream = new RedisBotStreamAdapter(pubSub, redis);
-    const lookup = { bot: async () => storedBot() } satisfies BotLookupPort;
+    const lookup = botLookupFake({ bot: async () => storedBot() });
     handler = new StreamBotQueryHandler(lookup, stream);
   });
 

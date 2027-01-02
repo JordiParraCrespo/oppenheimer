@@ -40,6 +40,7 @@ export class UpdateProfileHttpController {
     description: 'Profile not found',
     code: 'PROFILE_001',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateProfile(
     @CurrentUser('id') userId: UserId,
     @Body() body: UpdateProfileRequest,

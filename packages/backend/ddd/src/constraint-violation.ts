@@ -22,11 +22,31 @@ export function foreignKeyViolationOf(error: unknown): string | null {
   return violationOf(error, FOREIGN_KEY_VIOLATION);
 }
 
-/** Reads the driver's own error, which TypeORM hands over bare or as a `QueryFailedError`'s `driverError`. */
+/** SQLSTATE classes of a statement Postgres read and refused: a value, a constraint, a name in it. */
+const REFUSED_CLASSES = ['22', '23', '42'];
+
+/**
+ * Whether Postgres read the statement and refused it, so the same one is refused
+ * again. A connection that was refused or lost, a server that is starting or
+ * stopping, a deadlock and a serialization failure are not: those are worth another try.
+ */
+export function isRefusedStatement(error: unknown): boolean {
+  const code = driverErrorOf(error)?.code;
+  return (
+    typeof code === 'string' && code.length === 5 && REFUSED_CLASSES.includes(code.slice(0, 2))
+  );
+}
+
 function violationOf(error: unknown, code: string): string | null {
-  if (!isRecord(error)) return null;
-  const driver = isRecord(error.driverError) ? error.driverError : error;
+  const driver = driverErrorOf(error);
+  if (!driver) return null;
   return driver.code === code && typeof driver.constraint === 'string' ? driver.constraint : null;
+}
+
+/** The driver's own error, which TypeORM hands over bare or as a `QueryFailedError`'s `driverError`. */
+function driverErrorOf(error: unknown): Record<string, unknown> | null {
+  if (!isRecord(error)) return null;
+  return isRecord(error.driverError) ? error.driverError : error;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

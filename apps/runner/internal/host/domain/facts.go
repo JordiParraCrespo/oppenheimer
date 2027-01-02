@@ -104,7 +104,8 @@ var ProbedTools = []string{ToolGit, ToolTmux, ToolClaude, ToolCodex, ToolOpenCod
 // RequiredTools are the ones whose absence stops sessions.
 var RequiredTools = []string{ToolGit, ToolTmux}
 
-// DiskFloor is the free space below which the runner stops opening sessions:
+// DiskFloor is the free space below which the host is reported as having a
+// problem, in its checks and its status; nothing refuses a session for it:
 // a worktree plus a node_modules plus a build, rounded up to something a
 // human recognises.
 const DiskFloor = 2 << 30 // 2 GiB

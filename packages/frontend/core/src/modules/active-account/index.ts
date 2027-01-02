@@ -14,6 +14,6 @@ export {
   activeAccountStore,
   tabAccountId,
 } from './active-account.state';
-export { deviceStorage, type SyncStorage } from './browser-storage';
+export { deviceStorage, type SyncStorage, tabStorage } from './browser-storage';
 /** @public What a switch of account would lose, asked by the account menu before it switches. */
 export { unsavedInput } from './unsaved-input';

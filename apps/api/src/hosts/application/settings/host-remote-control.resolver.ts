@@ -29,8 +29,10 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
   }
 
   async sendToOwner(ownerUserId: UserId): Promise<void> {
-    const enabled = await this.switchOf(ownerUserId);
-    const hosts = await this.hosts.findOwnedBySystem(ownerUserId);
+    const [enabled, hosts] = await Promise.all([
+      this.switchOf(ownerUserId),
+      this.hosts.findOwnedBySystem(ownerUserId),
+    ]);
     // One host's slow answer does not hold back the others'.
     await Promise.all(
       hosts.filter((host) => !host.unpairedAt).map((host) => this.send(host.id, enabled)),

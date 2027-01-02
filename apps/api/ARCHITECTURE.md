@@ -643,8 +643,8 @@ still be unnavigable.
   waits for. Adding a name to one of those lists deserves the same scrutiny as
   deleting the rule.
 - **`pnpm check:practices`** holds the rules of `CONTRIBUTING.md` and
-  `.agents/rules/` that a script can see. Each practice is a file in
-  `scripts/practices/`, its old breaches counted in a ledger beside it
+  `.agents/rules/` that a script can see. Each practice is a file in an
+  area of `scripts/practices/`, its old breaches counted in a ledger beside it
   (`CONTRIBUTING.md`, section 18).
 - **`pnpm ci:local`** runs them in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run

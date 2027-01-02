@@ -37,6 +37,7 @@ import {
 } from '../modules/tasks/task.entity';
 import type { TaskBreakdown, TaskWalk } from '../modules/tasks/task-list';
 import type { StartedTaskSession } from '../modules/tasks/tasks.repository';
+import { OPEN_STATUSES } from '../modules/tasks/todo-day';
 import type {
   WorkAnalytics,
   WorkAnalyticsQuery,
@@ -262,7 +263,7 @@ export function useSuspenseTodo(day: string, today: string) {
 }
 
 /** The columns Add tasks offers from: every open one. */
-const OPEN_TASKS: TaskFilter = { statuses: ['todo', 'doing', 'review'] };
+const OPEN_TASKS: TaskFilter = { statuses: OPEN_STATUSES };
 
 /**
  * Add tasks' reads for `day` under a Suspense `QueryState`: what To do

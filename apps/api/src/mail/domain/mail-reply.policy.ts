@@ -41,7 +41,7 @@ export function replyRecipients(
   const answered = addressesOf(message.replyTo || message.from);
   const sender = answered.filter(notOwn);
   // Answering your own message goes back to whom it was sent.
-  const to = sender.length > 0 ? sender : all ? [] : addressesOf(message.to).filter(notOwn);
+  const to = sender.length > 0 || all ? sender : addressesOf(message.to).filter(notOwn);
   if (!all) return { to: uniqueAddresses(to), cc: [] };
   const everyone = uniqueAddresses([
     ...to,

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenAPIObject } from '@nestjs/swagger';
+import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { GUARD_FORBIDDEN } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,13 @@ import {
   withNullInEnums,
   withoutJsonSchema2020,
 } from '../openapi-document';
+
+/** A document of these paths and nothing else. */
+const documentOf = (paths: OpenAPIObject['paths']): OpenAPIObject => ({
+  openapi: '3.0.0',
+  info: { title: 'A document', version: '1' },
+  paths,
+});
 
 /**
  * An operation's name is the generated client's function name, so it is
@@ -118,9 +126,12 @@ describe('withDescribedRefs', () => {
  * type stays the one the route documents, not the schema's two literals.
  */
 describe('asDocumentedTypes', () => {
-  const documented = (schema: Record<string, unknown>) => {
-    const paths = { '/x': { get: { parameters: [{ name: 'q', in: 'query', schema }] } } };
-    asDocumentedTypes({ paths } as unknown as OpenAPIObject);
+  const documented = (schema: SchemaObject) => {
+    asDocumentedTypes(
+      documentOf({
+        '/x': { get: { parameters: [{ name: 'q', in: 'query', schema }], responses: {} } },
+      }),
+    );
     return schema;
   };
 
@@ -140,17 +151,15 @@ describe('asDocumentedTypes', () => {
 /** A route's own 403 replaces its controller's in Swagger, which lost the guards' codes. */
 describe('withGuardRefusals', () => {
   const described = (responses: Record<string, string>) => {
-    const document = {
-      paths: {
-        '/w': {
-          get: {
-            responses: Object.fromEntries(
-              Object.entries(responses).map(([status, description]) => [status, { description }]),
-            ),
-          },
+    const document = documentOf({
+      '/w': {
+        get: {
+          responses: Object.fromEntries(
+            Object.entries(responses).map(([status, description]) => [status, { description }]),
+          ),
         },
       },
-    } as unknown as OpenAPIObject;
+    });
     const { get } = withGuardRefusals(document).paths['/w'];
     return (get?.responses[403] as { description: string } | undefined)?.description;
   };

@@ -1,4 +1,9 @@
-import { BOT_MESSAGE_MAX, BOTS_QUERY_MAX, PAGINATION } from '@oppenheimer/shared';
+import {
+  BOT_MESSAGE_MAX,
+  BOTS_QUERY_MAX,
+  type BotTurnStatus,
+  PAGINATION,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type { OppenheimerClient } from '../client';
@@ -7,7 +12,7 @@ import { defineTool } from './tool';
 
 interface TurnView {
   id: string;
-  status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
+  status: BotTurnStatus;
   error: string | null;
 }
 

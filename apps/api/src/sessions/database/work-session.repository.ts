@@ -685,18 +685,10 @@ export class WorkSessionRepository
     return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
   }
 
-  findRunningOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]> {
-    return this.inBatches(
-      this.running(
-        'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
-      ).andWhere('session.hostId = :hostId', { hostId }),
-    );
-  }
-
   findUnresolvedOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.unscopedQuery(
-        'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
+        'a removed host ends the sessions on it, and there is no person on a domain event to scope by',
       )
         .where('session.hostId = :hostId', { hostId })
         .andWhere('session.state <> :closed', { closed: CLOSED_SESSION_STATE }),
@@ -729,7 +721,7 @@ export class WorkSessionRepository
     const { githubRepoId, repositoryFullName, branch } = repository;
     const reason =
       'a routine woken by a GitHub event asks whether its own bot started the branch, and a webhook has no person to scope by';
-    const onCheckout: { botId: BotId }[] = await this.unscopedQuery(reason)
+    const onCheckout: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCheckoutOrmEntity,
         'checkout',
@@ -744,7 +736,7 @@ export class WorkSessionRepository
       .getRawMany();
     // A cloud run names its repository the one way a plan writes it,
     // `https://github.com/<owner>/<name>`; GitHub compares names case-blind.
-    const onCloudRun: { botId: BotId }[] = await this.unscopedQuery(reason)
+    const onCloudRun: Promise<{ botId: BotId }[]> = this.unscopedQuery(reason)
       .innerJoin(
         SessionCloudRunOrmEntity,
         'run',
@@ -759,7 +751,8 @@ export class WorkSessionRepository
       .select('session.botId', 'botId')
       .distinct(true)
       .getRawMany();
-    return [...new Set([...onCheckout, ...onCloudRun].map((row) => row.botId))];
+    const started = await Promise.all([onCheckout, onCloudRun]);
+    return [...new Set(started.flat().map((row) => row.botId))];
   }
 
   async countRunningByHost(hostIds: readonly HostId[]): Promise<Map<string, number>> {
@@ -1091,7 +1084,7 @@ export class WorkSessionRepository
   }
 
   /**
-   * "Running" as the host list and host removal mean it: the agent is up, so
+   * "Running" as the host list means it: the agent is up, so
    * the lifecycle is `starting` or `open` and nobody has stopped it. Served by
    * `IDX_work_session_host_state`.
    */

@@ -2,10 +2,10 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 import { testId } from '../../../../__tests__/ids.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { botStreamFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { StreamBotQuery } from '../stream-bot.query';
 import { type BotStreamFrame, StreamBotQueryHandler } from '../stream-bot.query-handler';
 
@@ -35,23 +35,17 @@ function setup() {
   let listener: (event: BotStreamEvent) => void = () => {};
   let readSnapshots: (snapshots: BotStreamSnapshot[]) => void = () => {};
   const unsubscribe = vi.fn();
-  const stream = {
-    publish: vi.fn(),
-    write: vi.fn(),
-    settle: vi.fn(),
-    forget: vi.fn(),
-    inFlight: vi.fn(
-      () =>
-        new Promise<BotStreamSnapshot[]>((resolve) => {
-          readSnapshots = resolve;
-        }),
-    ),
-    subscribe: vi.fn(async (_botId: string, heard: (event: BotStreamEvent) => void) => {
+  const stream = botStreamFake({
+    inFlight: () =>
+      new Promise<BotStreamSnapshot[]>((resolve) => {
+        readSnapshots = resolve;
+      }),
+    subscribe: async (_botId: string, heard: (event: BotStreamEvent) => void) => {
       listener = heard;
       return unsubscribe;
-    }),
-  } satisfies BotStreamPort;
-  const lookup = { bot: vi.fn(async () => storedBot()) } satisfies BotLookupPort;
+    },
+  });
+  const lookup = botLookupFake({ bot: async () => storedBot() });
   const handler = new StreamBotQueryHandler(lookup, stream);
   return {
     handler,

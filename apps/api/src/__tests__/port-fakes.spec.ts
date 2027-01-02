@@ -122,7 +122,11 @@ function fakesIn(file: string): DeclaredFake[] {
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         const [first] = node.arguments;
-        if (node.expression.getText() === 'fakeOf') port = node.typeArguments?.[0].getText();
+        if (node.expression.getText() === 'fakeOf') {
+          // The name alone: a generic port's fake is `fakeOf<Port<P>>('Port')`.
+          const type = node.typeArguments?.[0];
+          port = type && ts.isTypeReferenceNode(type) ? type.typeName.getText() : type?.getText();
+        }
         if (/\.unexpected$/.test(node.expression.getText()) && first && ts.isStringLiteral(first)) {
           listed.push(first.text);
         }

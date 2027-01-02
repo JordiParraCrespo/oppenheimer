@@ -42,14 +42,15 @@ export function describeWhatsappAccount(
   hostOnline: boolean,
 ): string {
   const number = phoneOf(account.phone) ?? 'not paired yet';
-  const state = !hostOnline
-    ? promptText('whatsapp/tools.account-host-offline')
-    : account.isConnected
-      ? 'connected'
-      : promptText('whatsapp/tools.account-needs-pairing', {
-          replace: account.status.replace('_', ' '),
-        });
-  return `"${account.label}" ${number} (account id ${account.id}, ${state})`;
+  return `"${account.label}" ${number} (account id ${account.id}, ${connectionState(account, hostOnline)})`;
+}
+
+function connectionState(account: WhatsappAccountEntity, hostOnline: boolean): string {
+  if (!hostOnline) return promptText('whatsapp/tools.account-host-offline');
+  if (account.isConnected) return 'connected';
+  return promptText('whatsapp/tools.account-needs-pairing', {
+    replace: account.status.replace('_', ' '),
+  });
 }
 
 /** Who wrote a message, as the model reads it. */

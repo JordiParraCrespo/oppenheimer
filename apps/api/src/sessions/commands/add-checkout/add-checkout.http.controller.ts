@@ -82,6 +82,7 @@ export class AddCheckoutHttpController {
     description: 'The session’s project is archived',
     code: 'SESSIONS_006',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async add(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: SessionId,

@@ -5,13 +5,13 @@ import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   cloudAgentCredentialRepositoryFake,
   cloudAgentProviderFake,
+  keySealerFake,
 } from '../../../__tests__/cloud-agents-ports.spec-support';
 import { CloudAgentResolver } from '../../../application/cloud-agent.resolver';
 import type { CloudAgentProvider } from '../../../application/cloud-agent-provider.port';
 import { CloudAgentProviderRegistry } from '../../../application/cloud-agent-provider.registry';
 import type { CloudAgentCredentialRepositoryPort } from '../../../database/cloud-agent-credential.repository.port';
 import { CloudAgentErrors } from '../../../domain/cloud-agents.errors';
-import type { KeySealerPort } from '../../../infrastructure/key-sealer.port';
 import { PutCloudAgentCredentialCommand } from '../put-cloud-agent-credential.command';
 import { PutCloudAgentCredentialCommandHandler } from '../put-cloud-agent-credential.command-handler';
 
@@ -27,11 +27,10 @@ function setup(identify: CloudAgentProvider['identify'], configured = true) {
   const resolver = new CloudAgentResolver(
     new CloudAgentProviderRegistry([cloudAgentProviderFake({ identify })]),
   );
-  const sealer: KeySealerPort = {
+  const sealer = keySealerFake({
     isConfigured: () => configured,
     seal: (plain) => Buffer.from(`sealed:${plain.length}`),
-    open: vi.fn(),
-  };
+  });
   const credentials: Pick<CloudAgentCredentialRepositoryPort, 'put'> = { put: vi.fn() };
   const handler = new PutCloudAgentCredentialCommandHandler(
     resolver,

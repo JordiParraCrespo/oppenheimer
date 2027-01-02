@@ -94,7 +94,7 @@ Refused: this turn has already opened {{mailAttachmentsPerTurn}} attachments, th
 
 <!-- fragment: read-mail-attachment-file-longer-only -->
 
-The file was longer; only its start is shown.
+Not all of the file is shown: it was longer, or a part of it was too big to open.
 
 <!-- fragment: show-image -->
 

@@ -422,6 +422,10 @@ type Worktrees struct {
 	Paths map[string]string
 	// DirtyPaths makes Dirty answer true for a worktree.
 	DirtyPaths map[string]bool
+	// StrayPaths makes Stray answer true for a worktree, and StrayErr what it
+	// fails with there.
+	StrayPaths map[string]bool
+	StrayErr   map[string]error
 	// PushErr, when set, is what Push returns.
 	PushErr error
 	// EnsureErr, when set, is what Ensure returns: a clone that failed.
@@ -458,7 +462,7 @@ func (w *Worktrees) FetchedRefs() []string {
 func NewWorktrees() *Worktrees {
 	return &Worktrees{
 		Mirrors: map[string]int{}, Stores: map[string]int{},
-		Paths: map[string]string{}, DirtyPaths: map[string]bool{},
+		Paths: map[string]string{}, DirtyPaths: map[string]bool{}, StrayPaths: map[string]bool{}, StrayErr: map[string]error{},
 		CutFrom: map[string]string{}, Heads: map[string]string{},
 	}
 }
@@ -565,6 +569,13 @@ func (w *Worktrees) Dirty(_ context.Context, path string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.DirtyPaths[path], nil
+}
+
+// Stray implements app.Worktrees.
+func (w *Worktrees) Stray(_ context.Context, path, _ string) (bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.StrayPaths[path], w.StrayErr[path]
 }
 
 // Changes implements app.Worktrees.

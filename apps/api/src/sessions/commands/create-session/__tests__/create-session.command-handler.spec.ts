@@ -16,13 +16,15 @@ import {
   type HostAccessFake,
   hostAccessFake,
 } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type LinkRegistryFake,
+  linkRegistryFake,
+  parkedFileFake,
+  stagedFileReaderFake,
+} from '../../../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../../../links/__tests__/runner-link.spec-support';
-import type {
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../../../links/application/link-registry.port';
-import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
-import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
+import type { RunnerLink } from '../../../../links/application/link-registry.port';
+import type { StagedFile } from '../../../../links/application/parked-file.port';
 import { workspaceLookupFake } from '../../../../organizations/__tests__/organizations-ports.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -36,7 +38,10 @@ import {
   sessionNamingResolverFake,
   sessionPlanFactoryFake,
 } from '../../../__tests__/sessions-collaborators.spec-support';
-import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  cloudFilesFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { CloudAttachmentsResolver } from '../../../application/cloud/cloud-attachments.resolver';
 import type { CloudFilesPort } from '../../../application/cloud/cloud-files.port';
 import { CloudTaskFactory } from '../../../application/cloud/cloud-task.factory';
@@ -113,14 +118,12 @@ function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
 /** Where a cloud session's files are kept: ids in order, a link per launch. */
 function cloudStore() {
   let next = 0;
-  return {
-    keep: vi.fn(async (_owner, files: readonly { mediaType: StagedFile['mediaType'] }[]) =>
+  return cloudFilesFake({
+    keep: async (_owner, files) =>
       files.map((file) => ({ imageId: `kept-${++next}`, mediaType: file.mediaType })),
-    ),
-    link: vi.fn(async (_owner, file: { imageId: string }) => `https://api.test/f/${file.imageId}`),
+    link: async (_owner, file) => `https://api.test/f/${file.imageId}`,
     sampleLink: () => 'https://api.test/api/v1/cloud-files/00000000-0000-0000-0000-000000000000',
-    open: vi.fn(),
-  } satisfies CloudFilesPort;
+  });
 }
 
 /** The image store in memory: staged uploads by id, checked against their owner as the adapter does. */
@@ -139,27 +142,22 @@ function imageStore(uploads: Record<string, StagedFile> = {}) {
       : undefined;
   };
   return {
-    park: vi.fn(),
-    stage: vi.fn(),
-    claim: vi.fn(async (ids: readonly string[], owner) =>
-      read(ids, owner)?.map((image) => ({
-        imageId: `parked-${++next}`,
-        mediaType: image.mediaType,
-      })),
-    ),
-    readStaged: vi.fn(async (ids: readonly string[], owner) => read(ids, owner)),
-    collect: vi.fn(),
-  } satisfies ParkedFilePort & StagedFileReaderPort;
+    ...parkedFileFake({
+      claim: async (ids, owner) =>
+        read(ids, owner)?.map((image) => ({
+          imageId: `parked-${++next}`,
+          mediaType: image.mediaType,
+        })),
+    }),
+    ...stagedFileReaderFake({ readStaged: async (ids, owner) => read(ids, owner) }),
+  };
 }
 
 /** The link registry: the host linked with these capabilities, or not linked at all. */
-function linksWith(capabilities: RunnerLink['capabilities'] | null): LinkRegistryPort {
-  return {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn(() => (capabilities ? runnerLinkFake({ capabilities }) : undefined)),
-  };
+function linksWith(capabilities: RunnerLink['capabilities'] | null) {
+  return linkRegistryFake({
+    find: () => (capabilities ? runnerLinkFake({ capabilities }) : undefined),
+  });
 }
 
 describe('CreateSessionCommandHandler', () => {
@@ -170,7 +168,7 @@ describe('CreateSessionCommandHandler', () => {
   let naming: ReturnType<typeof sessionNamingResolverFake>;
   let store: ReturnType<typeof imageStore>;
   let cloudFiles: ReturnType<typeof cloudStore>;
-  let links: LinkRegistryPort;
+  let links: LinkRegistryFake;
   let handler: CreateSessionCommandHandler;
 
   beforeEach(() => {

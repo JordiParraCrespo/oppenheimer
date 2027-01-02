@@ -8,7 +8,7 @@ import {
 import { Duration } from '@oppenheimer/shared/time';
 import { type BotStepCause, causeOf, causeOfRecord } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
-import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
+import { BOT_TOOL_OUTPUT_MAX, clipped, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
 import type { EngineEndReason } from './bot-turn.entity';
 
 /**
@@ -197,10 +197,7 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
  */
 export function toQueuedSubagentProgress(task: string): BotSubagentProgress {
   return {
-    task:
-      task.length > BOT_SUBAGENT_PROGRESS_TASK_MAX
-        ? `${task.slice(0, BOT_SUBAGENT_PROGRESS_TASK_MAX - 1)}…`
-        : task,
+    task: clipped(task, BOT_SUBAGENT_PROGRESS_TASK_MAX),
     state: 'queued',
     toolCalls: [],
     startedAt: null,

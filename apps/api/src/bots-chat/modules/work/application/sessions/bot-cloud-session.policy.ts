@@ -341,14 +341,12 @@ function keyPhrase(
   models: readonly string[],
 ): string {
   if (!place.onKey) return '';
-  const distinct = [...new Set(models)];
-  const model =
-    distinct.length === 0
-      ? ''
-      : distinct.length === 1
-        ? `, model ${distinct[0]}`
-        : `, ${distinct.length} models`;
-  return `, on your ${place.label} key${model}`;
+  return `, on your ${place.label} key${modelPhrase([...new Set(models)])}`;
+}
+
+function modelPhrase(distinct: readonly string[]): string {
+  if (distinct.length === 0) return '';
+  return distinct.length === 1 ? `, model ${distinct[0]}` : `, ${distinct.length} models`;
 }
 
 function fromHost(host: string | null): string {

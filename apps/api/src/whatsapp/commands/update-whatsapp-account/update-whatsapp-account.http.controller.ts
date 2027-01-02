@@ -55,6 +55,7 @@ export class UpdateWhatsappAccountHttpController {
   @ApiResponse({ status: 200, type: WhatsappAccountResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such linked number', code: 'WHATSAPP_001' })
   @ApiProblemResponse({ status: 404, description: 'No such bot of the caller’s', code: 'BOTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

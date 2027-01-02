@@ -33,8 +33,8 @@ export class ListOrganizationsQueryHandler
     // item. Put the session's selected organization there instead of relying
     // on Better Auth's membership creation order (an invited user also owns an
     // automatically provisioned personal organization).
-    return [...organizations].sort((left, right) =>
-      left.id === active ? -1 : right.id === active ? 1 : 0,
+    return [...organizations].sort(
+      (left, right) => Number(right.id === active) - Number(left.id === active),
     );
   }
 }

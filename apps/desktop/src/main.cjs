@@ -1,6 +1,7 @@
 // Oppenheimer desktop: the hosted console in a window, plus one bridge
 // to the runner on this machine (its 0600 Unix socket), so a session whose host
-// is this machine is attached with no network in between.
+// is this machine is attached with no network in between. Google and GitHub sign
+// in through the system browser (`sign-in.cjs`).
 const {
   app,
   BrowserWindow,
@@ -17,6 +18,7 @@ const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
 const { destination, isPermitted, isProviderLogin } = require('./navigation.cjs');
+const { createBrowserSignIn } = require('./sign-in.cjs');
 
 // Written into the package by release.cjs; a local build has none of it.
 const release = app.isPackaged ? require('../package.json').release : undefined;
@@ -172,8 +174,56 @@ function wireBench(win, script) {
   });
 }
 
+const browserSignIn = createBrowserSignIn({
+  consoleUrl: origin,
+  openExternal: (url) => shell.openExternal(url),
+  keepVerifier: (cookie) => session.defaultSession.cookies.set(cookie),
+});
+
+/** Signs `win` in from the system browser. Until it lands, the window stays on its form. */
+async function signInFromBrowser(win) {
+  // Create account stays one in the browser, or the provider is asked twice.
+  const { pathname } = new URL(win.webContents.getURL());
+  const intent = pathname === '/register' ? 'sign-up' : 'sign-in';
+  try {
+    await browserSignIn.start(intent, (finishUrl) => {
+      // Closed while the person was in the browser: their sign-in still needs a window.
+      const target = win.isDestroyed() ? createWindow(finishUrl) : win;
+      if (target === win) load(win, finishUrl);
+      if (target.isMinimized()) target.restore();
+      target.show();
+      app.focus({ steal: true });
+    });
+  } catch {
+    if (win.isDestroyed()) return;
+    await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: copy.browserFailed,
+      detail: copy.browserFailedDetail,
+      buttons: [copy.close],
+    });
+  }
+}
+
+function load(win, url) {
+  win.loadURL(url).catch(async (err) => {
+    if (win.isDestroyed() || err.code === 'ERR_ABORTED') return;
+    win.show();
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: copy.offline,
+      detail: origin,
+      buttons: [copy.retry, copy.close],
+      cancelId: 1,
+    });
+    if (win.isDestroyed()) return;
+    if (response === 0) createWindow(url);
+    win.close();
+  });
+}
+
 let copy;
-function createWindow() {
+function createWindow(url = CONSOLE_URL) {
   const win = new BrowserWindow({
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111216' : '#f5f5f6',
@@ -205,16 +255,7 @@ function createWindow() {
     event.preventDefault();
     if (target !== 'browser') return;
     if (isProviderLogin(win.webContents.getURL(), event.url)) {
-      void dialog
-        .showMessageBox(win, {
-          message: copy.emailOnly,
-          detail: copy.browserOnly,
-          buttons: [copy.close, copy.openBrowser],
-          cancelId: 0,
-        })
-        .then(({ response }) => {
-          if (response === 1) void shell.openExternal(CONSOLE_URL);
-        });
+      void signInFromBrowser(win);
       return;
     }
     void shell.openExternal(event.url);
@@ -225,20 +266,7 @@ function createWindow() {
   });
   if (!app.isPackaged && process.env.OPPENHEIMER_BENCH)
     wireBench(win, process.env.OPPENHEIMER_BENCH);
-  win.loadURL(CONSOLE_URL).catch(async (err) => {
-    if (win.isDestroyed() || err.code === 'ERR_ABORTED') return;
-    win.show();
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'warning',
-      message: copy.offline,
-      detail: origin,
-      buttons: [copy.retry, copy.close],
-      cancelId: 1,
-    });
-    if (win.isDestroyed()) return;
-    if (response === 0) createWindow();
-    win.close();
-  });
+  load(win, url);
   return win;
 }
 
@@ -265,7 +293,7 @@ app.whenReady().then(() => {
             id: 'new-console',
             label: copy.newWindow,
             accelerator: 'CmdOrCtrl+Shift+N',
-            click: createWindow,
+            click: () => createWindow(),
           },
           { role: 'close' },
           ...(!mac ? [{ role: 'quit' }] : []),

@@ -2,10 +2,12 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +17,9 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 
+	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
+	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 
@@ -609,4 +614,38 @@ func TestAChildIsAskedOnItsParentsAccountsLink(t *testing.T) {
 			t.Fatalf("a parent no account holds was asked on a link: %v", err)
 		}
 	})
+}
+
+// What breaks this: the host's route given no account, or one for every link, so
+// a bot's job is told to the other account.
+func TestABotsJobIsToldOnItsOwnAccountsLink(t *testing.T) {
+	m := newTwoAccounts(t)
+	state := t.TempDir()
+	jobs := filepath.Join(state, "juno", "jobs")
+	if err := os.MkdirAll(jobs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ended := time.Now()
+	raw, err := json.Marshal(hostdomain.BotJob{
+		ID: "j0123456789ab", Home: "juno", Account: "acct_a", Bot: "bot", Name: "report", Command: []string{"true"},
+		State: hostdomain.BotJobSucceeded, StartedAt: ended, EndedAt: &ended, Reported: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(jobs, "j0123456789ab.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.app.Host = hostapp.New(hostapp.Options{Prober: hostfake.New(), BotState: state, BotJobs: jobproc.Processes{}})
+	isEnd := func(sent any) bool { _, ok := sent.(link.BotJobEnded); return ok }
+	for _, h := range []*linkHandler{m.b, m.a} {
+		h.startHost()
+		h.Connected(context.Background(), 1)
+	}
+
+	m.sentA.waitFor(t, "bot.job.ended", isEnd)
+	time.Sleep(50 * time.Millisecond)
+	if slices.ContainsFunc(m.sentB.all(), isEnd) {
+		t.Fatal("the other account was told of the job")
+	}
 }

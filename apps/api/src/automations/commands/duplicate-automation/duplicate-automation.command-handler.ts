@@ -8,6 +8,7 @@ import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { AutomationEntity } from '../../domain/automation.entity';
+import { keptPrefix } from '../../domain/routines/routine-webhook.policy';
 import { DuplicateAutomationCommand } from './duplicate-automation.command';
 
 /**
@@ -44,7 +45,7 @@ export class DuplicateAutomationCommandHandler
       organizationId: original.organizationId,
       projectId: target.projectId,
       ownerUserId: scope.userId,
-      name: `${original.name} copy`.slice(0, FIELD_BOUNDS.displayName.max),
+      name: keptPrefix(`${original.name} copy`, FIELD_BOUNDS.displayName.max),
       revision: { ...revision, createdByUserId: scope.userId },
       triggers: original.triggers.map((trigger) => ({ ...trigger, id: randomUUID() })),
       active: !original.isPaused,

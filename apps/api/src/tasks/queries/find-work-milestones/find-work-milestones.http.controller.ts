@@ -46,7 +46,11 @@ export class FindWorkMilestonesHttpController {
     description: `At most ${WORK_MILESTONES_MAX_LIMIT}.`,
   })
   @ApiResponse({ status: 200, type: WorkMilestonesResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid query',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindWorkMilestonesRequest,

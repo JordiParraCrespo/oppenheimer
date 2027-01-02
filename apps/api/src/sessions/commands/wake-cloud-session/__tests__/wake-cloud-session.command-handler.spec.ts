@@ -3,13 +3,13 @@ import { CLOUD_REPLY_PREAMBLE, type HostId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
-import type { HostClaudeAccountsPort } from '../../../../hosts/application/claude-accounts/host-claude-accounts.port';
+import { hostClaudeAccountsFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
-import type {
-  CloudSessionReplyOutcome,
-  CloudSessionReplyPort,
-} from '../../../application/cloud/cloud-session-reply.port';
+import {
+  cloudSessionReplyFake,
+  sessionCloudChatRepositoryFake,
+} from '../../../__tests__/sessions-ports.spec-support';
+import type { CloudSessionReplyOutcome } from '../../../application/cloud/cloud-session-reply.port';
 import type {
   CloudChatReply,
   SessionCloudChatRepositoryPort,
@@ -63,7 +63,7 @@ const reply: CloudChatReply = {
 function harness(
   found: WorkSessionEntity | null,
   {
-    hosts = ['host-1', 'host-2'],
+    hosts = [testId<HostId>('host-1'), testId<HostId>('host-2')],
     claimed = reply as CloudChatReply | null,
     deferredUntil = null as Date | null,
     outcome = { kind: 'sent', hostId: 'host-1' } as CloudSessionReplyOutcome,
@@ -80,10 +80,8 @@ function harness(
     SessionCloudChatRepositoryPort,
     'claimReplyForHost' | 'releaseHostClaim' | 'deferWakeWhileLeased'
   >;
-  const accounts = {
-    signedInLike: vi.fn().mockResolvedValue(hosts),
-  } satisfies HostClaudeAccountsPort;
-  const replies = { send: vi.fn().mockResolvedValue(outcome) } satisfies CloudSessionReplyPort;
+  const accounts = hostClaudeAccountsFake({ signedInLike: async () => hosts });
+  const replies = cloudSessionReplyFake({ send: async () => outcome });
   const handler = new WakeCloudSessionCommandHandler(
     sessions,
     sessionCloudChatRepositoryFake(chat),

@@ -43,6 +43,7 @@ export class FindSharedArtifactHttpController {
     code: 'ARTIFACTS_003',
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async lookup(@Body() body: FindSharedArtifactRequest): Promise<SharedArtifactResponseDto> {
     const { artifact, runsHtml } = await this.queryBus.execute<
       FindSharedArtifactQuery,

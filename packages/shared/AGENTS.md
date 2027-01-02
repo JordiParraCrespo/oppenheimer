@@ -28,7 +28,7 @@ src/
 ├── plan/          # where a project stands, from its tasks and milestones, and which tasks To do lists on a day
 ├── workspace-events/ # what `GET /v1/events` says has changed, one type per change
 ├── bots/          # `linesInPlace`: the order of a bot's memory after a save, for the API that stores it and the console that shows it
-├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several; `oneLine`, `capitalised`, `escapeRegExp`, `lastFourOf`, `fillSlots` for a prompt's `{{name}}`, and the marks Claude Code puts around a typed prompt
+├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several; `oneLine`, `capitalised`, `escapeRegExp`, `lastFourOf`, `fillSlots` for a prompt's `{{name}}`, reading markup from outside in linear time (`markup.ts`), and the marks Claude Code puts around a typed prompt
 ├── json/          # reading JSON from outside: `recordOf`, `listOf`, `textOf`, `parsedRecordOf`, `oneOf`, each with its empty value for another shape
 ├── tokens/        # `TokenCounts` and `freshInputTokens`: what a model read and wrote, with no price table behind it
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take

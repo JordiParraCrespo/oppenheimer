@@ -15,6 +15,7 @@ import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import {
   ADRIFT_ERROR,
   failureKindOf,
+  failureReasonOf,
   LOOP_ERROR,
   STALLED_ERROR,
   type TranscriptWrite,
@@ -88,13 +89,10 @@ describe('TurnTranscript', () => {
       { type: 'done', reason: 'completed' },
     ]);
     expect(
-      writes.flatMap((write): ([number, string] | 'settled')[] =>
-        write.kind === 'text'
-          ? [[write.block, write.text]]
-          : write.kind === 'settled'
-            ? ['settled']
-            : [],
-      ),
+      writes.flatMap((write): ([number, string] | 'settled')[] => {
+        if (write.kind === 'text') return [[write.block, write.text]];
+        return write.kind === 'settled' ? ['settled'] : [];
+      }),
     ).toEqual([[0, 'One'], 'settled', [1, '  '], 'settled', [1, 'Two']]);
     expect(writes.findIndex((write) => write.kind === 'settled')).toBeGreaterThan(
       writes.findIndex((write) => write.kind === 'insert'),
@@ -763,5 +761,12 @@ describe('failureKindOf', () => {
     expect(failureKindOf(new AppError(BotErrors.CHATGPT_REFRESHING))).toBe('unavailable');
     expect(failureKindOf(new AppError(BotErrors.NOT_FOUND))).toBe('other');
     expect(failureKindOf(new Error('boom'))).toBe('other');
+  });
+});
+
+describe('failureReasonOf', () => {
+  it('shows the start of an engine’s long error, cut before an emoji and not inside it', () => {
+    const kept = 'x'.repeat(499);
+    expect(failureReasonOf(new Error(`${kept}😀`))).toBe(kept);
   });
 });

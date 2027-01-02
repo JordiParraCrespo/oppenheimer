@@ -52,7 +52,11 @@ export class StartGmailConnectionHttpController {
       'Five accounts already connected, or no such connection of the caller’s to reconnect',
     code: ['MAIL_003', 'MAIL_001'],
   })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'MAIL_004' })
   async start(
     @CurrentAccessScope() scope: AccessScope,

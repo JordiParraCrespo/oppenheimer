@@ -266,3 +266,40 @@ describe('BotTurnEntity.queue, effort', () => {
     expect(queued('anthropic', 'claude-haiku-4-5', null).effort).toBeNull();
   });
 });
+
+// What breaks this: a write whose answer was lost taken for another worker's, or
+// another worker's run of the same turn taken for this one.
+describe('BotTurnEntity.isSameRunAs', () => {
+  const at = (iso: string) => new Date(iso);
+  const copy = (turn: BotTurnEntity, props: Partial<ReturnType<BotTurnEntity['getProps']>> = {}) =>
+    BotTurnEntity.create({ id: turn.id, props: { ...turn.getProps(), ...props } });
+
+  it('knows its own run as the database stored it', () => {
+    const turn = running();
+    expect(turn.isSameRunAs(copy(turn))).toBe(true);
+    turn.end('completed', at('2026-10-01T10:00:00Z'));
+    expect(turn.isSameRunAs(copy(turn))).toBe(true);
+  });
+
+  it.each([
+    ['not started', { status: 'queued', startedAt: null }],
+    ['started by another worker', { startedAt: at('2026-10-01T09:00:00Z') }],
+    ['ended by another worker', { endedAt: at('2026-10-01T09:30:00Z') }],
+    ['ended another way', { status: 'cancelled' }],
+  ] as const)('is not a run %s', (_, props) => {
+    const turn = running();
+    turn.end('completed', at('2026-10-01T10:00:00Z'));
+    expect(turn.isSameRunAs(copy(turn, props))).toBe(false);
+  });
+});
+
+// What breaks this: an end that is tried again keeping the message a try that did
+// not commit had held the answer for.
+describe('BotTurnEntity.holdReplyFor', () => {
+  it('goes by the last answer, none included', () => {
+    const turn = running();
+    turn.holdReplyFor(randomUUID());
+    turn.holdReplyFor(null);
+    expect(turn.heldForTurnId).toBeNull();
+  });
+});

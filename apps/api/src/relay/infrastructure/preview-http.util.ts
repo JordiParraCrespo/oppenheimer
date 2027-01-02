@@ -260,9 +260,9 @@ export function downstreamHeaders(
     });
   }
   // A second policy is enforced beside the app's own: it can only narrow it.
-  const own = out['content-security-policy'];
+  const own = out['content-security-policy'] ?? [];
   const frame = `frame-ancestors ${options.consoleOrigin}`;
-  const policies: string[] = own === undefined ? [] : Array.isArray(own) ? own : [String(own)];
+  const policies: string[] = Array.isArray(own) ? own : [String(own)];
   // Comma-joined policies are enforced as separate ones, like separate headers.
   out['content-security-policy'] = [...policies, frame].join(', ');
   return out;

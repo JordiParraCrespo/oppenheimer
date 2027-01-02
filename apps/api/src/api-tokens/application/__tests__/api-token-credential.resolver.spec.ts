@@ -4,10 +4,14 @@ import { toResourceScope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
+import { credentialOwnerFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { AuthErrors } from '../../../auth/domain/auth.errors';
 import type { CredentialOwner, ScopedRequest } from '../../../auth/domain/scope-context.types';
-import { apiTokenRepositoryFake } from '../../__tests__/api-tokens-ports.spec-support';
+import {
+  apiTokenRepositoryFake,
+  organizationMembershipReaderFake,
+} from '../../__tests__/api-tokens-ports.spec-support';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../database/organization-membership.repository.port';
 import { ApiTokenEntity } from '../../domain/api-token.entity';
@@ -40,11 +44,12 @@ describe('ApiTokenCredentialResolver', () => {
     apiTokens = apiTokenRepositoryFake({
       touchLastUsedAt: vi.fn().mockResolvedValue(undefined),
     });
-    owners = {
-      findActiveOwner: vi.fn(),
+    owners = credentialOwnerFake({
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
-    };
-    memberships = { findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']) };
+    });
+    memberships = organizationMembershipReaderFake({
+      findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']),
+    });
     clock = new FakeClock(NOW);
     resolver = new ApiTokenCredentialResolver(apiTokens, owners, memberships, clock);
   });

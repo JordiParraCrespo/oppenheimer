@@ -28,18 +28,22 @@ export function commitStatusOutcome(state: string): CheckOutcome {
   return lowered === 'pending' || lowered === 'expected' ? 'pending' : 'failed';
 }
 
-/** The head's checks, counted together: one failure fails it, then one still running keeps it running. */
+/** One failure fails the head, then one still running keeps it running. */
+function stateOf(outcomes: readonly CheckOutcome[]): GithubChecks['state'] {
+  if (outcomes.length === 0) return 'none';
+  if (outcomes.includes('failed')) return 'failing';
+  return outcomes.includes('pending') ? 'running' : 'passing';
+}
+
+/** The head's checks, counted together. */
 export function checksOf(outcomes: CheckOutcome[]): GithubChecks {
   const count = (outcome: CheckOutcome) => outcomes.filter((o) => o === outcome).length;
-  const failed = count('failed');
-  const pending = count('pending');
   return {
-    state:
-      outcomes.length === 0 ? 'none' : failed > 0 ? 'failing' : pending > 0 ? 'running' : 'passing',
+    state: stateOf(outcomes),
     total: outcomes.length,
     passed: count('passed'),
-    failed,
-    pending,
+    failed: count('failed'),
+    pending: count('pending'),
   };
 }
 

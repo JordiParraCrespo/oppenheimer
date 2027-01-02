@@ -267,7 +267,7 @@ export function resolveWeatherPlace(location: string): WeatherPlaceResolution {
         (place) => place.provinceCode === qualified.provinceCode,
       )
     : [];
-  const matches = whole.length === 1 ? whole : narrowed.length > 0 ? narrowed : whole;
+  const matches = whole.length !== 1 && narrowed.length > 0 ? narrowed : whole;
   const [only] = matches;
   if (matches.length === 1 && only) return { kind: 'place', place: only };
   if (matches.length > 1) {
@@ -404,7 +404,7 @@ function municipalityOf(place: WorldWeatherPlace): PlaceResolution<AnyWeatherPla
       ),
     ),
   );
-  const [match] = exact.length === 1 ? exact : near.length === 1 ? near : [];
+  const match = [exact, near].find((found) => found.length === 1)?.[0];
   if (match) return { kind: 'place', place: match };
   return {
     kind: 'unknown',

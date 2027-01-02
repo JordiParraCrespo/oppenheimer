@@ -34,6 +34,7 @@ export class EvaluateFeatureFlagHttpController {
   })
   @ApiResponse({ status: 200, type: FlagEvaluationResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such flag in the catalog', code: 'FLAG_001' })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async evaluateFeatureFlag(
     @Param('key') key: string,
     @Query() context: EvaluateFeatureFlagRequest,

@@ -16,7 +16,8 @@ import type { NextFunction, Request, Response } from 'express';
 export const BULL_BOARD_MIN_PASSWORD_LENGTH = 16;
 
 const DEFAULT_MAX_FAILURES = 10;
-const DEFAULT_FAILURE_WINDOW_MS = Duration.minutes(15).toMilliseconds();
+/** The window failed sign-ins are counted over. */
+const FAILURE_WINDOW = Duration.minutes(15);
 /** Addresses the limiter remembers at once, so it is no memory-exhaustion vector itself. */
 const DEFAULT_MAX_TRACKED_CLIENTS = 10_000;
 
@@ -36,12 +37,10 @@ export interface BullBoardOptions {
    */
   auth?: BullBoardAuth;
   /**
-   * Failed sign-ins one client address may make per `failureWindowMs` before
+   * Failed sign-ins one client address may make per `FAILURE_WINDOW` before
    * it is answered `429` without its credentials being checked. Default 10.
    */
   maxFailures?: number;
-  /** The window failures are counted over, in milliseconds. Default 15 minutes. */
-  failureWindowMs?: number;
   /** The most client addresses the limiter tracks; the oldest goes first. Default 10 000. */
   maxTrackedClients?: number;
 }
@@ -178,7 +177,7 @@ export function setupBullBoard(app: INestApplication, options: BullBoardOptions 
 
   const limiter = new FailureLimiter(
     options.maxFailures ?? DEFAULT_MAX_FAILURES,
-    Duration.milliseconds(options.failureWindowMs ?? DEFAULT_FAILURE_WINDOW_MS),
+    FAILURE_WINDOW,
     options.maxTrackedClients ?? DEFAULT_MAX_TRACKED_CLIENTS,
   );
 

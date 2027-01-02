@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
   agentDecisionPayloadSchema,
   answerSessionDecisionSchema,
+  SESSION_DECISION_LIMITS,
   sessionDecisionQuestionOptionSchema,
   sessionDecisionQuestionSchema,
   sessionPermissionDecisionSchema,
   sessionQuestionDecisionSchema,
 } from '../session-decision.schema.js';
+import { heldAt, letters, limitsHeldBy, listOf } from './refused-at.spec-support.js';
 
 const require = createRequire(import.meta.url);
 
@@ -109,4 +111,27 @@ describe('the runner agent.decision payload', () => {
   it('is the committed generation of this schema, so the host cannot drift from the API', () => {
     expect(readFileSync(emitter.outputPath, 'utf8')).toBe(emitter.render());
   });
+});
+
+it('holds an answer to the most a decision asks', () => {
+  const { id, questions, questionOptions, other, permissionOptions } = SESSION_DECISION_LIMITS;
+  expect(
+    limitsHeldBy(answerSessionDecisionSchema, (over) => ({
+      id: letters(id + over),
+      answers: [
+        {
+          picks: listOf(questionOptions + over, () => questionOptions - 1),
+          other: letters(other + over),
+        },
+        { picks: [questionOptions - 1 + over], other: null },
+        ...listOf(questions - 2 + over, () => ({ picks: [], other: null })),
+      ],
+    })),
+  ).toEqual(heldAt('id', 'answers.0.picks', 'answers.0.other', 'answers.1.picks.0', 'answers'));
+  expect(
+    limitsHeldBy(answerSessionDecisionSchema, (over) => ({
+      id: 'toolu_01',
+      option: permissionOptions - 1 + over,
+    })),
+  ).toEqual(heldAt('option'));
 });

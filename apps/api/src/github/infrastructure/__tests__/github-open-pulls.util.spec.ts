@@ -133,6 +133,12 @@ describe('one page of open pull requests', () => {
     expect(read?.pull.authorIsBot).toBe(true);
   });
 
+  it('says nothing of a merge GitHub is still working out', () => {
+    const [read] = openPullRequestsOf(answer([node({ mergeable: 'UNKNOWN' })])).pulls;
+
+    expect(read?.pull.mergeable).toBeNull();
+  });
+
   it('reads a conflict as not mergeable and a deleted fork as a fork', () => {
     const [read] = openPullRequestsOf(
       answer([node({ mergeable: 'CONFLICTING', headRepository: null })]),
