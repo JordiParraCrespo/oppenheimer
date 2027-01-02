@@ -29766,6 +29766,101 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/permissions/groups/{group}": {
+      "put": {
+        "description": "`allow` runs the group’s tools without asking, but for the ones decided call by call; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Answers the bot’s permissions as they now stand.",
+        "operationId": "setBotToolGroupDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBotToolGroupDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotPermissionsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED — No such group, or an invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set what a bot may do with one group of tools",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/permissions/rules": {
       "post": {
         "description": "A sentence a reviewer reads before the bot’s asking calls: `allow` lets a matching call run without a card, `ask` makes one ask; when both match, `ask` wins. At most 20 per bot. Answers the bot’s permissions as they now stand.",
@@ -55900,6 +55995,42 @@
           "emoji"
         ]
       },
+      "BotToolGroupPermissionDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "plan",
+              "github",
+              "mail",
+              "whatsapp",
+              "telegram",
+              "automations",
+              "bots",
+              "web",
+              "self"
+            ],
+            "description": "The group."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "ask",
+              "off",
+              null
+            ],
+            "description": "What its tools do together: `ask` when the ones that reach outside Oppenheimer ask. Null while they stand apart.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "group",
+          "decision"
+        ]
+      },
       "BotToolPermissionDto": {
         "type": "object",
         "properties": {
@@ -55910,16 +56041,16 @@
           "group": {
             "type": "string",
             "enum": [
-              "self",
               "sessions",
               "plan",
+              "github",
               "mail",
               "whatsapp",
               "telegram",
-              "github",
               "automations",
               "bots",
-              "web"
+              "web",
+              "self"
             ],
             "description": "The group it is listed under."
           },
@@ -56042,6 +56173,13 @@
             ],
             "description": "The preset every tool with no setting follows."
           },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotToolGroupPermissionDto"
+            },
+            "description": "Every group that has a tool, in the order they are listed."
+          },
           "tools": {
             "type": "array",
             "items": {
@@ -56065,12 +56203,30 @@
         },
         "required": [
           "preset",
+          "groups",
           "tools",
           "grants",
           "rules"
         ]
       },
       "SetBotToolDecisionRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "ask",
+              "off",
+              "default"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "SetBotToolGroupDecisionRequest": {
         "type": "object",
         "properties": {
           "decision": {

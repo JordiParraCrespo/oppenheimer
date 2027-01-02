@@ -29,6 +29,17 @@ export const botToolPermissionSchema = z
   })
   .meta({ id: 'BotToolPermissionDto' });
 
+/** One group of tools, as one choice. */
+export const botToolGroupPermissionSchema = z
+  .object({
+    group: z.enum(BOT_TOOL_GROUPS).meta({ description: 'The group.' }),
+    decision: z.enum(BOT_TOOL_DECISIONS).nullable().meta({
+      description:
+        'What its tools do together: `ask` when the ones that reach outside Oppenheimer ask. Null while they stand apart.',
+    }),
+  })
+  .meta({ id: 'BotToolGroupPermissionDto' });
+
 /** A standing yes for every call of one tool on one thing. */
 export const botToolGrantSchema = z
   .object({
@@ -56,6 +67,9 @@ export const botPermissionsResponseSchema = z
     preset: z
       .enum(BOT_PERMISSIONS)
       .meta({ description: 'The preset every tool with no setting follows.' }),
+    groups: z
+      .array(botToolGroupPermissionSchema)
+      .meta({ description: 'Every group that has a tool, in the order they are listed.' }),
     tools: z.array(botToolPermissionSchema),
     grants: z.array(botToolGrantSchema).meta({ description: 'Newest first.' }),
     rules: z.array(botPermissionRuleSchema).meta({ description: 'Oldest first.' }),

@@ -44,9 +44,7 @@ function cell(value) {
 /** One export as CSV; `amountColumn` is what task 4 renames. */
 export function csv(ids, amountColumn = 'amount_eur') {
   const header = HEADER.map((name) => (name === 'amount_eur' ? amountColumn : name));
-  return (
-    [header, ...ids.map((id) => byId[id])].map((row) => row.map(cell).join(',')).join('\n') + '\n'
-  );
+  return `${[header, ...ids.map((id) => byId[id])].map((row) => row.map(cell).join(',')).join('\n')}\n`;
 }
 
 function weekOf(isoDate) {

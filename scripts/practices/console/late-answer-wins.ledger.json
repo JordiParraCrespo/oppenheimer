@@ -1,7 +1,6 @@
 {
   "packages/frontend/consumer/src/react/bot-goal.queries.ts": 1,
   "packages/frontend/consumer/src/react/bot-loop.queries.ts": 1,
-  "packages/frontend/consumer/src/react/bot-permissions.queries.ts": 2,
   "packages/frontend/consumer/src/react/bots.queries.ts": 6,
   "packages/frontend/consumer/src/react/cloud-agents.queries.ts": 1,
   "packages/frontend/consumer/src/react/hosts.queries.ts": 1,

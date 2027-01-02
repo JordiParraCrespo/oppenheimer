@@ -8,20 +8,23 @@ export function DeleteBotRoutineDialog({
   routineId,
   name,
   onClose,
+  onDeleted = onClose,
 }: {
   botId: string;
   routineId: string;
   name: string;
   onClose: () => void;
+  /** In place of `onClose` once it is gone, for a caller that hands the focus on. */
+  onDeleted?: () => void;
 }) {
   const { t } = useTranslation();
-  const remove = useDeleteBotRoutine({ onSuccess: onClose });
+  const remove = useDeleteBotRoutine({ onSuccess: onDeleted });
 
   return (
     <ConfirmDialog
       title={t('bots.settings.routines.deleteTitle', { name })}
       description={t('bots.settings.routines.deleteBody')}
-      confirmLabel={t('bots.settings.routines.delete')}
+      confirmLabel={t('bots.chat.panel.tasks.delete')}
       pendingLabel={t('bots.settings.routines.deleting')}
       pending={remove.isPending}
       error={remove.error}

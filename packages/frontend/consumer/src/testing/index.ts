@@ -14,7 +14,12 @@ import {
   type AutomationRunEntityProps,
 } from '../modules/automations/automation.entity';
 import { BotEntity, type BotEntityProps } from '../modules/bots/bot.entity';
-import { BotPermissionsEntity, type BotToolSetting } from '../modules/bots/bot-permissions.entity';
+import {
+  type BotPermissionRule,
+  BotPermissionsEntity,
+  type BotToolGroupSetting,
+  type BotToolSetting,
+} from '../modules/bots/bot-permissions.entity';
 import { ProjectEntity } from '../modules/projects/project.entity';
 import {
   SessionCheckoutEntity,
@@ -184,9 +189,22 @@ export function botEntity(overrides: Partial<BotEntityProps> = {}): BotEntity {
   });
 }
 
-/** What a bot may do on its own: the tools given, no grants and no rules. */
-export function botPermissionsEntity(tools: BotToolSetting[]): BotPermissionsEntity {
-  return new BotPermissionsEntity('auto', tools, [], []);
+/**
+ * What a bot may do on its own: the tools given, each group's choice the one
+ * its tools share unless `choices` says another, and no grants.
+ */
+export function botPermissionsEntity(
+  tools: BotToolSetting[],
+  given: { choices?: BotToolGroupSetting[]; rules?: BotPermissionRule[] } = {},
+): BotPermissionsEntity {
+  const choices = [...new Set(tools.map((tool) => tool.group))].map((group) => {
+    const decisions = new Set(
+      tools.filter((tool) => tool.group === group).map((tool) => tool.decision),
+    );
+    const [decision] = decisions;
+    return { group, decision: decisions.size === 1 && decision ? decision : null };
+  });
+  return new BotPermissionsEntity('auto', given.choices ?? choices, tools, [], given.rules ?? []);
 }
 
 /** A task a person made, on To do with nothing due, titled and ranked by its id. */

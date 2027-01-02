@@ -14,23 +14,26 @@ import type { BotRoutineTaskDto } from '@oppenheimer/shared/schemas/bot';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fillBotDraft } from '../../lib/bot-drafts';
+import { addToBotDraft } from '../../lib/bot-drafts';
 import { routineWhen } from '../../lib/routine-text';
 import { BotRoutineForm } from './bot-routine-form';
 
 /**
  * Edit a routine by hand: its name and its prompt. When it runs is read here
  * and changed in the chat, where the bot's own tool sets triggers; Ask in
- * chat writes "Edit your routine: …" into the composer and goes there.
+ * chat writes "Edit your routine: …" into the composer and goes there, or
+ * hands the words to `onAskInChat` where the chat is already on screen.
  */
 export function EditBotRoutineDialog({
   botId,
   routine,
   onClose,
+  onAskInChat,
 }: {
   botId: string;
   routine: BotRoutineEntity;
   onClose: () => void;
+  onAskInChat?: (words: string) => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -57,7 +60,13 @@ export function EditBotRoutineDialog({
   }
 
   function askInChat() {
-    fillBotDraft(botId, t('bots.settings.routines.editPrompt', { name: routine.name }));
+    const words = t('bots.settings.routines.editPrompt', { name: routine.name });
+    if (onAskInChat) {
+      onClose();
+      onAskInChat(words);
+      return;
+    }
+    addToBotDraft(botId, words);
     void navigate({ to: '/bots/$botId', params: { botId } });
   }
 

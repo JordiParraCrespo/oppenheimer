@@ -17,8 +17,7 @@ import { BotPanelFiles } from './bot-panel-files';
 import { BotPanelFilesSkeleton } from './bot-panel-files-skeleton';
 import { BotPanelHead } from './bot-panel-head';
 import { BotPanelMemory } from './bot-panel-memory';
-import { BotPanelPermissions } from './bot-panel-permissions';
-import { BotPanelSkeleton } from './bot-panel-skeleton';
+import { BotPanelPermissions } from './bot-panel-permissions/bot-panel-permissions';
 import { BotPanelSkills } from './bot-panel-skills';
 import { BotPanelSkillsSkeleton } from './bot-panel-skills-skeleton';
 import { PANEL_TABS, type PanelTab } from './lib/panel-tabs';
@@ -31,7 +30,7 @@ const TAB_ICONS = {
 
 /**
  * The bot beside its chat: its face, name and state, then a tab for what it
- * is doing, what it may do on its own, and its files: who it is, its rules,
+ * is doing and when it runs, what it may do on its own, and its files: who it is, its rules,
  * what it remembers and its skills. Only what the tab lists scrolls. The last
  * two tabs are read when first opened. A file, a skill among them, opens
  * beside the chat.
@@ -41,12 +40,15 @@ export function BotActivityPanel({
   onOpenFeed,
   onOpenSession,
   onOpenFile,
+  onAskInChat,
   ...head
 }: Omit<ComponentProps<typeof BotPanelHead>, 'bot'> & {
   bot: BotEntity;
   onOpenFeed: () => void;
   onOpenSession: (sessionId: string) => void;
   onOpenFile: (file: OpenFile) => void;
+  /** Starts a message to the bot with these words, left in the composer for the reader to finish. */
+  onAskInChat: (words: string) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<PanelTab>('activity');
@@ -56,7 +58,8 @@ export function BotActivityPanel({
       <BotPanelHead bot={bot} {...head} />
       <SegmentedControl
         size="lg"
-        className="w-full shrink-0 bg-active-surface"
+        tone="strong"
+        className="w-full shrink-0"
         aria-label={t('bots.chat.panel.tabs.label')}
         value={tab}
         onValueChange={(next) => setTab(next as PanelTab)}
@@ -78,19 +81,14 @@ export function BotActivityPanel({
       </SegmentedControl>
       <ActivityPanelBody key={tab}>
         {tab === 'activity' ? (
-          <BotPanelActivity botId={bot.id} onOpenFeed={onOpenFeed} onOpenSession={onOpenSession} />
+          <BotPanelActivity
+            botId={bot.id}
+            onOpenFeed={onOpenFeed}
+            onOpenSession={onOpenSession}
+            onAskInChat={onAskInChat}
+          />
         ) : null}
-        {tab === 'permissions' ? (
-          <QueryState>
-            <QueryState.Pending>
-              <BotPanelSkeleton />
-            </QueryState.Pending>
-            <QueryState.Error fallback={t('bots.settings.permissions.loadFailed')} />
-            <QueryState.Data>
-              <BotPanelPermissions botId={bot.id} />
-            </QueryState.Data>
-          </QueryState>
-        ) : null}
+        {tab === 'permissions' ? <BotPanelPermissions bot={bot} /> : null}
         {tab === 'files' ? (
           <>
             <ActivityPanelSection label={t('bots.chat.file.title')}>

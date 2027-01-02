@@ -1,12 +1,11 @@
-import {
-  BOT_TOOL_GROUPS,
-  type BotPermission,
-  type BotPermissionRuleEffect,
-  type BotToolDecision,
-  type BotToolGroup,
+import type {
+  BotPermission,
+  BotPermissionRuleEffect,
+  BotToolDecision,
+  BotToolGroup,
 } from '@oppenheimer/shared/schemas/bot';
 
-/** One tool as Settings → Permissions lists it. */
+/** One tool as the bot's permissions list it. */
 export interface BotToolSetting {
   name: string;
   group: BotToolGroup;
@@ -20,6 +19,18 @@ export interface BotToolSetting {
   decision: BotToolDecision;
   /** The owner's setting; `null` while it follows the preset. */
   set: BotToolDecision | null;
+}
+
+/** One group of tools as one choice, which the API works out from its tools. */
+export interface BotToolGroupSetting {
+  group: BotToolGroup;
+  /** Null while its tools stand apart. */
+  decision: BotToolDecision | null;
+}
+
+/** A group with the tools under it. */
+export interface BotToolGroupTools extends BotToolGroupSetting {
+  tools: BotToolSetting[];
 }
 
 /** A standing yes for one tool on one thing ("Always allow for acme/docs"). */
@@ -43,6 +54,7 @@ export interface BotPermissionRule {
 export class BotPermissionsEntity {
   constructor(
     public readonly preset: BotPermission,
+    private readonly choices: readonly BotToolGroupSetting[],
     public readonly tools: readonly BotToolSetting[],
     /** Newest first. */
     public readonly grants: readonly BotToolGrant[],
@@ -50,12 +62,12 @@ export class BotPermissionsEntity {
     public readonly rules: readonly BotPermissionRule[],
   ) {}
 
-  /** The tools under their groups, in the catalog's order; a group with no tool is left out. */
-  get groups(): { group: BotToolGroup; tools: BotToolSetting[] }[] {
-    return BOT_TOOL_GROUPS.map((group) => ({
-      group,
-      tools: this.tools.filter((tool) => tool.group === group),
-    })).filter(({ tools }) => tools.length > 0);
+  /** The groups in the API's order, each with its choice and its tools. */
+  get groups(): BotToolGroupTools[] {
+    return this.choices.map((choice) => ({
+      ...choice,
+      tools: this.tools.filter((tool) => tool.group === choice.group),
+    }));
   }
 
   rulesOf(effect: BotPermissionRuleEffect): BotPermissionRule[] {

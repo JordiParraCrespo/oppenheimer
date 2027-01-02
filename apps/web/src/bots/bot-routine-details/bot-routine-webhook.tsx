@@ -4,9 +4,9 @@ import type { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
 import { useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IssueRoutineWebhookDialog } from '../../../../dialogs/issue-routine-webhook';
-import { RevokeRoutineWebhookDialog } from '../../../../dialogs/revoke-routine-webhook';
-import { routineMoment } from '../../../../lib/routine-text';
+import { IssueRoutineWebhookDialog } from '../dialogs/issue-routine-webhook';
+import { RevokeRoutineWebhookDialog } from '../dialogs/revoke-routine-webhook';
+import { routineMoment } from '../lib/routine-text';
 
 /**
  * A routine's webhook, under its card when one of its triggers is a webhook:

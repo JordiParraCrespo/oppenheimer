@@ -1,0 +1,149 @@
+import { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '../../__tests__/support/kernel';
+import { BotPanelTasks } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-tasks/bot-panel-tasks';
+
+/**
+ * The scheduled tasks in the bot's panel, changed where they are listed. What
+ * breaks this: a button that acts on another task, a pause that sends the
+ * state it is in, a second run started over one still going, a failure nobody
+ * is told of, or the focus lost with the row that was deleted.
+ */
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values ? `${key} ${Object.values(values).join(' ')}` : key,
+    i18n: { resolvedLanguage: 'en' },
+  }),
+}));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => () => undefined }));
+
+const NOW = new Date('2027-01-02T09:00:00Z');
+const TASKS = 'bots.chat.panel.tasks';
+const task = (
+  id: string,
+  { status = 'active' as BotRoutineEntity['status'], paused = false } = {},
+) => new BotRoutineEntity(id, 'bot-1', id, 'Go.', status, paused, null, [], null, NOW);
+
+let held: BotRoutineEntity[];
+const setRoutineEnabled = vi.fn(async () => undefined);
+const runRoutine = vi.fn(async () => undefined);
+const deleteRoutine = vi.fn(async (_id: string, routineId: string) => {
+  held = held.filter((one) => one.id !== routineId);
+});
+const app = kernelResolving((token) =>
+  token === 'BotsRepository'
+    ? {
+        findRoutines: async () => ({
+          items: held,
+          total: held.length,
+          page: 1,
+          limit: 25,
+          pages: 1,
+        }),
+        setRoutineEnabled,
+        runRoutine,
+        deleteRoutine,
+      }
+    : { capture: () => undefined, findAll: async () => [] },
+);
+const onAskInChat = vi.fn();
+let queryClient: QueryClient;
+const open = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  held = [task('brief'), task('sweep', { paused: true })];
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <OppenheimerProvider app={app}>
+        <BotPanelTasks botId="bot-1" onAskInChat={onAskInChat} />
+      </OppenheimerProvider>
+    </QueryClientProvider>,
+  );
+});
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+  vi.clearAllMocks();
+});
+
+describe('BotPanelTasks', () => {
+  it('opens one task at a time, and folds it on a second press', async () => {
+    await open('brief');
+    await open('sweep');
+    expect(screen.getByRole('button', { name: /^brief/ }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(screen.getAllByRole('button', { name: 'bots.settings.routines.run' })).toHaveLength(1);
+    await open('sweep');
+    expect(screen.queryByRole('button', { name: 'bots.settings.routines.run' })).toBeNull();
+  });
+
+  it('pauses the one that runs, and resumes the one that is paused', async () => {
+    await open('brief');
+    press('bots.settings.routines.pause');
+    await waitFor(() => expect(setRoutineEnabled).toHaveBeenCalledWith('bot-1', 'brief', false));
+    await open('sweep');
+    press('bots.settings.routines.resume');
+    await waitFor(() => expect(setRoutineEnabled).toHaveBeenLastCalledWith('bot-1', 'sweep', true));
+  });
+
+  it('runs a paused one now, and not one that is running', async () => {
+    await open('sweep');
+    press('bots.settings.routines.run');
+    await waitFor(() => expect(runRoutine.mock.calls[0]?.slice(0, 2)).toEqual(['bot-1', 'sweep']));
+    held = [task('brief', { status: 'running' })];
+    await queryClient.invalidateQueries();
+    await open('brief');
+    await screen.findByText('bots.settings.routines.running');
+    const run = screen.getByRole('button', { name: 'bots.settings.routines.run' });
+    expect((run as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says under the task that a change failed', async () => {
+    setRoutineEnabled.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 500 }));
+    await open('brief');
+    press('bots.settings.routines.pause');
+    expect((await screen.findByRole('alert')).textContent).toContain(`${TASKS}.changeFailed`);
+  });
+
+  it('asks before a delete, then puts the focus on the way to a new one', async () => {
+    await open('brief');
+    press(`${TASKS}.delete`);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(deleteRoutine).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: `${TASKS}.delete` }));
+    await waitFor(() => expect(screen.queryByText('brief')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: `${TASKS}.new` })),
+    );
+  });
+
+  it('starts a new one, and a change of when one runs, in the chat', async () => {
+    await screen.findByText('brief');
+    press(`${TASKS}.new`);
+    expect(onAskInChat).toHaveBeenLastCalledWith(`${TASKS}.newPrompt`);
+    await open('brief');
+    press(`${TASKS}.edit`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'bots.settings.routines.dialog.askInChat' }),
+    );
+    expect(onAskInChat).toHaveBeenLastCalledWith('bots.settings.routines.editPrompt brief');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says there are none, with the way to the first', async () => {
+    held = [];
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText(`${TASKS}.empty`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${TASKS}.new` })).toBeTruthy();
+  });
+});

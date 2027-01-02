@@ -26,7 +26,7 @@ test("a bot's face opens its panel, whose top stays while the list scrolls", asy
 
   const face = page.locator('[data-slot="chat-face"]');
   const panel = page.getByRole('complementary', { name: 'Activity' });
-  const last = panel.getByRole('link', { name: 'See all routines' });
+  const last = panel.getByText('Nothing has reached the bot yet.');
   await expect(face).toHaveAttribute('aria-expanded', 'true');
   await expect(last).not.toBeInViewport();
   const name = panel.getByRole('heading', { name: 'Juno' });

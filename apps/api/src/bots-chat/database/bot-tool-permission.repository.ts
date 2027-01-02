@@ -71,6 +71,41 @@ export class BotToolPermissionRepository
       .execute();
   }
 
+  async replaceDecisions(
+    { organizationId, botId }: { organizationId: OrganizationId; botId: BotId },
+    tools: readonly string[],
+    permissions: readonly BotToolPermissionEntity[],
+  ): Promise<'saved' | 'missing'> {
+    return this.dataSource.transaction(async (manager) => {
+      // The bot's row first, so two groups or two presses write one after the other.
+      const locked: unknown[] = await manager.query(
+        `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
+        [organizationId, botId],
+      );
+      if (locked.length === 0) return 'missing';
+      await manager.query(
+        `DELETE FROM bot_tool_permission
+          WHERE "organizationId" = $1 AND "botId" = $2 AND "tool" = ANY($3)
+            AND "subjectKind" IS NULL`,
+        [organizationId, botId, tools],
+      );
+      if (permissions.length > 0) {
+        // One of these tools set on its own meanwhile holds its row again: this choice goes over it.
+        await manager
+          .createQueryBuilder()
+          .insert()
+          .into(BotToolPermissionOrmEntity)
+          .values(permissions.map((permission) => this.mapper.toPersistence(permission)))
+          .orUpdate(
+            ['decision', 'createdByUserId', 'updatedAt'],
+            ['botId', 'tool', 'subjectKind', 'subjectKey'],
+          )
+          .execute();
+      }
+      return 'saved';
+    });
+  }
+
   async deleteGrant(scope: AccessScope, botId: BotId, grantId: string): Promise<boolean> {
     const found = await this.scopedQuery(scope)
       .andWhere('permission.botId = :botId AND permission.id = :grantId', { botId, grantId })

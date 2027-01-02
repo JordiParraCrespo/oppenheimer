@@ -139,3 +139,68 @@ test('a bot’s three approval levels, each as Settings says it', async ({ page 
 
   await owner.api.dispose();
 });
+
+/**
+ * The same permissions in the panel beside the chat. What breaks this: a
+ * level or a group's choice that is drawn and never saved, tools that stand
+ * where the old level put them, a merge allowed along with its group, or a
+ * rule that does not reach the server.
+ */
+test('the level, a group of tools and a rule, changed in the panel', async ({ page }) => {
+  const owner = await provisionedUser('bot-panel-permissions');
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Juno', provider: 'glm' } })
+  ).json()) as { id: string };
+  await signInAs(page, owner.user);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/bots/${bot.id}`);
+  const panel = page.getByRole('complementary', { name: 'Activity' });
+  await panel.getByRole('button', { name: 'Permissions' }).click();
+  const choice = (name: string, label: string) =>
+    panel.getByRole('group', { name }).getByRole('button', { name: label, exact: true });
+  const lit = { pressed: true } as const;
+  const isLit = (name: string, label: string) =>
+    expect(
+      panel.getByRole('group', { name }).getByRole('button', { name: label, ...lit }),
+    ).toBeVisible();
+  const tool = async (name: string) => {
+    const view = (await (await owner.api.get(`/api/v1/bots/${bot.id}/permissions`)).json()) as {
+      tools: { name: string; decision: string }[];
+    };
+    return view.tools.find((one) => one.name === name)?.decision;
+  };
+
+  // The tools follow the level at once.
+  await isLit('What GitHub does', 'Ask');
+  await choice('Approval level', 'Full access').click();
+  await isLit('What GitHub does', 'Allow');
+  await choice('Approval level', 'Ask').click();
+  await isLit('What GitHub does', 'Ask');
+
+  // Allow for the group leaves the merge, decided call by call, asking.
+  await choice('What GitHub does', 'Allow').click();
+  await isLit('What GitHub does', 'Allow');
+  await expect(panel.getByRole('button', { name: /^GitHub/ })).toContainText('1 still asks');
+  await expect.poll(() => tool('comment_on_pull_request')).toBe('allow');
+  expect(await tool('merge_pull_request')).toBe('ask');
+
+  // One tool set apart: none of the three is true of them all.
+  await panel.getByRole('button', { name: /^GitHub/ }).click();
+  await panel.getByRole('button', { name: 'What comment_on_pull_request does' }).click();
+  await page.getByRole('menuitemradio', { name: 'Off' }).click();
+  await expect(
+    panel.getByRole('group', { name: 'What GitHub does' }).getByRole('button', { ...lit }),
+  ).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Put these tools back to their default' }).click();
+  await isLit('What GitHub does', 'Ask');
+
+  await panel.getByRole('button', { name: 'Add a rule' }).click();
+  await panel.getByRole('textbox', { name: 'Ask me first when' }).fill('It mentions payments');
+  await page.keyboard.press('Enter');
+  const rule = panel.getByRole('button', { name: /^Ask me first when/ });
+  await expect(rule).toContainText('It mentions payments');
+  await rule.click();
+  await panel.getByRole('button', { name: 'Remove rule' }).click();
+  await expect(rule).toHaveCount(0);
+  await owner.api.dispose();
+});

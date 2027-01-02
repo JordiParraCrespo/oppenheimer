@@ -24,7 +24,7 @@ Triggers a routine can have:
 
 **Making one**: ask the bot in chat ("every weekday at 9, check open PRs and tell me which need me"), or type `/schedule` followed by the request. The bot saves it with its routine tool. A save asks you first with a card, except a create from your own `/schedule` command, which is the consent. Changing, deleting or running a routine from the chat asks too.
 
-**The Routines tab** shows each routine's name, when it runs (or Paused) and its last and next run, with a switch, **Run now**, **Edit routine** and **Delete**. Edit routine opens a dialog where you change its name and prompt yourself; to change when it runs, its **Ask in chat** puts "Edit your routine: …" in the composer for the bot to change it. Using the tab yourself raises no card.
+**By hand**, in the panel beside the chat (its **Activity** tab, as **scheduled tasks**) or on the Routines tab: see when each runs, its next run and recent ones, **Run now**, pause, **Edit** its name and prompt, or **Delete**. To change when it runs, Edit's **Ask in chat** starts the message to the bot; the panel's **+** starts one for a new routine. None of this raises a card.
 
 A routine that cannot run is skipped and paused, with the reason in the chat: the bot's provider has no key, or its owner lost access. Past an hourly limit (10 runs per routine, 100 per workspace by default) a run is skipped and the chat says so; the routine stays on. A run due while the last one is still running is skipped.
 

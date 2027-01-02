@@ -6,6 +6,7 @@ import {
   type BotPermissionRuleDto,
   BotPermissionsResponseDto,
   BotToolGrantDto,
+  BotToolGroupPermissionDto,
   BotToolPermissionDto,
 } from './bot-permissions.response.dto';
 
@@ -31,6 +32,7 @@ export class BotToolPermissionResponseMapper
   ): BotPermissionsResponseDto {
     const dto = new BotPermissionsResponseDto();
     dto.preset = view.preset;
+    dto.groups = view.groups.map((row) => Object.assign(new BotToolGroupPermissionDto(), row));
     dto.tools = view.rows.map((row) => Object.assign(new BotToolPermissionDto(), row));
     dto.grants = view.grants.map((grant) => this.toResponse(grant));
     dto.rules = rules;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import { useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   type UseMutationOptions,
@@ -25,9 +25,6 @@ import { loadMoreOf, nextPageOf } from './load-more';
 
 /** The Routines tab's page: a bot rarely has more, and Load more reads the rest. */
 const ROUTINE_PAGE_SIZE = 25;
-
-/** How many routines the chat panel says run next. */
-const NEXT_ROUTINES = 3;
 
 /**
  * A bot's routines, oldest first, a page at a time under a Suspense
@@ -57,20 +54,6 @@ export function useSuspenseBotRoutines(id: string) {
     ),
   });
   return loadMoreOf(query, (routine: BotRoutineEntity) => routine.id);
-}
-
-/**
- * The routines a bot runs next, for a reader that draws nothing while they
- * load (the chat's panel): the soonest runs first, then the paused ones, the
- * first {@link NEXT_ROUTINES} of them, ordered by the API; `total` is how
- * many have a run coming or are paused.
- */
-export function useBotNextRoutines(id: string) {
-  const app = useConsumerApp();
-  return useQuery<ListPageOf<BotRoutineEntity>, Error>({
-    queryKey: botsKeys.routineNext(id),
-    queryFn: () => app.bots.findRoutines(id, { order: 'next', limit: NEXT_ROUTINES }),
-  });
 }
 
 /**

@@ -10,6 +10,13 @@ export function routineWhen(routine: BotRoutineEntity, locale: string, t: TFunct
   );
 }
 
+/** The same where every row is a scheduled task: "Weekdays at 09:00 +1", and "GitHub · …" for what is no schedule. */
+export function taskWhen(routine: BotRoutineEntity, locale: string, t: TFunction): string {
+  return triggerListText(routine.triggers, locale, t, (trigger, when) =>
+    trigger.source === 'schedule' ? when : t(`bots.settings.routines.${trigger.source}`, { when }),
+  );
+}
+
 /** "Mon 28 Sep, 09:00": when it last ran or runs next, in the viewer's zone. */
 export function routineMoment(at: Date, locale: string): string {
   return dateFormatter(locale, {

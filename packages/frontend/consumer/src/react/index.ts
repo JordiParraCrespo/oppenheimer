@@ -91,10 +91,12 @@ export {
   type DeleteBotPermissionRuleVariables,
   type DeleteBotToolGrantVariables,
   type SetBotToolDecisionVariables,
+  type SetBotToolGroupDecisionVariables,
   useAddBotPermissionRule,
   useDeleteBotPermissionRule,
   useDeleteBotToolGrant,
   useSetBotToolDecision,
+  useSetBotToolGroupDecision,
   useSuspenseBotPermissions,
 } from './bot-permissions.queries';
 export {
@@ -109,7 +111,6 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
-  useBotNextRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,

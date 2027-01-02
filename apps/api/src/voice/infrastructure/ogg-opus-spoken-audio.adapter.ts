@@ -34,7 +34,7 @@ export class OggOpusSpokenAudioAdapter implements SpokenAudioPort {
         if (error instanceof RangeError) return null;
         throw error;
       });
-      if (!decoded || !decoded.channelData[0]?.length) return null;
+      if (!decoded?.channelData[0]?.length) return null;
       let peak = 0;
       for (const channel of decoded.channelData) {
         for (const sample of channel) peak = Math.max(peak, Math.abs(sample));

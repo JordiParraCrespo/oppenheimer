@@ -36,6 +36,18 @@ export function fillBotDraft(botId: string, text: string): void {
   for (const listener of focusListeners) listener(botId);
 }
 
+/**
+ * Words another part of the console starts for the reader (a new scheduled
+ * task, a change to one): under what the draft holds, never over it, and once
+ * however often they are asked for.
+ */
+export function addToBotDraft(botId: string, words: string): void {
+  const current = botDraft(botId);
+  const held = current.endsWith(words);
+  const added = current ? `${current}\n${words}` : words;
+  fillBotDraft(botId, held ? current : added);
+}
+
 /** Called with the bot's id whenever a fill asks its composer for focus; returns the unsubscribe. */
 export function subscribeBotDraftFocus(listener: (botId: string) => void): () => void {
   focusListeners.add(listener);

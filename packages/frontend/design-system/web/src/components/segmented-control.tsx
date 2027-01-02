@@ -21,7 +21,8 @@ import { cn } from '../lib/utils';
  * panel; `md` (34px, 13px medium) sets how a pane reads (Unified / Split);
  * `lg` (42px, 13.5px medium) for the same on a page's top row. On a
  * track wider than its column (a phone) the segments keep their line and the
- * pill scrolls sideways.
+ * pill scrolls sideways. `tone="strong"` draws the track a step darker, where it
+ * spans a column of its own ground (a bot's panel).
  *
  * ```tsx
  * <SegmentedControl value={tab} onValueChange={setTab} aria-label="Format">
@@ -34,23 +35,26 @@ function SegmentedControl({
   value,
   onValueChange,
   size = 'sm',
+  tone = 'quiet',
   className,
   ...props
 }: Omit<ToggleGroupPrimitive.Props, 'value' | 'defaultValue' | 'onValueChange' | 'multiple'> & {
   value: string;
   onValueChange: (value: string) => void;
   size?: 'sm' | 'md' | 'lg';
+  tone?: 'quiet' | 'strong';
 }) {
   return (
     <ToggleGroupPrimitive
       data-slot="segmented-control"
       data-size={size}
+      data-tone={tone}
       value={[value]}
       onValueChange={(next) => {
         const picked = next[0];
         if (typeof picked === 'string' && picked !== value) onValueChange(picked);
       }}
-      className={cn('group/segmented no-scrollbar inline-flex h-(--control-h-sm) w-fit max-w-full gap-0.5 overflow-x-auto rounded-pill bg-hover-surface p-0.5 data-[size=md]:h-(--control-h-md) data-[size=lg]:h-(--control-h-lg) data-[size=lg]:p-1', className)}
+      className={cn('group/segmented no-scrollbar inline-flex h-(--control-h-sm) w-fit max-w-full gap-0.5 overflow-x-auto rounded-pill bg-hover-surface p-0.5 data-[size=md]:h-(--control-h-md) data-[size=lg]:h-(--control-h-lg) data-[size=lg]:p-1 data-[tone=strong]:bg-active-surface', className)}
       {...props}
     />
   );

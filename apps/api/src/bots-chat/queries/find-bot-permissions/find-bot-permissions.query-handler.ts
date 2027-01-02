@@ -9,6 +9,7 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotPermissionRuleRepositoryPort } from '../../database/bot-permission-rule.repository.port';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
+import { groupRows } from '../../domain/approvals/bot-tool-group.policy';
 import {
   type BotPermissionsView,
   permissionsOf,
@@ -48,9 +49,11 @@ export class FindBotPermissionsQueryHandler
         traits,
       })),
     );
+    const rows = toolRows(listed, permissionsOf(settings, rules), bot.permission);
     return {
       preset: bot.permission,
-      rows: toolRows(listed, permissionsOf(settings, rules), bot.permission),
+      groups: groupRows(rows),
+      rows,
       grants: settings.filter((setting) => setting.subject !== null),
       rules,
     };

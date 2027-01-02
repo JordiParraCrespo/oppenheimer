@@ -77,9 +77,70 @@ test("a bot's routine on its Routines tab, from the card to Delete", async ({ pa
   await page.goto(`/bots/${bot.id}/settings/routines`);
   await edited.getByRole('button', { name: 'Delete routine' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Delete “Evening PR digest”?' });
-  await confirm.getByRole('button', { name: 'Delete routine' }).click();
+  await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(confirm).toBeHidden();
   await expect(page.getByText(/Ask it in chat to set one up/)).toBeVisible();
+});
+
+/**
+ * The same tasks in the panel beside the chat, changed where they are listed.
+ * What breaks this: a button that does nothing on the server, words typed in
+ * the composer written over by a new task, or a focus left nowhere once the
+ * row, or the panel over a narrow window's chat, is gone.
+ */
+test('a scheduled task paused, edited and deleted in the panel, and a new one asked for', async ({
+  page,
+}) => {
+  const owner = await provisionedUser('botpaneltasks');
+  await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Juno', provider: 'glm' } })
+  ).json()) as { id: string };
+  const taskId = await insertBotRoutine(bot.id, 'Morning brief', 'Go through the plan.');
+  await insertBotRoutine(bot.id, 'Weekly sweep', 'Read the advisories.');
+  await signInAs(page, owner.user);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/bots/${bot.id}`);
+
+  const panel = page.getByRole('complementary', { name: 'Activity' });
+  const composer = page.getByRole('textbox', { name: 'Message Juno' });
+  const brief = panel.getByRole('button', { name: /^Morning brief/ });
+  await expect(panel.getByText('2 scheduled tasks')).toBeVisible();
+  await brief.click();
+  await panel.getByRole('button', { name: 'Pause' }).click();
+  await expect(brief).toContainText('Paused · Daily at 09:00');
+  await expect.poll(() => routinePausedAt(taskId)).not.toBeNull();
+  await panel.getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => routinePausedAt(taskId)).toBeNull();
+
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit “Morning brief”' });
+  await edit.getByLabel('Name').fill('Evening brief');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
+  await expect(panel.getByRole('button', { name: /^Evening brief/ })).toBeVisible();
+
+  // When it runs is the chat's to change: the words go under what was typed, which keeps the focus.
+  await composer.fill('Half a thought');
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ask in chat' }).click();
+  await expect(composer).toHaveValue('Half a thought\nEdit your routine: Evening brief');
+  await expect(composer).toBeFocused();
+
+  await panel.getByRole('button', { name: 'Delete' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete “Evening brief”?' });
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(panel.getByText('1 scheduled task')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'New scheduled task' })).toBeFocused();
+
+  // Over a narrow window's chat, the panel makes way for the message it starts.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.locator('[data-slot="chat-face"]').click();
+  await panel.getByRole('button', { name: 'New scheduled task' }).click();
+  await expect(panel).toBeHidden();
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue(/Set up a scheduled task: $/);
+  await owner.api.dispose();
 });
 
 /**

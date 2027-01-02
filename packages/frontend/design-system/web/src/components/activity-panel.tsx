@@ -98,18 +98,25 @@ function ActivityPanelHead({
   );
 }
 
-/** One section: its heading, which folds it, and the rows under it. */
+/**
+ * One section: its heading, which folds it, and the rows under it. `action`
+ * stands at the heading's right: a small `IconButton` that adds to it.
+ */
 function ActivityPanelSection({
   label,
+  action,
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof Disclosure>, 'title'> & { label: React.ReactNode }) {
+}: Omit<React.ComponentProps<typeof Disclosure>, 'title'> & { label: React.ReactNode; action?: React.ReactNode }) {
   return (
     <Disclosure defaultOpen data-slot="activity-panel-section" className={className} {...props}>
-      <DisclosureTrigger className="min-h-(--control-h-sm) px-1">
-        <span className="text-[15px]">{label}</span>
-      </DisclosureTrigger>
+      <div className="flex items-center gap-1">
+        <DisclosureTrigger className="min-h-(--control-h-sm) min-w-0 flex-1 px-1">
+          <span className="text-[15px]">{label}</span>
+        </DisclosureTrigger>
+        {action}
+      </div>
       <DisclosurePanel className="mt-1 gap-0.5">{children}</DisclosurePanel>
     </Disclosure>
   );
@@ -122,6 +129,8 @@ const ROW = 'flex w-full min-w-0 items-start gap-3 rounded-md px-1 py-2 text-lef
  * when it runs) and `detail` (its time, how often), each a line. With
  * `onClick` the whole row is a button that opens the thing, and with `render`
  * a link to it. `opens` draws the chevron that says there is more behind it.
+ * `expanded` makes it the head of what its caller draws under it
+ * (`ActivityPanelUnder`): open, its lines are said whole.
  */
 function ActivityPanelRow({
   icon,
@@ -129,6 +138,8 @@ function ActivityPanelRow({
   note,
   tone = 'default',
   opens = false,
+  expanded,
+  buttonRef,
   onClick,
   render,
   className,
@@ -141,9 +152,13 @@ function ActivityPanelRow({
   /** `danger` for a failure: the icon goes red. */
   tone?: 'default' | 'danger';
   opens?: boolean;
+  expanded?: boolean;
+  /** The button an `onClick` row is, for a caller that hands the focus back to it. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
   onClick?: () => void;
   render?: useRender.RenderProp;
 }) {
+  const line = expanded ? 'text-pretty wrap-anywhere' : 'truncate';
   const body = (
     <>
       {icon ? (
@@ -158,8 +173,8 @@ function ActivityPanelRow({
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-center">
         <span className="line-clamp-2 text-[14px] leading-snug text-fg">{children}</span>
-        {note ? <span className="truncate text-[13px] text-fg-muted">{note}</span> : null}
-        {detail ? <span className="truncate text-[12.5px] text-fg-subtle">{detail}</span> : null}
+        {note ? <span className={cn('text-[13px] text-fg-muted', line)}>{note}</span> : null}
+        {detail ? <span className={cn('text-[12.5px] text-fg-subtle', line)}>{detail}</span> : null}
       </span>
       {opens ? <ChevronRightIcon aria-hidden className="size-4.5 shrink-0 self-center text-fg-subtle" /> : null}
     </>
@@ -179,7 +194,14 @@ function ActivityPanelRow({
   if (link) return link;
   if (onClick) {
     return (
-      <button type="button" data-slot="activity-panel-row" onClick={onClick} className={pressed}>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-slot="activity-panel-row"
+        aria-expanded={expanded}
+        onClick={onClick}
+        className={pressed}
+      >
         {body}
       </button>
     );
@@ -188,6 +210,57 @@ function ActivityPanelRow({
     <div data-slot="activity-panel-row" className={cn(ROW, className)} {...props}>
       {body}
     </div>
+  );
+}
+
+/** What an `expanded` row holds, level with its name: its buttons in a row (`ActivityPanelActions`), then the rest of it. */
+function ActivityPanelUnder({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="activity-panel-under"
+      className={cn('flex min-w-0 flex-col gap-3 pt-1 pr-1 pb-2.5 pl-13 text-[13px] text-fg-muted', className)}
+      {...props}
+    />
+  );
+}
+
+/** The buttons of an expanded row, `secondary` and `sm`, drawn tighter so that four stand in one line; longer words wrap. */
+function ActivityPanelActions({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div data-slot="activity-panel-actions" className={cn('flex flex-wrap gap-1.5 [&>button]:px-2.5', className)} {...props} />;
+}
+
+/**
+ * One thing the panel sets: its icon and name over the control that sets it,
+ * which takes the panel's width (a `SegmentedControl`). The name unfolds what
+ * the choice is made of (`children`), and `summary` says at its right, while
+ * that is folded, what the control cannot.
+ */
+function ActivityPanelChoice({
+  icon,
+  label,
+  summary,
+  control,
+  children,
+  className,
+}: {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  summary?: React.ReactNode;
+  control: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Disclosure data-slot="activity-panel-choice" className={cn('px-1 py-2', className)}>
+      <DisclosureTrigger summary={summary} className="min-h-6">
+        <span className="flex items-center gap-2.5 text-[14px] [&>svg]:size-4.5 [&>svg]:text-fg-muted">
+          {icon}
+          {label}
+        </span>
+      </DisclosureTrigger>
+      <div className="mt-1.5 flex flex-col">{control}</div>
+      <DisclosurePanel className="mt-1.5">{children}</DisclosurePanel>
+    </Disclosure>
   );
 }
 
@@ -274,4 +347,4 @@ function ActivityFeedRow({
   );
 }
 
-export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelBody, ActivityPanelHead, ActivityPanelMore, ActivityPanelRow, ActivityPanelSection, ActivityPanelText };
+export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelActions, ActivityPanelBody, ActivityPanelChoice, ActivityPanelHead, ActivityPanelMore, ActivityPanelRow, ActivityPanelSection, ActivityPanelText, ActivityPanelUnder };

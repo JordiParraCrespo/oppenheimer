@@ -20,12 +20,15 @@ import {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelActions,
   ActivityPanelBody,
+  ActivityPanelChoice,
   ActivityPanelHead,
   ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
+  ActivityPanelUnder,
 } from '@oppenheimer/design-system-web/activity-panel';
 import {
   FileEditor,
@@ -594,7 +597,7 @@ export function EmployeesSection() {
         id="activitypanel"
         title="ActivityPanel · ActivityFeed"
         meta="activity-panel.tsx"
-        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, which stay, then an ActivityPanelBody that scrolls: sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines, and a chevron where `opens` asks for it); a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, which stay, then an ActivityPanelBody that scrolls: sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines, and a chevron where `opens` asks for it; `expanded` unfolds an ActivityPanelUnder with its buttons); an ActivityPanelChoice sets one thing with a control the panel's width; a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
         code={`<ActivityPanel><ActivityPanelHead … /><ActivityPanelBody><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />}>2 updates, after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanelBody></ActivityPanel>`}
       >
         <div className="flex flex-wrap items-start gap-6">
@@ -621,10 +624,40 @@ export function EmployeesSection() {
                   Release v0.9.4 downloads
                 </ActivityPanelRow>
               </ActivityPanelSection>
-              <ActivityPanelSection label="1 routine">
-                <ActivityPanelRow icon={<ClockIcon />} note="Tomorrow, 08:31" detail="Daily at 08:31">
+              <ActivityPanelSection
+                label="1 scheduled task"
+                action={
+                  <IconButton variant="quiet" size="sm" aria-label="New scheduled task">
+                    <PlusIcon />
+                  </IconButton>
+                }
+              >
+                <ActivityPanelRow icon={<ClockIcon />} note="Daily at 08:31" expanded onClick={() => {}}>
                   Morning brief
                 </ActivityPanelRow>
+                <ActivityPanelUnder>
+                  <ActivityPanelActions>
+                    <Button variant="secondary" size="sm">Run now</Button>
+                    <Button variant="secondary" size="sm">Pause</Button>
+                    <Button variant="destructive-secondary" size="sm">Delete</Button>
+                  </ActivityPanelActions>
+                </ActivityPanelUnder>
+              </ActivityPanelSection>
+              <ActivityPanelSection label="Tools">
+                <ActivityPanelChoice
+                  icon={<GitMergeIcon />}
+                  label="GitHub"
+                  summary="Tool by tool"
+                  control={
+                    <SegmentedControl size="md" tone="strong" className="w-full" aria-label="What GitHub does" value="ask" onValueChange={() => {}}>
+                      <SegmentedControlItem value="allow" className="flex-1 justify-center">Allow</SegmentedControlItem>
+                      <SegmentedControlItem value="ask" className="flex-1 justify-center">Ask</SegmentedControlItem>
+                      <SegmentedControlItem value="off" className="flex-1 justify-center">Off</SegmentedControlItem>
+                    </SegmentedControl>
+                  }
+                >
+                  <ActivityPanelText>Each tool, and what it may do.</ActivityPanelText>
+                </ActivityPanelChoice>
               </ActivityPanelSection>
               <ActivityPanelSection label="Recap">
                 <ActivityPanelText>The Gmail fix is merged. AMM-07 is still running. Nothing waits on you.</ActivityPanelText>

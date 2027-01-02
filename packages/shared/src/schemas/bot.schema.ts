@@ -2105,25 +2105,30 @@ export const BOT_TOOL_DECISIONS = ['allow', 'ask', 'off'] as const;
 export type BotToolDecision = (typeof BOT_TOOL_DECISIONS)[number];
 
 /**
- * The groups Settings → Permissions lists a bot's tools under, in order:
- * itself, sessions, projects and the plan, GitHub, automations, other bots,
- * work and the web.
+ * The groups a bot's tools are listed under, in order: where it acts for
+ * you first, then the web, and last what it does to itself.
  */
 export const BOT_TOOL_GROUPS = [
-  'self',
   'sessions',
   'plan',
+  'github',
   'mail',
   'whatsapp',
   'telegram',
-  'github',
   'automations',
   'bots',
   'web',
+  'self',
 ] as const;
 export type BotToolGroup = (typeof BOT_TOOL_GROUPS)[number];
 
-/** `PUT /bots/:id/permissions/tools/:tool`: a decision, or `default` to drop the setting. */
+/** The groups, as a route takes one. */
+export const botToolGroupSchema = z.enum(BOT_TOOL_GROUPS);
+
+/**
+ * `PUT /bots/:id/permissions/tools/:tool`, and the same for a whole group at
+ * `/permissions/groups/:group`: a decision, or `default` to drop the setting.
+ */
 export const setBotToolDecisionSchema = z.object({
   decision: z.enum([...BOT_TOOL_DECISIONS, 'default']),
 });

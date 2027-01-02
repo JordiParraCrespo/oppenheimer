@@ -86,7 +86,7 @@ function setup(service: BotsFake) {
     () => ({ bot: useSuspenseBot('bot-1').data, update: useUpdateBotOptimistically() }),
     { wrapper },
   );
-  return { result };
+  return { result, queryClient };
 }
 
 describe('useUpdateBotOptimistically', () => {
@@ -117,6 +117,22 @@ describe('useUpdateBotOptimistically', () => {
 
     await waitFor(() => expect(result.current.bot.model).toBeNull());
     expect(result.current.bot.permission).toBe('full');
+  });
+
+  // What breaks this: a level changed while the tools still stand where the old one put them.
+  it('reads the tools’ permissions again once the level changed, and not for the rest', async () => {
+    const update = vi.fn(async (_id: string, input: UpdateBotInput) => bot(input));
+    const { result, queryClient } = setup({ findById: vi.fn(), update });
+    const key = botsKeys.permissions('bot-1');
+    queryClient.setQueryData(key, {});
+    const stale = () => queryClient.getQueryState(key)?.isInvalidated;
+
+    await act(() => result.current.update.mutateAsync({ id: 'bot-1', input: { name: 'Vera' } }));
+    expect(stale()).toBe(false);
+    await act(() =>
+      result.current.update.mutateAsync({ id: 'bot-1', input: { permission: 'full' } }),
+    );
+    expect(stale()).toBe(true);
   });
 });
 

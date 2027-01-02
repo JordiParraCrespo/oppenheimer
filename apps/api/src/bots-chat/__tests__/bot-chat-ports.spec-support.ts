@@ -240,6 +240,7 @@ export function botToolPermissionRepositoryFake(
     findAllForTurn: vi.fn(answers.findAllForTurn ?? fake.unexpected('findAllForTurn')),
     setDecision: vi.fn(answers.setDecision ?? fake.unexpected('setDecision')),
     clearDecision: vi.fn(answers.clearDecision ?? fake.unexpected('clearDecision')),
+    replaceDecisions: vi.fn(answers.replaceDecisions ?? fake.unexpected('replaceDecisions')),
     deleteGrant: vi.fn(answers.deleteGrant ?? fake.unexpected('deleteGrant')),
   });
 }

@@ -232,6 +232,52 @@ describe('bot permissions (integration)', () => {
     expect(await rules.findAllForTurn(organizationId, bot.id)).toEqual([]);
   });
 
+  // What breaks this: a tool of the group left as it was, another group's or a
+  // grant swept away with it, or a write into another workspace's bot.
+  it('puts a group’s decisions in place of the ones its tools had, and touches nothing else', async () => {
+    const bot = await create();
+    await settings.setDecision(decision(bot, 'comment_on_pull_request', 'off'));
+    await settings.setDecision(decision(bot, 'create_issue', 'off'));
+    await settings.setDecision(decision(bot, 'recall', 'off'));
+    await insertGrant(grant(bot, 'acme/docs'), 10);
+    const group = ['comment_on_pull_request', 'create_issue', 'get_issue'];
+    const own = { organizationId, botId: bot.id };
+    const standing = async () =>
+      (await settings.findAllForTurn(organizationId, bot.id))
+        .map((row) => `${row.tool} ${row.decision} ${row.subject?.key ?? ''}`.trim())
+        .sort();
+
+    expect(
+      await settings.replaceDecisions(own, group, [
+        decision(bot, 'comment_on_pull_request', 'ask'),
+      ]),
+    ).toBe('saved');
+    expect(await standing()).toEqual([
+      'comment_on_pull_request allow acme/docs',
+      'comment_on_pull_request ask',
+      'recall off',
+    ]);
+
+    const stranger = { organizationId: await insertOrganization(dataSource), botId: bot.id };
+    expect(await settings.replaceDecisions(stranger, ['recall'], [])).toBe('missing');
+    expect(await standing()).toContain('recall off');
+  });
+
+  it('leaves the last of two racing choices for a group whole, never half of each', async () => {
+    const bot = await create();
+    const group = ['comment_on_pull_request', 'create_issue', 'get_issue'];
+    const choose = (value: 'ask' | 'off') =>
+      settings.replaceDecisions(
+        { organizationId, botId: bot.id },
+        group,
+        group.map((tool) => decision(bot, tool, value)),
+      );
+    expect(await Promise.all([choose('ask'), choose('off')])).toEqual(['saved', 'saved']);
+    const rows = await settings.findAllForTurn(organizationId, bot.id);
+    expect(rows).toHaveLength(3);
+    expect(new Set(rows.map((row) => row.decision)).size).toBe(1);
+  });
+
   it('goes with its bot', async () => {
     const bot = await create();
     await settings.setDecision(decision(bot, 'recall', 'off'));

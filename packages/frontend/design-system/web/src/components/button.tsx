@@ -22,6 +22,9 @@ const buttonVariants = cva(
         // The quiet form of the same verb: Delete project on a dialog's foot, red
         // ink on the hover wash, beside Cancel and Save.
         'destructive-ghost': 'text-danger hover:bg-danger-surface active:bg-danger-surface',
+        // The red ink on the grey pill: Delete in a row of `secondary` buttons, a
+        // bot's task in its panel, where a bare word would read as no button.
+        'destructive-secondary': 'bg-control text-danger hover:bg-control-hover active:bg-control-active',
         // Legacy aliases from the starter's components; not part of the system.
         default: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
         inverse: 'bg-fg text-fg-inverted hover:opacity-90',

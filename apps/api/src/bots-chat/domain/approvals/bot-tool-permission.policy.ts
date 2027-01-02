@@ -8,6 +8,7 @@ import type {
 } from '@oppenheimer/shared';
 import { currentToolCall } from '../tools/bot-tool-names.policy';
 import type { BotPermissionRuleEntity } from './bot-permission-rule.entity';
+import type { BotToolGroupRow } from './bot-tool-group.policy';
 import type { BotToolPermissionEntity, BotToolSubject } from './bot-tool-permission.entity';
 
 /**
@@ -233,9 +234,10 @@ function firstSentence(text: string): string {
   return (match ? match[1] : text).trim();
 }
 
-/** Settings → Permissions as one read: the preset, every tool's row, the grants, the rules. */
+/** A bot's permissions as one read: the preset, each group's choice, every tool's row, the grants, the rules. */
 export interface BotPermissionsView {
   preset: BotPermission;
+  groups: BotToolGroupRow[];
   rows: BotToolRow[];
   /** Newest first. */
   grants: BotToolPermissionEntity[];

@@ -171,7 +171,7 @@ export function hoursOn(
 
 /** A schedule that is one period opening Sunday at midnight and never closing: Google's 24/7. */
 export function isAlwaysOpen(hours: PlaceHours | null): boolean {
-  if (!hours || hours.periods.length !== 1) return false;
+  if (hours?.periods.length !== 1) return false;
   const [only] = hours.periods;
   return !only.close && only.open.day === 0 && only.open.hour === 0 && only.open.minute === 0;
 }

@@ -65,7 +65,7 @@ export function heldByProvider(
   keyLeft = false,
 ): boolean {
   if (!holdableOrigin(turn.origin)) return false;
-  if (!last || last.status !== 'failed' || !last.endedAt) return false;
+  if (last?.status !== 'failed' || !last.endedAt) return false;
   if (!isAccountFailure(last.failure)) return false;
   if (last.failure === 'usage_limit' && keyLeft) return false;
   return (

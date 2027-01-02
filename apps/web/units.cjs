@@ -109,6 +109,10 @@ module.exports = {
   'bots/bot-transcript': {
     reads: ['bot-message-images'],
   },
+  // The routines page lays the same parts out on a card of its own.
+  'bots/bot-routine-details': {
+    exposes: ['bot-routine-webhook', 'routine-gmail-health', 'routine-recent-runs'],
+  },
   // The turn's live line draws the call running now on the line it settles into.
   'bots/bot-transcript/bot-activity': {
     exposes: ['bot-trace-step-live'],
@@ -132,9 +136,23 @@ module.exports = {
       'bot-panel-files',
       'bot-panel-memory',
       'bot-panel-memory-count',
-      'bot-panel-permissions',
       'bot-panel-skills',
     ],
+  },
+  // Each choice in the panel saves itself, so one that fails says so beside itself.
+  'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-permissions': {
+    reads: [
+      'bot-panel-grant',
+      'bot-panel-level',
+      'bot-panel-new-rule',
+      'bot-panel-rule',
+      'bot-panel-tool',
+      'bot-panel-tool-group',
+      'bot-panel-tools',
+    ],
+  },
+  'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-tasks': {
+    reads: ['bot-panel-task', 'bot-panel-task-list'],
   },
   'bots/screens/bot-chat/bot-chat-pane/bot-file-editor': {
     reads: [

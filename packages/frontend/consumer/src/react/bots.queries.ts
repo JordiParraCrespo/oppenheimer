@@ -572,11 +572,22 @@ function reorders(input: UpdateBotInput): boolean {
   return 'groupId' in input || 'position' in input;
 }
 
+/**
+ * A bot with the fields `input` set: itself, and its tools' permissions once its
+ * approval level moved, as a tool nobody set follows the level.
+ */
+async function settleUpdate(queryClient: QueryClient, saved: BotEntity, input: UpdateBotInput) {
+  if ('permission' in input) {
+    void queryClient.invalidateQueries({ queryKey: botsKeys.permissions(saved.id) });
+  }
+  await settleBot(queryClient, saved, reorders(input));
+}
+
 /** Profile, the sidebar group, the home host, and the composer's model, effort and approval. */
 export const useUpdateBot = mutation<BotEntity, UpdateBotVariables>({
   run: (app, { id, input }) => app.bots.update(id, input),
   update: async (queryClient, saved, { input }) => {
-    await settleBot(queryClient, saved, reorders(input));
+    await settleUpdate(queryClient, saved, input);
   },
 });
 
@@ -613,9 +624,7 @@ export function useUpdateBotOptimistically(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: UpdateBotVariables) => app.bots.update(id, input),
-    ...withCacheOnSuccess(options, (saved, { input }) =>
-      settleBot(queryClient, saved, reorders(input)),
-    ),
+    ...withCacheOnSuccess(options, (saved, { input }) => settleUpdate(queryClient, saved, input)),
     onMutate: async ({ id, input }: UpdateBotVariables): Promise<UpdateBotContext> => {
       // Written before anything is awaited; cancelling first reverts a read on
       // its way, so it cannot land over the pick.

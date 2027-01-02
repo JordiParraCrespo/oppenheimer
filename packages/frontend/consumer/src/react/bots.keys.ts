@@ -59,8 +59,6 @@ export const botsKeys = {
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
   /** The Routines tab's pages, oldest first, read one after the other. */
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,
-  /** The chat panel's next ones: the soonest runs, then the paused. */
-  routineNext: (id: string) => [...botsKeys.routines(id), 'next'] as const,
   // Every bot's, for `/automations`: apart from any one bot's, so a write to
   // one routine refreshes both by name.
   allRoutines: () => [...botsKeys.all, 'routine', 'list'] as const,
