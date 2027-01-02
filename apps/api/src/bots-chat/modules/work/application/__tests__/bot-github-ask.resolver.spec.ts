@@ -67,7 +67,9 @@ describe('BotGithubAskResolver.owner', () => {
     const execute = vi.fn(async (_query: unknown) => '583231');
     const asks = new BotGithubAskResolver(
       workspaceLookupFake({ ownerOf: async () => owner.userId }),
-      botOwnerScopeResolverFake({ resolve: async () => owner.scope }),
+      botOwnerScopeResolverFake({
+        resolve: async (_organizationId, userId) => (userId === owner.userId ? owner.scope : null),
+      }),
       queryBusFake(execute),
       botRepositoryLookupResolverFake(),
     );
