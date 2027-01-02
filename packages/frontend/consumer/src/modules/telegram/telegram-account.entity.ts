@@ -1,5 +1,7 @@
+import type { TelegramAccountStatus } from '@oppenheimer/shared/schemas/telegram';
+
 /** How a connected Telegram bot stands, as its host last reported it. */
-export type TelegramAccountStatus = 'connecting' | 'connected' | 'revoked' | 'unlinked';
+export type { TelegramAccountStatus };
 
 /**
  * One of the reader's own Telegram bots, made with @BotFather and polled by a

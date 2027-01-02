@@ -79,3 +79,29 @@ describe('BotMessageEntity.reactAsBot', () => {
     expect(reply.botReaction).toBeNull();
   });
 });
+
+// What breaks this: your reaction and the bot's made at once, each from the
+// copy it read, and the later write putting the other's old one back.
+describe('BotMessageEntity.editedReactions', () => {
+  it('names the reaction set on this copy, a taken back one included, and no other', () => {
+    const yours = line({ role: 'user', content: 'hi', botReaction: '👍' });
+    expect([...yours.editedReactions]).toEqual([]);
+    yours.react('🙏');
+    expect([...yours.editedReactions]).toEqual(['reaction']);
+
+    const bots = line({ role: 'user', content: 'hi', botReaction: '👍' });
+    bots.reactAsBot(null);
+    expect([...bots.editedReactions]).toEqual(['botReaction']);
+  });
+
+  it('names none for a reaction it refused', () => {
+    const message = line({});
+    expect(() => message.react('ok')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => message.reactAsBot('👍')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect([...message.editedReactions]).toEqual([]);
+  });
+});

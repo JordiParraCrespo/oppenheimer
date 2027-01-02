@@ -51,8 +51,8 @@ export class PollChatgptLoginHttpController {
   @ApiResponse({ status: 200, type: ChatgptLoginStatusResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active workspace',
-    code: 'TENANT_001',
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 410, description: 'The ChatGPT sign-in expired', code: 'BOTS_018' })
   @ApiProblemResponse({

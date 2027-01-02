@@ -328,6 +328,7 @@
     "GIT_004": "The host cannot reach that repository. Check that the GitHub App has access to it.",
     "GIT_005": "A git command on the host took too long and was stopped.",
     "CONSENT_CLIENT_002": "The server did not say where to send you next.",
+    "DESKTOP_CLIENT_002": "This sign-in was already used, or was started somewhere else. Start again from the desktop app.",
     "SESSIONS_021": "That session isn’t shared, or not anymore. Ask whoever shared it to share it again.",
     "SESSIONS_022": "Sign in to open this shared session.",
     "SESSIONS_023": "This session isn’t shared with you.",

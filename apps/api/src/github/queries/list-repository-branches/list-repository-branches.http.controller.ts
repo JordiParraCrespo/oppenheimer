@@ -78,6 +78,7 @@ export class ListRepositoryBranchesHttpController {
     description: 'The GitHub App is not configured on this server',
     code: 'GITHUB_002',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid query', code: 'VALIDATION_FAILED' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

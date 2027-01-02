@@ -57,6 +57,11 @@ export class UpdateGmailConnectionHttpController {
     description: 'No such connection of the caller’s',
     code: 'MAIL_001',
   })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Invalid body, or a label that its emoji, which count double, take past the limit',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

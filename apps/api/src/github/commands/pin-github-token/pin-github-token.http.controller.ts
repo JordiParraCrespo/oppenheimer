@@ -50,6 +50,7 @@ export class PinGithubTokenHttpController {
     description: 'That token does not open the repository',
     code: 'GITHUB_023',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async pin(
     @CurrentAccessScope() scope: AccessScope,
     @Param('githubRepoId', ParseIntPipe) githubRepoId: number,

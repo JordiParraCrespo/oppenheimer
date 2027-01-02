@@ -1,7 +1,7 @@
 import { Body, Controller, Post, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -33,6 +33,7 @@ export class CheckSlugHttpController {
       'Asks and reserves nothing: another person can still take the slug before the organization is created.',
   })
   @ApiResponse({ status: 201, type: SlugAvailabilityResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   checkSlug(
     @Req() req: Request,
     @Body() body: CheckSlugRequest,

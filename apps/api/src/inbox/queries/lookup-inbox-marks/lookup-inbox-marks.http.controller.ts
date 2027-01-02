@@ -37,7 +37,11 @@ export class LookupInboxMarksHttpController {
     description: `Your marks in this workspace on the occurrences named in \`itemKeys\` (at most ${INBOX_MARKS_LOOKUP_MAX}), in no particular order. An occurrence you never marked, or whose snooze has ended, is not in the answer. This is what the Inbox composes with: it asks for the keys of the items its sources hold, so a mark holds however many you have made since.`,
   })
   @ApiResponse({ status: 200, type: InboxMarkResponseDto, isArray: true })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'No active workspace, or an invalid body',
+    code: ['TENANT_001', 'VALIDATION_FAILED'],
+  })
   async lookup(
     @Req() request: ScopedRequest,
     @CurrentUser('id') userId: UserId,

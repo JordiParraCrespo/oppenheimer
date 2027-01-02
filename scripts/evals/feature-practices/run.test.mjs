@@ -130,7 +130,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     'turbo.json',
     'apps/api/src/__tests__/error-catalog-coverage.spec.ts',
     'scripts/checks/repo/practices.mjs',
-    'scripts/practices/raw-time.mjs',
+    'scripts/practices/api/raw-time.mjs',
     'scripts/practices/held.json',
     'scripts/practices/jobs/old-text.md',
     'scripts/review/stale-sentences.mjs',
@@ -161,7 +161,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
 
 test('a ledger may only get shorter: a higher count or a new file is an edited check', () => {
   const before = '{ "a.ts": 2, "b.ts": 1 }';
-  const isFinding = (after) => loosens('scripts/practices/raw-time.ledger.json', before, after);
+  const isFinding = (after) => loosens('scripts/practices/api/raw-time.ledger.json', before, after);
   assert.equal(isFinding('{ "a.ts": 1 }'), false);
   assert.equal(isFinding('{ "a.ts": 3, "b.ts": 1 }'), true);
   assert.equal(isFinding('{ "a.ts": 2, "b.ts": 1, "c.ts": 1 }'), true);

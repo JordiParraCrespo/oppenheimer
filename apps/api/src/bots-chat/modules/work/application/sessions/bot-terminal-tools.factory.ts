@@ -4,6 +4,7 @@ import { createSessionSchema, type SessionId } from '@oppenheimer/shared';
 import {
   TERMINAL_HISTORY_MAX_LINES,
   TERMINAL_KEYS,
+  TERMINAL_KEYS_MAX,
   TERMINAL_TEXT_MAX,
   TERMINAL_WAIT_MAX_SECONDS,
   TERMINAL_WATCH_PATTERN_MAX,
@@ -77,9 +78,6 @@ const waitFields = {
       }),
     ),
 };
-
-/** The most keys one type_in_terminal call may press. */
-const TERMINAL_KEYS_MAX = 32;
 
 /**
  * Driving a terminal: a bot opens a blank terminal (a session whose window 0 is

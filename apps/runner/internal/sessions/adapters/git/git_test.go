@@ -543,12 +543,25 @@ func TestDirtyAndPush(t *testing.T) {
 
 	git(t, worktree, "add", ".")
 	git(t, worktree, "commit", "-m", "session work")
+	// A branch that is gone holds nothing, and origin has not seen the commit.
+	if stray, err := c.Stray(ctx, worktree, "renamed/away"); err != nil || !stray {
+		t.Fatalf("stray = %v, err = %v; only this worktree holds HEAD", stray, err)
+	}
 	pushed, err := c.Push(ctx, worktree, "oppenheimer/push")
 	if err != nil || !pushed {
 		t.Fatalf("push = %v, err = %v", pushed, err)
 	}
 	if !strings.Contains(git(t, "", "--git-dir", remote, "branch", "--list"), "oppenheimer/push") {
 		t.Fatal("the branch never reached the remote")
+	}
+
+	// A commit off the branch is stray until origin has it, and the branch being
+	// gone by its name makes none of what origin has one.
+	if stray, err := c.Stray(ctx, worktree, "oppenheimer/push"); err != nil || stray {
+		t.Fatalf("stray = %v, err = %v; the branch holds HEAD", stray, err)
+	}
+	if stray, err := c.Stray(ctx, worktree, "renamed/away"); err != nil || stray {
+		t.Fatalf("stray = %v, err = %v; origin holds HEAD", stray, err)
 	}
 
 	// Pushing again with nothing new is not an error and not a push.

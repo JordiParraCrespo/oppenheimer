@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../__tests__/ids.spec-support';
+import { delegatedSessionFake } from '../../../auth/__tests__/auth-ports.spec-support';
 
 // `better-auth.config` opens a real Postgres pool at import time, so mock it
 // before the gateway pulls it in.
@@ -59,11 +60,9 @@ describe('AdminAuthGateway', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    delegatedSessions = {
-      resolveSessionToken: vi.fn(),
-      invalidate: vi.fn(),
+    delegatedSessions = delegatedSessionFake({
       invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
+    });
     gateway = new AdminAuthGateway(
       delegatedSessions,
       configStub({ admin: { sessionPageSize: 3 } }),

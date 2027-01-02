@@ -69,7 +69,10 @@ export const GithubErrors = {
     message: 'That GitHub installation is suspended or no longer installed',
     httpStatus: 409,
   },
-  /** GitHub answered with an error, or did not answer. Never a bare 500. */
+  /**
+   * GitHub answered with an error, or did not answer, or a person's token for it could
+   * not be renewed just now. Never a bare 500.
+   */
   UPSTREAM_FAILED: {
     code: 'GITHUB_009',
     message: 'GitHub could not be reached or rejected the request',

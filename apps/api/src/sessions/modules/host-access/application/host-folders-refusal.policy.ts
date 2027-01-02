@@ -37,17 +37,15 @@ export function listedOrThrow<T = HostFolderListing>(
       throw new SessionFoldersTimedOutError({
         detail: `Host ${hostId} did not list ${where} in time`,
       });
-    case 'failed': {
-      const definition =
-        outcome.code === 'FS_001'
-          ? SessionErrors.FOLDER_NOT_FOUND
-          : outcome.code === 'FS_002'
-            ? SessionErrors.NOT_A_FOLDER
-            : SessionErrors.FOLDER_NOT_READABLE;
-      throw hostAccessErrorOf(definition, {
+    case 'failed':
+      throw hostAccessErrorOf(definitionOf(outcome.code), {
         detail: outcome.detail ?? `The host refused to list ${where}`,
         extensions: { upstreamCode: outcome.code },
       });
-    }
   }
+}
+
+function definitionOf(code: string) {
+  if (code === 'FS_001') return SessionErrors.FOLDER_NOT_FOUND;
+  return code === 'FS_002' ? SessionErrors.NOT_A_FOLDER : SessionErrors.FOLDER_NOT_READABLE;
 }

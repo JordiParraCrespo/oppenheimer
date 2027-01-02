@@ -1,10 +1,9 @@
 import { AppError, CapabilitiesService } from '@oppenheimer/backend-core';
-import type { UserId } from '@oppenheimer/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
 import { CredentialIssuanceResolver } from '../application/credential-issuance.resolver';
-import type { CredentialOwnerPort } from '../application/credential-owner.port';
 import { AuthErrors } from '../domain/auth.errors';
+import { credentialOwnerFake } from './auth-ports.spec-support';
 
 /**
  * The door an API token, a host pairing token and a routine's webhook URL are
@@ -13,9 +12,8 @@ import { AuthErrors } from '../domain/auth.errors';
  */
 describe('CredentialIssuanceResolver', () => {
   function issuance(options: { emailDelivery: boolean; emailVerified: boolean }) {
-    const owners: CredentialOwnerPort = {
-      findActiveOwner: vi.fn(),
-      requireActiveOwner: vi.fn(async (id: UserId) => ({
+    const owners = credentialOwnerFake({
+      requireActiveOwner: async (id) => ({
         id,
         email: 'owner@example.com',
         firstName: 'Owner',
@@ -23,8 +21,8 @@ describe('CredentialIssuanceResolver', () => {
         role: 'user',
         isActive: true,
         emailVerified: options.emailVerified,
-      })),
-    };
+      }),
+    });
     const capabilities = new CapabilitiesService({ email_delivery: options.emailDelivery });
     return { resolver: new CredentialIssuanceResolver(owners, capabilities), owners };
   }
@@ -60,9 +58,7 @@ describe('CredentialIssuanceResolver', () => {
 
   it('still refuses an owner that is not active, with or without delivery', async () => {
     const { resolver, owners } = issuance({ emailDelivery: false, emailVerified: true });
-    vi.mocked(owners.requireActiveOwner).mockRejectedValueOnce(
-      new AppError(AuthErrors.INVALID_CREDENTIAL),
-    );
+    owners.requireActiveOwner.mockRejectedValueOnce(new AppError(AuthErrors.INVALID_CREDENTIAL));
 
     await expect(resolver.assertMayIssue(testId('user-1'))).rejects.toMatchObject({
       code: 'TOKEN_003',

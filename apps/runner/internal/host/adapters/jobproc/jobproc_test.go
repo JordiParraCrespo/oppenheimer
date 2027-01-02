@@ -4,6 +4,7 @@ package jobproc_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -121,7 +122,7 @@ func (f fixture) settle(t *testing.T, id string) domain.BotJobEnd {
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		var found *domain.BotJobEnd
-		f.service.SweepJobs(context.Background(), func(end domain.BotJobEnd) error {
+		f.service.SweepJobs(context.Background(), "", func(end domain.BotJobEnd) error {
 			if end.Job.ID == id {
 				found = &end
 			}
@@ -168,7 +169,7 @@ func TestASucceededJobPublishesWhatItNamedCommitsAndReportsOnce(t *testing.T) {
 		t.Errorf("backup = %+v", end.Backup)
 	}
 	reported := 0
-	f.service.SweepJobs(context.Background(), func(domain.BotJobEnd) error { reported++; return nil })
+	f.service.SweepJobs(context.Background(), "", func(domain.BotJobEnd) error { reported++; return nil })
 	if reported != 0 {
 		t.Errorf("a reported job was reported again %d times", reported)
 	}
@@ -269,7 +270,7 @@ func TestACancelThatComesWhileTheHomeIsBusyWinsOverTheJobsOwnEnd(t *testing.T) {
 	exitFile := waitForExit(t, f, job.ID)
 
 	reported := 0
-	f.service.SweepJobs(context.Background(), func(domain.BotJobEnd) error { reported++; return nil })
+	f.service.SweepJobs(context.Background(), "", func(domain.BotJobEnd) error { reported++; return nil })
 	if reported != 0 {
 		t.Fatalf("a job's end was reported while its home was busy")
 	}
@@ -386,5 +387,127 @@ func TestAPublishedFolderReplacesTheOneBeforeIt(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.home, domain.BotJobsDir, job.ID, ".replaced")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("what was replaced was left behind: %v", err)
+	}
+}
+
+// endedAs sweeps once as an account, and answers the ends it was told.
+func (f fixture) endedAs(account string) []domain.BotJobEnd {
+	var ends []domain.BotJobEnd
+	f.service.SweepJobs(context.Background(), account, func(end domain.BotJobEnd) error {
+		ends = append(ends, end)
+		return nil
+	})
+	return ends
+}
+
+// record makes the home's turns an account's, as one of its turns does.
+func (f fixture) record(t *testing.T, account string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(f.state, "juno", "account"), []byte(account+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What breaks this: a job of an account unpaired while it runs, whose own
+// watcher is gone, held to neither its cancel nor the 24 hours by the rest.
+func TestAnotherAccountsWatcherHoldsAJobToItsLimitsAndLeavesItsEnd(t *testing.T) {
+	f := newFixture(t)
+	cancelled := f.start(t, "cancelled", nil, "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done")
+	overdue := f.start(t, "overdue", nil, "sleep", "60")
+	running := f.start(t, "running", nil, "sleep", "60")
+	f.record(t, "ada")
+	if _, err := f.service.CancelJob("juno", cancelled.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.edit(t, overdue.ID, pastItsTime)
+
+	if ends := f.endedAs("bob"); len(ends) != 0 {
+		t.Fatalf("another account was told %d ends", len(ends))
+	}
+	if (jobproc.Processes{}).Alive(cancelled.PID) || (jobproc.Processes{}).Alive(overdue.PID) {
+		t.Fatal("a job past its limits still runs")
+	}
+	if !(jobproc.Processes{}).Alive(running.PID) {
+		t.Fatal("a job within its limits was ended")
+	}
+	states := map[string]domain.BotJobState{}
+	for _, end := range f.endedAs("ada") {
+		states[end.Job.ID] = end.Job.State
+	}
+	if len(states) != 2 || states[cancelled.ID] != domain.BotJobCancelled || states[overdue.ID] != domain.BotJobTimedOut {
+		t.Fatalf("its own account was told %v", states)
+	}
+}
+
+// What breaks this: a job that was running when the runner was updated, which
+// names no account, never settled and its bot never woken.
+func TestAJobThatNamesNoAccountIsToldToWhoeverLooks(t *testing.T) {
+	f := newFixture(t)
+	job := f.start(t, "old", nil, "true")
+	deadline := time.Now().Add(10 * time.Second)
+	for (jobproc.Processes{}).Alive(job.PID) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if ends := f.endedAs("ada"); len(ends) != 1 {
+		t.Fatalf("told %d ends", len(ends))
+	}
+	if ends := f.service.RecentJobEnds("ada", time.Now().Add(-time.Hour)); len(ends) != 1 {
+		t.Fatalf("a new link is told %d ends again", len(ends))
+	}
+}
+
+// What breaks this: another account's watcher killing a process that is not the
+// job's to end: a child left by a job that exited, or after a reboot whatever
+// has its old pid. A job that succeeded would then be told as timed out.
+func TestAnotherAccountsWatcherLeavesWhatIsNoLongerTheJob(t *testing.T) {
+	for name, c := range map[string]struct {
+		edit  func(*domain.BotJob)
+		state domain.BotJobState
+	}{
+		"exited, a child left behind": {func(*domain.BotJob) {}, domain.BotJobSucceeded},
+		"of another boot":             {func(j *domain.BotJob) { j.Boot, j.Cancel = "another-boot", true }, domain.BotJobCancelled},
+		"ended and not told yet": {func(j *domain.BotJob) {
+			j.State, j.Cancel = domain.BotJobFailed, true
+		}, domain.BotJobFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			job := f.start(t, "job", nil, "sh", "-c", "sleep 30 >/dev/null 2>&1 & exit 0")
+			f.record(t, "ada")
+			waitForExit(t, f, job.ID)
+			f.edit(t, job.ID, func(j *domain.BotJob) { pastItsTime(j); c.edit(j) })
+
+			if ends := f.endedAs("bob"); len(ends) != 0 || !(jobproc.Processes{}).Alive(job.PID) {
+				t.Fatalf("another account was told %d ends, or ended the process", len(ends))
+			}
+			if ends := f.endedAs("ada"); len(ends) != 1 || ends[0].Job.State != c.state {
+				t.Fatalf("its own account was told %v", ends)
+			}
+		})
+	}
+}
+
+func pastItsTime(job *domain.BotJob) {
+	job.StartedAt = job.StartedAt.Add(-domain.BotJobMaxDuration - time.Minute)
+}
+
+// edit rewrites a job's file.
+func (f fixture) edit(t *testing.T, id string, change func(*domain.BotJob)) {
+	t.Helper()
+	path := filepath.Join(f.state, "juno", "jobs", id+".json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var job domain.BotJob
+	if err := json.Unmarshal(raw, &job); err != nil {
+		t.Fatal(err)
+	}
+	change(&job)
+	if raw, err = json.Marshal(job); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -9,6 +9,7 @@ import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spe
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
+  mailWatchStateRepositoryFake,
 } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -111,10 +112,14 @@ function setup(
     subjects,
     commandBusFake(commands),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, commandBusFake(commands), {
-      findMany: vi.fn(async () => []),
-      write: vi.fn(async () => true),
-    }),
+    new MailTrackResolver(
+      gmail,
+      commandBusFake(commands),
+      mailWatchStateRepositoryFake({
+        findMany: async () => [],
+        write: async () => true,
+      }),
+    ),
     gmailConnectionRepositoryFake(repository),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));

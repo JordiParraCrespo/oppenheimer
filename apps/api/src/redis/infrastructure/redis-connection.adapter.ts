@@ -15,7 +15,9 @@ export class RedisConnectionAdapter implements OnApplicationShutdown {
   readonly client: Redis;
 
   constructor(configService: ConfigService) {
-    this.client = new Redis(redisCommandClientOptions(configService.get('redis') as RedisConfig));
+    this.client = new Redis(
+      redisCommandClientOptions(configService.getOrThrow<RedisConfig>('redis')),
+    );
 
     // ioredis emits `error` on every failed reconnect attempt; without a
     // listener Node treats it as unhandled. The client reconnects on its own,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fillSlots } from '../fill-slots.js';
-import { capitalised, escapeRegExp, lastFourOf } from '../index.js';
+import { capitalised, escapeRegExp, lastFourOf, utf8ByteLength } from '../index.js';
 import { oneLine } from '../one-line.js';
 
 describe('oneLine', () => {
@@ -52,5 +52,23 @@ describe('lastFourOf', () => {
   it('answers four characters, or what a shorter one has', () => {
     expect(lastFourOf('crsr_0123456789')).toBe('6789');
     expect(lastFourOf('abc')).toBe('abc');
+  });
+});
+
+describe('utf8ByteLength', () => {
+  // Each edge of a length, and one past it; a lone surrogate is written as U+FFFD, three bytes.
+  it.each([
+    ['', 0],
+    ['\u{7f}', 1],
+    ['\u{80}', 2],
+    ['\u{7ff}', 2],
+    ['\u{800}', 3],
+    ['\u{ffff}', 3],
+    ['\u{10000}', 4],
+    ['\u{d800}', 3],
+    ['añ😀', 7],
+  ])('counts %j as the bytes it is stored in', (text, bytes) => {
+    expect(utf8ByteLength(text)).toBe(bytes);
+    expect(new TextEncoder().encode(text)).toHaveLength(bytes);
   });
 });

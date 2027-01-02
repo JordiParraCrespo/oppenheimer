@@ -32,11 +32,14 @@ import { SlackOwnerWroteDomainEvent } from '../domain/events/slack-owner-wrote.d
 import { SlackErrors } from '../domain/slack.errors';
 import { SlackAccountEntity } from '../domain/slack-account.entity';
 import { slackReactionName } from '../domain/slack-reaction.policy';
-import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { FindSlackImagesQuery } from '../queries/find-slack-images/find-slack-images.query';
 import { FindSlackImagesQueryHandler } from '../queries/find-slack-images/find-slack-images.query-handler';
-import { slackAccountRepositoryFake } from './slack-ports.spec-support';
+import {
+  slackAccountRepositoryFake,
+  slackSealerFake,
+  slackWebApiFake,
+} from './slack-ports.spec-support';
 
 /** Just after the events below were sent, at 1700000000–1700000500 by Slack's `ts`. */
 const JUST_AFTER = Time.fromEpochMilliseconds(1_700_000_600_000);
@@ -59,11 +62,11 @@ const OWNER = 'U0OWNER';
 const APP_USER = 'U0JUNO';
 
 /** Seals by prefixing, so a test can tell sealed from plain and open what it sealed. */
-const sealer: SlackSealerPort = {
+const sealer = slackSealerFake({
   isConfigured: () => true,
   seal: (plain) => Buffer.from(`sealed:${plain}`),
   open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
-};
+});
 
 function scopeOf(userId = USER): AccessScope {
   return { userId, organizationId: ORG, teamIds: [], grants: new Map(), bypass: false };
@@ -122,7 +125,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
 }
 
 function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
-  return {
+  return slackWebApiFake({
     identify: vi.fn(async () => ({
       teamId: 'T0ACME',
       teamName: 'Acme',
@@ -135,7 +138,7 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
     download: vi.fn(async () => Buffer.from('image')),
     channel: vi.fn(async () => null),
     ...overrides,
-  };
+  });
 }
 
 /** Slack's answer to an app made before the manifest asked for what the call needs. */
@@ -174,21 +177,21 @@ function fakeHub(watched: readonly string[] = []) {
 }
 
 /** A server whose `SLACK_TOKEN_KEY` was taken away after the app was connected. */
-const keyless: SlackSealerPort = {
+const keyless = slackSealerFake({
   ...sealer,
   isConfigured: () => false,
   open: () => {
     throw new Error('no key to open with');
   },
-};
+});
 
 /** A server whose `SLACK_TOKEN_KEY` was replaced: it opens nothing the old one sealed. */
-const rekeyed: SlackSealerPort = {
+const rekeyed = slackSealerFake({
   ...sealer,
   open: () => {
     throw new Error('Sealed under another key');
   },
-};
+});
 
 function receiver(
   rows: SlackAccountEntity[],

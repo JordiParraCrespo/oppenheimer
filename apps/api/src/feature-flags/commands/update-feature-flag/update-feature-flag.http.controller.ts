@@ -44,6 +44,7 @@ export class UpdateFeatureFlagHttpController {
     description: 'Targeting serves a value the flag does not take, or targets a missing segment',
     code: 'FLAG_002',
   })
+  @ApiProblemResponse({ status: 400, description: 'Invalid body', code: 'VALIDATION_FAILED' })
   async updateFeatureFlag(
     @Param('key') key: string,
     @Body() body: UpdateFeatureFlagRequest,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../__tests__/ids.spec-support';
-import type { RedisPubSubPort } from '../../redis/infrastructure/redis-pub-sub.port';
+import { redisPubSubFake } from '../../redis/__tests__/redis-ports.spec-support';
 import {
   channelOf,
   RedisWorkspaceEventsAdapter,
@@ -15,13 +15,13 @@ import {
  */
 function setup() {
   let deliver: (payload: unknown) => void = () => undefined;
-  const pubSub = {
-    publish: vi.fn(async () => undefined),
-    subscribe: vi.fn(async (_channels: readonly string[], listener: (p: unknown) => void) => {
+  const pubSub = redisPubSubFake({
+    publish: async () => undefined,
+    subscribe: async (_channels, listener) => {
       deliver = listener;
       return () => undefined;
-    }),
-  } satisfies RedisPubSubPort;
+    },
+  });
   return {
     adapter: new RedisWorkspaceEventsAdapter(pubSub),
     pubSub,

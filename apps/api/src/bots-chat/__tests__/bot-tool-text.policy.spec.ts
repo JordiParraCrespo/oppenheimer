@@ -93,6 +93,8 @@ describe('a task on a card', () => {
   it('cuts the task to 200 characters, the mark among them', () => {
     expect(clippedForCard(`${'x'.repeat(200)}  `)).toBe('x'.repeat(200));
     expect(clippedForCard('x'.repeat(201))).toBe(`${'x'.repeat(199)}…`);
+    // An emoji across the cut goes whole: half of one is text no one can read.
+    expect(clippedForCard(`${'x'.repeat(198)}😀yy`)).toBe(`${'x'.repeat(198)}…`);
   });
 });
 

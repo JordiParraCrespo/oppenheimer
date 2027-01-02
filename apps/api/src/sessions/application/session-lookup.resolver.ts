@@ -26,8 +26,7 @@ export class SessionLookupResolver implements SessionLookupPort {
       id: session.id,
       organizationId: session.organizationId,
       hostId: session.hostId,
-      state:
-        session.state === 'resolved' ? 'resolved' : session.stoppedAt !== null ? 'stopped' : 'live',
+      state: attachStateOf(session),
     };
   }
 
@@ -48,4 +47,12 @@ export class SessionLookupResolver implements SessionLookupPort {
       createdByUserId: session.createdByUserId,
     };
   }
+}
+
+function attachStateOf(session: {
+  state: string;
+  stoppedAt: Date | null;
+}): SessionAttachTarget['state'] {
+  if (session.state === 'resolved') return 'resolved';
+  return session.stoppedAt !== null ? 'stopped' : 'live';
 }

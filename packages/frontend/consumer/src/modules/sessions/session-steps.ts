@@ -7,6 +7,7 @@ import {
   SESSION_STARTED_EVENT_KIND,
   SESSION_STEP_EVENT_KIND,
   type SessionStartStepId,
+  type SessionStepStatus,
   sessionFailedPayloadSchema,
   sessionFirstPromptPayloadSchema,
   sessionStepPayloadSchema,
@@ -40,7 +41,7 @@ export type SessionStartEntry =
       seq: number;
       kind: 'step';
       step: SessionStartStepId;
-      status: 'running' | 'done';
+      status: SessionStepStatus;
       durationMs: number | null;
       /** The clone is the repository's first download to this host, not a fetch. */
       download: boolean;

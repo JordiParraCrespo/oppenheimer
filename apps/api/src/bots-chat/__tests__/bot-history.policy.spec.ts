@@ -58,6 +58,7 @@ describe('botHistory', () => {
               isError: false,
             },
             { name: 'get_session', input: { session_id: 's-9' }, output: null, isError: false },
+            { name: 'get_task', input: {}, output: 'No such task', isError: true },
           ],
         },
       ],
@@ -69,6 +70,7 @@ describe('botHistory', () => {
       '- sessions_start {"project_id":"p-1","task":"Fix it"} → ok: Session s-9 could not start',
     );
     expect(entry.text).toContain('- get_session {"session_id":"s-9"} → did not finish');
+    expect(entry.text).toContain('- get_task {} → error: No such task');
     expect(entry.text).toMatch(/<tool_calls>[\s\S]*<\/tool_calls>$/);
   });
 

@@ -16,14 +16,14 @@ const jobSweepEvery = 2 * time.Second
 
 var turnID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// watchJobs settles the bots' jobs for as long as the runner lives, the link
+// watchJobs settles the account's bots' jobs for as long as it is paired, the link
 // up or not: a job ends on its own time. Each end is told to the control
 // plane once a link takes it, then its backup follows.
 func (h *Handler) watchJobs(ctx context.Context) {
 	ticker := time.NewTicker(jobSweepEvery)
 	defer ticker.Stop()
 	for {
-		h.host.SweepJobs(ctx, h.reportJob)
+		h.host.SweepJobs(ctx, h.account, h.reportJob)
 		select {
 		case <-ctx.Done():
 			return
@@ -39,7 +39,7 @@ const jobRetellWindow = time.Hour
 // told on the link before may have been queued and dropped with it. The
 // control plane keys a job's wake by its id, so a repeat wakes nobody.
 func (h *Handler) retellJobs() {
-	for _, end := range h.host.RecentJobEnds(time.Now().Add(-jobRetellWindow)) {
+	for _, end := range h.host.RecentJobEnds(h.account, time.Now().Add(-jobRetellWindow)) {
 		end.Backup = nil
 		_ = h.reportJob(end)
 	}

@@ -76,6 +76,11 @@ describe('the path to merge', () => {
       }),
     ).toEqual({ checks: 'failed', conflicts: 'failed', merge: 'pending' });
   });
+
+  it('waits on checks GitHub would not show, and passes a head that has none', () => {
+    expect(mergeGates({ ...READY, checks: 'unavailable' }).checks).toBe('pending');
+    expect(mergeGates({ ...READY, checks: 'none' }).checks).toBe('done');
+  });
 });
 
 describe('each reviewer’s latest verdict', () => {

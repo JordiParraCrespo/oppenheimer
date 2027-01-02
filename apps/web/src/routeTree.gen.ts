@@ -16,6 +16,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthPublicRouteImport } from './routes/_auth/_public'
+import { Route as AuthDesktopSignInRouteImport } from './routes/_auth/desktop-sign-in'
 import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
 import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
@@ -25,6 +26,7 @@ import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedPlanRouteImport } from './routes/_authenticated/plan'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as ASlugRouteImport } from './routes/a/$slug'
+import { Route as DesktopSignInFinishRouteImport } from './routes/desktop-sign-in_.finish'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as SSlugRouteImport } from './routes/s/$slug'
 import { Route as AuthPublicForgotPasswordRouteImport } from './routes/_auth/_public/forgot-password'
@@ -132,6 +134,11 @@ const AuthPublicRoute = AuthPublicRouteImport.update({
   id: '/_public',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthDesktopSignInRoute = AuthDesktopSignInRouteImport.update({
+  id: '/desktop-sign-in',
+  path: '/desktop-sign-in',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthOnboardingRoute = AuthOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -176,6 +183,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
 const ASlugRoute = ASlugRouteImport.update({
   id: '/a/$slug',
   path: '/a/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesktopSignInFinishRoute = DesktopSignInFinishRouteImport.update({
+  id: '/desktop-sign-in_/finish',
+  path: '/desktop-sign-in/finish',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
@@ -612,6 +624,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/desktop-sign-in': typeof AuthDesktopSignInRoute
   '/onboarding': typeof AuthOnboardingRouteWithChildren
   '/$': typeof AuthenticatedSplatRoute
   '/analytics': typeof AuthenticatedAnalyticsRouteWithChildren
@@ -621,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/plan': typeof AuthenticatedPlanRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/a/$slug': typeof ASlugRoute
+  '/desktop-sign-in/finish': typeof DesktopSignInFinishRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/s/$slug': typeof SSlugRoute
   '/forgot-password': typeof AuthPublicForgotPasswordRoute
@@ -701,10 +715,12 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/desktop-sign-in': typeof AuthDesktopSignInRoute
   '/$': typeof AuthenticatedSplatRoute
   '/artifacts': typeof AuthenticatedArtifactsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/a/$slug': typeof ASlugRoute
+  '/desktop-sign-in/finish': typeof DesktopSignInFinishRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/s/$slug': typeof SSlugRoute
   '/forgot-password': typeof AuthPublicForgotPasswordRoute
@@ -787,6 +803,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/_auth/_public': typeof AuthPublicRouteWithChildren
+  '/_auth/desktop-sign-in': typeof AuthDesktopSignInRoute
   '/_auth/onboarding': typeof AuthOnboardingRouteWithChildren
   '/_authenticated/$': typeof AuthenticatedSplatRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRouteWithChildren
@@ -796,6 +813,7 @@ export interface FileRoutesById {
   '/_authenticated/plan': typeof AuthenticatedPlanRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/a/$slug': typeof ASlugRoute
+  '/desktop-sign-in_/finish': typeof DesktopSignInFinishRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/s/$slug': typeof SSlugRoute
   '/_auth/_public/forgot-password': typeof AuthPublicForgotPasswordRoute
@@ -878,6 +896,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/privacy'
     | '/terms'
+    | '/desktop-sign-in'
     | '/onboarding'
     | '/$'
     | '/analytics'
@@ -887,6 +906,7 @@ export interface FileRouteTypes {
     | '/plan'
     | '/settings'
     | '/a/$slug'
+    | '/desktop-sign-in/finish'
     | '/oauth/consent'
     | '/s/$slug'
     | '/forgot-password'
@@ -967,10 +987,12 @@ export interface FileRouteTypes {
     | '/about'
     | '/privacy'
     | '/terms'
+    | '/desktop-sign-in'
     | '/$'
     | '/artifacts'
     | '/inbox'
     | '/a/$slug'
+    | '/desktop-sign-in/finish'
     | '/oauth/consent'
     | '/s/$slug'
     | '/forgot-password'
@@ -1052,6 +1074,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/_auth/_public'
+    | '/_auth/desktop-sign-in'
     | '/_auth/onboarding'
     | '/_authenticated/$'
     | '/_authenticated/analytics'
@@ -1061,6 +1084,7 @@ export interface FileRouteTypes {
     | '/_authenticated/plan'
     | '/_authenticated/settings'
     | '/a/$slug'
+    | '/desktop-sign-in_/finish'
     | '/oauth/consent'
     | '/s/$slug'
     | '/_auth/_public/forgot-password'
@@ -1145,6 +1169,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   ASlugRoute: typeof ASlugRoute
+  DesktopSignInFinishRoute: typeof DesktopSignInFinishRoute
   OauthConsentRoute: typeof OauthConsentRoute
   SSlugRoute: typeof SSlugRoute
 }
@@ -1198,6 +1223,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthPublicRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/desktop-sign-in': {
+      id: '/_auth/desktop-sign-in'
+      path: '/desktop-sign-in'
+      fullPath: '/desktop-sign-in'
+      preLoaderRoute: typeof AuthDesktopSignInRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/onboarding': {
@@ -1261,6 +1293,13 @@ declare module '@tanstack/react-router' {
       path: '/a/$slug'
       fullPath: '/a/$slug'
       preLoaderRoute: typeof ASlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desktop-sign-in_/finish': {
+      id: '/desktop-sign-in_/finish'
+      path: '/desktop-sign-in/finish'
+      fullPath: '/desktop-sign-in/finish'
+      preLoaderRoute: typeof DesktopSignInFinishRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/consent': {
@@ -1824,11 +1863,13 @@ const AuthOnboardingRouteWithChildren = AuthOnboardingRoute._addFileChildren(
 
 interface AuthRouteChildren {
   AuthPublicRoute: typeof AuthPublicRouteWithChildren
+  AuthDesktopSignInRoute: typeof AuthDesktopSignInRoute
   AuthOnboardingRoute: typeof AuthOnboardingRouteWithChildren
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
   AuthPublicRoute: AuthPublicRouteWithChildren,
+  AuthDesktopSignInRoute: AuthDesktopSignInRoute,
   AuthOnboardingRoute: AuthOnboardingRouteWithChildren,
 }
 
@@ -2082,6 +2123,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   ASlugRoute: ASlugRoute,
+  DesktopSignInFinishRoute: DesktopSignInFinishRoute,
   OauthConsentRoute: OauthConsentRoute,
   SSlugRoute: SSlugRoute,
 }

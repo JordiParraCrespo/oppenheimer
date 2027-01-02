@@ -85,8 +85,11 @@ are silently dropped, so set them on the database or role instead
 (`ALTER ROLE … SET statement_timeout = '15s'`).
 
 The timeouts make a stuck query fail instead of hanging every request behind
-it. Each one surfaces in the API log as a failed query with its SQLSTATE, and
-to the client as a 500 with a correlation id:
+it, and the client gets a 500 with a correlation id. The first two are in the
+API log as a failed query with their SQLSTATE. For the third Postgres closes the
+connection: its own log says "terminating connection due to
+idle-in-transaction timeout", and the API's says "Query runner already released"
+when the transaction goes on:
 
 | SQLSTATE | Cause                                       | Variable                            |
 | -------- | ------------------------------------------- | ----------------------------------- |

@@ -272,6 +272,8 @@ describe('the summarizer', () => {
     const long = summaryContent('y'.repeat(BOT_SUMMARY_MAX + 50));
     expect(long).toHaveLength(BOT_SUMMARY_MAX);
     expect(long.endsWith('…')).toBe(true);
+    const kept = 'y'.repeat(BOT_SUMMARY_MAX - 2);
+    expect(summaryContent(`${kept}😀😀`)).toBe(`${kept}…`);
   });
 });
 

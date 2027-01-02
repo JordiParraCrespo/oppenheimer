@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
-import type { StorageService } from '@oppenheimer/backend-storage';
 import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { testId } from '../../__tests__/ids.spec-support';
+import { storageServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { StorageCloudFilesAdapter } from '../infrastructure/storage-cloud-files.adapter';
 
 /**
@@ -14,7 +14,7 @@ import { StorageCloudFilesAdapter } from '../infrastructure/storage-cloud-files.
 
 function memoryStorage() {
   const objects = new Map<string, Buffer>();
-  const storage = {
+  const storage = storageServiceFake({
     upload: async (file: Buffer, key: string) => {
       objects.set(key, file);
       return key;
@@ -26,7 +26,7 @@ function memoryStorage() {
     },
     delete: async (key: string) => void objects.delete(key),
     getUrl: async (key: string) => key,
-  } satisfies StorageService;
+  });
   return { storage, objects };
 }
 

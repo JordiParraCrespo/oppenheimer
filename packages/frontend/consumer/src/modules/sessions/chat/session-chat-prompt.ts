@@ -1,8 +1,8 @@
 import {
-  COMMAND_ARGS,
   COMMAND_NAME,
+  commandArgsOf,
   LEADING_REMINDERS,
-  PASTED_CONTENT,
+  withoutPasteTags,
 } from '@oppenheimer/shared/text';
 
 /**
@@ -32,9 +32,9 @@ export function withoutReminders(raw: string): string {
 }
 
 /** Tags the CLI wraps around part of what was typed; the words inside stay. */
-const UNWRAPPED: readonly RegExp[] = [
+const UNWRAPPED: readonly ((text: string) => string)[] = [
   // Text pasted into the prompt.
-  PASTED_CONTENT,
+  withoutPasteTags,
 ];
 
 /** How a line the CLI writes for the person reads as typed. */
@@ -44,7 +44,7 @@ const REWRITES: readonly { readonly prefix: string; readonly read: (value: strin
     prefix: '<command-',
     read: (value) => {
       const name = COMMAND_NAME.exec(value)?.[1]?.trim() ?? '';
-      const args = COMMAND_ARGS.exec(value)?.[1]?.trim() ?? '';
+      const args = commandArgsOf(value);
       return [name, args].filter(Boolean).join(' ');
     },
   },
@@ -85,7 +85,7 @@ export function typedPrompt(raw: string): string | null {
   if (CLI_LINES.some((prefix) => value.startsWith(prefix))) return null;
   const rewrite = REWRITES.find(({ prefix }) => value.startsWith(prefix));
   const typed = UNWRAPPED.reduce(
-    (text, tags) => text.replace(tags, ''),
+    (text, withoutTags) => withoutTags(text),
     rewrite ? rewrite.read(value) : value,
   ).trim();
   return typed === '' ? null : typed;

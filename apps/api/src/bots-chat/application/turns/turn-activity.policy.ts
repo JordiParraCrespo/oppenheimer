@@ -46,8 +46,13 @@ export class TurnActivity {
     return {
       looping: this.refusals >= BOT_TURN_LOOP_REFUSALS,
       adrift: this.callsSinceProgress >= BOT_TURN_NO_PROGRESS_CALLS,
-      graceMs: this.toolsRunning > 0 ? null : event.type === 'retrying' ? (event.delayMs ?? 0) : 0,
+      graceMs: this.graceFor(event),
     };
+  }
+
+  private graceFor(event: BotEngineEvent): number | null {
+    if (this.toolsRunning > 0) return null;
+    return event.type === 'retrying' ? (event.delayMs ?? 0) : 0;
   }
 }
 

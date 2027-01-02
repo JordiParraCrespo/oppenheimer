@@ -18,7 +18,11 @@ import {
   type WhatsappChatsPage,
   type WhatsappChatsQuery,
 } from '../../modules/whatsapp';
-import { useRouteWhatsappChats, useSuspenseWhatsappChats } from '../whatsapp.queries';
+import {
+  useRouteWhatsappChats,
+  useSuspenseWhatsappBotChats,
+  useSuspenseWhatsappChats,
+} from '../whatsapp.queries';
 import { fakeKernel } from './fake-kernel';
 
 function pageOf(names: string[]): WhatsappChatsPage {
@@ -43,7 +47,7 @@ type FindChats = (accountId: string, query: WhatsappChatsQuery) => Promise<Whats
 
 const groups: WhatsappChatsQuery = { tab: 'group', by: 'all', q: '', page: 1, limit: 25 };
 
-function setup(findChats: FindChats) {
+function kernelFor(findChats: FindChats) {
   const routeChats = vi.fn(
     async (_accountId: string, _chatIds: readonly string[], _answer: WhatsappChatAnswer) => [],
   );
@@ -60,6 +64,11 @@ function setup(findChats: FindChats) {
       </QueryClientProvider>
     );
   }
+  return { wrapper, routeChats };
+}
+
+function setup(findChats: FindChats) {
+  const { wrapper, routeChats } = kernelFor(findChats);
   const view = renderHook(
     ({ query }: { query: WhatsappChatsQuery }) => ({
       list: useSuspenseWhatsappChats('acc', query),
@@ -86,6 +95,27 @@ describe('useSuspenseWhatsappChats', () => {
     rerender({ query: { ...groups, q: 'padel' } });
     await waitFor(() => expect(titles(result.current.list.data)).toEqual(['Padel']));
     expect(findChats).toHaveBeenLastCalledWith('acc', { ...groups, q: 'padel' });
+  });
+});
+
+describe('useSuspenseWhatsappBotChats', () => {
+  // Breaks if the two reads are swapped, so a bot's page lists people under
+  // groups, or if either reads every bot's chats rather than this one's.
+  it('reads the groups and the people one bot answers, each as its own', async () => {
+    const findChats = vi.fn<FindChats>(async (_id, query) =>
+      pageOf(query.tab === 'group' ? ['Padel'] : ['Ana']),
+    );
+    const { wrapper } = kernelFor(findChats);
+    const { result } = renderHook(() => useSuspenseWhatsappBotChats('acc', 'bot-1'), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    expect(titles(result.current.groups)).toEqual(['Padel']);
+    expect(titles(result.current.people)).toEqual(['Ana']);
+    const first = { by: 'bot-1', q: '', page: 1, limit: 100 };
+    expect(findChats.mock.calls).toEqual([
+      ['acc', { ...first, tab: 'group' }],
+      ['acc', { ...first, tab: 'person' }],
+    ]);
   });
 });
 

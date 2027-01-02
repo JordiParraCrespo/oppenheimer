@@ -124,7 +124,8 @@ admits no inline script.
 Sign-up creates the account and its personal workspace in one go.
 The `/onboarding` screen is only the
 recovery path for an account that ended up with no workspace. Only
-`/register` passes the social `sign-up` intent.
+`/register` passes the social `sign-up` intent, and `/desktop-sign-in` for the
+desktop app.
 
 ## Patterns agents get wrong
 

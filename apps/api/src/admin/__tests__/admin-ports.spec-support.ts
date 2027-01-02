@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { AccountSessionRepositoryPort } from '../database/account-session.repository.port';
 import type { AdminAuthPort } from '../infrastructure/admin-auth.port';
 
 /**
@@ -32,5 +33,16 @@ export function adminAuthFake(answers: Partial<AdminAuthPort> = {}): AdminAuthFa
     assertMayListSessions: vi.fn(
       answers.assertMayListSessions ?? fake.unexpected('assertMayListSessions'),
     ),
+  });
+}
+
+export type AccountSessionRepositoryFake = PortFake<AccountSessionRepositoryPort>;
+
+export function accountSessionRepositoryFake(
+  answers: Partial<AccountSessionRepositoryPort> = {},
+): AccountSessionRepositoryFake {
+  const fake = fakeOf<AccountSessionRepositoryPort>('AccountSessionRepositoryPort');
+  return fake.track({
+    findLivePage: vi.fn(answers.findLivePage ?? fake.unexpected('findLivePage')),
   });
 }

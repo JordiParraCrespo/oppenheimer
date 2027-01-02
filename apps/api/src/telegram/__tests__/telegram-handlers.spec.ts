@@ -10,6 +10,7 @@ import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/no
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import {
   TELEGRAM_LATE_LINE,
+  TELEGRAM_LINKED_LINE,
   TELEGRAM_NEW_LINE,
   TELEGRAM_STOP_LINE,
   TELEGRAM_STRANGER_LINE,
@@ -22,7 +23,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { TelegramHostAccountResolver } from '../application/telegram-host-account.resolver';
@@ -43,6 +44,11 @@ import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-w
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
 import { receivedDraftOf } from '../domain/telegram-message-draft.factory';
+import {
+  telegramAccountRepositoryFake,
+  telegramDeviceFake,
+  telegramMessageRepositoryFake,
+} from './telegram-ports.spec-support';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const clock = new FakeClock(Time.fromDate(NOW));
@@ -66,7 +72,7 @@ function scopeOf(userId = USER, organizationId: OrganizationId | null = ORG): Ac
 
 /** The accounts as rows in memory, owned the way the scoped repository owns them. */
 function fakeAccounts(rows: TelegramAccountEntity[] = []) {
-  const repository: TelegramAccountRepositoryPort = {
+  const repository = telegramAccountRepositoryFake({
     findAllOwn: async (scope) =>
       rows.filter(
         (row) => row.userId === scope.userId && row.organizationId === scope.organizationId,
@@ -88,38 +94,37 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
       const row = rows.find((item) => item.id === id);
       return row ? Some(row) : None;
     },
-    saveOwner: vi.fn(async () => true),
-    saveAnswering: vi.fn(async () => {}),
-    saveOwnerLink: vi.fn(async () => {}),
-    insert: vi.fn(async (account, limit) => {
+    saveOwner: async () => true,
+    saveAnswering: async () => {},
+    saveOwnerLink: async () => {},
+    insert: async (account, limit) => {
       if (rows.some((row) => row.hostId === account.hostId)) return 'taken';
       if (rows.length >= limit) return 'limit_reached';
       rows.push(account);
       return 'inserted';
-    }),
-    save: vi.fn(async () => {}),
-    saveReconnect: vi.fn(async () => {}),
-    delete: vi.fn(async (account) => {
+    },
+    save: async () => {},
+    saveReconnect: async () => {},
+    delete: async (account) => {
       rows.splice(rows.indexOf(account), 1);
-    }),
-  };
+    },
+  });
   return { repository, rows };
 }
 
 function fakeDevice(overrides: Partial<TelegramDevicePort> = {}): TelegramDevicePort {
-  return {
+  return telegramDeviceFake({
     reach: vi.fn().mockReturnValue('online'),
     link: vi.fn().mockReturnValue({ sent: true, refused: Promise.resolve(null) }),
     unlink: vi.fn().mockReturnValue(true),
-    send: vi.fn(),
     ...overrides,
-  };
+  });
 }
 
 function fakeMessages(
   overrides: Partial<TelegramMessageRepositoryPort> = {},
 ): TelegramMessageRepositoryPort {
-  return {
+  return telegramMessageRepositoryFake({
     insertMany: vi.fn(async (drafts: readonly TelegramMessageDraft[]) => [...drafts]),
     recordBotSend: vi.fn(async () => {}),
     pruneBefore: vi.fn(async () => 0),
@@ -133,7 +138,7 @@ function fakeMessages(
     chatsWrittenInSince: vi.fn(async () => new Set<string>()),
     findByExternalIds: vi.fn(async () => []),
     ...overrides,
-  };
+  });
 }
 
 /** The real decisions over fakes, with the lines it would send recorded, not sent. */
@@ -152,7 +157,7 @@ function fakeAnswers(
   return answers;
 }
 
-const hosts: HostAccessPort = { assertUsable: vi.fn(async () => ({ probedTools: null })) };
+const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
 
 const inbound = {
   key: '123456789/42',
@@ -655,6 +660,25 @@ describe('the fixed lines a batch is owed', () => {
     );
     return { answers, messages };
   }
+
+  // What breaks this: an owner who linked met with silence, or a spent code making one.
+  it('answers a start link that records its sender, and takes a spent one for a stranger’s', async () => {
+    const linked = account({ status: 'connected' });
+    const { code } = linked.openOwnerLink(NOW);
+    const answers = new TelegramAnswerResolver(
+      fakeAccounts([linked]).repository,
+      fakeMessages(),
+      telegramReplyResolverFake({}),
+    );
+    const start = (chatId: string) => ({ ...from(chatId, '1'), text: `/start ${code}` });
+
+    const actions = await answers.decide(linked, [start('555'), start('666')], NOW);
+
+    expect([...actions.values()]).toEqual([
+      { kind: 'reply', text: TELEGRAM_LINKED_LINE },
+      { kind: 'stranger' },
+    ]);
+  });
 
   // What breaks this: a stranger told once per message instead of once a day, or
   // one stranger's line silencing another's.

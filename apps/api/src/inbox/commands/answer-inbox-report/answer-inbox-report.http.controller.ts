@@ -51,7 +51,12 @@ export class AnswerInboxReportHttpController {
       'What the person tells the agent that sent the report, once: the report leaves the Inbox, and its sender reads the answer with `GET /inbox/reports/:id`.',
   })
   @ApiResponse({ status: 200, type: InboxReportResponseDto })
-  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'No active workspace, an invalid body, or a text that its emoji, which count double, take past the limit',
+    code: ['TENANT_001', 'VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({ status: 404, description: 'Report not found', code: 'INBOX_005' })
   @ApiProblemResponse({ status: 409, description: 'Already answered', code: 'INBOX_006' })
   async answer(

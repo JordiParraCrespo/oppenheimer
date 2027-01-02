@@ -75,7 +75,7 @@ Every series also carries `app="api"`.
 
 - **`route` is a group, never a path.** The policy in
   `apps/api/src/health/infrastructure/http-metrics.config.ts` maps route
-  templates to about fifteen product areas (`sessions`, `hosts`, `github`,
+  templates to about twenty product areas (`sessions`, `hosts`, `github`,
   `account`, …); anything it does not know, including every unknown URL, is
   `other`. `events` (the server-sent change feed, open as long as a tab is) and
   `webhooks` (GitHub's deliveries) are separate because their latency means
@@ -116,7 +116,7 @@ Every series also carries `app="api"`.
   `upstream`); past twenty of them, or for one that is not a short
   identifier, it is `other`. The twenty are the first a process reads, so
   with more than twenty in use which ones get a label can change from one
-  restart to the next; today there are about five. Each namespace's results
+  restart to the next; today there are about fifteen. Each namespace's results
   start at zero when it first gets a label, so one that only ever misses
   reads 0%, not no data.
 

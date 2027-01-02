@@ -38,8 +38,8 @@ export class ChangeEmailHttpController {
   @ApiResponse({ status: 202, description: 'Confirmation link sent to the new address' })
   @ApiProblemResponse({
     status: 400,
-    description: 'The new address is the current one',
-    code: 'PROFILE_009',
+    description: 'The new address is the current one, or an invalid body',
+    code: ['PROFILE_009', 'VALIDATION_FAILED'],
   })
   @ApiProblemResponse({ status: 404, description: 'Profile not found', code: 'PROFILE_001' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })

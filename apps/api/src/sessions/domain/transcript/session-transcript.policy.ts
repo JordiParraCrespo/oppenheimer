@@ -18,6 +18,11 @@ export const REDACTED = '[redacted]';
 // announces itself by, headers whose value is a credential, and words that
 // make a name's value secret. Shapes run first, so a known token inside a
 // header or an assignment is counted once.
+//
+// An agent can print any text, so no scanner may take the square of its length. One
+// that could start at each part of a long name (`token-token-…`) starts only where
+// the name does. A web token can be stuck to one (`session-eyJ…`), so it is the one
+// shape outside the first table: a scanner of its own, before the others by place.
 
 /** Matches what a scanner already replaced, so a later one leaves it be. */
 const NOT_REDACTED = '(?!\\[redacted\\])';
@@ -59,10 +64,6 @@ const SECRET_SHAPES: readonly { what: string; pattern: RegExp }[] = [
   { what: 'an AWS access key id', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   { what: 'a Google API key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { what: 'a Slack token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  {
-    what: 'a JSON Web Token: three base64url parts, the first two JSON objects',
-    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
-  },
 ];
 
 /**
@@ -93,7 +94,7 @@ const SECRET_NAME_WORDS: readonly string[] = [
 
 /** One header row as a scanner: its first group is what stays. */
 function headerScanner(header: (typeof SECRET_HEADERS)[number]): RegExp {
-  const lead = `(\\b(?:${header.names.join('|')})${QUOTE}\\s*[:=]\\s*\\[?\\s*${QUOTE}`;
+  const lead = `(\\b(?:${header.names.join('|')})${QUOTE}\\s*[:=]\\s*(?:\\[\\s*)?${QUOTE}`;
   const value =
     header.value === 'credential'
       ? `(?:[A-Za-z]+\\s+)?)${NOT_REDACTED}[A-Za-z0-9._~+/=-]{8,}`
@@ -101,17 +102,35 @@ function headerScanner(header: (typeof SECRET_HEADERS)[number]): RegExp {
   return new RegExp(lead + value, 'gi');
 }
 
+/** What a name is made of, and where one starts. */
+const NAME = '[A-Za-z0-9_.-]';
+const NAME_START = `(?<!${NAME})`;
+
+/** From the end of a name to the value it is given. */
+const ASSIGNED = `${QUOTE}\\s*[:=]\\s*${QUOTE}`;
+const ASSIGNED_VALUE = `${NOT_REDACTED}[^\\s"',;}{)(\\\\]{8}`;
+const ASSIGNED_REST = `[^\\s"',;}{)(\\\\]*`;
+
+/** One part of a JSON Web Token, and the two that follow its first. */
+const JWT_PART = '[A-Za-z0-9_-]';
+const JWT_REST = `\\.eyJ${JWT_PART}{8,}\\.${JWT_PART}{8,}`;
+
 /**
  * Secrets by where they stand, each scanner's first group the part that
- * stays: the headers, a bare `Bearer <token>`, a password in a URL
+ * stays: what a JSON Web Token (three base64url parts, the first two JSON
+ * objects) is stuck to, the headers, a bare `Bearer <token>`, a password in a URL
  * (`https://user:<password>@host`), and an assignment to a secret name.
  */
 const SECRET_PLACES: readonly RegExp[] = [
+  new RegExp(
+    `((?<!${JWT_PART})(?=${JWT_PART}+${JWT_REST})${JWT_PART}*?\\b)eyJ${JWT_PART}{8,}${JWT_REST}`,
+    'g',
+  ),
   ...SECRET_HEADERS.map(headerScanner),
   new RegExp(`(\\bBearer\\s+)${NOT_REDACTED}[A-Za-z0-9._~+/-]{16,}=*`, 'gi'),
-  /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)[^\s/@]+(?=@)/gi,
+  /((?<![a-z0-9+.-])[a-z0-9+.-]+:\/\/[^\s/:@]+:)[^\s/@]+(?=@)/gi,
   new RegExp(
-    `(\\b[A-Za-z0-9_.-]*(?:${SECRET_NAME_WORDS.join('|')})[A-Za-z0-9_.-]*${QUOTE}\\s*[:=]\\s*${QUOTE})${NOT_REDACTED}[^\\s"',;}{)(\\\\]{8,}`,
+    `(${NAME_START}(?=${NAME}+${ASSIGNED}${ASSIGNED_VALUE})${NAME}*(?:${SECRET_NAME_WORDS.join('|')})${NAME}*${ASSIGNED})${ASSIGNED_VALUE}${ASSIGNED_REST}`,
     'gi',
   ),
 ];

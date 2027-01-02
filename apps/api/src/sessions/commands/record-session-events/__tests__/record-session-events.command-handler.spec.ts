@@ -129,4 +129,19 @@ describe('RecordSessionEventsCommandHandler', () => {
     });
     expect(sessions.appendEventsForHost).not.toHaveBeenCalled();
   });
+
+  it('refuses a usage report that does not read as one, and meters nothing', async () => {
+    const usage = {
+      ...events[0],
+      idempotencyKey: 'run-1:3',
+      kind: 'usage.reported',
+      payload: '{"tokens":[{"hour":7}]}',
+    };
+    const { meter, handler, command } = setup(None, [usage]);
+    await expect(handler.execute(command)).resolves.toMatchObject({
+      accepted: [],
+      rejected: [{ idempotencyKey: 'run-1:3', reason: 'not a usage report' }],
+    });
+    expect(meter.recordForHost).not.toHaveBeenCalled();
+  });
 });

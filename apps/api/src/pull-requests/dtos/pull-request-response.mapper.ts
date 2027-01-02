@@ -132,7 +132,7 @@ export class PullRequestResponseMapper {
       author: item.login,
       authorIsInsider: item.kind === 'comment' || item.kind === 'review' ? item.insider : null,
       at: item.at,
-      body: item.kind === 'commit' ? item.message : item.kind === 'event' ? null : item.body,
+      body: bodyOf(item),
       state: item.kind === 'review' ? item.state : null,
       sha: item.kind === 'commit' ? item.sha : null,
       event: item.kind === 'event' ? item.event : null,
@@ -165,4 +165,9 @@ export class PullRequestResponseMapper {
       pull.requestedReviewers,
     ).map(({ login, state }) => ({ login, state }));
   }
+}
+
+function bodyOf(item: GithubTimelineItem): string | null {
+  if (item.kind === 'event') return null;
+  return item.kind === 'commit' ? item.message : item.body;
 }

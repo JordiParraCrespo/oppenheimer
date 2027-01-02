@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { attentionBucketSchema, SECONDS_PER_HOUR } from '../session.schema.js';
-import { refusedAt } from './refused-at.spec-support.js';
+import {
+  ATTENTION_SPAN_MAX_HOURS,
+  attentionBucketSchema,
+  recordSessionAttentionSchema,
+  SECONDS_PER_HOUR,
+} from '../session.schema.js';
+import { heldAt, limitsHeldBy, listOf, refusedAt } from './refused-at.spec-support.js';
 
 describe('attentionBucketSchema', () => {
   const hour = (openSeconds: number, attendedSeconds: number) => ({
@@ -20,4 +25,13 @@ describe('attentionBucketSchema', () => {
       'openSeconds',
     ]);
   });
+});
+
+it('holds a report of attention to its hours', () => {
+  const hour = { hourStart: '2027-03-01T09:00:00Z', openSeconds: 60, attendedSeconds: 60 };
+  expect(
+    limitsHeldBy(recordSessionAttentionSchema, (over) => ({
+      buckets: listOf(ATTENTION_SPAN_MAX_HOURS + over, () => hour),
+    })),
+  ).toEqual(heldAt('buckets'));
 });

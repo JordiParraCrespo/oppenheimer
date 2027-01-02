@@ -19,7 +19,7 @@ Each case in `cases.json` is one message. The runner, for each:
 
 1. clears the bot's conversation (`DELETE /v1/bots/:id/conversation`);
 2. sends the message (`POST /v1/bots/:id/messages`), as the chat does;
-3. waits for the turn's `sessions_start` Needs input card
+3. waits for the turn's first Needs input card, which has to be `sessions_start`'s
    (`GET /v1/bots/:id/approvals?status=pending`), or for the turn to end;
 4. grades the card, then answers it `stop`, so nothing ever starts.
 
@@ -50,22 +50,28 @@ deployment), and on it:
 - an API token with `bots:write`.
 
 ```bash
+pnpm turbo run build --filter=@oppenheimer/evals-sdk   # once
 export BOT_EVAL_TOKEN=…        # an API token with bots:write
 export BOT_EVAL_BOT=…          # the bot's id
 export BOT_EVAL_PROJECT=…      # the project's name, as the person would say it
 node scripts/evals/bot-session-launch/run.mjs
 node scripts/evals/bot-session-launch/run.mjs --case model-and-effort
-node scripts/evals/bot-session-launch/run.mjs --repeat 3
+node scripts/evals/bot-session-launch/run.mjs --runs 3
+node scripts/evals/bot-session-launch/run.mjs --grade <report>   # the checks again, without the bot
 ```
 
 `BOT_EVAL_API` points it elsewhere (default `http://localhost:3000/api`).
 The run clears the bot's conversation once per case, so use a bot kept
 for evals, not one whose chat you want to keep.
 
-It prints PASS or FAIL per case, with why, and writes everything the bot
-did to `reports/` (git-ignored). Run it again with `--repeat` after
+Each thing a case asks for ("How it works") is a check, and so are that a card was
+raised, unless the case is `refused`, and that nothing started without one. A case
+passes when all of them are right in every one of its runs. A run the API did not
+answer is unsure; where that leaves a case undecided and none failed, the exit code is 2.
+It prints each run, with why it is wrong, and writes everything the bot
+did to `reports/` (git-ignored). Run it again with `--runs` after
 changing the bot's prompt (`bots-chat/domain/tools/bot-prompt.policy.ts`) or
 `sessions_start`'s description, and on each provider and model bots run on:
 a pass on one model says little about another.
 
-The grader itself is `run.test.mjs`, run by `pnpm ci:local` in the lint job.
+The grader's tests are `run.test.mjs`, run by `pnpm ci:local` in the lint job.

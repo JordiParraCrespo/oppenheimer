@@ -15,7 +15,10 @@ import type {
 import { BOT_WORD_ROLES } from '../../bots/domain/bot-words.policy';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
-import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type {
+  BotMessageEntity,
+  BotMessageReactionField,
+} from '../domain/messages/bot-message.entity';
 import { claimShownWithin } from './bot-attachment.repository';
 import { lockBot } from './bot-lock.repository';
 import { BotMessageMapper } from './bot-message.mapper';
@@ -92,10 +95,13 @@ export class BotMessageRepository
   }
 
   async saveReaction(message: BotMessageEntity): Promise<void> {
+    if (message.editedReactions.size === 0) return;
+    const changes: Partial<Pick<BotMessageOrmEntity, BotMessageReactionField>> = {};
+    for (const field of message.editedReactions) changes[field] = message[field];
     await this.repository
       .createQueryBuilder()
       .update(BotMessageOrmEntity)
-      .set({ reaction: message.reaction, botReaction: message.botReaction })
+      .set(changes)
       .where('id = :id AND "organizationId" = :organizationId', {
         id: message.id,
         organizationId: message.organizationId,
