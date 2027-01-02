@@ -7,7 +7,7 @@ import {
   StateField,
 } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
-import type { SyntaxNode } from '@lezer/common';
+import type { SyntaxNode, Tree } from '@lezer/common';
 import { DOCUMENT_HEADING, DOCUMENT_TITLE } from './document-headings';
 
 /** How far one level of a list stands in, and so the width of its bullet or number. */
@@ -72,6 +72,13 @@ export interface FormattedMarkdown {
   decorations: DecorationSet;
   atomic: DecorationSet;
   hidden: readonly HiddenRange[];
+  /**
+   * The tree it was drawn from, parsed to the file's end where `PARSE_MS`
+   * allows, once for each state. The editor's own parse stops after 20ms or
+   * 3000 characters, so `syntaxTree` alone can end before the block a key is
+   * beside, and the key then takes the block for words.
+   */
+  tree: Tree;
 }
 
 function listDepth(item: SyntaxNode): number {
@@ -189,7 +196,7 @@ function formatMarkdown(state: EditorState): FormattedMarkdown {
   for (let number = 2; number < state.doc.lines; number += 1) {
     const line = state.doc.line(number);
     const above = state.doc.line(number - 1).text;
-    if (line.length > 0 || above === '' || inTypedBlock(state, line.from)) continue;
+    if (line.length > 0 || above === '' || inTypedBlock(tree, line.from)) continue;
     drawn.push(Decoration.line({ class: roomUnder(above) }).range(line.from));
   }
 
@@ -198,22 +205,23 @@ function formatMarkdown(state: EditorState): FormattedMarkdown {
     decorations,
     atomic: decorations.update({ filter: (_from, _to, value) => value.point && !value.spec.class }),
     hidden: hidden.sort((a, b) => a.from - b.from),
+    tree,
   };
 }
 
 /** The blocks drawn as typed, where a sign is only a letter. */
 const TYPED_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'Table']);
 
-function typedBlockAt(state: EditorState, at: number, side: -1 | 1): SyntaxNode | null {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, side);
+function typedBlockAt(tree: Tree, at: number, side: -1 | 1): SyntaxNode | null {
+  let node: SyntaxNode | null = tree.resolveInner(at, side);
   while (node && !TYPED_BLOCKS.has(node.name)) node = node.parent;
   return node;
 }
 
 /** Whether `at` is in a block that is drawn as typed; its end is in it too, but for a fence that is closed. */
-export function inTypedBlock(state: EditorState, at: number): boolean {
-  if (typedBlockAt(state, at, 1)) return true;
-  const ending = typedBlockAt(state, at, -1);
+export function inTypedBlock(tree: Tree, at: number): boolean {
+  if (typedBlockAt(tree, at, 1)) return true;
+  const ending = typedBlockAt(tree, at, -1);
   if (!ending) return false;
   const [, closing] = ending.getChildren('CodeMark');
   return closing === undefined || closing.to !== at;
