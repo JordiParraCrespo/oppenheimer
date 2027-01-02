@@ -1,7 +1,7 @@
 import type { UserId } from '@oppenheimer/shared';
 import { expect, it } from 'vitest';
-import { testId } from '../../../__tests__/ids.spec-support';
-import { wasAcceptedBy } from '../invitation-answer.policy';
+import { testId } from '../../__tests__/ids.spec-support';
+import { wasAcceptedBy } from '../domain/invitation-answer.policy';
 
 // Breaks if a pending invitation, or somebody else's, is taken for one that
 // this person accepted: the replay would grant a role without an acceptance.
