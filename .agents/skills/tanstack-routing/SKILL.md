@@ -29,11 +29,12 @@ apps/web/src/
     ├── _auth/
     │   ├── _public.tsx     guard: signed-in → /; no component
     │   ├── _public/        login · register · forgot-password · reset-password
+    │   ├── desktop-sign-in.tsx  no guard: the desktop app opens it in the browser
     │   ├── onboarding.tsx  guard: signed-out → /login; no component
     │   └── onboarding/     index (redirects to workspace) · the four steps
     ├── _authenticated.tsx  guard: signed-out → /login; AppShell + its 404/error
     ├── _authenticated/     sessions/ · bots/ · plan/ · settings/ and others · $ (console catch-all)
-    └── a/ · s/ · about · privacy · terms · oauth/consent   (public, no layout)
+    └── a/ · s/ · about · privacy · terms · oauth/consent · desktop-sign-in_.finish   (public, no layout)
 ```
 
 ## The rules that catch most mistakes

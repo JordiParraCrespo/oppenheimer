@@ -145,6 +145,43 @@ describe('transcript cursor', () => {
   });
 });
 
+describe('redactSecrets on text made to be slow', () => {
+  // What breaks this: a scanner that starts again at each part of a long name.
+  it.each(['token-', 'eyJabcdefgh-', 'a.', 'token=', 'a://b:', 'authorization:[ '])(
+    'reads a long run of "%s" in a moment',
+    (part) => {
+      const started = performance.now();
+      redactSecrets(part.repeat(200_000 / part.length));
+      redactSecrets(`authorization:${' '.repeat(200_000)}x`);
+      expect(performance.now() - started).toBeLessThan(1_500);
+    },
+  );
+
+  it('still finds a secret at the end of a long name, and a web token stuck to one', () => {
+    const jwt = 'eyJhbGciOiJI.eyJzdWIiOiIx.c2lnbmF0dXJl';
+    expect(redactSecrets(`my-long.service_token_name = "abcdefgh12345"`)).toEqual({
+      text: 'my-long.service_token_name = "[redacted]"',
+      redactions: 1,
+    });
+    expect(redactSecrets(`session-${jwt} and ${jwt}`)).toEqual({
+      text: 'session-[redacted] and [redacted]',
+      redactions: 2,
+    });
+    const token = `ghp_${'q'.repeat(36)}`;
+    expect(redactSecrets(`GITHUB_TOKEN=${token}`)).toEqual({
+      text: 'GITHUB_TOKEN=[redacted]',
+      redactions: 1,
+    });
+    expect(redactSecrets(`token=${jwt}`)).toEqual({ text: 'token=[redacted]', redactions: 1 });
+    expect(redactSecrets('Authorization: [ "abcdefgh12345" ]').text).toBe(
+      'Authorization: [ "[redacted]" ]',
+    );
+    expect(redactSecrets('git+https://me:hunter2@host/x').text).toBe(
+      'git+https://me:[redacted]@host/x',
+    );
+  });
+});
+
 describe('transcriptPageStatus', () => {
   const part = (truncated: boolean) => ({
     kind: 'text' as const,

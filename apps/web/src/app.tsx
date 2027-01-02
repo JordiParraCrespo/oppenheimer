@@ -63,9 +63,10 @@ app.auth.store.subscribe((state, previous) => {
   if (router.state.matches.length > 0) router.invalidate();
 });
 
-// A provider's success return names itself, read before the session restore
-// that settles the tab's account: the sign-in this tab started landed, so the
-// tab takes the account it made the default. The mark leaves the address.
+// A provider's success return, or the desktop app's finished sign-in, names
+// itself, read before the session restore that settles the tab's account: the
+// sign-in this tab started landed, so the tab takes the account it made the
+// default. The mark leaves the address.
 const landing = new URL(window.location.href);
 if (landing.searchParams.has(SIGNED_IN_PARAM)) {
   app.activeAccount.confirmSignIn();
