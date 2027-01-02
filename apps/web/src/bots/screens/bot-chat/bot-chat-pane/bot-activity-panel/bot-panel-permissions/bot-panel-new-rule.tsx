@@ -3,21 +3,27 @@ import {
   ActivityPanelRow,
   ActivityPanelText,
   Button,
+  Field,
+  FieldError,
   Input,
-  SegmentedControl,
-  SegmentedControlItem,
+  PillGroup,
+  PillGroupItem,
 } from '@oppenheimer/design-system-web';
 import { Plus } from '@oppenheimer/design-system-web/icons';
 import { useAddBotPermissionRule } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert, useZodResolver } from '@oppenheimer/frontend-web';
 import {
   BOT_PERMISSION_RULE_MAX,
   BOT_PERMISSION_RULES_MAX,
-  type BotPermissionRuleEffect,
+  type CreateBotPermissionRuleDto,
+  createBotPermissionRuleSchema,
 } from '@oppenheimer/shared/schemas/bot';
-import { type FormEvent, type RefObject, useState } from 'react';
+import { type RefObject, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { focusOnMount } from '../../../../../lib/focus-on-mount';
+
+/** The form, as it opens: its one field takes the focus. */
+const focusField = (form: HTMLFormElement | null) => form?.querySelector('input')?.focus();
 
 /**
  * A new rule, written in the list itself: which way it goes, then its words.
@@ -35,20 +41,24 @@ export function BotPanelNewRule({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [effect, setEffect] = useState<BotPermissionRuleEffect>('ask');
-  const [draft, setDraft] = useState('');
+  const { control, register, handleSubmit, reset, formState } = useForm<CreateBotPermissionRuleDto>(
+    {
+      resolver: useZodResolver(createBotPermissionRuleSchema),
+      defaultValues: { effect: 'ask', text: '' },
+    },
+  );
   const add = useAddBotPermissionRule({
     onSuccess: () => {
-      setDraft('');
-      setOpen(false);
-      buttonRef.current?.focus();
+      reset();
+      close();
     },
   });
-  const text = draft.trim();
+  const effect = useWatch({ control, name: 'effect' });
+  const { text: refused } = formState.errors;
 
-  function save(event: FormEvent) {
-    event.preventDefault();
-    if (text !== '' && !add.isPending) add.mutate({ id: botId, effect, text });
+  function close() {
+    setOpen(false);
+    buttonRef.current?.focus();
   }
 
   if (held >= BOT_PERMISSION_RULES_MAX) {
@@ -69,40 +79,52 @@ export function BotPanelNewRule({
         {t('bots.chat.panel.addRule')}
       </ActivityPanelRow>
       {open ? (
-        <form onSubmit={save} className="flex flex-col gap-2 px-1 pt-1 pb-2.5">
-          <SegmentedControl
-            size="md"
-            tone="strong"
-            className="w-full"
-            aria-label={t('bots.chat.panel.ruleKind')}
-            value={effect}
-            onValueChange={(next) => setEffect(next as BotPermissionRuleEffect)}
-          >
-            <SegmentedControlItem value="ask" className="flex-1 justify-center">
-              {t('bots.chat.panel.ruleKinds.ask')}
-            </SegmentedControlItem>
-            <SegmentedControlItem value="allow" className="flex-1 justify-center">
-              {t('bots.chat.panel.ruleKinds.allow')}
-            </SegmentedControlItem>
-          </SegmentedControl>
-          <Input
-            ref={focusOnMount}
-            value={draft}
-            maxLength={BOT_PERMISSION_RULE_MAX}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={t(`bots.settings.permissions.rules.${effect}.placeholder`)}
-            aria-label={t(`bots.settings.permissions.rules.${effect}.title`)}
+        <form
+          ref={focusField}
+          onSubmit={handleSubmit((rule) => add.mutate({ id: botId, ...rule }))}
+          noValidate
+          className="flex flex-col gap-2.5 px-1 pt-1 pb-2.5"
+        >
+          <Controller
+            control={control}
+            name="effect"
+            render={({ field }) => (
+              <PillGroup
+                aria-label={t('bots.chat.panel.ruleKind')}
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={add.isPending}
+              >
+                {(['ask', 'allow'] as const).map((kind) => (
+                  <PillGroupItem key={kind} value={kind}>
+                    {t(`bots.chat.panel.ruleKinds.${kind}`)}
+                  </PillGroupItem>
+                ))}
+              </PillGroup>
+            )}
           />
+          <Field data-invalid={Boolean(refused)}>
+            <Input
+              {...register('text')}
+              maxLength={BOT_PERMISSION_RULE_MAX}
+              autoComplete="off"
+              aria-invalid={Boolean(refused)}
+              readOnly={add.isPending}
+              placeholder={t(`bots.settings.permissions.rules.${effect}.placeholder`)}
+              aria-label={t(`bots.settings.permissions.rules.${effect}.title`)}
+            />
+            <FieldError errors={[refused]} />
+          </Field>
           <ErrorAlert
             error={add.error}
             fallback={t('bots.settings.permissions.saveFailed')}
             onDismiss={() => add.reset()}
           />
           <ActivityPanelActions>
-            <Button type="submit" size="sm" pending={add.isPending} disabled={text === ''}>
+            <Button type="submit" size="sm" pending={add.isPending}>
               {t('bots.settings.permissions.rules.add')}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+            <Button type="button" variant="ghost" size="sm" onClick={close}>
               {t('common.cancel')}
             </Button>
           </ActivityPanelActions>

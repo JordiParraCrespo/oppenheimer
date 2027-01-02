@@ -2097,7 +2097,7 @@ export const decideBotApprovalSchema = z.object({
 
 /**
  * What a bot may do with one tool, set by its owner in Settings →
- * Permissions: `allow` runs without asking, `ask` raises a
+ * Permissions or in the panel beside its chat: `allow` runs without asking, `ask` raises a
  * Needs input card, `off` takes the tool away (the model never sees it). A
  * tool with no setting follows the bot's preset and the tool's own default.
  */
@@ -2133,6 +2133,8 @@ export const setBotToolDecisionSchema = z.object({
   decision: z.enum([...BOT_TOOL_DECISIONS, 'default']),
 });
 export type SetBotToolDecisionDto = z.infer<typeof setBotToolDecisionSchema>;
+/** What an owner picks for a tool or a group: a decision, or `default`. */
+export type BotToolChoice = SetBotToolDecisionDto['decision'];
 
 /**
  * A plain-language rule a reviewer reads before an asking call: `allow` lets a

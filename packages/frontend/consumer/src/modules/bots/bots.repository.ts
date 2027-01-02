@@ -20,7 +20,7 @@ import {
   type BotProvider,
   type BotQuestionAnswer,
   type BotSection,
-  type BotToolDecision,
+  type BotToolChoice,
   type BotToolGroup,
   type BotUsage,
   type SaveBotMemoryDto,
@@ -920,7 +920,7 @@ export class BotsRepository {
   setToolDecision(
     id: string,
     tool: string,
-    decision: BotToolDecision | 'default',
+    decision: BotToolChoice,
   ): Promise<BotPermissionsEntity> {
     return callApi(BotsErrors.SAVE_PERMISSION_FAILED, async (api) => {
       const data = await api.body(
@@ -934,7 +934,7 @@ export class BotsRepository {
   setToolGroupDecision(
     id: string,
     group: BotToolGroup,
-    decision: BotToolDecision | 'default',
+    decision: BotToolChoice,
   ): Promise<BotPermissionsEntity> {
     return callApi(BotsErrors.SAVE_PERMISSION_FAILED, async (api) => {
       const data = await api.body(

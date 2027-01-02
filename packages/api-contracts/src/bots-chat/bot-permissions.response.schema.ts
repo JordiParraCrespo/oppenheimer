@@ -35,7 +35,11 @@ export const botToolGroupPermissionSchema = z
     group: z.enum(BOT_TOOL_GROUPS).meta({ description: 'The group.' }),
     decision: z.enum(BOT_TOOL_DECISIONS).nullable().meta({
       description:
-        'What its tools do together: `ask` when the ones that reach outside Oppenheimer ask. Null while they stand apart.',
+        'What its tools do together. `allow`: they run, though one decided call by call may still ask. `ask`: the ones that reach outside Oppenheimer ask, or every tool where none does but those decided call by call. `off`: all are off. Null while they stand apart.',
+    }),
+    set: z.enum(BOT_TOOL_DECISIONS).nullable().meta({
+      description:
+        'The same where it is the owner’s own choice; null while the tools it is about follow the preset.',
     }),
   })
   .meta({ id: 'BotToolGroupPermissionDto' });
@@ -61,7 +65,7 @@ export const botPermissionRuleSchema = z
   })
   .meta({ id: 'BotPermissionRuleDto' });
 
-/** What a bot may do, tool by tool, and the rules over it. */
+/** What a bot may do, group by group and tool by tool, and the rules over it. */
 export const botPermissionsResponseSchema = z
   .object({
     preset: z

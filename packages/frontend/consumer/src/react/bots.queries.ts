@@ -609,7 +609,7 @@ interface UpdateBotContext {
 }
 
 /**
- * {@link useUpdateBot} for a pick that shows at once (the composer's chips):
+ * {@link useUpdateBot} for a pick that shows at once (the composer's chips, the panel's approval level):
  * the bot's detail takes the picked fields before the request goes. A refusal
  * puts back the fields this pick set, and only those, so a later pick still on
  * its way keeps showing; the server's answer replaces the guess either way.

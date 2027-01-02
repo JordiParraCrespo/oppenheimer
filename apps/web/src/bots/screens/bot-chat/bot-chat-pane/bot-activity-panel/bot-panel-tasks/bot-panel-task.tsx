@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { BotRoutineDetails } from '../../../../../bot-routine-details/bot-routine-details';
 import { DeleteBotRoutineDialog } from '../../../../../dialogs/delete-bot-routine';
 import { EditBotRoutineDialog } from '../../../../../dialogs/edit-bot-routine/edit-bot-routine';
-import { taskNote, taskRuns } from './lib/task-text';
+import { taskNextRun, taskNote } from './lib/task-text';
 
 /** A task's glyph, by what wakes it first. */
 const TASK_ICONS = {
@@ -64,7 +64,7 @@ export function BotPanelTask({
       <ActivityPanelRow
         icon={TASK_ICONS[first?.source ?? 'schedule']}
         note={taskNote(task, running, locale, t)}
-        detail={open ? taskRuns(task, locale, t) : undefined}
+        detail={open ? taskNextRun(task, locale, t) : undefined}
         expanded={open}
         onClick={() => onOpenChange(!open)}
       >
@@ -124,6 +124,7 @@ export function BotPanelTask({
           botId={task.botId}
           routineId={task.id}
           name={task.name}
+          confirmLabel={t('bots.chat.panel.tasks.deleteConfirm')}
           onClose={closeDialog}
           onDeleted={() => {
             closeDialog();

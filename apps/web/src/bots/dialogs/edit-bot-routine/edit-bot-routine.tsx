@@ -21,7 +21,7 @@ import { BotRoutineForm } from './bot-routine-form';
 /**
  * Edit a routine by hand: its name and its prompt. When it runs is read here
  * and changed in the chat, where the bot's own tool sets triggers; Ask in
- * chat writes "Edit your routine: …" into the composer and goes there, or
+ * chat writes "Change when … runs: " into the composer and goes there, or
  * hands the words to `onAskInChat` where the chat is already on screen.
  */
 export function EditBotRoutineDialog({

@@ -9,10 +9,15 @@ import {
   Version,
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { type BotId, type BotToolGroup, botToolGroupSchema } from '@oppenheimer/shared';
+import {
+  BOT_TOOL_GROUPS,
+  type BotId,
+  type BotToolGroup,
+  botToolGroupSchema,
+} from '@oppenheimer/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,8 +54,9 @@ export class SetBotToolGroupDecisionHttpController {
   @ApiOperation({
     summary: 'Set what a bot may do with one group of tools',
     description:
-      '`allow` runs the group’s tools without asking, but for the ones decided call by call; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Answers the bot’s permissions as they now stand.',
+      '`allow` runs the group’s tools without asking, but for the ones decided call by call, whose own `ask` stays; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does but those decided call by call; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Standing grants and rules stay, so a call one of them covers still runs without a card. Answers the bot’s permissions as they now stand.',
   })
+  @ApiParam({ name: 'group', enum: BOT_TOOL_GROUPS })
   @ApiResponse({ status: 200, type: BotPermissionsResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({

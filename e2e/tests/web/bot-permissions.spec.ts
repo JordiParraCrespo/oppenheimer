@@ -26,7 +26,7 @@ test('a bot’s tools set and reset, and its rules written and removed', async (
   ).toBeVisible();
 
   // The tools open folded; a search opens the group that holds a match.
-  const comment = page.getByRole('group', { name: 'What comment_on_pull_request does' });
+  const comment = page.getByRole('group', { name: /^What comment_on_pull_request does/ });
   await expect(comment).toBeHidden();
   const github = page.getByRole('button', { name: /^GitHub/ });
   await github.click();
@@ -177,6 +177,13 @@ test('the level, a group of tools and a rule, changed in the panel', async ({ pa
   await choice('Approval level', 'Ask').click();
   await isLit('What GitHub does', 'Ask');
 
+  // On Auto the lit Ask is only the default; pressed, it is the owner's.
+  await choice('Approval level', 'Auto').click();
+  const github = panel.getByRole('button', { name: /^GitHub/ });
+  await expect(github).toContainText('Follows Auto');
+  await choice('What GitHub does', 'Ask').click();
+  await expect(github).not.toContainText('Follows Auto');
+
   // Allow for the group leaves the merge, decided call by call, asking.
   await choice('What GitHub does', 'Allow').click();
   await isLit('What GitHub does', 'Allow');
@@ -186,7 +193,7 @@ test('the level, a group of tools and a rule, changed in the panel', async ({ pa
 
   // One tool set apart: none of the three is true of them all.
   await panel.getByRole('button', { name: /^GitHub/ }).click();
-  await panel.getByRole('button', { name: 'What comment_on_pull_request does' }).click();
+  await panel.getByRole('button', { name: /^What comment_on_pull_request does/ }).click();
   await page.getByRole('menuitemradio', { name: 'Off' }).click();
   await expect(
     panel.getByRole('group', { name: 'What GitHub does' }).getByRole('button', { ...lit }),

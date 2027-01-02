@@ -38,8 +38,8 @@ const WATCHED = { status: 'active', limit: 3 } as const;
  * opening beside the chat), its scheduled tasks, which are changed here, the latest
  * things that reached it (a session's opens it, the others the feed) and
  * what it promised to check back on. Each section but the tasks is left out
- * when it has nothing to say. It reads the chat's own conversation, and draws nothing of
- * a read until it lands: the chat beside it is the page's loading.
+ * when it has nothing to say. It reads the chat's own conversation, and but for the tasks,
+ * which hold their place while they load, draws nothing of a read until it lands: the chat beside it is the page's loading.
  */
 export function BotPanelActivity({
   botId,

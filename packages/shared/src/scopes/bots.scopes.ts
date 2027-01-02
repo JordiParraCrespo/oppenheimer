@@ -9,14 +9,14 @@ export const BOTS_GROUP: PermissionGroup = {
       scope: 'bots:read',
       label: 'Read',
       description:
-        'List bots and their groups, and read a bot, its documents with their revisions, and its memory.',
+        'List bots and their groups, and read a bot, its documents with their revisions, its memory and what it may do without asking.',
       policies: [{ action: 'read', subject: 'Bot' }],
     },
     write: {
       scope: 'bots:write',
       label: 'Edit',
       description:
-        'Create, edit, regroup and delete bots and their groups, edit and revert their soul and instructions, and change what they remember.',
+        'Create, edit, regroup and delete bots and their groups, edit and revert their soul and instructions, change what they remember, and set what they may do without asking.',
       policies: [
         { action: 'create', subject: 'Bot' },
         { action: 'update', subject: 'Bot' },

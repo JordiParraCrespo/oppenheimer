@@ -24,6 +24,10 @@ import { useTranslation } from 'react-i18next';
 export function BotPanelTool({ botId, tool }: { botId: string; tool: BotToolSetting }) {
   const { t } = useTranslation();
   const decide = useSetBotToolDecision();
+  const pressed = decide.isPending ? decide.variables.decision : 'default';
+  const decision = t(
+    `bots.settings.permissions.decisions.${pressed === 'default' ? tool.decision : pressed}`,
+  );
   const label = t('bots.settings.permissions.decisionFor', { tool: tool.name });
 
   return (
@@ -39,12 +43,12 @@ export function BotPanelTool({ botId, tool }: { botId: string; tool: BotToolSett
               <Button
                 variant={tool.set === null ? 'ghost' : 'secondary'}
                 size="xs"
-                aria-label={label}
+                aria-label={`${label}: ${decision}`}
                 disabled={decide.isPending}
               />
             }
           >
-            {t(`bots.settings.permissions.decisions.${tool.decision}`)}
+            {decision}
             <ChevronDown />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">

@@ -70,14 +70,14 @@ test("a bot's routine on its Routines tab, from the card to Delete", async ({ pa
   await edit.getByRole('button', { name: 'Ask in chat' }).click();
   await expect(page).toHaveURL(new RegExp(`/bots/${bot.id}$`));
   await expect(page.getByRole('textbox', { name: 'Message Juno' })).toHaveValue(
-    'Edit your routine: Evening PR digest',
+    'Change when “Evening PR digest” runs: ',
   );
 
   // Delete asks first, then the tab is empty again.
   await page.goto(`/bots/${bot.id}/settings/routines`);
   await edited.getByRole('button', { name: 'Delete routine' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Delete “Evening PR digest”?' });
-  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await confirm.getByRole('button', { name: 'Delete routine' }).click();
   await expect(confirm).toBeHidden();
   await expect(page.getByText(/Ask it in chat to set one up/)).toBeVisible();
 });
@@ -112,6 +112,8 @@ test('a scheduled task paused, edited and deleted in the panel, and a new one as
   await expect.poll(() => routinePausedAt(taskId)).not.toBeNull();
   await panel.getByRole('button', { name: 'Resume' }).click();
   await expect.poll(() => routinePausedAt(taskId)).toBeNull();
+  await panel.getByRole('button', { name: 'Run now' }).click();
+  await expect(panel.getByText('Recent runs')).toBeVisible();
 
   await panel.getByRole('button', { name: 'Edit', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Edit “Morning brief”' });
@@ -124,12 +126,12 @@ test('a scheduled task paused, edited and deleted in the panel, and a new one as
   await composer.fill('Half a thought');
   await panel.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Ask in chat' }).click();
-  await expect(composer).toHaveValue('Half a thought\nEdit your routine: Evening brief');
+  await expect(composer).toHaveValue('Half a thought\nChange when “Evening brief” runs: ');
   await expect(composer).toBeFocused();
 
   await panel.getByRole('button', { name: 'Delete' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Delete “Evening brief”?' });
-  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await confirm.getByRole('button', { name: 'Delete task' }).click();
   await expect(panel.getByText('1 scheduled task')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'New scheduled task' })).toBeFocused();
 

@@ -27,10 +27,40 @@ const NOW = new Date('2027-01-02T09:00:00Z');
 const TASKS = 'bots.chat.panel.tasks';
 const task = (
   id: string,
-  { status = 'active' as BotRoutineEntity['status'], paused = false } = {},
-) => new BotRoutineEntity(id, 'bot-1', id, 'Go.', status, paused, null, [], null, NOW);
+  {
+    status = 'active' as BotRoutineEntity['status'],
+    paused = false,
+    nextRunAt = null as Date | null,
+    triggers = [] as BotRoutineEntity['triggers'],
+    recentRuns = [] as BotRoutineEntity['recentRuns'],
+    pausedReason = null as BotRoutineEntity['pausedReason'],
+  } = {},
+) =>
+  new BotRoutineEntity(
+    id,
+    'bot-1',
+    id,
+    'Go.',
+    status,
+    paused,
+    nextRunAt,
+    triggers,
+    null,
+    NOW,
+    null,
+    recentRuns,
+    pausedReason,
+  );
 
 let held: BotRoutineEntity[];
+const findRoutines = vi.fn(async (_id: string, query?: { page?: number }) => ({
+  items: held.slice(((query?.page ?? 1) - 1) * 25, (query?.page ?? 1) * 25),
+  total: held.length,
+  page: query?.page ?? 1,
+  limit: 25,
+  pages: Math.max(1, Math.ceil(held.length / 25)),
+}));
+const findGmailConnections = vi.fn(async () => []);
 const setRoutineEnabled = vi.fn(async () => undefined);
 const runRoutine = vi.fn(async () => undefined);
 const deleteRoutine = vi.fn(async (_id: string, routineId: string) => {
@@ -39,18 +69,12 @@ const deleteRoutine = vi.fn(async (_id: string, routineId: string) => {
 const app = kernelResolving((token) =>
   token === 'BotsRepository'
     ? {
-        findRoutines: async () => ({
-          items: held,
-          total: held.length,
-          page: 1,
-          limit: 25,
-          pages: 1,
-        }),
+        findRoutines,
         setRoutineEnabled,
         runRoutine,
         deleteRoutine,
       }
-    : { capture: () => undefined, findAll: async () => [] },
+    : { capture: () => undefined, findConnections: findGmailConnections },
 );
 const onAskInChat = vi.fn();
 let queryClient: QueryClient;
@@ -108,6 +132,23 @@ describe('BotPanelTasks', () => {
     expect((run as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('asks for each run on its own, and says when one could not start', async () => {
+    await open('brief');
+    press('bots.settings.routines.run');
+    await waitFor(() => expect(runRoutine).toHaveBeenCalledTimes(1));
+    runRoutine.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 500 }));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'bots.settings.routines.run' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    press('bots.settings.routines.run');
+    expect((await screen.findByRole('alert')).textContent).toContain(`${TASKS}.runFailed`);
+    const keys = (runRoutine.mock.calls as unknown[][]).map((call) => call[2]);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it('says under the task that a change failed', async () => {
     setRoutineEnabled.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 500 }));
     await open('brief');
@@ -120,7 +161,7 @@ describe('BotPanelTasks', () => {
     press(`${TASKS}.delete`);
     const confirm = await screen.findByRole('alertdialog');
     expect(deleteRoutine).not.toHaveBeenCalled();
-    fireEvent.click(within(confirm).getByRole('button', { name: `${TASKS}.delete` }));
+    fireEvent.click(within(confirm).getByRole('button', { name: `${TASKS}.deleteConfirm` }));
     await waitFor(() => expect(screen.queryByText('brief')).toBeNull());
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: `${TASKS}.new` })),
@@ -145,5 +186,40 @@ describe('BotPanelTasks', () => {
     await queryClient.invalidateQueries();
     expect(await screen.findByText(`${TASKS}.empty`)).toBeTruthy();
     expect(screen.getByRole('button', { name: `${TASKS}.new` })).toBeTruthy();
+  });
+
+  it('says all it has to once open: why it stopped, its mail, its runs and when it runs next', async () => {
+    const mail = { source: 'gmail', id: 't1', event: 'mail_received', query: null } as const;
+    const run = { id: 'run-1', skipReason: null, report: null, notice: null, createdAt: NOW };
+    held = [
+      task('answer', {
+        paused: true,
+        pausedReason: 'slack_access_lost',
+        triggers: [{ ...mail, connectionId: 'c1' }],
+        recentRuns: [{ ...run, status: 'failed' }],
+      }),
+      task('brief', { nextRunAt: new Date('2027-01-03T09:00:00Z') }),
+    ];
+    await queryClient.invalidateQueries();
+    await open('brief');
+    expect(screen.getByText(new RegExp(`^${TASKS}.next `))).toBeTruthy();
+    expect(findGmailConnections).not.toHaveBeenCalled();
+    await open('answer');
+    expect(screen.queryByText(new RegExp(`^${TASKS}.next `))).toBeNull();
+    expect(screen.getByText(/slack/i, { selector: 'p' })).toBeTruthy();
+    expect(await screen.findByText('bots.settings.routines.health.gmail')).toBeTruthy();
+    expect(screen.getByText('bots.settings.routines.recent')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^answer/ }).textContent).toContain(
+      'bots.settings.routines.gmail',
+    );
+  });
+
+  it('counts them all, and reaches the ones past the first page', async () => {
+    held = Array.from({ length: 26 }, (_, index) => task(`task-${index}.`));
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText(`${TASKS}.count 26`)).toBeTruthy();
+    expect(screen.queryByText('task-25.')).toBeNull();
+    press(`${TASKS}.more`);
+    expect(await screen.findByText('task-25.')).toBeTruthy();
   });
 });

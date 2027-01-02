@@ -25,10 +25,15 @@ export function RoutineRecentRuns({
       <ul className="flex flex-col gap-1">
         {runs.map((run) => {
           const line = routineRunLine(run, t);
+          const said = line.notice ? `${line.text} · ${line.notice}` : line.text;
           return (
-            <li key={run.id} className="flex min-w-0 items-center justify-between gap-3">
+            <li
+              key={run.id}
+              title={said}
+              className="flex min-w-0 items-center justify-between gap-3"
+            >
               <StatusDot state={line.state} density="compact" className="min-w-0 text-[12.5px]">
-                {line.notice ? `${line.text} · ${line.notice}` : line.text}
+                {said}
               </StatusDot>
               <span className="figures shrink-0 font-mono text-[11.5px] text-fg-subtle">
                 {moment(run.createdAt)}

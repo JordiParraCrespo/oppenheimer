@@ -8,7 +8,7 @@ sidebar_position: 6.1
 
 A routine with a **webhook** trigger runs whenever something is posted to its URL. Ask the bot for one in chat ("when our deploy pipeline posts here, tell me if it failed"); it adds the trigger, and you make the URL yourself: the bot never sees it.
 
-**Making the URL.** On the bot's **Routines** tab, a Webhook row sits under the routine's card. **Create URL** makes it; tick **Require a signature** to also get a signing secret. Both are shown once, so copy them then; then the row shows the URL's start, if it is signed, and the last post. **New URL** replaces it (the old one stops at once); **Revoke** turns it off, keeping the trigger, and removing the trigger in chat removes the URL. Where email is sent, it needs a verified address (the refusal offers **Resend verification email**).
+**Making the URL.** On the bot's **Routines** tab a Webhook row sits under the routine's card, and in the panel beside its chat under the open task. **Create URL** makes it; tick **Require a signature** to also get a signing secret. Both are shown once, so copy them then; then the row shows the URL's start, if it is signed, and the last post. **New URL** replaces it (the old one stops at once); **Revoke** turns it off, keeping the trigger, and removing the trigger in chat removes the URL. Where email is sent, it needs a verified address (the refusal offers **Resend verification email**).
 
 **Posting.** Send a `POST` with any body and content type. The answer is `202` with the run's id (`runId`) and `status`: `queued`, `skipped` (an hourly cap turned it away; the run says so) or `duplicate`. It never waits for the bot. Send an `Idempotency-Key` header and a retried request with the same key is the same run.
 

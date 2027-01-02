@@ -369,11 +369,13 @@ function refetchChat(queryClient: QueryClient, id: string, ended: boolean): Prom
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.approvals(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.usage(id) }));
     // A turn may have run a routine, or saved, changed or deleted one: the
-    // activity panel's next runs and the Routines tab follow it.
+    // activity panel's scheduled tasks and the Routines tab follow it.
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.routines(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.skillList(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.memoryList(id) }));
+    // A card answered on another device may have left a standing yes.
+    reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.permissions(id) }));
     // Reset, not just marked stale: the guess at an answer to the bot's earlier words is never shown beside its new ones.
     reads.push(queryClient.resetQueries({ queryKey: botsKeys.suggestion(id) }));
   }

@@ -7362,9 +7362,13 @@ export type BotToolGroupPermissionDto = {
      */
     group: 'sessions' | 'plan' | 'github' | 'mail' | 'whatsapp' | 'telegram' | 'automations' | 'bots' | 'web' | 'self';
     /**
-     * What its tools do together: `ask` when the ones that reach outside Oppenheimer ask. Null while they stand apart.
+     * What its tools do together. `allow`: they run, though one decided call by call may still ask. `ask`: the ones that reach outside Oppenheimer ask, or every tool where none does but those decided call by call. `off`: all are off. Null while they stand apart.
      */
     decision: 'allow' | 'ask' | 'off' | null;
+    /**
+     * The same where it is the owner’s own choice; null while the tools it is about follow the preset.
+     */
+    set: 'allow' | 'ask' | 'off' | null;
 };
 
 export type BotToolPermissionDto = {
@@ -22472,7 +22476,7 @@ export type SetBotToolGroupDecisionData = {
     body: SetBotToolGroupDecisionRequest;
     path: {
         id: string;
-        group: string;
+        group: 'sessions' | 'plan' | 'github' | 'mail' | 'whatsapp' | 'telegram' | 'automations' | 'bots' | 'web' | 'self';
     };
     query?: never;
     url: '/api/v1/bots/{id}/permissions/groups/{group}';

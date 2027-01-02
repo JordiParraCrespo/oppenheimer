@@ -277,7 +277,9 @@ sentence still holds:
 - **A short set of values in a form is a `PillGroup`** (`.op-pill`): one
   value (For how long) or, with `multiple`, a set (a bot's projects). It
   holds a value; `PillTabs` switches what a page shows and
-  `SegmentedControl` how one pane reads, so neither is a form field.
+  `SegmentedControl` how one pane reads, so neither is a form field. In a bot's
+  panel a setting of two or three values that applies when pressed is a full-width
+  `SegmentedControl tone="strong"` (`ActivityPanelChoice`).
 - **Sharing names people, then says who holds what.** `PeoplePicker` is a
   combobox over the workspace's members whose typed outside address becomes
   an invite; `AccessList` is who can open the thing, with the role and the
@@ -311,8 +313,8 @@ sentence still holds:
   motion. That idle motion is the product's character, picked by its
   owner; nothing else moves to look alive. Profile picks one with
   `BotCharacterPicker`.
-  A bot's routine is a `RoutineCard`, read and edited in place
-  (`RoutineItem` is the workspace's, in the sidebar); records in a settings
+  A bot's routine is a `RoutineCard`, read and edited in place, and an expanding `ActivityPanelRow` in the
+  panel beside its chat (`RoutineItem` is the workspace's, in the sidebar); records in a settings
   card are `SettingsListRow`s over a `SettingsAddRow`; `SettingsTopBar`
   says whose settings these are.
 - **The chat is a 46rem column on the pane's recessed ground** (a session's

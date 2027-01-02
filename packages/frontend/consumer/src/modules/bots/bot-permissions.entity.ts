@@ -26,11 +26,15 @@ export interface BotToolGroupSetting {
   group: BotToolGroup;
   /** Null while its tools stand apart. */
   decision: BotToolDecision | null;
+  /** The same where the owner chose it; null while its tools follow the approval level. */
+  set: BotToolDecision | null;
 }
 
 /** A group with the tools under it. */
 export interface BotToolGroupTools extends BotToolGroupSetting {
   tools: BotToolSetting[];
+  /** How many of its tools are decided call by call and ask, whatever the group's choice. */
+  stillAsking: number;
 }
 
 /** A standing yes for one tool on one thing ("Always allow for acme/docs"). */
@@ -50,7 +54,7 @@ export interface BotPermissionRule {
   createdAt: Date;
 }
 
-/** A bot's Settings → Permissions: every tool, the standing grants, the rules. */
+/** What a bot may do on its own: each group's choice, every tool, the standing grants, the rules. */
 export class BotPermissionsEntity {
   constructor(
     public readonly preset: BotPermission,
@@ -64,10 +68,16 @@ export class BotPermissionsEntity {
 
   /** The groups in the API's order, each with its choice and its tools. */
   get groups(): BotToolGroupTools[] {
-    return this.choices.map((choice) => ({
-      ...choice,
-      tools: this.tools.filter((tool) => tool.group === choice.group),
-    }));
+    return this.choices.map((choice) => {
+      const tools = this.tools.filter((tool) => tool.group === choice.group);
+      const stillAsking = tools.filter((tool) => tool.perCallOnly && tool.decision === 'ask');
+      return { ...choice, tools, stillAsking: stillAsking.length };
+    });
+  }
+
+  /** The rules as they win: an asking one over an allowing one that also matches. */
+  get rulesInOrder(): BotPermissionRule[] {
+    return [...this.rulesOf('ask'), ...this.rulesOf('allow')];
   }
 
   rulesOf(effect: BotPermissionRuleEffect): BotPermissionRule[] {

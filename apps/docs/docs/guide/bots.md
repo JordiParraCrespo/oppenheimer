@@ -77,18 +77,18 @@ A bot keeps **skills**, saved ways of doing one task, which you run by typing `/
 
 ## Permissions and approvals
 
-The composer's **approval level** is a preset, as for sessions:
+The **approval level** (in the composer or the panel) is a preset, as for sessions:
 
 - **Ask for approval**: what reaches outside Oppenheimer asks (sessions, GitHub writes, creating bots, sends).
 - **Auto** (the default): a reviewer reads each call that would ask against your own messages and instructions, never what the bot read. What you asked for runs ("Auto-approved: …"); anything risky or unasked asks, with its reason. A tool set to **Ask**, an ask rule, or a call that always asks or escalates still asks.
 - **Full access**: nothing asks but a tool set to **Ask** and an ask rule.
 
-The panel's **Permissions** tab, or **Settings → Permissions**, sets a tool (in the panel a whole group too) to **Allow**, **Ask** or **Off** (hidden from the bot).
+The panel's **Permissions** tab, or **Settings → Permissions**, sets a tool, or in the panel a whole group, to **Allow**, **Ask** or **Off** (hidden from the bot).
 
-When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. The card offers: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot is told and carries on), or **Deny and stop**. Writing to the bot instead dismisses the card. Trashing mail, archiving a project, sending mail, submitting in a browser and sharing a page always ask but under Full access. Merging is approved one call at a time (no **Always allow**). Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
+When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. The card offers: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot carries on), or **Deny and stop**. Writing to the bot dismisses it. Trashing mail, archiving a project, sending mail, submitting in a browser and sharing a page always ask but under Full access. Each merge is approved on its own (no **Always allow**). Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
 
 ## Limits
 
-- A turn runs until the bot answers, with no step limit; on the bot's home host it ends after 4 hours. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
+- A turn runs until the bot answers, with no step limit; on the bot's home host it ends after 4 hours. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. The chat keeps every message.
 - A bot cannot pair or remove hosts, connect GitHub, Google or Gmail, share sessions, manage API tokens, or delete bots.
 - Not available: calendar tools, files other than images, group chats, bot templates, and writing to a bot from mail.

@@ -14,8 +14,12 @@ export function taskNote(
   return task.isPaused ? t('bots.chat.panel.tasks.pausedWhen', { when }) : when;
 }
 
-/** An open task's next run, where one is coming. Its past ones are listed under it. */
-export function taskRuns(task: BotRoutineEntity, locale: string, t: TFunction): string | undefined {
+/** An open task's next run, where one is coming. */
+export function taskNextRun(
+  task: BotRoutineEntity,
+  locale: string,
+  t: TFunction,
+): string | undefined {
   return task.comingRunAt
     ? t('bots.chat.panel.tasks.next', { when: routineMoment(task.comingRunAt, locale) })
     : undefined;

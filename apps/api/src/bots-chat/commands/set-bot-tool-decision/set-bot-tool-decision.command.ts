@@ -1,12 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotId, BotToolDecision } from '@oppenheimer/shared';
+import type { BotId, BotToolChoice } from '@oppenheimer/shared';
 
 export class SetBotToolDecisionCommand extends CommandBase {
   readonly scope: AccessScope;
   readonly botId: BotId;
   readonly tool: string;
-  readonly decision: BotToolDecision | 'default';
+  readonly decision: BotToolChoice;
 
   constructor(props: CommandProps<SetBotToolDecisionCommand>) {
     super(props);

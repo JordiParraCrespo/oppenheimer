@@ -1,19 +1,14 @@
-import {
-  ActivityPanelSection,
-  ActivityPanelText,
-  IconButton,
-} from '@oppenheimer/design-system-web';
-import { Plus } from '@oppenheimer/design-system-web/icons';
+import { ActivityPanelSection, ActivityPanelText } from '@oppenheimer/design-system-web';
 import { useSuspenseBotRoutines } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BotPanelNewTask } from './bot-panel-new-task';
 import { BotPanelTask } from './bot-panel-task';
 
 /**
  * Every scheduled task, oldest first, so pausing one leaves it in its place.
- * One is open at a time. A new one is asked for in the chat: the plus starts
- * the message.
+ * One is open at a time.
  */
 export function BotPanelTaskList({
   botId,
@@ -26,7 +21,6 @@ export function BotPanelTaskList({
   const tasks = useSuspenseBotRoutines(botId);
   const [openId, setOpenId] = useState<string | null>(null);
   const add = useRef<HTMLButtonElement>(null);
-  const addLabel = t('bots.chat.panel.tasks.new');
 
   return (
     <ActivityPanelSection
@@ -35,18 +29,7 @@ export function BotPanelTaskList({
           ? t('bots.chat.panel.tasks.count', { count: tasks.total })
           : t('bots.chat.panel.tasks.title')
       }
-      action={
-        <IconButton
-          ref={add}
-          variant="quiet"
-          size="sm"
-          aria-label={addLabel}
-          title={addLabel}
-          onClick={() => onAskInChat(t('bots.chat.panel.tasks.newPrompt'))}
-        >
-          <Plus />
-        </IconButton>
-      }
+      action={<BotPanelNewTask ref={add} onAskInChat={onAskInChat} />}
     >
       <ErrorAlert error={tasks.error} fallback={t('bots.chat.panel.tasks.loadFailed')} />
       {tasks.rows.length === 0 ? (

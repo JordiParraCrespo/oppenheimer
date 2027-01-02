@@ -9,12 +9,14 @@ import { BOT_TOOL_PERMISSION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
 import { groupSettings } from '../../domain/approvals/bot-tool-group.policy';
 import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
+import { permissionsOf, storedNamesOf } from '../../domain/approvals/bot-tool-permission.policy';
 import { SetBotToolGroupDecisionCommand } from './set-bot-tool-group-decision.command';
 
 /**
  * One choice for a whole group of a bot's tools: Allow, Ask or Off, or
  * `default` to follow the preset again. It replaces what each tool of the
- * group was set to, in one write; standing grants stay. The next turn reads it.
+ * group was set to, in one write, but for the owner's own Ask on a tool decided
+ * call by call, which Allow leaves; standing grants stay. The next turn reads it.
  */
 @CommandHandler(SetBotToolGroupDecisionCommand)
 export class SetBotToolGroupDecisionCommandHandler
@@ -34,7 +36,8 @@ export class SetBotToolGroupDecisionCommandHandler
       .listed()
       .filter((listed) => listed.group === group)
       .flatMap(({ definition }) => definition.permissions);
-    const permissions = groupSettings(tools, decision).map((setting) =>
+    const held = permissionsOf(await this.settings.findAll(scope, bot.id), []);
+    const permissions = groupSettings(tools, decision, held.decisions).map((setting) =>
       BotToolPermissionEntity.decide({
         organizationId: bot.organizationId,
         botId: bot.id,
@@ -44,7 +47,7 @@ export class SetBotToolGroupDecisionCommandHandler
     );
     const written = await this.settings.replaceDecisions(
       { organizationId: bot.organizationId, botId: bot.id },
-      tools.map((tool) => tool.name),
+      storedNamesOf(tools.map((tool) => tool.name)),
       permissions,
     );
     if (written === 'missing') throw new BotsChatNotFoundError();

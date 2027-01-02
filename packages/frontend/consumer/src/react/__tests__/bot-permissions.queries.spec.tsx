@@ -1,5 +1,5 @@
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -67,10 +67,10 @@ describe('the writes of a bot’s permissions', () => {
   });
 
   it('keeps what a write answered over a read that left before it', async () => {
-    let land: (read: BotPermissionsEntity) => void = () => {};
+    const reads: ((read: BotPermissionsEntity) => void)[] = [];
     const findPermissions = () =>
       new Promise<BotPermissionsEntity>((resolve) => {
-        land = resolve;
+        reads.push(resolve);
       });
     const { result, queryClient } = setup({
       findPermissions,
@@ -82,7 +82,27 @@ describe('the writes of a bot’s permissions', () => {
     await act(() =>
       result.current.group.mutateAsync({ id: 'bot-1', group: 'mail', decision: 'off' }),
     );
-    await act(async () => land(view('stale')));
-    expect(result.current.view).toEqual(view('saved'));
+    await act(async () => reads[0]?.(view('stale')));
+    await waitFor(() => expect(result.current.view).toEqual(view('saved')));
+  });
+
+  // The answer may have been worked out under the approval level a change has just left.
+  it('reads the view again once a write was answered', async () => {
+    const findPermissions = vi.fn(async () => view('now'));
+    const { result } = setup({ findPermissions, setToolDecision: async () => view('old level') });
+    act(() => result.current.tool.mutate({ id: 'bot-1', tool: 'mail_send', decision: 'ask' }));
+    await waitFor(() => expect(result.current.view).toEqual(view('now')));
+  });
+
+  it('refuses at once with the connection down, rather than wait to send', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const setToolDecision = vi.fn(async () => Promise.reject(new Error('down')));
+      const { result } = setup({ setToolDecision });
+      act(() => result.current.tool.mutate({ id: 'bot-1', tool: 'mail_send', decision: 'off' }));
+      await waitFor(() => expect(result.current.tool.isError).toBe(true));
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

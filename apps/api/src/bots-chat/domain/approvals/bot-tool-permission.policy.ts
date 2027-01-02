@@ -6,9 +6,8 @@ import type {
   BotToolDecision,
   BotToolGroup,
 } from '@oppenheimer/shared';
-import { currentToolCall } from '../tools/bot-tool-names.policy';
+import { currentToolCall, RENAMED_BOT_TOOLS } from '../tools/bot-tool-names.policy';
 import type { BotPermissionRuleEntity } from './bot-permission-rule.entity';
-import type { BotToolGroupRow } from './bot-tool-group.policy';
 import type { BotToolPermissionEntity, BotToolSubject } from './bot-tool-permission.entity';
 
 /**
@@ -78,6 +77,19 @@ export function permissionNameOf(tool: string, input: Record<string, unknown>): 
 function settingNames(stored: string): string[] {
   const current = currentToolCall({ tool: stored, input: {} });
   return [permissionNameOf(current.tool, current.input) ?? permissionNamesOf(current.tool)].flat();
+}
+
+/**
+ * Every name a stored setting for one of `names` may be under: today's, and
+ * the old and the bare ones that still hold for it. What replaces a tool's
+ * setting clears them all, or the old row would go on deciding.
+ */
+export function storedNamesOf(names: readonly string[]): string[] {
+  const older = [...Object.keys(RENAMED_BOT_TOOLS), ...Object.keys(BOT_TOOL_PLACES)];
+  const holding = older.filter((stored) =>
+    settingNames(stored).some((name) => names.includes(name)),
+  );
+  return [...names, ...holding];
 }
 
 export function permissionsOf(
@@ -232,6 +244,18 @@ export function toolRows(
 function firstSentence(text: string): string {
   const match = /^(.+?[.!?])(\s|$)/s.exec(text.trim());
   return (match ? match[1] : text).trim();
+}
+
+/** One group of tools as one choice: what its tools do together. */
+export interface BotToolGroupRow {
+  group: BotToolGroup;
+  /** Null while its tools stand apart, so that none of the three words is true of it. */
+  decision: BotToolDecision | null;
+  /**
+   * The same where it is the owner's own choice. Null while the tools it is
+   * about follow the preset, whose Ask, under Auto, a reviewer may answer.
+   */
+  set: BotToolDecision | null;
 }
 
 /** A bot's permissions as one read: the preset, each group's choice, every tool's row, the grants, the rules. */

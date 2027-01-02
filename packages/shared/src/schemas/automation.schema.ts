@@ -389,8 +389,9 @@ export type ListRoutinesQueryInput = z.input<typeof listRoutinesQuerySchema>;
 
 /**
  * The orders a bot's routines are listed in: `created`, oldest first (its
- * Routines tab), or `next`, only the ones with a run coming or paused, the
- * soonest run first and the paused ones last (its chat's panel).
+ * Routines tab and its chat's panel), or `next`, only the ones with a run coming or paused, the
+ * soonest run first and the paused ones last (for a
+ * client that shows only what is coming; no screen of ours asks for it).
  */
 export const BOT_ROUTINE_ORDERS = ['created', 'next'] as const;
 export type BotRoutineOrder = (typeof BOT_ROUTINE_ORDERS)[number];

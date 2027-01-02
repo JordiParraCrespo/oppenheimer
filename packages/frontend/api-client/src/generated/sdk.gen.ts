@@ -4091,7 +4091,7 @@ export const reactToBotMessage = <ThrowOnError extends boolean = false>(options:
 /**
  * A bot's permissions
  *
- * Every tool with where it stands for the bot (Allow, Ask or Off: its owner’s setting, else the preset’s default), the standing grants for single things, and the plain-language rules a reviewer reads before an asking call.
+ * Each group of tools as one choice (null while its tools stand apart), every tool with where it stands for the bot (Allow, Ask or Off: its owner’s setting, else the preset’s default), the standing grants for single things, and the plain-language rules a reviewer reads before an asking call.
  */
 export const findBotPermissions = <ThrowOnError extends boolean = false>(options: Options<FindBotPermissionsData, ThrowOnError>): RequestResult<FindBotPermissionsResponses, FindBotPermissionsErrors, ThrowOnError> => (options.client ?? client).get<FindBotPermissionsResponses, FindBotPermissionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4117,7 +4117,7 @@ export const setBotToolDecision = <ThrowOnError extends boolean = false>(options
 /**
  * Set what a bot may do with one group of tools
  *
- * `allow` runs the group’s tools without asking, but for the ones decided call by call; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Answers the bot’s permissions as they now stand.
+ * `allow` runs the group’s tools without asking, but for the ones decided call by call, whose own `ask` stays; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does but those decided call by call; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Standing grants and rules stay, so a call one of them covers still runs without a card. Answers the bot’s permissions as they now stand.
  */
 export const setBotToolGroupDecision = <ThrowOnError extends boolean = false>(options: Options<SetBotToolGroupDecisionData, ThrowOnError>): RequestResult<SetBotToolGroupDecisionResponses, SetBotToolGroupDecisionErrors, ThrowOnError> => (options.client ?? client).put<SetBotToolGroupDecisionResponses, SetBotToolGroupDecisionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

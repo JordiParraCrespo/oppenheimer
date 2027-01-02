@@ -121,6 +121,7 @@ export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotR
           botId={botId}
           routineId={routine.id}
           name={routine.name}
+          confirmLabel={t('bots.settings.routines.delete')}
           onClose={() => setDeleting(false)}
         />
       ) : null}

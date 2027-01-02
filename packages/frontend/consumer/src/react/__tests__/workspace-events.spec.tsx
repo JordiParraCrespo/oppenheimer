@@ -139,6 +139,7 @@ describe('useWorkspaceEvents', () => {
       botsKeys.pendingApprovals(),
       botsKeys.activity(),
       botsKeys.approvals('b-1'),
+      botsKeys.permissions('b-1'),
     ]);
     expect(botsKeys.pendingApprovals()).toEqual(['bots', 'approvals', 'pending']);
 

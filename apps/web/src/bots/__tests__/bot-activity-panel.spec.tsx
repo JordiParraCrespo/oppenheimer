@@ -153,7 +153,7 @@ afterEach(() => {
 });
 
 describe('BotPanelActivity', () => {
-  it('draws nothing while its reads are on their way', async () => {
+  it('draws only the tasks’ heading while its reads are on their way', async () => {
     await settle(() => undefined);
     expect(document.body.textContent).toBe('bots.chat.panel.tasks.title');
   });

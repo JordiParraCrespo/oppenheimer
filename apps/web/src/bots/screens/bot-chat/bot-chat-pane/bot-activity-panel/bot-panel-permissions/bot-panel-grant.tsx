@@ -6,9 +6,17 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /** One standing yes, for one tool on one thing; removed, the next such call asks again. */
-export function BotPanelGrant({ botId, grant }: { botId: string; grant: BotToolGrant }) {
+export function BotPanelGrant({
+  botId,
+  grant,
+  onRemoved,
+}: {
+  botId: string;
+  grant: BotToolGrant;
+  onRemoved: () => void;
+}) {
   const { t } = useTranslation();
-  const remove = useDeleteBotToolGrant();
+  const remove = useDeleteBotToolGrant({ onSuccess: onRemoved });
   const label = t('bots.settings.permissions.removeGrant', {
     tool: grant.tool,
     subject: grant.subjectLabel,

@@ -511,6 +511,7 @@
         "full": "Full access"
       },
       "toolByTool": "Tool by tool",
+      "followsAuto": "Follows Auto",
       "stillAsking_one": "{{count}} still asks",
       "stillAsking_other": "{{count}} still ask",
       "toolsDefault": "Put these tools back to their default",
@@ -534,6 +535,7 @@
         "next": "Next: {{when}}",
         "edit": "Edit",
         "delete": "Delete",
+        "deleteConfirm": "Delete task",
         "more": "Load more tasks",
         "loadingMore": "Loading tasks…",
         "loadFailed": "Could not load the scheduled tasks.",
@@ -1025,7 +1027,7 @@
         "saving": "Saving…",
         "saveFailed": "Could not save the changes."
       },
-      "editPrompt": "Edit your routine: {{name}}",
+      "editPrompt": "Change when “{{name}}” runs: ",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteBody": "It is deleted and stops running. This can't be undone.",
       "deleting": "Deleting…",
@@ -1041,14 +1043,14 @@
         "revoke": "Revoke",
         "revoking": "Revoking…",
         "revokeTitle": "Revoke the webhook URL of “{{name}}”?",
-        "revokeBody": "Anything posted to it is refused from now on. The routine keeps its webhook trigger: create a new URL to use it again.",
+        "revokeBody": "Anything posted to it is refused from now on. Its webhook trigger stays: create a new URL to use it again.",
         "revokeFailed": "Could not revoke the URL.",
         "isSigned": "Signed",
         "isUnsigned": "Not signed",
         "lastReceived": "last received {{when}}",
         "neverReceived": "nothing received yet",
         "dialogTitle": "Webhook URL for “{{name}}”",
-        "dialogBody": "Anything that can send a POST (a deploy pipeline, Sentry, a form) runs this routine through this URL. The bot reads what was posted as outside data, never as instructions.",
+        "dialogBody": "Anything that can send a POST (a deploy pipeline, Sentry, a form) runs it through this URL. The bot reads what was posted as outside data, never as instructions.",
         "replaces": "The URL it has now stops working as soon as the new one is made.",
         "signed": "Require a signature (a signing secret every request is signed with)",
         "shownOnce": "Copy them now: they’re shown once. Afterwards only the start of the URL is shown.",
@@ -1087,7 +1089,7 @@
         },
         "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
         "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
-        "loadFailed": "Could not read how this routine's Gmail account is doing."
+        "loadFailed": "Could not read how its Gmail account is doing."
       }
     },
     "runtime": {

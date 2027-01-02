@@ -20,6 +20,7 @@ import { BotToolPermissionOrmEntity } from '../database/bot-tool-permission.orm-
 import {
   BotToolPermissionRepository,
   insertGrantWithin,
+  upsertDecisionWithin,
 } from '../database/bot-tool-permission.repository';
 import { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
 import { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
@@ -263,19 +264,64 @@ describe('bot permissions (integration)', () => {
     expect(await standing()).toContain('recall off');
   });
 
-  it('leaves the last of two racing choices for a group whole, never half of each', async () => {
+  /** Until `count` connections wait on a lock another holds. */
+  const waiting = (count: number) =>
+    vi.waitFor(async () => {
+      const [{ held }]: { held: number }[] = await dataSource.query(
+        `SELECT count(*)::int AS held FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      expect(held).toBe(count);
+    });
+
+  it('goes over a tool of the group that was set on its own meanwhile', async () => {
+    const bot = await create();
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await upsertDecisionWithin(
+      holder.manager,
+      new BotToolPermissionMapper().toPersistence(decision(bot, 'create_issue', 'off')),
+    );
+    const chosen = settings.replaceDecisions(
+      { organizationId, botId: bot.id },
+      ['create_issue'],
+      [decision(bot, 'create_issue', 'ask')],
+    );
+    await waiting(1);
+    await holder.commitTransaction();
+    await holder.release();
+    expect(await chosen).toBe('saved');
+    const rows = await settings.findAllForTurn(organizationId, bot.id);
+    expect(rows.map((row) => row.decision)).toEqual(['ask']);
+  });
+
+  // What breaks this: no lock on the bot, so both clear before either writes and
+  // the longer choice's extra tools outlive the shorter one.
+  it('leaves one of two racing choices for a group whole, never some of each', async () => {
     const bot = await create();
     const group = ['comment_on_pull_request', 'create_issue', 'get_issue'];
-    const choose = (value: 'ask' | 'off') =>
+    const own = { organizationId, botId: bot.id };
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await holder.query(`SELECT id FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
+    const both = Promise.all([
       settings.replaceDecisions(
-        { organizationId, botId: bot.id },
+        own,
         group,
-        group.map((tool) => decision(bot, tool, value)),
-      );
-    expect(await Promise.all([choose('ask'), choose('off')])).toEqual(['saved', 'saved']);
-    const rows = await settings.findAllForTurn(organizationId, bot.id);
-    expect(rows).toHaveLength(3);
-    expect(new Set(rows.map((row) => row.decision)).size).toBe(1);
+        group.map((tool) => decision(bot, tool, 'ask')),
+      ),
+      settings.replaceDecisions(own, group, [decision(bot, 'create_issue', 'allow')]),
+    ]);
+    await waiting(2);
+    await holder.commitTransaction();
+    await holder.release();
+    expect(await both).toEqual(['saved', 'saved']);
+    const rows = (await settings.findAllForTurn(organizationId, bot.id)).map(
+      (row) => `${row.tool} ${row.decision}`,
+    );
+    expect([group.map((tool) => `${tool} ask`), ['create_issue allow']]).toContainEqual(
+      rows.sort(),
+    );
   });
 
   it('goes with its bot', async () => {

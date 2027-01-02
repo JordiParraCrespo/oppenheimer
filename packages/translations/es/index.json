@@ -2637,6 +2637,7 @@
           "full": "Acceso total"
         },
         "toolByTool": "Una a una",
+        "followsAuto": "Sigue Auto",
         "stillAsking_one": "{{count}} aún pregunta",
         "stillAsking_other": "{{count}} aún preguntan",
         "stillAsking_many": "{{count}} aún preguntan",
@@ -2662,6 +2663,7 @@
           "next": "Próxima: {{when}}",
           "edit": "Editar",
           "delete": "Eliminar",
+          "deleteConfirm": "Eliminar tarea",
           "more": "Cargar más tareas",
           "loadingMore": "Cargando tareas…",
           "loadFailed": "No se pudieron cargar las tareas programadas.",
@@ -3168,7 +3170,7 @@
           "saving": "Guardando…",
           "saveFailed": "No se pudieron guardar los cambios."
         },
-        "editPrompt": "Edita tu rutina: {{name}}",
+        "editPrompt": "Cambia cuándo se ejecuta «{{name}}»: ",
         "deleteTitle": "¿Eliminar «{{name}}»?",
         "deleteBody": "Se elimina y deja de ejecutarse. No se puede deshacer.",
         "deleting": "Eliminando…",
@@ -3184,14 +3186,14 @@
           "revoke": "Revocar",
           "revoking": "Revocando…",
           "revokeTitle": "¿Revocar la URL del webhook de «{{name}}»?",
-          "revokeBody": "Lo que se envíe a ella se rechaza a partir de ahora. La rutina conserva su disparador de webhook: crea una URL nueva para volver a usarlo.",
+          "revokeBody": "Lo que se envíe a ella se rechaza a partir de ahora. Su disparador de webhook sigue ahí: crea una URL nueva para volver a usarlo.",
           "revokeFailed": "No se pudo revocar la URL.",
           "isSigned": "Firmada",
           "isUnsigned": "Sin firma",
           "lastReceived": "última recepción {{when}}",
           "neverReceived": "aún no ha recibido nada",
           "dialogTitle": "URL del webhook de «{{name}}»",
-          "dialogBody": "Cualquier cosa que pueda enviar un POST (un pipeline de despliegue, Sentry, un formulario) ejecuta esta rutina a través de esta URL. El bot lee lo enviado como datos externos, nunca como instrucciones.",
+          "dialogBody": "Cualquier cosa que pueda enviar un POST (un pipeline de despliegue, Sentry, un formulario) la ejecuta a través de esta URL. El bot lee lo enviado como datos externos, nunca como instrucciones.",
           "replaces": "La URL que tiene ahora deja de funcionar en cuanto se crea la nueva.",
           "signed": "Exigir firma (un secreto con el que se firma cada petición)",
           "shownOnce": "Cópialos ahora: solo se muestran una vez. Después solo se ve el principio de la URL.",
@@ -3230,7 +3232,7 @@
           },
           "historyReset": "Revisado {{when}}. Gmail perdió su historial a las {{reset}}, así que el correo anterior no se revisó.",
           "missing": "Esta cuenta de Gmail ya no está conectada. Pídele al bot en el chat que vigile otra.",
-          "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
+          "loadFailed": "No se pudo leer cómo está su cuenta de Gmail."
         }
       },
       "runtime": {

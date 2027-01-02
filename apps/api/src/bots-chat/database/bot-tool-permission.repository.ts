@@ -5,6 +5,7 @@ import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
+import { lockBot } from './bot-lock.repository';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { BotToolPermissionOrmEntity } from './bot-tool-permission.orm-entity';
 import type { BotToolPermissionRepositoryPort } from './bot-tool-permission.repository.port';
@@ -78,11 +79,7 @@ export class BotToolPermissionRepository
   ): Promise<'saved' | 'missing'> {
     return this.dataSource.transaction(async (manager) => {
       // The bot's row first, so two groups or two presses write one after the other.
-      const locked: unknown[] = await manager.query(
-        `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-        [organizationId, botId],
-      );
-      if (locked.length === 0) return 'missing';
+      if (!(await lockBot(manager, { organizationId, botId }))) return 'missing';
       await manager.query(
         `DELETE FROM bot_tool_permission
           WHERE "organizationId" = $1 AND "botId" = $2 AND "tool" = ANY($3)

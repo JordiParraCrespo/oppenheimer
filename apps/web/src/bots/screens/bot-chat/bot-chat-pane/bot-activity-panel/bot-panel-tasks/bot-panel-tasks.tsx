@@ -16,7 +16,7 @@ export function BotPanelTasks({
   return (
     <QueryState>
       <QueryState.Pending>
-        <BotPanelTasksSkeleton />
+        <BotPanelTasksSkeleton onAskInChat={onAskInChat} />
       </QueryState.Pending>
       <QueryState.Error fallback={t('bots.chat.panel.tasks.loadFailed')} />
       <QueryState.Data>

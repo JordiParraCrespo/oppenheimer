@@ -111,6 +111,7 @@ module.exports = {
   },
   // The routines page lays the same parts out on a card of its own.
   'bots/bot-routine-details': {
+    reads: ['routine-gmail-watch'],
     exposes: ['bot-routine-webhook', 'routine-gmail-health', 'routine-recent-runs'],
   },
   // The turn's live line draws the call running now on the line it settles into.
@@ -148,7 +149,7 @@ module.exports = {
       'bot-panel-rule',
       'bot-panel-tool',
       'bot-panel-tool-group',
-      'bot-panel-tools',
+      'bot-panel-settings',
     ],
   },
   'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-tasks': {

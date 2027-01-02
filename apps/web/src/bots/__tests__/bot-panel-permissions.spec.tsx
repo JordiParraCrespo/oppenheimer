@@ -1,6 +1,7 @@
 import type { BotPermissionsEntity, BotToolSetting } from '@oppenheimer/frontend-consumer';
 import { botEntity, botPermissionsEntity } from '@oppenheimer/frontend-consumer/testing';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { BOT_PERMISSION_RULES_MAX } from '@oppenheimer/shared/schemas/bot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,8 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }));
 
 const P = 'bots.settings.permissions';
+/** The group's own button, with whatever its line says beside the name. */
+const GITHUB = /^bots\.settings\.permissions\.groups\.github/;
 const tool = (over: Partial<BotToolSetting>): BotToolSetting => ({
   name: 'comment',
   group: 'github',
@@ -43,6 +46,7 @@ const repository = {
   setToolGroupDecision: vi.fn(async () => view),
   addPermissionRule: vi.fn(async () => view),
   removePermissionRule: vi.fn(async () => undefined),
+  removeToolGrant: vi.fn(async (_id: string, _grantId: string) => undefined),
   update: vi.fn(),
 };
 const app = kernelResolving((token) =>
@@ -116,17 +120,56 @@ describe('BotPanelPermissions', () => {
       tool({ decision: 'allow', set: 'allow' }),
       tool({ name: 'merge', perCallOnly: true }),
     ];
-    view = botPermissionsEntity(tools, { choices: [{ group: 'github', decision: 'allow' }] });
+    view = botPermissionsEntity(tools, {
+      choices: [{ group: 'github', decision: 'allow', set: 'allow' }],
+    });
     draw();
     expect(lit(await group())).toEqual([`${P}.decisions.allow`]);
     expect(screen.getByText('bots.chat.panel.stillAsking 1')).toBeTruthy();
   });
 
+  it('counts none where Full access has a merge run too', async () => {
+    view = botPermissionsEntity([
+      tool({ decision: 'allow' }),
+      tool({ name: 'merge', perCallOnly: true, decision: 'allow' }),
+    ]);
+    draw();
+    await group();
+    expect(screen.queryByText(/stillAsking/)).toBeNull();
+  });
+
+  it('says an Ask is only Auto’s default, and makes it the owner’s when pressed', async () => {
+    draw();
+    const ask = within(await group()).getByRole('button', { name: `${P}.decisions.ask` });
+    expect(screen.getByText('bots.chat.panel.followsAuto')).toBeTruthy();
+    const set = botPermissionsEntity([tool({ set: 'ask' })], {
+      choices: [{ group: 'github', decision: 'ask', set: 'ask' }],
+    });
+    view = set;
+    repository.setToolGroupDecision.mockImplementationOnce(async () => set);
+    fireEvent.click(ask);
+    await waitFor(() => expect(screen.queryByText('bots.chat.panel.followsAuto')).toBeNull());
+    expect(repository.setToolGroupDecision).toHaveBeenCalledWith('bot-1', 'github', 'ask');
+    fireEvent.click(ask);
+    expect(repository.setToolGroupDecision).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the level in reach when the tools could not be read', async () => {
+    repository.findPermissions.mockRejectedValueOnce(refused());
+    draw();
+    expect((await screen.findByRole('alert')).textContent).toContain(`${P}.loadFailed`);
+    expect(screen.getByRole('button', { name: 'bots.chat.panel.levels.full' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await group()).toBeTruthy();
+  });
+
   it('sets one tool of a group, never on Allow where each call is decided', async () => {
     view = botPermissionsEntity([tool({ name: 'merge', perCallOnly: true, set: 'ask' })]);
     draw();
-    fireEvent.click(await screen.findByRole('button', { name: `${P}.groups.github` }));
-    fireEvent.click(screen.getByRole('button', { name: `${P}.decisionFor merge` }));
+    fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `${P}.decisionFor merge: ${P}.decisions.ask` }),
+    );
     const allow = await screen.findByRole('menuitemradio', { name: /decisions\.allow/ });
     expect(allow.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitemradio', { name: `${P}.decisions.off` }));
@@ -135,15 +178,31 @@ describe('BotPanelPermissions', () => {
     );
   });
 
+  it('hands one tool back to its default, and says when it could not', async () => {
+    view = botPermissionsEntity([tool({ decision: 'off', set: 'off' })]);
+    repository.setToolDecision.mockRejectedValueOnce(refused());
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
+    fireEvent.click(screen.getByRole('button', { name: /decisionFor comment/ }));
+    const off = await screen.findByRole('menuitemradio', { name: `${P}.decisions.off` });
+    expect(off.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: `${P}.reset` }));
+    expect((await screen.findByRole('alert')).textContent).toContain(`${P}.saveFailed`);
+    expect(repository.setToolDecision).toHaveBeenCalledWith('bot-1', 'comment', 'default');
+  });
+
   it('hands a group back to its default only where a tool was set', async () => {
     draw();
-    fireEvent.click(await screen.findByRole('button', { name: `${P}.groups.github` }));
+    fireEvent.click(await screen.findByRole('button', { name: GITHUB }));
     expect(screen.queryByRole('button', { name: 'bots.chat.panel.toolsDefault' })).toBeNull();
     view = botPermissionsEntity([tool({ set: 'ask' })]);
     await queryClient.invalidateQueries();
     fireEvent.click(await screen.findByRole('button', { name: 'bots.chat.panel.toolsDefault' }));
     await waitFor(() =>
       expect(repository.setToolGroupDecision).toHaveBeenCalledWith('bot-1', 'github', 'default'),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: GITHUB })),
     );
   });
 
@@ -154,9 +213,13 @@ describe('BotPanelPermissions', () => {
     fireEvent.click(row);
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.ruleKinds.allow' }));
     const words = screen.getByRole('textbox', { name: `${P}.rules.allow.title` });
+    expect(document.activeElement).toBe(words);
+    fireEvent.click(screen.getByRole('button', { name: `${P}.rules.add` }));
+    await waitFor(() => expect(words.getAttribute('aria-invalid')).toBe('true'));
+    expect(repository.addPermissionRule).not.toHaveBeenCalled();
     fireEvent.change(words, { target: { value: '  it is a draft ' } });
     fireEvent.click(screen.getByRole('button', { name: `${P}.rules.add` }));
-    expect((await screen.findByRole('alert')).textContent).toContain(`${P}.saveFailed`);
+    expect(await screen.findByText(`${P}.saveFailed`)).toBeTruthy();
     expect((words as HTMLInputElement).value).toBe('  it is a draft ');
     fireEvent.click(screen.getByRole('button', { name: `${P}.rules.add` }));
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
@@ -187,6 +250,51 @@ describe('BotPanelPermissions', () => {
     await waitFor(() =>
       expect(repository.removePermissionRule).toHaveBeenCalledWith('bot-1', 'r2'),
     );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'bots.chat.panel.addRule' }),
+      ),
+    );
+  });
+
+  it('stops offering a new rule at the most a bot can have', async () => {
+    const rules = Array.from({ length: BOT_PERMISSION_RULES_MAX }, (_, index) => ({
+      id: `r${index}`,
+      effect: index % 2 ? ('ask' as const) : ('allow' as const),
+      text: `rule ${index}`,
+      createdAt: new Date(),
+    }));
+    view = botPermissionsEntity([tool({})], { rules });
+    draw();
+    expect(
+      await screen.findByText(`bots.chat.panel.rulesFull ${BOT_PERMISSION_RULES_MAX}`),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'bots.chat.panel.addRule' })).toBeNull();
+    view = botPermissionsEntity([tool({})], { rules: rules.slice(1) });
+    await queryClient.invalidateQueries();
+    expect(await screen.findByRole('button', { name: 'bots.chat.panel.addRule' })).toBeTruthy();
+  });
+
+  it('takes back a standing yes, and says when it could not', async () => {
+    const grant = (id: string, subjectLabel: string) => ({
+      id,
+      tool: 'comment',
+      subjectKind: 'repository',
+      subjectLabel,
+      createdAt: new Date(),
+    });
+    const grants = [grant('g1', 'acme/docs'), grant('g2', 'acme/web')];
+    view = botPermissionsEntity([tool({})], { grants });
+    repository.removeToolGrant.mockRejectedValueOnce(refused());
+    draw();
+    const remove = await screen.findByRole('button', { name: `${P}.removeGrant comment acme/web` });
+    fireEvent.click(remove);
+    expect((await screen.findByRole('alert')).textContent).toContain(`${P}.saveFailed`);
+    view = botPermissionsEntity([tool({})], { grants: grants.slice(0, 1) });
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByText('acme/web')).toBeNull());
+    expect(screen.getByText('acme/docs')).toBeTruthy();
+    expect(repository.removeToolGrant).toHaveBeenLastCalledWith('bot-1', 'g2');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'bots.chat.panel.addRule' }),

@@ -3,9 +3,9 @@ import { type StoredTexts, storedTexts } from '@oppenheimer/frontend-web';
 /**
  * What you are writing to each bot, kept while you are away from its chat
  * (the kit's `storedTexts`): a draft per bot, so moving to another bot or
- * reloading the page keeps a half-written message. Two places write it: the
- * composer as you type, and the hello's suggestions, which fill it and hand
- * focus to the composer. Each reader subscribes to the one bot it draws.
+ * reloading the page keeps a half-written message. The composer
+ * writes it as you type; a suggestion picked, and words another part of the
+ * console starts, write it too and hand focus to the composer. Each reader subscribes to the one bot it draws.
  */
 export const botDrafts: StoredTexts = storedTexts('oppenheimer.bot-draft.');
 const drafts = botDrafts;

@@ -295,6 +295,8 @@ export class BotApprovalRepository
   ): Promise<void> {
     const record = this.permissions.toPersistence(permission);
     if (!permission.subject) {
+      // The bot's row before the tool's, as a group's choice locks them: the other way round the two could wait on each other.
+      await lockBot(manager, permission);
       await upsertDecisionWithin(manager, record);
       return;
     }

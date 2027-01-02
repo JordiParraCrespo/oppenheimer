@@ -172,7 +172,7 @@ function ActivityPanelRow({
         </span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-center">
-        <span className="line-clamp-2 text-[14px] leading-snug text-fg">{children}</span>
+        <span className={cn('text-[14px] leading-snug text-fg', expanded ? 'wrap-anywhere' : 'line-clamp-2')}>{children}</span>
         {note ? <span className={cn('text-[13px] text-fg-muted', line)}>{note}</span> : null}
         {detail ? <span className={cn('text-[12.5px] text-fg-subtle', line)}>{detail}</span> : null}
       </span>
@@ -224,7 +224,7 @@ function ActivityPanelUnder({ className, ...props }: React.ComponentProps<'div'>
   );
 }
 
-/** The buttons of an expanded row, `secondary` and `sm`, drawn tighter so that four stand in one line; longer words wrap. */
+/** The buttons of an expanded row, all `sm` (`secondary`, red for what deletes), drawn tighter so that four stand in one line; longer words wrap. */
 function ActivityPanelActions({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="activity-panel-actions" className={cn('flex flex-wrap gap-1.5 [&>button]:px-2.5', className)} {...props} />;
 }
@@ -240,6 +240,7 @@ function ActivityPanelChoice({
   label,
   summary,
   control,
+  triggerRef,
   children,
   className,
 }: {
@@ -247,12 +248,14 @@ function ActivityPanelChoice({
   label: React.ReactNode;
   summary?: React.ReactNode;
   control: React.ReactNode;
+  /** The name's button, for a caller that hands the focus back to it. */
+  triggerRef?: React.Ref<HTMLButtonElement>;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <Disclosure data-slot="activity-panel-choice" className={cn('px-1 py-2', className)}>
-      <DisclosureTrigger summary={summary} className="min-h-6">
+      <DisclosureTrigger ref={triggerRef} summary={summary} className="min-h-6">
         <span className="flex items-center gap-2.5 text-[14px] [&>svg]:size-4.5 [&>svg]:text-fg-muted">
           {icon}
           {label}

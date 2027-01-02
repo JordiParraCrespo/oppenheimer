@@ -55,6 +55,17 @@ describe('groupSettings', () => {
     ]);
   });
 
+  it('has Allow leave the owner’s own Ask on a merge, so no reviewer lets one run', () => {
+    const set = new Map<string, BotToolDecision>([['merge', 'ask']]);
+    expect(groupSettings([read, comment, merge], 'allow', set)).toContainEqual({
+      tool: 'merge',
+      decision: 'ask',
+    });
+    expect(groupSettings([read, comment, merge], 'allow', new Map([['merge', 'off']]))).toEqual([
+      { tool: 'comment', decision: 'allow' },
+    ]);
+  });
+
   it('has Off cover every tool, and Default none', () => {
     expect(groupSettings([read, comment, merge], 'off').map((one) => one.tool)).toEqual([
       'read',
@@ -107,9 +118,19 @@ describe('groupRows', () => {
       'auto',
     );
     expect(groupRows(rows)).toEqual([
-      { group: 'sessions', decision: 'allow' },
-      { group: 'mail', decision: 'ask' },
-      { group: 'self', decision: 'allow' },
+      { group: 'sessions', decision: 'allow', set: null },
+      { group: 'mail', decision: 'ask', set: null },
+      { group: 'self', decision: 'allow', set: null },
     ]);
+  });
+
+  it('tells the owner’s own choice from the preset’s, as what Ask means under Auto hangs on it', () => {
+    const tools = [read, comment, merge];
+    const setOf = (set: readonly { tool: string; decision: BotToolDecision }[]) =>
+      groupRows(rowsOf(tools, 'auto', set))[0]?.set;
+    expect(setOf([{ tool: 'merge', decision: 'ask' }])).toBeNull();
+    for (const choice of ['allow', 'ask', 'off'] as const) {
+      expect(setOf(groupSettings(tools, choice))).toBe(choice);
+    }
   });
 });
