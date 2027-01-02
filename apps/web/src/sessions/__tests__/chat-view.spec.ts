@@ -38,4 +38,16 @@ describe('the turn header', () => {
     expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), startedAt: null })).toBeNull();
     expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), lastAt: null })).toBeNull();
   });
+
+  // Regression: an agent that stamps a step when it begins said "Worked for 0s".
+  it('gives no time to a turn whose lines span less than a second', () => {
+    const turn = turnOf([{ type: 'text', text: 'ok' }]);
+    const lasting = (ms: number) => ({
+      ...turn,
+      lastAt: new Date((turn.startedAt?.getTime() ?? 0) + ms),
+    });
+    expect(elapsedOf(lasting(0))).toBeNull();
+    expect(elapsedOf(lasting(999))).toBeNull();
+    expect(elapsedOf(lasting(1000))).toBe('1s');
+  });
 });

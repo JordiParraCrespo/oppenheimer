@@ -30,7 +30,7 @@ export function useBotPastes(botId: string, draft: string, setDraft: (next: stri
 
   // Through the draft, never the field's DOM value: React tracks the value it
   // last set, and an edit made behind its back (`setRangeText`) leaves that
-  // stale, so a later select-all and delete back to it fires no change at all.
+  // stale, so a later "select all" and delete back to it fires no change at all.
   // Each edit also lets go of the pastes whose labels left the field, so a
   // deleted log is not stored again with every paste after it.
   function replaceRange(

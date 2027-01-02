@@ -6,7 +6,7 @@ import { CheckIcon, MinusIcon } from 'lucide-react';
 
 import { cn } from '../lib/utils';
 
-/** A checkbox; `indeterminate` (a select-all over a partial selection) fills it with a dash. */
+/** A checkbox; `indeterminate` ("select all" over a partial selection) fills it with a dash. */
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root

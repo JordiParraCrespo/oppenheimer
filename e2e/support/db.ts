@@ -737,3 +737,8 @@ export async function insertBotTalk(
     [botId, JSON.stringify(talk)],
   );
 }
+
+/** What a runner reports once it has built the worktree and started tmux. */
+export async function markOpen(sessionId: string): Promise<void> {
+  await query(`UPDATE "work_session" SET "state" = 'open' WHERE "id" = $1`, [sessionId]);
+}

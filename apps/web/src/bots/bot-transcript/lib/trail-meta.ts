@@ -2,20 +2,20 @@ import { type BotTurnEntity, turnDurationMs } from '@oppenheimer/frontend-consum
 import { formatTimeAway } from '@oppenheimer/frontend-web';
 import { botModelOf } from '@oppenheimer/shared/schemas/bot';
 import type { TFunction } from 'i18next';
-import { compactTokens, type TrailView } from '../../lib/turn-trail';
+import { compactTokens, type TrailLine } from '../../lib/turn-trail';
 
 /**
  * The words of a finished turn's trail: Stopped first when someone pressed
  * Stop, how long it worked, its model and the tokens it took; or Stopped
- * alone, or none, as its view says (`TrailView`).
+ * alone, or none, as its line says (`TrailLine`).
  */
 export function trailMeta(
-  view: TrailView['meta'],
+  line: TrailLine,
   turn: BotTurnEntity,
   { t, locale }: { t: TFunction; locale: string },
 ): string | undefined {
-  if (view === 'none') return undefined;
-  if (view === 'stopped') return t('bots.chat.turn.stopped');
+  if (line === 'retry') return undefined;
+  if (line === 'stopped') return t('bots.chat.turn.stopped');
   const ran = turnDurationMs(turn);
   const tokens = turn.inputTokens + turn.outputTokens;
   return [

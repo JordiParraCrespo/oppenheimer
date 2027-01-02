@@ -370,7 +370,7 @@ describe('a turn recorded while it ran, replayed', () => {
     ]);
   });
 
-  it('ends on the stored answer, with no live text, no live line and its trail', async () => {
+  it('ends on the stored answer, with no live text, no live line and a copy on each thing it said', async () => {
     const chat = await replayBotChat(incidentLive);
     await chat.playAll();
 
@@ -381,7 +381,7 @@ describe('a turn recorded while it ran, replayed', () => {
       '  common.chat.tools.group.agents{"count":2}',
       '  “It ran out of memory, and was rolled back at 02:20.”',
     ]);
-    expect(screen.getByRole('button', { name: 'bots.chat.copyReply' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'bots.chat.copyReply' })).toHaveLength(2);
     // Every nudge was a read of the conversation, and nothing else was asked for.
     expect(chat.reads).toBeGreaterThan(1);
     expect(chat.strays).toEqual([]);

@@ -1698,6 +1698,7 @@
       "turn": {
         "working": "Working for",
         "worked": "Worked for",
+        "workedUntimed": "Worked",
         "stopped": "Stopped",
         "interrupted": "Interrupted",
         "speed": "{{rate}} tok/s",

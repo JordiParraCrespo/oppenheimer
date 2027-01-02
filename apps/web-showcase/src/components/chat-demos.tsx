@@ -91,6 +91,7 @@ import {
   ChatReactionBar,
   ChatReply,
   ChatTranscript,
+  ChatMessageActions,
   ChatUserMessage,
   MessageTrail,
   StreamingCaret,
@@ -248,6 +249,11 @@ function ChatTranscriptBody() {
           meta="3.1k tokens · 09:14"
         />
       </div>
+      <ChatMessageActions time="09:16" actions={<>{icon(CopyIcon, 'Copy reply')}{icon(RefreshCwIcon, 'Retry')}</>}>
+        <ChatReply>
+          <p>In a bot&apos;s chat, a message&apos;s actions float over its corner.</p>
+        </ChatReply>
+      </ChatMessageActions>
       <ChatReply>
         <p>
           I&apos;ll add it. The console will show <strong>Cancelling</strong> on the run row while steps settle, then
@@ -1246,7 +1252,7 @@ export function ChatSection() {
         id="chattranscript"
         title="Transcript"
         meta="chat-transcript.tsx"
-        desc="The chat's column: the person's turns are blue bubbles on the right at 80%, attachments above and the time and copy and edit under, the actions on hover; an @file is a ChatMention. Each agent turn opens on a TurnHeader, a 14px line over a hairline that spans the column: working (breathing), worked for its time with a chevron after it (folding the turn's work), and its model and time when given, stopped, interrupted, resumed. The answer is ChatReply, unboxed at 15px on 1.7, its inline code, fenced blocks and table headers on the chat's grey wash, a table framed as a card; MessageTrail carries copy, fork and retry, then the time or the tokens. StreamingCaret is the write head."
+        desc="The chat's column: the person's turns are blue bubbles on the right at 80%, attachments above and the time and copy and edit under, the actions on hover; an @file is a ChatMention. Each agent turn opens on a TurnHeader, a 14px line over a hairline that spans the column: working (breathing), worked for its time with a chevron after it (folding the turn's work), and its model and time when given, stopped, interrupted, resumed. The answer is ChatReply, unboxed at 15px on 1.7, its inline code, fenced blocks and table headers on the chat's grey wash, a table framed as a card; MessageTrail carries copy, fork and retry, then the time or the tokens. In a bot's chat ChatMessageActions floats a message's actions over its top right corner on hover, taking no room. StreamingCaret is the write head."
         code={`<ChatTranscript><ChatUserMessage time="09:12" actions={…}>…</ChatUserMessage><TurnHeader state="done" elapsed="1m 13s" model="Claude Sonnet 4.5" onToggle={fold} /><ChatReply>{markdown}</ChatReply><MessageTrail actions={…} meta="3.1k tokens" /></ChatTranscript>`}
       >
         <ChatTranscriptDemo />

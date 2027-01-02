@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
-import { query } from '../../support/db';
+import { markOpen, query } from '../../support/db';
 import { connectInstallation, createSession, pairHost } from '../../support/sessions';
 import { linkLive, provisionedUser, signInAs } from '../../support/web';
 
@@ -45,11 +45,6 @@ async function withoutWebgl(page: Page) {
       return (original as (...args: unknown[]) => unknown).call(this, kind, ...rest);
     } as typeof original;
   });
-}
-
-/** What a runner reports once it has built the worktree and started tmux. */
-async function markOpen(sessionId: string) {
-  await query(`UPDATE "work_session" SET "state" = 'open' WHERE "id" = $1`, [sessionId]);
 }
 
 /** What a runner reports once the session's tmux is gone and its checkouts are kept. */
