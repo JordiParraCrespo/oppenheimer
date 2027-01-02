@@ -124,8 +124,11 @@ export {
   type DeleteBotSkillVariables,
   type UpdateBotSkillVariables,
   useAddBotSkill,
+  useBotSkillSave,
+  useBotSkills,
   useBotSlashCommands,
   useDeleteBotSkill,
+  useReloadBotSkills,
   useSuspenseBotSkills,
   useUpdateBotSkill,
 } from './bot-skills.queries';

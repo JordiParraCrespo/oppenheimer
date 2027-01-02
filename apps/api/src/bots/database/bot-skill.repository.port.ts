@@ -3,6 +3,20 @@ import type { BotAuthor, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
+/**
+ * What the row must still hold for a write to land. `body`, `source` and
+ * `pinned` are what a writer nobody watches (the skill review, the curator)
+ * decided on, and `unusedSince` that nothing used the skill at or after that
+ * instant; `revision` is the one the person who edits it as a file read.
+ */
+export interface BotSkillExpected {
+  body?: string;
+  source?: BotAuthor;
+  pinned?: boolean;
+  unusedSince?: Date;
+  revision?: number;
+}
+
 export type BotSkillInsertOutcome = 'inserted' | 'full' | 'taken' | 'missing';
 export type BotSkillSaveOutcome = 'saved' | 'taken' | 'missing' | 'changed';
 
@@ -20,20 +34,12 @@ export interface BotSkillRepositoryPort {
    */
   insert(skill: BotSkillEntity, max: number): Promise<BotSkillInsertOutcome>;
   /**
-   * Write what the skill's edits changed; the rest keeps what a concurrent edit
-   * wrote. `taken` when a rename meets another skill's name.
+   * Write what the skill's edits changed, a new revision when its words did;
+   * the rest keeps what a concurrent edit wrote. `taken` when a rename meets
+   * another skill's name. With `expected`, only if the row still holds it:
+   * otherwise nothing is written and the answer is `changed`.
    */
-  save(
-    skill: BotSkillEntity,
-    /**
-     * Write only if the row still holds this body and author (and pin, when
-     * given), and, with `unusedSince`, has not been used at or after that
-     * instant: what a writer that read it unattended (the skill review, the
-     * curator) decided on. Otherwise nothing is written and the answer is
-     * `changed`.
-     */
-    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
-  ): Promise<BotSkillSaveOutcome>;
+  save(skill: BotSkillEntity, expected?: BotSkillExpected): Promise<BotSkillSaveOutcome>;
   /**
    * Notes that the skill of that name was used at `at` (`use_skill` read it,
    * a slash command ran it): what the curator reads as unused. Never moves

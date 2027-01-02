@@ -32,6 +32,10 @@ export const botSkillResponseSchema = z
     lastUsedAt: instantSchema
       .nullable()
       .meta({ description: 'When the bot read it or the person ran it last; null for never.' }),
+    revision: z.int().meta({
+      description:
+        'Goes up by one with each change of its name, description or body; a pin, an archive or who may run it leaves it. Send it as `baseRevision` with an edit.',
+    }),
     createdAt: instantSchema,
     updatedAt: instantSchema,
   })

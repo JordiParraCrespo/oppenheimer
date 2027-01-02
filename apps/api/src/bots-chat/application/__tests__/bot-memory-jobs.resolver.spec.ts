@@ -108,6 +108,7 @@ describe('BotSkillCurationResolver', () => {
         pinned: false,
         archivedAt: null,
         lastUsedAt,
+        revision: 1,
       },
     });
   }

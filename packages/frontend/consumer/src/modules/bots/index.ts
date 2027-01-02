@@ -21,7 +21,7 @@ export {
   type ChatgptLoginEntity,
   type ChatgptLoginState,
   type CreateBotSkillInput,
-  documentConflictRevision,
+  conflictRevision,
   documentOverBy,
   factOverBy,
   type IssuedBotRoutineWebhook,
@@ -64,6 +64,12 @@ export type {
   BotToolGrant,
   BotToolSetting,
 } from './bot-permissions.entity';
+export {
+  type BotSkillProblem,
+  type BotSkillWords,
+  skillProblem,
+  skillsInUse,
+} from './bot-skill-words';
 export { type BotUsageTotals, botUsageTotals, modelShares } from './bot-usage';
 export { BotsModule } from './bots.module';
 export { BotsRepository, type RoutinePage, type RoutinesFilter } from './bots.repository';

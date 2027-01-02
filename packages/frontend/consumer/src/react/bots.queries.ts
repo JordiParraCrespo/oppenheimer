@@ -692,7 +692,7 @@ export interface SaveBotDocumentVariables {
 
 /**
  * Save revision. A save over a revision somebody else saved since is refused
- * (`documentConflictRevision` reads the revision it is at), and the documents
+ * (`conflictRevision` reads the revision it is at), and the documents
  * are left as they are until the editor asks for them again. With the
  * connection down it fails at once and says so: waiting for it, a save would
  * read as on its way, and again after a reload, with nothing sending it.

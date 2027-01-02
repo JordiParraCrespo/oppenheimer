@@ -129,6 +129,32 @@ describe('BotSkillEntity', () => {
     restored.edit({ usedAt: new Date('2026-12-01T10:00:00Z') }, owner, NOW);
     expect(restored.lastUsedAt).toEqual(now);
   });
+
+  it.each([
+    [{ name: 'notes' }, true],
+    [{ description: 'Writes them.' }, true],
+    [{ body: '1. Write.' }, true],
+    [{ body: '1. Read the merged pull requests. ' }, false],
+    [{ pinned: true, modelInvocable: false }, false],
+  ])('makes a revision of %j: %s', (change, reworded) => {
+    const saved = skill();
+    expect(saved.reworded).toBe(false);
+    saved.edit(change, owner, NOW);
+    expect(saved.reworded).toBe(reworded);
+  });
+
+  it('starts a copy on another bot at its first revision, not yet used', () => {
+    const saved = skill();
+    const worn = BotSkillEntity.create({
+      id: saved.id,
+      props: { ...saved.getProps(), revision: 7, lastUsedAt: new Date() },
+    });
+    expect(worn.copyFor(testId('other'))).toMatchObject({
+      botId: 'other',
+      revision: 1,
+      lastUsedAt: null,
+    });
+  });
 });
 
 describe('storedAuthorOf', () => {

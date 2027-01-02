@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotAuthor } from '@oppenheimer/shared';
-import { None, Some } from 'oxide.ts';
+import { None, type Option, Some } from 'oxide.ts';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import { botSkillRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
@@ -43,6 +43,48 @@ function setup(
   return { skills, reword };
 }
 
+const at = (revision: number) =>
+  BotSkillEntity.create({
+    id: 'skill-1',
+    props: {
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      name: 'triage',
+      description: 'Sorts new issues.',
+      body: 'Label each issue.',
+      userInvocable: true,
+      modelInvocable: true,
+      source: 'bot',
+      pinned: false,
+      archivedAt: null,
+      lastUsedAt: null,
+      revision,
+    },
+  });
+
+/** A skill found at each of `reads` in turn, edited as a file. */
+function setupFile(
+  reads: Option<BotSkillEntity>[],
+  outcome: Awaited<ReturnType<BotSkillRepositoryPort['save']>> = 'saved',
+) {
+  const skills = {
+    findOneById: vi.fn<BotSkillRepositoryPort['findOneById']>(async () => reads.shift() ?? None),
+    save: vi.fn<BotSkillRepositoryPort['save']>(async () => outcome),
+  } satisfies Pick<BotSkillRepositoryPort, 'findOneById' | 'save'>;
+  const handler = new UpdateBotSkillCommandHandler(botSkillRepositoryFake(skills), CLOCK);
+  const edit = (baseRevision?: number) =>
+    handler.execute(
+      new UpdateBotSkillCommand({
+        scope,
+        botId: testId('bot-1'),
+        skillId: 'skill-1',
+        change: { body: 'Mine.' },
+        baseRevision,
+      }),
+    );
+  return { skills, edit };
+}
+
 describe('UpdateBotSkillCommandHandler', () => {
   it.each<[BotAuthor | undefined, BotAuthor]>([
     [undefined, 'user'],
@@ -64,5 +106,44 @@ describe('UpdateBotSkillCommandHandler', () => {
     await expect(setup(triage(), 'changed').reword()).rejects.toMatchObject({
       code: 'GENERIC.VERSION_CONFLICT',
     });
+  });
+});
+
+/**
+ * An edit over the revision the person read. What breaks this: words the bot
+ * wrote meanwhile replaced by a person who never saw them, or a refusal that
+ * does not say which revision the skill is at.
+ */
+describe('UpdateBotSkillCommandHandler, over a revision', () => {
+  it('writes over the revision that was read, and asks the row for it', async () => {
+    const { skills, edit } = setupFile([Some(at(3))]);
+    await edit(3);
+    expect(skills.save.mock.calls[0]?.[1]).toEqual({ revision: 3 });
+  });
+
+  it('writes nothing over a newer one, and says which it is', async () => {
+    const { skills, edit } = setupFile([Some(at(4))]);
+    const refused = await edit(3).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: 'BOTS_058', extensions: { revision: 4 } });
+    expect(skills.save).not.toHaveBeenCalled();
+  });
+
+  it('says which revision won when both wrote at once', async () => {
+    const { edit } = setupFile([Some(at(3)), Some(at(4))], 'changed');
+    await expect(edit(3)).rejects.toMatchObject({
+      code: 'BOTS_058',
+      extensions: { revision: 4 },
+    });
+  });
+
+  it('says the skill is gone when it was deleted meanwhile', async () => {
+    const { edit } = setupFile([Some(at(3))], 'changed');
+    await expect(edit(3)).rejects.toMatchObject({ code: 'BOTS_038' });
+  });
+
+  it('writes over any revision when none is given', async () => {
+    const { skills, edit } = setupFile([Some(at(9))]);
+    await edit();
+    expect(skills.save.mock.calls[0]?.[1]).toBeUndefined();
   });
 });

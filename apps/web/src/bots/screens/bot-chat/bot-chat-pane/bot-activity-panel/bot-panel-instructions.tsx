@@ -16,7 +16,7 @@ export function BotPanelInstructions({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const unsaved = useUnsavedFile(botId, document);
+  const unsaved = useUnsavedFile(botId, document.name, document.content);
 
   return (
     <ActivityPanelRow

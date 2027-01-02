@@ -12,5 +12,11 @@ export function BotPanelSoul({
   document: BotDocumentEntity;
   onOpen: () => void;
 }) {
-  return <BotSoulCard soul={document} unsaved={useUnsavedFile(botId, document)} onClick={onOpen} />;
+  return (
+    <BotSoulCard
+      soul={document}
+      unsaved={useUnsavedFile(botId, document.name, document.content)}
+      onClick={onOpen}
+    />
+  );
 }

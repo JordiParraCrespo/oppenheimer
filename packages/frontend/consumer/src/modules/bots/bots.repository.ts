@@ -626,7 +626,7 @@ export class BotsRepository {
   /**
    * A new revision over `baseRevision`. A save over a newer one is refused
    * with `BOTS_006`, carrying the revision it is at
-   * ({@link documentConflictRevision}).
+   * ({@link conflictRevision}).
    */
   saveDocument(
     id: string,

@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type { BotAuthor, BotId } from '@oppenheimer/shared';
+import type { BotSkillExpected } from '../../database/bot-skill.repository.port';
 import type { BotSkillChange } from '../../domain/skills/bot-skill.entity';
 
 export class UpdateBotSkillCommand extends CommandBase {
@@ -8,16 +9,19 @@ export class UpdateBotSkillCommand extends CommandBase {
   readonly botId: BotId;
   readonly skillId: string;
   readonly change: BotSkillChange;
-  /** Who changes it: a person in Settings (the default), or the bot through `save_skill`. */
+  /** Who changes it: a person in the console (the default), or the bot through `save_skill`. */
   readonly author?: BotAuthor;
   /**
-   * The body and author (and pin, when given) the writer read: the change is
-   * made only if the skill still holds them, else a `VersionConflictException`.
    * For a writer nobody watches, so it never writes over a person's edit made
-   * since. `unusedSince`: and only if nothing used the skill at or after that
-   * instant, so a skill a turn just used is not archived as unused.
+   * since: the change is made only if the skill still holds this, else a
+   * `VersionConflictException`.
    */
-  readonly expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date };
+  readonly expected?: Omit<BotSkillExpected, 'revision'>;
+  /**
+   * The revision a person edited it over: its words are not written over newer
+   * ones, and the refusal names the revision it is at.
+   */
+  readonly baseRevision?: number;
 
   constructor(props: CommandProps<UpdateBotSkillCommand>) {
     super(props);
@@ -27,5 +31,6 @@ export class UpdateBotSkillCommand extends CommandBase {
     this.change = props.change;
     this.author = props.author;
     this.expected = props.expected;
+    this.baseRevision = props.baseRevision;
   }
 }

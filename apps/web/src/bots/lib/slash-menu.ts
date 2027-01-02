@@ -1,3 +1,4 @@
+import { skillsInUse } from '@oppenheimer/frontend-consumer';
 import { leadThenFollow, type SlashCommand } from '@oppenheimer/frontend-web';
 import {
   BOT_BUILT_IN_COMMANDS,
@@ -81,7 +82,7 @@ function runnableCommands(
   const builtIns = BOT_BUILT_IN_COMMANDS.map((name) => row('built-in', name));
   if (!own) return { builtIns, skills: [] };
   // An archived skill runs nothing, and the API no longer reads its name as the bot's.
-  const inUse = own.filter((skill) => !skill.archived);
+  const inUse = skillsInUse(own);
   const shadowed = new Set(inUse.map((skill) => skill.name));
   const skills = [
     ...BOT_RUNNABLE_BUILT_IN_SKILL_NAMES.filter((name) => !shadowed.has(name)).map((name) =>

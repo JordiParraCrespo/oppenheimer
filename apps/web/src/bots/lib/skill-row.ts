@@ -1,7 +1,11 @@
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
 
+/** Who runs a skill: the person and the bot, or one of them. */
+export const SKILL_RUN_BY = ['both', 'onlyYou', 'onlyBot'] as const;
+export type SkillRunBy = (typeof SKILL_RUN_BY)[number];
+
 /** Who runs a skill, as its row's tag reads: none when both the person and the bot do. */
-export type SkillKind = 'onlyYou' | 'onlyBot' | null;
+export type SkillKind = Exclude<SkillRunBy, 'both'> | null;
 
 /** How a skill's row reads: who saved it, and a tag when only one side runs it. */
 export interface SkillRowModel {

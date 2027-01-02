@@ -60,6 +60,7 @@ const PAGES = [
   { revisions: [revisionOf('You are the first.', 1)], nextCursor: null },
 ];
 const bots = {
+  findSkills: async () => [],
   findDocuments: async () => {
     if (readFails) throw Object.assign(new Error('down'), { status: 500 });
     await readWaitsFor;
@@ -99,6 +100,7 @@ const open = async ({ file = 'soul' as BotDocumentName, botId = 'bot-1' } = {}) 
             full={false}
             onFullChange={() => undefined}
             onFileChange={() => undefined}
+            onSkillAdded={() => undefined}
             onClose={() => undefined}
           />
         </Suspense>
@@ -201,6 +203,25 @@ describe('BotFileEditor', () => {
       expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', false),
     );
     expect(editor().state.sliceDoc()).toBe('You are Juno. One. Two.');
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'You are Juno. One. Two.', 4),
+    );
+  });
+
+  // What breaks this: what the bot wrote right after the save, replaced by the next one unseen.
+  it('keeps what was typed meanwhile over its own revision, though the answer has a newer one', async () => {
+    saveDocument = async (_content, base) => soul('The bot wrote this.', base + 2);
+    const answer = holdTheSave();
+    await open();
+    type(' One.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    type(' Two.');
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', false),
+    );
     press(SAVE);
     await waitFor(() =>
       expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'You are Juno. One. Two.', 4),
@@ -698,6 +719,7 @@ describe('BotFileEditor', () => {
     expect(screen.getByRole('alert').textContent).toBe('bots.chat.file.tooLong 1');
     expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', true);
     key('s', { ctrlKey: true });
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(saved).not.toHaveBeenCalled();
   });
 

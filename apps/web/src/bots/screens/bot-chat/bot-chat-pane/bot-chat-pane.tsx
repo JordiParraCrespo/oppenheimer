@@ -168,7 +168,7 @@ export function BotChat({
               ) : null}
               {open ? (
                 <BotFileBeside
-                  key={open.file}
+                  key={open.editor}
                   botId={bot.id}
                   botName={bot.name}
                   file={open.file}
@@ -176,6 +176,7 @@ export function BotChat({
                   full={open.full}
                   onFullChange={side.setFull}
                   onFileChange={side.switchFile}
+                  onSkillAdded={side.skillAdded}
                   onClose={side.close}
                 />
               ) : null}

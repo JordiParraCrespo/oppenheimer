@@ -7,14 +7,22 @@ import { useTranslation } from 'react-i18next';
 export function DeleteBotSkillDialog({
   botId,
   skill,
+  onDeleted,
   onClose,
 }: {
   botId: string;
   skill: BotSkillEntity;
+  /** Before it closes, once the skill is gone. */
+  onDeleted?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const remove = useDeleteBotSkill({ onSuccess: onClose });
+  const remove = useDeleteBotSkill({
+    onSuccess: () => {
+      onDeleted?.();
+      onClose();
+    },
+  });
 
   return (
     <ConfirmDialog

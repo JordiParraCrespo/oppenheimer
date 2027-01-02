@@ -1,5 +1,5 @@
 import { storedTexts } from '@oppenheimer/frontend-web';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
+import type { OpenFile } from '../../../../lib/document-files';
 
 /** What was typed in a file and not saved, and the revision it was typed over. */
 export interface FileDraft {
@@ -14,7 +14,7 @@ export interface FileDraft {
  */
 export const fileDrafts = storedTexts('oppenheimer.bot-file-draft.');
 
-export function fileDraftId(botId: string, file: BotDocumentName): string {
+export function fileDraftId(botId: string, file: OpenFile): string {
   return `${botId}.${file}`;
 }
 
@@ -30,10 +30,10 @@ export function readFileDraft(kept: string): FileDraft | null {
   return { base, content: kept.slice(end + 1) };
 }
 
-/** What `kept` holds that the file does not say yet; null when the two read the same. */
-export function unsavedDraft(kept: string, saved: string): FileDraft | null {
+/** What `kept` holds that the file does not say yet; null when the two read the `same`. */
+export function unsavedDraft(kept: string, saved: string, same = sameText): FileDraft | null {
   const draft = readFileDraft(kept);
-  return draft && !sameText(draft.content, saved) ? draft : null;
+  return draft && !same(draft.content, saved) ? draft : null;
 }
 
 /** Line ends aside, which the editor writes in one kind through the whole file. */

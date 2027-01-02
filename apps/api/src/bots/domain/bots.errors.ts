@@ -341,4 +341,13 @@ export const BotErrors = {
     message: 'The memory was changed since it was loaded',
     httpStatus: 409,
   },
+  /**
+   * The skill's words were written since the revision a person edited it over,
+   * by the bot or in another tab. The `revision` extension is the one it is at.
+   */
+  SKILL_CONFLICT: {
+    code: 'BOTS_058',
+    message: 'The skill was changed since it was loaded',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

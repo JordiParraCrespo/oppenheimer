@@ -9,11 +9,11 @@ import { Skeleton } from './skeleton';
  * what is done to the text, and the paper under them is the only part that scrolls. The paper
  * keeps the same room at both edges for its scrollbar, so nothing moves as the file grows.
  *
- * - `FileEditorBar`: 56px. The state truncates; the file's name and the controls never do.
+ * - `FileEditorBar`: 56px. The state truncates, then a long name; the controls never do.
  * - `FileEditorToolbar`: one line; on a phone it scrolls sideways.
  * - `FileEditorPaper`: the text's measure, centred once the pane is wider.
  * - `FileEditorNote`: a card over the text that is not part of the file: what the
- *   file is for, or which earlier revision this is and what to do with it.
+ *   file is for, or which earlier revision this is, or that it is archived, and what to do with it.
  * - `FileEditorLines` and `FileEditorLine`: a file that is a list of separate
  *   things (a bot's memory), each a bulleted line written in place that grows
  *   with its text, its `note` under it; `FileEditorLineSkeleton` is one still loading.

@@ -17,6 +17,7 @@ export class BotSkillResponseMapper implements ResponseMapper<BotSkillEntity, Bo
     dto.pinned = entity.pinned;
     dto.archivedAt = entity.archivedAt?.toISOString() ?? null;
     dto.lastUsedAt = entity.lastUsedAt?.toISOString() ?? null;
+    dto.revision = entity.revision;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

@@ -11,7 +11,7 @@ import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { QueryState } from '@oppenheimer/frontend-web';
 import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BotFile } from '../../../../lib/document-files';
+import type { OpenFile } from '../../../../lib/document-files';
 import { BotPanelActivity } from './bot-panel-activity';
 import { BotPanelFiles } from './bot-panel-files';
 import { BotPanelFilesSkeleton } from './bot-panel-files-skeleton';
@@ -20,6 +20,7 @@ import { BotPanelMemory } from './bot-panel-memory';
 import { BotPanelPermissions } from './bot-panel-permissions';
 import { BotPanelSkeleton } from './bot-panel-skeleton';
 import { BotPanelSkills } from './bot-panel-skills';
+import { BotPanelSkillsSkeleton } from './bot-panel-skills-skeleton';
 import { PANEL_TABS, type PanelTab } from './lib/panel-tabs';
 
 const TAB_ICONS = {
@@ -32,8 +33,8 @@ const TAB_ICONS = {
  * The bot beside its chat: its face, name and state, then a tab for what it
  * is doing, what it may do on its own, and its files: who it is, its rules,
  * what it remembers and its skills. Only what the tab lists scrolls. The last
- * two tabs are read when first opened. A file opens beside the chat; a
- * skill leads to its settings page.
+ * two tabs are read when first opened. A file, a skill among them, opens
+ * beside the chat.
  */
 export function BotActivityPanel({
   bot,
@@ -45,7 +46,7 @@ export function BotActivityPanel({
   bot: BotEntity;
   onOpenFeed: () => void;
   onOpenSession: (sessionId: string) => void;
-  onOpenFile: (file: BotFile) => void;
+  onOpenFile: (file: OpenFile) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<PanelTab>('activity');
@@ -111,11 +112,11 @@ export function BotActivityPanel({
             </ActivityPanelSection>
             <QueryState>
               <QueryState.Pending>
-                <BotPanelSkeleton />
+                <BotPanelSkillsSkeleton />
               </QueryState.Pending>
               <QueryState.Error fallback={t('bots.settings.skills.loadFailed')} />
               <QueryState.Data>
-                <BotPanelSkills botId={bot.id} />
+                <BotPanelSkills botId={bot.id} onOpenFile={onOpenFile} />
               </QueryState.Data>
             </QueryState>
           </>

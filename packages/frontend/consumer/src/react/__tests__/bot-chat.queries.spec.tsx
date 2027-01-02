@@ -265,7 +265,8 @@ describe('useBotLive', () => {
     // An open /usage card counts the turn that just ended.
     expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'usage']);
     expect(chat.invalidated).toContainEqual(APPROVALS);
-    // The turn may have changed a file of the bot's or what it remembers.
+    // The turn may have changed a file of the bot's, a skill or what it remembers.
+    expect(chat.invalidated).toContainEqual([...botsKeys.skillList('bot-1')]);
     expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'documents']);
     expect(chat.invalidated).toContainEqual(['bots', 'detail', 'bot-1', 'memory', 'list']);
     expect(result.current.text).toEqual({ t1: 'Done' });

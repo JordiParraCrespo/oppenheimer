@@ -55,6 +55,7 @@ let undoFails: boolean;
 let dream: { latest: { undoneAt: Date | null } | null; pending: boolean } | null;
 const bot = botEntity({ id: 'bot-1', name: 'Juno', learnAutomatically: true });
 const bots = {
+  findSkills: async () => [],
   findById: async () => bot,
   findMemory: async () => {
     await reads;
@@ -119,6 +120,7 @@ const open = async () => {
             full={false}
             onFullChange={() => undefined}
             onFileChange={() => undefined}
+            onSkillAdded={() => undefined}
             onClose={() => undefined}
           />
         </Suspense>

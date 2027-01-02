@@ -236,6 +236,8 @@ export class BotSkillEntity {
     public readonly pinned = false,
     /** When it was archived: not listed to the bot, not runnable; null while in use. */
     public readonly archivedAt: Date | null = null,
+    /** How many times its name, description or steps were written. */
+    public readonly revision = 1,
   ) {}
 
   /** Put away by the curator or the person: Settings lists it apart, with Restore. */
@@ -260,11 +262,14 @@ export interface CreateBotSkillInput {
 
 /**
  * A change to a skill; what is left out stays. `pinned` keeps it out of the
- * curator; `archived` puts it away or brings it back.
+ * curator; `archived` puts it away or brings it back. With the
+ * `baseRevision` its words were typed over, as a skill's file sends it, newer
+ * ones are never replaced unseen.
  */
 export type UpdateBotSkillInput = Partial<CreateBotSkillInput> & {
   pinned?: boolean;
   archived?: boolean;
+  baseRevision?: number;
 };
 
 /** A change to a fact: its words, its tier or its scope; what is left out stays. */
@@ -307,17 +312,17 @@ export function documentOverBy(content: string): number {
   return Math.max(0, content.length - BOT_DOCUMENT_MAX);
 }
 
-/** The code the API answers a save over a newer revision with. */
-const DOCUMENT_CONFLICT = 'BOTS_006';
+/** The codes the API answers a save over a newer revision with: a document's, and a skill's. */
+const REVISION_CONFLICTS: readonly unknown[] = ['BOTS_006', 'BOTS_058'];
 
 /**
- * The revision a document is at now, when `error` is the API refusing a save
+ * The revision a document or a skill is at now, when `error` is the API refusing a save
  * because somebody saved it since the editor loaded it; `null` for any other
  * failure. The problem document carries it as `revision`.
  */
-export function documentConflictRevision(error: unknown): number | null {
+export function conflictRevision(error: unknown): number | null {
   const appError = error as Partial<AppError> | null;
-  if (!appError || appError.code !== DOCUMENT_CONFLICT) return null;
+  if (!appError || !REVISION_CONFLICTS.includes(appError.code)) return null;
   const revision = appError.problem?.revision;
   return typeof revision === 'number' ? revision : null;
 }

@@ -38,6 +38,9 @@ export const botsKeys = {
   personFacts: () => [...botsKeys.personMemory(), 'facts'] as const,
   skills: (id: string) => [...botsKeys.detail(id), 'skills'] as const,
   skillList: (id: string) => [...botsKeys.skills(id), 'list'] as const,
+  /** A save on its way from a skill's file, as `documentSave` is one of a document. */
+  skillSave: (id: string, skillId: string | null) =>
+    [...botsKeys.skills(id), skillId ?? 'new', 'save'] as const,
   permissions: (id: string) => [...botsKeys.detail(id), 'permissions'] as const,
   // Settings → Computer: read off the home host each time, never announced.
   computer: (id: string) => [...botsKeys.detail(id), 'computer'] as const,

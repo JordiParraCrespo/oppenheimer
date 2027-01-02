@@ -18374,7 +18374,7 @@
     },
     "/api/v1/bots/{id}/skills/{skillId}": {
       "patch": {
-        "description": "A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.",
+        "description": "A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused. With `baseRevision`, nothing is written over a skill whose words changed since that revision.",
         "operationId": "updateBotSkill",
         "parameters": [
           {
@@ -18456,7 +18456,7 @@
             }
           },
           "409": {
-            "description": "BOTS_039 — The name is taken",
+            "description": "BOTS_058 — The skill was changed since `baseRevision`\n\nBOTS_039 — The name is taken",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45155,6 +45155,12 @@
             "description": "When the bot read it or the person ran it last; null for never.",
             "nullable": true
           },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Goes up by one with each change of its name, description or body; a pin, an archive or who may run it leaves it. Send it as `baseRevision` with an edit."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -45177,6 +45183,7 @@
           "pinned",
           "archivedAt",
           "lastUsedAt",
+          "revision",
           "createdAt",
           "updatedAt"
         ]
@@ -45398,6 +45405,11 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         }
       },

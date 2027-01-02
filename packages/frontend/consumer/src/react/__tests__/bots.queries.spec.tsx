@@ -23,6 +23,7 @@ import {
 } from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
+import { useBotSkillSave, useSuspenseBotSkills, useUpdateBotSkill } from '../bot-skills.queries';
 import { botsKeys } from '../bots.keys';
 import {
   useAddBotFact,
@@ -350,6 +351,19 @@ describe('a bot’s files, saved and reverted', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('reads the skills again as the connection returns, after a read that failed without it', async () => {
+    const findSkills = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]);
+    const { queryClient, wrapper } = setupFiles({ findSkills });
+    queryClient.setQueryData(botsKeys.skillList('bot-1'), []);
+    const { result } = renderHook(() => useSuspenseBotSkills('bot-1'), { wrapper });
+    onlineManager.setOnline(false);
+    await act(() => queryClient.invalidateQueries({ queryKey: botsKeys.skillList('bot-1') }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
   // What breaks this: a write that waits, said to be on its way, and sent later over newer words.
   it('fails at once with the connection down, saving or reverting', async () => {
     onlineManager.setOnline(false);
@@ -366,5 +380,40 @@ describe('a bot’s files, saved and reverted', () => {
     await waitFor(() => expect(result.current.file.save.isError).toBe(true));
     await waitFor(() => expect(result.current.revert.isError).toBe(true));
     expect(result.current.file.saving).toBe(false);
+  });
+
+  it('says that a skill is being saved of that skill alone', async () => {
+    const { wrapper } = setupFiles({ updateSkill: () => new Promise(() => {}) });
+    const { result } = renderHook(
+      () => ({
+        one: useBotSkillSave('bot-1', 's1'),
+        other: useBotSkillSave('bot-1', 's2'),
+        added: useBotSkillSave('bot-1', null),
+      }),
+      { wrapper },
+    );
+    act(() =>
+      result.current.one.save.mutate({ skillId: 's1', change: { body: 'x', baseRevision: 1 } }),
+    );
+    await waitFor(() => expect(result.current.one.saving).toBe(true));
+    expect(result.current.other.saving).toBe(false);
+    expect(result.current.added.saving).toBe(false);
+  });
+
+  it('fails a change to a skill at once with the connection down', async () => {
+    onlineManager.setOnline(false);
+    const offline = () => Promise.reject(new Error('offline'));
+    const { wrapper } = setupFiles({ updateSkill: offline });
+    const { result } = renderHook(
+      () => ({ words: useBotSkillSave('bot-1', 's1'), menu: useUpdateBotSkill() }),
+      { wrapper },
+    );
+    act(() => {
+      result.current.words.save.mutate({ skillId: 's1', change: { body: 'x', baseRevision: 1 } });
+      result.current.menu.mutate({ id: 'bot-1', skillId: 's1', pinned: true });
+    });
+    await waitFor(() => expect(result.current.words.save.isError).toBe(true));
+    await waitFor(() => expect(result.current.menu.isError).toBe(true));
+    expect(result.current.words.saving).toBe(false);
   });
 });
