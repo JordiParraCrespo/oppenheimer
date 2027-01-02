@@ -79,7 +79,7 @@ describe('BotGithubAskResolver.owner', () => {
 
   it('knows nobody without an owner, or once the owner left the workspace', async () => {
     const execute = vi.fn(async (_query: unknown) => '583231');
-    const asks = (userId: string | null, scope: GithubAskOwner['scope'] | null) =>
+    const asks = (userId: GithubAskOwner['userId'] | null, scope: GithubAskOwner['scope'] | null) =>
       new BotGithubAskResolver(
         workspaceLookupFake({ ownerOf: async () => userId }),
         botOwnerScopeResolverFake({ resolve: async () => scope }),
