@@ -2,6 +2,7 @@ import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { apiTokenContext } from '../../../../api-tokens/__tests__/credential-context.spec-support';
 import { IssueSharedAttachTicketHttpController } from '../commands/issue-shared-attach-ticket/issue-shared-attach-ticket.http.controller';
 import { FindSharedSessionHttpController } from '../queries/find-shared-session/find-shared-session.http.controller';
 
@@ -13,7 +14,7 @@ import { FindSharedSessionHttpController } from '../queries/find-shared-session/
 
 const viewer = { userId: testId<UserId>('u-guest'), email: 'ada@example.com', emailVerified: true };
 const resourceScope = { organizationIds: [testId<OrganizationId>('org-1')] };
-const scope = { credentialType: 'api_token' as const, scopes: [], resourceScope };
+const scope = apiTokenContext({ resourceScope });
 const body = { slug: 'an-address' };
 
 describe('a credential pinned to an organization, on the routes that open a share', () => {

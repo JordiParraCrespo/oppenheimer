@@ -78,6 +78,8 @@ guard nothing to compare. Its handler takes the credential's `resourceScope` and
 across organizations filters by it. `organizations/__tests__/pinned-credential.spec.ts`
 fails for a controller of that module that neither names its
 organization nor hands on the `resourceScope`; that the handler asks is a case to add there.
+Outside that module, the use case compares the row's organization with
+`isOrganizationAllowed` itself, as `SessionShareAccessResolver` does.
 
 Use `@AllowAnyScope()` only for routes that expose nothing but the caller's own
 identity, its own work, or data already served to anonymous callers. Each one
