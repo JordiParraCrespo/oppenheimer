@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { API_URL } from '../../playwright.config';
-import { getSession, newContext, signedUpContext } from '../../support/auth';
+import { getSession, newContext, signedUpContext, signIn } from '../../support/auth';
 
 /**
  * Mints a token for the signed-in caller and returns the one-time secret.
@@ -218,6 +218,14 @@ test.describe('A token pinned to one organization', () => {
     const renamed = await asToken.patch(inside, { data: { name: 'After' } });
     expect(renamed.status(), await renamed.text()).toBe(200);
     await asToken.dispose();
+
+    // What the token did is not what its owner had open.
+    const again = await newContext();
+    expect((await signIn(again, user.email, user.password)).status()).toBe(200);
+    const { session: next } = (await (await getSession(again)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    expect(next.activeOrganizationId).toBe(other);
   });
 });
 

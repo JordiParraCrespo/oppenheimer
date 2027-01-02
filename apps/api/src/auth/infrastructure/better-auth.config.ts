@@ -426,7 +426,8 @@ export const auth = betterAuth({
               // session row that remembers, hence the fallback.
               //
               // A session minted for a pinned credential names its organization
-              // already, and that one is kept.
+              // already, and that one is kept. What its person
+              // had open is read from their own sessions alone.
               //
               // The workspace is one the user belongs to, falling back to the
               // organization's default, so the session never points at a team
@@ -456,6 +457,7 @@ export const auth = betterAuth({
                              SELECT s."activeOrganizationId"
                                FROM "session" s
                               WHERE s."userId" = $1
+                                AND s."delegated" = false
                                 AND s."activeOrganizationId" IS NOT NULL
                               ORDER BY s."updatedAt" DESC
                               LIMIT 1

@@ -191,7 +191,8 @@ inject nothing, and anything they do reach for is reached for directly.
 A read is allowed to stay a query on Better Auth's own pool. `session.create.before`
 is the standing example: it picks the organization a returning user lands in,
 it has to answer before the session row is written, and getting it wrong costs
-a redirect. Keep such a query in one labelled block that says what it decides.
+a redirect. It also keeps the organization a pinned credential's session already
+names, where a mistake breaks that credential's calls. Keep such a query in one labelled block that says what it decides.
 
 A **write that encodes a product rule** — what an account is owed, what it may
 do, what it belongs to — never goes in a hook. That is how the personal

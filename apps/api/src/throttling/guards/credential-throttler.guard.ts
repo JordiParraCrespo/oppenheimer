@@ -21,7 +21,7 @@ type HandleRequestProps = Parameters<ThrottlerGuard['handleRequest']>[0];
  * - a bearer credential or `x-api-key` → `cred:<digest>`, one bucket per secret and
  *   never the secret itself (a host's single-use assertion is bucketed by its host, a
  *   session token by the token, however the bearer writes it);
- * - a session cookie whose signature verifies → `session:<digest>`;
+ * - a session cookie whose signature verifies → the bucket its token has as a bearer;
  * - otherwise the user id, when this guard runs after authentication, then the IP.
  *
  * A digest bucket costs nothing to open, so made-up bearer strings would get a fresh
@@ -63,7 +63,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
 
   protected async getTracker(request: ScopedRequest): Promise<string> {
     const credentialKey = await this.credentialKeyOf(request);
-    if (credentialKey) return credentialKey;
+    if (credentialKey) return credentialKey.replace(/^session:/, 'cred:');
 
     // Populated only when this guard is applied at route level, after
     // authentication. On the global path it is still undefined here.

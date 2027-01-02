@@ -265,8 +265,10 @@ would do its work before deciding whether to shed the request
 - a bearer or `x-api-key` → `cred:<sha256 prefix>`, one bucket per secret (a
   host's single-use assertion is bucketed by the host it resolves to, a session
   token by the token, signed or not);
-- a Better Auth session cookie whose signature verifies → `session:<digest>`,
-  one bucket per signed-in browser rather than one per office NAT;
+- a Better Auth session cookie whose signature verifies → the same bucket as
+  its token as a bearer, one per signed-in browser rather than one per office
+  NAT (`rateLimitKey` answers `session:<digest>` for it, which the auth-failure
+  brake skips);
 - otherwise the user id (when applied after authentication), then the IP.
 
 The default IP tracker is wrong for every machine caller — a relay forwards
