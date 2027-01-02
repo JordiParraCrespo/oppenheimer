@@ -9,6 +9,7 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotPermissionRuleRepositoryPort } from '../../database/bot-permission-rule.repository.port';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
+import { groupRows } from '../../domain/approvals/bot-tool-group.policy';
 import {
   type BotPermissionsView,
   permissionsOf,
@@ -17,7 +18,7 @@ import {
 import { FindBotPermissionsQuery } from './find-bot-permissions.query';
 
 /**
- * A bot's Settings → Permissions: every tool the catalog
+ * What a bot may do: each group of tools as one choice, every tool the catalog
  * has, with where it stands for this bot (its owner's setting, else the
  * preset's default), the standing grants and the rules. A bot in another
  * workspace is one that does not exist (`BOTS_001`).
@@ -48,9 +49,11 @@ export class FindBotPermissionsQueryHandler
         traits,
       })),
     );
+    const rows = toolRows(listed, permissionsOf(settings, rules), bot.permission);
     return {
       preset: bot.permission,
-      rows: toolRows(listed, permissionsOf(settings, rules), bot.permission),
+      groups: groupRows(rows),
+      rows,
       grants: settings.filter((setting) => setting.subject !== null),
       rules,
     };

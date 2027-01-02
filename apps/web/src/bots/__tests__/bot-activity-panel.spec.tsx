@@ -7,17 +7,18 @@ import {
   type SessionEntity,
 } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotPanelActivity } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-activity';
 
 /**
  * The activity panel draws each read as it lands and says nothing happened
- * only once all four (the chat, the sessions, the follow-ups, the routines) have answered
- * with nothing. What breaks this: a read still on its way counted as an empty
+ * only once all three (the chat, the sessions, the follow-ups) have answered
+ * with nothing. The scheduled tasks are a section of their own, said whole by
+ * their own read. What breaks this: a read still on its way counted as an empty
  * one, so the panel says the bot has done nothing and then takes it back. The
  * reads run through the real queries; only the repository under them is given.
  */
@@ -28,6 +29,7 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => () => undefined,
   Link: ({ to, params, ...props }: { to: string; params: { botId: string } }) => (
     <a href={to.replace('$botId', params.botId)} {...props} />
   ),
@@ -98,7 +100,7 @@ function held<T>(): Held<T> {
   return { promise, resolve, reject };
 }
 
-/** The four reads, each held open until a spec answers it. */
+/** The reads, each held open until a spec answers it. */
 let chat: Held<BotConversationEntity>;
 let followUps: Held<BotFollowUpPage>;
 let routines: Held<ListPageOf<BotRoutineEntity>>;
@@ -109,9 +111,11 @@ const onOpenSession = vi.fn();
 const findFollowUps = vi.fn(() => followUps.promise);
 const findRoutines = vi.fn(() => routines.promise);
 const repository = { findConversation: () => chat.promise, findFollowUps, findRoutines };
-const app = {
-  container: { get: () => ({ ...repository, findAll: () => sessions.promise }) },
-} as unknown as OppenheimerApp;
+const app = kernelResolving((token) =>
+  token === 'ErrorReportingService'
+    ? { capture: () => undefined }
+    : { ...repository, findAll: () => sessions.promise },
+);
 
 /** Lets what was just settled reach the panel: the query client tells its readers on a timer. */
 const settle = (answer: () => void) =>
@@ -134,6 +138,7 @@ beforeEach(() => {
           botId="bot-1"
           onOpenFeed={() => undefined}
           onOpenSession={onOpenSession}
+          onAskInChat={() => undefined}
         />
       </OppenheimerProvider>
     </QueryClientProvider>,
@@ -148,9 +153,9 @@ afterEach(() => {
 });
 
 describe('BotPanelActivity', () => {
-  it('draws nothing while its reads are on their way', async () => {
+  it('draws only the tasks’ heading while its reads are on their way', async () => {
     await settle(() => undefined);
-    expect(document.body.textContent).toBe('');
+    expect(document.body.textContent).toBe('bots.chat.panel.tasks.title');
   });
 
   const lands = {
@@ -160,20 +165,17 @@ describe('BotPanelActivity', () => {
     sessions: () => sessions.resolve([]),
   };
   it.each([
-    ['chat', 'sessions', 'followUps', 'routines'],
-    ['chat', 'sessions', 'routines', 'followUps'],
-    ['followUps', 'routines', 'chat', 'sessions'],
-    ['sessions', 'followUps', 'routines', 'chat'],
+    ['chat', 'sessions', 'followUps'],
+    ['followUps', 'chat', 'sessions'],
+    ['sessions', 'followUps', 'chat'],
   ] as const)(
-    'says nothing happened only once %s, %s, %s and %s answered with nothing',
-    async (a, b, c, d) => {
+    'says nothing happened only once %s, %s and %s answered with nothing',
+    async (a, b, c) => {
       await settle(lands[a]);
       expect(screen.queryByText(EMPTY)).toBeNull();
       await settle(lands[b]);
       expect(screen.queryByText(EMPTY)).toBeNull();
       await settle(lands[c]);
-      expect(screen.queryByText(EMPTY)).toBeNull();
-      await settle(lands[d]);
       expect(screen.getByText(EMPTY)).toBeTruthy();
     },
   );
@@ -220,19 +222,17 @@ describe('BotPanelActivity', () => {
     expect(findRoutines).toHaveBeenCalledTimes(1);
   });
 
-  it('says the routines failed, and nothing of an empty bot while they are read again', async () => {
+  it('says the tasks failed in their own place, and leaves the rest as it is', async () => {
     await settle(lands.chat);
-    await settle(lands.sessions);
-    await settle(lands.followUps);
+    await settle(() => followUps.resolve(FOLLOW_UPS));
     await settle(() => routines.reject(refused()));
-    expect(screen.getByRole('alert').textContent).toContain(FAILED);
-    expect(screen.queryByText(EMPTY)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('bots.chat.panel.tasks.loadFailed');
+    expect(screen.getByText('the deploy')).toBeTruthy();
 
     routines = held();
     await settle(() => fireEvent.click(screen.getByRole('button', { name: 'common.retry' })));
-    expect(screen.queryByText(EMPTY)).toBeNull();
-    await settle(lands.routines);
-    expect(screen.getByText(EMPTY)).toBeTruthy();
+    await settle(() => routines.resolve(ROUTINES));
+    expect(screen.getByText('Morning brief')).toBeTruthy();
     expect(findFollowUps).toHaveBeenCalledTimes(1);
   });
 

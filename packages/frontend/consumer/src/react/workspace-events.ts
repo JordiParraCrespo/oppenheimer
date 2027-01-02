@@ -118,6 +118,13 @@ const REFRESHES: RefreshTable = {
       announcesEvery: false,
       catchUp: false,
     },
+    // A yes that stands changes what the bot may do.
+    {
+      prefix: botsKeys.details(),
+      key: (e) => botsKeys.permissions(e.botId),
+      announcesEvery: false,
+      catchUp: false,
+    },
   ],
   // Every notice a bot sends raises it: the Inbox's list across bots. The
   // bot's chat shows no notice, so it has nothing to refresh.

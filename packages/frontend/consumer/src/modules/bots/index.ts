@@ -62,6 +62,7 @@ export type {
   BotPermissionRule,
   BotPermissionsEntity,
   BotToolGrant,
+  BotToolGroupTools,
   BotToolSetting,
 } from './bot-permissions.entity';
 export {

@@ -44,7 +44,7 @@ export class FindBotPermissionsHttpController {
   @ApiOperation({
     summary: "A bot's permissions",
     description:
-      'Every tool with where it stands for the bot (Allow, Ask or Off: its owner’s setting, else the preset’s default), the standing grants for single things, and the plain-language rules a reviewer reads before an asking call.',
+      'Each group of tools as one choice (null while its tools stand apart), every tool with where it stands for the bot (Allow, Ask or Off: its owner’s setting, else the preset’s default), the standing grants for single things, and the plain-language rules a reviewer reads before an asking call.',
   })
   @ApiResponse({ status: 200, type: BotPermissionsResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

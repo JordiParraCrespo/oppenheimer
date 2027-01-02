@@ -5,6 +5,7 @@ import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
+import { lockBot } from './bot-lock.repository';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { BotToolPermissionOrmEntity } from './bot-tool-permission.orm-entity';
 import type { BotToolPermissionRepositoryPort } from './bot-tool-permission.repository.port';
@@ -56,19 +57,58 @@ export class BotToolPermissionRepository
   }
 
   async setDecision(permission: BotToolPermissionEntity): Promise<'saved' | 'missing'> {
-    return upsertDecisionWithin(this.dataSource.manager, this.mapper.toPersistence(permission));
+    return this.dataSource.transaction((manager) =>
+      upsertDecisionWithin(manager, this.mapper.toPersistence(permission)),
+    );
   }
 
   async clearDecision(organizationId: OrganizationId, botId: BotId, tool: string): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .delete()
-      .from(BotToolPermissionOrmEntity)
-      .where(
-        '"organizationId" = :organizationId AND "botId" = :botId AND "tool" = :tool AND "subjectKind" IS NULL',
-        { organizationId, botId, tool },
-      )
-      .execute();
+    await this.dataSource.transaction(async (manager) => {
+      if (!(await lockBot(manager, { organizationId, botId }))) return;
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(BotToolPermissionOrmEntity)
+        .where(
+          '"organizationId" = :organizationId AND "botId" = :botId AND "tool" = :tool AND "subjectKind" IS NULL',
+          { organizationId, botId, tool },
+        )
+        .execute();
+    });
+  }
+
+  async replaceDecisions(
+    { organizationId, botId }: { organizationId: OrganizationId; botId: BotId },
+    tools: readonly string[],
+    decide: (held: BotToolPermissionEntity[]) => readonly BotToolPermissionEntity[],
+  ): Promise<'saved' | 'missing'> {
+    return this.dataSource.transaction(async (manager) => {
+      // The bot's row first, which every write of a decision takes: what is read here is what is replaced.
+      if (!(await lockBot(manager, { organizationId, botId }))) return 'missing';
+      const permissions = decide(
+        await this.newestFirst(
+          manager
+            .createQueryBuilder(BotToolPermissionOrmEntity, 'permission')
+            .where('permission.organizationId = :organizationId AND permission.botId = :botId', {
+              organizationId,
+              botId,
+            }),
+        ),
+      );
+      await manager.query(
+        `DELETE FROM bot_tool_permission
+          WHERE "organizationId" = $1 AND "botId" = $2 AND "tool" = ANY($3)
+            AND "subjectKind" IS NULL`,
+        [organizationId, botId, tools],
+      );
+      if (permissions.length > 0) {
+        await manager.insert(
+          BotToolPermissionOrmEntity,
+          permissions.map((permission) => this.mapper.toPersistence(permission)),
+        );
+      }
+      return 'saved';
+    });
   }
 
   async deleteGrant(scope: AccessScope, botId: BotId, grantId: string): Promise<boolean> {
@@ -83,26 +123,25 @@ export class BotToolPermissionRepository
 }
 
 /**
- * A tool's own decision, replacing the one it had, in one statement: written
- * only while the bot exists, and over the tool's own row
- * (`UQ_bot_tool_permission`, `NULLS NOT DISTINCT`) when it has one. An INSERT
- * comes back as its rows: none means the bot is gone. Shared with the
- * approval that sets it ("Always allow").
+ * A tool's own decision, replacing the one it had: written over the tool's own
+ * row (`UQ_bot_tool_permission`, `NULLS NOT DISTINCT`) when it has one. It
+ * locks the bot row first, as a group's choice does, so the two never wait on
+ * each other and neither misses the other. Run inside the caller's
+ * transaction; shared with the approval that sets it ("Always allow").
  */
 export async function upsertDecisionWithin(
   manager: EntityManager,
   record: BotToolPermissionOrmEntity,
 ): Promise<'saved' | 'missing'> {
-  const rows: { id: string }[] = await manager.query(
+  if (!(await lockBot(manager, record))) return 'missing';
+  await manager.query(
     `INSERT INTO bot_tool_permission
        (id, "organizationId", "botId", "tool", "decision", "createdByUserId")
-     SELECT $1, $2, $3, $4, $5, $6
-      WHERE EXISTS (SELECT 1 FROM bot WHERE "organizationId" = $2 AND id = $3)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT ("botId", "tool", "subjectKind", "subjectKey")
      DO UPDATE SET "decision" = EXCLUDED."decision",
                    "createdByUserId" = EXCLUDED."createdByUserId",
-                   "updatedAt" = now()
-     RETURNING id`,
+                   "updatedAt" = now()`,
     [
       record.id,
       record.organizationId,
@@ -112,7 +151,7 @@ export async function upsertDecisionWithin(
       record.createdByUserId,
     ],
   );
-  return rows.length > 0 ? 'saved' : 'missing';
+  return 'saved';
 }
 
 /**

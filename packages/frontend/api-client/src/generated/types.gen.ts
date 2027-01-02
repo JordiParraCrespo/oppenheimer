@@ -7356,6 +7356,21 @@ export type ReactToBotMessageRequest = {
     emoji: string | null;
 };
 
+export type BotToolGroupPermissionDto = {
+    /**
+     * The group.
+     */
+    group: 'sessions' | 'plan' | 'github' | 'mail' | 'whatsapp' | 'telegram' | 'automations' | 'bots' | 'web' | 'self';
+    /**
+     * What its tools do together. `allow`: they run, though one decided call by call may still ask. `ask`: the ones that reach outside Oppenheimer ask, or every tool where none does but those decided call by call. `off`: all are off. Null while they stand apart.
+     */
+    decision: 'allow' | 'ask' | 'off' | null;
+    /**
+     * The same where it is the owner’s own choice; null while the tools it is about follow the preset.
+     */
+    set: 'allow' | 'ask' | 'off' | null;
+};
+
 export type BotToolPermissionDto = {
     /**
      * The tool, as the bot knows it (`merge_pull_request`).
@@ -7364,7 +7379,7 @@ export type BotToolPermissionDto = {
     /**
      * The group it is listed under.
      */
-    group: 'self' | 'sessions' | 'plan' | 'mail' | 'whatsapp' | 'telegram' | 'github' | 'automations' | 'bots' | 'web';
+    group: 'sessions' | 'plan' | 'github' | 'mail' | 'whatsapp' | 'telegram' | 'automations' | 'bots' | 'web' | 'self';
     /**
      * What it does, in a sentence.
      */
@@ -7385,6 +7400,10 @@ export type BotToolPermissionDto = {
      * The owner’s setting; null when the tool follows the preset.
      */
     set: 'allow' | 'ask' | 'off' | null;
+    /**
+     * It asks, and Auto’s reviewer may let a call run without a card. False for a tool that always asks, and for one the owner set to Ask.
+     */
+    reviewed: boolean;
 };
 
 export type BotToolGrantDto = {
@@ -7413,6 +7432,10 @@ export type BotPermissionsResponseDto = {
      * The preset every tool with no setting follows.
      */
     preset: 'ask' | 'auto' | 'full';
+    /**
+     * Every group that has a tool, in the order they are listed.
+     */
+    groups: Array<BotToolGroupPermissionDto>;
     tools: Array<BotToolPermissionDto>;
     /**
      * Newest first.
@@ -7425,6 +7448,10 @@ export type BotPermissionsResponseDto = {
 };
 
 export type SetBotToolDecisionRequest = {
+    decision: 'allow' | 'ask' | 'off' | 'default';
+};
+
+export type SetBotToolGroupDecisionRequest = {
     decision: 'allow' | 'ask' | 'off' | 'default';
 };
 
@@ -22448,6 +22475,43 @@ export type SetBotToolDecisionResponses = {
 };
 
 export type SetBotToolDecisionResponse = SetBotToolDecisionResponses[keyof SetBotToolDecisionResponses];
+
+export type SetBotToolGroupDecisionData = {
+    body: SetBotToolGroupDecisionRequest;
+    path: {
+        id: string;
+        group: 'sessions' | 'plan' | 'github' | 'mail' | 'whatsapp' | 'telegram' | 'automations' | 'bots' | 'web' | 'self';
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/permissions/groups/{group}';
+};
+
+export type SetBotToolGroupDecisionErrors = {
+    /**
+     * VALIDATION_FAILED — No such group, or an invalid body
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type SetBotToolGroupDecisionError = SetBotToolGroupDecisionErrors[keyof SetBotToolGroupDecisionErrors];
+
+export type SetBotToolGroupDecisionResponses = {
+    200: BotPermissionsResponseDto;
+};
+
+export type SetBotToolGroupDecisionResponse = SetBotToolGroupDecisionResponses[keyof SetBotToolGroupDecisionResponses];
 
 export type CreateBotPermissionRuleData = {
     body: CreateBotPermissionRuleRequest;

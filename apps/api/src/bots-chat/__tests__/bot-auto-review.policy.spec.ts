@@ -5,20 +5,18 @@ import {
   AutoReviewIncompleteError,
   autoAllowedLine,
   autoLeft,
-  autoReviews,
   autoVerdict,
   composeAutoReview,
   ownerInstructionsFor,
   ownerMessagesFor,
 } from '../domain/approvals/bot-auto-review.policy';
-import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
 import { causeOf } from '../domain/messages/bot-step-cause.policy';
 
 /**
  * Auto's reviewer, as a policy: what it is shown (the owner's own
  * words, never the bot's, the action fenced as data), how its answer is read
  * (the threshold holds whatever the model says; an unreadable answer throws,
- * so the call asks), and which calls it reads at all. A regression here lets a
+ * so the call asks). A regression here lets a
  * call run that the owner never asked for: a critical one cleared by a model
  * saying "allow", or a call planted by text the bot read arguing for itself.
  * How a call is then run or carded is `bot-tool.factory.spec.ts`.
@@ -177,21 +175,5 @@ describe('ownerMessagesFor', () => {
     const read = ownerMessagesFor({ inConsole: true, lane: 'owner' }, many, null);
     expect(read).toHaveLength(AUTO_REVIEW_OWNER_MESSAGES_MAX);
     expect(read.at(-1)).toBe(`m${AUTO_REVIEW_OWNER_MESSAGES_MAX + 2}`);
-  });
-});
-
-describe('autoReviews', () => {
-  const tool = { name: 'merge_pull_request', asks: true, perCallOnly: true };
-
-  it('reads a call only under Auto', () => {
-    expect(autoReviews(NO_PERMISSIONS, tool, 'auto')).toBe(true);
-    expect(autoReviews(NO_PERMISSIONS, tool, 'ask')).toBe(false);
-    expect(autoReviews(NO_PERMISSIONS, tool, 'full')).toBe(false);
-  });
-
-  it('leaves the owner’s own Ask, and a tool that always asks, to the card', () => {
-    const setAsk = { ...NO_PERMISSIONS, decisions: new Map([[tool.name, 'ask' as const]]) };
-    expect(autoReviews(setAsk, tool, 'auto')).toBe(false);
-    expect(autoReviews(NO_PERMISSIONS, { ...tool, always: true }, 'auto')).toBe(false);
   });
 });

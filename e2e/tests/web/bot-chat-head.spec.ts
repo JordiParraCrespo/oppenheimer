@@ -19,15 +19,16 @@ test("a bot's face opens its panel, whose top stays while the list scrolls", asy
     await owner.api.post('/api/v1/bots', { data: { name: 'Juno', provider: 'glm' } })
   ).json()) as { id: string };
   await insertBotTalk(bot.id, [{ ask: 'Hello', answer: 'Hi there' }]);
-  for (const name of ['Morning digest', 'Nightly check', 'Weekly summary'])
+  for (const name of ['Morning digest', 'Nightly check', 'Weekly summary', 'Monthly review'])
     await insertBotRoutine(bot.id, name, 'Go through it.');
   await signInAs(page, owner.user);
   await page.goto(`/bots/${bot.id}`);
 
   const face = page.locator('[data-slot="chat-face"]');
   const panel = page.getByRole('complementary', { name: 'Activity' });
-  const last = panel.getByRole('link', { name: 'See all routines' });
+  const last = panel.getByText('Nothing has reached the bot yet.');
   await expect(face).toHaveAttribute('aria-expanded', 'true');
+  await expect(last).toBeAttached();
   await expect(last).not.toBeInViewport();
   const name = panel.getByRole('heading', { name: 'Juno' });
   const tab = panel.getByRole('button', { name: 'Permissions' });

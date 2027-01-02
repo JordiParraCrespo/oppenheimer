@@ -6,7 +6,7 @@ import type {
   BotToolDecision,
   BotToolGroup,
 } from '@oppenheimer/shared';
-import { currentToolCall } from '../tools/bot-tool-names.policy';
+import { currentToolCall, RENAMED_BOT_TOOLS } from '../tools/bot-tool-names.policy';
 import type { BotPermissionRuleEntity } from './bot-permission-rule.entity';
 import type { BotToolPermissionEntity, BotToolSubject } from './bot-tool-permission.entity';
 
@@ -77,6 +77,19 @@ export function permissionNameOf(tool: string, input: Record<string, unknown>): 
 function settingNames(stored: string): string[] {
   const current = currentToolCall({ tool: stored, input: {} });
   return [permissionNameOf(current.tool, current.input) ?? permissionNamesOf(current.tool)].flat();
+}
+
+/**
+ * Every name a stored setting for one of `names` may be under: today's, and
+ * the old and the bare ones that still hold for it. What replaces a whole
+ * group's settings clears them all, or the old row would go on deciding.
+ */
+export function storedNamesOf(names: readonly string[]): string[] {
+  const older = [...Object.keys(RENAMED_BOT_TOOLS), ...Object.keys(BOT_TOOL_PLACES)];
+  const holding = older.filter((stored) =>
+    settingNames(stored).some((name) => names.includes(name)),
+  );
+  return [...names, ...holding];
 }
 
 export function permissionsOf(
@@ -205,6 +218,23 @@ export interface BotToolRow {
   decision: BotToolDecision;
   /** The owner's setting; null when the tool follows the preset. */
   set: BotToolDecision | null;
+  /** It asks, and Auto's reviewer may let the call run without a card. */
+  reviewed: boolean;
+}
+
+/**
+ * Whether a call that stands at Ask goes to the reviewer before its card:
+ * only under Auto, and only when it asks because of the catalog.
+ * The owner's own Ask on a tool, and a tool that asks under every preset
+ * until the owner allows it, keep their card: the owner's word stands, as an
+ * ask rule keeps Claude Code's prompt in auto mode.
+ */
+export function autoReviews(
+  permissions: BotPermissions,
+  tool: BotToolTraits,
+  preset: BotPermission,
+): boolean {
+  return preset === 'auto' && !tool.always && permissions.decisions.get(tool.name) !== 'ask';
 }
 
 /** Every tool, as Settings lists it, with where each stands for this bot. */
@@ -217,15 +247,19 @@ export function toolRows(
   permissions: BotPermissions,
   preset: BotPermission,
 ): BotToolRow[] {
-  return tools.map(({ group, description, traits }) => ({
-    name: traits.name,
-    group,
-    description: firstSentence(description),
-    asks: traits.asks,
-    perCallOnly: traits.perCallOnly,
-    decision: toolDecision(permissions, traits, preset),
-    set: permissions.decisions.get(traits.name) ?? null,
-  }));
+  return tools.map(({ group, description, traits }) => {
+    const decision = toolDecision(permissions, traits, preset);
+    return {
+      name: traits.name,
+      group,
+      description: firstSentence(description),
+      asks: traits.asks,
+      perCallOnly: traits.perCallOnly,
+      decision,
+      set: permissions.decisions.get(traits.name) ?? null,
+      reviewed: decision === 'ask' && autoReviews(permissions, traits, preset),
+    };
+  });
 }
 
 function firstSentence(text: string): string {
@@ -233,9 +267,22 @@ function firstSentence(text: string): string {
   return (match ? match[1] : text).trim();
 }
 
-/** Settings → Permissions as one read: the preset, every tool's row, the grants, the rules. */
+/** One group of tools as one choice: what its tools do together. */
+export interface BotToolGroupRow {
+  group: BotToolGroup;
+  /** Null while its tools stand apart, so that none of the three words is true of it. */
+  decision: BotToolDecision | null;
+  /**
+   * The same where it is the owner's own choice. Null while the tools it is
+   * about follow the preset, whose Ask, under Auto, a reviewer may answer.
+   */
+  set: BotToolDecision | null;
+}
+
+/** A bot's permissions as one read: the preset, each group's choice, every tool's row, the grants, the rules. */
 export interface BotPermissionsView {
   preset: BotPermission;
+  groups: BotToolGroupRow[];
   rows: BotToolRow[];
   /** Newest first. */
   grants: BotToolPermissionEntity[];

@@ -3,12 +3,15 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelActions,
   ActivityPanelBody,
+  ActivityPanelChoice,
   ActivityPanelHead,
   ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
+  ActivityPanelUnder,
 } from './components/activity-panel';
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';

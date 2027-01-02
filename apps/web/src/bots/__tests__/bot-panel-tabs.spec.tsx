@@ -23,7 +23,7 @@ import {
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
  * this: a bot whose host is away reading as connected, a tab that draws
  * another's rows, an archived skill listed as one in use, a read that failed
- * drawn as an empty tab, a tab with no way to where it is changed, a head or
+ * drawn as an empty tab, a head or
  * tabs that scroll away with the list, or a focus left under the panel.
  */
 
@@ -82,6 +82,7 @@ const bots = {
         perCallOnly: false,
         decision: 'ask',
         set: null,
+        reviewed: true,
       },
     ]),
   findMemory: () => findMemory(),
@@ -111,6 +112,7 @@ const open = ({ coversChat = false } = {}) =>
           onOpenFeed={() => undefined}
           onOpenSession={() => undefined}
           onOpenFile={onOpenFile}
+          onAskInChat={() => undefined}
           onClose={onClose}
         />
       </OppenheimerProvider>
@@ -251,11 +253,11 @@ describe('BotActivityPanel', () => {
     );
   });
 
-  it('draws the permissions and the way to change them', async () => {
+  it('draws the approval level and the tools under it', async () => {
     open();
     openTab('permissions');
+    expect(screen.getByRole('group', { name: 'bots.chat.permission.label' })).toBeTruthy();
     expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
-    expect(linksTo('/bots/bot-1/settings/permissions')).toBe(true);
   });
 
   it('lists the files: a press opens one beside the chat, the memory too', async () => {

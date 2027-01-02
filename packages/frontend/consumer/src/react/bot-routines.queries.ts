@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import { useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   type UseMutationOptions,
@@ -25,9 +25,6 @@ import { loadMoreOf, nextPageOf } from './load-more';
 
 /** The Routines tab's page: a bot rarely has more, and Load more reads the rest. */
 const ROUTINE_PAGE_SIZE = 25;
-
-/** How many routines the chat panel says run next. */
-const NEXT_ROUTINES = 3;
 
 /**
  * A bot's routines, oldest first, a page at a time under a Suspense
@@ -57,20 +54,6 @@ export function useSuspenseBotRoutines(id: string) {
     ),
   });
   return loadMoreOf(query, (routine: BotRoutineEntity) => routine.id);
-}
-
-/**
- * The routines a bot runs next, for a reader that draws nothing while they
- * load (the chat's panel): the soonest runs first, then the paused ones, the
- * first {@link NEXT_ROUTINES} of them, ordered by the API; `total` is how
- * many have a run coming or are paused.
- */
-export function useBotNextRoutines(id: string) {
-  const app = useConsumerApp();
-  return useQuery<ListPageOf<BotRoutineEntity>, Error>({
-    queryKey: botsKeys.routineNext(id),
-    queryFn: () => app.bots.findRoutines(id, { order: 'next', limit: NEXT_ROUTINES }),
-  });
 }
 
 /**
@@ -119,13 +102,18 @@ export interface IssueBotRoutineWebhookVariables extends BotRoutineVariables {
   signed: boolean;
 }
 
-/** A write to one routine, settled by reading the bot's list again. */
+/**
+ * A write to one routine, settled by reading the bot's list again. With the
+ * connection down it fails at once: waiting, a run or a delete would go out
+ * whenever the connection came back, long after the press.
+ */
 function useRoutineWrite<TVariables extends BotRoutineVariables, TData = void>(
   write: (variables: TVariables) => Promise<TData>,
   options?: UseMutationOptions<TData, Error, TVariables>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: write,
     ...withCacheOnSuccess(options, (_data, { id }) =>
       Promise.all([

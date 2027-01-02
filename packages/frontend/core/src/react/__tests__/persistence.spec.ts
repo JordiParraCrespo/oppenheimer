@@ -1,4 +1,11 @@
-import { type Query, QueryClient, type QueryKey, type QueryState } from '@tanstack/query-core';
+import {
+  dehydrate,
+  MutationObserver,
+  type Query,
+  QueryClient,
+  type QueryKey,
+  type QueryState,
+} from '@tanstack/query-core';
 import { describe, expect, it } from 'vitest';
 import { authKeys } from '../auth.queries';
 
@@ -82,14 +89,30 @@ describe('createQueryPersistOptions', () => {
 
     expect(options.maxAge).toBe(QUERY_PERSIST_MAX_AGE);
     expect(options.buster).toBe('1.2.3:6');
-    const { shouldDehydrateQuery: dehydrate } = options.dehydrateOptions;
-    expect(dehydrate(query(authKeys.session()))).toBe(false);
-    expect(dehydrate(query(flags))).toBe(true);
-    expect(dehydrate(query(['permissions', 'catalog']))).toBe(false);
+    const { shouldDehydrateQuery: stored } = options.dehydrateOptions;
+    expect(stored(query(authKeys.session()))).toBe(false);
+    expect(stored(query(flags))).toBe(true);
+    expect(stored(query(['permissions', 'catalog']))).toBe(false);
     const named = createQueryPersistOptions('1.2.3', { persistedFeatures: ['permissions'] });
     expect(named.dehydrateOptions.shouldDehydrateQuery(query(['permissions', 'catalog']))).toBe(
       true,
     );
+  });
+
+  // Breaks if a write waiting its turn comes back after a reload, with no function
+  // to send it, and holds back every later one of its queue.
+  it('stores no write, a waiting one included', () => {
+    const client = new QueryClient();
+    const write = () =>
+      new MutationObserver(client, {
+        mutationFn: () => new Promise(() => {}),
+        scope: { id: 'queue' },
+      }).mutate();
+    void write();
+    void write();
+    const { dehydrateOptions } = createQueryPersistOptions('1.2.3');
+    expect(dehydrate(client).mutations).toHaveLength(1);
+    expect(dehydrate(client, dehydrateOptions).mutations).toEqual([]);
   });
 
   it('keeps queries alive at least as long as they are persisted', () => {

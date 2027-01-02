@@ -113,6 +113,9 @@ const QUERY_PERSIST_REVISION = 6;
  * `buster` combines the app version with the cache-policy revision: releases
  * drop incompatible response shapes, while a policy fix can invalidate unsafe
  * entries before the next version bump.
+ *
+ * No write is stored: one restored after a reload has no function to send it
+ * with, and would stand in its queue (`scope`) for good, holding back the rest.
  */
 export function createQueryPersistOptions(appVersion: string, config: QueryPersistConfig = {}) {
   const persisted = [...KERNEL_PERSISTED_FEATURES, ...(config.persistedFeatures ?? [])];
@@ -121,6 +124,7 @@ export function createQueryPersistOptions(appVersion: string, config: QueryPersi
     buster: `${appVersion}:${QUERY_PERSIST_REVISION}`,
     dehydrateOptions: {
       shouldDehydrateQuery: (query: Query) => shouldDehydrateQuery(query, persisted),
+      shouldDehydrateMutation: () => false,
     },
   };
 }

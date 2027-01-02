@@ -442,7 +442,8 @@ export interface IssuedBotRoutineWebhook extends BotRoutineWebhook {
 /**
  * One of a bot's routines: what it is told, when it runs, whether it is on, and
  * how it last went. The bot makes and changes it in chat; the Routines tab
- * turns it on or off, runs it now or deletes it.
+ * and the panel beside the chat turn it on or off, run it now, edit its name
+ * and prompt, or delete it.
  */
 export class BotRoutineEntity {
   constructor(

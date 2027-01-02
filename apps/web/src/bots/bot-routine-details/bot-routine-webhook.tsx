@@ -4,12 +4,12 @@ import type { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
 import { useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IssueRoutineWebhookDialog } from '../../../../dialogs/issue-routine-webhook';
-import { RevokeRoutineWebhookDialog } from '../../../../dialogs/revoke-routine-webhook';
-import { routineMoment } from '../../../../lib/routine-text';
+import { IssueRoutineWebhookDialog } from '../dialogs/issue-routine-webhook';
+import { RevokeRoutineWebhookDialog } from '../dialogs/revoke-routine-webhook';
+import { routineMoment } from '../lib/routine-text';
 
 /**
- * A routine's webhook, under its card when one of its triggers is a webhook:
+ * A routine's webhook, under its card, or its task in the chat's panel, when one of its triggers is a webhook:
  * whether it has a URL (only its start is shown), signed or not, when
  * something was last posted, and the buttons that issue a new URL or revoke
  * it. The bot adds the trigger in chat; the URL and its secret are the
@@ -33,7 +33,7 @@ export function BotRoutineWebhook({
       data-testid="routine-webhook"
     >
       <Webhook className="size-4 shrink-0 text-fg-muted" aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         {webhook ? (
           <>
             <span className="font-mono text-xs text-fg">{`${webhook.tokenPrefix}…`}</span>

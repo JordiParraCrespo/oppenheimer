@@ -186,6 +186,7 @@ export function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
 export function toPermissions(dto: BotPermissionsResponseDto): BotPermissionsEntity {
   return new BotPermissionsEntity(
     dto.preset,
+    dto.groups.map((row) => ({ ...row })),
     dto.tools.map((tool) => ({ ...tool })),
     dto.grants.map((grant) => ({ ...grant, createdAt: new Date(grant.createdAt) })),
     dto.rules.map((rule) => ({ ...rule, createdAt: new Date(rule.createdAt) })),

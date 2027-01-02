@@ -3,7 +3,7 @@
   "apps/web/src/analytics/__tests__/models-skeleton.spec.tsx": 1,
   "apps/web/src/artifacts/__tests__/artifact-gallery-refresh.spec.tsx": 1,
   "apps/web/src/automations/__tests__/editor-gaps.spec.ts": 1,
-  "apps/web/src/bots/__tests__/bot-activity-panel.spec.tsx": 2,
+  "apps/web/src/bots/__tests__/bot-activity-panel.spec.tsx": 1,
   "apps/web/src/bots/__tests__/bot-gateways-refresh.spec.tsx": 1,
   "apps/web/src/inbox/__tests__/inbox-keys.spec.tsx": 1,
   "apps/web/src/mail/__tests__/rename-gmail-account.spec.tsx": 1,

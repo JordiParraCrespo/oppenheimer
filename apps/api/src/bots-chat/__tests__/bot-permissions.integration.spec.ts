@@ -20,6 +20,7 @@ import { BotToolPermissionOrmEntity } from '../database/bot-tool-permission.orm-
 import {
   BotToolPermissionRepository,
   insertGrantWithin,
+  upsertDecisionWithin,
 } from '../database/bot-tool-permission.repository';
 import { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
 import { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
@@ -230,6 +231,112 @@ describe('bot permissions (integration)', () => {
     const left = await settings.findAllForTurn(organizationId, bot.id);
     expect(left.map((row) => row.tool)).toEqual(['recall']);
     expect(await rules.findAllForTurn(organizationId, bot.id)).toEqual([]);
+  });
+
+  // What breaks this: a tool of the group left as it was, another group's or a
+  // grant swept away with it, or a write into another workspace's bot.
+  it('puts a group’s decisions in place of the ones its tools had, and touches nothing else', async () => {
+    const bot = await create();
+    await settings.setDecision(decision(bot, 'comment_on_pull_request', 'off'));
+    await settings.setDecision(decision(bot, 'create_issue', 'off'));
+    await settings.setDecision(decision(bot, 'recall', 'off'));
+    await insertGrant(grant(bot, 'acme/docs'), 10);
+    const group = ['comment_on_pull_request', 'create_issue', 'get_issue'];
+    const own = { organizationId, botId: bot.id };
+    const standing = async () =>
+      (await settings.findAllForTurn(organizationId, bot.id))
+        .map((row) => `${row.tool} ${row.decision} ${row.subject?.key ?? ''}`.trim())
+        .sort();
+
+    expect(
+      await settings.replaceDecisions(own, group, (held) => {
+        expect(held).toHaveLength(4);
+        return [decision(bot, 'comment_on_pull_request', 'ask')];
+      }),
+    ).toBe('saved');
+    expect(await standing()).toEqual([
+      'comment_on_pull_request allow acme/docs',
+      'comment_on_pull_request ask',
+      'recall off',
+    ]);
+
+    const stranger = { organizationId: await insertOrganization(dataSource), botId: bot.id };
+    expect(await settings.replaceDecisions(stranger, ['recall'], () => [])).toBe('missing');
+    expect(await standing()).toContain('recall off');
+  });
+
+  /** Until `count` connections wait on a lock another holds. */
+  const waiting = (count: number) =>
+    vi.waitFor(async () => {
+      const [{ held }]: { held: number }[] = await dataSource.query(
+        `SELECT count(*)::int AS held FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      expect(held).toBe(count);
+    });
+
+  // What breaks this: a tool set on its own, by a person or an “Always allow”, without the bot's lock.
+  it('reads a tool of the group that was set on its own meanwhile, and replaces it', async () => {
+    const bot = await create();
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await upsertDecisionWithin(
+      holder.manager,
+      new BotToolPermissionMapper().toPersistence(decision(bot, 'create_issue', 'off')),
+    );
+    const chosen = settings.replaceDecisions(
+      { organizationId, botId: bot.id },
+      ['create_issue'],
+      (held) => held.map((row) => decision(bot, row.tool, row.decision === 'off' ? 'ask' : 'off')),
+    );
+    await waiting(1);
+    await holder.commitTransaction();
+    await holder.release();
+    expect(await chosen).toBe('saved');
+    const rows = await settings.findAllForTurn(organizationId, bot.id);
+    expect(rows.map((row) => row.decision)).toEqual(['ask']);
+  });
+
+  // What breaks this: a clear without the bot's lock, which a group's choice under way writes back.
+  it('puts one tool back to its default after a group’s choice under way, not in its middle', async () => {
+    const bot = await create();
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await upsertDecisionWithin(
+      holder.manager,
+      new BotToolPermissionMapper().toPersistence(decision(bot, 'create_issue', 'ask')),
+    );
+    const cleared = settings.clearDecision(organizationId, bot.id, 'create_issue');
+    await waiting(1);
+    await holder.commitTransaction();
+    await holder.release();
+    await cleared;
+    expect(await settings.findAllForTurn(organizationId, bot.id)).toEqual([]);
+  });
+
+  // What breaks this: no lock on the bot, so both clear before either writes and
+  // the longer choice's extra tools outlive the shorter one.
+  it('leaves one of two racing choices for a group whole, never some of each', async () => {
+    const bot = await create();
+    const group = ['comment_on_pull_request', 'create_issue', 'get_issue'];
+    const own = { organizationId, botId: bot.id };
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await holder.query(`SELECT id FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
+    const both = Promise.all([
+      settings.replaceDecisions(own, group, () => group.map((tool) => decision(bot, tool, 'ask'))),
+      settings.replaceDecisions(own, group, () => [decision(bot, 'create_issue', 'allow')]),
+    ]);
+    await waiting(2);
+    await holder.commitTransaction();
+    await holder.release();
+    expect(await both).toEqual(['saved', 'saved']);
+    const rows = (await settings.findAllForTurn(organizationId, bot.id)).map(
+      (row) => `${row.tool} ${row.decision}`,
+    );
+    expect([group.map((tool) => `${tool} ask`), ['create_issue allow']]).toContainEqual(
+      rows.sort(),
+    );
   });
 
   it('goes with its bot', async () => {

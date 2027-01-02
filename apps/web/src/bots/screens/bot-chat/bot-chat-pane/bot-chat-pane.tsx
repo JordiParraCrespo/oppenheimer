@@ -8,6 +8,7 @@ import { ToolCallsToggle } from '../../../components/tool-calls-toggle';
 import { useDuplicateBotAction } from '../../../hooks/use-duplicate-bot';
 import { SessionBesideContext } from '../../../hooks/use-session-beside';
 import { useToolCallsShown } from '../../../hooks/use-tool-calls-shown';
+import { addToBotDraft } from '../../../lib/bot-drafts';
 import { useActivityPanelShown } from '../hooks/use-activity-panel';
 import { BotActivityFeed } from './bot-activity-panel/bot-activity-feed';
 import { BotActivityPanel } from './bot-activity-panel/bot-activity-panel';
@@ -62,6 +63,12 @@ export function BotChat({
     panel.setShown(false);
     // Once the chat it may have covered can take the focus again.
     requestAnimationFrame(() => face.current?.focus());
+  };
+
+  const askInChat = (words: string) => {
+    if (panel.coversChat) panel.setShown(false);
+    // Once the chat shows again, and what asked has given the focus back.
+    requestAnimationFrame(() => addToBotDraft(bot.id, words));
   };
 
   // What covers the chat covers its toggle too, so it leads with one of its own.
@@ -152,6 +159,7 @@ export function BotChat({
                     onOpenFeed={side.openFeed}
                     onOpenSession={side.openSession}
                     onOpenFile={side.openFile}
+                    onAskInChat={askInChat}
                     onDuplicate={() => copy.duplicate(bot.id)}
                     sidebarToggle={sidebarToggle}
                     coversChat={panel.coversChat}

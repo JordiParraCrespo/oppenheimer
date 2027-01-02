@@ -8,7 +8,7 @@ A bot only runs when something gives it a **turn**. Your message is one. This pa
 
 ## Routines
 
-A **routine** is an automation whose run is a turn of the bot instead of a session. It lasts until deleted and runs whether or not the chat is open. Routines are listed on the bot's **Routines** tab and on **Automations** with the bot that runs them.
+A **routine** is an automation whose run is a turn of the bot instead of a session. It lasts until deleted and runs whether or not the chat is open. Routines are listed in the panel beside the bot's chat, on its **Routines** tab and on **Automations**.
 
 A plain **automation** runs an agent in a session instead (a nightly dependency update, a triage of each new issue). A bot can save one and run one now, asking you first unless it has Full access; one whose agent runs at full permission always asks. Ask for the work and the bot picks: a turn of its own is a routine, an agent's session is an automation.
 
@@ -24,7 +24,7 @@ Triggers a routine can have:
 
 **Making one**: ask the bot in chat ("every weekday at 9, check open PRs and tell me which need me"), or type `/schedule` followed by the request. The bot saves it with its routine tool. A save asks you first with a card, except a create from your own `/schedule` command, which is the consent. Changing, deleting or running a routine from the chat asks too.
 
-**The Routines tab** shows each routine's name, when it runs (or Paused) and its last and next run, with a switch, **Run now**, **Edit routine** and **Delete**. Edit routine opens a dialog where you change its name and prompt yourself; to change when it runs, its **Ask in chat** puts "Edit your routine: …" in the composer for the bot to change it. Using the tab yourself raises no card.
+**By hand**, in the panel beside the chat (its **Activity** tab, as **scheduled tasks**) or on the Routines tab: see when each runs, its next run and recent ones, **Run now**, pause, **Edit** its name and prompt, or **Delete**. To change when it runs, Edit's **Ask in chat** starts the message to the bot; the panel's **+** starts one for a new routine. What you do by hand raises no card.
 
 A routine that cannot run is skipped and paused, with the reason in the chat: the bot's provider has no key, or its owner lost access. Past an hourly limit (10 runs per routine, 100 per workspace by default) a run is skipped and the chat says so; the routine stays on. A run due while the last one is still running is skipped.
 
@@ -32,7 +32,7 @@ A routine that cannot run is skipped and paused, with the reason in the chat: th
 
 **Quiet runs.** A turn nobody waits on (a routine, a wake, a goal, a loop) can end with nothing to report: the chat shows only a collapsed line, and you get no message. A routine's quiet run shows nothing at all, unless it reached a session, which the chat names, or the chat is set to show tool calls.
 
-**While you're away.** Routines keep running whether or not you read them or open the chat. To stop one, pause it on the Routines tab or ask the bot.
+**While you're away.** Routines keep running whether or not you read them or open the chat. To stop one, pause it by hand or ask the bot.
 
 Only a repository's owner, members and collaborators trigger a GitHub routine or wake a watch.
 

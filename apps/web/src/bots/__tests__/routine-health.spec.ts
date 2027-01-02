@@ -3,10 +3,7 @@ import type { BotRoutineRun, GmailWatch } from '@oppenheimer/frontend-consumer';
 import { GmailConnectionEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { echoTranslator } from '@/__tests__/support/echo-translator';
-import {
-  gmailWatchLine,
-  routineRunLine,
-} from '../screens/bot-routines/bot-routines-list/bot-routine-row/lib/routine-health';
+import { gmailWatchLine, routineRunLine } from '../bot-routine-details/lib/routine-health';
 
 /**
  * What a routine's card says of its runs and of the Gmail account it waits on,

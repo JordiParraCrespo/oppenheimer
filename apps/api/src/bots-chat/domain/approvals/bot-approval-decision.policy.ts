@@ -1,9 +1,8 @@
 import type { BotPermission } from '@oppenheimer/shared';
 import type { BotStepCause } from '../messages/bot-step-cause.policy';
 import { grantedLine } from './bot-approval.policy';
-import { autoReviews } from './bot-auto-review.policy';
 import { rulesToReview } from './bot-rule-review.policy';
-import type { BotPermissions, BotToolTraits } from './bot-tool-permission.policy';
+import { autoReviews, type BotPermissions, type BotToolTraits } from './bot-tool-permission.policy';
 
 /**
  * How an asking tool's call is decided, as one value the tool factory runs:

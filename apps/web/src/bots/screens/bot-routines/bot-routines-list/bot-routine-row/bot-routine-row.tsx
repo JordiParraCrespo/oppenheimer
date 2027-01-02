@@ -9,12 +9,12 @@ import {
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BotRoutineWebhook } from '../../../../bot-routine-details/bot-routine-webhook';
+import { RoutineGmailHealth } from '../../../../bot-routine-details/routine-gmail-health';
+import { RoutineRecentRuns } from '../../../../bot-routine-details/routine-recent-runs';
 import { DeleteBotRoutineDialog } from '../../../../dialogs/delete-bot-routine';
 import { EditBotRoutineDialog } from '../../../../dialogs/edit-bot-routine/edit-bot-routine';
 import { routineMoment, routineWhen } from '../../../../lib/routine-text';
-import { BotRoutineWebhook } from './bot-routine-webhook';
-import { RoutineGmailHealth } from './routine-gmail-health';
-import { RoutineRecentRuns } from './routine-recent-runs';
 
 /** A routine's glyph, by what wakes it first. */
 const ROUTINE_ICONS = {
@@ -121,6 +121,7 @@ export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotR
           botId={botId}
           routineId={routine.id}
           name={routine.name}
+          confirmLabel={t('bots.settings.routines.delete')}
           onClose={() => setDeleting(false)}
         />
       ) : null}

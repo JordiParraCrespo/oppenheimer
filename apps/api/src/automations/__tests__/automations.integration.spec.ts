@@ -1170,7 +1170,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       ]);
     });
 
-    // The chat's panel asks for the two soonest: sorting in the browser needed
+    // For a client that shows only the soonest: sorting on its side would need
     // every routine, and a routine with no slot to come would take a place.
     it("lists a bot's routines by next run, only the ones with a run coming or paused", async () => {
       const { botId, routine: later } = await insertBotRoutine('Later', 'Later.', 50);

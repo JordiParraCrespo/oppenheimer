@@ -6,25 +6,18 @@ import {
   Button,
   useNow,
 } from '@oppenheimer/design-system-web';
-import { AlarmClock, Eye, Hourglass, LoaderCircle } from '@oppenheimer/design-system-web/icons';
-import {
-  nextInstantText,
-  sessionsOfBot,
-  wakeActivityOf,
-  wakesNow,
-} from '@oppenheimer/frontend-consumer';
+import { Eye, Hourglass, LoaderCircle } from '@oppenheimer/design-system-web/icons';
+import { sessionsOfBot, wakeActivityOf, wakesNow } from '@oppenheimer/frontend-consumer';
 import {
   useBotConversation,
   useBotFollowUps,
-  useBotNextRoutines,
   useSessions,
 } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { Duration } from '@oppenheimer/shared/time';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { routineWhen } from '../../../../lib/routine-text';
 import { BotPanelSessions } from './bot-panel-sessions';
+import { BotPanelTasks } from './bot-panel-tasks/bot-panel-tasks';
 import { shortWhen } from './lib/short-when';
 import { isWakeFailure, OUTCOME_KEYS } from './lib/wake-outcome';
 import { WakeIcon } from './wake-icon';
@@ -42,20 +35,22 @@ const WATCHED = { status: 'active', limit: 3 } as const;
 /**
  * What the bot is doing and what happened under the hood: Now (a wake
  * running, or waiting behind your conversation), its open sessions (each
- * opening beside the chat), its routines by when they run next, the latest
+ * opening beside the chat), its scheduled tasks, which are changed here, the latest
  * things that reached it (a session's opens it, the others the feed) and
- * what it promised to check back on. Each section is left out when it has
- * nothing to say. It reads the chat's own conversation, and draws nothing of
- * a read until it lands: the chat beside it is the page's loading.
+ * what it promised to check back on. Each section but the tasks is left out
+ * when it has nothing to say. It reads the chat's own conversation, and but for the tasks,
+ * which hold their place while they load, draws nothing of a read until it lands: the chat beside it is the page's loading.
  */
 export function BotPanelActivity({
   botId,
   onOpenFeed,
   onOpenSession,
+  onAskInChat,
 }: {
   botId: string;
   onOpenFeed: () => void;
   onOpenSession: (sessionId: string) => void;
+  onAskInChat: (words: string) => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -63,20 +58,17 @@ export function BotPanelActivity({
   const conversation = useBotConversation(botId);
   const sessionsRead = useSessions({ select: (all) => sessionsOfBot(all, botId) });
   const followUpsRead = useBotFollowUps(botId, WATCHED);
-  const routinesRead = useBotNextRoutines(botId);
   // A read that failed is said where its section stands, never drawn as an empty one.
-  const failed = sessionsRead.error ?? followUpsRead.error ?? routinesRead.error;
+  const failed = sessionsRead.error ?? followUpsRead.error;
   // The conversation is null until it lands, so a read on its way is never drawn as empty either.
-  const landed = conversation && sessionsRead.data && followUpsRead.data && routinesRead.data;
+  const landed = conversation && sessionsRead.data && followUpsRead.data;
 
   const sessions = sessionsRead.data ?? [];
   const items = conversation ? wakeActivityOf(conversation) : [];
   const live = wakesNow(items);
   const watched = followUpsRead.data?.followUps ?? [];
   const unnamed = (followUpsRead.data?.total ?? 0) - watched.length;
-  // The API picks and orders them: the soonest first, then the paused ones.
-  const scheduled = routinesRead.data?.items ?? [];
-  const drawn = [sessions, items, watched, scheduled].some((rows) => rows.length > 0);
+  const drawn = [sessions, items, watched].some((rows) => rows.length > 0);
   const nothingYet = landed && !failed && !drawn;
   const today = dateFormatter(locale, { hour: 'numeric', minute: '2-digit' });
   const other = dateFormatter(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -101,29 +93,7 @@ export function BotPanelActivity({
       {sessions.length > 0 ? (
         <BotPanelSessions sessions={sessions} when={when} onOpen={onOpenSession} />
       ) : null}
-      {scheduled.length > 0 ? (
-        <ActivityPanelSection label={t('bots.chat.panel.routines')}>
-          {scheduled.map((routine) => (
-            <ActivityPanelRow
-              key={routine.id}
-              icon={<AlarmClock />}
-              note={
-                routine.comingRunAt
-                  ? nextInstantText(routine.comingRunAt, now, locale, t)
-                  : t('bots.chat.panel.paused')
-              }
-              detail={routineWhen(routine, locale, t)}
-            >
-              {routine.name}
-            </ActivityPanelRow>
-          ))}
-          <ActivityPanelMore
-            render={<Link to="/bots/$botId/settings/routines" params={{ botId }} />}
-          >
-            {t('bots.chat.panel.allRoutines')}
-          </ActivityPanelMore>
-        </ActivityPanelSection>
-      ) : null}
+      <BotPanelTasks botId={botId} onAskInChat={onAskInChat} />
       {items.length > 0 ? (
         <ActivityPanelSection label={t('bots.chat.panel.latest')}>
           {items.slice(0, LATEST).map(({ message, event, outcome }) => (
@@ -175,7 +145,6 @@ export function BotPanelActivity({
                 onClick={() => {
                   if (sessionsRead.error) void sessionsRead.refetch();
                   if (followUpsRead.error) void followUpsRead.refetch();
-                  if (routinesRead.error) void routinesRead.refetch();
                 }}
               >
                 {t('common.retry')}

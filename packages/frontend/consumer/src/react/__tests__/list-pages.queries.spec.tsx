@@ -9,7 +9,7 @@ import type {
   RepositoryPage,
   WatchedRepository,
 } from '../../modules/pull-requests/pull-request.entity';
-import { useBotNextRoutines, useSuspenseBotRoutines } from '../bot-routines.queries';
+import { useSuspenseBotRoutines } from '../bot-routines.queries';
 import {
   useSuspenseWatchedRepositories,
   useWatchedRepositoryCount,
@@ -82,18 +82,6 @@ describe("a bot's routines", () => {
       ['bot-1', { page: 1, limit: 25 }],
       ['bot-1', { page: 2, limit: 25 }],
     ]);
-  });
-
-  it('asks the API for the three that run next, in its order', async () => {
-    const findRoutines = vi.fn().mockResolvedValue(routinePage(['r-9', 'r-1'], 1, 4));
-    const { wrapper } = setup({ [TOKENS.BotsRepository]: { findRoutines } });
-    const { result } = renderHook(() => useBotNextRoutines('bot-1'), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(findRoutines).toHaveBeenCalledWith('bot-1', { order: 'next', limit: 3 });
-    expect(result.current.data?.items.map((row) => row.id)).toEqual(['r-9', 'r-1']);
-    expect(result.current.data?.total).toBe(8);
   });
 });
 

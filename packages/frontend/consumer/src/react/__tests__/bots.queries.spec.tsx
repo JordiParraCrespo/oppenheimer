@@ -86,7 +86,7 @@ function setup(service: BotsFake) {
     () => ({ bot: useSuspenseBot('bot-1').data, update: useUpdateBotOptimistically() }),
     { wrapper },
   );
-  return { result };
+  return { result, queryClient };
 }
 
 describe('useUpdateBotOptimistically', () => {
@@ -117,6 +117,65 @@ describe('useUpdateBotOptimistically', () => {
 
     await waitFor(() => expect(result.current.bot.model).toBeNull());
     expect(result.current.bot.permission).toBe('full');
+  });
+
+  // What breaks this: Ask then Full pressed quickly, and the first answer drawn over the second.
+  it('sends two picks of one field in turn, and draws only the last answer', async () => {
+    const answers = [deferred<BotEntity>(), deferred<BotEntity>()];
+    const update = vi.fn(
+      () => answers[update.mock.calls.length - 1]?.promise ?? Promise.reject(new Error('a third')),
+    );
+    const { result } = setup({ findById: vi.fn(), update });
+    const drawn: string[] = [];
+
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'full' } }));
+    await waitFor(() => expect(result.current.bot.permission).toBe('full'));
+    expect(update).toHaveBeenCalledTimes(1);
+    await act(async () => answers[0]?.resolve(bot({ permission: 'ask' })));
+    drawn.push(result.current.bot.permission);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    await act(async () => answers[1]?.resolve(bot({ permission: 'full', effort: 'high' })));
+    await waitFor(() => expect(result.current.bot.effort).toBe('high'));
+    expect([...drawn, result.current.bot.permission]).toEqual(['full', 'full']);
+  });
+
+  it('ends on what the bot is on when two picks of one field were both refused', async () => {
+    const update = vi.fn(async () => Promise.reject(new Error('refused')));
+    const { result } = setup({ findById: vi.fn(async () => bot()), update });
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+    act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'full' } }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.bot.permission).toBe('auto'));
+  });
+
+  it('puts a pick back at once with the connection down, rather than leave it drawn', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const update = vi.fn(async () => Promise.reject(new Error('down')));
+      const { result } = setup({ findById: vi.fn(), update });
+      act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+      await waitFor(() => expect(result.current.update.isError).toBe(true));
+      expect(result.current.bot.permission).toBe('auto');
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  // What breaks this: a level changed while the tools still stand where the old one put them.
+  it('reads the tools’ permissions again once the level changed, and not for the rest', async () => {
+    const update = vi.fn(async (_id: string, input: UpdateBotInput) => bot(input));
+    const { result, queryClient } = setup({ findById: vi.fn(), update });
+    const key = botsKeys.permissions('bot-1');
+    queryClient.setQueryData(key, {});
+    const stale = () => queryClient.getQueryState(key)?.isInvalidated;
+
+    await act(() => result.current.update.mutateAsync({ id: 'bot-1', input: { name: 'Vera' } }));
+    expect(stale()).toBe(false);
+    await act(() =>
+      result.current.update.mutateAsync({ id: 'bot-1', input: { permission: 'full' } }),
+    );
+    expect(stale()).toBe(true);
   });
 });
 

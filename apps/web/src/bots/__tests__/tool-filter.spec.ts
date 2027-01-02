@@ -21,6 +21,7 @@ function tool(over: Partial<BotToolSetting> & { name: string }): BotToolSetting 
     perCallOnly: false,
     decision: 'allow',
     set: null,
+    reviewed: false,
     ...over,
   };
 }

@@ -2097,7 +2097,7 @@ export const decideBotApprovalSchema = z.object({
 
 /**
  * What a bot may do with one tool, set by its owner in Settings →
- * Permissions: `allow` runs without asking, `ask` raises a
+ * Permissions or in the panel beside its chat: `allow` runs without asking, `ask` raises a
  * Needs input card, `off` takes the tool away (the model never sees it). A
  * tool with no setting follows the bot's preset and the tool's own default.
  */
@@ -2105,29 +2105,36 @@ export const BOT_TOOL_DECISIONS = ['allow', 'ask', 'off'] as const;
 export type BotToolDecision = (typeof BOT_TOOL_DECISIONS)[number];
 
 /**
- * The groups Settings → Permissions lists a bot's tools under, in order:
- * itself, sessions, projects and the plan, GitHub, automations, other bots,
- * work and the web.
+ * The groups a bot's tools are listed under, in order: where it acts for
+ * you first, then the web, and last what it does to itself.
  */
 export const BOT_TOOL_GROUPS = [
-  'self',
   'sessions',
   'plan',
+  'github',
   'mail',
   'whatsapp',
   'telegram',
-  'github',
   'automations',
   'bots',
   'web',
+  'self',
 ] as const;
 export type BotToolGroup = (typeof BOT_TOOL_GROUPS)[number];
 
-/** `PUT /bots/:id/permissions/tools/:tool`: a decision, or `default` to drop the setting. */
+/** The groups, as a route takes one. */
+export const botToolGroupSchema = z.enum(BOT_TOOL_GROUPS);
+
+/**
+ * `PUT /bots/:id/permissions/tools/:tool`, and the same for a whole group at
+ * `/permissions/groups/:group`: a decision, or `default` to drop the setting.
+ */
 export const setBotToolDecisionSchema = z.object({
   decision: z.enum([...BOT_TOOL_DECISIONS, 'default']),
 });
 export type SetBotToolDecisionDto = z.infer<typeof setBotToolDecisionSchema>;
+/** What an owner picks for a tool or a group: a decision, or `default`. */
+export type BotToolChoice = SetBotToolDecisionDto['decision'];
 
 /**
  * A plain-language rule a reviewer reads before an asking call: `allow` lets a

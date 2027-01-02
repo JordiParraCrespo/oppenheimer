@@ -7,7 +7,6 @@ import {
   walkPages,
 } from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
-import type { BotRoutineOrder } from '@oppenheimer/shared/schemas/automation';
 import {
   BOTS_QUERY_MAX,
   type BotApprovalDecision,
@@ -21,7 +20,8 @@ import {
   type BotProvider,
   type BotQuestionAnswer,
   type BotSection,
-  type BotToolDecision,
+  type BotToolChoice,
+  type BotToolGroup,
   type BotUsage,
   type SaveBotMemoryDto,
 } from '@oppenheimer/shared/schemas/bot';
@@ -660,13 +660,10 @@ export class BotsRepository {
     });
   }
 
-  /**
-   * One page of a bot's routines: oldest first, or (`next`) only the ones
-   * with a run coming or paused, the soonest run first.
-   */
+  /** One page of a bot's routines, oldest first. */
   findRoutines(
     id: string,
-    page: { page?: number; limit?: number; order?: BotRoutineOrder } = {},
+    page: { page?: number; limit?: number } = {},
   ): Promise<ListPageOf<BotRoutineEntity>> {
     return callApi(BotsErrors.FETCH_ROUTINES_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.findBotRoutines({ path: { id }, query: page }));
@@ -923,11 +920,25 @@ export class BotsRepository {
   setToolDecision(
     id: string,
     tool: string,
-    decision: BotToolDecision | 'default',
+    decision: BotToolChoice,
   ): Promise<BotPermissionsEntity> {
     return callApi(BotsErrors.SAVE_PERMISSION_FAILED, async (api) => {
       const data = await api.body(
         heyApiSdk.setBotToolDecision({ path: { id, tool }, body: { decision } }),
+      );
+      return toPermissions(data);
+    });
+  }
+
+  /** One Allow, Ask or Off for a whole group; `default` has its tools follow the preset again. */
+  setToolGroupDecision(
+    id: string,
+    group: BotToolGroup,
+    decision: BotToolChoice,
+  ): Promise<BotPermissionsEntity> {
+    return callApi(BotsErrors.SAVE_PERMISSION_FAILED, async (api) => {
+      const data = await api.body(
+        heyApiSdk.setBotToolGroupDecision({ path: { id, group }, body: { decision } }),
       );
       return toPermissions(data);
     });

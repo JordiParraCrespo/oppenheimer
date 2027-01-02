@@ -77,6 +77,12 @@ export interface MutationSpec<TApp, TData, TVariables> {
   update?: (queryClient: QueryClient, data: TData, variables: TVariables) => unknown;
   /** `'always'` for a write that fails at once with the connection down, rather than wait for it. */
   networkMode?: NetworkMode;
+  /**
+   * Writes that share a name here go one after the other, each once the one
+   * before it has settled: for writes that each answer the same whole record,
+   * whose answers would otherwise land in any order.
+   */
+  queue?: string;
 }
 
 /**
@@ -108,6 +114,7 @@ export function defineMutation<TApp>(useApp: () => TApp) {
       const queryClient = useQueryClient();
       return useMutation({
         networkMode: spec.networkMode,
+        ...(spec.queue ? { scope: { id: spec.queue } } : {}),
         mutationFn: (variables: TVariables) => spec.run(app, variables),
         ...withCacheOnSuccess(options, (data, variables) => {
           for (const queryKey of spec.invalidates?.(data, variables) ?? []) {

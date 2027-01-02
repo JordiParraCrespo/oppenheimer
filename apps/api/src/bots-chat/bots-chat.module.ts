@@ -177,6 +177,8 @@ import { SendBotMessageHttpController } from './commands/send-bot-message/send-b
 import { SendBotPeerMessageCommandHandler } from './commands/send-bot-peer-message/send-bot-peer-message.command-handler';
 import { SetBotToolDecisionCommandHandler } from './commands/set-bot-tool-decision/set-bot-tool-decision.command-handler';
 import { SetBotToolDecisionHttpController } from './commands/set-bot-tool-decision/set-bot-tool-decision.http.controller';
+import { SetBotToolGroupDecisionCommandHandler } from './commands/set-bot-tool-group-decision/set-bot-tool-group-decision.command-handler';
+import { SetBotToolGroupDecisionHttpController } from './commands/set-bot-tool-group-decision/set-bot-tool-group-decision.http.controller';
 import { SubmitBotFormCommandHandler } from './commands/submit-bot-form/submit-bot-form.command-handler';
 import { SubmitBotFormHttpController } from './commands/submit-bot-form/submit-bot-form.http.controller';
 import { SummarizeBotConversationCommandHandler } from './commands/summarize-bot-conversation/summarize-bot-conversation.command-handler';
@@ -357,6 +359,7 @@ const httpControllers = [
   ReactToBotMessageHttpController,
   FindBotPermissionsHttpController,
   SetBotToolDecisionHttpController,
+  SetBotToolGroupDecisionHttpController,
   CreateBotPermissionRuleHttpController,
   DeleteBotPermissionRuleHttpController,
   DeleteBotToolGrantHttpController,
@@ -407,6 +410,7 @@ const commandHandlers: Provider[] = [
   FindBotSuggestionQueryHandler,
   FindBotUsageQueryHandler,
   SetBotToolDecisionCommandHandler,
+  SetBotToolGroupDecisionCommandHandler,
   CreateBotPermissionRuleCommandHandler,
   DeleteBotPermissionRuleCommandHandler,
   DeleteBotToolGrantCommandHandler,
