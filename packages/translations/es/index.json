@@ -1732,6 +1732,7 @@
       "turn": {
         "working": "Trabajando desde hace",
         "worked": "Trabajó",
+        "workedUntimed": "Trabajó",
         "stopped": "Detenido",
         "interrupted": "Interrumpido",
         "speed": "{{rate}} tok/s",

@@ -59,7 +59,7 @@ test('a Codex session reads as the chat, with the commands its scripts ran', asy
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('two commands'),
   ).toBeVisible({ timeout: 30_000 });
-  for (const turn of await page.getByRole('button', { name: /Worked for/ }).all()) {
+  for (const turn of await page.getByRole('button', { name: /^Worked/ }).all()) {
     await turn.click();
   }
   await expect(page.getByText('cat wallet.js && exit 3')).toBeVisible();
