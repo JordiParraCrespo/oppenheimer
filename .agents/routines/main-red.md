@@ -110,10 +110,12 @@ the issue in one line which rule kept it open, and stop.
    fresh agent, as `go` step 3 asks for it. A review still running is one to
    wait for, not a reason to stop.
 
-**The fix of a flaky test** takes these in place of rule 1. Rules 2 to 5 stand:
+**The fix of a flaky test** takes these in place of rule 1, for each flaky
+test the pull request touches. Rules 2 to 5 stand:
 
-- It changes only test files: no line of what ships. A race in the product is
-  never merged this way.
+- It changes only the files that hold the flaky tests: no line of what ships,
+  and no shared helper, fixture or test setting. A race in the product is never
+  merged this way.
 - The failure the run showed, the same test with the same message, was
   reproduced under load (step 2) on the code before the fix. The pull request
   gives the command and how many runs failed of how many.
