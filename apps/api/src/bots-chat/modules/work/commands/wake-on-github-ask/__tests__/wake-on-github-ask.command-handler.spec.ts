@@ -54,7 +54,7 @@ function storedMention(
     type: 'mention',
     externalId: 'delivery-1:mention',
     subject: { kind: 'repository', ref: '42', name: 'acme/app' },
-    actor: { login: 'octocat', isOwnApp: false },
+    actor: { login: 'octocat', isOwnApp: false, id: '583231' },
     attributes: { number: 7, commentId: 9, isPullRequest: true },
     context: { body, url: 'https://github.com/acme/app/pull/7#issuecomment-9' },
     occurredAt: new Date(),
@@ -77,7 +77,7 @@ function setup(event: StoredExternalEvent | null, covering: string | null = inst
     owner: vi.fn(async () => ({
       userId: ownerUserId,
       scope: emptyScope(ownerUserId, organizationId),
-      login: 'OctoCat',
+      githubUserId: '583231',
     })),
     botsAsked: vi.fn(async () => [bot]),
     installationCovering: vi.fn(async () => covering),
@@ -127,11 +127,28 @@ describe('WakeOnGithubAskCommandHandler', () => {
   // bot, or their words are read before the asker is known.
   it('queues nothing for a mention by someone other than the owner', async () => {
     const { turns, asks, wake } = setup(
-      storedMention({ actor: { login: 'mallory', isOwnApp: false } }),
+      storedMention({ actor: { login: 'mallory', isOwnApp: false, id: '666' } }),
     );
     await wake();
     expect(asks.botsAsked).not.toHaveBeenCalled();
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
+  });
+
+  // Breaks if the asker is told by their login, which another account can
+  // come to have, or if an event stored without an account id asks.
+  it('tells the owner by their account, whatever its login', async () => {
+    const renamed = setup(
+      storedMention({ actor: { login: 'new-name', isOwnApp: false, id: '583231' } }),
+    );
+    await renamed.wake();
+    expect(renamed.turns.enqueueOnce).toHaveBeenCalledTimes(1);
+
+    for (const id of ['666', null, undefined]) {
+      const sameLogin = setup(storedMention({ actor: { login: 'octocat', isOwnApp: false, id } }));
+      await sameLogin.wake();
+      expect(sameLogin.asks.botsAsked).not.toHaveBeenCalled();
+      expect(sameLogin.turns.enqueueOnce).not.toHaveBeenCalled();
+    }
   });
 
   // Breaks if a mention naming no bot, or a repository the App cannot post
