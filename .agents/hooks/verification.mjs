@@ -278,15 +278,30 @@ function hasItsLine({ added, removed, isLoosened }, path, { adds, takesOut, inCo
   return has(added(path), patternsOf(adds)) || has(removed(path), patternsOf(ofWhatGoes));
 }
 
+/** What `isIn` has worked out about each glob so far. */
+const known = new Map();
+
+/** The plain text a glob starts and ends with, and its answer for each path that was held against it. */
+function whatIsKnownOf(glob) {
+  if (!known.has(glob)) {
+    const [start] = glob.split(/[*?{[(!@+]/, 1);
+    const [end] = /[^*?}\])/]*$/.exec(glob);
+    known.set(glob, { start, end, answers: new Map() });
+  }
+  return known.get(glob);
+}
+
 /**
  * Whether one of `globs` matches `path`. `matchesGlob` compiles the glob on every
- * call, so the plain text it starts and ends with is compared first.
+ * call, so the plain text at its ends is compared first, and no path is held
+ * against the same glob twice: questions share most of theirs.
  */
 export function isIn(globs, path) {
   return globs.some((glob) => {
-    const [start] = glob.split(/[*?{[(!@+]/, 1);
-    const [end] = /[^*?}\])/]*$/.exec(glob);
-    return path.startsWith(start) && path.endsWith(end) && matchesGlob(path, glob);
+    const { start, end, answers } = whatIsKnownOf(glob);
+    if (!path.startsWith(start) || !path.endsWith(end)) return false;
+    if (!answers.has(path)) answers.set(path, matchesGlob(path, glob));
+    return answers.get(path);
   });
 }
 
