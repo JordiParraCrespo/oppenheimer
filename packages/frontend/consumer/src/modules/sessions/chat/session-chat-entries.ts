@@ -258,6 +258,17 @@ function stepOf(block: Loose | null, id: string, at: Date | null): ChatStep | nu
     return { kind: 'reply', id, at, text: String(block.text), truncated: block.truncated === true };
   }
   if (block?.type === 'thinking' && text(block.thinking)) {
+    if (block.note === true) {
+      const words = String(block.thinking);
+      return {
+        kind: 'reply',
+        id,
+        at,
+        text: words,
+        truncated: block.truncated === true,
+        note: true,
+      };
+    }
     return { kind: 'thinking', id, at, text: String(block.thinking) };
   }
   if (block?.type === 'tool_use')

@@ -3,15 +3,15 @@ import { Search } from '@oppenheimer/design-system-web/icons';
 import { type ChatToolCall, exploredPartsOf } from '@oppenheimer/frontend-consumer';
 import { ChatExploredTitle, useExploredLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { isOneKind, summaryOf } from '../../../lib/chat-call-words';
+import { isOneSort, summaryOf } from '../../../lib/chat-call-words';
 import { ChatToolLive } from './chat-tool-live';
 import { ChatToolRow } from './chat-tool-row';
 import { chatToolIcon } from './lib/chat-icons';
 
 /**
  * A run of calls the agent made one after another, folded into one line that
- * says what they did when they share a kind ("Ran 3 commands") and how many
- * there were otherwise, the failures in red; the line opens to the calls. It stays folded while the agent is still in it,
+ * says what they did ("Called Claude in Chrome 2 times, ran 1 command"), the
+ * failures in red; the line opens to the calls. It stays folded while the agent is still in it,
  * so a long run never pushes its words off screen: each call in flight is a
  * line under it (`ChatToolLive`), and none is counted as done before it is. A
  * run that only looked around (`explored`) says so instead of counting,
@@ -35,7 +35,7 @@ export function ChatToolGroup({
   // A run still exploring keeps its heading over the one call it has done.
   const grouped = done.length > 1 || (explored && running.length > 0 && done.length > 0);
 
-  const Icon = explored ? Search : chatToolIcon(isOneKind(done) && only ? only.kind : 'other');
+  const Icon = explored ? Search : chatToolIcon(isOneSort(done) && only ? only.kind : 'other');
 
   return (
     <Trace>

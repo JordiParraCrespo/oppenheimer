@@ -257,6 +257,19 @@ describe('answerTextOf', () => {
     const turn = turnOf([{ type: 'text', text: 'Reading the config first.' }, tool('t1', 'Read')]);
     expect(answerTextOf(blocksOf(turn))).toBe('');
   });
+
+  // Breaks if Copy takes, or a folded turn keeps, what the agent said on the way.
+  it('leaves out a note written on the way, which folds with the work', () => {
+    const turn = turnOf([
+      tool('t1', 'Read', { file_path: 'a.ts' }),
+      { type: 'thinking', thinking: 'Found it. Fixing the import.', note: true },
+      { type: 'text', text: 'Fixed.' },
+    ]);
+    const blocks = blocksOf(turn);
+    expect(blocks[1]).toMatchObject({ kind: 'reply', note: true });
+    expect(answerTextOf(blocks)).toBe('Fixed.');
+    expect(foldedBlocks(blocks).map((block) => block.kind)).toEqual(['reply']);
+  });
 });
 
 describe('the markers', () => {

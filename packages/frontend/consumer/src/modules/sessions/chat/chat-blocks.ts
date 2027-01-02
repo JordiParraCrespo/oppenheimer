@@ -39,7 +39,8 @@ export interface ChangedFile {
  * `TodoWrite` restates the whole list.
  */
 export type ChatBlock =
-  | { kind: 'reply'; id: string; text: string }
+  /** `note` marks one written on the way, which is no part of the answer (`ChatStep`). */
+  | { kind: 'reply'; id: string; text: string; note?: boolean }
   | { kind: 'thinking'; id: string; text: string; seconds: number | null }
   | { kind: 'tools'; id: string; calls: ChatToolCall[] }
   | { kind: 'explored'; id: string; calls: ChatToolCall[] }
@@ -97,7 +98,7 @@ function runsOf(group: Extract<ChatBlock, { kind: 'tools' }>): CallsBlock[] {
 function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
   switch (step.kind) {
     case 'reply':
-      return { kind: 'reply', id: step.id, text: step.text };
+      return { kind: 'reply', id: step.id, text: step.text, note: step.note };
     case 'thinking':
       return {
         kind: 'thinking',
@@ -168,7 +169,7 @@ function answerOf(blocks: ChatBlock[]): Extract<ChatBlock, { kind: 'reply' }>[] 
   const answer: Extract<ChatBlock, { kind: 'reply' }>[] = [];
   for (let index = blocks.length - 1; index >= 0; index--) {
     const block = blocks[index];
-    if (block.kind === 'reply') answer.unshift(block);
+    if (block.kind === 'reply' && !block.note) answer.unshift(block);
     // A background task that ends after the answer brings words of its own: both are kept.
     else if (block.kind !== 'task' && !SETTLED_KINDS.has(block.kind)) break;
   }

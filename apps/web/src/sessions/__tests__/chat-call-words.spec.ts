@@ -6,8 +6,8 @@ import { doneWords, liveWords, summaryOf } from '../lib/chat-call-words';
 /**
  * How a session's chat words an agent's calls. What breaks this: a search of
  * the web read as a page fetched, a connected app's tool under the name its
- * server gave it (`linear · get_issue`), a group of one kind saying only how
- * many tools it used, or a mix taking the words of one of its kinds.
+ * server gave it (`linear · get_issue`), or a group that says how many tools it
+ * used and not what it did.
  */
 
 const callsOf = (...tools: [name: string, input: Record<string, unknown>][]) => {
@@ -36,9 +36,7 @@ const callsOf = (...tools: [name: string, input: Record<string, unknown>][]) => 
 };
 
 const t = echoTranslator((key, values) =>
-  [key, values?.query ?? values?.name ?? values?.count]
-    .filter((part) => part !== undefined)
-    .join(' '),
+  [key, values?.query, values?.name, values?.count].filter((part) => part !== undefined).join(' '),
 );
 
 describe('a call in words', () => {
@@ -82,16 +80,36 @@ describe('summaryOf', () => {
   const bash: [string, Record<string, unknown>] = ['Bash', { command: 'ls' }];
   const read: [string, Record<string, unknown>] = ['Read', { file_path: 'a' }];
 
-  it('says what a group of one kind did, and how many tools a mix used', () => {
+  const chrome = (tool: string): [string, Record<string, unknown>] => [
+    `mcp__claude-in-chrome__${tool}`,
+    {},
+  ];
+
+  it('counts each sort of work a group did, in the order the agent came to it', () => {
     expect(summaryOf(callsOf(bash, bash, bash), t)).toBe('common.chat.tools.group.command 3');
-    expect(summaryOf(callsOf(read, read), t)).toBe('sessions.chat.summary.read 2');
-    expect(summaryOf(callsOf(bash, read), t)).toBe('common.chat.tools.group.tools 2');
-    // A page and a search are both the web's, and not one kind of work.
+    expect(summaryOf(callsOf(bash, read, bash), t)).toBe(
+      'common.chat.tools.group.command 2, sessions.chat.summary.read 1',
+    );
+    // A page and a search are both the web's, and not one sort of work.
     expect(summaryOf(callsOf(['WebSearch', {}], ['WebFetch', {}]), t)).toBe(
-      'common.chat.tools.group.tools 2',
+      'common.chat.tools.group.search 1, common.chat.tools.group.page 1',
     );
-    expect(summaryOf(callsOf(['Skill', {}], ['Skill', {}]), t)).toBe(
-      'common.chat.tools.group.tools 2',
+  });
+
+  it('names the connected app once however many of its tools were called, and a tool of no app', () => {
+    expect(summaryOf(callsOf(chrome('navigate'), chrome('find'), ['Skill', {}]), t)).toBe(
+      'sessions.chat.summary.called Claude in Chrome 2, sessions.chat.summary.used Skill 1',
     );
+  });
+
+  // A line that named every sort would run past a phone's width and be cut.
+  it('names three sorts and counts the calls of the rest', () => {
+    const calls = callsOf(bash, read, chrome('find'), ['Skill', {}], ['Skill', {}], ['Other', {}]);
+    expect(summaryOf(calls, t)).toMatch(/Claude in Chrome 1, sessions\.chat\.summary\.more 3$/);
+  });
+
+  it('starts only the first sort with a capital', () => {
+    const words = echoTranslator((key) => (key.includes('read') ? 'Read 1 file' : 'Ran 1 command'));
+    expect(summaryOf(callsOf(bash, read), words)).toBe('Ran 1 command, read 1 file');
   });
 });

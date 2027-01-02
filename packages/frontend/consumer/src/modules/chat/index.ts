@@ -12,6 +12,7 @@ export {
   humaniseBotToolName,
   humaniseToolName,
   isWebSearch,
+  mcpServerLabel,
   pageAddress,
   todosOf,
   toolIcon,

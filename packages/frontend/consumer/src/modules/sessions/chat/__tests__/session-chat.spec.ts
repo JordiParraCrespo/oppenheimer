@@ -2683,6 +2683,24 @@ describe('a turn the agent left without a word', () => {
     expect(cut.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'cut' });
   });
 
+  // What breaks this: a note read as the agent's answer, which settles the turn
+  // and lets a held message go while the agent is on its way to the next call.
+  it('keeps a turn at work on a note, as words, and says it was cut off there', () => {
+    const chat = new SessionChat();
+    const note = { type: 'thinking', thinking: 'The fix is live. Next, the audio.', note: true };
+    chat.apply({ reset: true, entries: [sent, JSON.stringify(assistant('a1', [note]))] });
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({
+      working: true,
+      steps: [{ kind: 'reply', text: 'The fix is live. Next, the audio.', note: true }],
+    });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({
+      working: false,
+      steps: [{ kind: 'reply' }, { kind: 'notice', notice: 'cut' }],
+    });
+  });
+
   // What breaks this: a Stop in one turn said of the next one, which was cut.
   it('says each turn’s own end, and keeps it as files the agent shared come', () => {
     const chat = new SessionChat();

@@ -129,6 +129,37 @@ describe('a call in a session’s chat', () => {
     expect(screen.getByText('Look first.')).toBeTruthy();
   });
 
+  // What breaks this: what the agent told the person folded away as a thought.
+  it('shows a note as words that say they are a summary, with the calls named between', () => {
+    const tab = 'mcp__claude-in-chrome__tabs_context_mcp';
+    show(
+      call('b', 'Bash', { command: 'sleep 1' }),
+      result('b', 'ok'),
+      call('c', tab, {}),
+      result('c', 'ok'),
+      JSON.stringify({
+        type: 'assistant',
+        uuid: 'n',
+        timestamp: at(21),
+        message: {
+          role: 'assistant',
+          content: [{ type: 'thinking', thinking: 'The **fix** is live.', note: true }],
+        },
+      }),
+      call('d', tab, {}),
+      result('d', 'ok'),
+    );
+    const words = screen.getByText('fix').closest('p');
+    expect(words?.textContent).toBe('The fix is live. · sessions.chat.note');
+    expect(screen.queryByText(/^sessions\.chat\.thought/)).toBeNull();
+    expect(
+      screen.getByText(
+        'common.chat.tools.group.command{"count":1}, sessions.chat.summary.called{"name":"Claude in Chrome","count":1}',
+      ),
+    ).toBeTruthy();
+    expect(lineOf('Claude in Chrome')?.textContent).toContain('Tabs context');
+  });
+
   it('names a page by its address, whole in its tooltip', () => {
     show(call('p', 'WebFetch', { url: 'https://www.bun.sh/docs' }), result('p', 'Docs'));
     expect(screen.getByText('bun.sh/docs').getAttribute('title')).toBe('https://www.bun.sh/docs');

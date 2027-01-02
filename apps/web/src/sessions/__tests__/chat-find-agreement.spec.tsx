@@ -85,20 +85,28 @@ const QUERIES = [
   'release notes',
   'i̇stanbul',
   'istanbul',
+  'note',
+  'next. ·',
 ];
 
-const reply = (id: string, text: string): ChatStep => ({
+const reply = (id: string, text: string, note = false): ChatStep => ({
   kind: 'reply',
   id,
   at: null,
   text,
   truncated: false,
+  note,
 });
 
 const turn: Turn = {
   id: 't1',
   prompt: { id: 'p', text: 'Write the build notes', files: 0, images: [], at: null },
-  steps: [reply('r1', REPLY), reply('r2', 'Done with the build.')],
+  steps: [
+    reply('r1', REPLY),
+    // The chat marks it `sessions.chat.note`, which is no word of the agent's.
+    reply('n1', 'The **build** is next.', true),
+    reply('r2', 'Done with the build.'),
+  ],
   model: null,
   contextTokens: null,
   startedAt: null,

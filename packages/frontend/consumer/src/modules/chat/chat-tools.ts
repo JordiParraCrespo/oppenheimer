@@ -151,6 +151,8 @@ export function toolIcon(kind: ChatToolKind): ChatToolIcon {
 
 /** How an MCP tool's name reaches the chat: `mcp__<server>__<tool>`. */
 const MCP_PREFIX = /^mcp__[^_]+(?:_[^_]+)*__/;
+/** What some servers end a tool's name on, which says nothing of what it does (`tabs_context_mcp`). */
+const MCP_SUFFIX = /_mcp$/;
 /** Oppenheimer's own tool server: Claude Code calls a bot's tools `mcp__oppenheimer__<name>`. */
 const OWN_SERVER = 'mcp__oppenheimer__';
 
@@ -181,13 +183,14 @@ function textOf(value: unknown): string | null {
 }
 
 /**
- * A tool's name as words: the MCP prefix dropped, `snake_case`, `kebab-case`
+ * A tool's name as words: the MCP prefix and suffix dropped, `snake_case`, `kebab-case`
  * and `camelCase` split, the first word capitalised ("read_document" and
  * "readDocument" are "Read document").
  */
 export function humaniseToolName(name: string): string {
   const words = name
     .replace(MCP_PREFIX, '')
+    .replace(MCP_SUFFIX, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[\s_\-.]+/)
@@ -195,6 +198,42 @@ export function humaniseToolName(name: string): string {
     .map((word) => (/^[A-Z0-9]+$/.test(word) && word.length > 1 ? word : word.toLowerCase()));
   const sentence = words.join(' ');
   return sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : name;
+}
+
+/** `mcp__<server>__<tool>`, split; the whole name as the tool when it is not one. */
+export function mcpParts(name: string): { server: string; name: string } {
+  const match = /^mcp__(.+?)__(.+)$/.exec(name);
+  return match ? { server: match[1] ?? '', name: match[2] ?? name } : { server: '', name };
+}
+
+/** How claude.ai's own connectors are prefixed in a server's name (`claude_ai_Google_Drive`). */
+const CONNECTOR_PREFIX = /^claude_ai_/;
+
+/** The words a server's name is not read well by rule in: small ones inside it, and a brand's own case. */
+const SERVER_WORDS: ReadonlyMap<string, string> = new Map([
+  ['and', 'and'],
+  ['for', 'for'],
+  ['github', 'GitHub'],
+  ['in', 'in'],
+  ['of', 'of'],
+  ['the', 'the'],
+]);
+
+/**
+ * The connected app an MCP tool belongs to, as a name: `claude-in-chrome` is
+ * "Claude in Chrome". None for a tool of no server.
+ */
+export function mcpServerLabel(toolName: string): string | null {
+  const { server } = mcpParts(toolName);
+  const words = server
+    .replace(CONNECTOR_PREFIX, '')
+    .split(/[\s_-]+/)
+    .filter(Boolean);
+  if (words.length === 0) return null;
+  const label = words.map(
+    (word) => SERVER_WORDS.get(word) ?? word.charAt(0).toUpperCase() + word.slice(1),
+  );
+  return label.join(' ');
 }
 
 /**

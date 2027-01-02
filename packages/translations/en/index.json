@@ -1749,7 +1749,13 @@
         "edit_one": "Edited {{count}} file",
         "edit_other": "Edited {{count}} files",
         "write_one": "Wrote {{count}} file",
-        "write_other": "Wrote {{count}} files"
+        "write_other": "Wrote {{count}} files",
+        "called_one": "Called {{name}}",
+        "called_other": "Called {{name}} {{count}} times",
+        "used_one": "Used {{name}}",
+        "used_other": "Used {{name}} {{count}} times",
+        "more_one": "{{count}} more call",
+        "more_other": "{{count}} more calls"
       },
       "verbLive": {
         "read": "Reading",
@@ -1759,6 +1765,7 @@
         "agent": "Running a subagent",
         "question": "Asking"
       },
+      "note": "summary",
       "thought": "Thought",
       "thoughtFor": "Thought for {{seconds}}s",
       "changesMore_one": "Show {{count}} more",

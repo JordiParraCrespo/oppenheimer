@@ -25,6 +25,7 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ChatChanges } from './chat-changes';
 import { ChatCommandOutput } from './chat-command-output';
+import { ChatNote } from './chat-note';
 import { ChatQuestionRecord } from './chat-question-record';
 import { ChatRecap } from './chat-recap';
 import { ChatReplyText } from './chat-reply-text';
@@ -41,7 +42,8 @@ const TASK_ICONS: Record<ChatTaskStatus, ReactNode> = {
 };
 
 /**
- * One block of an agent's turn, drawn as what it is: words as markdown, a
+ * One block of an agent's turn, drawn as what it is: words as markdown, a note
+ * it wrote between calls as words marked a summary, a
  * plan, what it asked and the files changed as cards, what a slash command
  * printed in the terminal's font, thinking as a fold that is open while it is
  * what the agent is doing, calls as a group (the ones that only looked around as an Explored
@@ -64,7 +66,7 @@ export function ChatTurnBlock({
   const { t } = useTranslation();
   switch (block.kind) {
     case 'reply':
-      return <ChatReplyText text={block.text} />;
+      return block.note ? <ChatNote text={block.text} /> : <ChatReplyText text={block.text} />;
     case 'plan': {
       const { title, body } = planParts(block.call.plan ?? '');
       return (

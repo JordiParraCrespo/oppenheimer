@@ -628,7 +628,16 @@
       "edit_many": "Editó {{count}} archivos",
       "write_one": "Escribió {{count}} archivo",
       "write_other": "Escribió {{count}} archivos",
-      "write_many": "Escribió {{count}} archivos"
+      "write_many": "Escribió {{count}} archivos",
+      "called_one": "Usó {{name}}",
+      "called_other": "Usó {{name}} {{count}} veces",
+      "called_many": "Usó {{name}} {{count}} veces",
+      "used_one": "Usó {{name}}",
+      "used_other": "Usó {{name}} {{count}} veces",
+      "used_many": "Usó {{name}} {{count}} veces",
+      "more_one": "{{count}} llamada más",
+      "more_other": "{{count}} llamadas más",
+      "more_many": "{{count}} llamadas más"
     },
     "verbLive": {
       "read": "Leyendo",
@@ -638,6 +647,7 @@
       "agent": "Lanzando un subagente",
       "question": "Preguntando"
     },
+    "note": "resumen",
     "thought": "Pensó",
     "thoughtFor": "Pensó {{seconds}} s",
     "changesMore_one": "Mostrar {{count}} más",
