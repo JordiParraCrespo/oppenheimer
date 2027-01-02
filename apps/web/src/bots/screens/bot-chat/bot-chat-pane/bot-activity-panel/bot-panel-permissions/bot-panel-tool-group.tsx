@@ -70,12 +70,14 @@ export function BotPanelToolGroup({
   const pressed = decide.isPending ? decide.variables.decision : 'default';
   const decision = pressed === 'default' ? setting.decision : pressed;
   const byDefault = setting.set === null && setting.decision !== null;
-  const label = t(`bots.settings.permissions.groups.${group}`);
+  // The API can be newer than an open tab: a group it does not know keeps the API's word.
+  const known = Object.hasOwn(GROUP_ICONS, group);
+  const label = known ? t(`bots.settings.permissions.groups.${group}`) : group;
   const setByOwner = tools.some((tool) => tool.set !== null);
 
   return (
     <ActivityPanelChoice
-      icon={GROUP_ICONS[group]}
+      icon={known ? GROUP_ICONS[group] : <Settings />}
       label={label}
       triggerRef={name}
       summary={decide.isPending ? undefined : toolGroupNote(decision, setting, preset, t)}

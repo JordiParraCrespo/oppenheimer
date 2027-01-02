@@ -33,8 +33,10 @@ export interface BotToolGroupSetting {
 /** A group with the tools under it. */
 export interface BotToolGroupTools extends BotToolGroupSetting {
   tools: BotToolSetting[];
-  /** How many of its tools are decided call by call and ask, whatever the group's choice. */
+  /** How many of its tools decided call by call raise a card whatever the group's choice. */
   stillAsking: number;
+  /** How many of them ask only as Auto does, where a reviewer may let one run. */
+  leftToAuto: number;
 }
 
 /** A standing yes for one tool on one thing ("Always allow for acme/docs"). */
@@ -70,8 +72,10 @@ export class BotPermissionsEntity {
   get groups(): BotToolGroupTools[] {
     return this.choices.map((choice) => {
       const tools = this.tools.filter((tool) => tool.group === choice.group);
-      const stillAsking = tools.filter((tool) => tool.perCallOnly && tool.decision === 'ask');
-      return { ...choice, tools, stillAsking: stillAsking.length };
+      const asking = tools.filter((tool) => tool.perCallOnly && tool.decision === 'ask');
+      const leftToAuto =
+        this.preset === 'auto' ? asking.filter((tool) => tool.set === null).length : 0;
+      return { ...choice, tools, stillAsking: asking.length - leftToAuto, leftToAuto };
     });
   }
 

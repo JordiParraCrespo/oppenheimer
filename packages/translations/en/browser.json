@@ -2569,6 +2569,8 @@
         },
         "toolByTool": "Tool by tool",
         "followsAuto": "Follows Auto",
+        "leftToAuto_one": "{{count}} follows Auto",
+        "leftToAuto_other": "{{count}} follow Auto",
         "stillAsking_one": "{{count}} still asks",
         "stillAsking_other": "{{count}} still ask",
         "toolsDefault": "Put these tools back to their default",

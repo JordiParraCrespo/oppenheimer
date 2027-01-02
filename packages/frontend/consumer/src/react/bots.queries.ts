@@ -613,6 +613,8 @@ interface UpdateBotContext {
  * the bot's detail takes the picked fields before the request goes. A refusal
  * puts back the fields this pick set, and only those, so a later pick still on
  * its way keeps showing; the server's answer replaces the guess either way.
+ * With the connection down it fails at once: waiting, the pick would stay drawn
+ * with the bot still on the old one.
  */
 export function useUpdateBotOptimistically(
   options?: Omit<
@@ -623,6 +625,7 @@ export function useUpdateBotOptimistically(
   const app = useConsumerApp();
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: ({ id, input }: UpdateBotVariables) => app.bots.update(id, input),
     ...withCacheOnSuccess(options, (saved, { input }) => settleUpdate(queryClient, saved, input)),
     onMutate: async ({ id, input }: UpdateBotVariables): Promise<UpdateBotContext> => {

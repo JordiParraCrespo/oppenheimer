@@ -249,9 +249,10 @@ describe('bot permissions (integration)', () => {
         .sort();
 
     expect(
-      await settings.replaceDecisions(own, group, [
-        decision(bot, 'comment_on_pull_request', 'ask'),
-      ]),
+      await settings.replaceDecisions(own, group, (held) => {
+        expect(held).toHaveLength(4);
+        return [decision(bot, 'comment_on_pull_request', 'ask')];
+      }),
     ).toBe('saved');
     expect(await standing()).toEqual([
       'comment_on_pull_request allow acme/docs',
@@ -260,7 +261,7 @@ describe('bot permissions (integration)', () => {
     ]);
 
     const stranger = { organizationId: await insertOrganization(dataSource), botId: bot.id };
-    expect(await settings.replaceDecisions(stranger, ['recall'], [])).toBe('missing');
+    expect(await settings.replaceDecisions(stranger, ['recall'], () => [])).toBe('missing');
     expect(await standing()).toContain('recall off');
   });
 
@@ -274,7 +275,8 @@ describe('bot permissions (integration)', () => {
       expect(held).toBe(count);
     });
 
-  it('goes over a tool of the group that was set on its own meanwhile', async () => {
+  // What breaks this: a tool set on its own, by a person or an “Always allow”, without the bot's lock.
+  it('reads a tool of the group that was set on its own meanwhile, and replaces it', async () => {
     const bot = await create();
     const holder = dataSource.createQueryRunner();
     await holder.startTransaction();
@@ -285,7 +287,7 @@ describe('bot permissions (integration)', () => {
     const chosen = settings.replaceDecisions(
       { organizationId, botId: bot.id },
       ['create_issue'],
-      [decision(bot, 'create_issue', 'ask')],
+      (held) => held.map((row) => decision(bot, row.tool, row.decision === 'off' ? 'ask' : 'off')),
     );
     await waiting(1);
     await holder.commitTransaction();
@@ -305,12 +307,8 @@ describe('bot permissions (integration)', () => {
     await holder.startTransaction();
     await holder.query(`SELECT id FROM bot WHERE id = $1 FOR NO KEY UPDATE`, [bot.id]);
     const both = Promise.all([
-      settings.replaceDecisions(
-        own,
-        group,
-        group.map((tool) => decision(bot, tool, 'ask')),
-      ),
-      settings.replaceDecisions(own, group, [decision(bot, 'create_issue', 'allow')]),
+      settings.replaceDecisions(own, group, () => group.map((tool) => decision(bot, tool, 'ask'))),
+      settings.replaceDecisions(own, group, () => [decision(bot, 'create_issue', 'allow')]),
     ]);
     await waiting(2);
     await holder.commitTransaction();

@@ -119,6 +119,19 @@ describe('useUpdateBotOptimistically', () => {
     expect(result.current.bot.permission).toBe('full');
   });
 
+  it('puts a pick back at once with the connection down, rather than leave it drawn', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const update = vi.fn(async () => Promise.reject(new Error('down')));
+      const { result } = setup({ findById: vi.fn(), update });
+      act(() => result.current.update.mutate({ id: 'bot-1', input: { permission: 'ask' } }));
+      await waitFor(() => expect(result.current.update.isError).toBe(true));
+      expect(result.current.bot.permission).toBe('auto');
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   // What breaks this: a level changed while the tools still stand where the old one put them.
   it('reads the tools’ permissions again once the level changed, and not for the rest', async () => {
     const update = vi.fn(async (_id: string, input: UpdateBotInput) => bot(input));

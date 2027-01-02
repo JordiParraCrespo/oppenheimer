@@ -81,8 +81,8 @@ function settingNames(stored: string): string[] {
 
 /**
  * Every name a stored setting for one of `names` may be under: today's, and
- * the old and the bare ones that still hold for it. What replaces a tool's
- * setting clears them all, or the old row would go on deciding.
+ * the old and the bare ones that still hold for it. What replaces a whole
+ * group's settings clears them all, or the old row would go on deciding.
  */
 export function storedNamesOf(names: readonly string[]): string[] {
   const older = [...Object.keys(RENAMED_BOT_TOOLS), ...Object.keys(BOT_TOOL_PLACES)];

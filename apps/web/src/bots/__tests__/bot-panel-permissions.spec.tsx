@@ -118,7 +118,7 @@ describe('BotPanelPermissions', () => {
   it('counts what still asks though the group is on Allow', async () => {
     const tools = [
       tool({ decision: 'allow', set: 'allow' }),
-      tool({ name: 'merge', perCallOnly: true }),
+      tool({ name: 'merge', perCallOnly: true, set: 'ask' }),
     ];
     view = botPermissionsEntity(tools, {
       choices: [{ group: 'github', decision: 'allow', set: 'allow' }],
@@ -126,6 +126,28 @@ describe('BotPanelPermissions', () => {
     draw();
     expect(lit(await group())).toEqual([`${P}.decisions.allow`]);
     expect(screen.getByText('bots.chat.panel.stillAsking 1')).toBeTruthy();
+  });
+
+  it('says a merge nobody set is Auto’s to let run, though the group is on Allow', async () => {
+    const tools = [
+      tool({ decision: 'allow', set: 'allow' }),
+      tool({ name: 'merge', perCallOnly: true }),
+    ];
+    view = botPermissionsEntity(tools, {
+      choices: [{ group: 'github', decision: 'allow', set: 'allow' }],
+    });
+    draw();
+    await group();
+    expect(screen.getByText('bots.chat.panel.leftToAuto 1')).toBeTruthy();
+    expect(screen.queryByText(/stillAsking/)).toBeNull();
+  });
+
+  it('does not say that a group follows Auto where one of its tools was set to Ask', async () => {
+    view = botPermissionsEntity([tool({}), tool({ name: 'review', set: 'ask' })]);
+    draw();
+    await group();
+    expect(screen.queryByText('bots.chat.panel.followsAuto')).toBeNull();
+    expect(screen.getByText('bots.chat.panel.toolByTool')).toBeTruthy();
   });
 
   it('counts none where Full access has a merge run too', async () => {

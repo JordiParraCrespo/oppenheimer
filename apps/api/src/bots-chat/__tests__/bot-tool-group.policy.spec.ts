@@ -66,6 +66,13 @@ describe('groupSettings', () => {
     ]);
   });
 
+  it('has Ask leave the owner’s own Ask on what only reads, and no other setting of it', () => {
+    const written = (held: BotToolDecision) =>
+      groupSettings([read, comment], 'ask', new Map([['read', held]]));
+    expect(written('ask')).toContainEqual({ tool: 'read', decision: 'ask' });
+    expect(written('off')).toEqual([{ tool: 'comment', decision: 'ask' }]);
+  });
+
   it('has Off cover every tool, and Default none', () => {
     expect(groupSettings([read, comment, merge], 'off').map((one) => one.tool)).toEqual([
       'read',

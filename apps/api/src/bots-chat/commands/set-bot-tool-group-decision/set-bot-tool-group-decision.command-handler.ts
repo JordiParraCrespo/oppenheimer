@@ -15,8 +15,8 @@ import { SetBotToolGroupDecisionCommand } from './set-bot-tool-group-decision.co
 /**
  * One choice for a whole group of a bot's tools: Allow, Ask or Off, or
  * `default` to follow the preset again. It replaces what each tool of the
- * group was set to, in one write, but for the owner's own Ask on a tool decided
- * call by call, which Allow leaves; standing grants stay. The next turn reads it.
+ * group was set to, in one write, but for the owner's own Ask where the choice
+ * would loosen it (`groupSettings`); standing grants stay. The next turn reads it.
  */
 @CommandHandler(SetBotToolGroupDecisionCommand)
 export class SetBotToolGroupDecisionCommandHandler
@@ -36,19 +36,18 @@ export class SetBotToolGroupDecisionCommandHandler
       .listed()
       .filter((listed) => listed.group === group)
       .flatMap(({ definition }) => definition.permissions);
-    const held = permissionsOf(await this.settings.findAll(scope, bot.id), []);
-    const permissions = groupSettings(tools, decision, held.decisions).map((setting) =>
-      BotToolPermissionEntity.decide({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        ...setting,
-        userId: scope.userId,
-      }),
-    );
     const written = await this.settings.replaceDecisions(
       { organizationId: bot.organizationId, botId: bot.id },
       storedNamesOf(tools.map((tool) => tool.name)),
-      permissions,
+      (held) =>
+        groupSettings(tools, decision, permissionsOf(held, []).decisions).map((setting) =>
+          BotToolPermissionEntity.decide({
+            organizationId: bot.organizationId,
+            botId: bot.id,
+            ...setting,
+            userId: scope.userId,
+          }),
+        ),
     );
     if (written === 'missing') throw new BotsChatNotFoundError();
     return bot.id;

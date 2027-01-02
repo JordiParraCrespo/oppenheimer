@@ -30,12 +30,16 @@ const listed = (name: string, asks: boolean, perCallOnly = false) =>
   });
 
 function setup(held: BotToolPermissionEntity[] = []) {
+  const written: ReturnType<BotToolPermissionEntity['getProps']>[] = [];
   const replaceDecisions = vi.fn<BotToolPermissionRepositoryPort['replaceDecisions']>(
-    async () => 'saved',
+    async (_bot, _tools, decide) => {
+      written.push(...decide(held).map((permission) => permission.getProps()));
+      return 'saved';
+    },
   );
   const handler = new SetBotToolGroupDecisionCommandHandler(
     botLookupFake({ bot: async () => bot }),
-    botToolPermissionRepositoryFake({ replaceDecisions, findAll: async () => held }),
+    botToolPermissionRepositoryFake({ replaceDecisions }),
     botToolboxOver(
       {
         group: 'github',
@@ -54,17 +58,17 @@ function setup(held: BotToolPermissionEntity[] = []) {
     group: SetBotToolGroupDecisionCommand['group'] = 'github',
   ) =>
     handler.execute(new SetBotToolGroupDecisionCommand({ scope, botId: bot.id, group, decision }));
-  return { replaceDecisions, set };
+  return { replaceDecisions, written, set };
 }
 
 describe('SetBotToolGroupDecisionCommandHandler', () => {
   it('replaces what every tool of the group was set to, as the owner’s', async () => {
-    const { replaceDecisions, set } = setup();
+    const { replaceDecisions, written, set } = setup();
     await set('ask');
-    const [owned, tools, permissions] = replaceDecisions.mock.calls[0];
+    const [owned, tools] = replaceDecisions.mock.calls[0];
     expect(owned).toEqual({ organizationId: 'org-1', botId: 'bot-1' });
     expect(tools).toEqual(['comment_on_pull_request', 'get_pull_request', 'merge_pull_request']);
-    expect(permissions.map((permission) => permission.getProps())).toEqual([
+    expect(written).toEqual([
       expect.objectContaining({
         organizationId: 'org-1',
         botId: 'bot-1',
@@ -85,9 +89,8 @@ describe('SetBotToolGroupDecisionCommandHandler', () => {
       decision: 'ask',
       userId: scope.userId,
     });
-    const { replaceDecisions, set } = setup([own]);
+    const { written, set } = setup([own]);
     await set('allow');
-    const written = replaceDecisions.mock.calls[0][2].map((permission) => permission.getProps());
     expect(written.map(({ tool, decision }) => `${tool} ${decision}`)).toEqual([
       'comment_on_pull_request allow',
       'merge_pull_request ask',
@@ -95,22 +98,24 @@ describe('SetBotToolGroupDecisionCommandHandler', () => {
   });
 
   it('writes a start of a session once per place, and clears what an old name still set', async () => {
-    const { replaceDecisions, set } = setup();
+    const { replaceDecisions, written, set } = setup();
     await set('allow', 'sessions');
-    const [, cleared, permissions] = replaceDecisions.mock.calls[0];
+    const [, cleared] = replaceDecisions.mock.calls[0];
     const places = ['sessions_start:cloud', 'sessions_start:host'];
-    expect(permissions.map((permission) => permission.getProps().tool)).toEqual(places);
+    expect(written.map(({ tool }) => tool)).toEqual(places);
     expect(cleared).toEqual(expect.arrayContaining([...places, 'sessions_start', 'start_session']));
     expect(cleared).not.toContain('send_mail');
   });
 
   it('only clears on default, so the group follows the preset again', async () => {
-    const { replaceDecisions, set } = setup();
+    const { replaceDecisions, written, set } = setup();
     await set('default');
-    expect(replaceDecisions.mock.calls[0].slice(1)).toEqual([
-      ['comment_on_pull_request', 'get_pull_request', 'merge_pull_request'],
-      [],
+    expect(replaceDecisions.mock.calls[0][1]).toEqual([
+      'comment_on_pull_request',
+      'get_pull_request',
+      'merge_pull_request',
     ]);
+    expect(written).toEqual([]);
   });
 
   it('answers a bot deleted under it as BOTS_001', async () => {

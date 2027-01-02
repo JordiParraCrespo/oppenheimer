@@ -62,7 +62,7 @@ export function BotPanelTask({
   return (
     <div>
       <ActivityPanelRow
-        icon={TASK_ICONS[first?.source ?? 'schedule']}
+        icon={TASK_ICONS[first?.source ?? 'schedule'] ?? TASK_ICONS.schedule}
         note={taskNote(task, running, locale, t)}
         detail={open ? taskNextRun(task, locale, t) : undefined}
         expanded={open}
