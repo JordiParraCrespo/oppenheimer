@@ -37,39 +37,42 @@ describe('turnTrail', () => {
 
   /**
    * The two views' trails, decided once. What breaks this: the quiet chat
-   * trailing time, model or tokens, its actions standing under every reply,
-   * or a stopped turn losing its Stopped behind a hover.
+   * keeping a line under every reply, a stopped turn losing its Stopped, or
+   * Retry offered twice, on an older turn or nowhere.
    */
-  it('trails everything, always, while the tool calls are shown', () => {
-    expect(turnTrail(replied, 'completed', true, false)).toEqual({
-      meta: 'full',
-      actions: 'always',
+  it('trails the full line, Retry on it, while the tool calls are shown', () => {
+    expect(turnTrail(replied, 'completed', true, true)).toEqual({ line: 'full', retryOn: null });
+    expect(turnTrail(ranTools, 'completed', true, false)).toEqual({ line: 'full', retryOn: null });
+  });
+
+  it('trails nothing under a reply while they are hidden, its Retry with the last words', () => {
+    const inTwoParts = block('completed', [
+      said('first', 'assistant', 'On it.'),
+      said('last', 'assistant', 'Done.'),
+      said('work', 'activity', ''),
+    ]);
+    expect(turnTrail(inTwoParts, 'completed', false, true)).toEqual({
+      line: null,
+      retryOn: 'last',
     });
-    expect(turnTrail(ranTools, 'completed', true, false)).toEqual({
-      meta: 'full',
-      actions: 'always',
+    expect(turnTrail(inTwoParts, 'completed', false, false)).toEqual({ line: null, retryOn: null });
+  });
+
+  it('keeps Stopped on a stopped turn, with its Retry', () => {
+    const stopped = block('cancelled', [said('r', 'assistant', 'I was')]);
+    expect(turnTrail(stopped, 'cancelled', false, true)).toEqual({
+      line: 'stopped',
+      retryOn: null,
     });
   });
 
-  it('trails a reply with its actions on hover and no words while they are hidden', () => {
-    expect(turnTrail(replied, 'completed', false, false)).toEqual({
-      meta: 'none',
-      actions: 'onHover',
-    });
-  });
-
-  it('keeps Stopped standing, with its actions, on a stopped turn', () => {
-    expect(turnTrail(block('cancelled'), 'cancelled', false, true)).toEqual({
-      meta: 'stopped',
-      actions: 'always',
-    });
+  it('leaves a failed turn to its failure, which offers Retry itself', () => {
+    const failed = block('failed', [said('r', 'assistant', 'I was')]);
+    expect(turnTrail(failed, 'failed', false, true)).toEqual({ line: null, retryOn: null });
   });
 
   it('trails a turn that only ran tools only when it is the newest, for its Retry', () => {
-    expect(turnTrail(ranTools, 'completed', false, false)).toBeNull();
-    expect(turnTrail(ranTools, 'completed', false, true)).toEqual({
-      meta: 'none',
-      actions: 'onHover',
-    });
+    expect(turnTrail(ranTools, 'completed', false, false)).toEqual({ line: null, retryOn: null });
+    expect(turnTrail(ranTools, 'completed', false, true)).toEqual({ line: 'retry', retryOn: null });
   });
 });

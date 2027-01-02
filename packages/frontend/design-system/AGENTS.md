@@ -343,10 +343,16 @@ sentence still holds:
 - **A bot's chat is the Bots frame and AI Elements.** It has no bar: the
   bot's face stands centred over the messages (`ChatFloatingHead`,
   `ChatFace`), which fade as they pass under it, and pressing it opens the
-  panel. Your turns are 16px bubbles, their time and copy on hover; the bot's answer has no
+  panel. Your turns are 16px bubbles, their time, reaction and copy
+  on the small bar `ChatMessageActions` floats over a message's corner on hover;
+  each thing the bot said has one too, with retry on the newest turn's last
+  words; the bot's answer has no
   header: its `Trace`, then the reply, its fenced code a
   `ChatCodeBlock` (a `ChatJsonBlock`, opening on Raw with a `JsonTree`
-  behind Tree, when it holds JSON), then a `MessageTrail` (copy, retry, model and tokens).
+  behind Tree, when it holds JSON), then a
+  `MessageTrail`: retry, time, model and tokens while the bot's work is shown;
+  while it is hidden, Stopped and retry on a stopped turn, or retry alone on a
+  newest turn that said nothing.
   Between calls a `TraceLive` line says it waits, thinks, writes or tries its
   provider again, with its clock.
   Between turns a `ChatMarker` notes a model switch and a

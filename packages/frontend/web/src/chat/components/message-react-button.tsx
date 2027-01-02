@@ -26,7 +26,7 @@ export function MessageReactButton({
   selected: string | null;
   /** The emoji to set, or null to take yours back. */
   onReact: (emoji: string | null) => void;
-  /** Where the pill opens along the button: `end` for a message on the right, so it stays on screen. */
+  /** Where the pill opens along the button: `end` where the button is at the right edge, as on a message's floating bar, so it stays on screen. */
   align?: 'start' | 'center' | 'end';
 }) {
   const { t } = useTranslation();

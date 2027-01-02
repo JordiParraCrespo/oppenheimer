@@ -40,7 +40,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
  * A side sheet, 24rem by default on the left and right.
  *
  * **Widening one takes the same variant prefix as the default:**
- * `data-[side=right]:sm:max-w-[720px]`, not a bare `sm:max-w-[720px]`. The
+ * `data-[side=right]:sm:max-w-…`, not a bare `sm:max-w-…`. The
  * default below is variant-qualified, so tailwind-merge files a bare override
  * under a different key, keeps both, and source order hands the win to the
  * default — silently.

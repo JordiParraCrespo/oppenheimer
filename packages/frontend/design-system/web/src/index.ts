@@ -198,6 +198,7 @@ export {
   ChatCommand,
   ChatCommandText,
   ChatMention,
+  ChatMessageActions,
   ChatReaction,
   ChatReactionBar,
   ChatReply,

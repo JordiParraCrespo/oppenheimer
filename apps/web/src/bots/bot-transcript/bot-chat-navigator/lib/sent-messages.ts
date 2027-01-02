@@ -1,4 +1,8 @@
-import type { BotMessageEntity, ChatTurnBlock } from '@oppenheimer/frontend-consumer';
+import {
+  type BotMessageEntity,
+  type ChatTurnBlock,
+  lastSaid,
+} from '@oppenheimer/frontend-consumer';
 
 /** A message of yours as the chat's margin shows it. */
 export interface SentMessage {
@@ -9,19 +13,14 @@ export interface SentMessage {
   working: boolean;
 }
 
-/** The last thing the bot said among `messages`: its answer, after what it said on the way. */
-function lastSaid(messages: readonly BotMessageEntity[]): string {
-  const said = messages.filter(({ role, content }) => role === 'assistant' && content.trim());
-  return said.at(-1)?.content ?? '';
-}
-
 /**
  * The answer to the message before `after`: up to the next one you steered
  * in, or past it when the bot had said nothing by then.
  */
 function replyIn(after: readonly BotMessageEntity[]): string {
   const next = after.findIndex(({ role }) => role === 'user');
-  return lastSaid(next < 0 ? after : after.slice(0, next)) || lastSaid(after);
+  const said = lastSaid(next < 0 ? after : after.slice(0, next)) ?? lastSaid(after);
+  return said?.content ?? '';
 }
 
 /** A message that is only images goes by the first one's name. */
