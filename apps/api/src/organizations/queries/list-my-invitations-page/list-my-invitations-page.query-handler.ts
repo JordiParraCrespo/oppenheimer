@@ -8,7 +8,7 @@ import { OrganizationEmailVerificationRequiredError } from '../../infrastructure
 import { INVITATION_REPOSITORY } from '../../organizations.di-tokens';
 import { ListMyInvitationsPageQuery } from './list-my-invitations-page.query';
 
-/** One page of the pending invitations addressed to the caller. */
+/** One page of the pending invitations addressed to the caller, of those their credential may see. */
 @QueryHandler(ListMyInvitationsPageQuery)
 export class ListMyInvitationsPageQueryHandler
   implements IQueryHandler<ListMyInvitationsPageQuery, ListPage<Invitation>>
@@ -20,10 +20,14 @@ export class ListMyInvitationsPageQueryHandler
   async execute({
     email,
     emailVerified,
+    resourceScope,
     page,
   }: ListMyInvitationsPageQuery): Promise<ListPage<Invitation>> {
     // An address nobody proved is not theirs to read the invitations of.
     if (!emailVerified) throw new OrganizationEmailVerificationRequiredError();
-    return this.invitations.findPendingForEmail(email, listPageRequestOf(page, invitationCursor));
+    return this.invitations.findPendingForEmail(
+      { email, allowed: resourceScope?.organizationIds ?? null },
+      listPageRequestOf(page, invitationCursor),
+    );
   }
 }

@@ -19,8 +19,8 @@ export const UNRESTRICTED_RESOURCE_SCOPE: ResourceScope = {
  *
  * A request that carries no organization at all is allowed: routes that are not
  * organization-bound (the user directory, role definitions) are governed by
- * scopes alone. Organization-bound routes always resolve an id, so a restricted
- * token can never reach an organization outside its list.
+ * scopes alone. A route that names a row and not its organization looks the
+ * organization up and asks again with it (`CredentialReachPolicy` in the API).
  */
 export function isOrganizationAllowed(
   scope: ResourceScope | null | undefined,

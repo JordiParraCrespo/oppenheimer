@@ -5,6 +5,7 @@ import { ORGANIZATION_ERASURE } from '../auth/auth.di-tokens';
 import { UserRoleOrmEntity } from '../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../users/database/user.orm-entity';
 import { UsersModule } from '../users/user.module';
+import { CredentialReachPolicy } from './application/credential-reach.policy';
 import { MembershipAccessPolicy } from './application/membership-access.policy';
 import { WorkspaceAccountErasure } from './application/workspace-account-erasure.resolver';
 import { AcceptInvitationCommandHandler } from './commands/accept-invitation/accept-invitation.command-handler';
@@ -220,7 +221,9 @@ const adapters: Provider[] = [
  * writes, so most of the module is a port per plugin part
  * (`infrastructure/*-auth.port.ts`), a gateway over `auth.api.*` and a slice
  * per operation. The app's own rules: `MembershipAccessPolicy` keeps
- * application roles aligned with the roster, and the personal workspace is an
+ * application roles aligned with the roster, `CredentialReachPolicy` holds a
+ * pinned credential to its organizations on the routes that name a workspace or
+ * an invitation alone, and the personal workspace is an
  * aggregate provisioned by `commands/provision-personal-workspace/`, dispatched
  * on sign-up by the auth module's `CompleteSignUpCommandHandler`.
  *
@@ -251,6 +254,7 @@ const adapters: Provider[] = [
     ...repositories,
     ...adapters,
     MembershipAccessPolicy,
+    CredentialReachPolicy,
     ...UsersModule.contributeAccountErasure([WorkspaceAccountErasure]),
   ],
   // Facts about a workspace for the modules that put its slug on a host,

@@ -39,7 +39,8 @@ export const InvitationProblemResponses = () =>
     ...sharedInvitationProblems,
     ApiProblemResponse({
       status: 404,
-      description: 'The invitation does not exist or is no longer retrievable',
+      description:
+        'The invitation does not exist, is no longer retrievable, or is not visible to the caller',
       code: 'ORG_008',
     }),
   );

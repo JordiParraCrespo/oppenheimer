@@ -5,7 +5,7 @@ import type { OrganizationId } from '@oppenheimer/shared';
 export class CreateWorkspaceCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
   readonly name: string;
-  readonly organizationId: OrganizationId | undefined;
+  readonly organizationId: OrganizationId | null;
 
   constructor(props: CommandProps<CreateWorkspaceCommand>) {
     super(props);

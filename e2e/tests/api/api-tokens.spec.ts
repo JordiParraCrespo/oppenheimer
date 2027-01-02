@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { API_URL } from '../../playwright.config';
-import { getSession, newContext, signedUpContext } from '../../support/auth';
+import { getSession, newContext, signedUpContext, signIn } from '../../support/auth';
 
 /**
  * Mints a token for the signed-in caller and returns the one-time secret.
@@ -138,6 +138,110 @@ test.describe('API token scope ceiling', () => {
     const { api } = await signedUpContext('overscope', { verified: true });
     const minted = await mintToken(api, ['users:write'], 'unavailable platform scope');
     expect(minted.status).toBe(403);
+  });
+});
+
+test.describe('A token pinned to one organization', () => {
+  // What breaks this: a route that names a workspace by its id alone, where
+  // nothing but the credential's pin says which organizations it is for.
+  test('reaches no workspace or invitation of another one by its id, and keeps its own', async () => {
+    const { api, user } = await signedUpContext('pinnedtoken', { verified: true });
+    const { session, user: owner } = (await (await getSession(api)).json()) as {
+      session: { activeOrganizationId: string };
+      user: { id: string };
+    };
+    const pinnedTo = session.activeOrganizationId;
+    const created = await api.post('/api/v1/organizations', { data: { name: 'Other' } });
+    expect(created.status(), await created.text()).toBe(201);
+    const other = ((await created.json()) as { id: string }).id;
+    const workspaceIn = async (organizationId: string) => {
+      const response = await api.post('/api/v1/workspaces', {
+        data: { name: 'Before', organizationId },
+      });
+      expect(response.status(), await response.text()).toBe(201);
+      return `/api/v1/workspaces/${((await response.json()) as { id: string }).id}`;
+    };
+    const [inside, outside] = [await workspaceIn(pinnedTo), await workspaceIn(other)];
+
+    // Somebody else's, sent to this person.
+    const { api: host } = await signedUpContext('pinnedhost', { verified: true });
+    const { session: theirs } = (await (await getSession(host)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    const sent = await host.post(
+      `/api/v1/organizations/${theirs.activeOrganizationId}/invitations`,
+      { data: { email: user.email, role: 'member' } },
+    );
+    expect(sent.status(), await sent.text()).toBe(201);
+    const invitation = `/api/v1/invitations/${((await sent.json()) as { id: string }).id}`;
+
+    const minted = await api.post('/api/v1/tokens', {
+      data: {
+        name: 'pinned',
+        scopes: ['workspaces:write', 'invitations:write'],
+        organizationIds: [pinnedTo],
+      },
+    });
+    expect(minted.status(), await minted.text()).toBe(201);
+    const asToken = await tokenContext(((await minted.json()) as { token: string }).token);
+    const failOnStatusCode = false;
+    const data = { userId: owner.id };
+    for (const [code, refused] of [
+      ['ORG_012', await asToken.get(`${outside}/members`, { failOnStatusCode })],
+      ['ORG_012', await asToken.post(`${outside}/members`, { data, failOnStatusCode })],
+      ['ORG_012', await asToken.delete(`${outside}/members/${owner.id}`, { failOnStatusCode })],
+      ['ORG_012', await asToken.patch(outside, { data: { name: 'After' }, failOnStatusCode })],
+      ['ORG_012', await asToken.post(`${outside}/set-active`, { failOnStatusCode })],
+      ['ORG_012', await asToken.delete(outside, { failOnStatusCode })],
+      ['ORG_008', await asToken.get(invitation, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/accept`, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/reject`, { failOnStatusCode })],
+      ['ORG_008', await asToken.post(`${invitation}/cancel`, { failOnStatusCode })],
+    ] as const) {
+      expect(refused.status(), refused.url()).toBe(404);
+      expect(((await refused.json()) as { code?: string }).code, refused.url()).toBe(code);
+    }
+    const kept = (await (
+      await api.get('/api/v1/workspaces', { params: { organizationId: other } })
+    ).json()) as { name: string }[];
+    expect(kept.map(({ name }) => name)).toContain('Before');
+
+    // Its owner has the other organization open, and the token acts in its own all the same.
+    const renamed = await asToken.patch(inside, { data: { name: 'After' } });
+    expect(renamed.status(), await renamed.text()).toBe(200);
+
+    // What the token did is not what its owner had open.
+    const again = await newContext();
+    expect((await signIn(again, user.email, user.password)).status()).toBe(200);
+    const { session: next } = (await (await getSession(again)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    expect(next.activeOrganizationId).toBe(other);
+
+    // Its own session lists the invitation (a new one, which knows the address is verified).
+    for (const list of ['/api/v1/invitations', '/api/v1/invitations/page']) {
+      const read = async (context: APIRequestContext) => {
+        const body = (await (await context.get(list)).json()) as unknown[] | { data: unknown[] };
+        return Array.isArray(body) ? body : body.data;
+      };
+      expect(await read(again), list).toHaveLength(1);
+      expect(await read(asToken), list).toHaveLength(0);
+    }
+    await asToken.dispose();
+  });
+});
+
+test.describe('A credential nobody issued', () => {
+  // What breaks this: a made-up value beside a real session is passed over, and
+  // the request goes on as the session's under a rate-limit bucket of its own.
+  test('is refused, also beside a valid session', async () => {
+    const { api } = await signedUpContext('madeupkey', { verified: true });
+    const statusWith = async (headers: Record<string, string>) =>
+      (await api.get('/api/v1/users/me', { headers, failOnStatusCode: false })).status();
+
+    expect(await statusWith({})).toBe(200);
+    expect(await statusWith({ 'x-api-key': 'made-up' })).toBe(401);
+    expect(await statusWith({ Authorization: 'Bearer made-up' })).toBe(401);
   });
 });
 

@@ -19,12 +19,14 @@ type HandleRequestProps = Parameters<ThrottlerGuard['handleRequest']>[0];
  * request (see `CredentialScopePort.rateLimitKey`):
  *
  * - a bearer credential or `x-api-key` → `cred:<digest>`, one bucket per secret and
- *   never the secret itself (a host's single-use assertion is bucketed by its host);
- * - a session cookie whose signature verifies → `session:<digest>`;
+ *   never the secret itself (a host's single-use assertion is bucketed by its host, a
+ *   session token by the token, however the bearer writes it);
+ * - a session cookie whose signature verifies → the bucket its token has as a bearer;
  * - otherwise the user id, when this guard runs after authentication, then the IP.
  *
  * A digest bucket costs nothing to open, so made-up bearer strings would get a fresh
- * one per request. The brake is the auth-failure budget (`AUTH_FAILURE_LIMITER`):
+ * one per request. Each is refused, whatever valid credential is beside it, and the
+ * brake is the auth-failure budget (`AUTH_FAILURE_LIMITER`):
  * refused credentials count against their source address, and an address past it is
  * refused here before any lookup, unless its credential recently succeeded, so one
  * broken client does not lock out the callers that share its address.
@@ -61,7 +63,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
 
   protected async getTracker(request: ScopedRequest): Promise<string> {
     const credentialKey = await this.credentialKeyOf(request);
-    if (credentialKey) return credentialKey;
+    if (credentialKey) return credentialKey.replace(/^session:/, 'cred:');
 
     // Populated only when this guard is applied at route level, after
     // authentication. On the global path it is still undefined here.

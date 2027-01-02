@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserId } from '@oppenheimer/shared';
+import { CredentialReachPolicy } from '../../application/credential-reach.policy';
 import {
   MembershipAccessPolicy,
   type RosterEntry,
@@ -9,6 +10,7 @@ import {
 import type { InvitationRepositoryPort } from '../../database/invitation.repository.port';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { Invitation, InvitationCaller } from '../../domain/invitation.types';
+import { wasAcceptedBy } from '../../domain/invitation-answer.policy';
 import type { InvitationAuthPort } from '../../infrastructure/invitation-auth.port';
 import type { OrganizationAuthPort } from '../../infrastructure/organization-auth.port';
 import {
@@ -48,9 +50,12 @@ export class AcceptInvitationCommandHandler
     @Inject(MEMBER_REPOSITORY)
     private readonly members: MemberRepositoryPort,
     private readonly membershipAccess: MembershipAccessPolicy,
+    private readonly reach: CredentialReachPolicy,
   ) {}
 
-  async execute({ headers, invitationId, caller }: AcceptInvitationCommand): Promise<AggregateID> {
+  async execute(command: AcceptInvitationCommand): Promise<AggregateID> {
+    const { headers, invitationId, caller, resourceScope } = command;
+    await this.reach.requireInvitation(resourceScope, invitationId);
     const replayed = await this.acceptedByCaller(invitationId, caller);
     if (replayed) {
       await this.organizations.setActive(headers, replayed.membership.organizationId);
@@ -89,10 +94,9 @@ export class AcceptInvitationCommandHandler
   }
 
   /**
-   * The invitation and the caller's membership as the roster has it now, when
-   * the invitation is already accepted and the caller is who accepted it.
-   * Recipient email plus the membership it created prove the caller is
-   * replaying their own acceptance, not claiming someone else's.
+   * The invitation and the caller's membership as the roster has it now, when it
+   * is already accepted and the caller is who accepted it: its address plus the
+   * membership it created prove a replay, not a claim to someone else's.
    */
   private async acceptedByCaller(
     invitationId: string,
@@ -100,11 +104,8 @@ export class AcceptInvitationCommandHandler
   ): Promise<{ invitationId: string; membership: RosterEntry } | null> {
     if (!caller) return null;
     const found = await this.invitations.findOneById(invitationId);
-    if (found.isNone()) return null;
-
+    if (found.isNone() || !wasAcceptedBy(found.unwrap(), caller)) return null;
     const invitation = found.unwrap();
-    if (invitation.status !== 'accepted') return null;
-    if (invitation.email.toLowerCase() !== caller.email.toLowerCase()) return null;
 
     const membership = await this.members.findMembership(invitation.organizationId, caller.id);
     if (membership.isNone()) return null;

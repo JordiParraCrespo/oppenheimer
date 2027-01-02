@@ -135,6 +135,21 @@ describe('CredentialThrottlerGuard', () => {
     expect(first).toBe(second);
   });
 
+  // Breaks if whoever holds a session token gets the limit twice, once as the
+  // cookie and once as the bearer.
+  it('counts a session’s cookie and its token as a bearer in one bucket', async () => {
+    const asCookie = await tracker({
+      ip: '1.2.3.4',
+      headers: { cookie: 'better-auth.session_token=signed' },
+    });
+    const asBearer = await tracker({
+      ip: '5.6.7.8',
+      headers: { authorization: 'Bearer session-token-value' },
+    });
+    expect(asCookie).toMatch(/^cred:/);
+    expect(asBearer).toBe(asCookie);
+  });
+
   it('falls back to the IP for an anonymous caller', async () => {
     expect(await tracker({ ip: '1.2.3.4', headers: {} })).toBe('ip:1.2.3.4');
   });

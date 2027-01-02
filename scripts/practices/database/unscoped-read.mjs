@@ -100,7 +100,6 @@ export const ACROSS_WORKSPACES = {
   },
   'One person’s own rows, whichever workspace holds them': {
     'api-tokens/database/organization-membership.repository.ts': { findOrganizationIdsForUser: 1 },
-    'auth/infrastructure/better-auth.config.ts': { auth: 1 },
     'organizations/database/invitation.repository.ts': { pendingPage: 1 },
     'organizations/database/organization-access.repository.ts': { revokeFor: 1 },
     'organizations/database/organization.repository.ts': { findWorkspacesOf: 1 },

@@ -4664,7 +4664,7 @@
     },
     "/api/v1/invitations": {
       "get": {
-        "description": "Those sent to the caller’s own email address that they have not answered.",
+        "description": "Those sent to the caller’s own email address that they have not answered. A credential restricted to some organizations sees only theirs.",
         "operationId": "listMyInvitations",
         "parameters": [],
         "responses": {
@@ -4702,7 +4702,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4745,7 +4745,7 @@
     },
     "/api/v1/invitations/page": {
       "get": {
-        "description": "Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "description": "Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A credential restricted to some organizations sees only theirs.",
         "operationId": "listMyInvitationsPage",
         "parameters": [
           {
@@ -4814,7 +4814,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4901,7 +4901,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4988,7 +4988,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5075,7 +5075,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5162,7 +5162,7 @@
             }
           },
           "404": {
-            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "description": "ORG_008 — The invitation does not exist, is no longer retrievable, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5243,7 +5243,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5355,7 +5355,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5424,6 +5424,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 / AUTHZ_003 — No active workspace, or the organization id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -5445,7 +5455,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5511,7 +5521,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / ORG_015 — Invalid body, or neither the body nor the session names an organization",
+            "description": "VALIDATION_FAILED / TENANT_001 / ORG_015 — Invalid body, or neither the body nor the session names an organization",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5541,7 +5551,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5661,7 +5671,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5768,7 +5778,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5846,7 +5856,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5933,7 +5943,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6023,7 +6033,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6128,7 +6138,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6216,7 +6226,7 @@
             }
           },
           "404": {
-            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist, or is not visible to the caller",
             "content": {
               "application/problem+json": {
                 "schema": {

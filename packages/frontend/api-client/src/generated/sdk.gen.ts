@@ -762,7 +762,7 @@ export const listOrganizationInvitationsPage = <ThrowOnError extends boolean = f
 /**
  * List the caller's pending invitations
  *
- * Those sent to the caller’s own email address that they have not answered.
+ * Those sent to the caller’s own email address that they have not answered. A credential restricted to some organizations sees only theirs.
  */
 export const listMyInvitations = <ThrowOnError extends boolean = false>(options?: Options<ListMyInvitationsData, ThrowOnError>): RequestResult<ListMyInvitationsResponses, ListMyInvitationsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyInvitationsResponses, ListMyInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -773,7 +773,7 @@ export const listMyInvitations = <ThrowOnError extends boolean = false>(options?
 /**
  * The caller's pending invitations, a page at a time
  *
- * Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
+ * Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A credential restricted to some organizations sees only theirs.
  */
 export const listMyInvitationsPage = <ThrowOnError extends boolean = false>(options?: Options<ListMyInvitationsPageData, ThrowOnError>): RequestResult<ListMyInvitationsPageResponses, ListMyInvitationsPageErrors, ThrowOnError> => (options?.client ?? client).get<ListMyInvitationsPageResponses, ListMyInvitationsPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

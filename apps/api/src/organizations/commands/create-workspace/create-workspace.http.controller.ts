@@ -47,7 +47,7 @@ export class CreateWorkspaceHttpController {
   @ApiProblemResponse({
     status: 400,
     description: 'Invalid body, or neither the body nor the session names an organization',
-    code: ['VALIDATION_FAILED', 'ORG_015'],
+    code: ['VALIDATION_FAILED', 'TENANT_001', 'ORG_015'],
   })
   async create(
     @Req() req: Request & TenantRequest,
@@ -57,7 +57,7 @@ export class CreateWorkspaceHttpController {
       new CreateWorkspaceCommand({
         headers: req.headers,
         name: body.name,
-        organizationId: tenantOrganizationIdOf(req) ?? undefined,
+        organizationId: tenantOrganizationIdOf(req),
       }),
     );
     return this.queryBus.execute<FindWorkspaceQuery, WorkspaceResponseDto>(

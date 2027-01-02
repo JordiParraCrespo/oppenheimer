@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
+import { isOrganizationAllowed, type ResourceScope } from '@oppenheimer/shared';
 import type { SessionLoaderPort } from '../../../application/session-loader.port';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { SESSION_LOADER } from '../../../sessions.di-tokens';
@@ -23,9 +24,11 @@ export interface OpenedShare {
  *
  * Opening a share always needs an account, so nobody signed in is told to
  * sign in before anything is read: a signed-out caller learns nothing about
- * the address, not even whether it was ever shared. The lookup is unscoped, by the address, then the session it names, read
- * the way the relay reads one; the share's own judgment of the viewer is the
- * authorization. A closed session, or a share pointing outside its own
+ * the address, not even whether it was ever shared. The lookup is unscoped, by
+ * the address, then the session it names, read the way the relay reads one; the
+ * share's own judgment of the viewer is the authorization, inside what the
+ * credential they came with is pinned to (`reach`). A share of an organization
+ * outside that pin, a closed session, or a share pointing outside its own
  * workspace's session, is the same `SHARE_NOT_FOUND` as an unknown address.
  * What the person who shared it may still do is not asked here: the relay
  * asks it, at redemption and on its timer, which is where it can change
@@ -41,11 +44,18 @@ export class SessionShareAccessResolver {
     private readonly clock: Clock,
   ) {}
 
-  async open(slug: string, viewer: SessionShareViewer | null): Promise<OpenedShare> {
+  async open(
+    slug: string,
+    viewer: SessionShareViewer | null,
+    reach: ResourceScope | undefined,
+  ): Promise<OpenedShare> {
     if (!viewer) throw new SessionShareSignInRequiredError();
     const found = await this.shares.findOneBySlug(slug);
     if (found.isNone()) throw new SessionShareNotFoundError();
     const share = found.unwrap();
+    if (reach && !isOrganizationAllowed(reach, share.organizationId)) {
+      throw new SessionShareNotFoundError();
+    }
     switch (share.refusalFor(viewer, this.clock.now().toDate())) {
       case 'gone':
         throw new SessionShareNotFoundError();

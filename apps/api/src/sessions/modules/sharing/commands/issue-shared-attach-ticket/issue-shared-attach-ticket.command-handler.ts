@@ -33,7 +33,11 @@ export class IssueSharedAttachTicketCommandHandler
   ) {}
 
   async execute(command: IssueSharedAttachTicketCommand): Promise<IssuedAttachTicket> {
-    const { share, session, viewer } = await this.access.open(command.slug, command.viewer);
+    const { share, session, viewer } = await this.access.open(
+      command.slug,
+      command.viewer,
+      command.resourceScope,
+    );
     return this.tickets.issue({
       sessionId: session.id,
       organizationId: session.organizationId,

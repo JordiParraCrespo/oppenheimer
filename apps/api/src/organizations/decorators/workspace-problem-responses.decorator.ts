@@ -5,7 +5,8 @@ export const WorkspaceProblemResponses = () =>
   applyDecorators(
     ApiProblemResponse({
       status: 404,
-      description: 'The workspace, its organization, or the member does not exist',
+      description:
+        'The workspace, its organization, or the member does not exist, or is not visible to the caller',
       code: ['ORG_012', 'ORG_001', 'ORG_005'],
     }),
     ApiProblemResponse({

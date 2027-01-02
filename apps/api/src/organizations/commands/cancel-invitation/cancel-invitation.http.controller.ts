@@ -5,8 +5,10 @@ import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { InvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
@@ -40,9 +42,14 @@ export class CancelInvitationHttpController {
   async cancel(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
   ): Promise<InvitationResponseDto> {
     await this.commandBus.execute<CancelInvitationCommand, AggregateID>(
-      new CancelInvitationCommand({ headers: req.headers, invitationId: id }),
+      new CancelInvitationCommand({
+        headers: req.headers,
+        invitationId: id,
+        resourceScope: scope?.resourceScope,
+      }),
     );
     return this.queryBus.execute<FindInvitationQuery, InvitationResponseDto>(
       new FindInvitationQuery({ invitationId: id }),

@@ -666,7 +666,8 @@ scoped read cannot see it, and distinguishing the two would confirm the id.
 anybody signed out, before the address is looked up, so a signed-out caller learns
 nothing about it. `SESSIONS_021` is one answer for an address that was never shared,
 a share stopped or expired, and a share of a closed session: the guest can only ask
-for it to be shared again either way. `SESSIONS_023` is apart because its next step
+for it to be shared again either way. A token kept to some organizations gets it too
+for a session shared from another: open that one in the browser. `SESSIONS_023` is apart because its next step
 is its own — ask to be named; a list of people matches a verified email only.
 `SESSIONS_024` was twenty live share links on one session; since 2026-10-13 a
 session has one share, and the code stays reserved so it is never reused.

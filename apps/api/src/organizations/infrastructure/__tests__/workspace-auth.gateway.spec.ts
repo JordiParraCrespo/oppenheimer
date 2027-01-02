@@ -99,12 +99,6 @@ describe('WorkspaceAuthGateway', () => {
         expect.objectContaining({ query: { organizationId: 'org1' } }),
       );
     });
-
-    it('passes an empty query when no organizationId is provided', async () => {
-      api.listOrganizationTeams.mockResolvedValue([]);
-      await gateway.listForOrganization(headers);
-      expect(api.listOrganizationTeams.mock.calls[0][0].query).toEqual({});
-    });
   });
 
   // A different Better Auth method from the organization listing: nothing else

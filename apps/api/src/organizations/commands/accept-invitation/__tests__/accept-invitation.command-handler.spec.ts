@@ -12,7 +12,9 @@ import {
   memberRepositoryFake,
   type OrganizationAuthFake,
   organizationAuthFake,
+  organizationRepositoryFake,
 } from '../../../__tests__/organizations-ports.spec-support';
+import { CredentialReachPolicy } from '../../../application/credential-reach.policy';
 import { AcceptInvitationCommand } from '../accept-invitation.command';
 import { AcceptInvitationCommandHandler } from '../accept-invitation.command-handler';
 
@@ -56,7 +58,14 @@ describe('AcceptInvitationCommandHandler', () => {
   let handler: AcceptInvitationCommandHandler;
 
   const accept = (caller: { id: UserId; email: string } | null) =>
-    handler.execute(new AcceptInvitationCommand({ headers, invitationId: 'inv1', caller }));
+    handler.execute(
+      new AcceptInvitationCommand({
+        headers,
+        invitationId: 'inv1',
+        resourceScope: undefined,
+        caller,
+      }),
+    );
 
   beforeEach(() => {
     grant.mockReset().mockResolvedValue(undefined);
@@ -92,6 +101,7 @@ describe('AcceptInvitationCommandHandler', () => {
           return entry;
         },
       }),
+      new CredentialReachPolicy(organizationRepositoryFake(), invitations),
     );
   });
 

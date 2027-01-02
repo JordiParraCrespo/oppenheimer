@@ -3,6 +3,9 @@ import type { InviteMemberDto, OrganizationId, UserId } from '@oppenheimer/share
 import type { Invitation } from '../domain/invitation.types';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
 
+/** An invitation the provider answered, its organization's id typed for what acts on it next. */
+export type RosterInvitation = InvitationResponseDto & { organizationId: OrganizationId };
+
 /** An accepted invitation, and the account whose membership it created. */
 export interface AcceptedInvitation {
   invitation: Invitation;
@@ -32,5 +35,5 @@ export interface InvitationAuthPort {
     headers: IncomingHttpHeaders,
     organizationId: OrganizationId,
   ): Promise<InvitationResponseDto[]>;
-  listForCaller(headers: IncomingHttpHeaders): Promise<InvitationResponseDto[]>;
+  listForCaller(headers: IncomingHttpHeaders): Promise<RosterInvitation[]>;
 }

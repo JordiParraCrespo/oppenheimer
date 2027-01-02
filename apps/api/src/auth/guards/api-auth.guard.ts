@@ -82,6 +82,10 @@ export class ApiAuthGuard implements CanActivate {
         activeOrganizationId: pinnedOrganizationId,
       });
 
+      // The credential's own session, or none: Better Auth would read a cookie or
+      // a bearer beside it, which may be another person's.
+      delete request.headers.cookie;
+      delete request.headers.authorization;
       if (sessionToken) {
         request.headers.authorization = `Bearer ${sessionToken}`;
       }

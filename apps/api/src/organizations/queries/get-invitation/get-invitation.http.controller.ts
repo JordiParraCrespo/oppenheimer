@@ -4,8 +4,10 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
+import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { InvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
@@ -31,9 +33,17 @@ export class GetInvitationHttpController {
     description: 'What the invitation page shows before the person answers.',
   })
   @ApiResponse({ status: 200, type: InvitationResponseDto })
-  get(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<InvitationResponseDto> {
+  get(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentScope() scope: ScopeContext | null,
+  ): Promise<InvitationResponseDto> {
     return this.queryBus.execute<GetInvitationQuery, InvitationResponseDto>(
-      new GetInvitationQuery({ headers: req.headers, invitationId: id }),
+      new GetInvitationQuery({
+        headers: req.headers,
+        invitationId: id,
+        resourceScope: scope?.resourceScope,
+      }),
     );
   }
 }

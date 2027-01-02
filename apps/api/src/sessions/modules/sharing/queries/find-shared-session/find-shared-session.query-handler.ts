@@ -24,7 +24,11 @@ export class FindSharedSessionQueryHandler
   ) {}
 
   async execute(query: FindSharedSessionQuery): Promise<SharedSessionResponseDto> {
-    const { share, session } = await this.access.open(query.slug, query.viewer);
+    const { share, session } = await this.access.open(
+      query.slug,
+      query.viewer,
+      query.resourceScope,
+    );
     const owner = await this.owners.findActiveOwner(share.sharedByUserId);
     return this.mapper.toSharedSession(share, session, owner);
   }

@@ -25,7 +25,8 @@ export interface CredentialScopePort {
    * The rate-limit bucket this request's credential belongs to, derived
    * without verifying it — no database, no identity provider — or `null` when
    * it presents none worth a bucket of its own. A digest of the presented
-   * secret, never the secret; a session cookie only when its signature checks.
+   * secret (of the session token alone, however a bearer writes it), never the
+   * secret; a session cookie only when its signature checks.
    */
   rateLimitKey(request: ScopedRequest): Promise<string | null>;
 }

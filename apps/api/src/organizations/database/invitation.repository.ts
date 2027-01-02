@@ -11,8 +11,9 @@ import {
 } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
 import { InvitationOrmEntity } from './invitation.orm-entity';
-import type { InvitationRepositoryPort } from './invitation.repository.port';
+import type { InvitationReader, InvitationRepositoryPort } from './invitation.repository.port';
 import { OrganizationMapper } from './organization.mapper';
+import { allowOnly } from './organization.repository';
 
 const INVITATIONS_ORDER = byInstant('invitation', 'DESC');
 
@@ -24,7 +25,7 @@ export class InvitationRepository implements InvitationRepositoryPort {
   ) {}
 
   async findOneById(invitationId: string): Promise<Option<Invitation>> {
-    // allow(unscoped-read): the caller has only the invitation's id. Better Auth has let them write that invitation first, or `AcceptInvitationCommandHandler` compares its address and membership with theirs
+    // allow(unscoped-read): the caller has only the invitation's id. Better Auth has let them write that invitation first, `AcceptInvitationCommandHandler` compares its address and membership with theirs, or `CredentialReachPolicy` compares its organization with the credential's pin and answers nothing of it
     const row = await this.invitations.findOne({ where: { id: invitationId } });
     return row ? Some(OrganizationMapper.toInvitation(row)) : None;
   }
@@ -41,9 +42,17 @@ export class InvitationRepository implements InvitationRepositoryPort {
     );
   }
 
-  findPendingForEmail(email: string, page: ListPageRequest): Promise<ListPage<Invitation>> {
+  findPendingForEmail(
+    { email, allowed }: InvitationReader,
+    page: ListPageRequest,
+  ): Promise<ListPage<Invitation>> {
     // IDX_invitation_email. Better Auth stores the address in lower case.
-    return this.pendingPage('invitation.email = :email', { email: email.toLowerCase() }, page);
+    return this.pendingPage(
+      'invitation.email = :email',
+      { email: email.toLowerCase() },
+      page,
+      allowed,
+    );
   }
 
   async reopen(invitationId: string): Promise<void> {
@@ -59,11 +68,13 @@ export class InvitationRepository implements InvitationRepositoryPort {
     where: string,
     params: Record<string, string>,
     page: ListPageRequest,
+    allowed: InvitationReader['allowed'] = null,
   ): Promise<ListPage<Invitation>> {
     const query = this.invitations
       .createQueryBuilder('invitation')
       .where(where, params)
       .andWhere(`invitation.status = 'pending'`);
+    allowOnly(query, 'invitation.organizationId', allowed);
     return readListPage(query, INVITATIONS_ORDER, page, OrganizationMapper.toInvitation);
   }
 }

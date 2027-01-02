@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { requireOrganization } from '@oppenheimer/backend-authz';
 import type { WorkspaceResponseDto } from '../../dtos/workspace.response.dto';
 import type { WorkspaceAuthPort } from '../../infrastructure/workspace-auth.port';
 import { WORKSPACE_AUTH } from '../../organizations.di-tokens';
@@ -14,7 +15,8 @@ export class ListWorkspacesQueryHandler
     private readonly workspaces: WorkspaceAuthPort,
   ) {}
 
-  execute(query: ListWorkspacesQuery): Promise<WorkspaceResponseDto[]> {
-    return this.workspaces.listForOrganization(query.headers, query.organizationId);
+  async execute({ headers, organizationId }: ListWorkspacesQuery): Promise<WorkspaceResponseDto[]> {
+    requireOrganization(organizationId);
+    return this.workspaces.listForOrganization(headers, organizationId);
   }
 }
