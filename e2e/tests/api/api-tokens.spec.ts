@@ -201,14 +201,6 @@ test.describe('A token pinned to one organization', () => {
       expect(refused.status(), refused.url()).toBe(404);
       expect(((await refused.json()) as { code?: string }).code, refused.url()).toBe(code);
     }
-    for (const list of ['/api/v1/invitations', '/api/v1/invitations/page']) {
-      const read = async (context: APIRequestContext) => {
-        const body = (await (await context.get(list)).json()) as unknown[] | { data: unknown[] };
-        return Array.isArray(body) ? body : body.data;
-      };
-      expect(await read(api), list).toHaveLength(1);
-      expect(await read(asToken), list).toHaveLength(0);
-    }
     const kept = (await (
       await api.get('/api/v1/workspaces', { params: { organizationId: other } })
     ).json()) as { name: string }[];
@@ -217,7 +209,6 @@ test.describe('A token pinned to one organization', () => {
     // Its owner has the other organization open, and the token acts in its own all the same.
     const renamed = await asToken.patch(inside, { data: { name: 'After' } });
     expect(renamed.status(), await renamed.text()).toBe(200);
-    await asToken.dispose();
 
     // What the token did is not what its owner had open.
     const again = await newContext();
@@ -226,6 +217,17 @@ test.describe('A token pinned to one organization', () => {
       session: { activeOrganizationId: string };
     };
     expect(next.activeOrganizationId).toBe(other);
+
+    // Its own session lists the invitation (a new one, which knows the address is verified).
+    for (const list of ['/api/v1/invitations', '/api/v1/invitations/page']) {
+      const read = async (context: APIRequestContext) => {
+        const body = (await (await context.get(list)).json()) as unknown[] | { data: unknown[] };
+        return Array.isArray(body) ? body : body.data;
+      };
+      expect(await read(again), list).toHaveLength(1);
+      expect(await read(asToken), list).toHaveLength(0);
+    }
+    await asToken.dispose();
   });
 });
 
