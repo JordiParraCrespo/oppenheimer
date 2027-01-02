@@ -129,6 +129,7 @@ type contentBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
 	Thinking  string          `json:"thinking"`
+	Signature string          `json:"signature"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Input     json.RawMessage `json:"input"`
@@ -251,7 +252,7 @@ func compactBlock(block contentBlock) (chat.Block, bool) {
 			return chat.Block{}, false
 		}
 		text, cut := chat.Truncate(block.Thinking, chat.ThinkingMax)
-		return chat.Block{Type: "thinking", Thinking: text, Truncated: cut}, true
+		return chat.Block{Type: "thinking", Thinking: text, Note: isNote(block.Signature), Truncated: cut}, true
 	case "tool_use":
 		var input any
 		_ = json.Unmarshal(block.Input, &input)

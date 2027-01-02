@@ -56,9 +56,12 @@ type Message struct {
 // Block is one content block of a message: which fields it has goes with
 // its type.
 type Block struct {
-	Type      string `json:"type"`
-	Text      string `json:"text,omitempty"`
-	Thinking  string `json:"thinking,omitempty"`
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	Thinking string `json:"thinking,omitempty"`
+	// Note is whether a thinking block is what the agent told the person
+	// between two calls, summed up by its API, rather than its reasoning.
+	Note      bool   `json:"note,omitempty"`
 	ID        string `json:"id,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Input     any    `json:"input,omitempty"`

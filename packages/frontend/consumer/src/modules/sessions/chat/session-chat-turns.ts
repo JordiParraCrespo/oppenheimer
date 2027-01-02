@@ -240,7 +240,7 @@ function isCompaction(step: ChatStep): boolean {
   return step.kind === 'notice' && step.notice === 'compacted';
 }
 
-/** The last turn is the agent's while a call is open or it has not answered in words. */
+/** The last turn is the agent's while a call is open or it has not answered in words; a note on the way is no answer. */
 function isWorking(turn: ChatTurn): boolean {
   // A model change says nothing about whether the agent is done, and neither does an aside.
   const tail = turn.steps.filter((step) => step.kind !== 'model' && !isAside(step)).at(-1);
@@ -248,7 +248,9 @@ function isWorking(turn: ChatTurn): boolean {
   if (tail === undefined) return turn.prompt !== null || !turn.steps.some(isAside);
   if (turn.steps.some((step) => step.kind === 'tool' && step.call.status === 'running'))
     return true;
-  return tail.kind !== 'reply' && tail.kind !== 'notice' && tail.kind !== 'output';
+  // A note is written on the way to the next call.
+  if (tail.kind === 'reply') return tail.note === true;
+  return tail.kind !== 'notice' && tail.kind !== 'output';
 }
 
 /** The model the last of these turns answered on, for a build that starts after them. */

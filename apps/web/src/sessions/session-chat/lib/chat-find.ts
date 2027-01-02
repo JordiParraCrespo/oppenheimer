@@ -73,10 +73,11 @@ const BLOCKS = new Set([
 
 /**
  * Text the chat draws around the words, not in them: a code block's band
- * (its language), a prompt's attachments and its trail (when it was sent).
+ * (its language), a prompt's attachments and its trail (when it was sent), the
+ * mark on a note.
  */
 const CHROME =
-  '[data-slot="code-block-band"], [data-slot="chat-user-message-attachments"], [data-slot="chat-user-message-trail"], button';
+  '[data-slot="code-block-band"], [data-slot="chat-user-message-attachments"], [data-slot="chat-user-message-trail"], [data-slot="chat-note-label"], button';
 
 function blockOf(node: Node, root: Element): Element {
   for (let at = node.parentElement; at && at !== root; at = at.parentElement) {

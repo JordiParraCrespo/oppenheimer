@@ -7,6 +7,7 @@ import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatPermissionPrompt, readPermissionPrompt } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
+import { endLeftTurns } from '../session-chat-rest';
 import { latestTodos } from '../session-chat-tasks';
 import { toTurns } from '../session-chat-turns';
 import type { ChatStep } from '../session-chat-types';
@@ -2631,6 +2632,36 @@ describe('a turn the agent left without a word', () => {
     expect(typed).toEqual(['Never mind, ship it', '\r']);
   });
 
+  // Breaks if any note in a turn, and not only a last one, reads as being cut off.
+  it('says nothing of a turn whose last call answered after a note', () => {
+    const chat = new SessionChat();
+    chat.apply({
+      reset: true,
+      entries: [
+        sent,
+        JSON.stringify(
+          assistant('a1', [{ type: 'thinking', thinking: 'Tests next.', note: true }]),
+        ),
+        JSON.stringify(assistant('a2', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])),
+        JSON.stringify(user('u2', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }])),
+      ],
+    });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    const last = chat.snapshot().turns.at(-1);
+    expect(last?.working).toBe(false);
+    expect(last?.steps.map((step) => step.kind)).toEqual(['reply', 'tool']);
+    expect(last?.steps[0]).toMatchObject({ note: true, truncated: false });
+  });
+
+  // Breaks if any last words, and not only a note, read as being cut off.
+  it('says nothing of a turn that ended on its answer', () => {
+    const said = assistant('a1', [{ type: 'text', text: 'Done.' }]);
+    const turns = toTurns([user('u1', 'Fix it'), said, user('u2', 'Thanks')]);
+    const ends = new Map([[turns[0]?.id ?? '', { stopped: false, failure: null, steps: 1 }]]);
+    expect(endLeftTurns(turns, ends, false)[0]?.steps).toHaveLength(1);
+  });
+
   it('says a turn killed in the middle of a call was cut off, the call with it', () => {
     const chat = new SessionChat();
     chat.apply({
@@ -2681,6 +2712,34 @@ describe('a turn the agent left without a word', () => {
     cut.setAtRest(true);
     vi.advanceTimersByTime(3000);
     expect(cut.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'cut' });
+  });
+
+  // What breaks this: a note read as the agent's answer, which settles the turn
+  // and lets a held message go while the agent is on its way to the next call.
+  it('keeps a turn at work on a note, as words, and says it was cut off there', () => {
+    const chat = new SessionChat();
+    const words = 'The fix is live. Next, the audio.';
+    const note = { type: 'thinking', thinking: words, note: true, truncated: true };
+    chat.apply({ reset: true, entries: [sent, JSON.stringify(assistant('a1', [note]))] });
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({
+      working: true,
+      steps: [
+        {
+          kind: 'reply',
+          id: 'a1:0',
+          at: new Date('2026-10-21T09:00:30.000Z'),
+          text: words,
+          truncated: true,
+          note: true,
+        },
+      ],
+    });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({
+      working: false,
+      steps: [{ kind: 'reply' }, { kind: 'notice', notice: 'cut' }],
+    });
   });
 
   // What breaks this: a Stop in one turn said of the next one, which was cut.

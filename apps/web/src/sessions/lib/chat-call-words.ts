@@ -1,5 +1,11 @@
-import { type ChatToolCall, humaniseToolName, isWebSearch } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatToolCall,
+  humaniseToolName,
+  isWebSearch,
+  mcpServerLabel,
+} from '@oppenheimer/frontend-consumer';
 import { webSearchWords } from '@oppenheimer/frontend-web';
+import { uncapitalised } from '@oppenheimer/shared';
 import type { TFunction } from 'i18next';
 
 /**
@@ -84,8 +90,8 @@ export function liveWords(call: ChatToolCall, t: TFunction): string {
 /** Whether a call's words already say what it acted on, so nothing is drawn after them. */
 export const wordsNameTarget = (call: ChatToolCall): boolean => wordKindOf(call) === 'webSearch';
 
-/** The words over a group of only this kind; a kind with none here says how many tools were used. */
-const GROUP_WORDS = {
+/** The words that count the calls of a kind; a kind with none here is counted by its connected app's name, or its tool's. */
+const COUNT_WORDS = {
   command: 'common.chat.tools.group.command',
   page: 'common.chat.tools.group.page',
   webSearch: 'common.chat.tools.group.search',
@@ -93,21 +99,65 @@ const GROUP_WORDS = {
   edit: 'sessions.chat.summary.edit',
   write: 'sessions.chat.summary.write',
   search: 'sessions.chat.summary.search',
+  agent: 'common.chat.tools.group.agents',
 } as const satisfies Partial<Record<WordKind, string>>;
 
-/** The one kind every call shares; none for a mix, or for tools known only by name. */
-function sharedWords(calls: readonly ChatToolCall[]): keyof typeof GROUP_WORDS | null {
-  const [kind, ...others] = new Set(calls.map(wordKindOf));
-  return kind && others.length === 0 && kind in GROUP_WORDS
-    ? (kind as keyof typeof GROUP_WORDS)
-    : null;
+const isCounted = (kind: WordKind): kind is keyof typeof COUNT_WORDS => kind in COUNT_WORDS;
+
+/** How many sorts of work a group's line names before it only counts the rest. */
+const NAMED_SORTS = 3;
+
+/** What a call is counted under: its kind, its connected app, or its own tool. */
+function sortOf(call: ChatToolCall): string {
+  const kind = wordKindOf(call);
+  if (isCounted(kind)) return kind;
+  return `${kind}:${mcpServerLabel(call.name) ?? call.label}`;
 }
 
-/** Whether a group says what its one kind did, and so wears that kind's glyph too. */
-export const isOneKind = (calls: readonly ChatToolCall[]): boolean => sharedWords(calls) !== null;
+/** The kinds whose words count files, where a file worked on twice is one. */
+const FILE_KINDS: ReadonlySet<WordKind> = new Set(['read', 'edit', 'write']);
 
-/** What a group of calls says it did: "Ran 3 commands", or "Used 4 tools" for a mix. */
+/** One sort of work in a group: the first call of it, which names it, and all of them. */
+interface CallSort {
+  first: ChatToolCall;
+  calls: ChatToolCall[];
+}
+
+/** The sorts of work in a group, in the order the agent first came to each. */
+function sortsOf(calls: readonly ChatToolCall[]): CallSort[] {
+  const sorts = new Map<string, CallSort>();
+  for (const call of calls) {
+    const sort = sorts.get(sortOf(call));
+    if (sort) sort.calls.push(call);
+    else sorts.set(sortOf(call), { first: call, calls: [call] });
+  }
+  return [...sorts.values()];
+}
+
+/** What the calls of one sort did: "Ran 3 commands", "Called Claude in Chrome 2 times", "Used Skill". */
+function countWords({ first, calls }: CallSort, t: TFunction): string {
+  const kind = wordKindOf(first);
+  const count = FILE_KINDS.has(kind)
+    ? new Set(calls.map(({ target, id }) => target ?? id)).size
+    : calls.length;
+  if (isCounted(kind)) return t(COUNT_WORDS[kind], { count });
+  const app = mcpServerLabel(first.name);
+  return app
+    ? t('sessions.chat.summary.called', { name: app, count })
+    : t('sessions.chat.summary.used', { name: first.label, count });
+}
+
+/** Whether a group did one sort of work, and so wears that work's glyph. */
+export const isOneSort = (calls: readonly ChatToolCall[]): boolean => sortsOf(calls).length === 1;
+
+/**
+ * What a group of calls says it did, each sort of work in turn: "Called Claude
+ * in Chrome 2 times, ran 1 command". Past a few sorts the rest are a count.
+ */
 export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
-  const kind = sharedWords(calls);
-  return t(kind ? GROUP_WORDS[kind] : 'common.chat.tools.group.tools', { count: calls.length });
+  const sorts = sortsOf(calls);
+  const words = sorts.slice(0, NAMED_SORTS).map((sort) => countWords(sort, t));
+  const rest = sorts.slice(NAMED_SORTS).flatMap((sort) => sort.calls).length;
+  if (rest > 0) words.push(t('sessions.chat.summary.more', { count: rest }));
+  return words.map((part, index) => (index === 0 ? part : uncapitalised(part))).join(', ');
 }

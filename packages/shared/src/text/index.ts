@@ -8,4 +8,5 @@ export * from './last-four.js';
 export * from './markup.js';
 export * from './one-line.js';
 export * from './split-reply.js';
+export * from './uncapitalised.js';
 export * from './utf8-byte-length.js';

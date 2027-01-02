@@ -129,6 +129,105 @@ describe('a call in a session’s chat', () => {
     expect(screen.getByText('Look first.')).toBeTruthy();
   });
 
+  // What breaks this: what the agent told the person folded away as a thought.
+  it('shows a note as words that say they are a summary, with the calls named between', () => {
+    const tab = 'mcp__claude-in-chrome__tabs_context_mcp';
+    show(
+      call('b', 'Bash', { command: 'sleep 1' }),
+      result('b', 'ok'),
+      call('c', tab, {}),
+      result('c', 'ok'),
+      JSON.stringify({
+        type: 'assistant',
+        uuid: 'n',
+        timestamp: at(21),
+        message: {
+          role: 'assistant',
+          content: [{ type: 'thinking', thinking: 'The **fix** is live.', note: true }],
+        },
+      }),
+      call('d', tab, {}),
+      result('d', 'ok'),
+    );
+    const words = screen.getByText('fix').closest('p');
+    expect(words?.textContent).toBe('The fix is live.\u00a0·\u00a0sessions.chat.note');
+    expect(screen.queryByText(/^sessions\.chat\.thought/)).toBeNull();
+    expect(
+      screen.getByText(
+        'common.chat.tools.group.command{"count":1}, sessions.chat.summary.called{"name":"Claude in Chrome","count":1}',
+      ),
+    ).toBeTruthy();
+    expect(lineOf('Claude in Chrome')?.textContent).toContain('Tabs context');
+  });
+
+  // Breaks if a note is squeezed onto one line, as a list's preview is.
+  it('keeps a note’s paragraphs, and its links open', () => {
+    show(
+      JSON.stringify({
+        type: 'assistant',
+        uuid: 'n',
+        timestamp: at(21),
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'thinking',
+              thinking: 'Opened [PR 12](https://a.dev/12).\n\nTests next.',
+              note: true,
+            },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'PR 12' }).getAttribute('href')).toBe(
+      'https://a.dev/12',
+    );
+    expect(screen.getByText('Tests next.').textContent).toBe(
+      'Tests next.\u00a0·\u00a0sessions.chat.note',
+    );
+  });
+
+  // Breaks if every call of a connected app says the app and not what it acted on.
+  it('names what a connected app’s call acted on before the app', () => {
+    show(call('l', 'mcp__linear__get_issue', { id: 'WEB-214' }), result('l', 'ok'));
+    expect(lineOf('WEB-214')?.textContent).not.toContain('Linear');
+  });
+
+  // Breaks if a retried edit reads as one file, and that one failed.
+  it('says it was a call that failed beside a count of files', () => {
+    const edit = { file_path: 'a.ts', old_string: 'a', new_string: 'b' };
+    show(
+      call('a', 'Edit', edit),
+      result('a', 'String to replace not found.', true),
+      call('b', 'Edit', edit),
+      result('b', 'ok'),
+    );
+    expect(screen.getByText('sessions.chat.summary.edit{"count":1}')).toBeTruthy();
+    expect(screen.getByText('sessions.chat.summary.failed{"count":1}')).toBeTruthy();
+  });
+
+  // Breaks if a mix wears its first call's glyph, or one sort of work loses its own.
+  it('gives a group its work’s glyph, and a mix a plain one', () => {
+    const glyph = (words: RegExp) =>
+      screen.getByText(words).closest('[data-slot="trace-group"]')?.querySelector('svg')?.outerHTML;
+    show(
+      call('a', 'Bash', { command: 'pnpm test' }),
+      result('a', 'ok'),
+      call('b', 'Bash', { command: 'pnpm build' }),
+      result('b', 'ok'),
+    );
+    const commands = glyph(/^common\.chat\.tools\.group\.command/);
+    expect(commands).toContain('terminal');
+    cleanup();
+    show(
+      call('a', 'Bash', { command: 'pnpm test' }),
+      result('a', 'ok'),
+      call('b', 'Edit', { file_path: 'a.ts', old_string: 'a', new_string: 'b' }),
+      result('b', 'ok'),
+    );
+    expect(glyph(/^common\.chat\.tools\.group\.command/)).toContain('wrench');
+  });
+
   it('names a page by its address, whole in its tooltip', () => {
     show(call('p', 'WebFetch', { url: 'https://www.bun.sh/docs' }), result('p', 'Docs'));
     expect(screen.getByText('bun.sh/docs').getAttribute('title')).toBe('https://www.bun.sh/docs');

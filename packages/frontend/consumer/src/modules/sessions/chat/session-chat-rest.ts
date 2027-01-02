@@ -82,12 +82,14 @@ export function endLeftTurns(
  * One turn ended: a call still running got no result, and what ended it is
  * said: why it failed, the person's own Stop (one with no steps too, stopped
  * before the agent had said anything), or a cut, in the middle of a call or a
- * thought. One that ends on anything else says nothing: a turn may end with no words.
+ * thought, or after a note. One that ends on anything else says nothing: a turn may end with no words.
  */
 function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
   const worked = workedSteps(turn);
+  const last = worked.at(-1);
   const cut =
-    worked.at(-1)?.kind === 'thinking' ||
+    last?.kind === 'thinking' ||
+    (last?.kind === 'reply' && last.note === true) ||
     worked.some((step) => step.kind === 'tool' && step.call.status === 'running');
   const steps = turn.steps.map(
     (step): ChatStep =>

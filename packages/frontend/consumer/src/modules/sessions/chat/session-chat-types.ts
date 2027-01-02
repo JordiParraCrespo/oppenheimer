@@ -145,7 +145,18 @@ export type ChatNotice = 'interrupted' | 'cut' | 'compacted';
 
 /** `at` is when the agent wrote the step, from its transcript line; of the step that ends a turn left open, the turn's last time. */
 export type ChatStep =
-  | { kind: 'reply'; id: string; at: Date | null; text: string; truncated: boolean }
+  /**
+   * What the agent said. `note` when it is what it told the person between two
+   * calls, as its API summed it up: the agent is still at work after it.
+   */
+  | {
+      kind: 'reply';
+      id: string;
+      at: Date | null;
+      text: string;
+      truncated: boolean;
+      note?: boolean;
+    }
   | { kind: 'thinking'; id: string; at: Date | null; text: string }
   | { kind: 'tool'; id: string; at: Date | null; call: ChatToolCall }
   | { kind: 'notice'; id: string; at: Date | null; notice: ChatNotice }
@@ -226,7 +237,7 @@ export interface ChatTurn {
    * does not send the counts.
    */
   output?: { tokens: number; ms: number };
-  /** The last turn, while the agent has not answered in words or a call is
-   * open, until its screen shows it back at its prompt (`endLeftTurns`). */
+  /** The last turn, while the agent has not answered in words (a note on the
+   * way is no answer) or a call is open, until its screen shows it back at its prompt (`endLeftTurns`). */
   working: boolean;
 }

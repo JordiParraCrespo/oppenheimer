@@ -3,7 +3,7 @@ import type {
   ChatItemTodo,
   ChatToolItem,
 } from '@oppenheimer/shared/schemas/chat-item';
-import type { ChatToolClass, ChatToolKind } from './chat-tools';
+import { type ChatToolClass, type ChatToolKind, mcpParts } from './chat-tools';
 
 /**
  * Builds a tool call's chat item (`@oppenheimer/shared/schemas/chat-item`)
@@ -48,12 +48,6 @@ type Builder<K extends ChatToolKind> = (
   tool: ToolItemClass & { kind: K },
   detail: ToolItemDetail,
 ) => ChatToolItem;
-
-/** `mcp__<server>__<tool>`, split; the whole name as the tool when it is not one. */
-function mcpParts(name: string): { server: string; name: string } {
-  const match = /^mcp__(.+?)__(.+)$/.exec(name);
-  return match ? { server: match[1] ?? '', name: match[2] ?? name } : { server: '', name };
-}
 
 /** One builder per kind: the item type it makes and where each of its fields comes from. */
 const BUILDERS: { [K in ChatToolKind]: Builder<K> } = {
