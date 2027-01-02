@@ -28,8 +28,8 @@ describe('a credential pinned to an organization, on the routes that open a shar
     await ticket.issue(body, viewer, null);
 
     expect(sent.mock.calls.map(([message]) => message)).toMatchObject([
-      { slug: body.slug, resourceScope },
-      { slug: body.slug, resourceScope },
+      { slug: body.slug, viewer, resourceScope },
+      { slug: body.slug, viewer, resourceScope },
       { slug: body.slug, resourceScope: undefined },
     ]);
   });

@@ -55,4 +55,10 @@ describe('AccessScopeInterceptor', () => {
       });
     },
   );
+
+  it('takes no other role for a platform admin', async () => {
+    expect(await asked({ user: { ...user, role: 'user' } })).toMatchObject({
+      isPlatformAdmin: false,
+    });
+  });
 });

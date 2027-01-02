@@ -79,10 +79,20 @@ const invitationTo = (organizationId: OrganizationId): Invitation => ({
   createdAt: new Date('2027-01-01T00:00:00.000Z'),
 });
 
+/** The row by its own id; for another id there is none, and a use case that loses the id fails. */
+function asked<Row>(id: string, expected: string, row: Option<Row>): Option<Row> {
+  if (!id) throw new Error('asked for no id');
+  return id === expected ? row : None;
+}
+
 const reachOver = (workspace: Option<Workspace>, invitation: Option<Invitation>) =>
   new CredentialReachPolicy(
-    organizationRepositoryFake({ findWorkspace: async () => workspace }),
-    invitationRepositoryFake({ findOneById: async () => invitation }),
+    organizationRepositoryFake({
+      findWorkspace: async (id) => asked(id, byWorkspace.workspaceId, workspace),
+    }),
+    invitationRepositoryFake({
+      findOneById: async (id) => asked(id, byInvitation.invitationId, invitation),
+    }),
   );
 
 const byWorkspace = { headers, workspaceId: 'workspace-1', resourceScope: pinned };
