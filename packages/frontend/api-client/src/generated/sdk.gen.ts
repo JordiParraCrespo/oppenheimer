@@ -4117,7 +4117,7 @@ export const setBotToolDecision = <ThrowOnError extends boolean = false>(options
 /**
  * Set what a bot may do with one group of tools
  *
- * `allow` runs the group’s tools without asking, but for the ones decided call by call, whose own `ask` stays; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does but those decided call by call; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Standing grants and rules stay, so a call one of them covers still runs without a card. Answers the bot’s permissions as they now stand.
+ * `allow` runs the group’s tools without asking, but for the ones decided call by call, which ask where the owner had them on `ask` or `off`; `ask` raises a Needs input card before the ones that reach outside Oppenheimer, or before every one where none does but those decided call by call; `off` takes them all away; `default` has them follow the preset. It replaces what each tool of the group was set to. Standing grants and rules stay, so a call one of them covers still runs without a card. Answers the bot’s permissions as they now stand.
  */
 export const setBotToolGroupDecision = <ThrowOnError extends boolean = false>(options: Options<SetBotToolGroupDecisionData, ThrowOnError>): RequestResult<SetBotToolGroupDecisionResponses, SetBotToolGroupDecisionErrors, ThrowOnError> => (options.client ?? client).put<SetBotToolGroupDecisionResponses, SetBotToolGroupDecisionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

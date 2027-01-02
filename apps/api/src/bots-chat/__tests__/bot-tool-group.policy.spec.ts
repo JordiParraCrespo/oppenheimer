@@ -55,16 +55,18 @@ describe('groupSettings', () => {
     ]);
   });
 
-  it('has Allow leave the owner’s own Ask on a merge, so no reviewer lets one run', () => {
-    const set = new Map<string, BotToolDecision>([['merge', 'ask']]);
-    expect(groupSettings([read, comment, merge], 'allow', set)).toContainEqual({
-      tool: 'merge',
-      decision: 'ask',
-    });
-    expect(groupSettings([read, comment, merge], 'allow', new Map([['merge', 'off']]))).toEqual([
-      { tool: 'comment', decision: 'allow' },
-    ]);
-  });
+  it.each(['ask', 'off'] as const)(
+    'has Allow ask about a merge that the owner had on %s, so no reviewer lets one run',
+    (held) => {
+      const set = new Map<string, BotToolDecision>([['merge', held]]);
+      const written = groupSettings([read, comment, merge], 'allow', set);
+      expect(written).toEqual([
+        { tool: 'comment', decision: 'allow' },
+        { tool: 'merge', decision: 'ask' },
+      ]);
+      expect(groupDecision(rowsOf([read, comment, merge], 'auto', written))).toBe('allow');
+    },
+  );
 
   it('has Ask ask about what only reads where the owner had it on Ask or Off, never let it run', () => {
     const written = (held: BotToolDecision) =>

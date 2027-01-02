@@ -18,10 +18,10 @@ function asksAbout<T extends GroupedTool>(tools: readonly T[]): readonly T[] {
 /**
  * What setting a whole group writes: a decision for the tools the choice is
  * about, and for the rest nothing, so each goes back to its default. Allow
- * never covers a tool decided call by call. What the owner set by hand (`set`)
- * is not loosened where the choice does not say so: their Ask on such a tool
- * stands under Allow, or Auto's reviewer could let the call run, and one that
- * only reads, which they had on Ask or Off, asks under Ask rather than run.
+ * never covers a tool decided call by call. A tool the choice is not about,
+ * which the owner had on Ask or Off (`set`), asks where its default would let
+ * it run: one decided call by call under Allow, as Auto's reviewer could clear
+ * the call, and one that only reads under Ask.
  */
 export function groupSettings(
   tools: readonly GroupedTool[],
@@ -32,10 +32,8 @@ export function groupSettings(
   const about = covers(tools, decision);
   const kept = tools.filter((tool) => {
     const held = set.get(tool.name);
-    if (about.includes(tool)) return false;
-    return decision === 'ask'
-      ? held === 'ask' || held === 'off'
-      : held === 'ask' && tool.perCallOnly;
+    const restricted = held === 'ask' || held === 'off';
+    return restricted && !about.includes(tool) && (decision === 'ask' || tool.perCallOnly);
   });
   return [
     ...about.map((tool) => ({ tool: tool.name, decision })),

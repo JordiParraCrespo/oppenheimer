@@ -63,15 +63,18 @@ export class BotToolPermissionRepository
   }
 
   async clearDecision(organizationId: OrganizationId, botId: BotId, tool: string): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .delete()
-      .from(BotToolPermissionOrmEntity)
-      .where(
-        '"organizationId" = :organizationId AND "botId" = :botId AND "tool" = :tool AND "subjectKind" IS NULL',
-        { organizationId, botId, tool },
-      )
-      .execute();
+    await this.dataSource.transaction(async (manager) => {
+      if (!(await lockBot(manager, { organizationId, botId }))) return;
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(BotToolPermissionOrmEntity)
+        .where(
+          '"organizationId" = :organizationId AND "botId" = :botId AND "tool" = :tool AND "subjectKind" IS NULL',
+          { organizationId, botId, tool },
+        )
+        .execute();
+    });
   }
 
   async replaceDecisions(

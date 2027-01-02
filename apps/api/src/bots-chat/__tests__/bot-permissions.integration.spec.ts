@@ -297,6 +297,23 @@ describe('bot permissions (integration)', () => {
     expect(rows.map((row) => row.decision)).toEqual(['ask']);
   });
 
+  // What breaks this: a clear without the bot's lock, which a group's choice under way writes back.
+  it('puts one tool back to its default after a group’s choice under way, not in its middle', async () => {
+    const bot = await create();
+    const holder = dataSource.createQueryRunner();
+    await holder.startTransaction();
+    await upsertDecisionWithin(
+      holder.manager,
+      new BotToolPermissionMapper().toPersistence(decision(bot, 'create_issue', 'ask')),
+    );
+    const cleared = settings.clearDecision(organizationId, bot.id, 'create_issue');
+    await waiting(1);
+    await holder.commitTransaction();
+    await holder.release();
+    await cleared;
+    expect(await settings.findAllForTurn(organizationId, bot.id)).toEqual([]);
+  });
+
   // What breaks this: no lock on the bot, so both clear before either writes and
   // the longer choice's extra tools outlive the shorter one.
   it('leaves one of two racing choices for a group whole, never some of each', async () => {

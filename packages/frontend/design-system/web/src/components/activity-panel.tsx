@@ -256,7 +256,7 @@ function ActivityPanelChoice({
   return (
     <Disclosure data-slot="activity-panel-choice" className={cn('px-1 py-2', className)}>
       <DisclosureTrigger ref={triggerRef} summary={summary} className="py-0.5">
-        <span className="flex items-center gap-2.5 text-[14px] whitespace-nowrap [&>svg]:size-4.5 [&>svg]:text-fg-muted">
+        <span className="flex items-center gap-2.5 text-[14px] leading-5 whitespace-nowrap [&>svg]:size-4.5 [&>svg]:text-fg-muted">
           {icon}
           {label}
         </span>
