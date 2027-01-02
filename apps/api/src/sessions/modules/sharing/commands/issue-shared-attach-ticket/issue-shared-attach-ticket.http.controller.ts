@@ -4,7 +4,9 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
+import type { ScopeContext } from '../../../../../auth/domain/scope-context.types';
 import { OptionalApiAuthGuard } from '../../../../../auth/guards/optional-api-auth.guard';
 import type { IssuedAttachTicket } from '../../../../application/terminal/attach-ticket-issuer.port';
 import { AttachTicketResponseDto } from '../../../../dtos/session.response.dto';
@@ -48,7 +50,14 @@ export class IssueSharedAttachTicketHttpController {
   issue(
     @Body() body: IssueSharedAttachTicketRequest,
     @CurrentShareViewer() viewer: SessionShareViewer | null,
+    @CurrentScope() scope: ScopeContext | null,
   ): Promise<IssuedAttachTicket> {
-    return this.commandBus.execute(new IssueSharedAttachTicketCommand({ slug: body.slug, viewer }));
+    return this.commandBus.execute(
+      new IssueSharedAttachTicketCommand({
+        slug: body.slug,
+        viewer,
+        resourceScope: scope?.resourceScope,
+      }),
+    );
   }
 }

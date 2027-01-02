@@ -1,5 +1,5 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import type { UserId } from '@oppenheimer/shared';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
@@ -72,8 +72,10 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
     );
   });
 
-  const command = (viewer: IssueSharedAttachTicketCommand['viewer'] = GUEST) =>
-    new IssueSharedAttachTicketCommand({ slug: share.slug, viewer });
+  const command = (
+    viewer: IssueSharedAttachTicketCommand['viewer'] = GUEST,
+    resourceScope: IssueSharedAttachTicketCommand['resourceScope'] = undefined,
+  ) => new IssueSharedAttachTicketCommand({ slug: share.slug, viewer, resourceScope });
 
   it('mints a ticket judged as the sharer, naming the share, its access and the guest', async () => {
     await handler.execute(command());
@@ -125,6 +127,18 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
     });
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_023' });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
+  });
+
+  // Breaks if a token kept to one organization types into a session of another
+  // because its owner was invited there.
+  it('mints nothing for a credential pinned to another organization, and mints inside its own', async () => {
+    const pinnedTo = (id: string) => ({ organizationIds: [testId<OrganizationId>(id)] });
+    await expect(handler.execute(command(GUEST, pinnedTo('org-2')))).rejects.toMatchObject({
+      code: 'SESSIONS_021',
+    });
+    expect(cache.setIfAbsent).not.toHaveBeenCalled();
+    await handler.execute(command(GUEST, pinnedTo('org-1')));
+    expect(cache.setIfAbsent).toHaveBeenCalledOnce();
   });
 
   it('mints nothing once the session is closed', async () => {

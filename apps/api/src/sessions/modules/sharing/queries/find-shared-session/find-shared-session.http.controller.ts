@@ -4,7 +4,9 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../../../auth/decorators/check-policies.decorator';
+import { CurrentScope } from '../../../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
+import type { ScopeContext } from '../../../../../auth/domain/scope-context.types';
 import { OptionalApiAuthGuard } from '../../../../../auth/guards/optional-api-auth.guard';
 import { CurrentShareViewer } from '../../decorators/current-share-viewer.decorator';
 import type { SessionShareViewer } from '../../domain/session-share.entity';
@@ -47,7 +49,10 @@ export class FindSharedSessionHttpController {
   lookup(
     @Body() body: FindSharedSessionRequest,
     @CurrentShareViewer() viewer: SessionShareViewer | null,
+    @CurrentScope() scope: ScopeContext | null,
   ): Promise<SharedSessionResponseDto> {
-    return this.queryBus.execute(new FindSharedSessionQuery({ slug: body.slug, viewer }));
+    return this.queryBus.execute(
+      new FindSharedSessionQuery({ slug: body.slug, viewer, resourceScope: scope?.resourceScope }),
+    );
   }
 }
