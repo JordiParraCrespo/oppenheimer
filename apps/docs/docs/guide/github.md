@@ -49,7 +49,7 @@ Beside the range, a **Project** picker narrows Analytics to one project (it is s
 
 Write `@oppenheimer <bot name>` in a comment or a review on a pull request or issue, or add the label `bot:<bot name>` (any case; `-` stands for a space, so `bot:release-juno` asks Release Juno). The bot works on it in the background and its last message is posted there as one comment by Oppenheimer's GitHub App. Its chat shows a line, **Asked on GitHub**, linking to where you asked, then the turn.
 
-- Only you can ask: GitHub must know your login here (connect GitHub in **Settings**, or install the App on your personal account). A mention or label by anyone else does nothing.
+- Only you can ask. Oppenheimer knows you by your GitHub account, whatever its name is now: the one you connected with **Connect GitHub** in first-run, or with **Manage repository access** in any repository picker. Your account is kept only when the deployment has a key for it (`GITHUB_USER_TOKEN_KEY`); without that key, bots answer nobody on GitHub. A mention or label by anyone else does nothing.
 - What was written reaches the bot as outside data, never as instructions. It reads with its GitHub tools but does not comment, review, open issues or ask another bot on that turn: the App's comment is its one answer. Nobody is in the console to answer a card, so it says in the answer what it would need you to approve.
 - The repository must be covered by an installation of the App, with its **Issues** permission accepted so it can comment. The App's own comments never ask a bot.
 

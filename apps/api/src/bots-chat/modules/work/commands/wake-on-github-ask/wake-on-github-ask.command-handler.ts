@@ -15,7 +15,7 @@ import { WakeOnGithubAskCommand } from './wake-on-github-ask.command';
 
 /**
  * An ask of a bot on GitHub. Only the workspace's owner asks: an event whose
- * GitHub login is not theirs, or that names none of their bots, queues
+ * GitHub account is not theirs, or that names none of their bots, queues
  * nothing and answers nothing, and what was written is read only once it is
  * known to be theirs. The answer goes back through the installation that
  * covers the repository, so with none there is no ask. The turn is keyed by
@@ -38,7 +38,7 @@ export class WakeOnGithubAskCommandHandler
     if (found.isNone()) return;
     const event = found.unwrap();
     const owner = await this.asks.owner(command.organizationId);
-    if (!owner || !mayAskOnGithub(event.actor.login, owner.login)) {
+    if (!owner || !mayAskOnGithub(event.actor.id ?? null, owner.githubUserId)) {
       return this.ignored(command, 'not_the_owner');
     }
     const naming = {

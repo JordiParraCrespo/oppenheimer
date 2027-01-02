@@ -7,7 +7,7 @@ import type { BotEntity } from '../../../../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../../../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../../../../bots/queries/find-bots/find-bots.query';
 import type { GithubInstallationEntity } from '../../../../../github/domain/github-installation.entity';
-import { FindGithubLoginQuery } from '../../../../../github/queries/find-github-login/find-github-login.query';
+import { FindGithubAccountIdQuery } from '../../../../../github/queries/find-github-account-id/find-github-account-id.query';
 import { FindInstallationsQuery } from '../../../../../github/queries/find-installations/find-installations.query';
 import type { WorkspaceLookupPort } from '../../../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../../../organizations/organizations.di-tokens';
@@ -23,13 +23,13 @@ type GithubAskNaming = Parameters<typeof askedBotNames>[0];
 export interface GithubAskOwner {
   userId: UserId;
   scope: AccessScope;
-  /** Their GitHub login, or null when none is known here (nobody can then ask). */
-  login: string | null;
+  /** Their GitHub user id, or null when they connected no account here (nobody can then ask). */
+  githubUserId: string | null;
 }
 
 /**
  * What an ask on GitHub reads beyond the event: who owns the workspace and
- * their GitHub login, the bots they made, and which of the workspace's
+ * their GitHub account, the bots they made, and which of the workspace's
  * installations covers the repository the ask was made in. Every read is in
  * the owner's scope, as the turn it queues acts.
  */
@@ -44,12 +44,15 @@ export class BotGithubAskResolver {
 
   async owner(organizationId: OrganizationId): Promise<GithubAskOwner | null> {
     const userId = await this.workspaces.ownerOf(organizationId);
-    const scope = await this.owners.resolve(organizationId, userId);
-    if (!userId || !scope) return null;
-    const login = await this.queryBus.execute<FindGithubLoginQuery, string | null>(
-      new FindGithubLoginQuery({ scope }),
-    );
-    return { userId, scope, login };
+    if (!userId) return null;
+    const [scope, githubUserId] = await Promise.all([
+      this.owners.resolve(organizationId, userId),
+      this.queryBus.execute<FindGithubAccountIdQuery, string | null>(
+        new FindGithubAccountIdQuery({ userId }),
+      ),
+    ]);
+    if (!scope) return null;
+    return { userId, scope, githubUserId };
   }
 
   /**
