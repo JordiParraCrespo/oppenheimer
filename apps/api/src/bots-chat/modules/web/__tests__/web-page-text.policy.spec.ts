@@ -47,4 +47,41 @@ describe('readHtml', () => {
     const { text, headings } = readHtml('<p>abc</p><h3>Real</h3><p>body</p>');
     expect(headings).toEqual([{ at: text.indexOf('Real'), text: 'Real' }]);
   });
+
+  it('keeps what stands after a tag, a comment or a title that never closes', () => {
+    expect(readHtml('<p>Open</p> 3 <!-- 4 <script').text).toBe('Open\n 3 <!-- 4 <script');
+    expect(readHtml('<title>Half').title).toBeNull();
+    expect(readHtml('<title').title).toBeNull();
+    expect(readHtml('  Spaced out \n')).toEqual({ title: null, text: 'Spaced out', headings: [] });
+    expect(readHtml(' \n ').text).toBe('');
+  });
+
+  it('decodes entities once, and leaves out what a page does not show', () => {
+    const page =
+      '<TITLE>It&#8217;s</TITLE>It&#8217;s &lt;b&gt; &quot;q&quot; &#39;s&#39; &amp;lt; a<!-- <p>old</p> -->b';
+    expect(readHtml(page)).toMatchObject({
+      title: 'It’s',
+      text: `It’s It’s <b> "q" 's' &lt; a b`,
+    });
+  });
+
+  it.each(['script', 'style', 'noscript', 'svg', 'template'])('leaves out a %s', (name) => {
+    expect(readHtml(`<${name} a="b">hidden</${name}>shown`).text).toBe('shown');
+  });
+
+  it.each(['br', '/p', '/div', '/li', '/h2', '/tr', '/section', '/article'])(
+    'breaks the line at <%s>',
+    (tag) => expect(readHtml(`a<${tag}>b`).text).toBe('a\nb'),
+  );
+
+  // What breaks this: a pattern that looks for its end again from every tag, so a
+  // page of tags that never close takes the square of its length.
+  it.each(['<', '<script ', '<!-- ', '<!-- >', '<h1 ', '<title ', '<br '])(
+    'reads a page of "%s" in a moment',
+    (tag) => {
+      const started = performance.now();
+      readHtml(tag.repeat(200_000 / tag.length));
+      expect(performance.now() - started).toBeLessThan(1_500);
+    },
+  );
 });
